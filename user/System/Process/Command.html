@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li class="current"><a href="../../System/Process/index.html">System.Process</a>
+<ul>
+<li><a href="../../System/Process/ChildProcess.html">ChildProcess</a></li>
+<li><a href="../../System/Process/Command.html">Command</a></li>
+<li><a href="../../System/Process/PipeProcess.html">PipeProcess</a></li>
+<li><a href="../../System/Process/Process.html">Process</a></li>
+<li><a href="../../System/Process/ShellWords.html">ShellWords</a></li>
+</ul>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Command</h1>
+<p class="crumbs"><a href="../../System/Process/index.html">System.Process</a></p>
+<pre class="import"><code>import Library.System.Process.Command;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The values a child launch is described with and the result it returns: output and stdin modes, descriptor mappings, <code>ExecResult</code>, and the <code>Command</code> argument builder.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+Command echo = Command(&quot;/bin/echo&quot;).arg(&quot;two words&quot;).flag(&quot;-x&quot;, &quot;it's&quot;);
+if (echo.render() != &quot;/bin/echo 'two words' -x 'it'\\''s'&quot;) { return 1; }
+ExecResult result = ChildProcess.run(echo.command, echo.arguments);
+if (result.stdout() != &quot;two words -x it's\n&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#CommandOutput"><code>CommandOutput</code></a> <span class="kind">enum</span> Where a child's stdout or stderr goes.</li>
+<li><a href="#ChildStdin"><code>ChildStdin</code></a> <span class="kind">enum</span> What a child reads as stdin when no stdin data is supplied.</li>
+<li><a href="#ChildDescriptorMapping"><code>ChildDescriptorMapping</code></a> <span class="kind">class</span> One of the parent's descriptors passed to a child under a chosen number.</li>
+<li><a href="#ExecResult"><code>ExecResult</code></a> <span class="kind">class</span> What a finished child reported: its exit code, its captured output, and how the run ended.</li>
+<li><a href="#Command"><code>Command</code></a> <span class="kind">class</span> A program and its arguments, built one argument at a time.</li>
+</ul>
+<section class="symbol" id="CommandOutput">
+<h2><span class="kind">enum</span> CommandOutput</h2>
+<pre class="signature"><code>enum CommandOutput</code></pre>
+<p>Where a child's stdout or stderr goes.</p>
+<p><code>COMMAND_OUTPUT_COMBINE</code> is valid only for stderr. <code>ChildProcess.run</code> also requires stdout to be collected when stderr is combined, and <code>BackgroundProcess.start</code> takes only <code>STREAM</code>, <code>SUPPRESS</code> and, for stderr, <code>COMBINE</code>.</p>
+<section class="symbol" id="CommandOutput.COMMAND_OUTPUT_COLLECT">
+<h3><span class="kind">value</span> CommandOutput.COMMAND_OUTPUT_COLLECT</h3>
+<pre class="signature"><code>COMMAND_OUTPUT_COLLECT = 0</code></pre>
+<p>Captured into the result, up to the run's byte limit.</p>
+</section>
+<section class="symbol" id="CommandOutput.COMMAND_OUTPUT_STREAM">
+<h3><span class="kind">value</span> CommandOutput.COMMAND_OUTPUT_STREAM</h3>
+<pre class="signature"><code>COMMAND_OUTPUT_STREAM = 1</code></pre>
+<p>Written straight to the parent's own stream.</p>
+</section>
+<section class="symbol" id="CommandOutput.COMMAND_OUTPUT_COMBINE">
+<h3><span class="kind">value</span> CommandOutput.COMMAND_OUTPUT_COMBINE</h3>
+<pre class="signature"><code>COMMAND_OUTPUT_COMBINE = 2</code></pre>
+<p>Stderr written to wherever stdout goes.</p>
+</section>
+<section class="symbol" id="CommandOutput.COMMAND_OUTPUT_SUPPRESS">
+<h3><span class="kind">value</span> CommandOutput.COMMAND_OUTPUT_SUPPRESS</h3>
+<pre class="signature"><code>COMMAND_OUTPUT_SUPPRESS = 3</code></pre>
+<p>Discarded: the stream is <code>/dev/null</code>.</p>
+</section>
+</section>
+<section class="symbol" id="ChildStdin">
+<h2><span class="kind">enum</span> ChildStdin</h2>
+<pre class="signature"><code>enum ChildStdin</code></pre>
+<p>What a child reads as stdin when no stdin data is supplied.</p>
+<p>Supplied data always wins, and supplying it together with <code>CHILD_STDIN_INHERIT</code> is an error. A foreground child without stdin data always inherits stdin, since the terminal handoff it exists for is interactive.</p>
+<section class="symbol" id="ChildStdin.CHILD_STDIN_NULL">
+<h3><span class="kind">value</span> ChildStdin.CHILD_STDIN_NULL</h3>
+<pre class="signature"><code>CHILD_STDIN_NULL = 0</code></pre>
+<p><code>/dev/null</code>, so the child reads end of file at once.</p>
+</section>
+<section class="symbol" id="ChildStdin.CHILD_STDIN_INHERIT">
+<h3><span class="kind">value</span> ChildStdin.CHILD_STDIN_INHERIT</h3>
+<pre class="signature"><code>CHILD_STDIN_INHERIT = 1</code></pre>
+<p>The parent's own standard input.</p>
+</section>
+</section>
+<section class="symbol" id="ChildDescriptorMapping">
+<h2><span class="kind">class</span> ChildDescriptorMapping</h2>
+<pre class="signature"><code>class ChildDescriptorMapping</code></pre>
+<p>One of the parent's descriptors passed to a child under a chosen number.</p>
+<p><code>ChildProcess.run</code> duplicates <code>sourceDescriptor</code> onto <code>childDescriptor</code> in the child and keeps it open across <code>exec</code>, while every other descriptor above stderr is closed.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> <code>ChildProcess.run</code> returns code 127 with &quot;process descriptor capabilities require native Linux&quot; when any mapping is given.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> <code>ChildProcess.run</code> does not build for iOS, and descriptor mappings need Linux.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> <code>ChildProcess.run</code> returns code 127 with &quot;exact executable/cwd descriptors and arbitrary descriptor mappings need a native handle contract&quot;: a Windows child gets only its three standard handles.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Platform;
+import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+if (!Platform.isLinux()) { return 0; }
+int descriptors[2];
+if (ChildProcess.openPipe(descriptors) != 0) { return 1; }
+ChildDescriptorMapping toChild = ChildDescriptorMapping(descriptors[1], 3);
+ExecResult result = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;printf mapped &gt;&amp;3&quot;], descriptorMappings=[toChild]);
+close(descriptors[1]);
+ChildProcessCapture capture = ChildProcessCapture(descriptors[0]);
+while (capture.open) { capture.readReady(); }
+if (!result.ok() || capture.text() != &quot;mapped&quot;) { return 1; }</code></pre>
+<section class="symbol" id="ChildDescriptorMapping.sourceDescriptor">
+<h3><span class="kind">field</span> ChildDescriptorMapping.sourceDescriptor</h3>
+<pre class="signature"><code>public int sourceDescriptor</code></pre>
+<p>The parent's descriptor; it stays open in the parent.</p>
+</section>
+<section class="symbol" id="ChildDescriptorMapping.childDescriptor">
+<h3><span class="kind">field</span> ChildDescriptorMapping.childDescriptor</h3>
+<pre class="signature"><code>public int childDescriptor</code></pre>
+<p>The number the child sees it as: 3 or more, and below the process's descriptor limit minus one.</p>
+</section>
+<section class="symbol" id="ChildDescriptorMapping.ChildDescriptorMapping">
+<h3><span class="kind">constructor</span> ChildDescriptorMapping.ChildDescriptorMapping</h3>
+<pre class="signature"><code>public ChildDescriptorMapping(int sourceDescriptor, int childDescriptor)</code></pre>
+<p>Pairs a parent descriptor with the number the child should see.</p>
+</section>
+</section>
+<section class="symbol" id="ExecResult">
+<h2><span class="kind">class</span> ExecResult</h2>
+<pre class="signature"><code>class ExecResult</code></pre>
+<p>What a finished child reported: its exit code, its captured output, and how the run ended.</p>
+<p>The code follows shell conventions: the child's exit status, 128 + N when signal N ended it, 124 when the run timed out, 125 when output passed a capture limit, 126 when the child could not be prepared after <code>fork</code>, and 127 when it could not be started or its output could not be read. Every field is public and can be changed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+ExecResult failed = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;echo broken &gt;&amp;2; exit 2&quot;]);
+if (failed.ok() || failed.code != 2 || failed.stderrBytes().length != 7) { return 1; }
+bool threw = false;
+try { failed.check(); } catch (string message) { threw = message == &quot;Command failed (2): /bin/sh -c 'echo broken &gt;&amp;2; exit 2': broken&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="ExecResult.code">
+<h3><span class="kind">field</span> ExecResult.code</h3>
+<pre class="signature"><code>public int code</code></pre>
+<p>The exit code, with the conventions above.</p>
+</section>
+<section class="symbol" id="ExecResult.out">
+<h3><span class="kind">field</span> ExecResult.out</h3>
+<pre class="signature"><code>public string out</code></pre>
+<p>The captured stdout as text; &quot;&quot; when stdout was not collected.</p>
+</section>
+<section class="symbol" id="ExecResult.err">
+<h3><span class="kind">field</span> ExecResult.err</h3>
+<pre class="signature"><code>public string err</code></pre>
+<p>The captured stderr as text, followed by any diagnostic line the run added; for a child that never started, only the reason.</p>
+</section>
+<section class="symbol" id="ExecResult.outBytes">
+<h3><span class="kind">field</span> ExecResult.outBytes</h3>
+<pre class="signature"><code>public Bytes outBytes</code></pre>
+<p>The captured stdout, byte for byte.</p>
+</section>
+<section class="symbol" id="ExecResult.errBytes">
+<h3><span class="kind">field</span> ExecResult.errBytes</h3>
+<pre class="signature"><code>public Bytes errBytes</code></pre>
+<p>The captured stderr, byte for byte, without added diagnostics.</p>
+</section>
+<section class="symbol" id="ExecResult.command">
+<h3><span class="kind">field</span> ExecResult.command</h3>
+<pre class="signature"><code>public string command</code></pre>
+<p>The command line, each word quoted with <code>ShellWords.quote</code>; redacted when the run was given a secret.</p>
+</section>
+<section class="symbol" id="ExecResult.timedOut">
+<h3><span class="kind">field</span> ExecResult.timedOut</h3>
+<pre class="signature"><code>public bool timedOut</code></pre>
+<p>Whether the run's timeout killed the child (code 124).</p>
+</section>
+<section class="symbol" id="ExecResult.startIndeterminate">
+<h3><span class="kind">field</span> ExecResult.startIndeterminate</h3>
+<pre class="signature"><code>public bool startIndeterminate</code></pre>
+<p>Whether a daemon may have started although its start reported failure: check its status before starting it again.</p>
+</section>
+<section class="symbol" id="ExecResult.capturedStdoutBytes">
+<h3><span class="kind">field</span> ExecResult.capturedStdoutBytes</h3>
+<pre class="signature"><code>public int capturedStdoutBytes</code></pre>
+<p>The bytes kept from the stdout capture, combined stderr included; 0 for streamed or suppressed output and for a result built by hand.</p>
+</section>
+<section class="symbol" id="ExecResult.capturedStderrBytes">
+<h3><span class="kind">field</span> ExecResult.capturedStderrBytes</h3>
+<pre class="signature"><code>public int capturedStderrBytes</code></pre>
+<p>The bytes kept from the stderr capture, before any added diagnostic.</p>
+</section>
+<section class="symbol" id="ExecResult.captureExceeded">
+<h3><span class="kind">field</span> ExecResult.captureExceeded</h3>
+<pre class="signature"><code>public bool captureExceeded</code></pre>
+<p>Whether output passed a capture limit (code 125); &quot;child output exceeded capture limit&quot; is then added to <code>err</code>.</p>
+</section>
+<section class="symbol" id="ExecResult.captureFailed">
+<h3><span class="kind">field</span> ExecResult.captureFailed</h3>
+<pre class="signature"><code>public bool captureFailed</code></pre>
+<p>Whether output could not be read (code 127); &quot;failed to poll child output&quot; is then added to <code>err</code>.</p>
+</section>
+<section class="symbol" id="ExecResult.terminatingSignal">
+<h3><span class="kind">field</span> ExecResult.terminatingSignal</h3>
+<pre class="signature"><code>public int terminatingSignal</code></pre>
+<p>The signal that ended the child, or 0; 0 also for a child the run killed for its timeout or capture limit.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always 0: the Windows provider reports a process's exit code and nothing else.</p>
+</section>
+<section class="symbol" id="ExecResult.ExecResult">
+<h3><span class="kind">constructor</span> ExecResult.ExecResult</h3>
+<pre class="signature"><code>public ExecResult(int code, string out, string err, string command, int capturedStdoutBytes = 0, int capturedStderrBytes = 0)</code></pre>
+<p>Builds a result by hand, with empty byte buffers and every flag false.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capturedStdoutBytes</code></dt><dd>the value for <code>capturedStdoutBytes</code></dd>
+<dt><code>capturedStderrBytes</code></dt><dd>the value for <code>capturedStderrBytes</code></dd>
+</dl>
+</section>
+<section class="symbol" id="ExecResult.ok">
+<h3><span class="kind">method</span> ExecResult.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the exit code is 0.</p>
+<h4>Returns</h4>
+<p>true only for code 0</p>
+</section>
+<section class="symbol" id="ExecResult.stdout">
+<h3><span class="kind">method</span> ExecResult.stdout</h3>
+<pre class="signature"><code>public string stdout()</code></pre>
+<p>The captured stdout as text.</p>
+<h4>Returns</h4>
+<p><code>out</code></p>
+</section>
+<section class="symbol" id="ExecResult.stdoutBytes">
+<h3><span class="kind">method</span> ExecResult.stdoutBytes</h3>
+<pre class="signature"><code>public Bytes stdoutBytes()</code></pre>
+<p>A copy of the captured stdout bytes.</p>
+<h4>Returns</h4>
+<p>a new buffer; empty when stdout was not collected</p>
+</section>
+<section class="symbol" id="ExecResult.trimmed">
+<h3><span class="kind">method</span> ExecResult.trimmed</h3>
+<pre class="signature"><code>public string trimmed()</code></pre>
+<p>The captured stdout with surrounding whitespace removed, for a command that prints one value.</p>
+<h4>Returns</h4>
+<p>the trimmed text</p>
+</section>
+<section class="symbol" id="ExecResult.stderr">
+<h3><span class="kind">method</span> ExecResult.stderr</h3>
+<pre class="signature"><code>public string stderr()</code></pre>
+<p>The captured stderr as text, with any diagnostic the run added.</p>
+<h4>Returns</h4>
+<p><code>err</code></p>
+</section>
+<section class="symbol" id="ExecResult.stderrBytes">
+<h3><span class="kind">method</span> ExecResult.stderrBytes</h3>
+<pre class="signature"><code>public Bytes stderrBytes()</code></pre>
+<p>A copy of the captured stderr bytes, without added diagnostics.</p>
+<h4>Returns</h4>
+<p>a new buffer; empty when stderr was not collected</p>
+</section>
+<section class="symbol" id="ExecResult.wasTimedOut">
+<h3><span class="kind">method</span> ExecResult.wasTimedOut</h3>
+<pre class="signature"><code>public bool wasTimedOut()</code></pre>
+<p>Whether the run's timeout killed the child.</p>
+<h4>Returns</h4>
+<p><code>timedOut</code></p>
+</section>
+<section class="symbol" id="ExecResult.check">
+<h3><span class="kind">method</span> ExecResult.check</h3>
+<pre class="signature"><code>public ExecResult check()</code></pre>
+<p>Throws unless the exit code is 0.</p>
+<h4>Returns</h4>
+<p>this result, so a call can be chained after <code>run</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Command failed (&lt;code&gt;): &lt;command&gt;&quot;, followed by &quot;: &quot; and the trimmed <code>err</code> when it is not empty</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="Command">
+<h2><span class="kind">class</span> Command</h2>
+<pre class="signature"><code>class Command</code></pre>
+<p>A program and its arguments, built one argument at a time.</p>
+<p>A <code>Command</code> only holds the vector; run it with <code>ChildProcess.run(command.command, command.arguments)</code> or <code>Process.run</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.Command;
+
+Command copy = Command(&quot;cp&quot;).flag(&quot;-R&quot;, &quot;my dir&quot;).args([&quot;a&quot;, &quot;b&quot;]);
+if (copy.arguments.length != 4 || copy.toString() != &quot;cp -R 'my dir' a b&quot;) { return 1; }</code></pre>
+<section class="symbol" id="Command.command">
+<h3><span class="kind">field</span> Command.command</h3>
+<pre class="signature"><code>public string command</code></pre>
+<p>The program: a path, or a name looked up on the child's <code>PATH</code>.</p>
+</section>
+<section class="symbol" id="Command.arguments">
+<h3><span class="kind">field</span> Command.arguments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; arguments</code></pre>
+<p>The arguments after the program, in order.</p>
+</section>
+<section class="symbol" id="Command.Command">
+<h3><span class="kind">constructor</span> Command.Command</h3>
+<pre class="signature"><code>public Command(string command)</code></pre>
+<p>Starts a command with no arguments.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>command</code></dt><dd>the program</dd>
+</dl>
+</section>
+<section class="symbol" id="Command.arg">
+<h3><span class="kind">method</span> Command.arg</h3>
+<pre class="signature"><code>public Command arg(string value)</code></pre>
+<p>Appends one argument.</p>
+<h4>Returns</h4>
+<p>this command, for chaining</p>
+</section>
+<section class="symbol" id="Command.args">
+<h3><span class="kind">method</span> Command.args</h3>
+<pre class="signature"><code>public Command args(Vector&lt;string&gt; values)</code></pre>
+<p>Appends several arguments in order.</p>
+<h4>Returns</h4>
+<p>this command, for chaining</p>
+</section>
+<section class="symbol" id="Command.flag">
+<h3><span class="kind">method</span> Command.flag</h3>
+<pre class="signature"><code>public Command flag(string name, string value)</code></pre>
+<p>Appends an option and its value as two arguments, such as <code>-o</code> and a path.</p>
+<h4>Returns</h4>
+<p>this command, for chaining</p>
+</section>
+<section class="symbol" id="Command.render">
+<h3><span class="kind">method</span> Command.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<p>The command as one POSIX shell line.</p>
+<p>The program and every argument are quoted with <code>ShellWords.quote</code>, so <code>/bin/sh -c</code> given the line runs exactly the vector <code>ChildProcess.run</code> would receive.</p>
+<h4>Returns</h4>
+<p>the quoted words joined by spaces</p>
+</section>
+<section class="symbol" id="Command.toString">
+<h3><span class="kind">method</span> Command.toString</h3>
+<pre class="signature"><code>public string toString()</code></pre>
+<p>The command as one POSIX shell line; the same as <code>render</code>.</p>
+<h4>Returns</h4>
+<p>the quoted words joined by spaces</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

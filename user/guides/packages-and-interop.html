@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages and interop · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li class="current"><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="packages-and-interop">Packages and interop</h1>
+<p>A package is a directory with a <code>btrc.toml</code>. The manifest names the package, lists what it depends on and declares any native code it brings: C sources, headers to bind, frameworks and libraries. This page builds one small package that does all three. The full schema is in <code>src/language/package-manifest.md</code>.</p>
+<h2 id="a-package-with-a-dependency">A package with a dependency</h2>
+<pre><code>textkit/
+  btrc.toml
+  src/Slug.btrc
+app/
+  btrc.toml
+  src/Main.btrc</code></pre>
+<p><code>textkit/btrc.toml</code> names the package and the modules other packages may import:</p>
+<pre><code>manifest-version = 1
+
+[package]
+name = &quot;textkit&quot;
+exports = [&quot;Slug&quot;]</code></pre>
+<pre><code>// textkit/src/Slug.btrc
+class Slug {
+    class string of(string title) {
+        return title.trim().toLower().replace(&quot; &quot;, &quot;-&quot;);
+    }
+}</code></pre>
+<p><code>app/btrc.toml</code> depends on it by path:</p>
+<pre><code>manifest-version = 1
+
+[package]
+name = &quot;app&quot;
+
+[dependencies]
+textkit = { path = &quot;../textkit&quot; }</code></pre>
+<pre><code>// app/src/Main.btrc
+import textkit.Slug;
+
+int main() {
+    print(Slug.of(&quot;  Getting Started &quot;));
+    return 0;
+}</code></pre>
+<p>An import names the dependency and then the module. The compiler looks for the module under the dependency's <code>src/</code> directory, then at its root. A module that <code>exports</code> does not list is private to its package. When a manifest has no <code>exports</code> key, every module can be imported.</p>
+<p>A dependency can also come from Git:</p>
+<pre><code>netkit = { git = &quot;https://example.com/netkit.git&quot;, rev = &quot;v1.2.0&quot; }</code></pre>
+<p>Compiling writes <code>btrc.lock</code> beside the root manifest. It records the whole resolved graph and the exact commit of each Git dependency. <code>btrcpy</code> fetches Git dependencies into <code>~/.btrc/pkgs</code>, or into <code>$BTRC_PKG_CACHE</code> when that is set, and <code>--fetch</code> re-resolves a ref that has moved. Dependency cycles are an error, and a package reached by two paths is included once.</p>
+<h2 id="calling-c-directly">Calling C directly</h2>
+<p>C headers can be included in a btrc file, and their functions called without a declaration of your own:</p>
+<pre><code>#include &lt;math.h&gt;
+
+int main() {
+    printf(&quot;%.3f\n&quot;, sqrt(2.0));
+    return 0;
+}</code></pre>
+<p>This is enough for libc and for headers whose functions take and return plain values.</p>
+<h2 id="binding-a-c-library">Binding a C library</h2>
+<p>When a C library hands out a resource that must be released, declare the ownership once in the manifest and let the compiler enforce it. Given this header and its implementation in <code>app/native/</code>:</p>
+<pre><code>/* sessions.h */
+typedef struct Session Session;
+
+Session* session_open(const char* name);
+int      session_count(Session* session);
+void     session_close(Session* session);</code></pre>
+<p>add the C source, the header and a binding to <code>app/btrc.toml</code>:</p>
+<pre><code>[[native.sources]]
+path = &quot;native/sessions.c&quot;
+language = &quot;c&quot;
+standard = &quot;c11&quot;
+modules = [&quot;Main&quot;]
+
+[[native.headers]]
+path = &quot;native/sessions.h&quot;
+modules = [&quot;Main&quot;]
+
+[[native.include-directories]]
+path = &quot;native&quot;
+modules = [&quot;Main&quot;]
+
+[[native.bindings]]
+module = &quot;Main&quot;
+header = &quot;native/sessions.h&quot;
+language = &quot;c&quot;
+standard = &quot;c11&quot;
+symbols = [&quot;Session&quot;, &quot;session_open&quot;, &quot;session_count&quot;, &quot;session_close&quot;]
+owned-results = [&quot;session_open&quot;]
+borrowed-parameters = [&quot;session_count.session&quot;]
+
+[native.bindings.resources.Session]
+ownership = &quot;unique&quot;
+release = &quot;session_close&quot;</code></pre>
+<p><code>Main.btrc</code> can now use the library as typed btrc values:</p>
+<pre><code>import textkit.Slug;
+
+int main() {
+    var session = session_open(&quot;library&quot;);
+    if (session == null) { throw &quot;cannot open the session&quot;; }
+    print(f&quot;{session_count(session)} entries&quot;);
+    print(Slug.of(&quot;  Getting Started &quot;));
+    return 0;
+}</code></pre>
+<pre><code>7 entries
+getting-started
+session closed</code></pre>
+<p>The last line is printed by <code>session_close</code>, which the program never calls. The binding says three things:</p>
+<ul>
+<li><code>header</code> and <code>symbols</code> choose what to import. The compiler reads the real header with a Clang-based reader, so the types are the header's own.</li>
+<li><code>owned-results</code> says that <code>session_open</code> returns a resource the caller owns, and <code>borrowed-parameters</code> that <code>session_count</code> only looks at it.</li>
+<li><code>ownership = &quot;unique&quot;</code> with <code>release</code> makes <code>Session</code> a value with one owner. The compiler calls <code>session_close</code> when that owner goes out of scope, so the session cannot leak or be closed twice.</li>
+</ul>
+<p><code>modules</code> scopes each entry to the modules that need it. A program that never imports those modules does not compile or link the native code.</p>
+<p>Bindings also cover C++ (<code>language = &quot;c++&quot;</code>), Objective-C, Java through JNI and COM interfaces, and callbacks from native code into btrc. Each has a section in the manifest reference. The standard library's own platform code is bound the same way.</p>
+<h2 id="building-with-native-code">Building with native code</h2>
+<p>A program with native sources needs more than one C file compiled, so the compiler writes a link plan and a small builder follows it:</p>
+<pre><code>./bin/btrcpy --emit-link-plan build/app.link.json app/src/Main.btrc -o build/app.c
+python3 -m src.runtime.link_plan.native_plan \
+    --plan build/app.link.json --generated-c build/app.c --output build/app
+./build/app</code></pre>
+<p>The plan is JSON. It lists the translation units, include directories, defines, frameworks, libraries and pkg-config packages for one target. Manifests cannot inject compiler flags or shell commands. Pass <code>--target OS-ARCH</code> to plan for another platform; without it the compiler plans for the host. The Nix package installs the builder as <code>btrc-native-plan</code>.</p>
+<h2 id="callbacks">Callbacks</h2>
+<p>A C function pointer is typed <code>CFunction&lt;Result, Parameters...&gt;</code>. It carries no context, so it accepts a named function or a lambda that captures nothing. <code>OwnedClosure&lt;T&gt;</code> from <code>Library.Interop.Callback</code> pairs a function pointer with a context and the function that destroys it, for C APIs that take a <code>void*</code> user-data argument. A lambda that captures variables cannot be converted to a <code>CFunction</code>; the compiler rejects the conversion where it is written. Callback representations is the contract.</p>
+<h2 id="building-with-nix">Building with Nix</h2>
+<p>The flake's <code>lib</code> builds and tests packages from another flake:</p>
+<pre><code>btrc.lib.buildPackage pkgs {
+  name = &quot;app&quot;;
+  src = ./.;
+  programs.app = &quot;src/Main.btrc&quot;;   # binary name -&gt; entry file, relative to src
+}</code></pre>
+<p><code>btrc.lib.vmTest</code> runs a btrc program as the script of a NixOS VM test, and <code>btrc.lib.withTestkit</code> adds the test helpers in <code>src/devex/testkit</code> to a source tree.</p>
+<h2 id="precompiled-archives">Precompiled archives</h2>
+<p><code>--build-stdlib DIR</code> compiles the standard library once into an archive, and <code>--stdlib DIR</code> compiles a program against it, emitting only the program's C. <code>--build-package PKG_DIR -o DIR</code> and <code>--package-archive DIR</code> do the same for a package. See the precompiled-stdlib design.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

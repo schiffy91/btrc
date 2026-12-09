@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU IR and backends · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li class="current"><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="gpu-ir-and-backends">GPU IR and backends</h1>
+<p>GPU functions go through the same six stages as CPU code. The analyzer validates them, IR generation lowers them to a GPU module, and one emitter per shader language prints that module. The C emitter prints the descriptors that connect the shader to its CPU call sites.</p>
+<h2 id="frontend">Frontend</h2>
+<p><code>grammar.ebnf</code> and <code>ast.asdl</code> carry the four entry annotations (<code>@gpu(compute)</code>, with an optional <code>workgroup = [...]</code>, <code>@gpu(vertex)</code>, <code>@gpu(pixel)</code> and <code>@gpu(stage)</code>), the field annotations <code>@position</code>, <code>@flat</code> and <code>@vertex_input</code>, and the built-in value, resource and context types. A struct may be named without the <code>struct</code> keyword, and C's <code>struct Foo</code> spelling still parses.</p>
+<p>A scalar or plain enum parameter of an entry point can carry <code>@specialize</code>. The caller passes it in its declared position. For example, in <code>@gpu(compute) void scale(ElementIndex e, @specialize float gain, ReadWriteBuffer&lt;float&gt; data)</code>, each distinct bit pattern of <code>gain</code> selects a pipeline. The shader reads it as a constant. It occupies no uniform space. Each stage numbers its marked parameters from zero in declaration order. A draw supplies both stage tuples.</p>
+<p>MSL writes function constants, SPIR-V writes specialization constants, and WGSL writes overrides. The CUDA driver fills the PTX constant declarations before submitting the module to the JIT. A device owns its compute variants. A render pipeline owns the variants of its vertex and pixel stages for its attachment formats and raster state. Preparing an entry uses zero defaults.</p>
+<h2 id="legality-and-layout-stage-3">Legality and layout (Stage 3)</h2>
+<p>The analyzer's GPU owner starts at each entry point and follows the call graph. Ordinary functions that an entry reaches are collected as GPU helpers without any annotation. For everything it reaches it rejects:</p>
+<ul>
+<li>a <code>class</code>, <code>string</code>, <code>Vector</code> or raw pointer in a function or in a struct that crosses to the GPU;</li>
+<li>exceptions, virtual dispatch and recursion.</li>
+</ul>
+<p><code>GpuStructLayout</code> computes one canonical aligned byte layout for every struct the GPU uses. The C emitter prints <code>_Static_assert(sizeof(...))</code> and <code>offsetof(...)</code> checks from it, so a C compiler that lays the struct out differently fails the build instead of corrupting a uniform.</p>
+<p>A package archive built with <code>--build-package</code> keeps the body of each exported pure, value-only function, as it already keeps generic bodies, so a consumer's GPU function can call a helper from a precompiled package.</p>
+<h2 id="irgpumodule-stages-4-and-5"><code>IRGpuModule</code> (Stages 4 and 5)</h2>
+<p>IR generation lowers the GPU functions of a program into an <code>IRGpuModule</code>, which replaces <code>IRGpuKernel</code>. It is typed, in SSA form, and independent of any shader language. It holds:</p>
+<ul>
+<li>the structs, with their byte offsets;</li>
+<li>the helper functions;</li>
+<li>the entry points, each typed as compute, vertex or pixel;</li>
+<li>a descriptor for every resource an entry binds, with its access (<code>ReadBuffer</code> or <code>ReadWriteBuffer</code>, and the texture equivalents);</li>
+<li>structured control flow: every <code>if</code>, loop and <code>switch</code> records its merge block, which SPIR-V and WGSL both require.</li>
+</ul>
+<p>All lowering happens here.</p>
+<p>The optimizer treats GPU entry points like functions in its reachability graph and removes shaders that no CPU code dispatches.</p>
+<h2 id="emitters-stage-6">Emitters (Stage 6)</h2>
+<p>Each emitter prints an <code>IRGpuModule</code> and performs no lowering.</p>
+<table>
+<thead><tr><th>Emitter</th><th>Python</th><th>Self-hosted</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td><code>MslEmitter</code></td><td><code>backend/msl_emitter.py</code></td><td><code>ir/gpu/Msl.btrc</code></td><td>MSL source, or a <code>.metallib</code> built offline with <code>xcrun metal</code></td></tr>
+<tr><td><code>SpirvEmitter</code></td><td><code>backend/spirv_emitter.py</code></td><td><code>ir/gpu/Spirv.btrc</code></td><td>SPIR-V 1.5 or 1.6 as 32-bit words</td></tr>
+<tr><td><code>PtxEmitter</code></td><td><code>backend/ptx_emitter.py</code></td><td><code>ir/gpu/Ptx.btrc</code></td><td>PTX for compute entry points</td></tr>
+<tr><td><code>WgslEmitter</code></td><td><code>backend/wgsl_emitter.py</code></td><td><code>ir/gpu/Wgsl.btrc</code></td><td>WGSL, behind <code>--gpu-target wgsl</code></td></tr>
+</tbody>
+</table>
+<p>Backend details stay inside each emitter's output format:</p>
+<ul>
+<li>MSL maps <code>Float16</code> and <code>BFloat16</code> to <code>half</code> and <code>bfloat</code>, <code>SharedMemory</code> to <code>threadgroup</code> storage and <code>workgroupBarrier()</code> to <code>threadgroup_barrier</code>. Its emitter also normalizes clip-space depth to <code>[0, 1]</code> and the orientation of texture coordinates, so vertex and pixel code is the same on Metal and Vulkan.</li>
+<li>SPIR-V carries explicit <code>Offset</code>, <code>ArrayStride</code> and <code>MatrixStride</code> decorations from <code>GpuStructLayout</code>, and <code>OpSelectionMerge</code> and <code>OpLoopMerge</code> from the module's merge blocks. CI runs <code>spirv-val</code> on every emitted module.</li>
+<li>PTX is loaded by the NVIDIA driver with <code>cuModuleLoadDataEx</code>, so a program needs no CUDA Toolkit at run time.</li>
+<li>WGSL links nothing on desktop. It is kept so a browser target can use it.</li>
+</ul>
+<p>The C emitter prints a typed descriptor for each kernel and pipeline. Calls to <code>GPUCommandBatch.dispatch</code>, <code>dispatch2D</code> and <code>GPURenderPass.draw</code> are checked against those descriptors at compile time, so user code has no binding indices or float-offset tables.</p>
+<h2 id="runtime-drivers">Runtime drivers</h2>
+<p><code>Library.GPU</code>'s public classes (<code>GPUDevice</code>, <code>GPUBuffer&lt;T&gt;</code>, the textures, <code>GPUCommandBatch</code>, <code>GPUSurfaceRenderer</code>, <code>GPUReadback</code>, the pipelines) sit on an internal driver interface, <code>BtrcGpuDriver</code>. Three drivers implement it:</p>
+<table>
+<thead><tr><th>Driver</th><th>Location</th><th>Links</th></tr></thead>
+<tbody>
+<tr><td>Metal</td><td><code>src/stdlib/GPU/Metal/</code></td><td><code>Metal.framework</code>, <code>QuartzCore</code></td></tr>
+<tr><td>Vulkan</td><td><code>src/stdlib/GPU/Vulkan/</code></td><td><code>libvulkan</code>, loaded at run time</td></tr>
+<tr><td>CUDA</td><td><code>src/stdlib/GPU/Cuda/</code></td><td><code>libcuda</code>, loaded at run time</td></tr>
+</tbody>
+</table>
+<p>The driver interface supports 64-bit buffer sizes and offsets, shared and memory-mapped buffers that need no copy on Apple Silicon, vertex, index, instanced and indirect draws, depth and stencil, MSAA, several render targets and completion fences. The runtime tracks buffer barriers and texture layouts for each pass from the declared access of each resource.</p>
+<p><code>src/runtime/gpu/</code> holds the runtime that compiled compute dispatches call. The driver selects Metal on macOS and iOS, Vulkan on Linux, Windows and Android, and CUDA on request. WGSL is an offline shader target.</p>
+<h2 id="testing">Testing</h2>
+<p>GPU corpus programs live in <code>tests/corpus/gpu/</code> and run through both compilers. The checkpoint that lands the backends also compares a CPU <code>double</code> reference against Metal, Vulkan and CUDA results on matrix multiplication, attention, normalization, softmax, cross-entropy and finite-difference gradients.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

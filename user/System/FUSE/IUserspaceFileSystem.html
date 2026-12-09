@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IUserspaceFileSystem · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li class="current"><a href="../../System/FUSE/index.html">System.FUSE</a>
+<ul>
+<li><a href="../../System/FUSE/FUSE.html">FUSE</a></li>
+<li><a href="../../System/FUSE/IUserspaceFileSystem.html">IUserspaceFileSystem</a></li>
+<li><a href="../../System/FUSE/Userspace.html">Userspace</a></li>
+<li><a href="../../System/FUSE/UserspaceForwarding.html">UserspaceForwarding</a></li>
+<li><a href="../../System/FUSE/UserspaceMemory.html">UserspaceMemory</a></li>
+<li><a href="../../System/FUSE/UserspaceRequest.html">UserspaceRequest</a></li>
+</ul>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IUserspaceFileSystem</h1>
+<p class="crumbs"><a href="../../System/FUSE/index.html">System.FUSE</a></p>
+<pre class="import"><code>import Library.System.FUSE.IUserspaceFileSystem;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>What a userspace file system implements, how it is mounted, and the interface a platform's mount provides.</p>
+<p><code>IUserspaceFileSystem</code> is the part every file system has: names, attributes, opening and reading files, and listing directories. The other interfaces are abilities a file system adds by implementing them: <code>IUserspaceWriter</code> to make, write, change and remove nodes, <code>IUserspaceLinker</code> for symbolic and hard links, <code>IUserspaceAttributeStore</code> for extended attributes and <code>IUserspaceSeeker</code> to find a sparse file's holes. The mount asks once, when it is made, which of them the file system implements, and answers &quot;not supported&quot; (<code>ENOSYS</code>) to the operations of the ones it lacks.</p>
+<p>Every method answers through its reply, exactly once, then or later. Keeping a reply and answering it after the method returns is how one operation waits for something without holding up the others. The mount calls the methods one at a time, on the thread that calls <code>UserspaceMount.step</code>.</p>
+<ul class="contents">
+<li><a href="#IUserspaceFileSystem"><code>IUserspaceFileSystem</code></a> <span class="kind">interface</span> The operations every userspace file system answers: names, attributes, reading files and listing directories.</li>
+<li><a href="#UserspaceChanges"><code>UserspaceChanges</code></a> <span class="kind">class</span> The attributes a change request names: each value comes with a flag that says whether it is to change.</li>
+<li><a href="#IUserspaceWriter"><code>IUserspaceWriter</code></a> <span class="kind">interface</span> The operations of a file system that can be changed: making, writing, changing, renaming and removing nodes.</li>
+<li><a href="#IUserspaceLinker"><code>IUserspaceLinker</code></a> <span class="kind">interface</span> The operations of a file system with links: reading and making symbolic links, and giving a node another name.</li>
+<li><a href="#IUserspaceAttributeStore"><code>IUserspaceAttributeStore</code></a> <span class="kind">interface</span> The operations of a file system with extended attributes.</li>
+<li><a href="#IUserspaceSeeker"><code>IUserspaceSeeker</code></a> <span class="kind">interface</span> The operation of a file system that knows where a sparse file's data and holes are.</li>
+<li><a href="#UserspaceOptions"><code>UserspaceOptions</code></a> <span class="kind">class</span> How a file system is mounted.</li>
+<li><a href="#IUserspaceMount"><code>IUserspaceMount</code></a> <span class="kind">interface</span> A mounted file system, as a platform's provider implements it.</li>
+</ul>
+<section class="symbol" id="IUserspaceFileSystem">
+<h2><span class="kind">interface</span> IUserspaceFileSystem</h2>
+<pre class="signature"><code>interface IUserspaceFileSystem</code></pre>
+<p>The operations every userspace file system answers: names, attributes, reading files and listing directories.</p>
+<p><code>UserspaceMemory</code> and <code>UserspaceForwarding</code> are complete implementations to read before writing one.</p>
+<h4>Example: A file system with one read-only file</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.System.FileSystem;
+import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceRequest;
+
+/* The root holds one file, &quot;hello&quot;, that reads &quot;hello\n&quot;. */
+class Hello implements IUserspaceFileSystem {
+	private UserspaceAttributes describe(long node) {
+		bool root = node == Userspace.root();
+		UserspaceAttributes attributes = UserspaceAttributes(root ? USERSPACE_DIRECTORY : USERSPACE_FILE, root ? 0o555 : 0o444);
+		attributes.number = node;
+		attributes.size = root ? 0L : 6L;
+		return attributes;
+	}
+
+	public void lookup(UserspaceEntryReply reply, long parent, string name) {
+		if (parent == Userspace.root() &amp;&amp; name == &quot;hello&quot;) { reply.found(UserspaceEntry(2L, self.describe(2L))); }
+		else { reply.missing(); }
+	}
+
+	public void forget(long node, long count) {}
+
+	public void attributes(UserspaceAttributesReply reply, long node, long handle) { reply.attributes(self.describe(node)); }
+
+	public void open(UserspaceOpenReply reply, long node, int flags) { reply.opened(node); }
+
+	public void read(UserspaceDataReply reply, long node, long handle, long offset, int size) {
+		Bytes text = Bytes.fromString(&quot;hello\n&quot;);
+		long start = offset &gt; (long)text.length ? (long)text.length : offset;
+		long end = start + (long)size &gt; (long)text.length ? (long)text.length : start + (long)size;
+		reply.data(text.slice((int)start, (int)end));
+	}
+
+	public void close(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
+
+	public void openDirectory(UserspaceOpenReply reply, long node) { reply.opened(node); }
+
+	public void list(UserspaceListReply reply, long node, long handle, long offset) {
+		if (offset &lt; 1L) { reply.add(UserspaceListed(&quot;hello&quot;, 2L, USERSPACE_FILE, 1L)); }
+		reply.done();
+	}
+
+	public void closeDirectory(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
+
+	public void statistics(UserspaceStatisticsReply reply, long node) { reply.statistics(UserspaceStatistics()); }
+}
+
+int main() {
+	string directory = FileSystem.tempDir(&quot;hello-&quot;);
+	UserspaceMount mount = Userspace.mount(Hello(), directory, UserspaceOptions());
+	mount.serve();
+	FileSystem.removeRecursive(directory);
+	return 0;
+}</code></pre>
+<section class="symbol" id="IUserspaceFileSystem.lookup">
+<h3><span class="kind">method</span> IUserspaceFileSystem.lookup</h3>
+<pre class="signature"><code>void lookup(UserspaceEntryReply reply, long parent, string name)</code></pre>
+<p>Finds the node that <code>name</code> names in the directory <code>parent</code>.</p>
+<p>Answer <code>reply.found</code> with its entry or <code>reply.missing</code>. Each entry found is one lookup that the kernel later gives back through <code>forget</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>one path component, never empty</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.forget">
+<h3><span class="kind">method</span> IUserspaceFileSystem.forget</h3>
+<pre class="signature"><code>void forget(long node, long count)</code></pre>
+<p>Takes back <code>count</code> lookups of <code>node</code>.</p>
+<p>When none are left, the kernel no longer knows the node and the file system may discard it. There is no reply.</p>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.attributes">
+<h3><span class="kind">method</span> IUserspaceFileSystem.attributes</h3>
+<pre class="signature"><code>void attributes(UserspaceAttributesReply reply, long node, long handle)</code></pre>
+<p>Reports a node's attributes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the handle of the open file the caller asked through, as with <code>fstat</code>, or 0</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.open">
+<h3><span class="kind">method</span> IUserspaceFileSystem.open</h3>
+<pre class="signature"><code>void open(UserspaceOpenReply reply, long node, int flags)</code></pre>
+<p>Opens a file.</p>
+<p>Answer <code>reply.opened</code> with a handle of the file system's choosing, or <code>reply.passthrough</code> with a real file.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>flags</code></dt><dd>the <code>open</code> flags the caller gave, such as <code>O_RDWR</code>; with <code>O_TRUNC</code> the file system empties the file itself</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.read">
+<h3><span class="kind">method</span> IUserspaceFileSystem.read</h3>
+<pre class="signature"><code>void read(UserspaceDataReply reply, long node, long handle, long offset, int size)</code></pre>
+<p>Reads up to <code>size</code> bytes of an open file from <code>offset</code>.</p>
+<p>Answer <code>reply.data</code> with the bytes; fewer than <code>size</code> mean the file ends there.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the open file's handle, as <code>open</code> answered it</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.close">
+<h3><span class="kind">method</span> IUserspaceFileSystem.close</h3>
+<pre class="signature"><code>void close(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes an open file: its last use is gone, so its handle may be released.</p>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.openDirectory">
+<h3><span class="kind">method</span> IUserspaceFileSystem.openDirectory</h3>
+<pre class="signature"><code>void openDirectory(UserspaceOpenReply reply, long node)</code></pre>
+<p>Opens a directory for listing.</p>
+<p>Answer <code>reply.opened</code> with a handle that <code>list</code> and <code>closeDirectory</code> get back.</p>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.list">
+<h3><span class="kind">method</span> IUserspaceFileSystem.list</h3>
+<pre class="signature"><code>void list(UserspaceListReply reply, long node, long handle, long offset)</code></pre>
+<p>Lists a directory's names from <code>offset</code> on.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the handle <code>openDirectory</code> answered</dd>
+<dt><code>offset</code></dt><dd>0 for the start, otherwise the <code>next</code> of the last name the kernel took</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.closeDirectory">
+<h3><span class="kind">method</span> IUserspaceFileSystem.closeDirectory</h3>
+<pre class="signature"><code>void closeDirectory(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes a directory opened with <code>openDirectory</code>.</p>
+</section>
+<section class="symbol" id="IUserspaceFileSystem.statistics">
+<h3><span class="kind">method</span> IUserspaceFileSystem.statistics</h3>
+<pre class="signature"><code>void statistics(UserspaceStatisticsReply reply, long node)</code></pre>
+<p>Reports the file system's room and counts, as <code>statfs</code> asks.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>node</code></dt><dd>the node the caller asked about</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="UserspaceChanges">
+<h2><span class="kind">class</span> UserspaceChanges</h2>
+<pre class="signature"><code>class UserspaceChanges</code></pre>
+<p>The attributes a change request names: each value comes with a flag that says whether it is to change.</p>
+<p><code>IUserspaceWriter.change</code> receives one. Values whose flag is false carry no meaning.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.IUserspaceFileSystem;
+
+UserspaceChanges changes = UserspaceChanges();
+changes.hasSize = true;
+changes.size = 0L;
+if (changes.hasPermissions || changes.hasOwner || changes.user != -1) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceChanges.hasPermissions">
+<h3><span class="kind">field</span> UserspaceChanges.hasPermissions</h3>
+<pre class="signature"><code>public bool hasPermissions</code></pre>
+<p>Whether <code>permissions</code> is to change.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.permissions">
+<h3><span class="kind">field</span> UserspaceChanges.permissions</h3>
+<pre class="signature"><code>public int permissions</code></pre>
+<p>The new permission bits.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.hasOwner">
+<h3><span class="kind">field</span> UserspaceChanges.hasOwner</h3>
+<pre class="signature"><code>public bool hasOwner</code></pre>
+<p>Whether the owner, the group or both are to change.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.user">
+<h3><span class="kind">field</span> UserspaceChanges.user</h3>
+<pre class="signature"><code>public int user</code></pre>
+<p>The new owner's user id, or -1 to keep the owner.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.group">
+<h3><span class="kind">field</span> UserspaceChanges.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p>The new group id, or -1 to keep the group.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.hasSize">
+<h3><span class="kind">field</span> UserspaceChanges.hasSize</h3>
+<pre class="signature"><code>public bool hasSize</code></pre>
+<p>Whether the size is to change, as <code>truncate</code> asks.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.size">
+<h3><span class="kind">field</span> UserspaceChanges.size</h3>
+<pre class="signature"><code>public long size</code></pre>
+<p>The new size in bytes.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.hasAccessed">
+<h3><span class="kind">field</span> UserspaceChanges.hasAccessed</h3>
+<pre class="signature"><code>public bool hasAccessed</code></pre>
+<p>Whether the access time is to change.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.accessedNow">
+<h3><span class="kind">field</span> UserspaceChanges.accessedNow</h3>
+<pre class="signature"><code>public bool accessedNow</code></pre>
+<p>Whether the access time becomes the current time, in place of <code>accessed</code>.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.accessed">
+<h3><span class="kind">field</span> UserspaceChanges.accessed</h3>
+<pre class="signature"><code>public long accessed</code></pre>
+<p>The new access time, in seconds since the Unix epoch.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.accessedNanoseconds">
+<h3><span class="kind">field</span> UserspaceChanges.accessedNanoseconds</h3>
+<pre class="signature"><code>public long accessedNanoseconds</code></pre>
+<p>The nanoseconds part of <code>accessed</code>.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.hasModified">
+<h3><span class="kind">field</span> UserspaceChanges.hasModified</h3>
+<pre class="signature"><code>public bool hasModified</code></pre>
+<p>Whether the modification time is to change.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.modifiedNow">
+<h3><span class="kind">field</span> UserspaceChanges.modifiedNow</h3>
+<pre class="signature"><code>public bool modifiedNow</code></pre>
+<p>Whether the modification time becomes the current time, in place of <code>modified</code>.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.modified">
+<h3><span class="kind">field</span> UserspaceChanges.modified</h3>
+<pre class="signature"><code>public long modified</code></pre>
+<p>The new modification time, in seconds since the Unix epoch.</p>
+</section>
+<section class="symbol" id="UserspaceChanges.modifiedNanoseconds">
+<h3><span class="kind">field</span> UserspaceChanges.modifiedNanoseconds</h3>
+<pre class="signature"><code>public long modifiedNanoseconds</code></pre>
+<p>The nanoseconds part of <code>modified</code>.</p>
+</section>
+</section>
+<section class="symbol" id="IUserspaceWriter">
+<h2><span class="kind">interface</span> IUserspaceWriter</h2>
+<pre class="signature"><code>interface IUserspaceWriter</code></pre>
+<p>The operations of a file system that can be changed: making, writing, changing, renaming and removing nodes.</p>
+<p>Without it, the mount fails each of these operations with <code>ENOSYS</code>.</p>
+<p class="see">See also: <a href="../../System/FUSE/UserspaceMemory.html"><code>UserspaceMemory</code></a></p>
+<section class="symbol" id="IUserspaceWriter.create">
+<h3><span class="kind">method</span> IUserspaceWriter.create</h3>
+<pre class="signature"><code>void create(UserspaceCreateReply reply, long parent, string name, int permissions, int flags)</code></pre>
+<p>Makes a new file and opens it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permissions</code></dt><dd>the new file's permission bits, with the caller's umask already applied</dd>
+<dt><code>flags</code></dt><dd>the <code>open</code> flags the caller gave</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.write">
+<h3><span class="kind">method</span> IUserspaceWriter.write</h3>
+<pre class="signature"><code>void write(UserspaceWriteReply reply, long node, long handle, long offset, Bytes data)</code></pre>
+<p>Writes <code>data</code> to an open file at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>at most 1 MiB, the largest write the mount accepts</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.change">
+<h3><span class="kind">method</span> IUserspaceWriter.change</h3>
+<pre class="signature"><code>void change(UserspaceAttributesReply reply, long node, long handle, UserspaceChanges changes)</code></pre>
+<p>Changes the attributes that <code>changes</code> names, then answers with the node's new attributes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the open file the change came through, as with <code>ftruncate</code>, or 0</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.makeDirectory">
+<h3><span class="kind">method</span> IUserspaceWriter.makeDirectory</h3>
+<pre class="signature"><code>void makeDirectory(UserspaceEntryReply reply, long parent, string name, int permissions)</code></pre>
+<p>Makes a directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permissions</code></dt><dd>the new directory's permission bits, with the caller's umask already applied</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.remove">
+<h3><span class="kind">method</span> IUserspaceWriter.remove</h3>
+<pre class="signature"><code>void remove(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes a name that is not a directory, as <code>unlink</code> asks.</p>
+</section>
+<section class="symbol" id="IUserspaceWriter.removeDirectory">
+<h3><span class="kind">method</span> IUserspaceWriter.removeDirectory</h3>
+<pre class="signature"><code>void removeDirectory(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes an empty directory, as <code>rmdir</code> asks.</p>
+</section>
+<section class="symbol" id="IUserspaceWriter.rename">
+<h3><span class="kind">method</span> IUserspaceWriter.rename</h3>
+<pre class="signature"><code>void rename(UserspaceDoneReply reply, long parent, string name, long newParent, string newName, bool exclusive, bool exchange)</code></pre>
+<p>Moves the name <code>name</code> in <code>parent</code> to <code>newName</code> in <code>newParent</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>exclusive</code></dt><dd>fail with <code>EEXIST</code> rather than replace an existing <code>newName</code> (<code>RENAME_NOREPLACE</code>)</dd>
+<dt><code>exchange</code></dt><dd>swap the two names, both of which must exist (<code>RENAME_EXCHANGE</code>)</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.flush">
+<h3><span class="kind">method</span> IUserspaceWriter.flush</h3>
+<pre class="signature"><code>void flush(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Reports that one of the descriptors of an open file was closed.</p>
+</section>
+<section class="symbol" id="IUserspaceWriter.synchronize">
+<h3><span class="kind">method</span> IUserspaceWriter.synchronize</h3>
+<pre class="signature"><code>void synchronize(UserspaceDoneReply reply, long node, long handle, bool dataOnly)</code></pre>
+<p>Saves an open file or directory to stable storage, as <code>fsync</code> asks.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>dataOnly</code></dt><dd>only the contents need saving, as <code>fdatasync</code> asks</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceWriter.allocate">
+<h3><span class="kind">method</span> IUserspaceWriter.allocate</h3>
+<pre class="signature"><code>void allocate(UserspaceDoneReply reply, long node, long handle, int mode, long offset, long length)</code></pre>
+<p>Reserves, frees or zeroes a range of an open file, as <code>fallocate</code> asks.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the <code>fallocate</code> mode bits; 0 reserves the range</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="IUserspaceLinker">
+<h2><span class="kind">interface</span> IUserspaceLinker</h2>
+<pre class="signature"><code>interface IUserspaceLinker</code></pre>
+<p>The operations of a file system with links: reading and making symbolic links, and giving a node another name.</p>
+<section class="symbol" id="IUserspaceLinker.readLink">
+<h3><span class="kind">method</span> IUserspaceLinker.readLink</h3>
+<pre class="signature"><code>void readLink(UserspaceDataReply reply, long node)</code></pre>
+<p>Reads a symbolic link's target.</p>
+</section>
+<section class="symbol" id="IUserspaceLinker.symbolicLink">
+<h3><span class="kind">method</span> IUserspaceLinker.symbolicLink</h3>
+<pre class="signature"><code>void symbolicLink(UserspaceEntryReply reply, long parent, string name, string target)</code></pre>
+<p>Makes a symbolic link <code>name</code> in <code>parent</code> that points to <code>target</code>.</p>
+</section>
+<section class="symbol" id="IUserspaceLinker.link">
+<h3><span class="kind">method</span> IUserspaceLinker.link</h3>
+<pre class="signature"><code>void link(UserspaceEntryReply reply, long node, long newParent, string newName)</code></pre>
+<p>Gives the existing <code>node</code> another name, <code>newName</code> in <code>newParent</code>: a hard link.</p>
+</section>
+</section>
+<section class="symbol" id="IUserspaceAttributeStore">
+<h2><span class="kind">interface</span> IUserspaceAttributeStore</h2>
+<pre class="signature"><code>interface IUserspaceAttributeStore</code></pre>
+<p>The operations of a file system with extended attributes.</p>
+<p>The two replies of <code>attribute</code> and <code>attributeNames</code> share one answer: use <code>sized</code> when the caller asked with no room, <code>reply</code> otherwise.</p>
+<section class="symbol" id="IUserspaceAttributeStore.attribute">
+<h3><span class="kind">method</span> IUserspaceAttributeStore.attribute</h3>
+<pre class="signature"><code>void attribute(UserspaceDataReply reply, UserspaceSizeReply sized, long node, string name, int size)</code></pre>
+<p>Reads the value of the extended attribute <code>name</code>.</p>
+<p>Answer <code>reply.data</code> with the value, or fail with <code>UserspaceError.noAttribute</code> when there is none and <code>UserspaceError.tooSmall</code> when the value is longer than <code>size</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>size</code></dt><dd>the room the caller has; 0 asks only how long the value is, to be answered through <code>sized</code></dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceAttributeStore.attributeNames">
+<h3><span class="kind">method</span> IUserspaceAttributeStore.attributeNames</h3>
+<pre class="signature"><code>void attributeNames(UserspaceDataReply reply, UserspaceSizeReply sized, long node, int size)</code></pre>
+<p>Lists the names of a node's extended attributes, each followed by a zero byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>size</code></dt><dd>the room the caller has; 0 asks only how long the list is, to be answered through <code>sized</code></dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceAttributeStore.setAttribute">
+<h3><span class="kind">method</span> IUserspaceAttributeStore.setAttribute</h3>
+<pre class="signature"><code>void setAttribute(UserspaceDoneReply reply, long node, string name, Bytes value, int flags)</code></pre>
+<p>Sets an extended attribute.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>flags</code></dt><dd><code>XATTR_CREATE</code> to fail when it exists, <code>XATTR_REPLACE</code> to fail when it does not, or 0</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceAttributeStore.removeAttribute">
+<h3><span class="kind">method</span> IUserspaceAttributeStore.removeAttribute</h3>
+<pre class="signature"><code>void removeAttribute(UserspaceDoneReply reply, long node, string name)</code></pre>
+<p>Removes an extended attribute.</p>
+</section>
+</section>
+<section class="symbol" id="IUserspaceSeeker">
+<h2><span class="kind">interface</span> IUserspaceSeeker</h2>
+<pre class="signature"><code>interface IUserspaceSeeker</code></pre>
+<p>The operation of a file system that knows where a sparse file's data and holes are.</p>
+<section class="symbol" id="IUserspaceSeeker.seek">
+<h3><span class="kind">method</span> IUserspaceSeeker.seek</h3>
+<pre class="signature"><code>void seek(UserspaceOffsetReply reply, long node, long handle, long offset, bool toHole)</code></pre>
+<p>Finds the next data, or the next hole, at or after <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>toHole</code></dt><dd>look for a hole (<code>SEEK_HOLE</code>) rather than data (<code>SEEK_DATA</code>)</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="UserspaceOptions">
+<h2><span class="kind">class</span> UserspaceOptions</h2>
+<pre class="signature"><code>class UserspaceOptions</code></pre>
+<p>How a file system is mounted.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.IUserspaceFileSystem;
+
+UserspaceOptions options = UserspaceOptions();
+options.name = &quot;notes&quot;;
+options.allowOthers = true;
+if (!options.kernelPermissions || options.passthrough || options.user != -1) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceOptions.name">
+<h3><span class="kind">field</span> UserspaceOptions.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The mount's source, and the second half of its type, <code>fuse.&lt;name&gt;</code>; at most 90 bytes, or mounting fails.</p>
+</section>
+<section class="symbol" id="UserspaceOptions.allowOthers">
+<h3><span class="kind">field</span> UserspaceOptions.allowOthers</h3>
+<pre class="signature"><code>public bool allowOthers</code></pre>
+<p>Whether users other than <code>user</code> may use the mount (<code>allow_other</code>).</p>
+</section>
+<section class="symbol" id="UserspaceOptions.kernelPermissions">
+<h3><span class="kind">field</span> UserspaceOptions.kernelPermissions</h3>
+<pre class="signature"><code>public bool kernelPermissions</code></pre>
+<p>Whether the kernel checks permissions against the attributes before asking the file system (<code>default_permissions</code>). Off, the kernel checks nothing and every decision is the file system's.</p>
+</section>
+<section class="symbol" id="UserspaceOptions.passthrough">
+<h3><span class="kind">field</span> UserspaceOptions.passthrough</h3>
+<pre class="signature"><code>public bool passthrough</code></pre>
+<p>Whether to ask the kernel to read and write the files answered with <code>UserspaceOpenReply.passthrough</code> directly. <code>UserspaceMount.passthrough</code> says whether it agreed.</p>
+</section>
+<section class="symbol" id="UserspaceOptions.user">
+<h3><span class="kind">field</span> UserspaceOptions.user</h3>
+<pre class="signature"><code>public int user</code></pre>
+<p>The user that owns the mount, or -1 for the user running the file system. Without <code>allowOthers</code>, it is the only user let in.</p>
+</section>
+<section class="symbol" id="UserspaceOptions.group">
+<h3><span class="kind">field</span> UserspaceOptions.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p>The group that owns the mount, or -1 for the group running the file system.</p>
+</section>
+</section>
+<section class="symbol" id="IUserspaceMount">
+<h2><span class="kind">interface</span> IUserspaceMount</h2>
+<pre class="signature"><code>interface IUserspaceMount</code></pre>
+<p>A mounted file system, as a platform's provider implements it.</p>
+<p><code>Userspace.mount</code> returns it wrapped in a <code>UserspaceMount</code>, which is what programs use; each method here is documented there.</p>
+<p class="see">See also: <a href="../../System/FUSE/Userspace.html#UserspaceMount"><code>UserspaceMount</code></a></p>
+<section class="symbol" id="IUserspaceMount.handle">
+<h3><span class="kind">method</span> IUserspaceMount.handle</h3>
+<pre class="signature"><code>int handle()</code></pre>
+<p>The descriptor that becomes readable when a request waits.</p>
+<h4>Returns</h4>
+<p>the descriptor, or -1 once closed</p>
+</section>
+<section class="symbol" id="IUserspaceMount.step">
+<h3><span class="kind">method</span> IUserspaceMount.step</h3>
+<pre class="signature"><code>bool step()</code></pre>
+<p>Takes one request and calls the file system with it.</p>
+<h4>Returns</h4>
+<p>false once the mount is gone</p>
+</section>
+<section class="symbol" id="IUserspaceMount.isOpen">
+<h3><span class="kind">method</span> IUserspaceMount.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Whether the mount is still in place.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, or once <code>step</code> found the mount gone</p>
+</section>
+<section class="symbol" id="IUserspaceMount.passthrough">
+<h3><span class="kind">method</span> IUserspaceMount.passthrough</h3>
+<pre class="signature"><code>bool passthrough()</code></pre>
+<p>Whether the kernel agreed to read and write passed-through files directly.</p>
+<h4>Returns</h4>
+<p>true once the handshake, the first request, agreed to it; false before</p>
+</section>
+<section class="symbol" id="IUserspaceMount.forgetName">
+<h3><span class="kind">method</span> IUserspaceMount.forgetName</h3>
+<pre class="signature"><code>void forgetName(long parent, string name)</code></pre>
+<p>Tells the kernel to forget what it remembers of <code>name</code> in <code>parent</code>.</p>
+</section>
+<section class="symbol" id="IUserspaceMount.forgetContents">
+<h3><span class="kind">method</span> IUserspaceMount.forgetContents</h3>
+<pre class="signature"><code>void forgetContents(long node, long offset, long length)</code></pre>
+<p>Tells the kernel to forget a node's cached contents, or only its attributes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>where the range starts, or below 0 to forget only the attributes</dd>
+<dt><code>length</code></dt><dd>how many bytes to forget, or 0 for everything from <code>offset</code></dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceMount.close">
+<h3><span class="kind">method</span> IUserspaceMount.close</h3>
+<pre class="signature"><code>void close()</code></pre>
+<p>Unmounts and closes the device.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

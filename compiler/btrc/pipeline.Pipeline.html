@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipeline.Pipeline · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>pipeline.Pipeline</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Instance-owned orchestration for the six-stage self-hosted compiler pipeline.</p>
+<ul class="contents">
+<li><a href="#StdlibArchiveAdapter"><code>StdlibArchiveAdapter</code></a> <span class="kind">class</span> Shapes compiler IR into and out of persisted stdlib archive payloads.</li>
+<li><a href="#PackageArchiveAdapter"><code>PackageArchiveAdapter</code></a> <span class="kind">class</span> Adapts compiler IR to and from persisted user-package archive payloads.</li>
+<li><a href="#CompilerPipeline"><code>CompilerPipeline</code></a> <span class="kind">class</span> Orchestrates resolution, parsing, semantic analysis, IR lowering, optimization, and emission.</li>
+</ul>
+<section class="symbol" id="StdlibArchiveAdapter">
+<h2><span class="kind">class</span> StdlibArchiveAdapter</h2>
+<pre class="signature"><code>class StdlibArchiveAdapter</code></pre>
+<p>Shapes compiler IR into and out of persisted stdlib archive payloads.</p>
+<section class="symbol" id="StdlibArchiveAdapter.runtimeCatalog">
+<h3><span class="kind">field</span> StdlibArchiveAdapter.runtimeCatalog</h3>
+<pre class="signature"><code>private RuntimeHelperCatalog runtimeCatalog</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.repository">
+<h3><span class="kind">field</span> StdlibArchiveAdapter.repository</h3>
+<pre class="signature"><code>private IBtrccStdlibArchive? repository</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.StdlibArchiveAdapter">
+<h3><span class="kind">constructor</span> StdlibArchiveAdapter.StdlibArchiveAdapter</h3>
+<pre class="signature"><code>public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog, IBtrccStdlibArchive? repository = null)</code></pre>
+<p>Creates a stdlib archive adapter using <code>runtimeCatalog</code> and an optional <code>repository</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.configured">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.configured</h3>
+<pre class="signature"><code>private IBtrccStdlibArchive configured()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.helperGroupNames">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.helperGroupNames</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; helperGroupNames()</code></pre>
+<p>Returns the runtime state group names owned by a stdlib archive.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.helperGroup">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.helperGroup</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; helperGroup(string group)</code></pre>
+<p>Returns the runtime helper names belonging to mutable-state <code>group</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.apiRoots">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.apiRoots</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; apiRoots(string group)</code></pre>
+<p>Returns the public runtime entry points that access state <code>group</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.archiveApiNames">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.archiveApiNames</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; archiveApiNames()</code></pre>
+<p>Returns the thread runtime helpers exported as single-function archive APIs.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.sortedNames">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.sortedNames</h3>
+<pre class="signature"><code>class JSONValue sortedNames(Vector&lt;string&gt; names)</code></pre>
+<p>Encodes <code>names</code> as a JSON string array sorted in code-point order.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.nameSet">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.nameSet</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; nameSet(JSONValue names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.macroKey">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.macroKey</h3>
+<pre class="signature"><code>private string macroKey(string name, bool functionLike, Vector&lt;string&gt; params, string replacement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.dependencyClosure">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.dependencyClosure</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; dependencyClosure(Map&lt;string, bool&gt; roots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.completeHelpers">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.completeHelpers</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; completeHelpers(IRModule module, Map&lt;string, bool&gt; structuredHeaders)</code></pre>
+<p>Computes the closed set of runtime helpers an archive must define once for <code>module</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.externizeToplevel">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.externizeToplevel</h3>
+<pre class="signature"><code>private string externizeToplevel(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.typeOrDirective">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.typeOrDirective</h3>
+<pre class="signature"><code>private bool typeOrDirective(string unit)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.definesFunction">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.definesFunction</h3>
+<pre class="signature"><code>private bool definesFunction(string unit, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.inlineToplevelFunctions">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.inlineToplevelFunctions</h3>
+<pre class="signature"><code>public string inlineToplevelFunctions(string source)</code></pre>
+<p>Marks top-level functions in <code>source</code> as <code>static inline</code> for header-only helpers.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.deriveSharedDeclarations">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.deriveSharedDeclarations</h3>
+<pre class="signature"><code>public string deriveSharedDeclarations(string source)</code></pre>
+<p>Derives header prototypes and <code>extern</code> declarations for a shared runtime helper.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.deriveSharedImplementation">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.deriveSharedImplementation</h3>
+<pre class="signature"><code>public string deriveSharedImplementation(string source)</code></pre>
+<p>Derives implementation-unit definitions for a shared runtime helper.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.deriveArchiveApiDeclarations">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.deriveArchiveApiDeclarations</h3>
+<pre class="signature"><code>public string deriveArchiveApiDeclarations(string source, string publicName)</code></pre>
+<p>Derives header declarations exposing only <code>publicName</code> from an archive API helper.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.deriveArchiveApiImplementation">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.deriveArchiveApiImplementation</h3>
+<pre class="signature"><code>public string deriveArchiveApiImplementation(string source, string publicName)</code></pre>
+<p>Derives the implementation unit for an archive API helper exporting <code>publicName</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.metadata">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.metadata</h3>
+<pre class="signature"><code>public JSONValue metadata(IRModule module, Vector&lt;string&gt; sharedHelpers)</code></pre>
+<p>Builds the archive manifest metadata describing every symbol exported by <code>module</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.partition">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.partition</h3>
+<pre class="signature"><code>public int partition(IRModule module, JSONValue manifest, string headerInclude, int includeIndex)</code></pre>
+<p>Removes archive-provided declarations from <code>module</code> and inserts <code>#include</code> for <code>headerInclude</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.partitionHelpers">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.partitionHelpers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; partitionHelpers(IRModule module, Map&lt;string, bool&gt; archiveHelpers, Vector&lt;string&gt; declarations)</code></pre>
+<p>Splits <code>module</code> helpers into archive definitions and header declarations, returning shared names.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.transformModule">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.transformModule</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; transformModule(IRModule module, Vector&lt;string&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.publish">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.publish</h3>
+<pre class="signature"><code>public JSONValue publish(string outDir, IRModule module, string stdlibSource, string target)</code></pre>
+<p>Transforms, emits, and publishes a precompiled stdlib archive into <code>outDir</code>.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.rejectUserOverrides">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.rejectUserOverrides</h3>
+<pre class="signature"><code>private void rejectUserOverrides(Vector&lt;string&gt; declaredNames, JSONValue manifest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StdlibArchiveAdapter.consume">
+<h3><span class="kind">method</span> StdlibArchiveAdapter.consume</h3>
+<pre class="signature"><code>public int consume(IRModule module, Vector&lt;string&gt; declaredNames, string archiveDir, string stdlibSource, string target, Map&lt;string, bool&gt; archiveHelpers)</code></pre>
+<p>Partitions <code>module</code> against an authenticated precompiled stdlib archive in <code>archiveDir</code>.</p>
+</section>
+</section>
+<section class="symbol" id="PackageArchiveAdapter">
+<h2><span class="kind">class</span> PackageArchiveAdapter</h2>
+<pre class="signature"><code>class PackageArchiveAdapter</code></pre>
+<p>Adapts compiler IR to and from persisted user-package archive payloads.</p>
+<section class="symbol" id="PackageArchiveAdapter.repository">
+<h3><span class="kind">field</span> PackageArchiveAdapter.repository</h3>
+<pre class="signature"><code>private IBtrccPackageArchive? repository</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.stdlibAdapter">
+<h3><span class="kind">field</span> PackageArchiveAdapter.stdlibAdapter</h3>
+<pre class="signature"><code>private StdlibArchiveAdapter stdlibAdapter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.runtimeCatalog">
+<h3><span class="kind">field</span> PackageArchiveAdapter.runtimeCatalog</h3>
+<pre class="signature"><code>private RuntimeHelperCatalog runtimeCatalog</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.PackageArchiveAdapter">
+<h3><span class="kind">constructor</span> PackageArchiveAdapter.PackageArchiveAdapter</h3>
+<pre class="signature"><code>public PackageArchiveAdapter(IBtrccPackageArchive? repository, RuntimeHelperCatalog runtimeCatalog)</code></pre>
+<p>Creates a package archive adapter backed by <code>repository</code> and <code>runtimeCatalog</code>.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.configured">
+<h3><span class="kind">method</span> PackageArchiveAdapter.configured</h3>
+<pre class="signature"><code>private IBtrccPackageArchive configured()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.transformModule">
+<h3><span class="kind">method</span> PackageArchiveAdapter.transformModule</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; transformModule(IRModule module, Vector&lt;string&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.publish">
+<h3><span class="kind">method</span> PackageArchiveAdapter.publish</h3>
+<pre class="signature"><code>public JSONValue publish(string outDir, string packageName, string packageRoot, Vector&lt;string&gt; exports, Map&lt;string, string&gt; sourceEntries, IRModule module, FeNativeLinkPlan nativePlan, string target, Map&lt;string, string&gt; blockingEffects)</code></pre>
+<p>Transforms, emits, and publishes a precompiled user-package archive into <code>outDir</code>.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.loadBlockingEffects">
+<h3><span class="kind">method</span> PackageArchiveAdapter.loadBlockingEffects</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; loadBlockingEffects(Vector&lt;string&gt; archiveDirs, string target)</code></pre>
+<p>Loads inferred blocking effects from precompiled package archives before semantic analysis.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.rejectUserOverrides">
+<h3><span class="kind">method</span> PackageArchiveAdapter.rejectUserOverrides</h3>
+<pre class="signature"><code>private void rejectUserOverrides(Vector&lt;string&gt; declaredNames, Vector&lt;string&gt; declaredFiles, JSONValue manifest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageArchiveAdapter.consume">
+<h3><span class="kind">method</span> PackageArchiveAdapter.consume</h3>
+<pre class="signature"><code>public int consume(IRModule module, Vector&lt;string&gt; declaredNames, Vector&lt;string&gt; declaredFiles, string archiveDir, string target, int includeIndex, Map&lt;string, bool&gt; archiveHelpers)</code></pre>
+<p>Partitions <code>module</code> against an authenticated package archive and returns the next include index.</p>
+</section>
+</section>
+<section class="symbol" id="CompilerPipeline">
+<h2><span class="kind">class</span> CompilerPipeline</h2>
+<pre class="signature"><code>class CompilerPipeline</code></pre>
+<p>Orchestrates resolution, parsing, semantic analysis, IR lowering, optimization, and emission.</p>
+<section class="symbol" id="CompilerPipeline.grammar">
+<h3><span class="kind">field</span> CompilerPipeline.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.stdlib">
+<h3><span class="kind">field</span> CompilerPipeline.stdlib</h3>
+<pre class="signature"><code>private FeStdlibRepository stdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.stdlibSymbols">
+<h3><span class="kind">field</span> CompilerPipeline.stdlibSymbols</h3>
+<pre class="signature"><code>private FeStdlibSymbolIndex stdlibSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.hostedAbi">
+<h3><span class="kind">field</span> CompilerPipeline.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.sourceFiles">
+<h3><span class="kind">field</span> CompilerPipeline.sourceFiles</h3>
+<pre class="signature"><code>private FeSourceFileReader sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.nativeHeaderReader">
+<h3><span class="kind">field</span> CompilerPipeline.nativeHeaderReader</h3>
+<pre class="signature"><code>private FeNativeHeaderReader nativeHeaderReader</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.directiveCache">
+<h3><span class="kind">field</span> CompilerPipeline.directiveCache</h3>
+<pre class="signature"><code>private FeDirectiveCache? directiveCache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.moduleUnitStore">
+<h3><span class="kind">field</span> CompilerPipeline.moduleUnitStore</h3>
+<pre class="signature"><code>private IBtrccArtifactCache? moduleUnitStore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.packageArchive">
+<h3><span class="kind">field</span> CompilerPipeline.packageArchive</h3>
+<pre class="signature"><code>private IBtrccPackageArchive? packageArchive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.stdlibArchive">
+<h3><span class="kind">field</span> CompilerPipeline.stdlibArchive</h3>
+<pre class="signature"><code>private IBtrccStdlibArchive? stdlibArchive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.pendingPackage">
+<h3><span class="kind">field</span> CompilerPipeline.pendingPackage</h3>
+<pre class="signature"><code>private BtrccPackageBuild? pendingPackage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.pendingStdlib">
+<h3><span class="kind">field</span> CompilerPipeline.pendingStdlib</h3>
+<pre class="signature"><code>private BtrccStdlibBuild? pendingStdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.pendingNatives">
+<h3><span class="kind">field</span> CompilerPipeline.pendingNatives</h3>
+<pre class="signature"><code>private FeNativeDeclarationImporter? pendingNatives</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.workerPools">
+<h3><span class="kind">field</span> CompilerPipeline.workerPools</h3>
+<pre class="signature"><code>private IWorkerPoolFactory? workerPools</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.gpuMetallibCompiler">
+<h3><span class="kind">field</span> CompilerPipeline.gpuMetallibCompiler</h3>
+<pre class="signature"><code>private GpuMetallibCompiler? gpuMetallibCompiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.macroRulesValue">
+<h3><span class="kind">field</span> CompilerPipeline.macroRulesValue</h3>
+<pre class="signature"><code>private SourceMacroRules? macroRulesValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.targetEnvironmentsValue">
+<h3><span class="kind">field</span> CompilerPipeline.targetEnvironmentsValue</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalEnvironment&gt;? targetEnvironmentsValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.CompilerPipeline">
+<h3><span class="kind">constructor</span> CompilerPipeline.CompilerPipeline</h3>
+<pre class="signature"><code>public CompilerPipeline(GrammarInfo grammar, string stdlibDirectory, FeSourceFileReader sourceFiles, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, FeDirectiveCache? directiveCache = null)</code></pre>
+<p>Creates a compiler pipeline bound to <code>grammar</code>, <code>stdlibDirectory</code>, and source/header readers.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.failure">
+<h3><span class="kind">method</span> CompilerPipeline.failure</h3>
+<pre class="signature"><code>private BtrccCompilationResult failure(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.setModuleUnitStore">
+<h3><span class="kind">method</span> CompilerPipeline.setModuleUnitStore</h3>
+<pre class="signature"><code>public void setModuleUnitStore(IBtrccArtifactCache? store)</code></pre>
+<p>Sets the persistent cache store for module units, or disables reuse when null.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.setPackageArchive">
+<h3><span class="kind">method</span> CompilerPipeline.setPackageArchive</h3>
+<pre class="signature"><code>public void setPackageArchive(IBtrccPackageArchive? repository)</code></pre>
+<p>Sets the package archive repository used by <code>--build-package</code> and <code>--package-archive</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.setStdlibArchive">
+<h3><span class="kind">method</span> CompilerPipeline.setStdlibArchive</h3>
+<pre class="signature"><code>public void setStdlibArchive(IBtrccStdlibArchive? repository)</code></pre>
+<p>Sets the stdlib archive repository used by <code>--build-stdlib</code> and <code>--stdlib</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.setWorkerPools">
+<h3><span class="kind">method</span> CompilerPipeline.setWorkerPools</h3>
+<pre class="signature"><code>public void setWorkerPools(IWorkerPoolFactory? pools)</code></pre>
+<p>Sets the worker pool factory for parallel module-unit lowering, or runs in-process when null.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.setGpuMetallibCompiler">
+<h3><span class="kind">method</span> CompilerPipeline.setGpuMetallibCompiler</h3>
+<pre class="signature"><code>public void setGpuMetallibCompiler(GpuMetallibCompiler? compiler)</code></pre>
+<p>Sets the offline Metal library compiler used by <code>--gpu-metallib</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.positionedDiagnostic">
+<h3><span class="kind">method</span> CompilerPipeline.positionedDiagnostic</h3>
+<pre class="signature"><code>private string positionedDiagnostic(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.visibilityDiagnostic">
+<h3><span class="kind">method</span> CompilerPipeline.visibilityDiagnostic</h3>
+<pre class="signature"><code>private string visibilityDiagnostic(Vector&lt;FeVisibilityDiagnostic&gt; diagnostics)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.renderedWarnings">
+<h3><span class="kind">method</span> CompilerPipeline.renderedWarnings</h3>
+<pre class="signature"><code>private string renderedWarnings(Analyzed analyzed, FeResolvedSource resolved, string sourcePath)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.irDump">
+<h3><span class="kind">method</span> CompilerPipeline.irDump</h3>
+<pre class="signature"><code>private BtrccCompilationResult irDump(IRModule module, Analyzed analyzed, FeResolvedSource resolved, BtrccResolvedCompilation input, FeResolvedPackages packages, bool gpuOnly)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.errorEffectsDump">
+<h3><span class="kind">method</span> CompilerPipeline.errorEffectsDump</h3>
+<pre class="signature"><code>private BtrccCompilationResult errorEffectsDump(IRModule module, Analyzed analyzed, FeResolvedSource resolved, BtrccResolvedCompilation input, FeResolvedPackages packages)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.macroRules">
+<h3><span class="kind">method</span> CompilerPipeline.macroRules</h3>
+<pre class="signature"><code>public SourceMacroRules macroRules()</code></pre>
+<p>Returns the cached <code>#define</code>/<code>#undef</code> naming rules shared by conditioning and analysis.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.conditionalEnvironment">
+<h3><span class="kind">method</span> CompilerPipeline.conditionalEnvironment</h3>
+<pre class="signature"><code>public FeConditionalEnvironment conditionalEnvironment(FeResolvedPackages packages)</code></pre>
+<p>Builds the preprocessor conditional environment for <code>packages</code> and its target.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.targetEnvironments">
+<h3><span class="kind">method</span> CompilerPipeline.targetEnvironments</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalEnvironment&gt; targetEnvironments()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.compile">
+<h3><span class="kind">method</span> CompilerPipeline.compile</h3>
+<pre class="signature"><code>public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options)</code></pre>
+<p>Resolves and compiles <code>source</code> from <code>sourcePath</code> under <code>options</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.discoverPackageModules">
+<h3><span class="kind">method</span> CompilerPipeline.discoverPackageModules</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; discoverPackageModules(string packageRoot, Map&lt;string, bool&gt; excluded)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.buildPackageArchive">
+<h3><span class="kind">method</span> CompilerPipeline.buildPackageArchive</h3>
+<pre class="signature"><code>public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target)</code></pre>
+<p>Compiles the package at <code>packageDir</code> and publishes its archive to <code>outDir</code> for <code>target</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.resolveCanonicalStdlib">
+<h3><span class="kind">method</span> CompilerPipeline.resolveCanonicalStdlib</h3>
+<pre class="signature"><code>private FeResolvedSource resolveCanonicalStdlib(FePackageTarget targetObj, FeResolvedPackages resolvedPackages)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.buildStdlibArchive">
+<h3><span class="kind">method</span> CompilerPipeline.buildStdlibArchive</h3>
+<pre class="signature"><code>public BtrccCompilationResult buildStdlibArchive(string outDir, string target)</code></pre>
+<p>Compiles the standard library and publishes its archive to <code>outDir</code> for <code>target</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.publishStdlibArchive">
+<h3><span class="kind">method</span> CompilerPipeline.publishStdlibArchive</h3>
+<pre class="signature"><code>private BtrccCompilationResult publishStdlibArchive(BtrccStdlibBuild build, IRModule module, RuntimeHelperCatalog runtimeHelpers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.publishPackageArchive">
+<h3><span class="kind">method</span> CompilerPipeline.publishPackageArchive</h3>
+<pre class="signature"><code>private BtrccCompilationResult publishPackageArchive(BtrccPackageBuild build, IRModule module, FeResolvedSource resolved, FeResolvedPackages packages, RuntimeHelperCatalog runtimeHelpers, Map&lt;string, string&gt; blockingEffects)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.consumeArchives">
+<h3><span class="kind">method</span> CompilerPipeline.consumeArchives</h3>
+<pre class="signature"><code>private string consumeArchives(IRModule module, Vector&lt;Node&gt; sourceDeclarations, FeResolvedSource resolved, FePackageTarget packageTarget, BtrccOptions options, IROptimizer optimizer, RuntimeHelperCatalog runtimeHelpers, string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.resolve">
+<h3><span class="kind">method</span> CompilerPipeline.resolve</h3>
+<pre class="signature"><code>public BtrccResolvedCompilation resolve(string source, string sourcePath, BtrccOptions options)</code></pre>
+<p>Resolves imports, packages, native headers, and cache identities for <code>source</code>.</p>
+</section>
+<section class="symbol" id="CompilerPipeline.compileResolved">
+<h3><span class="kind">method</span> CompilerPipeline.compileResolved</h3>
+<pre class="signature"><code>public BtrccCompilationResult compileResolved(BtrccResolvedCompilation input, BtrccOptions options)</code></pre>
+<p>Runs parsing, analysis, lowering, optimization, and emission on a resolved compilation.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

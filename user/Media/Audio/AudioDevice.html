@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AudioDevice · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li class="current"><a href="../../Media/Audio/index.html">Media.Audio</a>
+<ul>
+<li><a href="../../Media/Audio/Audio.html">Audio</a></li>
+<li><a href="../../Media/Audio/AudioDevice.html">AudioDevice</a></li>
+<li><a href="../../Media/Audio/RealtimeAudio.html">RealtimeAudio</a></li>
+<li><a href="../../Media/Audio/RealtimeAudioRouter.html">RealtimeAudioRouter</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>AudioDevice</h1>
+<p class="crumbs"><a href="../../Media/Audio/index.html">Media.Audio</a></p>
+<pre class="import"><code>import Library.Media.Audio.AudioDevice;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The portable audio-device contract: device inventories, stream requests, negotiated formats and one-shot duplex sessions.</p>
+<p>A provider (<code>IAudioDeviceProvider</code>; <code>Audio.createDevice()</code> opens the platform's) publishes immutable inventory snapshots, each stamped with a generation. A caller picks devices from a snapshot, describes what it wants in a <code>DuplexAudioOpenRequest</code> that carries the snapshot's generation, and passes it to <code>openDuplex</code> with the <code>RealtimeAudioProgram</code> the device will call. A request built from an older snapshot fails with <code>AUDIO_DEVICE_STALE_INVENTORY</code>; take a new inventory and choose again.</p>
+<p>A session runs <code>start</code>, <code>suspend</code>, <code>drain</code> and <code>close</code>, once each and in that order. <code>suspend</code> stops new callbacks; <code>drain</code> waits for those already running and is the barrier after which nothing touches the program's context, so the context must stay alive until <code>drain</code> has completed. A device that is lost or fails while running stops calling the program; <code>drain</code> then reports the fault and <code>close</code> releases the session as usual. A session cannot be restarted, so pausing playback is the program's job.</p>
+<p>Failures are <code>AudioDeviceStatus</code> values carried in result objects, whose accessors throw only when asked for a value a failed result lacks. The value types' constructors throw for out-of-range arguments.</p>
+<p>A provider and every session opened from it belong to one control thread, and the provider must outlive its sessions. Nothing in this module may be called from the realtime callback.</p>
+<h4>Example: Validating a request against a snapshot</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+Vector&lt;AudioSampleRateRange&gt; rates = [AudioSampleRateRange.exact(44100), AudioSampleRateRange.exact(48000)];
+var capability = AudioStreamCapability.available(rates, 48000, 32, 1024, 256);
+var microphone = AudioDeviceDescriptor(&quot;microphone&quot;, &quot;Built-in Microphone&quot;, 1, 0, true, false, capability);
+var speakers = AudioDeviceDescriptor(&quot;speakers&quot;, &quot;Built-in Output&quot;, 0, 2, false, true, capability);
+Vector&lt;AudioDeviceDescriptor&gt; devices = [microphone, speakers];
+var inventory = AudioDeviceInventory(3ULL, devices);
+
+var request = DuplexAudioOpenRequest.duplex(inventory.generation(), &quot;microphone&quot;, AudioChannelSelection.leading(1), &quot;speakers&quot;, AudioChannelSelection.leading(2), AudioStreamRequest(48000, 128));
+if (request.validate(inventory) != AUDIO_DEVICE_OK) { return 1; }
+var tooFast = DuplexAudioOpenRequest.outputOnly(inventory.generation(), &quot;speakers&quot;, AudioChannelSelection.leading(2), AudioStreamRequest(96000, 128));
+if (tooFast.validate(inventory) != AUDIO_DEVICE_UNSUPPORTED_FORMAT) { return 1; }
+var stale = DuplexAudioOpenRequest.outputOnly(2ULL, &quot;speakers&quot;, AudioChannelSelection.leading(2));
+if (stale.validate(inventory) != AUDIO_DEVICE_STALE_INVENTORY) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#AudioDeviceStatus"><code>AudioDeviceStatus</code></a> <span class="kind">enum</span> The outcome of an audio-device operation.</li>
+<li><a href="#audioDeviceStatusMessage"><code>audioDeviceStatusMessage</code></a> <span class="kind">function</span> A short English description of a status, for messages and logs.</li>
+<li><a href="#AudioSampleRateRange"><code>AudioSampleRateRange</code></a> <span class="kind">class</span> An inclusive range of sample rates, in hertz, that a device accepts.</li>
+<li><a href="#AudioStreamCapabilityKind"><code>AudioStreamCapabilityKind</code></a> <span class="kind">enum</span> Whether a device's stream limits are known.</li>
+<li><a href="#AudioStreamCapability"><code>AudioStreamCapability</code></a> <span class="kind">class</span> The sample rates and buffer sizes a device advertises, or the fact that they are unknown.</li>
+<li><a href="#AudioDeviceDescriptor"><code>AudioDeviceDescriptor</code></a> <span class="kind">class</span> One audio device in an inventory: its id, name, channel counts, default roles and stream limits.</li>
+<li><a href="#AudioDeviceInventory"><code>AudioDeviceInventory</code></a> <span class="kind">class</span> An immutable snapshot of a provider's devices, stamped with a generation.</li>
+<li><a href="#AudioDeviceInventoryResult"><code>AudioDeviceInventoryResult</code></a> <span class="kind">class</span> The outcome of reading an inventory: a snapshot, or a status and message.</li>
+<li><a href="#AudioChannelSelection"><code>AudioChannelSelection</code></a> <span class="kind">class</span> The device channels a stream uses, as zero-based indices in increasing order.</li>
+<li><a href="#AudioStreamRequest"><code>AudioStreamRequest</code></a> <span class="kind">class</span> The sample rate and buffer size a caller asks a session for.</li>
+<li><a href="#DuplexAudioOpenRequest"><code>DuplexAudioOpenRequest</code></a> <span class="kind">class</span> What to open: an output device and channels, an optional input device and channels, the stream settings, and the inventory generation they come from.</li>
+<li><a href="#DuplexAudioNegotiatedFormat"><code>DuplexAudioNegotiatedFormat</code></a> <span class="kind">class</span> The formats a session's callback will see, settled before the session starts.</li>
+<li><a href="#DuplexAudioSessionState"><code>DuplexAudioSessionState</code></a> <span class="kind">enum</span> Where a <code>DuplexAudioSession</code> is in its one-shot life.</li>
+<li><a href="#IAudioSessionBackend"><code>IAudioSessionBackend</code></a> <span class="kind">interface</span> The native stream behind a <code>DuplexAudioSession</code>: what a provider implements so a session can drive it.</li>
+<li><a href="#DuplexAudioSession"><code>DuplexAudioSession</code></a> <span class="kind">class</span> One opened audio stream: started once, suspended once, drained once and closed once.</li>
+<li><a href="#DuplexAudioSessionOpenResult"><code>DuplexAudioSessionOpenResult</code></a> <span class="kind">class</span> The outcome of <code>openDuplex</code>: a ready session, or a status and message.</li>
+<li><a href="#IAudioDeviceProvider"><code>IAudioDeviceProvider</code></a> <span class="kind">interface</span> A source of audio devices: inventories and duplex sessions.</li>
+<li><a href="#AudioDeviceProviderOpenResult"><code>AudioDeviceProviderOpenResult</code></a> <span class="kind">class</span> The outcome of opening a provider: the provider, or a status and message.</li>
+<li><a href="#AudioSessionLease"><code>AudioSessionLease</code></a> <span class="kind">class</span> The flag that lets a provider publish one session at a time.</li>
+<li><a href="#LeasedAudioSessionBackend"><code>LeasedAudioSessionBackend</code></a> <span class="kind">class</span> A session backend that clears a provider's lease when its stream closes.</li>
+<li><a href="#AudioSessionSetup"><code>AudioSessionSetup</code></a> <span class="kind">class</span> What a platform's <code>prepare</code> produced: a backend ready to become a session, or a failure.</li>
+<li><a href="#IAudioDevicePlatform"><code>IAudioDevicePlatform</code></a> <span class="kind">interface</span> The native half of a device provider: the hardware inventory and session setup. <code>PlatformAudioDeviceProvider</code> supplies the rest.</li>
+<li><a href="#PlatformAudioDeviceProvider"><code>PlatformAudioDeviceProvider</code></a> <span class="kind">class</span> The device provider every platform shares: one control thread, one open session at a time, and failed setups kept until their native cleanup succeeds.</li>
+</ul>
+<section class="symbol" id="AudioDeviceStatus">
+<h2><span class="kind">enum</span> AudioDeviceStatus</h2>
+<pre class="signature"><code>enum AudioDeviceStatus</code></pre>
+<p>The outcome of an audio-device operation.</p>
+<p><code>audioDeviceStatusMessage</code> gives each value a short English description.</p>
+<p class="see">See also: <a href="../../Media/Audio/AudioDevice.html#audioDeviceStatusMessage"><code>audioDeviceStatusMessage</code></a></p>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_OK">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_OK</h3>
+<pre class="signature"><code>AUDIO_DEVICE_OK</code></pre>
+<p>The operation succeeded.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>AUDIO_DEVICE_INVALID_ARGUMENT</code></pre>
+<p>An argument was null or malformed, or the provider was already closed.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_STALE_INVENTORY">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_STALE_INVENTORY</h3>
+<pre class="signature"><code>AUDIO_DEVICE_STALE_INVENTORY</code></pre>
+<p>The request names an inventory generation other than the provider's current one.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_NOT_FOUND">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_NOT_FOUND</h3>
+<pre class="signature"><code>AUDIO_DEVICE_NOT_FOUND</code></pre>
+<p>A named device is not in the inventory, or it disappeared while in use.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_UNSUPPORTED_FORMAT">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_UNSUPPORTED_FORMAT</h3>
+<pre class="signature"><code>AUDIO_DEVICE_UNSUPPORTED_FORMAT</code></pre>
+<p>The device cannot give the requested channels, sample rate or buffer size.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_PERMISSION_DENIED">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_PERMISSION_DENIED</h3>
+<pre class="signature"><code>AUDIO_DEVICE_PERMISSION_DENIED</code></pre>
+<p>The system refused access to the device.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_UNAVAILABLE">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_UNAVAILABLE</h3>
+<pre class="signature"><code>AUDIO_DEVICE_UNAVAILABLE</code></pre>
+<p>The device exists but cannot serve the stream now.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_WRONG_STATE">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_WRONG_STATE</h3>
+<pre class="signature"><code>AUDIO_DEVICE_WRONG_STATE</code></pre>
+<p>The call is not valid in the session's or provider's current state.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_BUSY">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_BUSY</h3>
+<pre class="signature"><code>AUDIO_DEVICE_BUSY</code></pre>
+<p>Another session holds the provider or the device, or a drain did not finish before its deadline; the call may be retried.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_FAILED">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_FAILED</h3>
+<pre class="signature"><code>AUDIO_DEVICE_FAILED</code></pre>
+<p>Any other failure, including exhausted memory.</p>
+</section>
+<section class="symbol" id="AudioDeviceStatus.AUDIO_DEVICE_INDETERMINATE">
+<h3><span class="kind">value</span> AudioDeviceStatus.AUDIO_DEVICE_INDETERMINATE</h3>
+<pre class="signature"><code>AUDIO_DEVICE_INDETERMINATE</code></pre>
+<p>Native cleanup failed and left it unknown whether the device resource was released. This is final: the provider never touches that resource again, and retrying does not help.</p>
+</section>
+</section>
+<section class="symbol" id="audioDeviceStatusMessage">
+<h2><span class="kind">function</span> audioDeviceStatusMessage</h2>
+<pre class="signature"><code>string audioDeviceStatusMessage(AudioDeviceStatus status)</code></pre>
+<p>A short English description of a status, for messages and logs.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; for <code>AUDIO_DEVICE_OK</code>, and &quot;audio device operation failed&quot; for <code>AUDIO_DEVICE_FAILED</code></p>
+</section>
+<section class="symbol" id="AudioSampleRateRange">
+<h2><span class="kind">class</span> AudioSampleRateRange</h2>
+<pre class="signature"><code>class AudioSampleRateRange</code></pre>
+<p>An inclusive range of sample rates, in hertz, that a device accepts.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var range = AudioSampleRateRange(44100, 48000);
+if (!range.contains(48000) || range.contains(96000)) { return 1; }
+if (AudioSampleRateRange.exact(48000) != AudioSampleRateRange(48000, 48000)) { return 1; }</code></pre>
+<section class="symbol" id="AudioSampleRateRange.AudioSampleRateRange">
+<h3><span class="kind">constructor</span> AudioSampleRateRange.AudioSampleRateRange</h3>
+<pre class="signature"><code>public AudioSampleRateRange(int minimum, int maximum)</code></pre>
+<p>Makes the range from <code>minimum</code> to <code>maximum</code>, both included.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio sample-rate range&quot; when <code>minimum</code> is below 8000, <code>maximum</code> is below <code>minimum</code>, or <code>maximum</code> is above 768000</li>
+</ul>
+</section>
+<section class="symbol" id="AudioSampleRateRange.exact">
+<h3><span class="kind">method</span> AudioSampleRateRange.exact</h3>
+<pre class="signature"><code>class AudioSampleRateRange exact(int sampleRate)</code></pre>
+<p>A range holding one sample rate.</p>
+<h4>Returns</h4>
+<p>the range from <code>sampleRate</code> to <code>sampleRate</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio sample-rate range&quot; when the rate is outside 8000 to 768000</li>
+</ul>
+</section>
+<section class="symbol" id="AudioSampleRateRange.minimum">
+<h3><span class="kind">method</span> AudioSampleRateRange.minimum</h3>
+<pre class="signature"><code>public int minimum()</code></pre>
+<p>The lowest rate in the range.</p>
+<h4>Returns</h4>
+<p>the rate in hertz</p>
+</section>
+<section class="symbol" id="AudioSampleRateRange.maximum">
+<h3><span class="kind">method</span> AudioSampleRateRange.maximum</h3>
+<pre class="signature"><code>public int maximum()</code></pre>
+<p>The highest rate in the range.</p>
+<h4>Returns</h4>
+<p>the rate in hertz</p>
+</section>
+<section class="symbol" id="AudioSampleRateRange.contains">
+<h3><span class="kind">method</span> AudioSampleRateRange.contains</h3>
+<pre class="signature"><code>public bool contains(int sampleRate)</code></pre>
+<p>Whether a sample rate lies in the range.</p>
+<h4>Returns</h4>
+<p>true when <code>minimum() &lt;= sampleRate &lt;= maximum()</code></p>
+</section>
+</section>
+<section class="symbol" id="AudioStreamCapabilityKind">
+<h2><span class="kind">enum</span> AudioStreamCapabilityKind</h2>
+<pre class="signature"><code>enum AudioStreamCapabilityKind</code></pre>
+<p>Whether a device's stream limits are known.</p>
+<section class="symbol" id="AudioStreamCapabilityKind.AUDIO_STREAM_CAPABILITY_UNKNOWN">
+<h3><span class="kind">value</span> AudioStreamCapabilityKind.AUDIO_STREAM_CAPABILITY_UNKNOWN</h3>
+<pre class="signature"><code>AUDIO_STREAM_CAPABILITY_UNKNOWN</code></pre>
+<p>The provider could not read the device's limits.</p>
+</section>
+<section class="symbol" id="AudioStreamCapabilityKind.AUDIO_STREAM_CAPABILITY_AVAILABLE">
+<h3><span class="kind">value</span> AudioStreamCapabilityKind.AUDIO_STREAM_CAPABILITY_AVAILABLE</h3>
+<pre class="signature"><code>AUDIO_STREAM_CAPABILITY_AVAILABLE</code></pre>
+<p>The limits were read and are published.</p>
+</section>
+</section>
+<section class="symbol" id="AudioStreamCapability">
+<h2><span class="kind">class</span> AudioStreamCapability</h2>
+<pre class="signature"><code>class AudioStreamCapability</code></pre>
+<p>The sample rates and buffer sizes a device advertises, or the fact that they are unknown.</p>
+<p>Buffer sizes are in frames per callback. For an unknown capability every support check is false and the accessors for current, minimum and maximum values throw. <code>DuplexAudioOpenRequest.validate</code> checks a request against a known capability only; a device with an unknown one is left to the provider.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+Vector&lt;AudioSampleRateRange&gt; rates = [AudioSampleRateRange.exact(44100), AudioSampleRateRange(48000, 96000)];
+var capability = AudioStreamCapability.available(rates, 48000, 32, 2048, 256);
+if (!capability.supportsSampleRate(88200) || capability.supportsSampleRate(32000)) { return 1; }
+if (!capability.supportsBufferFrames(128) || capability.currentBufferFrames() != 256) { return 1; }
+var unknown = AudioStreamCapability.unknown();
+if (unknown.isKnown() || unknown.supportsSampleRate(48000) || unknown.sampleRateRangeCount() != 0) { return 1; }</code></pre>
+<section class="symbol" id="AudioStreamCapability.unknown">
+<h3><span class="kind">method</span> AudioStreamCapability.unknown</h3>
+<pre class="signature"><code>class AudioStreamCapability unknown()</code></pre>
+<p>A capability that claims nothing.</p>
+<h4>Returns</h4>
+<p>a capability whose <code>isKnown()</code> is false</p>
+</section>
+<section class="symbol" id="AudioStreamCapability.available">
+<h3><span class="kind">method</span> AudioStreamCapability.available</h3>
+<pre class="signature"><code>class AudioStreamCapability available(Vector&lt;AudioSampleRateRange&gt; sampleRates, int currentSampleRate, int minimumBufferFrames, int maximumBufferFrames, int currentBufferFrames)</code></pre>
+<p>A capability with known rates and buffer sizes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sampleRates</code></dt><dd>the supported rates, sorted from low to high with no rate in two ranges; at most 64 ranges. The vector is copied.</dd>
+<dt><code>currentSampleRate</code></dt><dd>the rate the device runs at now, inside one of the ranges</dd>
+<dt><code>minimumBufferFrames</code></dt><dd>the smallest buffer, at least 1</dd>
+<dt><code>maximumBufferFrames</code></dt><dd>the largest buffer, at most 65536</dd>
+<dt><code>currentBufferFrames</code></dt><dd>the buffer the device uses now, between the two</dd>
+</dl>
+<h4>Returns</h4>
+<p>the capability</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio stream capability sample rates are invalid or overbound&quot; when <code>sampleRates</code> is null or holds more than 64 ranges</li>
+<li>&quot;invalid audio stream capability&quot; when <code>sampleRates</code> is empty, the current rate is outside 8000 to 768000, or a buffer size is out of range</li>
+<li>&quot;audio sample-rate ranges must be sorted and disjoint&quot; when a range does not start above the end of the one before</li>
+<li>&quot;current audio sample rate is outside the advertised ranges&quot; when no range holds <code>currentSampleRate</code></li>
+</ul>
+</section>
+<section class="symbol" id="AudioStreamCapability.kind">
+<h3><span class="kind">method</span> AudioStreamCapability.kind</h3>
+<pre class="signature"><code>public AudioStreamCapabilityKind kind()</code></pre>
+<p>The capability's kind.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_STREAM_CAPABILITY_AVAILABLE</code> or <code>AUDIO_STREAM_CAPABILITY_UNKNOWN</code></p>
+</section>
+<section class="symbol" id="AudioStreamCapability.isKnown">
+<h3><span class="kind">method</span> AudioStreamCapability.isKnown</h3>
+<pre class="signature"><code>public bool isKnown()</code></pre>
+<p>Whether the limits are known.</p>
+<h4>Returns</h4>
+<p>true for a capability made by <code>available</code></p>
+</section>
+<section class="symbol" id="AudioStreamCapability.sampleRateRangeCount">
+<h3><span class="kind">method</span> AudioStreamCapability.sampleRateRangeCount</h3>
+<pre class="signature"><code>public int sampleRateRangeCount()</code></pre>
+<p>The number of sample-rate ranges.</p>
+<h4>Returns</h4>
+<p>0 for an unknown capability</p>
+</section>
+<section class="symbol" id="AudioStreamCapability.sampleRateRangeAt">
+<h3><span class="kind">method</span> AudioStreamCapability.sampleRateRangeAt</h3>
+<pre class="signature"><code>public AudioSampleRateRange sampleRateRangeAt(int index)</code></pre>
+<p>One sample-rate range, in increasing order of rate.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>from 0 to <code>sampleRateRangeCount()</code> - 1</dd>
+</dl>
+<h4>Returns</h4>
+<p>the range</p>
+</section>
+<section class="symbol" id="AudioStreamCapability.supportsSampleRate">
+<h3><span class="kind">method</span> AudioStreamCapability.supportsSampleRate</h3>
+<pre class="signature"><code>public bool supportsSampleRate(int sampleRate)</code></pre>
+<p>Whether the device supports a sample rate.</p>
+<h4>Returns</h4>
+<p>false for an unknown capability or a rate outside every range</p>
+</section>
+<section class="symbol" id="AudioStreamCapability.supportsBufferFrames">
+<h3><span class="kind">method</span> AudioStreamCapability.supportsBufferFrames</h3>
+<pre class="signature"><code>public bool supportsBufferFrames(int frames)</code></pre>
+<p>Whether the device supports a buffer size.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>frames</code></dt><dd>frames per callback</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an unknown capability or a size outside the minimum and maximum</p>
+</section>
+<section class="symbol" id="AudioStreamCapability.currentSampleRate">
+<h3><span class="kind">method</span> AudioStreamCapability.currentSampleRate</h3>
+<pre class="signature"><code>public int currentSampleRate()</code></pre>
+<p>The sample rate the device was running at when the inventory was taken.</p>
+<p>The macOS provider reports the device's nominal rate. The Linux provider reports 48000 or 44100 for a kernel device that supports them (otherwise its lowest rate), and the server's rate for a sound server.</p>
+<h4>Returns</h4>
+<p>the rate in hertz</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio stream sample rate is unknown&quot; for an unknown capability</li>
+</ul>
+</section>
+<section class="symbol" id="AudioStreamCapability.minimumBufferFrames">
+<h3><span class="kind">method</span> AudioStreamCapability.minimumBufferFrames</h3>
+<pre class="signature"><code>public int minimumBufferFrames()</code></pre>
+<p>The smallest buffer the device accepts, in frames.</p>
+<h4>Returns</h4>
+<p>the frame count</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio stream buffer range is unknown&quot; for an unknown capability</li>
+</ul>
+</section>
+<section class="symbol" id="AudioStreamCapability.maximumBufferFrames">
+<h3><span class="kind">method</span> AudioStreamCapability.maximumBufferFrames</h3>
+<pre class="signature"><code>public int maximumBufferFrames()</code></pre>
+<p>The largest buffer the device accepts, in frames.</p>
+<h4>Returns</h4>
+<p>the frame count</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio stream buffer range is unknown&quot; for an unknown capability</li>
+</ul>
+</section>
+<section class="symbol" id="AudioStreamCapability.currentBufferFrames">
+<h3><span class="kind">method</span> AudioStreamCapability.currentBufferFrames</h3>
+<pre class="signature"><code>public int currentBufferFrames()</code></pre>
+<p>The buffer size the device was using when the inventory was taken, in frames.</p>
+<p>The macOS provider reports the device's buffer frame size. The Linux provider reports 256 for a kernel device that allows it (otherwise its smallest period) and 256 for a sound server.</p>
+<h4>Returns</h4>
+<p>the frame count</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio stream buffer size is unknown&quot; for an unknown capability</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor">
+<h2><span class="kind">class</span> AudioDeviceDescriptor</h2>
+<pre class="signature"><code>class AudioDeviceDescriptor</code></pre>
+<p>One audio device in an inventory: its id, name, channel counts, default roles and stream limits.</p>
+<p>A device may have input channels, output channels or both. The id is what a <code>DuplexAudioOpenRequest</code> names: a CoreAudio device UID on macOS, an ALSA PCM name such as <code>hw:0,0</code> or <code>default</code> on Linux.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var device = AudioDeviceDescriptor(&quot;hw:0,0&quot;, &quot;USB Interface&quot;, 2, 2, false, true, AudioStreamCapability.unknown());
+if (!device.hasInput() || !device.isDefaultOutput() || device.isDefaultInput()) { return 1; }</code></pre>
+<section class="symbol" id="AudioDeviceDescriptor.AudioDeviceDescriptor">
+<h3><span class="kind">constructor</span> AudioDeviceDescriptor.AudioDeviceDescriptor</h3>
+<pre class="signature"><code>public AudioDeviceDescriptor(string id, string name, int inputChannels, int outputChannels, bool defaultInput, bool defaultOutput, AudioStreamCapability streamCapability)</code></pre>
+<p>Describes a device.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>id</code></dt><dd>the provider's identifier for the device</dd>
+<dt><code>name</code></dt><dd>the name to show a person</dd>
+<dt><code>inputChannels</code></dt><dd>capture channels, 0 to 256</dd>
+<dt><code>outputChannels</code></dt><dd>playback channels, 0 to 256</dd>
+<dt><code>defaultInput</code></dt><dd>whether the system uses this device for input by default; needs input channels</dd>
+<dt><code>defaultOutput</code></dt><dd>whether the system uses this device for output by default; needs output channels</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio device descriptor&quot; when the id or name is empty, longer than 511 bytes or not NUL-free UTF-8, a channel count is out of range, both counts are 0, a default role has no channels, or <code>streamCapability</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.id">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.id</h3>
+<pre class="signature"><code>public string id()</code></pre>
+<p>The provider's identifier for the device.</p>
+<h4>Returns</h4>
+<p>the id an open request names</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.name">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>The name to show a person.</p>
+<h4>Returns</h4>
+<p>the name, never empty</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.inputChannels">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.inputChannels</h3>
+<pre class="signature"><code>public int inputChannels()</code></pre>
+<p>The number of capture channels.</p>
+<h4>Returns</h4>
+<p>0 for an output-only device</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.outputChannels">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.outputChannels</h3>
+<pre class="signature"><code>public int outputChannels()</code></pre>
+<p>The number of playback channels.</p>
+<h4>Returns</h4>
+<p>0 for an input-only device</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.hasInput">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.hasInput</h3>
+<pre class="signature"><code>public bool hasInput()</code></pre>
+<p>Whether the device can capture.</p>
+<h4>Returns</h4>
+<p>true when it has input channels</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.hasOutput">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.hasOutput</h3>
+<pre class="signature"><code>public bool hasOutput()</code></pre>
+<p>Whether the device can play.</p>
+<h4>Returns</h4>
+<p>true when it has output channels</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.isDefaultInput">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.isDefaultInput</h3>
+<pre class="signature"><code>public bool isDefaultInput()</code></pre>
+<p>Whether the system uses this device for input by default.</p>
+<h4>Returns</h4>
+<p>true for at most one device in an inventory</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.isDefaultOutput">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.isDefaultOutput</h3>
+<pre class="signature"><code>public bool isDefaultOutput()</code></pre>
+<p>Whether the system uses this device for output by default.</p>
+<h4>Returns</h4>
+<p>true for at most one device in an inventory</p>
+</section>
+<section class="symbol" id="AudioDeviceDescriptor.streamCapability">
+<h3><span class="kind">method</span> AudioDeviceDescriptor.streamCapability</h3>
+<pre class="signature"><code>public AudioStreamCapability streamCapability()</code></pre>
+<p>The sample rates and buffer sizes the device advertises.</p>
+<h4>Returns</h4>
+<p>the capability, which may be unknown</p>
+</section>
+</section>
+<section class="symbol" id="AudioDeviceInventory">
+<h2><span class="kind">class</span> AudioDeviceInventory</h2>
+<pre class="signature"><code>class AudioDeviceInventory</code></pre>
+<p>An immutable snapshot of a provider's devices, stamped with a generation.</p>
+<p>A provider publishes a new generation whenever the devices, the defaults or the capabilities a caller can select change, and refuses an open request that carries another one.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var unknown = AudioStreamCapability.unknown();
+Vector&lt;AudioDeviceDescriptor&gt; devices = [AudioDeviceDescriptor(&quot;mic&quot;, &quot;Microphone&quot;, 1, 0, true, false, unknown), AudioDeviceDescriptor(&quot;out&quot;, &quot;Speakers&quot;, 0, 2, false, true, unknown)];
+var inventory = AudioDeviceInventory(1ULL, devices);
+AudioDeviceDescriptor? output = inventory.defaultOutput();
+if (inventory.length != 2 || output == null || output.id() != &quot;out&quot; || inventory.find(&quot;usb&quot;) != null) { return 1; }
+if (AudioDeviceInventory.nextGeneration(1ULL, false) != 1ULL || AudioDeviceInventory.nextGeneration(1ULL, true) != 2ULL) { return 1; }</code></pre>
+<section class="symbol" id="AudioDeviceInventory.AudioDeviceInventory">
+<h3><span class="kind">constructor</span> AudioDeviceInventory.AudioDeviceInventory</h3>
+<pre class="signature"><code>public AudioDeviceInventory(unsigned long long generation, Vector&lt;AudioDeviceDescriptor&gt; devices)</code></pre>
+<p>Makes a snapshot of <code>devices</code>, which is copied.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the snapshot's generation, never 0</dd>
+<dt><code>devices</code></dt><dd>at most 256 devices with distinct ids</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio device inventory&quot; when the generation is 0, <code>devices</code> is null, or it holds more than 256 devices</li>
+<li>&quot;audio device inventory identities or defaults are ambiguous&quot; when two devices share an id, or more than one is the default input or the default output</li>
+</ul>
+</section>
+<section class="symbol" id="AudioDeviceInventory.generation">
+<h3><span class="kind">method</span> AudioDeviceInventory.generation</h3>
+<pre class="signature"><code>public unsigned long long generation()</code></pre>
+<p>The snapshot's generation.</p>
+<h4>Returns</h4>
+<p>a nonzero number; a later snapshot from the same provider has the same one only if nothing selectable changed</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.nextGeneration">
+<h3><span class="kind">method</span> AudioDeviceInventory.nextGeneration</h3>
+<pre class="signature"><code>class unsigned long long nextGeneration(unsigned long long generation, bool changed)</code></pre>
+<p>The generation a provider publishes after a refresh.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the generation published before, or 0 before the first refresh</dd>
+<dt><code>changed</code></dt><dd>whether the devices differ from the last snapshot</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>generation</code> when it is nonzero and nothing changed, otherwise the next number; 0 when the counter is exhausted, which a provider reports as a failure instead of reusing a generation</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.sameDevices">
+<h3><span class="kind">method</span> AudioDeviceInventory.sameDevices</h3>
+<pre class="signature"><code>class bool sameDevices(Vector&lt;AudioDeviceDescriptor&gt; left, Vector&lt;AudioDeviceDescriptor&gt; right)</code></pre>
+<p>Whether two device lists are equal device by device, in order.</p>
+<h4>Returns</h4>
+<p>false when either list is null or their lengths differ</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.length">
+<h3><span class="kind">property</span> AudioDeviceInventory.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of devices in the snapshot.</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.at">
+<h3><span class="kind">method</span> AudioDeviceInventory.at</h3>
+<pre class="signature"><code>public AudioDeviceDescriptor at(int index)</code></pre>
+<p>The device at a position in the snapshot.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>from 0 to <code>length</code> - 1</dd>
+</dl>
+<h4>Returns</h4>
+<p>the device</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.find">
+<h3><span class="kind">method</span> AudioDeviceInventory.find</h3>
+<pre class="signature"><code>public AudioDeviceDescriptor? find(string id)</code></pre>
+<p>Finds a device by its id.</p>
+<h4>Returns</h4>
+<p>the device, or null when none has that id</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.defaultInput">
+<h3><span class="kind">method</span> AudioDeviceInventory.defaultInput</h3>
+<pre class="signature"><code>public AudioDeviceDescriptor? defaultInput()</code></pre>
+<p>The system's default input device.</p>
+<h4>Returns</h4>
+<p>the device, or null when the snapshot has none</p>
+</section>
+<section class="symbol" id="AudioDeviceInventory.defaultOutput">
+<h3><span class="kind">method</span> AudioDeviceInventory.defaultOutput</h3>
+<pre class="signature"><code>public AudioDeviceDescriptor? defaultOutput()</code></pre>
+<p>The system's default output device.</p>
+<h4>Returns</h4>
+<p>the device, or null when the snapshot has none</p>
+</section>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult">
+<h2><span class="kind">class</span> AudioDeviceInventoryResult</h2>
+<pre class="signature"><code>class AudioDeviceInventoryResult</code></pre>
+<p>The outcome of reading an inventory: a snapshot, or a status and message.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var failed = AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_PERMISSION_DENIED);
+if (failed.succeeded() || failed.message() != &quot;audio device permission was denied&quot;) { return 1; }
+bool threw = false;
+try { failed.inventory(); } catch (string error) { threw = error == &quot;audio device inventory failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="AudioDeviceInventoryResult.Available">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.Available</h3>
+<pre class="signature"><code>class AudioDeviceInventoryResult Available(AudioDeviceInventory inventory)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>inventory</code></p>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult.Failed">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.Failed</h3>
+<pre class="signature"><code>class AudioDeviceInventoryResult Failed(AudioDeviceStatus status, string message = &quot;&quot;)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure status</dd>
+<dt><code>message</code></dt><dd>the text to report; &quot;&quot; uses <code>audioDeviceStatusMessage</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no inventory</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult.succeeded">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the inventory was read.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>AUDIO_DEVICE_OK</code></p>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult.status">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.status</h3>
+<pre class="signature"><code>public AudioDeviceStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> on success</p>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult.message">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>What went wrong, for a person.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; on success</p>
+</section>
+<section class="symbol" id="AudioDeviceInventoryResult.inventory">
+<h3><span class="kind">method</span> AudioDeviceInventoryResult.inventory</h3>
+<pre class="signature"><code>public AudioDeviceInventory inventory()</code></pre>
+<p>The snapshot.</p>
+<h4>Returns</h4>
+<p>the inventory of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio device inventory failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="AudioChannelSelection">
+<h2><span class="kind">class</span> AudioChannelSelection</h2>
+<pre class="signature"><code>class AudioChannelSelection</code></pre>
+<p>The device channels a stream uses, as zero-based indices in increasing order.</p>
+<p>The callback sees the selected channels densely, in this order: channel 0 of its block is the device channel <code>at(0)</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var selection = AudioChannelSelection([1, 3]);
+if (selection.length != 2 || selection.at(1) != 3 || !selection.fits(4) || selection.fits(3)) { return 1; }
+if (!AudioChannelSelection.leading(2).fits(2)) { return 1; }
+bool rejected = false;
+try { AudioChannelSelection([3, 1]); } catch (string error) { rejected = error == &quot;audio channel indices must be unique and strictly increasing&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="AudioChannelSelection.AudioChannelSelection">
+<h3><span class="kind">constructor</span> AudioChannelSelection.AudioChannelSelection</h3>
+<pre class="signature"><code>public AudioChannelSelection(Vector&lt;int&gt; indices)</code></pre>
+<p>Selects the device channels in <code>indices</code>, which is copied.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>indices</code></dt><dd>1 to 256 channel indices from 0 to 255, each greater than the one before</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio channel selection is empty or overbound&quot; when <code>indices</code> is null, empty or longer than 256</li>
+<li>&quot;audio channel indices must be unique and strictly increasing&quot; when an index is out of range or not greater than the one before it</li>
+</ul>
+</section>
+<section class="symbol" id="AudioChannelSelection.leading">
+<h3><span class="kind">method</span> AudioChannelSelection.leading</h3>
+<pre class="signature"><code>class AudioChannelSelection leading(int count)</code></pre>
+<p>Selects the first <code>count</code> channels.</p>
+<h4>Returns</h4>
+<p>channels 0 to <code>count</code> - 1</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid leading audio channel count&quot; when <code>count</code> is outside 1 to 256</li>
+</ul>
+</section>
+<section class="symbol" id="AudioChannelSelection.length">
+<h3><span class="kind">property</span> AudioChannelSelection.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of selected channels.</p>
+</section>
+<section class="symbol" id="AudioChannelSelection.at">
+<h3><span class="kind">method</span> AudioChannelSelection.at</h3>
+<pre class="signature"><code>public int at(int index)</code></pre>
+<p>The device channel at a position in the selection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>from 0 to <code>length</code> - 1</dd>
+</dl>
+<h4>Returns</h4>
+<p>the zero-based device channel</p>
+</section>
+<section class="symbol" id="AudioChannelSelection.fits">
+<h3><span class="kind">method</span> AudioChannelSelection.fits</h3>
+<pre class="signature"><code>public bool fits(int availableChannels)</code></pre>
+<p>Whether a device with this many channels has every selected channel.</p>
+<h4>Returns</h4>
+<p>false when <code>availableChannels</code> is 0 or less or the highest selected index is not below it</p>
+</section>
+</section>
+<section class="symbol" id="AudioStreamRequest">
+<h2><span class="kind">class</span> AudioStreamRequest</h2>
+<pre class="signature"><code>class AudioStreamRequest</code></pre>
+<p>The sample rate and buffer size a caller asks a session for.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var stream = AudioStreamRequest.defaults();
+if (stream.sampleRate() != 48000 || stream.bufferFrames() != 128) { return 1; }
+if (AudioStreamRequest(44100, 512).bufferFrames() != 512) { return 1; }</code></pre>
+<section class="symbol" id="AudioStreamRequest.AudioStreamRequest">
+<h3><span class="kind">constructor</span> AudioStreamRequest.AudioStreamRequest</h3>
+<pre class="signature"><code>public AudioStreamRequest(int sampleRate, int bufferFrames, bool exclusive = false)</code></pre>
+<p>Asks for a rate and a buffer size.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sampleRate</code></dt><dd>hertz, 8000 to 768000</dd>
+<dt><code>bufferFrames</code></dt><dd>frames per callback, 16 to 8192</dd>
+<dt><code>exclusive</code></dt><dd>require exclusive access to the native stream when true</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio stream request&quot; when either is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="AudioStreamRequest.defaults">
+<h3><span class="kind">method</span> AudioStreamRequest.defaults</h3>
+<pre class="signature"><code>class AudioStreamRequest defaults()</code></pre>
+<p>The usual request: 48000 Hz in blocks of 128 frames.</p>
+<h4>Returns</h4>
+<p>a new request</p>
+</section>
+<section class="symbol" id="AudioStreamRequest.exclusive">
+<h3><span class="kind">method</span> AudioStreamRequest.exclusive</h3>
+<pre class="signature"><code>public bool exclusive()</code></pre>
+<p>Whether shared access is unacceptable for this request.</p>
+</section>
+<section class="symbol" id="AudioStreamRequest.sampleRate">
+<h3><span class="kind">method</span> AudioStreamRequest.sampleRate</h3>
+<pre class="signature"><code>public int sampleRate()</code></pre>
+<p>The requested sample rate.</p>
+<h4>Returns</h4>
+<p>hertz</p>
+</section>
+<section class="symbol" id="AudioStreamRequest.bufferFrames">
+<h3><span class="kind">method</span> AudioStreamRequest.bufferFrames</h3>
+<pre class="signature"><code>public int bufferFrames()</code></pre>
+<p>The requested buffer size.</p>
+<h4>Returns</h4>
+<p>frames per callback</p>
+</section>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest">
+<h2><span class="kind">class</span> DuplexAudioOpenRequest</h2>
+<pre class="signature"><code>class DuplexAudioOpenRequest</code></pre>
+<p>What to open: an output device and channels, an optional input device and channels, the stream settings, and the inventory generation they come from.</p>
+<p>Input and output may name the same device or two different ones. The request opens nothing; <code>IAudioDeviceProvider.openDuplex</code> does.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var output = DuplexAudioOpenRequest.outputOnly(4ULL, &quot;speakers&quot;, AudioChannelSelection.leading(2));
+if (output.hasInput() || output.inputDeviceId() != &quot;&quot; || output.stream().sampleRate() != 48000) { return 1; }
+var duplex = DuplexAudioOpenRequest.duplex(4ULL, &quot;interface&quot;, AudioChannelSelection([2]), &quot;interface&quot;, AudioChannelSelection.leading(2), AudioStreamRequest(96000, 64));
+if (!duplex.hasInput() || duplex.inputChannels().at(0) != 2 || duplex.stream().bufferFrames() != 64) { return 1; }</code></pre>
+<section class="symbol" id="DuplexAudioOpenRequest.DuplexAudioOpenRequest">
+<h3><span class="kind">constructor</span> DuplexAudioOpenRequest.DuplexAudioOpenRequest</h3>
+<pre class="signature"><code>public DuplexAudioOpenRequest(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection? inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest stream)</code></pre>
+<p>Describes a request in full; <code>outputOnly</code> and <code>duplex</code> are shorter.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>inventoryGeneration</code></dt><dd>the generation of the snapshot the ids were chosen from, never 0</dd>
+<dt><code>inputDeviceId</code></dt><dd>the input device, or &quot;&quot; for an output-only request</dd>
+<dt><code>inputChannels</code></dt><dd>the input channels, or null exactly when <code>inputDeviceId</code> is &quot;&quot;</dd>
+<dt><code>outputDeviceId</code></dt><dd>the output device</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid duplex audio open request&quot; when the generation is 0, only one of <code>inputDeviceId</code> and <code>inputChannels</code> is given, the output id is empty, <code>outputChannels</code> or <code>stream</code> is null, or an id is longer than 511 bytes or not NUL-free UTF-8</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.outputOnly">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.outputOnly</h3>
+<pre class="signature"><code>class DuplexAudioOpenRequest outputOnly(unsigned long long inventoryGeneration, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null)</code></pre>
+<p>A request that only plays.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>the rate and buffer size, or null for <code>AudioStreamRequest.defaults()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the request</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid duplex audio open request&quot; as the constructor does</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.duplex">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.duplex</h3>
+<pre class="signature"><code>class DuplexAudioOpenRequest duplex(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null)</code></pre>
+<p>A request that captures and plays.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>the rate and buffer size, or null for <code>AudioStreamRequest.defaults()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the request</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid duplex audio open request&quot; as the constructor does</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.inventoryGeneration">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.inventoryGeneration</h3>
+<pre class="signature"><code>public unsigned long long inventoryGeneration()</code></pre>
+<p>The generation of the snapshot the request was made from.</p>
+<h4>Returns</h4>
+<p>a nonzero generation</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.hasInput">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.hasInput</h3>
+<pre class="signature"><code>public bool hasInput()</code></pre>
+<p>Whether the request captures input.</p>
+<h4>Returns</h4>
+<p>false for an output-only request</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.inputDeviceId">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.inputDeviceId</h3>
+<pre class="signature"><code>public string inputDeviceId()</code></pre>
+<p>The input device.</p>
+<h4>Returns</h4>
+<p>the id, or &quot;&quot; for an output-only request</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.inputChannels">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.inputChannels</h3>
+<pre class="signature"><code>public AudioChannelSelection inputChannels()</code></pre>
+<p>The selected input channels.</p>
+<h4>Returns</h4>
+<p>the selection</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;output-only audio request has no input channels&quot; for an output-only request</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.outputDeviceId">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.outputDeviceId</h3>
+<pre class="signature"><code>public string outputDeviceId()</code></pre>
+<p>The output device.</p>
+<h4>Returns</h4>
+<p>the id</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.outputChannels">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.outputChannels</h3>
+<pre class="signature"><code>public AudioChannelSelection outputChannels()</code></pre>
+<p>The selected output channels.</p>
+<h4>Returns</h4>
+<p>the selection</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.stream">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.stream</h3>
+<pre class="signature"><code>public AudioStreamRequest stream()</code></pre>
+<p>The requested rate and buffer size.</p>
+<h4>Returns</h4>
+<p>the stream request</p>
+</section>
+<section class="symbol" id="DuplexAudioOpenRequest.validate">
+<h3><span class="kind">method</span> DuplexAudioOpenRequest.validate</h3>
+<pre class="signature"><code>public AudioDeviceStatus validate(AudioDeviceInventory inventory)</code></pre>
+<p>Checks the request against a snapshot, as a provider does before it opens anything.</p>
+<p>Devices whose capability is unknown accept any rate and buffer size here; the provider decides when it opens them.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>; <code>AUDIO_DEVICE_INVALID_ARGUMENT</code> for a null inventory; <code>AUDIO_DEVICE_STALE_INVENTORY</code> when its generation is not the request's; <code>AUDIO_DEVICE_NOT_FOUND</code> when a device id is not in it; <code>AUDIO_DEVICE_UNSUPPORTED_FORMAT</code> when a selection needs channels the device does not have in that direction, or a device with a known capability does not support the rate or buffer size</p>
+</section>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat">
+<h2><span class="kind">class</span> DuplexAudioNegotiatedFormat</h2>
+<pre class="signature"><code>class DuplexAudioNegotiatedFormat</code></pre>
+<p>The formats a session's callback will see, settled before the session starts.</p>
+<p>These are the callback's formats, not necessarily the devices' own: input and output share one sample rate and one buffer size, and a provider that joins two devices converts before the callback.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+var format = DuplexAudioNegotiatedFormat(2ULL, &quot;mic&quot;, RealtimeAudioFormat(48000, 1), &quot;speakers&quot;, RealtimeAudioFormat(48000, 2), 128);
+if (!format.hasInput() || format.inputFormat().channels() != 1 || format.outputFormat().channels() != 2) { return 1; }</code></pre>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.DuplexAudioNegotiatedFormat">
+<h3><span class="kind">constructor</span> DuplexAudioNegotiatedFormat.DuplexAudioNegotiatedFormat</h3>
+<pre class="signature"><code>public DuplexAudioNegotiatedFormat(unsigned long long inventoryGeneration, string inputDeviceId, RealtimeAudioFormat? inputFormat, string outputDeviceId, RealtimeAudioFormat outputFormat, int bufferFrames)</code></pre>
+<p>Records a negotiated format; providers make these.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>inventoryGeneration</code></dt><dd>the generation the provider reports for the session, never 0</dd>
+<dt><code>inputDeviceId</code></dt><dd>the input device, or &quot;&quot; for an output-only session</dd>
+<dt><code>inputFormat</code></dt><dd>the input format, or null exactly when <code>inputDeviceId</code> is &quot;&quot;</dd>
+<dt><code>bufferFrames</code></dt><dd>the most frames one block carries, 1 to 65536</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid negotiated duplex audio format&quot; when the generation is 0, only one of the input id and format is given, the output id is empty or its format null, input and output rates differ, <code>bufferFrames</code> is out of range, or an id is longer than 511 bytes or not NUL-free UTF-8</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.inventoryGeneration">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.inventoryGeneration</h3>
+<pre class="signature"><code>public unsigned long long inventoryGeneration()</code></pre>
+<p>The inventory generation the provider reports for the session.</p>
+<p>The macOS provider changes the devices' nominal rate and buffer size while it sets a session up, so it reports the generation of the inventory it reads afterwards, which can be newer than the request's. The Linux provider changes nothing and reports the request's generation.</p>
+<h4>Returns</h4>
+<p>a nonzero generation</p>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.hasInput">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.hasInput</h3>
+<pre class="signature"><code>public bool hasInput()</code></pre>
+<p>Whether the callback receives input.</p>
+<h4>Returns</h4>
+<p>false for an output-only session</p>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.inputDeviceId">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.inputDeviceId</h3>
+<pre class="signature"><code>public string inputDeviceId()</code></pre>
+<p>The input device.</p>
+<h4>Returns</h4>
+<p>the id, or &quot;&quot; for an output-only session</p>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.inputFormat">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.inputFormat</h3>
+<pre class="signature"><code>public RealtimeAudioFormat inputFormat()</code></pre>
+<p>The format of the callback's input samples.</p>
+<h4>Returns</h4>
+<p>the format</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;negotiated audio format has no input&quot; for an output-only session</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.outputDeviceId">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.outputDeviceId</h3>
+<pre class="signature"><code>public string outputDeviceId()</code></pre>
+<p>The output device.</p>
+<h4>Returns</h4>
+<p>the id</p>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.outputFormat">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.outputFormat</h3>
+<pre class="signature"><code>public RealtimeAudioFormat outputFormat()</code></pre>
+<p>The format of the callback's output samples.</p>
+<h4>Returns</h4>
+<p>the format</p>
+</section>
+<section class="symbol" id="DuplexAudioNegotiatedFormat.bufferFrames">
+<h3><span class="kind">method</span> DuplexAudioNegotiatedFormat.bufferFrames</h3>
+<pre class="signature"><code>public int bufferFrames()</code></pre>
+<p>The most frames one callback block carries.</p>
+<p>The Linux provider always delivers this many; the macOS provider can deliver fewer when it splits a larger native callback.</p>
+<h4>Returns</h4>
+<p>the frame count</p>
+</section>
+</section>
+<section class="symbol" id="DuplexAudioSessionState">
+<h2><span class="kind">enum</span> DuplexAudioSessionState</h2>
+<pre class="signature"><code>enum DuplexAudioSessionState</code></pre>
+<p>Where a <code>DuplexAudioSession</code> is in its one-shot life.</p>
+<section class="symbol" id="DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_READY">
+<h3><span class="kind">value</span> DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_READY</h3>
+<pre class="signature"><code>DUPLEX_AUDIO_SESSION_READY</code></pre>
+<p>Opened and not started.</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_RUNNING">
+<h3><span class="kind">value</span> DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_RUNNING</h3>
+<pre class="signature"><code>DUPLEX_AUDIO_SESSION_RUNNING</code></pre>
+<p>Started: the device is calling the program.</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_SUSPENDED">
+<h3><span class="kind">value</span> DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_SUSPENDED</h3>
+<pre class="signature"><code>DUPLEX_AUDIO_SESSION_SUSPENDED</code></pre>
+<p>Suspended: no new callbacks are admitted, and <code>drain</code> is still to come.</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_DRAINED">
+<h3><span class="kind">value</span> DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_DRAINED</h3>
+<pre class="signature"><code>DUPLEX_AUDIO_SESSION_DRAINED</code></pre>
+<p>Drained: no callback can touch the program any more.</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_CLOSED">
+<h3><span class="kind">value</span> DuplexAudioSessionState.DUPLEX_AUDIO_SESSION_CLOSED</h3>
+<pre class="signature"><code>DUPLEX_AUDIO_SESSION_CLOSED</code></pre>
+<p>Closed: the native stream is released.</p>
+</section>
+</section>
+<section class="symbol" id="IAudioSessionBackend">
+<h2><span class="kind">interface</span> IAudioSessionBackend</h2>
+<pre class="signature"><code>interface IAudioSessionBackend</code></pre>
+<p>The native stream behind a <code>DuplexAudioSession</code>: what a provider implements so a session can drive it.</p>
+<p>The session calls each method on its control thread, in order, and only in the states that allow it, so a backend need not check them again. A backend whose <code>close</code> fails still owns its native resources and keeps them for a retry; once <code>close</code> succeeds, nothing native borrows the program. The callback itself is not a method here: the backend calls the program's <code>RealtimeAudioProcess</code> directly.</p>
+<h4>Example: A backend that needs no device</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class ImmediateBackend implements IAudioSessionBackend {
+	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+	public unsigned long long epoch() { return 1ULL; }
+}
+
+@realtime void silent(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) { RealtimeAudioSamples.silence(outputs); }
+
+int main() {
+	var format = DuplexAudioNegotiatedFormat(1ULL, &quot;&quot;, null, &quot;speakers&quot;, RealtimeAudioFormat(48000, 2), 128);
+	var session = DuplexAudioSession(format, RealtimeAudioProgram(silent, null), ImmediateBackend());
+	if (session.start() != AUDIO_DEVICE_OK || session.state() != DUPLEX_AUDIO_SESSION_RUNNING) { return 1; }
+	if (session.drain() != AUDIO_DEVICE_WRONG_STATE) { return 1; }
+	if (session.suspend() != AUDIO_DEVICE_OK || session.drain() != AUDIO_DEVICE_OK) { return 1; }
+	if (session.close() != AUDIO_DEVICE_OK || session.isOpen()) { return 1; }
+	return 0;
+}</code></pre>
+<p class="see">See also: <a href="../../Media/Audio/AudioDevice.html#DuplexAudioSession"><code>DuplexAudioSession</code></a></p>
+<section class="symbol" id="IAudioSessionBackend.start">
+<h3><span class="kind">method</span> IAudioSessionBackend.start</h3>
+<pre class="signature"><code>AudioDeviceStatus start()</code></pre>
+<p>Starts the device calling the program.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>, or the failure; a failed start leaves the stream unstarted</p>
+</section>
+<section class="symbol" id="IAudioSessionBackend.suspend">
+<h3><span class="kind">method</span> IAudioSessionBackend.suspend</h3>
+<pre class="signature"><code>AudioDeviceStatus suspend()</code></pre>
+<p>Stops admitting new callbacks; it may return while one is still running.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>, or the failure</p>
+</section>
+<section class="symbol" id="IAudioSessionBackend.drain">
+<h3><span class="kind">method</span> IAudioSessionBackend.drain</h3>
+<pre class="signature"><code>AudioDeviceStatus drain()</code></pre>
+<p>Waits for the callbacks already admitted to finish.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>; the fault that stopped the stream early (<code>AUDIO_DEVICE_NOT_FOUND</code>, <code>AUDIO_DEVICE_UNAVAILABLE</code>, <code>AUDIO_DEVICE_PERMISSION_DENIED</code> or <code>AUDIO_DEVICE_FAILED</code>) once the wait has still completed; <code>AUDIO_DEVICE_BUSY</code> when it did not complete before the backend's deadline; <code>AUDIO_DEVICE_INDETERMINATE</code> when the backend cannot tell</p>
+</section>
+<section class="symbol" id="IAudioSessionBackend.close">
+<h3><span class="kind">method</span> IAudioSessionBackend.close</h3>
+<pre class="signature"><code>AudioDeviceStatus close()</code></pre>
+<p>Releases the native stream.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> when nothing native is left; any other status means the backend still owns its resources and the call may be repeated</p>
+</section>
+<section class="symbol" id="IAudioSessionBackend.epoch">
+<h3><span class="kind">method</span> IAudioSessionBackend.epoch</h3>
+<pre class="signature"><code>unsigned long long epoch()</code></pre>
+<p>Identifies the current run of the stream.</p>
+<h4>Returns</h4>
+<p>a nonzero value after a successful <code>start</code>; the providers use the start time in nanoseconds</p>
+</section>
+</section>
+<section class="symbol" id="DuplexAudioSession">
+<h2><span class="kind">class</span> DuplexAudioSession</h2>
+<pre class="signature"><code>class DuplexAudioSession</code></pre>
+<p>One opened audio stream: started once, suspended once, drained once and closed once.</p>
+<p>The session holds the negotiated format, the program and the backend. <code>suspend</code> closes callback admission; <code>drain</code> waits for every admitted callback and is the reclamation barrier for the program's context; <code>close</code> then releases the native stream. <code>close</code> also works on a session that was never started. To pause playback, have the program write silence; a session cannot be restarted.</p>
+<p><code>drain</code> reports <code>AUDIO_DEVICE_BUSY</code> when the barrier did not complete within the provider's deadline (about five seconds for both platform providers); the session stays suspended and <code>drain</code> may be called again. A stream that stopped early because its device was lost or failed has still completed the barrier: <code>drain</code> returns that fault, the session is drained, and <code>close</code> releases it as usual. Until <code>drain</code>, a lost device shows only as callbacks that stop arriving.</p>
+<p>Destroying a session that is still running suspends, drains and closes it, and throws &quot;audio session could not suspend during destruction&quot;, &quot;audio session could not drain during destruction&quot; or &quot;audio session could not close during destruction&quot; when a step fails. Use it from one control thread.</p>
+<h4>Example: A drain that misses its deadline once</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class SlowBackend implements IAudioSessionBackend {
+	private int drains = 0;
+	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus drain() {
+		self.drains++;
+		return self.drains == 1 ? AUDIO_DEVICE_BUSY : AUDIO_DEVICE_OK;
+	}
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+	public unsigned long long epoch() { return 7ULL; }
+}
+
+@realtime void silent(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) { RealtimeAudioSamples.silence(outputs); }
+
+int main() {
+	var format = DuplexAudioNegotiatedFormat(1ULL, &quot;&quot;, null, &quot;speakers&quot;, RealtimeAudioFormat(48000, 2), 128);
+	var session = DuplexAudioSession(format, RealtimeAudioProgram(silent, null), SlowBackend());
+	if (session.start() != AUDIO_DEVICE_OK || session.streamEpoch() != 7ULL) { return 1; }
+	if (session.suspend() != AUDIO_DEVICE_OK) { return 1; }
+	if (session.drain() != AUDIO_DEVICE_BUSY || session.state() != DUPLEX_AUDIO_SESSION_SUSPENDED) { return 1; }
+	if (session.drain() != AUDIO_DEVICE_OK || session.state() != DUPLEX_AUDIO_SESSION_DRAINED) { return 1; }
+	if (session.close() != AUDIO_DEVICE_OK) { return 1; }
+	return 0;
+}</code></pre>
+<section class="symbol" id="DuplexAudioSession.DuplexAudioSession">
+<h3><span class="kind">constructor</span> DuplexAudioSession.DuplexAudioSession</h3>
+<pre class="signature"><code>public DuplexAudioSession(DuplexAudioNegotiatedFormat format, RealtimeAudioProgram program, IAudioSessionBackend backend)</code></pre>
+<p>Makes a session in the ready state; providers make these in <code>openDuplex</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>program</code></dt><dd>the program the backend will call; its context must stay alive until <code>drain</code> completes</dd>
+<dt><code>backend</code></dt><dd>the native stream, which the session keeps until <code>close</code> succeeds</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;duplex audio session backend is incomplete&quot; when an argument is null</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioSession.format">
+<h3><span class="kind">method</span> DuplexAudioSession.format</h3>
+<pre class="signature"><code>public DuplexAudioNegotiatedFormat format()</code></pre>
+<p>The formats the callback sees.</p>
+<h4>Returns</h4>
+<p>the negotiated format</p>
+</section>
+<section class="symbol" id="DuplexAudioSession.state">
+<h3><span class="kind">method</span> DuplexAudioSession.state</h3>
+<pre class="signature"><code>public DuplexAudioSessionState state()</code></pre>
+<p>Where the session is in its life.</p>
+<h4>Returns</h4>
+<p>the current state</p>
+</section>
+<section class="symbol" id="DuplexAudioSession.streamEpoch">
+<h3><span class="kind">method</span> DuplexAudioSession.streamEpoch</h3>
+<pre class="signature"><code>public unsigned long long streamEpoch()</code></pre>
+<p>The backend's identifier for the current run.</p>
+<h4>Returns</h4>
+<p>0 before a successful <code>start</code>, then the backend's nonzero epoch</p>
+</section>
+<section class="symbol" id="DuplexAudioSession.isOpen">
+<h3><span class="kind">method</span> DuplexAudioSession.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the session has not been closed yet.</p>
+<h4>Returns</h4>
+<p>false after a successful <code>close</code></p>
+</section>
+<section class="symbol" id="DuplexAudioSession.start">
+<h3><span class="kind">method</span> DuplexAudioSession.start</h3>
+<pre class="signature"><code>public AudioDeviceStatus start()</code></pre>
+<p>Starts the device calling the program.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> and the running state; <code>AUDIO_DEVICE_WRONG_STATE</code> unless the session is ready; otherwise the backend's failure, which leaves the session ready</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio backend started without a stream epoch&quot; when the backend starts but reports epoch 0</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioSession.suspend">
+<h3><span class="kind">method</span> DuplexAudioSession.suspend</h3>
+<pre class="signature"><code>public AudioDeviceStatus suspend()</code></pre>
+<p>Stops admitting new callbacks.</p>
+<p>Callbacks already running may continue until <code>drain</code>.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> and the suspended state; <code>AUDIO_DEVICE_WRONG_STATE</code> unless the session is running; otherwise the backend's failure, which leaves it running</p>
+</section>
+<section class="symbol" id="DuplexAudioSession.drain">
+<h3><span class="kind">method</span> DuplexAudioSession.drain</h3>
+<pre class="signature"><code>public AudioDeviceStatus drain()</code></pre>
+<p>Waits for every admitted callback to finish: the barrier after which the program's context may be released.</p>
+<p>Blocks the calling thread for up to the provider's deadline.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> and the drained state; a device fault (<code>AUDIO_DEVICE_NOT_FOUND</code>, <code>AUDIO_DEVICE_UNAVAILABLE</code>, <code>AUDIO_DEVICE_PERMISSION_DENIED</code> or <code>AUDIO_DEVICE_FAILED</code>) that ended the stream early, also with the drained state; <code>AUDIO_DEVICE_BUSY</code> when the deadline passed, leaving the session suspended for a retry; <code>AUDIO_DEVICE_WRONG_STATE</code> unless the session is suspended; <code>AUDIO_DEVICE_INDETERMINATE</code> when the provider cannot tell, which is final</p>
+</section>
+<section class="symbol" id="DuplexAudioSession.drainCompleted">
+<h3><span class="kind">method</span> DuplexAudioSession.drainCompleted</h3>
+<pre class="signature"><code>class bool drainCompleted(AudioDeviceStatus status)</code></pre>
+<p>Whether a backend's drain status means no callback can touch the program.</p>
+<h4>Returns</h4>
+<p>true for <code>AUDIO_DEVICE_OK</code> and for the device faults <code>AUDIO_DEVICE_NOT_FOUND</code>, <code>AUDIO_DEVICE_UNAVAILABLE</code>, <code>AUDIO_DEVICE_PERMISSION_DENIED</code> and <code>AUDIO_DEVICE_FAILED</code></p>
+</section>
+<section class="symbol" id="DuplexAudioSession.close">
+<h3><span class="kind">method</span> DuplexAudioSession.close</h3>
+<pre class="signature"><code>public AudioDeviceStatus close()</code></pre>
+<p>Releases the native stream.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> and the closed state, also when already closed; <code>AUDIO_DEVICE_WRONG_STATE</code> for a running or suspended session; otherwise the backend's failure, after which the session keeps the backend and <code>close</code> may be called again</p>
+</section>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult">
+<h2><span class="kind">class</span> DuplexAudioSessionOpenResult</h2>
+<pre class="signature"><code>class DuplexAudioSessionOpenResult</code></pre>
+<p>The outcome of <code>openDuplex</code>: a ready session, or a status and message.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var busy = DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_BUSY);
+if (busy.succeeded() || busy.status() != AUDIO_DEVICE_BUSY || busy.message() != &quot;audio device is busy&quot;) { return 1; }
+bool threw = false;
+try { busy.session(); } catch (string error) { threw = error == &quot;duplex audio session open failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="DuplexAudioSessionOpenResult.Opened">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.Opened</h3>
+<pre class="signature"><code>class DuplexAudioSessionOpenResult Opened(DuplexAudioSession session)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>session</code></p>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult.Failed">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.Failed</h3>
+<pre class="signature"><code>class DuplexAudioSessionOpenResult Failed(AudioDeviceStatus status, string message = &quot;&quot;)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure status</dd>
+<dt><code>message</code></dt><dd>the text to report; &quot;&quot; uses <code>audioDeviceStatusMessage</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no session</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult.succeeded">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether a session was opened.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>AUDIO_DEVICE_OK</code></p>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult.status">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.status</h3>
+<pre class="signature"><code>public AudioDeviceStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> on success</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult.message">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>What went wrong, for a person.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; on success</p>
+</section>
+<section class="symbol" id="DuplexAudioSessionOpenResult.session">
+<h3><span class="kind">method</span> DuplexAudioSessionOpenResult.session</h3>
+<pre class="signature"><code>public DuplexAudioSession session()</code></pre>
+<p>The opened session.</p>
+<h4>Returns</h4>
+<p>the session of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;duplex audio session open failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="IAudioDeviceProvider">
+<h2><span class="kind">interface</span> IAudioDeviceProvider</h2>
+<pre class="signature"><code>interface IAudioDeviceProvider</code></pre>
+<p>A source of audio devices: inventories and duplex sessions.</p>
+<p><code>Audio.createDevice()</code> opens the platform's provider. A provider and every session it opens belong to one control thread, and the provider must outlive its sessions. The platform providers hold one open session at a time.</p>
+<p>Playing silence on the default output for one second:</p>
+<pre><code>import Library.Core.Time.Timer;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+@realtime void silent(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) { RealtimeAudioSamples.silence(outputs); }
+
+int main() {
+	IAudioDeviceProvider provider = Audio.createDevice().provider();
+	AudioDeviceInventory inventory = provider.inventory().inventory();
+	AudioDeviceDescriptor? output = inventory.defaultOutput();
+	if (output == null) { return 1; }
+	var request = DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), AudioChannelSelection.leading(2));
+	var opened = provider.openDuplex(request, RealtimeAudioProgram(silent, null));
+	if (!opened.succeeded()) {
+		print(f&quot;cannot open {output.name()}: {opened.message()}&quot;);
+		return 1;
+	}
+	DuplexAudioSession session = opened.session();
+	if (session.start() != AUDIO_DEVICE_OK) { return 1; }
+	Timer.sleepMillis(1000);
+	session.suspend();
+	AudioDeviceStatus drained = session.drain();
+	if (drained != AUDIO_DEVICE_OK) { print(audioDeviceStatusMessage(drained)); }
+	if (session.close() != AUDIO_DEVICE_OK || provider.close() != AUDIO_DEVICE_OK) { return 1; }
+	return 0;
+}</code></pre>
+<h4>Example: A stand-in provider for tests</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class NoDevices implements IAudioDeviceProvider {
+	public bool isOpen() { return true; }
+	public AudioDeviceInventoryResult inventory() { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_UNAVAILABLE); }
+	public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_UNAVAILABLE); }
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+}
+
+string describe(IAudioDeviceProvider provider) {
+	var listed = provider.inventory();
+	return listed.succeeded() ? f&quot;{listed.inventory().length} devices&quot; : listed.message();
+}
+
+int main() { return describe(NoDevices()) == &quot;audio device is unavailable&quot; ? 0 : 1; }</code></pre>
+<p class="see">See also: <a href="../../Media/Audio/AudioDevice.html#PlatformAudioDeviceProvider"><code>PlatformAudioDeviceProvider</code></a></p>
+<section class="symbol" id="IAudioDeviceProvider.isOpen">
+<h3><span class="kind">method</span> IAudioDeviceProvider.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Whether the provider has not been closed.</p>
+<h4>Returns</h4>
+<p>false after a successful <code>close</code></p>
+</section>
+<section class="symbol" id="IAudioDeviceProvider.inventory">
+<h3><span class="kind">method</span> IAudioDeviceProvider.inventory</h3>
+<pre class="signature"><code>AudioDeviceInventoryResult inventory()</code></pre>
+<p>Reads a fresh, immutable snapshot of the devices.</p>
+<p>Blocks while the provider asks the system; on Linux that includes probing each kernel PCM device and asking a sound server.</p>
+<h4>Returns</h4>
+<p>the snapshot, or a failure; <code>AUDIO_DEVICE_WRONG_STATE</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="IAudioDeviceProvider.openDuplex">
+<h3><span class="kind">method</span> IAudioDeviceProvider.openDuplex</h3>
+<pre class="signature"><code>DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program)</code></pre>
+<p>Opens a session for a request, ready to start.</p>
+<p>The provider takes a fresh inventory, checks the request against it and sets the devices up, returning the negotiated formats before anything plays. It blocks while it does so.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>program</code></dt><dd>the program the device will call; its context must stay alive until the session's <code>drain</code> completes</dd>
+</dl>
+<h4>Returns</h4>
+<p>a ready session, or a failure: <code>AUDIO_DEVICE_INVALID_ARGUMENT</code> for a null argument or a closed provider; <code>AUDIO_DEVICE_BUSY</code> while another session is open; any status <code>DuplexAudioOpenRequest.validate</code> reports; or the failure of setting the devices up</p>
+</section>
+<section class="symbol" id="IAudioDeviceProvider.close">
+<h3><span class="kind">method</span> IAudioDeviceProvider.close</h3>
+<pre class="signature"><code>AudioDeviceStatus close()</code></pre>
+<p>Closes the provider.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>; <code>AUDIO_DEVICE_BUSY</code> while a session is open; otherwise the failure of releasing a failed setup, which may be retried</p>
+</section>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult">
+<h2><span class="kind">class</span> AudioDeviceProviderOpenResult</h2>
+<pre class="signature"><code>class AudioDeviceProviderOpenResult</code></pre>
+<p>The outcome of opening a provider: the provider, or a status and message.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var failed = AudioDeviceProviderOpenResult.Failed(AUDIO_DEVICE_UNAVAILABLE, &quot;no ALSA PCM device could be opened&quot;);
+if (failed.succeeded() || failed.status() != AUDIO_DEVICE_UNAVAILABLE || failed.message() != &quot;no ALSA PCM device could be opened&quot;) { return 1; }
+bool threw = false;
+try { failed.provider(); } catch (string error) { threw = error == &quot;audio device provider open failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="AudioDeviceProviderOpenResult.Opened">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.Opened</h3>
+<pre class="signature"><code>class AudioDeviceProviderOpenResult Opened(IAudioDeviceProvider provider)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>provider</code></p>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult.Failed">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.Failed</h3>
+<pre class="signature"><code>class AudioDeviceProviderOpenResult Failed(AudioDeviceStatus status, string message = &quot;&quot;)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure status</dd>
+<dt><code>message</code></dt><dd>the text to report; &quot;&quot; uses <code>audioDeviceStatusMessage</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no provider</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult.succeeded">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the provider was opened.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>AUDIO_DEVICE_OK</code></p>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult.status">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.status</h3>
+<pre class="signature"><code>public AudioDeviceStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> on success</p>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult.message">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>What went wrong, for a person.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; on success</p>
+</section>
+<section class="symbol" id="AudioDeviceProviderOpenResult.provider">
+<h3><span class="kind">method</span> AudioDeviceProviderOpenResult.provider</h3>
+<pre class="signature"><code>public IAudioDeviceProvider provider()</code></pre>
+<p>The opened provider.</p>
+<h4>Returns</h4>
+<p>the provider of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;audio device provider open failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="AudioSessionLease">
+<h2><span class="kind">class</span> AudioSessionLease</h2>
+<pre class="signature"><code>class AudioSessionLease</code></pre>
+<p>The flag that lets a provider publish one session at a time.</p>
+<p><code>PlatformAudioDeviceProvider</code> sets it when it opens a session; the session's <code>LeasedAudioSessionBackend</code> clears it once the native stream has closed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var lease = AudioSessionLease();
+if (lease.active) { return 1; }
+lease.active = true;</code></pre>
+<section class="symbol" id="AudioSessionLease.active">
+<h3><span class="kind">field</span> AudioSessionLease.active</h3>
+<pre class="signature"><code>public bool active</code></pre>
+<p>Whether a session is open.</p>
+</section>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend">
+<h2><span class="kind">class</span> LeasedAudioSessionBackend</h2>
+<pre class="signature"><code>class LeasedAudioSessionBackend implements IAudioSessionBackend</code></pre>
+<p>A session backend that clears a provider's lease when its stream closes.</p>
+<p>Every call passes through to the wrapped backend; <code>close</code> also clears the lease, but only when the wrapped <code>close</code> succeeds.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+class ImmediateBackend implements IAudioSessionBackend {
+	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+	public unsigned long long epoch() { return 1ULL; }
+}
+
+int main() {
+	var lease = AudioSessionLease();
+	lease.active = true;
+	var leased = LeasedAudioSessionBackend(lease, ImmediateBackend());
+	if (leased.close() != AUDIO_DEVICE_OK || lease.active) { return 1; }
+	return 0;
+}</code></pre>
+<section class="symbol" id="LeasedAudioSessionBackend.LeasedAudioSessionBackend">
+<h3><span class="kind">constructor</span> LeasedAudioSessionBackend.LeasedAudioSessionBackend</h3>
+<pre class="signature"><code>public LeasedAudioSessionBackend(AudioSessionLease lease, IAudioSessionBackend backend)</code></pre>
+<p>Wraps <code>backend</code> so that closing it clears <code>lease</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;leased audio session backend is incomplete&quot; when an argument is null</li>
+</ul>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend.start">
+<h3><span class="kind">method</span> LeasedAudioSessionBackend.start</h3>
+<pre class="signature"><code>public AudioDeviceStatus start()</code></pre>
+<p>Starts the wrapped backend.</p>
+<h4>Returns</h4>
+<p>the wrapped backend's status</p>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend.suspend">
+<h3><span class="kind">method</span> LeasedAudioSessionBackend.suspend</h3>
+<pre class="signature"><code>public AudioDeviceStatus suspend()</code></pre>
+<p>Suspends the wrapped backend.</p>
+<h4>Returns</h4>
+<p>the wrapped backend's status</p>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend.drain">
+<h3><span class="kind">method</span> LeasedAudioSessionBackend.drain</h3>
+<pre class="signature"><code>public AudioDeviceStatus drain()</code></pre>
+<p>Drains the wrapped backend.</p>
+<h4>Returns</h4>
+<p>the wrapped backend's status</p>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend.close">
+<h3><span class="kind">method</span> LeasedAudioSessionBackend.close</h3>
+<pre class="signature"><code>public AudioDeviceStatus close()</code></pre>
+<p>Closes the wrapped backend and, when that succeeds, clears the lease.</p>
+<h4>Returns</h4>
+<p>the wrapped backend's status</p>
+</section>
+<section class="symbol" id="LeasedAudioSessionBackend.epoch">
+<h3><span class="kind">method</span> LeasedAudioSessionBackend.epoch</h3>
+<pre class="signature"><code>public unsigned long long epoch()</code></pre>
+<p>The wrapped backend's epoch.</p>
+<h4>Returns</h4>
+<p>the wrapped backend's value</p>
+</section>
+</section>
+<section class="symbol" id="AudioSessionSetup">
+<h2><span class="kind">class</span> AudioSessionSetup</h2>
+<pre class="signature"><code>class AudioSessionSetup</code></pre>
+<p>What a platform's <code>prepare</code> produced: a backend ready to become a session, or a failure.</p>
+<p>A failed setup still carries its backend whenever native resources exist, so the provider can keep and release them; a prepared one also names the inventory generation its negotiated format reports.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+
+var setup = AudioSessionSetup.failed(AUDIO_DEVICE_UNAVAILABLE, null);
+if (setup.status() != AUDIO_DEVICE_UNAVAILABLE || setup.backend() != null || setup.generation() != 0ULL || setup.message() != &quot;&quot;) { return 1; }</code></pre>
+<section class="symbol" id="AudioSessionSetup.prepared">
+<h3><span class="kind">method</span> AudioSessionSetup.prepared</h3>
+<pre class="signature"><code>class AudioSessionSetup prepared(IAudioSessionBackend backend, unsigned long long generation)</code></pre>
+<p>A setup ready to become a session.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the inventory generation the session reports, never 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the setup</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid audio session setup&quot; when <code>backend</code> is null or the generation is 0</li>
+</ul>
+</section>
+<section class="symbol" id="AudioSessionSetup.failed">
+<h3><span class="kind">method</span> AudioSessionSetup.failed</h3>
+<pre class="signature"><code>class AudioSessionSetup failed(AudioDeviceStatus status, IAudioSessionBackend? backend, string message = &quot;&quot;)</code></pre>
+<p>A failed setup.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>backend</code></dt><dd>the native resources the attempt created, or null when it created none</dd>
+<dt><code>message</code></dt><dd>the text to report; &quot;&quot; lets the provider use <code>audioDeviceStatusMessage</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the setup</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed audio session setup requires an error status&quot; when <code>status</code> is <code>AUDIO_DEVICE_OK</code></li>
+</ul>
+</section>
+<section class="symbol" id="AudioSessionSetup.status">
+<h3><span class="kind">method</span> AudioSessionSetup.status</h3>
+<pre class="signature"><code>public AudioDeviceStatus status()</code></pre>
+<p>The setup's status.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code> for a prepared setup</p>
+</section>
+<section class="symbol" id="AudioSessionSetup.message">
+<h3><span class="kind">method</span> AudioSessionSetup.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>What went wrong, for a person.</p>
+<h4>Returns</h4>
+<p>the message given to <code>failed</code>, which may be &quot;&quot;</p>
+</section>
+<section class="symbol" id="AudioSessionSetup.backend">
+<h3><span class="kind">method</span> AudioSessionSetup.backend</h3>
+<pre class="signature"><code>public IAudioSessionBackend? backend()</code></pre>
+<p>The backend the setup created.</p>
+<h4>Returns</h4>
+<p>the backend, or null for a failure that created no native resources</p>
+</section>
+<section class="symbol" id="AudioSessionSetup.generation">
+<h3><span class="kind">method</span> AudioSessionSetup.generation</h3>
+<pre class="signature"><code>public unsigned long long generation()</code></pre>
+<p>The inventory generation the session reports.</p>
+<h4>Returns</h4>
+<p>the generation of a prepared setup, 0 for a failed one</p>
+</section>
+</section>
+<section class="symbol" id="IAudioDevicePlatform">
+<h2><span class="kind">interface</span> IAudioDevicePlatform</h2>
+<pre class="signature"><code>interface IAudioDevicePlatform</code></pre>
+<p>The native half of a device provider: the hardware inventory and session setup. <code>PlatformAudioDeviceProvider</code> supplies the rest.</p>
+<p>The provider calls these methods on its control thread. It calls <code>prepare</code> only after <code>inventory</code> has published the snapshot the request was checked against, and passes that snapshot.</p>
+<h4>Example: A platform with one virtual output</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class ImmediateBackend implements IAudioSessionBackend {
+	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+	public unsigned long long epoch() { return 1ULL; }
+}
+
+class VirtualPlatform implements IAudioDevicePlatform {
+	public string name() { return &quot;virtual&quot;; }
+	public AudioDeviceInventoryResult inventory() {
+		Vector&lt;AudioDeviceDescriptor&gt; devices = [AudioDeviceDescriptor(&quot;null&quot;, &quot;Null Output&quot;, 0, 2, false, true, AudioStreamCapability.unknown())];
+		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(1ULL, devices));
+	}
+	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) { return AudioSessionSetup.prepared(ImmediateBackend(), inventory.generation()); }
+}
+
+int main() {
+	var opened = PlatformAudioDeviceProvider.open(VirtualPlatform());
+	if (!opened.succeeded()) { return 1; }
+	AudioDeviceDescriptor? output = opened.provider().inventory().inventory().defaultOutput();
+	if (output == null || output.id() != &quot;null&quot;) { return 1; }
+	return opened.provider().close() == AUDIO_DEVICE_OK ? 0 : 1;
+}</code></pre>
+<p class="see">See also: <a href="../../Media/Audio/AudioDevice.html#PlatformAudioDeviceProvider"><code>PlatformAudioDeviceProvider</code></a></p>
+<section class="symbol" id="IAudioDevicePlatform.name">
+<h3><span class="kind">method</span> IAudioDevicePlatform.name</h3>
+<pre class="signature"><code>string name()</code></pre>
+<p>The platform's name, used in messages.</p>
+<h4>Returns</h4>
+<p>a name such as &quot;CoreAudio&quot;</p>
+</section>
+<section class="symbol" id="IAudioDevicePlatform.inventory">
+<h3><span class="kind">method</span> IAudioDevicePlatform.inventory</h3>
+<pre class="signature"><code>AudioDeviceInventoryResult inventory()</code></pre>
+<p>Reads the platform's devices.</p>
+<h4>Returns</h4>
+<p>a snapshot, or a failure; the generation must change whenever anything selectable does</p>
+</section>
+<section class="symbol" id="IAudioDevicePlatform.prepare">
+<h3><span class="kind">method</span> IAudioDevicePlatform.prepare</h3>
+<pre class="signature"><code>AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory)</code></pre>
+<p>Sets up the native stream for a request that has passed validation.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>inventory</code></dt><dd>the snapshot the request was checked against</dd>
+</dl>
+<h4>Returns</h4>
+<p>a prepared setup, or a failed one that carries any native resources it created</p>
+</section>
+</section>
+<section class="symbol" id="PlatformAudioDeviceProvider">
+<h2><span class="kind">class</span> PlatformAudioDeviceProvider</h2>
+<pre class="signature"><code>class PlatformAudioDeviceProvider implements IAudioDeviceProvider</code></pre>
+<p>The device provider every platform shares: one control thread, one open session at a time, and failed setups kept until their native cleanup succeeds.</p>
+<p>A platform supplies an <code>IAudioDevicePlatform</code>; this class adds the session lease, the checks of <code>openDuplex</code> and the order of cleanup. <code>openDuplex</code> first retries the cleanup of an earlier failed setup, takes a fresh inventory, validates the request, prepares it, and wraps the backend so that the lease clears when the session closes.</p>
+<p>Destroying an open provider closes it and throws &quot;&lt;name&gt; provider destroyed before its sessions closed&quot; when that fails. The provider must outlive its sessions.</p>
+<h4>Example: One session at a time</h4>
+<pre class="example"><code>import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class ImmediateBackend implements IAudioSessionBackend {
+	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+	public unsigned long long epoch() { return 1ULL; }
+}
+
+class VirtualPlatform implements IAudioDevicePlatform {
+	public string name() { return &quot;virtual&quot;; }
+	public AudioDeviceInventoryResult inventory() {
+		Vector&lt;AudioDeviceDescriptor&gt; devices = [AudioDeviceDescriptor(&quot;null&quot;, &quot;Null Output&quot;, 0, 2, false, true, AudioStreamCapability.unknown())];
+		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(1ULL, devices));
+	}
+	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) { return AudioSessionSetup.prepared(ImmediateBackend(), inventory.generation()); }
+}
+
+@realtime void silent(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) { RealtimeAudioSamples.silence(outputs); }
+
+int main() {
+	IAudioDeviceProvider provider = PlatformAudioDeviceProvider.open(VirtualPlatform()).provider();
+	var program = RealtimeAudioProgram(silent, null);
+	var request = DuplexAudioOpenRequest.outputOnly(1ULL, &quot;null&quot;, AudioChannelSelection.leading(2));
+	DuplexAudioSession session = provider.openDuplex(request, program).session();
+	if (provider.openDuplex(request, program).status() != AUDIO_DEVICE_BUSY || provider.close() != AUDIO_DEVICE_BUSY) { return 1; }
+	if (session.close() != AUDIO_DEVICE_OK) { return 1; }
+	return provider.close() == AUDIO_DEVICE_OK ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="PlatformAudioDeviceProvider.open">
+<h3><span class="kind">method</span> PlatformAudioDeviceProvider.open</h3>
+<pre class="signature"><code>class AudioDeviceProviderOpenResult open(IAudioDevicePlatform platform)</code></pre>
+<p>Opens a provider over <code>platform</code> and reads its first inventory.</p>
+<h4>Returns</h4>
+<p>the provider; <code>AUDIO_DEVICE_INVALID_ARGUMENT</code> for a null platform; or the first inventory's failure</p>
+</section>
+<section class="symbol" id="PlatformAudioDeviceProvider.isOpen">
+<h3><span class="kind">method</span> PlatformAudioDeviceProvider.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the provider has not been closed.</p>
+<h4>Returns</h4>
+<p>false after a successful <code>close</code></p>
+</section>
+<section class="symbol" id="PlatformAudioDeviceProvider.inventory">
+<h3><span class="kind">method</span> PlatformAudioDeviceProvider.inventory</h3>
+<pre class="signature"><code>public AudioDeviceInventoryResult inventory()</code></pre>
+<p>Reads a fresh snapshot from the platform.</p>
+<h4>Returns</h4>
+<p>the snapshot, or the platform's failure; <code>AUDIO_DEVICE_WRONG_STATE</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="PlatformAudioDeviceProvider.openDuplex">
+<h3><span class="kind">method</span> PlatformAudioDeviceProvider.openDuplex</h3>
+<pre class="signature"><code>public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program)</code></pre>
+<p>Opens a session for a request, ready to start.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>program</code></dt><dd>the program the device will call; its context must stay alive until the session's <code>drain</code> completes</dd>
+</dl>
+<h4>Returns</h4>
+<p>a ready session; <code>AUDIO_DEVICE_INVALID_ARGUMENT</code> for a null argument or a closed provider; <code>AUDIO_DEVICE_BUSY</code> while another session is open; the failure of cleaning up an earlier failed setup, with the message &quot;Previous audio setup cleanup is still pending&quot;; any status of the fresh inventory or of <code>DuplexAudioOpenRequest.validate</code>; or the failure of <code>prepare</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;prepared audio setup has no backend&quot; when a platform reports a prepared setup without a backend</li>
+</ul>
+</section>
+<section class="symbol" id="PlatformAudioDeviceProvider.close">
+<h3><span class="kind">method</span> PlatformAudioDeviceProvider.close</h3>
+<pre class="signature"><code>public AudioDeviceStatus close()</code></pre>
+<p>Closes the provider once no session is open.</p>
+<h4>Returns</h4>
+<p><code>AUDIO_DEVICE_OK</code>; <code>AUDIO_DEVICE_BUSY</code> while a session is open; otherwise the failure of releasing a failed setup, which keeps the provider open for a retry</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

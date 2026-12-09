@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.gpu.Wgsl · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.gpu.Wgsl</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GpuWgslEmitter"><code>GpuWgslEmitter</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GpuWgslEmitter">
+<h2><span class="kind">class</span> GpuWgslEmitter</h2>
+<pre class="signature"><code>class GpuWgslEmitter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuWgslEmitter.module">
+<h3><span class="kind">field</span> GpuWgslEmitter.module</h3>
+<pre class="signature"><code>private IRGpuModule module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.entry">
+<h3><span class="kind">field</span> GpuWgslEmitter.entry</h3>
+<pre class="signature"><code>private IRGpuEntry entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.catalog">
+<h3><span class="kind">field</span> GpuWgslEmitter.catalog</h3>
+<pre class="signature"><code>private GpuCatalog catalog</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.lines">
+<h3><span class="kind">field</span> GpuWgslEmitter.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.depth">
+<h3><span class="kind">field</span> GpuWgslEmitter.depth</h3>
+<pre class="signature"><code>private int depth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.avoided">
+<h3><span class="kind">field</span> GpuWgslEmitter.avoided</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; avoided</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.moduleTaken">
+<h3><span class="kind">field</span> GpuWgslEmitter.moduleTaken</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; moduleTaken</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.specializationNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.specializationNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; specializationNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.structNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.structNames</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; structNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.functionNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.functionNames</h3>
+<pre class="signature"><code>private Map&lt;int, string&gt; functionNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.resourceNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.resourceNames</h3>
+<pre class="signature"><code>private Map&lt;int, string&gt; resourceNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.samplerNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.samplerNames</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; samplerNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.sharedNames">
+<h3><span class="kind">field</span> GpuWgslEmitter.sharedNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; sharedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.stageIn">
+<h3><span class="kind">field</span> GpuWgslEmitter.stageIn</h3>
+<pre class="signature"><code>private string stageIn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.stageOut">
+<h3><span class="kind">field</span> GpuWgslEmitter.stageOut</h3>
+<pre class="signature"><code>private string stageOut</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.body">
+<h3><span class="kind">field</span> GpuWgslEmitter.body</h3>
+<pre class="signature"><code>private IRGpuFunction body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.isEntry">
+<h3><span class="kind">field</span> GpuWgslEmitter.isEntry</h3>
+<pre class="signature"><code>private bool isEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.taken">
+<h3><span class="kind">field</span> GpuWgslEmitter.taken</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; taken</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.params">
+<h3><span class="kind">field</span> GpuWgslEmitter.params</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.locals">
+<h3><span class="kind">field</span> GpuWgslEmitter.locals</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; locals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.inputs">
+<h3><span class="kind">field</span> GpuWgslEmitter.inputs</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; inputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.stageValue">
+<h3><span class="kind">field</span> GpuWgslEmitter.stageValue</h3>
+<pre class="signature"><code>private string stageValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.names">
+<h3><span class="kind">field</span> GpuWgslEmitter.names</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.types">
+<h3><span class="kind">field</span> GpuWgslEmitter.types</h3>
+<pre class="signature"><code>private Vector&lt;IRGpuType&gt; types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.untyped">
+<h3><span class="kind">field</span> GpuWgslEmitter.untyped</h3>
+<pre class="signature"><code>private IRGpuType untyped</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.regions">
+<h3><span class="kind">field</span> GpuWgslEmitter.regions</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; regions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.GpuWgslEmitter">
+<h3><span class="kind">constructor</span> GpuWgslEmitter.GpuWgslEmitter</h3>
+<pre class="signature"><code>public GpuWgslEmitter()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.emit">
+<h3><span class="kind">method</span> GpuWgslEmitter.emit</h3>
+<pre class="signature"><code>public string emit(IRGpuModule module, IRGpuEntry entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.emitEntry">
+<h3><span class="kind">method</span> GpuWgslEmitter.emitEntry</h3>
+<pre class="signature"><code>private string emitEntry()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.line">
+<h3><span class="kind">method</span> GpuWgslEmitter.line</h3>
+<pre class="signature"><code>private void line(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.block">
+<h3><span class="kind">method</span> GpuWgslEmitter.block</h3>
+<pre class="signature"><code>private void block()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.fail">
+<h3><span class="kind">method</span> GpuWgslEmitter.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.claim">
+<h3><span class="kind">method</span> GpuWgslEmitter.claim</h3>
+<pre class="signature"><code>private string claim(Map&lt;string, bool&gt; taken, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.moduleNames">
+<h3><span class="kind">method</span> GpuWgslEmitter.moduleNames</h3>
+<pre class="signature"><code>private void moduleNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.scalarName">
+<h3><span class="kind">method</span> GpuWgslEmitter.scalarName</h3>
+<pre class="signature"><code>private string scalarName(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.orUntyped">
+<h3><span class="kind">method</span> GpuWgslEmitter.orUntyped</h3>
+<pre class="signature"><code>private IRGpuType orUntyped(IRGpuType? type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.typeName">
+<h3><span class="kind">method</span> GpuWgslEmitter.typeName</h3>
+<pre class="signature"><code>private string typeName(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.structNamed">
+<h3><span class="kind">method</span> GpuWgslEmitter.structNamed</h3>
+<pre class="signature"><code>private IRGpuStruct structNamed(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.isThreeVector">
+<h3><span class="kind">method</span> GpuWgslEmitter.isThreeVector</h3>
+<pre class="signature"><code>private bool isThreeVector(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.roundUp">
+<h3><span class="kind">method</span> GpuWgslEmitter.roundUp</h3>
+<pre class="signature"><code>private int roundUp(int value, int align)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.layoutSize">
+<h3><span class="kind">method</span> GpuWgslEmitter.layoutSize</h3>
+<pre class="signature"><code>private int layoutSize(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.layoutAlign">
+<h3><span class="kind">method</span> GpuWgslEmitter.layoutAlign</h3>
+<pre class="signature"><code>private int layoutAlign(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.checkStorable">
+<h3><span class="kind">method</span> GpuWgslEmitter.checkStorable</h3>
+<pre class="signature"><code>private void checkStorable(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.structSize">
+<h3><span class="kind">method</span> GpuWgslEmitter.structSize</h3>
+<pre class="signature"><code>private int structSize(IRGpuStruct record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.structAlign">
+<h3><span class="kind">method</span> GpuWgslEmitter.structAlign</h3>
+<pre class="signature"><code>private int structAlign(IRGpuStruct record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.structDeclaration">
+<h3><span class="kind">method</span> GpuWgslEmitter.structDeclaration</h3>
+<pre class="signature"><code>private void structDeclaration(IRGpuStruct record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.interfaceName">
+<h3><span class="kind">method</span> GpuWgslEmitter.interfaceName</h3>
+<pre class="signature"><code>private string interfaceName(IRGpuInterfaceField field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.interfaceMember">
+<h3><span class="kind">method</span> GpuWgslEmitter.interfaceMember</h3>
+<pre class="signature"><code>private string interfaceMember(IRGpuInterfaceField field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.stageStructs">
+<h3><span class="kind">method</span> GpuWgslEmitter.stageStructs</h3>
+<pre class="signature"><code>private void stageStructs()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.binding">
+<h3><span class="kind">method</span> GpuWgslEmitter.binding</h3>
+<pre class="signature"><code>private string binding(int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.resourceDeclaration">
+<h3><span class="kind">method</span> GpuWgslEmitter.resourceDeclaration</h3>
+<pre class="signature"><code>private void resourceDeclaration(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.texelScalar">
+<h3><span class="kind">method</span> GpuWgslEmitter.texelScalar</h3>
+<pre class="signature"><code>private int texelScalar(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.textureType">
+<h3><span class="kind">method</span> GpuWgslEmitter.textureType</h3>
+<pre class="signature"><code>private string textureType(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.formatName">
+<h3><span class="kind">method</span> GpuWgslEmitter.formatName</h3>
+<pre class="signature"><code>private string formatName(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.resourceAt">
+<h3><span class="kind">method</span> GpuWgslEmitter.resourceAt</h3>
+<pre class="signature"><code>private IRGpuResource resourceAt(int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.uniformName">
+<h3><span class="kind">method</span> GpuWgslEmitter.uniformName</h3>
+<pre class="signature"><code>private string uniformName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.functionDefinition">
+<h3><span class="kind">method</span> GpuWgslEmitter.functionDefinition</h3>
+<pre class="signature"><code>private void functionDefinition(int index, bool isEntry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.entrySignature">
+<h3><span class="kind">method</span> GpuWgslEmitter.entrySignature</h3>
+<pre class="signature"><code>private void entrySignature()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.inputParameter">
+<h3><span class="kind">method</span> GpuWgslEmitter.inputParameter</h3>
+<pre class="signature"><code>private void inputParameter(Vector&lt;string&gt; parameters, string name, string builtin, int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.bind">
+<h3><span class="kind">method</span> GpuWgslEmitter.bind</h3>
+<pre class="signature"><code>private void bind(int result, string text, IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.value">
+<h3><span class="kind">method</span> GpuWgslEmitter.value</h3>
+<pre class="signature"><code>private string value(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.operand">
+<h3><span class="kind">method</span> GpuWgslEmitter.operand</h3>
+<pre class="signature"><code>private string operand(IRGpuInstruction instruction, int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.operandType">
+<h3><span class="kind">method</span> GpuWgslEmitter.operandType</h3>
+<pre class="signature"><code>private IRGpuType operandType(IRGpuInstruction instruction, int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.arguments">
+<h3><span class="kind">method</span> GpuWgslEmitter.arguments</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; arguments(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.define">
+<h3><span class="kind">method</span> GpuWgslEmitter.define</h3>
+<pre class="signature"><code>private void define(IRGpuInstruction instruction, string expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.defineOrRun">
+<h3><span class="kind">method</span> GpuWgslEmitter.defineOrRun</h3>
+<pre class="signature"><code>private void defineOrRun(IRGpuInstruction instruction, string expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.literal">
+<h3><span class="kind">method</span> GpuWgslEmitter.literal</h3>
+<pre class="signature"><code>private string literal(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.param">
+<h3><span class="kind">method</span> GpuWgslEmitter.param</h3>
+<pre class="signature"><code>private void param(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.stageInput">
+<h3><span class="kind">method</span> GpuWgslEmitter.stageInput</h3>
+<pre class="signature"><code>private IRGpuInterfaceField stageInput(int parameter, int fieldIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.elementType">
+<h3><span class="kind">method</span> GpuWgslEmitter.elementType</h3>
+<pre class="signature"><code>private IRGpuType elementType(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.component">
+<h3><span class="kind">method</span> GpuWgslEmitter.component</h3>
+<pre class="signature"><code>private string component(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.reference">
+<h3><span class="kind">method</span> GpuWgslEmitter.reference</h3>
+<pre class="signature"><code>private void reference(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.load">
+<h3><span class="kind">method</span> GpuWgslEmitter.load</h3>
+<pre class="signature"><code>private void load(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.store">
+<h3><span class="kind">method</span> GpuWgslEmitter.store</h3>
+<pre class="signature"><code>private void store(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.isSigned">
+<h3><span class="kind">method</span> GpuWgslEmitter.isSigned</h3>
+<pre class="signature"><code>private bool isSigned(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.unsignedName">
+<h3><span class="kind">method</span> GpuWgslEmitter.unsignedName</h3>
+<pre class="signature"><code>private string unsignedName(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.wrapping">
+<h3><span class="kind">method</span> GpuWgslEmitter.wrapping</h3>
+<pre class="signature"><code>private string wrapping(string op, IRGpuType type, string left, string symbol, string right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.unary">
+<h3><span class="kind">method</span> GpuWgslEmitter.unary</h3>
+<pre class="signature"><code>private void unary(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.binarySymbol">
+<h3><span class="kind">method</span> GpuWgslEmitter.binarySymbol</h3>
+<pre class="signature"><code>private string binarySymbol(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.binary">
+<h3><span class="kind">method</span> GpuWgslEmitter.binary</h3>
+<pre class="signature"><code>private void binary(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.select">
+<h3><span class="kind">method</span> GpuWgslEmitter.select</h3>
+<pre class="signature"><code>private void select(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.convert">
+<h3><span class="kind">method</span> GpuWgslEmitter.convert</h3>
+<pre class="signature"><code>private void convert(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.extract">
+<h3><span class="kind">method</span> GpuWgslEmitter.extract</h3>
+<pre class="signature"><code>private void extract(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.kindName">
+<h3><span class="kind">method</span> GpuWgslEmitter.kindName</h3>
+<pre class="signature"><code>private string kindName(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.gpuType">
+<h3><span class="kind">method</span> GpuWgslEmitter.gpuType</h3>
+<pre class="signature"><code>private GpuType gpuType(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.builtin">
+<h3><span class="kind">method</span> GpuWgslEmitter.builtin</h3>
+<pre class="signature"><code>private void builtin(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.isIdentifier">
+<h3><span class="kind">method</span> GpuWgslEmitter.isIdentifier</h3>
+<pre class="signature"><code>private bool isIdentifier(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.coordinates">
+<h3><span class="kind">method</span> GpuWgslEmitter.coordinates</h3>
+<pre class="signature"><code>private string coordinates(IRGpuInstruction instruction, int count)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.texture">
+<h3><span class="kind">method</span> GpuWgslEmitter.texture</h3>
+<pre class="signature"><code>private void texture(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.checkTexel">
+<h3><span class="kind">method</span> GpuWgslEmitter.checkTexel</h3>
+<pre class="signature"><code>private void checkTexel(IRGpuResource resource, IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.atomicUpdateName">
+<h3><span class="kind">method</span> GpuWgslEmitter.atomicUpdateName</h3>
+<pre class="signature"><code>private string atomicUpdateName(string update)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.atomic">
+<h3><span class="kind">method</span> GpuWgslEmitter.atomic</h3>
+<pre class="signature"><code>private void atomic(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.open">
+<h3><span class="kind">method</span> GpuWgslEmitter.open</h3>
+<pre class="signature"><code>private void open(string region, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.close">
+<h3><span class="kind">method</span> GpuWgslEmitter.close</h3>
+<pre class="signature"><code>private void close(string region)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.closeCase">
+<h3><span class="kind">method</span> GpuWgslEmitter.closeCase</h3>
+<pre class="signature"><code>private void closeCase()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.breaksFrom">
+<h3><span class="kind">method</span> GpuWgslEmitter.breaksFrom</h3>
+<pre class="signature"><code>private bool breaksFrom(string region)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.control">
+<h3><span class="kind">method</span> GpuWgslEmitter.control</h3>
+<pre class="signature"><code>private void control(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.emptyReturn">
+<h3><span class="kind">method</span> GpuWgslEmitter.emptyReturn</h3>
+<pre class="signature"><code>private string emptyReturn()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.returnValue">
+<h3><span class="kind">method</span> GpuWgslEmitter.returnValue</h3>
+<pre class="signature"><code>private void returnValue(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuWgslEmitter.instruction">
+<h3><span class="kind">method</span> GpuWgslEmitter.instruction</h3>
+<pre class="signature"><code>private void instruction(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

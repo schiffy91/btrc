@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cookbook · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li class="current"><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="cookbook">Cookbook</h1>
+<p>Short programs for common tasks. Each one compiles with the reference compiler, and each one except the HTTP request was also built and run. Compile them as in <a href="../guides/getting-started.html">Getting started</a>:</p>
+<pre><code>./bin/btrcpy recipe.btrc -o recipe.c &amp;&amp; cc -std=c11 recipe.c -o recipe -lm -lpthread</code></pre>
+<h2 id="read-and-write-a-file">Read and write a file</h2>
+<pre><code>import Library.System.FileSystem.IO;
+
+int main() {
+    string path = &quot;/tmp/btrc-cookbook-notes.txt&quot;;
+    if (!Path.writeAll(path, &quot;first\nsecond\n&quot;)) { throw &quot;cannot write &quot; + path; }
+
+    File file = File(path, &quot;r&quot;);
+    if (!file.ok()) { throw &quot;cannot open &quot; + path; }
+    Vector&lt;string&gt; lines = file.readLines();
+    file.close();
+
+    print(f&quot;{lines.length} lines, last is {lines[lines.length - 1]}&quot;);
+    print(f&quot;{Path.exists(path)} {Path.readAll(path).length}&quot;);
+    return 0;
+}</code></pre>
+<pre><code>2 lines, last is second
+true 13</code></pre>
+<p><code>Path</code> has one-call helpers. <code>File</code> is a handle with <code>read</code>, <code>readLine</code>, <code>readLines</code>, <code>readBytes</code>, <code>write</code>, <code>writeLine</code>, <code>writeBytes</code> and <code>flush</code>. Directories, file trees and recursive removal are in <code>Library.System.FileSystem</code>.</p>
+<h2 id="parse-and-build-json">Parse and build JSON</h2>
+<p><code>JSONValue</code> is in the prelude.</p>
+<pre><code>int main() {
+    JSONValue config = JSONValue.parse(&quot;{\&quot;name\&quot;: \&quot;demo\&quot;, \&quot;ports\&quot;: [80, 443]}&quot;);
+    if (config.isError()) { throw &quot;bad JSON&quot;; }
+
+    string name = config.get(&quot;name&quot;).asString();
+    int first = config.get(&quot;ports&quot;).at(0).asInt();
+    print(f&quot;{name} {first} {config.has(&quot;missing&quot;)}&quot;);
+
+    JSONValue reply = JSONValue.makeObject();
+    reply.set(&quot;ok&quot;, JSONValue.makeBool(true));
+    reply.set(&quot;count&quot;, JSONValue.makeInt(2));
+    print(reply.stringify());
+    return 0;
+}</code></pre>
+<pre><code>demo 80 false
+{&quot;ok&quot;:true,&quot;count&quot;:2}</code></pre>
+<p><code>stringifyPretty()</code> indents the output. <code>Path.readJSON(path)</code> reads and parses a file.</p>
+<h2 id="read-command-line-arguments">Read command-line arguments</h2>
+<pre><code>import Library.System.CLI;
+
+int main(Vector&lt;string&gt; args) {
+    var parsed = CLICommandLine.parse(CLIArgs.from(args));
+    if (!parsed.ok()) { throw &quot;bad arguments&quot;; }
+
+    string name = parsed.option(&quot;--name&quot;, &quot;world&quot;);
+    int times = parsed.option(&quot;--times&quot;, &quot;1&quot;).toInt();
+    for i in range(times) {
+        print(parsed.flag(&quot;--shout&quot;) ? f&quot;HELLO, {name.toUpper()}&quot; : f&quot;hello, {name}&quot;);
+    }
+    return 0;
+}</code></pre>
+<pre><code>$ ./recipe --name Ada --times 2 --shout
+HELLO, ADA
+HELLO, ADA</code></pre>
+<p><code>main</code> may take <code>Vector&lt;string&gt; args</code>. <code>option</code> returns the value of <code>--name value</code> or <code>--name=value</code>, <code>flag</code> reads a switch, and <code>operand(i)</code> returns the arguments that are not options.</p>
+<h2 id="run-another-program">Run another program</h2>
+<pre><code>import Library.System.Process;
+
+int main() {
+    ExecResult result = Process.run(&quot;echo&quot;, [&quot;built&quot;, &quot;by&quot;, &quot;btrc&quot;]);
+    if (result.code != 0) { throw f&quot;echo failed: {result.err}&quot;; }
+    print(result.out.trim());
+    return 0;
+}</code></pre>
+<pre><code>built by btrc</code></pre>
+<p><code>Process.run</code> passes the arguments as a list, without a shell. Its other parameters set the working directory, the environment and a timeout. <code>Process.shell</code> runs a shell command line, and <code>Process.start</code> starts a process without waiting for it.</p>
+<h2 id="match-text-with-a-regular-expression">Match text with a regular expression</h2>
+<pre><code>import Library.Core.Text.Regex;
+
+int main() {
+    string line = &quot;error at 10:42, retry at 10:57&quot;;
+    print(f&quot;{Regex.matches(&quot;[0-9]+:[0-9]+&quot;, line)}&quot;);
+    print(Regex.first(&quot;[0-9]+:[0-9]+&quot;, line));
+    print(f&quot;{Regex.findAll(&quot;[0-9]+:[0-9]+&quot;, line).length}&quot;);
+    print(Regex.replaceAll(&quot;[0-9]+:[0-9]+&quot;, line, &quot;&lt;time&gt;&quot;));
+    return 0;
+}</code></pre>
+<pre><code>true
+10:42
+2
+error at &lt;time&gt;, retry at &lt;time&gt;</code></pre>
+<p><code>CompiledRegex</code> compiles a pattern once for repeated use. <code>Library.Core.Text.Glob</code> matches shell-style patterns.</p>
+<h2 id="hash-data">Hash data</h2>
+<pre><code>import Library.Crypto.Hash.SHA256;
+
+int main() {
+    print(SHA256.digest(&quot;abc&quot;));
+
+    SHA256 hash = SHA256();
+    hash.appendText(&quot;a&quot;);
+    hash.appendText(&quot;bc&quot;);
+    print(hash.finish());
+    return 0;
+}</code></pre>
+<pre><code>ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</code></pre>
+<h2 id="time-a-block-of-code">Time a block of code</h2>
+<p><code>Timer</code> is in the prelude.</p>
+<pre><code>int main() {
+    Timer timer = Timer();
+    timer.start();
+    long long total = 0;
+    for i in range(1000000) { total += i; }
+    timer.stop();
+    print(f&quot;{total}&quot;);
+    print(timer.elapsedMillis() &gt;= 0.0 ? &quot;timed&quot; : &quot;clock went backwards&quot;);
+    return 0;
+}</code></pre>
+<p><code>elapsed()</code> returns seconds and <code>elapsedMillis()</code> milliseconds. <code>MonotonicClock.deadlineAfter(ms)</code> and <code>MonotonicClock.remaining(deadline)</code> handle timeouts.</p>
+<h2 id="fetch-a-url">Fetch a URL</h2>
+<pre><code>import Library.Net.HTTP.HTTPClient;
+
+int main() {
+    HTTPClient client = HTTPClient();
+    HTTPClientResponse response = client.timeout(10).get(&quot;https://example.com/&quot;, []);
+    if (!response.ok()) { throw f&quot;request failed: {response.status} {response.error}&quot;; }
+    print(f&quot;{response.body.length} bytes&quot;);
+    return 0;
+}</code></pre>
+<p>The second argument is a list of request headers. <code>Library.Net.HTTP</code> has native parts, so build this one through a link plan (<a href="../guides/packages-and-interop.html#building-with-native-code">Packages and interop</a>).</p>
+<h2 id="write-tests">Write tests</h2>
+<pre><code>import Library.Testing;
+
+int clamp(int value, int low, int high) {
+    if (value &lt; low) { return low; }
+    if (value &gt; high) { return high; }
+    return value;
+}
+
+void clampsBelow() { Expect.intEq(clamp(-5, 0, 10), 0); }
+void clampsAbove() { Expect.intEq(clamp(50, 0, 10), 10); }
+void keepsInside() { Expect.intEq(clamp(7, 0, 10), 7); }
+
+int main() {
+    TestSuite suite = TestSuite(&quot;clamp&quot;);
+    suite.add(&quot;below the range&quot;, clampsBelow);
+    suite.add(&quot;above the range&quot;, clampsAbove);
+    suite.add(&quot;inside the range&quot;, keepsInside);
+    return suite.run();
+}</code></pre>
+<pre><code>PASS: clamp (3 cases)</code></pre>
+<p>A failed expectation throws, and <code>run()</code> returns a nonzero status when any case fails. <code>Expect</code> also has <code>isTrue</code>, <code>strEq</code>, <code>bytesEq</code>, <code>contains</code> and <code>throws</code>, and <code>TestDir</code> creates a temporary directory for a test's files.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

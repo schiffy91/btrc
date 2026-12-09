@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IWebView · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IWebView</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.IWebView;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Loads local bundles and communicates with an embedded page using JSON messages and navigation callbacks.</p>
+<ul class="contents">
+<li><a href="#WebBundle"><code>WebBundle</code></a> <span class="kind">class</span> The files a web view serves, under the one private origin app://bundle/: a directory, or files held in memory by their path from the origin.</li>
+<li><a href="#WebNavigationOutcome"><code>WebNavigationOutcome</code></a> <span class="kind">enum</span> What became of a navigation. Inside the bundle, or to an origin the program allowed, it went ahead. Anywhere else it did not: nothing happened, or, for a link a person clicked, the system was asked to open the address (in a browser).</li>
+<li><a href="#WebNavigationEvent"><code>WebNavigationEvent</code></a> <span class="kind">class</span> URL and outcome of a navigation in an embedded web view.</li>
+<li><a href="#IWebMessageHandler"><code>IWebMessageHandler</code></a> <span class="kind">interface</span> Receives JSON messages from an embedded page.</li>
+<li><a href="#IWebNavigationHandler"><code>IWebNavigationHandler</code></a> <span class="kind">interface</span> Observes navigation results from an embedded web view.</li>
+<li><a href="#IWebView"><code>IWebView</code></a> <span class="kind">interface</span> A view the platform's web engine draws: HTML, CSS and JavaScript from one bundle of files. It takes its place in the view tree like any view; a later sibling draws over it and an earlier one under it.</li>
+</ul>
+<section class="symbol" id="WebBundle">
+<h2><span class="kind">class</span> WebBundle</h2>
+<pre class="signature"><code>class WebBundle</code></pre>
+<p>The files a web view serves, under the one private origin app://bundle/: a directory, or files held in memory by their path from the origin.</p>
+<h4>Example: Prepare an in-memory page</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.UI.Native.IWebView;
+
+Map&lt;string, Bytes&gt; files = {};
+files.put(&quot;index.html&quot;, Bytes.fromString(&quot;&lt;p&gt;Hello&lt;/p&gt;&quot;));
+var page = WebBundle.fromFiles(files);
+if (page.files == null) { return 1; }</code></pre>
+<section class="symbol" id="WebBundle.directory">
+<h3><span class="kind">field</span> WebBundle.directory</h3>
+<pre class="signature"><code>public string directory</code></pre>
+<p>Directory containing the bundled web assets, when loading from disk.</p>
+</section>
+<section class="symbol" id="WebBundle.files">
+<h3><span class="kind">field</span> WebBundle.files</h3>
+<pre class="signature"><code>public Map&lt;string, Bytes&gt;? files</code></pre>
+<p>Paths and content bytes of an in-memory web bundle.</p>
+</section>
+<section class="symbol" id="WebBundle.fromDirectory">
+<h3><span class="kind">method</span> WebBundle.fromDirectory</h3>
+<pre class="signature"><code>class WebBundle fromDirectory(string directory)</code></pre>
+<p>Creates a bundle of web assets rooted at a nonempty directory path.</p>
+</section>
+<section class="symbol" id="WebBundle.fromFiles">
+<h3><span class="kind">method</span> WebBundle.fromFiles</h3>
+<pre class="signature"><code>class WebBundle fromFiles(Map&lt;string, Bytes&gt; files)</code></pre>
+<p>Creates a bundle backed by an in-memory map of asset paths to bytes.</p>
+</section>
+</section>
+<section class="symbol" id="WebNavigationOutcome">
+<h2><span class="kind">enum</span> WebNavigationOutcome</h2>
+<pre class="signature"><code>enum WebNavigationOutcome</code></pre>
+<p>What became of a navigation. Inside the bundle, or to an origin the program allowed, it went ahead. Anywhere else it did not: nothing happened, or, for a link a person clicked, the system was asked to open the address (in a browser).</p>
+<section class="symbol" id="WebNavigationOutcome.WEB_NAVIGATION_ALLOWED">
+<h3><span class="kind">value</span> WebNavigationOutcome.WEB_NAVIGATION_ALLOWED</h3>
+<pre class="signature"><code>WEB_NAVIGATION_ALLOWED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WebNavigationOutcome.WEB_NAVIGATION_REFUSED">
+<h3><span class="kind">value</span> WebNavigationOutcome.WEB_NAVIGATION_REFUSED</h3>
+<pre class="signature"><code>WEB_NAVIGATION_REFUSED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WebNavigationOutcome.WEB_NAVIGATION_HANDED_TO_SYSTEM">
+<h3><span class="kind">value</span> WebNavigationOutcome.WEB_NAVIGATION_HANDED_TO_SYSTEM</h3>
+<pre class="signature"><code>WEB_NAVIGATION_HANDED_TO_SYSTEM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WebNavigationEvent">
+<h2><span class="kind">class</span> WebNavigationEvent</h2>
+<pre class="signature"><code>class WebNavigationEvent</code></pre>
+<p>URL and outcome of a navigation in an embedded web view.</p>
+<section class="symbol" id="WebNavigationEvent.url">
+<h3><span class="kind">field</span> WebNavigationEvent.url</h3>
+<pre class="signature"><code>public string url</code></pre>
+<p>Address associated with the navigation.</p>
+</section>
+<section class="symbol" id="WebNavigationEvent.outcome">
+<h3><span class="kind">field</span> WebNavigationEvent.outcome</h3>
+<pre class="signature"><code>public WebNavigationOutcome outcome</code></pre>
+<p>Whether navigation proceeded, was refused or was handed to the system.</p>
+</section>
+</section>
+<section class="symbol" id="IWebMessageHandler">
+<h2><span class="kind">interface</span> IWebMessageHandler</h2>
+<pre class="signature"><code>interface IWebMessageHandler</code></pre>
+<p>Receives JSON messages from an embedded page.</p>
+<section class="symbol" id="IWebMessageHandler.webMessage">
+<h3><span class="kind">method</span> IWebMessageHandler.webMessage</h3>
+<pre class="signature"><code>void webMessage(string json)</code></pre>
+<p>Receives a JSON message sent by the hosted page.</p>
+</section>
+</section>
+<section class="symbol" id="IWebNavigationHandler">
+<h2><span class="kind">interface</span> IWebNavigationHandler</h2>
+<pre class="signature"><code>interface IWebNavigationHandler</code></pre>
+<p>Observes navigation results from an embedded web view.</p>
+<section class="symbol" id="IWebNavigationHandler.webNavigation">
+<h3><span class="kind">method</span> IWebNavigationHandler.webNavigation</h3>
+<pre class="signature"><code>void webNavigation(WebNavigationEvent event)</code></pre>
+<p>Receives the URL and outcome of a navigation attempt.</p>
+</section>
+</section>
+<section class="symbol" id="IWebView">
+<h2><span class="kind">interface</span> IWebView</h2>
+<pre class="signature"><code>interface IWebView extends IView</code></pre>
+<p>A view the platform's web engine draws: HTML, CSS and JavaScript from one bundle of files. It takes its place in the view tree like any view; a later sibling draws over it and an earlier one under it.</p>
+<p>The page and the program exchange JSON values and nothing else. The page calls window.btrc.post(value); onMessage receives the value's JSON. post hands the page a JSON value: the page's window.btrc.onMessage function is called with it once the page has loaded. Both directions are queued and delivered on the UI executor after native dispatch, as a button's action is; neither side can call into the other.</p>
+<p>Nothing outside the bundle loads, and no navigation leaves it, unless the program allows the origin. The decision is made by that rule at once and cannot wait for a callback; onNavigation is told each navigation and what became of it. Storage is not kept between runs. Subscriptions have one live receiver each, no initial delivery, and scope ownership.</p>
+<section class="symbol" id="IWebView.load">
+<h3><span class="kind">method</span> IWebView.load</h3>
+<pre class="signature"><code>void load(WebBundle bundle, string entryPath)</code></pre>
+<p>Loads the named entry path from the supplied bundle into the web view.</p>
+</section>
+<section class="symbol" id="IWebView.allowOrigin">
+<h3><span class="kind">method</span> IWebView.allowOrigin</h3>
+<pre class="signature"><code>void allowOrigin(string origin)</code></pre>
+<p>Let pages load from, and navigate to, this origin: &quot;https://host&quot;.</p>
+</section>
+<section class="symbol" id="IWebView.post">
+<h3><span class="kind">method</span> IWebView.post</h3>
+<pre class="signature"><code>void post(string json)</code></pre>
+<p>Sends a JSON message to the hosted page.</p>
+</section>
+<section class="symbol" id="IWebView.onMessage">
+<h3><span class="kind">method</span> IWebView.onMessage</h3>
+<pre class="signature"><code>ICallbackRegistration onMessage(IWebMessageHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for page messages.</p>
+</section>
+<section class="symbol" id="IWebView.onNavigation">
+<h3><span class="kind">method</span> IWebView.onNavigation</h3>
+<pre class="signature"><code>ICallbackRegistration onNavigation(IWebNavigationHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for navigation outcomes.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

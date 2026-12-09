@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIMonkey · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UIMonkey</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.UIMonkey;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Deterministic in-process UI monkey wrench, frame-stall watchdog, and playback/resize benchmark harness.</p>
+<p><code>UIMonkeyRunner</code> executes scripted user flows followed by weighted, seed-reproducible randomized UI interactions on the UI thread. Every step is timed with <code>MonotonicClock</code>, wrapped in <code>try</code>/<code>catch</code>, and cross-checked against <code>UIWatchdog</code> so frame stalls, view-switch hitches, exceptions, and blocking calls fail with an actionable seed and reproduction trace.</p>
+<h4>Example: Run scripted flows and deterministic monkey fuzzing with strict stall budgets</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+import Library.UI.Native.UIMonkey;
+
+class NoopAction implements IMonkeyAction {
+	public int calls = 0;
+	public NoopAction() {}
+	public void execute(UIMonkeyContext ctx) { self.calls = self.calls + 1; }
+}
+
+int main() {
+	var runner = UIMonkeyRunner(42ULL);
+	var click = NoopAction();
+	var tabSwitch = NoopAction();
+	runner.addScriptedFlow(&quot;open_gallery&quot;, MONKEY_ACTION_VIEW_SWITCH, tabSwitch);
+	runner.addAction(&quot;tap_card&quot;, MONKEY_ACTION_CLICK, click, 3);
+	runner.addAction(&quot;switch_tab&quot;, MONKEY_ACTION_VIEW_SWITCH, tabSwitch, 1);
+
+	var budget = UIMonkeyBudget();
+	var report = runner.run(budget, 40);
+	report.assertPassed();
+	var doc = JSONValue.parse(report.toJson());
+	if (doc.isError() || !doc.get(&quot;passed&quot;).asBool() || doc.get(&quot;totalSteps&quot;).asInt() != 41) { return 1; }
+	return click.calls + tabSwitch.calls == 41 ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#UIMonkeyActionKind"><code>UIMonkeyActionKind</code></a> <span class="kind">enum</span> Classifies a UI interaction driven by <code>UIMonkeyRunner</code>.</li>
+<li><a href="#UIMonkeyContext"><code>UIMonkeyContext</code></a> <span class="kind">class</span> Per-step context supplied to <code>IMonkeyAction.execute</code>, including deterministic PRNG helpers.</li>
+<li><a href="#IMonkeyAction"><code>IMonkeyAction</code></a> <span class="kind">interface</span> Safe in-process UI interaction invoked by <code>UIMonkeyRunner</code> on the UI thread.</li>
+<li><a href="#UIMonkeyTarget"><code>UIMonkeyTarget</code></a> <span class="kind">class</span> Interactive action descriptor registered with <code>UIMonkeyRunner</code>.</li>
+<li><a href="#UIMonkeyBudget"><code>UIMonkeyBudget</code></a> <span class="kind">class</span> Hard-fail performance, stability, and frame-pacing thresholds enforced by <code>UIMonkeyRunner</code>.</li>
+<li><a href="#UIMonkeyStepRecord"><code>UIMonkeyStepRecord</code></a> <span class="kind">class</span> Telemetry record captured for a single monkey, playback, or resize step.</li>
+<li><a href="#UIMonkeyReport"><code>UIMonkeyReport</code></a> <span class="kind">class</span> Summary telemetry, budget verdict, and last-25 reproduction trace from a <code>UIMonkeyRunner</code> session.</li>
+<li><a href="#UIMonkeyRunner"><code>UIMonkeyRunner</code></a> <span class="kind">class</span> Deterministic in-process UI monkey runner, stall monitor, and playback/resize benchmark driver.</li>
+<li><a href="#UIWatchdogProbe"><code>UIWatchdogProbe</code></a> <span class="kind">class</span> Captures <code>UIWatchdog</code> stall and blocking-violation deltas across any test, benchmark, or <code>QASuite</code> session.</li>
+<li><a href="#UIWindowResizeSweep"><code>UIWindowResizeSweep</code></a> <span class="kind">class</span> Reusable live window resize sweep driver usable standalone, as an <code>IMonkeyAction</code>, or inside <code>QASuite</code>.</li>
+<li><a href="#UIPointerBurst"><code>UIPointerBurst</code></a> <span class="kind">class</span> Deterministic in-process pointer click and drag burst generator bounded to a logical viewport.</li>
+<li><a href="#UIGestureDriver"><code>UIGestureDriver</code></a> <span class="kind">class</span> Safe in-process gesture driver dispatching synthetic click, double-tap, drag, scroll, pinch, Escape, and resize flows.</li>
+</ul>
+<section class="symbol" id="UIMonkeyActionKind">
+<h2><span class="kind">enum</span> UIMonkeyActionKind</h2>
+<pre class="signature"><code>enum UIMonkeyActionKind</code></pre>
+<p>Classifies a UI interaction driven by <code>UIMonkeyRunner</code>.</p>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_CLICK">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_CLICK</h3>
+<pre class="signature"><code>MONKEY_ACTION_CLICK</code></pre>
+<p>Primary tap or button click.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_DOUBLE_CLICK">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_DOUBLE_CLICK</h3>
+<pre class="signature"><code>MONKEY_ACTION_DOUBLE_CLICK</code></pre>
+<p>Double click or double tap (such as zoom toggle or item open).</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_DRAG">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_DRAG</h3>
+<pre class="signature"><code>MONKEY_ACTION_DRAG</code></pre>
+<p>Pointer drag, slider scrub, or pan gesture.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_SCROLL">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_SCROLL</h3>
+<pre class="signature"><code>MONKEY_ACTION_SCROLL</code></pre>
+<p>Wheel or trackpad scroll step.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_KEY">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_KEY</h3>
+<pre class="signature"><code>MONKEY_ACTION_KEY</code></pre>
+<p>Keyboard shortcut or text navigation key.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_ESCAPE">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_ESCAPE</h3>
+<pre class="signature"><code>MONKEY_ACTION_ESCAPE</code></pre>
+<p>Escape or dismiss action.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_RESIZE">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_RESIZE</h3>
+<pre class="signature"><code>MONKEY_ACTION_RESIZE</code></pre>
+<p>Window or viewport resize step.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_VIEW_SWITCH">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_VIEW_SWITCH</h3>
+<pre class="signature"><code>MONKEY_ACTION_VIEW_SWITCH</code></pre>
+<p>View, tab, or route transition checked against <code>maxViewSwitchMs</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyActionKind.MONKEY_ACTION_CUSTOM">
+<h3><span class="kind">value</span> UIMonkeyActionKind.MONKEY_ACTION_CUSTOM</h3>
+<pre class="signature"><code>MONKEY_ACTION_CUSTOM</code></pre>
+<p>Application-defined custom interaction or playback frame step.</p>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyContext">
+<h2><span class="kind">class</span> UIMonkeyContext</h2>
+<pre class="signature"><code>class UIMonkeyContext</code></pre>
+<p>Per-step context supplied to <code>IMonkeyAction.execute</code>, including deterministic PRNG helpers.</p>
+<section class="symbol" id="UIMonkeyContext.stepIndex">
+<h3><span class="kind">field</span> UIMonkeyContext.stepIndex</h3>
+<pre class="signature"><code>public int stepIndex</code></pre>
+<p>Zero-based index of the current step within its phase.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.scripted">
+<h3><span class="kind">field</span> UIMonkeyContext.scripted</h3>
+<pre class="signature"><code>public bool scripted</code></pre>
+<p>True while executing a deterministic scripted flow; false during randomized fuzzing.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.actionName">
+<h3><span class="kind">field</span> UIMonkeyContext.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p>Registered name of the action being executed.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.kind">
+<h3><span class="kind">field</span> UIMonkeyContext.kind</h3>
+<pre class="signature"><code>public UIMonkeyActionKind kind</code></pre>
+<p>Category of the action being executed.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.seed">
+<h3><span class="kind">field</span> UIMonkeyContext.seed</h3>
+<pre class="signature"><code>public unsigned long long seed</code></pre>
+<p>Top-level runner seed for reproducing the full session.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.randomBits">
+<h3><span class="kind">field</span> UIMonkeyContext.randomBits</h3>
+<pre class="signature"><code>public unsigned long long randomBits</code></pre>
+<p>Deterministic 64-bit random value drawn for this step.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.window">
+<h3><span class="kind">field</span> UIMonkeyContext.window</h3>
+<pre class="signature"><code>public IWindow? window</code></pre>
+<p>Optional native window attached to the runner, or null in headless runs.</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.UIMonkeyContext">
+<h3><span class="kind">constructor</span> UIMonkeyContext.UIMonkeyContext</h3>
+<pre class="signature"><code>public UIMonkeyContext(int stepIndex, bool scripted, string actionName, UIMonkeyActionKind kind, unsigned long long seed, unsigned long long randomBits, IWindow? window = null)</code></pre>
+<p>Creates a step context seeded from the runner's deterministic draw.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stepIndex</code></dt><dd>zero-based index of this step</dd>
+<dt><code>scripted</code></dt><dd>true for scripted flows, false for randomized actions</dd>
+<dt><code>actionName</code></dt><dd>registered name of the action</dd>
+<dt><code>kind</code></dt><dd>action classification</dd>
+<dt><code>seed</code></dt><dd>runner seed</dd>
+<dt><code>randomBits</code></dt><dd>deterministic 64-bit value drawn for this step</dd>
+<dt><code>window</code></dt><dd>optional native window attached to the runner</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyContext.nextBits">
+<h3><span class="kind">method</span> UIMonkeyContext.nextBits</h3>
+<pre class="signature"><code>public unsigned long long nextBits()</code></pre>
+<p>Advances the step-local xorshift64* stream and returns 64 deterministic pseudo-random bits.</p>
+<h4>Returns</h4>
+<p>next deterministic 64-bit unsigned value for this step</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.nextInt">
+<h3><span class="kind">method</span> UIMonkeyContext.nextInt</h3>
+<pre class="signature"><code>public int nextInt(int minInclusive, int maxInclusive)</code></pre>
+<p>Returns a deterministic integer in the inclusive range <code>[minInclusive, maxInclusive]</code>.</p>
+<p>Swapped bounds are normalized automatically.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>minInclusive</code></dt><dd>lower bound (inclusive)</dd>
+<dt><code>maxInclusive</code></dt><dd>upper bound (inclusive)</dd>
+</dl>
+<h4>Returns</h4>
+<p>deterministic integer within the range</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.nextDouble">
+<h3><span class="kind">method</span> UIMonkeyContext.nextDouble</h3>
+<pre class="signature"><code>public double nextDouble()</code></pre>
+<p>Returns a deterministic double in <code>[0.0, 1.0)</code>.</p>
+<h4>Returns</h4>
+<p>deterministic floating-point value in the half-open unit interval</p>
+</section>
+<section class="symbol" id="UIMonkeyContext.nextBool">
+<h3><span class="kind">method</span> UIMonkeyContext.nextBool</h3>
+<pre class="signature"><code>public bool nextBool()</code></pre>
+<p>Returns a deterministic boolean coin flip for this step.</p>
+<h4>Returns</h4>
+<p>true or false derived from the step PRNG</p>
+</section>
+</section>
+<section class="symbol" id="IMonkeyAction">
+<h2><span class="kind">interface</span> IMonkeyAction</h2>
+<pre class="signature"><code>interface IMonkeyAction</code></pre>
+<p>Safe in-process UI interaction invoked by <code>UIMonkeyRunner</code> on the UI thread.</p>
+<section class="symbol" id="IMonkeyAction.execute">
+<h3><span class="kind">method</span> IMonkeyAction.execute</h3>
+<pre class="signature"><code>@ui void execute(UIMonkeyContext ctx)</code></pre>
+<p>Executes one UI interaction step using the provided deterministic context.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ctx</code></dt><dd>step metadata, deterministic random helpers, and optional window</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyTarget">
+<h2><span class="kind">class</span> UIMonkeyTarget</h2>
+<pre class="signature"><code>class UIMonkeyTarget</code></pre>
+<p>Interactive action descriptor registered with <code>UIMonkeyRunner</code>.</p>
+<section class="symbol" id="UIMonkeyTarget.name">
+<h3><span class="kind">field</span> UIMonkeyTarget.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Unique descriptive name shown in reports, JSON telemetry, and failure traces.</p>
+</section>
+<section class="symbol" id="UIMonkeyTarget.kind">
+<h3><span class="kind">field</span> UIMonkeyTarget.kind</h3>
+<pre class="signature"><code>public UIMonkeyActionKind kind</code></pre>
+<p>Interaction category used for specialized latency budgets (such as view switches).</p>
+</section>
+<section class="symbol" id="UIMonkeyTarget.weight">
+<h3><span class="kind">field</span> UIMonkeyTarget.weight</h3>
+<pre class="signature"><code>public int weight</code></pre>
+<p>Relative selection weight for randomized monkey runs; must be positive.</p>
+</section>
+<section class="symbol" id="UIMonkeyTarget.action">
+<h3><span class="kind">field</span> UIMonkeyTarget.action</h3>
+<pre class="signature"><code>public IMonkeyAction action</code></pre>
+<p>Callback invoked on the UI thread when this target is selected.</p>
+</section>
+<section class="symbol" id="UIMonkeyTarget.UIMonkeyTarget">
+<h3><span class="kind">constructor</span> UIMonkeyTarget.UIMonkeyTarget</h3>
+<pre class="signature"><code>public UIMonkeyTarget(string name, UIMonkeyActionKind kind, IMonkeyAction action, int weight = 1)</code></pre>
+<p>Creates a validated monkey target descriptor.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty target name</dd>
+<dt><code>kind</code></dt><dd>interaction category</dd>
+<dt><code>action</code></dt><dd>UI callback implementing <code>IMonkeyAction</code></dd>
+<dt><code>weight</code></dt><dd>relative selection frequency (default 1, must be positive)</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty, <code>action</code> is null, or <code>weight</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="UIMonkeyTarget.kindName">
+<h3><span class="kind">method</span> UIMonkeyTarget.kindName</h3>
+<pre class="signature"><code>class string kindName(UIMonkeyActionKind kind)</code></pre>
+<p>Returns the canonical lowercase string label for an action kind.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>interaction category</dd>
+</dl>
+<h4>Returns</h4>
+<p>stable snake-case label suitable for logs and JSON reports</p>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyBudget">
+<h2><span class="kind">class</span> UIMonkeyBudget</h2>
+<pre class="signature"><code>class UIMonkeyBudget</code></pre>
+<p>Hard-fail performance, stability, and frame-pacing thresholds enforced by <code>UIMonkeyRunner</code>.</p>
+<section class="symbol" id="UIMonkeyBudget.maxActionStallMs">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxActionStallMs</h3>
+<pre class="signature"><code>public double maxActionStallMs</code></pre>
+<p>Maximum allowed wall-clock duration for any single UI interaction, in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.maxP95Ms">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxP95Ms</h3>
+<pre class="signature"><code>public double maxP95Ms</code></pre>
+<p>Maximum allowed 95th-percentile interaction duration, in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.maxViewSwitchMs">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxViewSwitchMs</h3>
+<pre class="signature"><code>public double maxViewSwitchMs</code></pre>
+<p>Maximum allowed wall-clock duration for any <code>MONKEY_ACTION_VIEW_SWITCH</code> step, in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.minSustainedFps">
+<h3><span class="kind">field</span> UIMonkeyBudget.minSustainedFps</h3>
+<pre class="signature"><code>public double minSustainedFps</code></pre>
+<p>Minimum achievable sustained frames per second required by <code>benchmarkPlayback</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.maxPlaybackFrameP95Ms">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxPlaybackFrameP95Ms</h3>
+<pre class="signature"><code>public double maxPlaybackFrameP95Ms</code></pre>
+<p>Maximum allowed 95th-percentile frame duration during <code>benchmarkPlayback</code>, in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.maxAllowedExceptions">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxAllowedExceptions</h3>
+<pre class="signature"><code>public int maxAllowedExceptions</code></pre>
+<p>Maximum allowed caught exceptions across the run (default 0).</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.maxAllowedWatchdogTrips">
+<h3><span class="kind">field</span> UIMonkeyBudget.maxAllowedWatchdogTrips</h3>
+<pre class="signature"><code>public int maxAllowedWatchdogTrips</code></pre>
+<p>Maximum allowed <code>UIWatchdog</code> stall or blocking trips across the run (default 0).</p>
+</section>
+<section class="symbol" id="UIMonkeyBudget.UIMonkeyBudget">
+<h3><span class="kind">constructor</span> UIMonkeyBudget.UIMonkeyBudget</h3>
+<pre class="signature"><code>public UIMonkeyBudget(double maxActionStallMs = 33.0, double maxP95Ms = 16.0, double maxViewSwitchMs = 16.0, double minSustainedFps = 60.0, double maxPlaybackFrameP95Ms = 8.0, int maxAllowedExceptions = 0, int maxAllowedWatchdogTrips = 0)</code></pre>
+<p>Creates a budget with responsive 60+ fps interactive defaults.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxActionStallMs</code></dt><dd>hard per-step ceiling in milliseconds (0 disables)</dd>
+<dt><code>maxP95Ms</code></dt><dd>95th-percentile step ceiling in milliseconds (0 disables)</dd>
+<dt><code>maxViewSwitchMs</code></dt><dd>view-switch ceiling in milliseconds (0 disables)</dd>
+<dt><code>minSustainedFps</code></dt><dd>minimum sustained playback FPS (0 disables)</dd>
+<dt><code>maxPlaybackFrameP95Ms</code></dt><dd>playback frame p95 ceiling in milliseconds (0 disables)</dd>
+<dt><code>maxAllowedExceptions</code></dt><dd>maximum tolerated exceptions</dd>
+<dt><code>maxAllowedWatchdogTrips</code></dt><dd>maximum tolerated <code>UIWatchdog</code> trips</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord">
+<h2><span class="kind">class</span> UIMonkeyStepRecord</h2>
+<pre class="signature"><code>class UIMonkeyStepRecord</code></pre>
+<p>Telemetry record captured for a single monkey, playback, or resize step.</p>
+<section class="symbol" id="UIMonkeyStepRecord.stepIndex">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.stepIndex</h3>
+<pre class="signature"><code>public int stepIndex</code></pre>
+<p>Zero-based sequential step index.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.actionName">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p>Name of the executed target or benchmark step.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.kind">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.kind</h3>
+<pre class="signature"><code>public UIMonkeyActionKind kind</code></pre>
+<p>Category of the executed step.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.durationMs">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.durationMs</h3>
+<pre class="signature"><code>public double durationMs</code></pre>
+<p>Measured wall-clock execution duration in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.threw">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.threw</h3>
+<pre class="signature"><code>public bool threw</code></pre>
+<p>True when the action threw an exception or triggered a throwing watchdog check.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.errorMessage">
+<h3><span class="kind">field</span> UIMonkeyStepRecord.errorMessage</h3>
+<pre class="signature"><code>public string errorMessage</code></pre>
+<p>Caught exception diagnostic when <code>threw</code> is true, or empty string.</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.UIMonkeyStepRecord">
+<h3><span class="kind">constructor</span> UIMonkeyStepRecord.UIMonkeyStepRecord</h3>
+<pre class="signature"><code>public UIMonkeyStepRecord(int stepIndex, string actionName, UIMonkeyActionKind kind, double durationMs, bool threw = false, string errorMessage = &quot;&quot;)</code></pre>
+<p>Records one measured step outcome.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stepIndex</code></dt><dd>zero-based sequential step index</dd>
+<dt><code>actionName</code></dt><dd>name of the executed action</dd>
+<dt><code>kind</code></dt><dd>action category</dd>
+<dt><code>durationMs</code></dt><dd>wall-clock duration in milliseconds</dd>
+<dt><code>threw</code></dt><dd>whether the step threw an exception</dd>
+<dt><code>errorMessage</code></dt><dd>caught error message when <code>threw</code> is true</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.format">
+<h3><span class="kind">method</span> UIMonkeyStepRecord.format</h3>
+<pre class="signature"><code>public string format()</code></pre>
+<p>Formats this step as a concise single-line reproduction trace entry.</p>
+<h4>Returns</h4>
+<p>formatted trace line containing index, kind, action name, duration, and any error</p>
+</section>
+<section class="symbol" id="UIMonkeyStepRecord.toJsonValue">
+<h3><span class="kind">method</span> UIMonkeyStepRecord.toJsonValue</h3>
+<pre class="signature"><code>public JSONValue toJsonValue()</code></pre>
+<p>Serializes this step record into a <code>JSONValue</code> object.</p>
+<h4>Returns</h4>
+<p>deterministic JSON object describing the step</p>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyReport">
+<h2><span class="kind">class</span> UIMonkeyReport</h2>
+<pre class="signature"><code>class UIMonkeyReport</code></pre>
+<p>Summary telemetry, budget verdict, and last-25 reproduction trace from a <code>UIMonkeyRunner</code> session.</p>
+<section class="symbol" id="UIMonkeyReport.seed">
+<h3><span class="kind">field</span> UIMonkeyReport.seed</h3>
+<pre class="signature"><code>public unsigned long long seed</code></pre>
+<p>Seed used for the run, allowing exact replay.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.totalSteps">
+<h3><span class="kind">field</span> UIMonkeyReport.totalSteps</h3>
+<pre class="signature"><code>public int totalSteps</code></pre>
+<p>Total number of scripted and randomized steps executed by <code>run</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.scriptedSteps">
+<h3><span class="kind">field</span> UIMonkeyReport.scriptedSteps</h3>
+<pre class="signature"><code>public int scriptedSteps</code></pre>
+<p>Number of scripted flow steps executed.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.randomSteps">
+<h3><span class="kind">field</span> UIMonkeyReport.randomSteps</h3>
+<pre class="signature"><code>public int randomSteps</code></pre>
+<p>Number of randomized steps executed.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.exceptions">
+<h3><span class="kind">field</span> UIMonkeyReport.exceptions</h3>
+<pre class="signature"><code>public int exceptions</code></pre>
+<p>Total caught exceptions across all steps and benchmarks.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.watchdogTrips">
+<h3><span class="kind">field</span> UIMonkeyReport.watchdogTrips</h3>
+<pre class="signature"><code>public int watchdogTrips</code></pre>
+<p>Total <code>UIWatchdog</code> stall and blocking-violation trips observed across the run.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.p50Ms">
+<h3><span class="kind">field</span> UIMonkeyReport.p50Ms</h3>
+<pre class="signature"><code>public double p50Ms</code></pre>
+<p>Median (50th-percentile) action duration in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.p95Ms">
+<h3><span class="kind">field</span> UIMonkeyReport.p95Ms</h3>
+<pre class="signature"><code>public double p95Ms</code></pre>
+<p>95th-percentile action duration in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.p99Ms">
+<h3><span class="kind">field</span> UIMonkeyReport.p99Ms</h3>
+<pre class="signature"><code>public double p99Ms</code></pre>
+<p>99th-percentile action duration in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.maxStallMs">
+<h3><span class="kind">field</span> UIMonkeyReport.maxStallMs</h3>
+<pre class="signature"><code>public double maxStallMs</code></pre>
+<p>Longest single-step stall observed in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.worstAction">
+<h3><span class="kind">field</span> UIMonkeyReport.worstAction</h3>
+<pre class="signature"><code>public string worstAction</code></pre>
+<p>Name of the action that produced <code>maxStallMs</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.worstActionStep">
+<h3><span class="kind">field</span> UIMonkeyReport.worstActionStep</h3>
+<pre class="signature"><code>public int worstActionStep</code></pre>
+<p>Step index of the action that produced <code>maxStallMs</code>, or -1 when no steps ran.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.maxViewSwitchMs">
+<h3><span class="kind">field</span> UIMonkeyReport.maxViewSwitchMs</h3>
+<pre class="signature"><code>public double maxViewSwitchMs</code></pre>
+<p>Longest <code>MONKEY_ACTION_VIEW_SWITCH</code> duration observed in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.worstViewSwitch">
+<h3><span class="kind">field</span> UIMonkeyReport.worstViewSwitch</h3>
+<pre class="signature"><code>public string worstViewSwitch</code></pre>
+<p>Name of the view-switch action that produced <code>maxViewSwitchMs</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.sustainedFps">
+<h3><span class="kind">field</span> UIMonkeyReport.sustainedFps</h3>
+<pre class="signature"><code>public double sustainedFps</code></pre>
+<p>Achievable sustained frames per second measured by <code>benchmarkPlayback</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.playbackFrameP95Ms">
+<h3><span class="kind">field</span> UIMonkeyReport.playbackFrameP95Ms</h3>
+<pre class="signature"><code>public double playbackFrameP95Ms</code></pre>
+<p>95th-percentile frame duration in milliseconds measured by <code>benchmarkPlayback</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.playbackFrameMaxMs">
+<h3><span class="kind">field</span> UIMonkeyReport.playbackFrameMaxMs</h3>
+<pre class="signature"><code>public double playbackFrameMaxMs</code></pre>
+<p>Maximum single-frame duration in milliseconds measured by <code>benchmarkPlayback</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.playbackFrames">
+<h3><span class="kind">field</span> UIMonkeyReport.playbackFrames</h3>
+<pre class="signature"><code>public int playbackFrames</code></pre>
+<p>Number of playback frames measured by <code>benchmarkPlayback</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.resizeSteps">
+<h3><span class="kind">field</span> UIMonkeyReport.resizeSteps</h3>
+<pre class="signature"><code>public int resizeSteps</code></pre>
+<p>Number of live window resize steps executed by <code>benchmarkResizeSweep</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.maxResizeStallMs">
+<h3><span class="kind">field</span> UIMonkeyReport.maxResizeStallMs</h3>
+<pre class="signature"><code>public double maxResizeStallMs</code></pre>
+<p>Longest single live window resize duration in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.totalDurationMs">
+<h3><span class="kind">field</span> UIMonkeyReport.totalDurationMs</h3>
+<pre class="signature"><code>public double totalDurationMs</code></pre>
+<p>Total wall-clock elapsed time of <code>run</code>, in milliseconds.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.passed">
+<h3><span class="kind">field</span> UIMonkeyReport.passed</h3>
+<pre class="signature"><code>public bool passed</code></pre>
+<p>True when all executed checks stayed within the supplied <code>UIMonkeyBudget</code>.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.failures">
+<h3><span class="kind">field</span> UIMonkeyReport.failures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; failures</code></pre>
+<p>List of human-readable budget violation diagnostics.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.recentTrace">
+<h3><span class="kind">field</span> UIMonkeyReport.recentTrace</h3>
+<pre class="signature"><code>public Vector&lt;UIMonkeyStepRecord&gt; recentTrace</code></pre>
+<p>Sliding window of up to the last 25 executed steps for instant reproduction.</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.UIMonkeyReport">
+<h3><span class="kind">constructor</span> UIMonkeyReport.UIMonkeyReport</h3>
+<pre class="signature"><code>public UIMonkeyReport(unsigned long long seed = 0ULL)</code></pre>
+<p>Initializes an empty passing report for the given seed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seed</code></dt><dd>PRNG seed identifying the session</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyReport.recordFailure">
+<h3><span class="kind">method</span> UIMonkeyReport.recordFailure</h3>
+<pre class="signature"><code>public void recordFailure(string reason)</code></pre>
+<p>Records a budget failure message and marks the report as failed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>reason</code></dt><dd>human-readable description of the violated threshold</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyReport.appendTrace">
+<h3><span class="kind">method</span> UIMonkeyReport.appendTrace</h3>
+<pre class="signature"><code>public void appendTrace(UIMonkeyStepRecord record)</code></pre>
+<p>Appends a step record to <code>recentTrace</code>, retaining at most the last 25 entries.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>record</code></dt><dd>step telemetry to append</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyReport.toJson">
+<h3><span class="kind">method</span> UIMonkeyReport.toJson</h3>
+<pre class="signature"><code>public string toJson()</code></pre>
+<p>Serializes the full report as deterministic pretty-printed JSON using <code>Library.Core.Data.JSON</code>.</p>
+<h4>Returns</h4>
+<p>deterministic JSON text suitable for writing to <code>monkey-benchmark.json</code></p>
+</section>
+<section class="symbol" id="UIMonkeyReport.summary">
+<h3><span class="kind">method</span> UIMonkeyReport.summary</h3>
+<pre class="signature"><code>public string summary()</code></pre>
+<p>Formats a concise one-line pass/fail summary with seed, worst stall, and FPS.</p>
+<h4>Returns</h4>
+<p>single-line human-readable telemetry summary</p>
+</section>
+<section class="symbol" id="UIMonkeyReport.assertPassed">
+<h3><span class="kind">method</span> UIMonkeyReport.assertPassed</h3>
+<pre class="signature"><code>public void assertPassed()</code></pre>
+<p>Throws a detailed diagnostic with seed, worst action, failures, and reproduction trace when <code>!passed</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>detailed diagnostic string when the report failed any budget check</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="UIMonkeyRunner">
+<h2><span class="kind">class</span> UIMonkeyRunner</h2>
+<pre class="signature"><code>class UIMonkeyRunner</code></pre>
+<p>Deterministic in-process UI monkey runner, stall monitor, and playback/resize benchmark driver.</p>
+<p>Register deterministic must-run flows with <code>addScriptedFlow</code> and weighted fuzzing actions with <code>addAction</code>, then call <code>run</code>, <code>benchmarkPlayback</code>, and <code>benchmarkResizeSweep</code> against a shared <code>UIMonkeyBudget</code>.</p>
+<section class="symbol" id="UIMonkeyRunner.UIMonkeyRunner">
+<h3><span class="kind">constructor</span> UIMonkeyRunner.UIMonkeyRunner</h3>
+<pre class="signature"><code>public UIMonkeyRunner(unsigned long long seed = 1337ULL, IWindow? window = null)</code></pre>
+<p>Creates a deterministic runner using a splitmix64-initialized xorshift64* PRNG.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seed</code></dt><dd>64-bit seed for reproducible action selection and context draws</dd>
+<dt><code>window</code></dt><dd>optional native window exposed on <code>UIMonkeyContext.window</code></dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyRunner.seed">
+<h3><span class="kind">method</span> UIMonkeyRunner.seed</h3>
+<pre class="signature"><code>public unsigned long long seed()</code></pre>
+<p>Returns the configured 64-bit seed.</p>
+<h4>Returns</h4>
+<p>current runner seed</p>
+</section>
+<section class="symbol" id="UIMonkeyRunner.resetSeed">
+<h3><span class="kind">method</span> UIMonkeyRunner.resetSeed</h3>
+<pre class="signature"><code>public void resetSeed(unsigned long long seed)</code></pre>
+<p>Replaces the runner seed and resets the internal xorshift64* PRNG state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seed</code></dt><dd>new 64-bit seed</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyRunner.setWindow">
+<h3><span class="kind">method</span> UIMonkeyRunner.setWindow</h3>
+<pre class="signature"><code>public void setWindow(IWindow? window)</code></pre>
+<p>Attaches or clears the native window exposed through <code>UIMonkeyContext.window</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>window</code></dt><dd>native window under test, or null for headless runs</dd>
+</dl>
+</section>
+<section class="symbol" id="UIMonkeyRunner.window">
+<h3><span class="kind">method</span> UIMonkeyRunner.window</h3>
+<pre class="signature"><code>public IWindow? window()</code></pre>
+<p>Returns the native window currently attached to this runner, or null.</p>
+<h4>Returns</h4>
+<p>attached window or null</p>
+</section>
+<section class="symbol" id="UIMonkeyRunner.actionCount">
+<h3><span class="kind">method</span> UIMonkeyRunner.actionCount</h3>
+<pre class="signature"><code>public int actionCount()</code></pre>
+<p>Returns the number of weighted random actions registered on this runner.</p>
+<h4>Returns</h4>
+<p>registered randomized action count</p>
+</section>
+<section class="symbol" id="UIMonkeyRunner.scriptedFlowCount">
+<h3><span class="kind">method</span> UIMonkeyRunner.scriptedFlowCount</h3>
+<pre class="signature"><code>public int scriptedFlowCount()</code></pre>
+<p>Returns the number of scripted flow steps registered on this runner.</p>
+<h4>Returns</h4>
+<p>registered scripted flow count</p>
+</section>
+<section class="symbol" id="UIMonkeyRunner.addAction">
+<h3><span class="kind">method</span> UIMonkeyRunner.addAction</h3>
+<pre class="signature"><code>public void addAction(string name, UIMonkeyActionKind kind, IMonkeyAction action, int weight = 1)</code></pre>
+<p>Registers a weighted UI action for randomized monkey fuzzing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty target name reported in traces and stall diagnostics</dd>
+<dt><code>kind</code></dt><dd>action category (such as <code>MONKEY_ACTION_CLICK</code> or <code>MONKEY_ACTION_VIEW_SWITCH</code>)</dd>
+<dt><code>action</code></dt><dd>UI callback implementing <code>IMonkeyAction</code></dd>
+<dt><code>weight</code></dt><dd>relative selection weight (default 1, must be positive)</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty, <code>action</code> is null, or <code>weight</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="UIMonkeyRunner.addScriptedFlow">
+<h3><span class="kind">method</span> UIMonkeyRunner.addScriptedFlow</h3>
+<pre class="signature"><code>public void addScriptedFlow(string name, UIMonkeyActionKind kind, IMonkeyAction action)</code></pre>
+<p>Appends a deterministic must-run flow step executed in order before randomized fuzzing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty step name reported in traces and stall diagnostics</dd>
+<dt><code>kind</code></dt><dd>action category</dd>
+<dt><code>action</code></dt><dd>UI callback implementing <code>IMonkeyAction</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty or <code>action</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="UIMonkeyRunner.run">
+<h3><span class="kind">method</span> UIMonkeyRunner.run</h3>
+<pre class="signature"><code>public UIMonkeyReport run(UIMonkeyBudget budget, int randomSteps = 150)</code></pre>
+<p>Runs all registered scripted flows followed by <code>randomSteps</code> weighted randomized actions.</p>
+<p>Resets the internal xorshift64* PRNG from the runner seed at the start of each call so re-running with the same seed and registrations replays the exact same action sequence.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>budget</code></dt><dd>latency, exception, and watchdog thresholds to enforce</dd>
+<dt><code>randomSteps</code></dt><dd>number of weighted randomized steps to run after scripted flows (default 150)</dd>
+</dl>
+<h4>Returns</h4>
+<p>populated <code>UIMonkeyReport</code> with percentile timings, budget verdict, and recent trace</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>budget</code> is null, <code>randomSteps</code> is negative, or <code>randomSteps &gt; 0</code> with no registered actions</li>
+</ul>
+</section>
+<section class="symbol" id="UIMonkeyRunner.benchmarkPlayback">
+<h3><span class="kind">method</span> UIMonkeyRunner.benchmarkPlayback</h3>
+<pre class="signature"><code>public void benchmarkPlayback(UIMonkeyReport report, UIMonkeyBudget budget, int frames, IMonkeyAction stepFrame)</code></pre>
+<p>Measures <code>frames</code> consecutive playback or animation steps and checks sustained FPS and frame p95 against <code>budget</code>.</p>
+<p>Updates <code>report.sustainedFps</code>, <code>report.playbackFrameP95Ms</code>, <code>report.playbackFrameMaxMs</code>, and <code>report.playbackFrames</code>, recording any budget violations directly onto <code>report</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>report</code></dt><dd>report to populate with playback telemetry and any failures</dd>
+<dt><code>budget</code></dt><dd>playback and stall thresholds to enforce</dd>
+<dt><code>frames</code></dt><dd>positive number of consecutive frames to step</dd>
+<dt><code>stepFrame</code></dt><dd>UI callback executed once per frame</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>report</code>, <code>budget</code>, or <code>stepFrame</code> is null, or <code>frames</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="UIMonkeyRunner.benchmarkResizeSweep">
+<h3><span class="kind">method</span> UIMonkeyRunner.benchmarkResizeSweep</h3>
+<pre class="signature"><code>public void benchmarkResizeSweep(UIMonkeyReport report, UIMonkeyBudget budget, IWindow window, int steps = 60)</code></pre>
+<p>Runs a live window resize sweep across widths and heights, recording the worst resize frame stall.</p>
+<p>Smoothly sweeps <code>window.setContentSize</code> across bounded logical dimensions and restores the window's starting content size on the final step.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>report</code></dt><dd>report to update with resize telemetry and any budget failures</dd>
+<dt><code>budget</code></dt><dd>stall, exception, and watchdog thresholds to enforce</dd>
+<dt><code>window</code></dt><dd>open native window to resize</dd>
+<dt><code>steps</code></dt><dd>positive number of resize steps to execute (default 60)</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>report</code>, <code>budget</code>, or <code>window</code> is null, <code>window</code> is closed, or <code>steps</code> is not positive</li>
+</ul>
+<h4>Example: Measure a 60-step live window resize sweep</h4>
+<pre class="example"><code>import Library.UI.Native;
+import Library.UI.Native.UIMonkey;
+
+GUI.initialize();
+var window = GUI.createWindow(&quot;Resize Bench&quot;, 800.0, 560.0);
+window.show();
+var runner = UIMonkeyRunner(7ULL, window);
+var budget = UIMonkeyBudget();
+var report = UIMonkeyReport(7ULL);
+runner.benchmarkResizeSweep(report, budget, window, 60);
+report.assertPassed();
+window.close();
+GUI.close();</code></pre>
+</section>
+</section>
+<section class="symbol" id="UIWatchdogProbe">
+<h2><span class="kind">class</span> UIWatchdogProbe</h2>
+<pre class="signature"><code>class UIWatchdogProbe</code></pre>
+<p>Captures <code>UIWatchdog</code> stall and blocking-violation deltas across any test, benchmark, or <code>QASuite</code> session.</p>
+<p>Optionally arms <code>UIWatchdog</code> when no budget was active beforehand and restores the prior state on <code>restore</code>.</p>
+<section class="symbol" id="UIWatchdogProbe.UIWatchdogProbe">
+<h3><span class="kind">constructor</span> UIWatchdogProbe.UIWatchdogProbe</h3>
+<pre class="signature"><code>public UIWatchdogProbe(double budgetMs = 0.0, bool failOnBlocking = false)</code></pre>
+<p>Creates a probe snapshotting the current <code>UIWatchdog</code> counters.</p>
+<p>Pass a positive <code>budgetMs</code> to arm <code>UIWatchdog</code> when it is currently disabled. Call <code>restore</code> when finished to clear any budget this probe installed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>budgetMs</code></dt><dd>optional stall budget in milliseconds to arm when watchdog is disabled (0 leaves unchanged)</dd>
+<dt><code>failOnBlocking</code></dt><dd>true to enable dynamic blocking-call assertions during the probe</dd>
+</dl>
+</section>
+<section class="symbol" id="UIWatchdogProbe.reset">
+<h3><span class="kind">method</span> UIWatchdogProbe.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Resets the probe baseline to the current <code>UIWatchdog</code> counts.</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.stallCount">
+<h3><span class="kind">method</span> UIWatchdogProbe.stallCount</h3>
+<pre class="signature"><code>public int stallCount()</code></pre>
+<p>Returns the number of <code>UIWatchdog</code> stall overruns observed since this probe started or reset.</p>
+<h4>Returns</h4>
+<p>delta stall count</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.blockingViolationCount">
+<h3><span class="kind">method</span> UIWatchdogProbe.blockingViolationCount</h3>
+<pre class="signature"><code>public int blockingViolationCount()</code></pre>
+<p>Returns the number of forbidden UI-thread blocking violations observed since this probe started or reset.</p>
+<h4>Returns</h4>
+<p>delta blocking-violation count</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.tripCount">
+<h3><span class="kind">method</span> UIWatchdogProbe.tripCount</h3>
+<pre class="signature"><code>public int tripCount()</code></pre>
+<p>Returns total watchdog trips (stalls plus blocking violations) since probe creation or reset.</p>
+<p>Compatible with <code>QASuite.watchdog(() =&gt; probe.tripCount())</code>.</p>
+<h4>Returns</h4>
+<p>combined delta watchdog trips</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.maxStallMillis">
+<h3><span class="kind">method</span> UIWatchdogProbe.maxStallMillis</h3>
+<pre class="signature"><code>public double maxStallMillis()</code></pre>
+<p>Returns the longest observed <code>UIWatchdog</code> callback duration in milliseconds.</p>
+<h4>Returns</h4>
+<p>maximum observed callback stall in milliseconds</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.lastStallLabel">
+<h3><span class="kind">method</span> UIWatchdogProbe.lastStallLabel</h3>
+<pre class="signature"><code>public string lastStallLabel()</code></pre>
+<p>Returns the label of the most recent callback that tripped <code>UIWatchdog</code>, or empty string.</p>
+<h4>Returns</h4>
+<p>last stalled callback label</p>
+</section>
+<section class="symbol" id="UIWatchdogProbe.restore">
+<h3><span class="kind">method</span> UIWatchdogProbe.restore</h3>
+<pre class="signature"><code>public void restore()</code></pre>
+<p>Restores any <code>UIWatchdog</code> settings installed by this probe.</p>
+</section>
+</section>
+<section class="symbol" id="UIWindowResizeSweep">
+<h2><span class="kind">class</span> UIWindowResizeSweep</h2>
+<pre class="signature"><code>class UIWindowResizeSweep implements IMonkeyAction</code></pre>
+<p>Reusable live window resize sweep driver usable standalone, as an <code>IMonkeyAction</code>, or inside <code>QASuite</code>.</p>
+<section class="symbol" id="UIWindowResizeSweep.UIWindowResizeSweep">
+<h3><span class="kind">constructor</span> UIWindowResizeSweep.UIWindowResizeSweep</h3>
+<pre class="signature"><code>public UIWindowResizeSweep(IWindow window, int totalSteps = 60, double minWidth = 320.0, double maxWidth = 1280.0, double minHeight = 240.0, double maxHeight = 800.0)</code></pre>
+<p>Creates a bounded smooth resize sweep targeting <code>window</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>window</code></dt><dd>open native window to resize</dd>
+<dt><code>totalSteps</code></dt><dd>steps per sweep cycle before restoring the starting size (default 60)</dd>
+<dt><code>minWidth</code></dt><dd>lower logical width bound</dd>
+<dt><code>maxWidth</code></dt><dd>upper logical width bound</dd>
+<dt><code>minHeight</code></dt><dd>lower logical height bound</dd>
+<dt><code>maxHeight</code></dt><dd>upper logical height bound</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>window</code> is null or closed, or <code>totalSteps</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.step">
+<h3><span class="kind">method</span> UIWindowResizeSweep.step</h3>
+<pre class="signature"><code>public double step()</code></pre>
+<p>Executes the next deterministic resize step on the target window and records its duration.</p>
+<h4>Returns</h4>
+<p>measured resize duration in milliseconds</p>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.execute">
+<h3><span class="kind">method</span> UIWindowResizeSweep.execute</h3>
+<pre class="signature"><code>public void execute(UIMonkeyContext ctx)</code></pre>
+<p><code>IMonkeyAction</code> entry point advancing the resize sweep by one step.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ctx</code></dt><dd>step context supplied by <code>UIMonkeyRunner</code></dd>
+</dl>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.restoreSize">
+<h3><span class="kind">method</span> UIWindowResizeSweep.restoreSize</h3>
+<pre class="signature"><code>public void restoreSize()</code></pre>
+<p>Restores the window to its starting logical content size.</p>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.lastStepMs">
+<h3><span class="kind">method</span> UIWindowResizeSweep.lastStepMs</h3>
+<pre class="signature"><code>public double lastStepMs()</code></pre>
+<p>Returns the duration in milliseconds of the most recent resize step.</p>
+<h4>Returns</h4>
+<p>last resize step duration in milliseconds</p>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.maxStallMs">
+<h3><span class="kind">method</span> UIWindowResizeSweep.maxStallMs</h3>
+<pre class="signature"><code>public double maxStallMs()</code></pre>
+<p>Returns the longest resize step duration observed by this sweep in milliseconds.</p>
+<h4>Returns</h4>
+<p>worst resize step duration in milliseconds</p>
+</section>
+<section class="symbol" id="UIWindowResizeSweep.completedSteps">
+<h3><span class="kind">method</span> UIWindowResizeSweep.completedSteps</h3>
+<pre class="signature"><code>public int completedSteps()</code></pre>
+<p>Returns how many resize steps this sweep has executed.</p>
+<h4>Returns</h4>
+<p>total completed resize steps</p>
+</section>
+</section>
+<section class="symbol" id="UIPointerBurst">
+<h2><span class="kind">class</span> UIPointerBurst</h2>
+<pre class="signature"><code>class UIPointerBurst</code></pre>
+<p>Deterministic in-process pointer click and drag burst generator bounded to a logical viewport.</p>
+<section class="symbol" id="UIPointerBurst.UIPointerBurst">
+<h3><span class="kind">constructor</span> UIPointerBurst.UIPointerBurst</h3>
+<pre class="signature"><code>public UIPointerBurst(double width = 800.0, double height = 600.0, unsigned long long seed = 1337ULL)</code></pre>
+<p>Creates a deterministic pointer-burst generator over a <code>(width, height)</code> viewport.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>positive viewport width in logical points</dd>
+<dt><code>height</code></dt><dd>positive viewport height in logical points</dd>
+<dt><code>seed</code></dt><dd>deterministic 64-bit PRNG seed</dd>
+</dl>
+</section>
+<section class="symbol" id="UIPointerBurst.setBounds">
+<h3><span class="kind">method</span> UIPointerBurst.setBounds</h3>
+<pre class="signature"><code>public void setBounds(double width, double height)</code></pre>
+<p>Updates the viewport logical bounds used by randomized burst generators.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>positive viewport width in logical points</dd>
+<dt><code>height</code></dt><dd>positive viewport height in logical points</dd>
+</dl>
+</section>
+<section class="symbol" id="UIPointerBurst.clickAt">
+<h3><span class="kind">method</span> UIPointerBurst.clickAt</h3>
+<pre class="signature"><code>public Vector&lt;AppPointerEvent&gt; clickAt(double x, double y, int clickCount = 1)</code></pre>
+<p>Builds a primary button press-and-release pair at <code>(x, y)</code> with <code>clickCount</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>horizontal logical point</dd>
+<dt><code>y</code></dt><dd>vertical logical point</dd>
+<dt><code>clickCount</code></dt><dd>consecutive click count (1 for click, 2 for double-click)</dd>
+</dl>
+<h4>Returns</h4>
+<p>two-element pointer event sequence (pressed, released)</p>
+</section>
+<section class="symbol" id="UIPointerBurst.randomClick">
+<h3><span class="kind">method</span> UIPointerBurst.randomClick</h3>
+<pre class="signature"><code>public Vector&lt;AppPointerEvent&gt; randomClick(int clickCount = 1)</code></pre>
+<p>Builds a deterministic primary click burst at a pseudo-random point inside the viewport bounds.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>clickCount</code></dt><dd>consecutive click count (default 1)</dd>
+</dl>
+<h4>Returns</h4>
+<p>two-element pointer event sequence</p>
+</section>
+<section class="symbol" id="UIPointerBurst.drag">
+<h3><span class="kind">method</span> UIPointerBurst.drag</h3>
+<pre class="signature"><code>public Vector&lt;AppPointerEvent&gt; drag(double startX, double startY, double endX, double endY, int steps = 8)</code></pre>
+<p>Builds a smooth press, interpolated drag steps, and release sequence between two points.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>startX</code></dt><dd>drag start X in logical points</dd>
+<dt><code>startY</code></dt><dd>drag start Y in logical points</dd>
+<dt><code>endX</code></dt><dd>drag end X in logical points</dd>
+<dt><code>endY</code></dt><dd>drag end Y in logical points</dd>
+<dt><code>steps</code></dt><dd>number of intermediate drag updates (default 8)</dd>
+</dl>
+<h4>Returns</h4>
+<p>ordered pointer events from press through release</p>
+</section>
+<section class="symbol" id="UIPointerBurst.randomDrag">
+<h3><span class="kind">method</span> UIPointerBurst.randomDrag</h3>
+<pre class="signature"><code>public Vector&lt;AppPointerEvent&gt; randomDrag(int steps = 8)</code></pre>
+<p>Builds a deterministic drag burst between two pseudo-random points inside the viewport.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>steps</code></dt><dd>number of intermediate drag updates (default 8)</dd>
+</dl>
+<h4>Returns</h4>
+<p>ordered pointer events from press through release</p>
+</section>
+<section class="symbol" id="UIPointerBurst.dispatchTo">
+<h3><span class="kind">method</span> UIPointerBurst.dispatchTo</h3>
+<pre class="signature"><code>public int dispatchTo(IViewPointerHandler handler, Vector&lt;AppPointerEvent&gt; events)</code></pre>
+<p>Dispatches every pointer event in <code>events</code> synchronously to <code>handler</code> and counts consumed events.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>pointer event receiver</dd>
+<dt><code>events</code></dt><dd>pointer events to dispatch in order</dd>
+</dl>
+<h4>Returns</h4>
+<p>number of events for which <code>handler.pointer</code> returned true</p>
+</section>
+</section>
+<section class="symbol" id="UIGestureDriver">
+<h2><span class="kind">class</span> UIGestureDriver</h2>
+<pre class="signature"><code>class UIGestureDriver</code></pre>
+<p>Safe in-process gesture driver dispatching synthetic click, double-tap, drag, scroll, pinch, Escape, and resize flows.</p>
+<section class="symbol" id="UIGestureDriver.UIGestureDriver">
+<h3><span class="kind">constructor</span> UIGestureDriver.UIGestureDriver</h3>
+<pre class="signature"><code>public UIGestureDriver(double viewportWidth = 800.0, double viewportHeight = 600.0, unsigned long long seed = 1337ULL)</code></pre>
+<p>Creates an in-process gesture driver sized to <code>(viewportWidth, viewportHeight)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>viewportWidth</code></dt><dd>logical viewport width in points</dd>
+<dt><code>viewportHeight</code></dt><dd>logical viewport height in points</dd>
+<dt><code>seed</code></dt><dd>deterministic seed for randomized pointer bursts</dd>
+</dl>
+</section>
+<section class="symbol" id="UIGestureDriver.setViewport">
+<h3><span class="kind">method</span> UIGestureDriver.setViewport</h3>
+<pre class="signature"><code>public void setViewport(double width, double height)</code></pre>
+<p>Updates the viewport dimensions used for default anchor coordinates and random bursts.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>positive viewport width in logical points</dd>
+<dt><code>height</code></dt><dd>positive viewport height in logical points</dd>
+</dl>
+</section>
+<section class="symbol" id="UIGestureDriver.pointerBurst">
+<h3><span class="kind">method</span> UIGestureDriver.pointerBurst</h3>
+<pre class="signature"><code>public UIPointerBurst pointerBurst()</code></pre>
+<p>Returns the underlying deterministic <code>UIPointerBurst</code> generator.</p>
+<h4>Returns</h4>
+<p>pointer burst generator</p>
+</section>
+<section class="symbol" id="UIGestureDriver.click">
+<h3><span class="kind">method</span> UIGestureDriver.click</h3>
+<pre class="signature"><code>public bool click(IViewPointerHandler handler, double x, double y)</code></pre>
+<p>Dispatches a primary click (press + release) at <code>(x, y)</code> to <code>handler</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target pointer handler</dd>
+<dt><code>x</code></dt><dd>horizontal logical coordinate</dd>
+<dt><code>y</code></dt><dd>vertical logical coordinate</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when at least one event in the click was consumed</p>
+</section>
+<section class="symbol" id="UIGestureDriver.doubleTap">
+<h3><span class="kind">method</span> UIGestureDriver.doubleTap</h3>
+<pre class="signature"><code>public bool doubleTap(IViewPointerHandler handler, double x, double y)</code></pre>
+<p>Dispatches a full double-tap sequence (click 1 followed by click 2) at <code>(x, y)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target pointer handler</dd>
+<dt><code>x</code></dt><dd>horizontal logical coordinate</dd>
+<dt><code>y</code></dt><dd>vertical logical coordinate</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when at least one event in the double-tap sequence was consumed</p>
+</section>
+<section class="symbol" id="UIGestureDriver.drag">
+<h3><span class="kind">method</span> UIGestureDriver.drag</h3>
+<pre class="signature"><code>public int drag(IViewPointerHandler handler, double startX, double startY, double endX, double endY, int steps = 8)</code></pre>
+<p>Dispatches a smooth press-drag-release gesture from <code>(startX, startY)</code> to <code>(endX, endY)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target pointer handler</dd>
+<dt><code>startX</code></dt><dd>starting horizontal coordinate</dd>
+<dt><code>startY</code></dt><dd>starting vertical coordinate</dd>
+<dt><code>endX</code></dt><dd>ending horizontal coordinate</dd>
+<dt><code>endY</code></dt><dd>ending vertical coordinate</dd>
+<dt><code>steps</code></dt><dd>number of intermediate drag updates (default 8)</dd>
+</dl>
+<h4>Returns</h4>
+<p>count of consumed pointer events</p>
+</section>
+<section class="symbol" id="UIGestureDriver.scroll">
+<h3><span class="kind">method</span> UIGestureDriver.scroll</h3>
+<pre class="signature"><code>public int scroll(IViewScrollHandler handler, double deltaX, double deltaY, int steps = 6)</code></pre>
+<p>Dispatches a smooth high-resolution scroll burst (<code>BEGAN</code> -&gt; <code>CHANGED</code>... -&gt; <code>ENDED</code>) to <code>handler</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target scroll handler</dd>
+<dt><code>deltaX</code></dt><dd>total horizontal scroll delta split across <code>steps</code></dd>
+<dt><code>deltaY</code></dt><dd>total vertical scroll delta split across <code>steps</code></dd>
+<dt><code>steps</code></dt><dd>number of scroll frames (default 6)</dd>
+</dl>
+<h4>Returns</h4>
+<p>count of consumed scroll events</p>
+</section>
+<section class="symbol" id="UIGestureDriver.magnify">
+<h3><span class="kind">method</span> UIGestureDriver.magnify</h3>
+<pre class="signature"><code>public int magnify(IViewMagnifyHandler handler, double totalDelta, double anchorX, double anchorY, int steps = 6)</code></pre>
+<p>Dispatches a smooth pinch/magnification gesture (<code>BEGAN</code> -&gt; <code>CHANGED</code>... -&gt; <code>ENDED</code>) anchored at <code>(anchorX, anchorY)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target magnification handler</dd>
+<dt><code>totalDelta</code></dt><dd>cumulative magnification delta distributed over <code>steps</code></dd>
+<dt><code>anchorX</code></dt><dd>horizontal anchor in logical points</dd>
+<dt><code>anchorY</code></dt><dd>vertical anchor in logical points</dd>
+<dt><code>steps</code></dt><dd>number of gesture frames (default 6)</dd>
+</dl>
+<h4>Returns</h4>
+<p>count of consumed magnification events</p>
+</section>
+<section class="symbol" id="UIGestureDriver.pressKey">
+<h3><span class="kind">method</span> UIGestureDriver.pressKey</h3>
+<pre class="signature"><code>public bool pressKey(IWindowKeyHandler handler, AppKeyCode key, AppKeyModifiers? modifiers = null)</code></pre>
+<p>Dispatches a key press followed by a key release to <code>handler</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target window keyboard handler</dd>
+<dt><code>key</code></dt><dd>portable key code</dd>
+<dt><code>modifiers</code></dt><dd>optional modifier key state</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when either key event was consumed</p>
+</section>
+<section class="symbol" id="UIGestureDriver.pressEscape">
+<h3><span class="kind">method</span> UIGestureDriver.pressEscape</h3>
+<pre class="signature"><code>public bool pressEscape(IWindowKeyHandler handler)</code></pre>
+<p>Dispatches an Escape key press-and-release sequence to <code>handler</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>target window keyboard handler</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the Escape gesture was consumed</p>
+</section>
+<section class="symbol" id="UIGestureDriver.resizeWindow">
+<h3><span class="kind">method</span> UIGestureDriver.resizeWindow</h3>
+<pre class="signature"><code>public double resizeWindow(IWindow window, double width, double height)</code></pre>
+<p>Resizes <code>window</code> to <code>(width, height)</code> and returns the wall-clock duration in milliseconds.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>window</code></dt><dd>open native window to resize</dd>
+<dt><code>width</code></dt><dd>target logical width</dd>
+<dt><code>height</code></dt><dd>target logical height</dd>
+</dl>
+<h4>Returns</h4>
+<p>wall-clock resize duration in milliseconds</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

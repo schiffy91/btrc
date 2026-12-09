@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>generated.hosted_abi.Tables · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>generated.hosted_abi.Tables</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GeneratedAbiTypeRow"><code>GeneratedAbiTypeRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedHostedParameterRow"><code>GeneratedHostedParameterRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedHostedFunctionRow"><code>GeneratedHostedFunctionRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedTargetRow"><code>GeneratedTargetRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedPredefinedMacroRow"><code>GeneratedPredefinedMacroRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedPlatformFamilyRow"><code>GeneratedPlatformFamilyRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedPlatformTargetRow"><code>GeneratedPlatformTargetRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedHostedAbiData"><code>GeneratedHostedAbiData</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GeneratedAbiTypeRow">
+<h2><span class="kind">class</span> GeneratedAbiTypeRow</h2>
+<pre class="signature"><code>class GeneratedAbiTypeRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedAbiTypeRow.base">
+<h3><span class="kind">field</span> GeneratedAbiTypeRow.base</h3>
+<pre class="signature"><code>public string base</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedAbiTypeRow.pointerDepth">
+<h3><span class="kind">field</span> GeneratedAbiTypeRow.pointerDepth</h3>
+<pre class="signature"><code>public int pointerDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedAbiTypeRow.isConst">
+<h3><span class="kind">field</span> GeneratedAbiTypeRow.isConst</h3>
+<pre class="signature"><code>public bool isConst</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedAbiTypeRow.genericArgs">
+<h3><span class="kind">field</span> GeneratedAbiTypeRow.genericArgs</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedAbiTypeRow&gt; genericArgs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedAbiTypeRow.GeneratedAbiTypeRow">
+<h3><span class="kind">constructor</span> GeneratedAbiTypeRow.GeneratedAbiTypeRow</h3>
+<pre class="signature"><code>public GeneratedAbiTypeRow(string base, int pointerDepth, bool isConst, Vector&lt;GeneratedAbiTypeRow&gt; genericArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedHostedParameterRow">
+<h2><span class="kind">class</span> GeneratedHostedParameterRow</h2>
+<pre class="signature"><code>class GeneratedHostedParameterRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedHostedParameterRow.typeShape">
+<h3><span class="kind">field</span> GeneratedHostedParameterRow.typeShape</h3>
+<pre class="signature"><code>public GeneratedAbiTypeRow typeShape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedParameterRow.effect">
+<h3><span class="kind">field</span> GeneratedHostedParameterRow.effect</h3>
+<pre class="signature"><code>public string effect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedParameterRow.callbackLifetime">
+<h3><span class="kind">field</span> GeneratedHostedParameterRow.callbackLifetime</h3>
+<pre class="signature"><code>public string callbackLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedParameterRow.GeneratedHostedParameterRow">
+<h3><span class="kind">constructor</span> GeneratedHostedParameterRow.GeneratedHostedParameterRow</h3>
+<pre class="signature"><code>public GeneratedHostedParameterRow(GeneratedAbiTypeRow typeShape, string effect, string callbackLifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow">
+<h2><span class="kind">class</span> GeneratedHostedFunctionRow</h2>
+<pre class="signature"><code>class GeneratedHostedFunctionRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedHostedFunctionRow.name">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.origin">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.origin</h3>
+<pre class="signature"><code>public string origin</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.result">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.result</h3>
+<pre class="signature"><code>public GeneratedAbiTypeRow result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.parametersKnown">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.parametersKnown</h3>
+<pre class="signature"><code>public bool parametersKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.parameters">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.parameters</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedHostedParameterRow&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.variadic">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.variadic</h3>
+<pre class="signature"><code>public bool variadic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.hasSemanticResult">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.hasSemanticResult</h3>
+<pre class="signature"><code>public bool hasSemanticResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.semanticResult">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.semanticResult</h3>
+<pre class="signature"><code>public GeneratedAbiTypeRow semanticResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnEffect">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnEffect</h3>
+<pre class="signature"><code>public string returnEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnAliasParameter">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnAliasParameter</h3>
+<pre class="signature"><code>public int returnAliasParameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnAliasNullEffect">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnAliasNullEffect</h3>
+<pre class="signature"><code>public string returnAliasNullEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.rawLifetime">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.rawLifetime</h3>
+<pre class="signature"><code>public bool rawLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnDeallocator">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnDeallocator</h3>
+<pre class="signature"><code>public string returnDeallocator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnAliasShape">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnAliasShape</h3>
+<pre class="signature"><code>public string returnAliasShape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.consumeDeallocator">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.consumeDeallocator</h3>
+<pre class="signature"><code>public string consumeDeallocator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.returnAliasNullDeallocator">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.returnAliasNullDeallocator</h3>
+<pre class="signature"><code>public string returnAliasNullDeallocator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.realtimeEffect">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.realtimeEffect</h3>
+<pre class="signature"><code>public string realtimeEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.callbackCapable">
+<h3><span class="kind">field</span> GeneratedHostedFunctionRow.callbackCapable</h3>
+<pre class="signature"><code>public bool callbackCapable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedFunctionRow.GeneratedHostedFunctionRow">
+<h3><span class="kind">constructor</span> GeneratedHostedFunctionRow.GeneratedHostedFunctionRow</h3>
+<pre class="signature"><code>public GeneratedHostedFunctionRow(string name, string origin, GeneratedAbiTypeRow result, Vector&lt;GeneratedHostedParameterRow&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedTargetRow">
+<h2><span class="kind">class</span> GeneratedTargetRow</h2>
+<pre class="signature"><code>class GeneratedTargetRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedTargetRow.label">
+<h3><span class="kind">field</span> GeneratedTargetRow.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.operatingSystem">
+<h3><span class="kind">field</span> GeneratedTargetRow.operatingSystem</h3>
+<pre class="signature"><code>public string operatingSystem</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.architecture">
+<h3><span class="kind">field</span> GeneratedTargetRow.architecture</h3>
+<pre class="signature"><code>public string architecture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.environment">
+<h3><span class="kind">field</span> GeneratedTargetRow.environment</h3>
+<pre class="signature"><code>public string environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.minimumVersion">
+<h3><span class="kind">field</span> GeneratedTargetRow.minimumVersion</h3>
+<pre class="signature"><code>public string minimumVersion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.triple">
+<h3><span class="kind">field</span> GeneratedTargetRow.triple</h3>
+<pre class="signature"><code>public string triple</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.tripleAliases">
+<h3><span class="kind">field</span> GeneratedTargetRow.tripleAliases</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; tripleAliases</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.zigTarget">
+<h3><span class="kind">field</span> GeneratedTargetRow.zigTarget</h3>
+<pre class="signature"><code>public string zigTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.targetArguments">
+<h3><span class="kind">field</span> GeneratedTargetRow.targetArguments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; targetArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sizeofPointer">
+<h3><span class="kind">field</span> GeneratedTargetRow.sizeofPointer</h3>
+<pre class="signature"><code>public int sizeofPointer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sizeofLong">
+<h3><span class="kind">field</span> GeneratedTargetRow.sizeofLong</h3>
+<pre class="signature"><code>public int sizeofLong</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sizeofWcharT">
+<h3><span class="kind">field</span> GeneratedTargetRow.sizeofWcharT</h3>
+<pre class="signature"><code>public int sizeofWcharT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sizeofLongDouble">
+<h3><span class="kind">field</span> GeneratedTargetRow.sizeofLongDouble</h3>
+<pre class="signature"><code>public int sizeofLongDouble</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.charSigned">
+<h3><span class="kind">field</span> GeneratedTargetRow.charSigned</h3>
+<pre class="signature"><code>public bool charSigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.wcharSigned">
+<h3><span class="kind">field</span> GeneratedTargetRow.wcharSigned</h3>
+<pre class="signature"><code>public bool wcharSigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sysrootKind">
+<h3><span class="kind">field</span> GeneratedTargetRow.sysrootKind</h3>
+<pre class="signature"><code>public string sysrootKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.sysrootName">
+<h3><span class="kind">field</span> GeneratedTargetRow.sysrootName</h3>
+<pre class="signature"><code>public string sysrootName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.compilerHost">
+<h3><span class="kind">field</span> GeneratedTargetRow.compilerHost</h3>
+<pre class="signature"><code>public bool compilerHost</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.objectiveC">
+<h3><span class="kind">field</span> GeneratedTargetRow.objectiveC</h3>
+<pre class="signature"><code>public bool objectiveC</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.frameworks">
+<h3><span class="kind">field</span> GeneratedTargetRow.frameworks</h3>
+<pre class="signature"><code>public bool frameworks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedTargetRow.GeneratedTargetRow">
+<h3><span class="kind">constructor</span> GeneratedTargetRow.GeneratedTargetRow</h3>
+<pre class="signature"><code>public GeneratedTargetRow(string label, string operatingSystem, string architecture, string environment, string minimumVersion, string triple, Vector&lt;string&gt; tripleAliases, string zigTarget, Vector&lt;string&gt; targetArguments, int sizeofPointer, int sizeofLong, int sizeofWcharT, int sizeofLongDouble, bool charSigned, bool wcharSigned, string sysrootKind, string sysrootName, bool compilerHost, bool objectiveC, bool frameworks)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow">
+<h2><span class="kind">class</span> GeneratedPredefinedMacroRow</h2>
+<pre class="signature"><code>class GeneratedPredefinedMacroRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedPredefinedMacroRow.name">
+<h3><span class="kind">field</span> GeneratedPredefinedMacroRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow.value">
+<h3><span class="kind">field</span> GeneratedPredefinedMacroRow.value</h3>
+<pre class="signature"><code>public long long value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow.operatingSystems">
+<h3><span class="kind">field</span> GeneratedPredefinedMacroRow.operatingSystems</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; operatingSystems</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow.architectures">
+<h3><span class="kind">field</span> GeneratedPredefinedMacroRow.architectures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; architectures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow.environments">
+<h3><span class="kind">field</span> GeneratedPredefinedMacroRow.environments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; environments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPredefinedMacroRow.GeneratedPredefinedMacroRow">
+<h3><span class="kind">constructor</span> GeneratedPredefinedMacroRow.GeneratedPredefinedMacroRow</h3>
+<pre class="signature"><code>public GeneratedPredefinedMacroRow(string name, long long value, Vector&lt;string&gt; operatingSystems, Vector&lt;string&gt; architectures, Vector&lt;string&gt; environments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow">
+<h2><span class="kind">class</span> GeneratedPlatformFamilyRow</h2>
+<pre class="signature"><code>class GeneratedPlatformFamilyRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedPlatformFamilyRow.family">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.family</h3>
+<pre class="signature"><code>public string family</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.parent">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.parent</h3>
+<pre class="signature"><code>public string parent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.functions">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.functions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.macros">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.macros</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; macros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.objects">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.objects</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; objects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.types">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.types</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.typedefs">
+<h3><span class="kind">field</span> GeneratedPlatformFamilyRow.typedefs</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; typedefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformFamilyRow.GeneratedPlatformFamilyRow">
+<h3><span class="kind">constructor</span> GeneratedPlatformFamilyRow.GeneratedPlatformFamilyRow</h3>
+<pre class="signature"><code>public GeneratedPlatformFamilyRow(string family, string parent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow">
+<h2><span class="kind">class</span> GeneratedPlatformTargetRow</h2>
+<pre class="signature"><code>class GeneratedPlatformTargetRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedPlatformTargetRow.target">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.family">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.family</h3>
+<pre class="signature"><code>public string family</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.source">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.functions">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.functions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.macros">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.macros</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; macros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.objects">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.objects</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; objects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.types">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.types</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.typedefs">
+<h3><span class="kind">field</span> GeneratedPlatformTargetRow.typedefs</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; typedefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedPlatformTargetRow.GeneratedPlatformTargetRow">
+<h3><span class="kind">constructor</span> GeneratedPlatformTargetRow.GeneratedPlatformTargetRow</h3>
+<pre class="signature"><code>public GeneratedPlatformTargetRow(string target, string family, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData">
+<h2><span class="kind">class</span> GeneratedHostedAbiData</h2>
+<pre class="signature"><code>class GeneratedHostedAbiData</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedHostedAbiData.stdlibSourceMarker">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.stdlibSourceMarker</h3>
+<pre class="signature"><code>public string stdlibSourceMarker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.userSourceMarker">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.userSourceMarker</h3>
+<pre class="signature"><code>public string userSourceMarker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.genericArgumentNestingLimit">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.genericArgumentNestingLimit</h3>
+<pre class="signature"><code>public int genericArgumentNestingLimit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.fingerprint">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.fingerprint</h3>
+<pre class="signature"><code>public string fingerprint</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.targetSpecFingerprint">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.targetSpecFingerprint</h3>
+<pre class="signature"><code>public string targetSpecFingerprint</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.targetRowsMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.targetRowsMemo</h3>
+<pre class="signature"><code>private Vector&lt;GeneratedTargetRow&gt;? targetRowsMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.architectureAliasesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.architectureAliasesMemo</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt;? architectureAliasesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.defaultEnvironmentsMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.defaultEnvironmentsMemo</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt;? defaultEnvironmentsMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.labelAliasesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.labelAliasesMemo</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt;? labelAliasesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.predefinedMacroRowsMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.predefinedMacroRowsMemo</h3>
+<pre class="signature"><code>private Vector&lt;GeneratedPredefinedMacroRow&gt;? predefinedMacroRowsMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionSlots">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.functionSlots</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt;? functionSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.functionMemo</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedHostedFunctionRow&gt;? functionMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamilyMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.platformFamilyMemo</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedPlatformFamilyRow&gt;? platformFamilyMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTargetMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.platformTargetMemo</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedPlatformTargetRow&gt;? platformTargetMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.functionNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? functionNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.macroNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.macroNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? macroNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.objectNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.objectNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? objectNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.typeNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.typeNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? typeNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.typedefNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.typedefNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? typedefNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.runtimeAdoptingHelpersMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.runtimeAdoptingHelpersMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? runtimeAdoptingHelpersMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.noreturnFunctionsMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.noreturnFunctionsMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? noreturnFunctionsMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.realtimeSafeFunctionNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.realtimeSafeFunctionNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? realtimeSafeFunctionNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.undefinedMacroNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.undefinedMacroNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? undefinedMacroNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.foreignMacroNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.foreignMacroNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? foreignMacroNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.predefinedMacroNamesMemo">
+<h3><span class="kind">field</span> GeneratedHostedAbiData.predefinedMacroNamesMemo</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? predefinedMacroNamesMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.emptyParameters">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.emptyParameters</h3>
+<pre class="signature"><code>private Vector&lt;GeneratedHostedParameterRow&gt; emptyParameters()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.emptyTypes">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.emptyTypes</h3>
+<pre class="signature"><code>private Vector&lt;GeneratedAbiTypeRow&gt; emptyTypes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.emptyNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.emptyNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; emptyNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.GeneratedHostedAbiData">
+<h3><span class="kind">constructor</span> GeneratedHostedAbiData.GeneratedHostedAbiData</h3>
+<pre class="signature"><code>public GeneratedHostedAbiData()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.memoTable">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.memoTable</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedHostedFunctionRow&gt; memoTable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.slotTable">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.slotTable</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; slotTable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionNamed">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionNamed</h3>
+<pre class="signature"><code>public GeneratedHostedFunctionRow? functionNamed(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionAt">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionAt</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow0</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow0(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow1</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow1(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow2</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow2(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow3</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow3(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow4</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow4(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow5</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow5(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow6">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow6</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow6(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow7">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow7</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow7(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow8">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow8</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow8(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow9">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow9</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow9(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow10">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow10</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow10(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow11">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow11</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow11(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionRow12">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionRow12</h3>
+<pre class="signature"><code>private GeneratedHostedFunctionRow functionRow12(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.indexFunctions">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.indexFunctions</h3>
+<pre class="signature"><code>private void indexFunctions(Map&lt;string, int&gt; slots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.indexFunctions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.indexFunctions0</h3>
+<pre class="signature"><code>private void indexFunctions0(Map&lt;string, int&gt; slots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.indexFunctions1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.indexFunctions1</h3>
+<pre class="signature"><code>private void indexFunctions1(Map&lt;string, int&gt; slots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.functionNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.functionNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; functionNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushFunctionNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushFunctionNames0</h3>
+<pre class="signature"><code>private void pushFunctionNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushFunctionNames1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushFunctionNames1</h3>
+<pre class="signature"><code>private void pushFunctionNames1(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushFunctionNames2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushFunctionNames2</h3>
+<pre class="signature"><code>private void pushFunctionNames2(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushFunctionNames3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushFunctionNames3</h3>
+<pre class="signature"><code>private void pushFunctionNames3(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushFunctionNames4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushFunctionNames4</h3>
+<pre class="signature"><code>private void pushFunctionNames4(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.macroNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.macroNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; macroNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames0</h3>
+<pre class="signature"><code>private void pushMacroNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames1</h3>
+<pre class="signature"><code>private void pushMacroNames1(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames2</h3>
+<pre class="signature"><code>private void pushMacroNames2(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames3</h3>
+<pre class="signature"><code>private void pushMacroNames3(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames4</h3>
+<pre class="signature"><code>private void pushMacroNames4(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames5</h3>
+<pre class="signature"><code>private void pushMacroNames5(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames6">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames6</h3>
+<pre class="signature"><code>private void pushMacroNames6(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames7">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames7</h3>
+<pre class="signature"><code>private void pushMacroNames7(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames8">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames8</h3>
+<pre class="signature"><code>private void pushMacroNames8(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames9">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames9</h3>
+<pre class="signature"><code>private void pushMacroNames9(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushMacroNames10">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushMacroNames10</h3>
+<pre class="signature"><code>private void pushMacroNames10(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.objectNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.objectNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; objectNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushObjectNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushObjectNames0</h3>
+<pre class="signature"><code>private void pushObjectNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.typeNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.typeNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; typeNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushTypeNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushTypeNames0</h3>
+<pre class="signature"><code>private void pushTypeNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushTypeNames1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushTypeNames1</h3>
+<pre class="signature"><code>private void pushTypeNames1(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.typedefNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.typedefNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; typedefNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushTypedefNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushTypedefNames0</h3>
+<pre class="signature"><code>private void pushTypedefNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.runtimeAdoptingHelpers">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.runtimeAdoptingHelpers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; runtimeAdoptingHelpers()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushRuntimeAdoptingHelpers0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushRuntimeAdoptingHelpers0</h3>
+<pre class="signature"><code>private void pushRuntimeAdoptingHelpers0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.noreturnFunctions">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.noreturnFunctions</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; noreturnFunctions()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushNoreturnFunctions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushNoreturnFunctions0</h3>
+<pre class="signature"><code>private void pushNoreturnFunctions0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.realtimeSafeFunctionNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.realtimeSafeFunctionNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; realtimeSafeFunctionNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushRealtimeSafeFunctionNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushRealtimeSafeFunctionNames0</h3>
+<pre class="signature"><code>private void pushRealtimeSafeFunctionNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.undefinedMacroNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.undefinedMacroNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; undefinedMacroNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushUndefinedMacroNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushUndefinedMacroNames0</h3>
+<pre class="signature"><code>private void pushUndefinedMacroNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.foreignMacroNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.foreignMacroNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; foreignMacroNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushForeignMacroNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushForeignMacroNames0</h3>
+<pre class="signature"><code>private void pushForeignMacroNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.predefinedMacroNames">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.predefinedMacroNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; predefinedMacroNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushPredefinedMacroNames0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushPredefinedMacroNames0</h3>
+<pre class="signature"><code>private void pushPredefinedMacroNames0(Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamilyTable">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamilyTable</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedPlatformFamilyRow&gt; platformFamilyTable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily</h3>
+<pre class="signature"><code>public GeneratedPlatformFamilyRow? platformFamily(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamilyNamed">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamilyNamed</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow? platformFamilyNamed(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily0</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily0()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily0Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily0Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily0Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily0Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily0Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily0Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily0Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily0Objects0</h3>
+<pre class="signature"><code>private void putPlatformFamily0Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily0Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily0Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily0Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily0Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily0Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformFamily0Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily1</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily1()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily1Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily1Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Macros1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Macros1</h3>
+<pre class="signature"><code>private void putPlatformFamily1Macros1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Objects0</h3>
+<pre class="signature"><code>private void putPlatformFamily1Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily1Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily1Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily1Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformFamily1Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily2</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily2()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily2Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily2Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily2Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily2Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily2Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily2Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily2Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily2Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily2Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily3</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily3()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily3Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily3Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily3Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily3Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily3Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily3Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily3Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily3Objects0</h3>
+<pre class="signature"><code>private void putPlatformFamily3Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily3Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily3Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily3Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily3Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily3Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformFamily3Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily4</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily4()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily4Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily4Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Macros1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Macros1</h3>
+<pre class="signature"><code>private void putPlatformFamily4Macros1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Macros2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Macros2</h3>
+<pre class="signature"><code>private void putPlatformFamily4Macros2(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Macros3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Macros3</h3>
+<pre class="signature"><code>private void putPlatformFamily4Macros3(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Objects0</h3>
+<pre class="signature"><code>private void putPlatformFamily4Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily4Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily4Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily4Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformFamily4Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformFamily5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformFamily5</h3>
+<pre class="signature"><code>private GeneratedPlatformFamilyRow platformFamily5()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Functions0</h3>
+<pre class="signature"><code>private void putPlatformFamily5Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Functions1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Functions1</h3>
+<pre class="signature"><code>private void putPlatformFamily5Functions1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Functions2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Functions2</h3>
+<pre class="signature"><code>private void putPlatformFamily5Functions2(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros0</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros1</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros2</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros2(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros3</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros3(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros4</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros4(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros5</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros5(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros6">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros6</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros6(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros7">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros7</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros7(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Macros8">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Macros8</h3>
+<pre class="signature"><code>private void putPlatformFamily5Macros8(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Objects0</h3>
+<pre class="signature"><code>private void putPlatformFamily5Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Types0</h3>
+<pre class="signature"><code>private void putPlatformFamily5Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformFamily5Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformFamily5Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformFamily5Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTargetTable">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTargetTable</h3>
+<pre class="signature"><code>private Map&lt;string, GeneratedPlatformTargetRow&gt; platformTargetTable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget</h3>
+<pre class="signature"><code>public GeneratedPlatformTargetRow? platformTarget(string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTargetNamed">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTargetNamed</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow? platformTargetNamed(string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget0</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget0()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget0Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget0Functions0</h3>
+<pre class="signature"><code>private void putPlatformTarget0Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget0Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget0Macros0</h3>
+<pre class="signature"><code>private void putPlatformTarget0Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget1</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget1()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget2</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget2()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget3</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget3()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget4</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget4()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget4Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget4Macros0</h3>
+<pre class="signature"><code>private void putPlatformTarget4Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget5</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget5()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget6">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget6</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget6()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget6Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget6Functions0</h3>
+<pre class="signature"><code>private void putPlatformTarget6Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget7">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget7</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget7()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget7Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget7Functions0</h3>
+<pre class="signature"><code>private void putPlatformTarget7Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget8">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget8</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget8()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Functions0</h3>
+<pre class="signature"><code>private void putPlatformTarget8Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Functions1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Functions1</h3>
+<pre class="signature"><code>private void putPlatformTarget8Functions1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros0</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros1</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros1(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros2</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros2(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros3</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros3(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros4">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros4</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros4(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Macros5">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Macros5</h3>
+<pre class="signature"><code>private void putPlatformTarget8Macros5(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Objects0</h3>
+<pre class="signature"><code>private void putPlatformTarget8Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Types0</h3>
+<pre class="signature"><code>private void putPlatformTarget8Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget8Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget8Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformTarget8Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget9">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget9</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget9()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget10">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget10</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget10()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget10Functions0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget10Functions0</h3>
+<pre class="signature"><code>private void putPlatformTarget10Functions0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget10Macros0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget10Macros0</h3>
+<pre class="signature"><code>private void putPlatformTarget10Macros0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget10Objects0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget10Objects0</h3>
+<pre class="signature"><code>private void putPlatformTarget10Objects0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget10Types0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget10Types0</h3>
+<pre class="signature"><code>private void putPlatformTarget10Types0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.putPlatformTarget10Typedefs0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.putPlatformTarget10Typedefs0</h3>
+<pre class="signature"><code>private void putPlatformTarget10Typedefs0(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.platformTarget11">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.platformTarget11</h3>
+<pre class="signature"><code>private GeneratedPlatformTargetRow platformTarget11()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.targetRows">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.targetRows</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedTargetRow&gt; targetRows()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.architectureAliases">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.architectureAliases</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; architectureAliases()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.defaultEnvironments">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.defaultEnvironments</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; defaultEnvironments()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.labelAliases">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.labelAliases</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; labelAliases()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.predefinedMacroRows">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.predefinedMacroRows</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedPredefinedMacroRow&gt; predefinedMacroRows()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushPredefinedMacroRows0">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushPredefinedMacroRows0</h3>
+<pre class="signature"><code>private void pushPredefinedMacroRows0(Vector&lt;GeneratedPredefinedMacroRow&gt; built)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushPredefinedMacroRows1">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushPredefinedMacroRows1</h3>
+<pre class="signature"><code>private void pushPredefinedMacroRows1(Vector&lt;GeneratedPredefinedMacroRow&gt; built)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushPredefinedMacroRows2">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushPredefinedMacroRows2</h3>
+<pre class="signature"><code>private void pushPredefinedMacroRows2(Vector&lt;GeneratedPredefinedMacroRow&gt; built)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedHostedAbiData.pushPredefinedMacroRows3">
+<h3><span class="kind">method</span> GeneratedHostedAbiData.pushPredefinedMacroRows3</h3>
+<pre class="signature"><code>private void pushPredefinedMacroRows3(Vector&lt;GeneratedPredefinedMacroRow&gt; built)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

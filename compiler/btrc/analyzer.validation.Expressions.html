@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.Expressions · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.Expressions</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#LambdaValidationPlan"><code>LambdaValidationPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#InferredLiteralMismatch"><code>InferredLiteralMismatch</code></a> <span class="kind">class</span> </li>
+<li><a href="#ExpressionValidator"><code>ExpressionValidator</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="LambdaValidationPlan">
+<h2><span class="kind">class</span> LambdaValidationPlan</h2>
+<pre class="signature"><code>class LambdaValidationPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LambdaValidationPlan.variables">
+<h3><span class="kind">field</span> LambdaValidationPlan.variables</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; variables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaValidationPlan.borrowedBindings">
+<h3><span class="kind">field</span> LambdaValidationPlan.borrowedBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; borrowedBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaValidationPlan.localBindings">
+<h3><span class="kind">field</span> LambdaValidationPlan.localBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; localBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaValidationPlan.resultType">
+<h3><span class="kind">field</span> LambdaValidationPlan.resultType</h3>
+<pre class="signature"><code>public Node resultType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaValidationPlan.LambdaValidationPlan">
+<h3><span class="kind">constructor</span> LambdaValidationPlan.LambdaValidationPlan</h3>
+<pre class="signature"><code>public LambdaValidationPlan()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="InferredLiteralMismatch">
+<h2><span class="kind">class</span> InferredLiteralMismatch</h2>
+<pre class="signature"><code>class InferredLiteralMismatch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="InferredLiteralMismatch.literal">
+<h3><span class="kind">field</span> InferredLiteralMismatch.literal</h3>
+<pre class="signature"><code>public Node literal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="InferredLiteralMismatch.site">
+<h3><span class="kind">field</span> InferredLiteralMismatch.site</h3>
+<pre class="signature"><code>public Node site</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="InferredLiteralMismatch.message">
+<h3><span class="kind">field</span> InferredLiteralMismatch.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="InferredLiteralMismatch.InferredLiteralMismatch">
+<h3><span class="kind">constructor</span> InferredLiteralMismatch.InferredLiteralMismatch</h3>
+<pre class="signature"><code>public InferredLiteralMismatch(Node literal, Node site, string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ExpressionValidator">
+<h2><span class="kind">class</span> ExpressionValidator</h2>
+<pre class="signature"><code>class ExpressionValidator implements ICallInitializerValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ExpressionValidator.state">
+<h3><span class="kind">field</span> ExpressionValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.operators">
+<h3><span class="kind">field</span> ExpressionValidator.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.sourceMacros">
+<h3><span class="kind">field</span> ExpressionValidator.sourceMacros</h3>
+<pre class="signature"><code>private SourceMacroNamespace sourceMacros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.sourceRuntimeSymbols">
+<h3><span class="kind">field</span> ExpressionValidator.sourceRuntimeSymbols</h3>
+<pre class="signature"><code>private SourceRuntimeSymbols sourceRuntimeSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.expressionTypes">
+<h3><span class="kind">field</span> ExpressionValidator.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.types">
+<h3><span class="kind">field</span> ExpressionValidator.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.constants">
+<h3><span class="kind">field</span> ExpressionValidator.constants</h3>
+<pre class="signature"><code>private ConstantValidator constants</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.names">
+<h3><span class="kind">field</span> ExpressionValidator.names</h3>
+<pre class="signature"><code>private NameValidator names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.storage">
+<h3><span class="kind">field</span> ExpressionValidator.storage</h3>
+<pre class="signature"><code>private StorageValidator storage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.ownership">
+<h3><span class="kind">field</span> ExpressionValidator.ownership</h3>
+<pre class="signature"><code>private OwnershipValidator ownership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.borrows">
+<h3><span class="kind">field</span> ExpressionValidator.borrows</h3>
+<pre class="signature"><code>private BorrowValidator borrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.calls">
+<h3><span class="kind">field</span> ExpressionValidator.calls</h3>
+<pre class="signature"><code>private CallValidator calls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.gpuValues">
+<h3><span class="kind">field</span> ExpressionValidator.gpuValues</h3>
+<pre class="signature"><code>private GpuValueSemantics gpuValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.literalMismatches">
+<h3><span class="kind">field</span> ExpressionValidator.literalMismatches</h3>
+<pre class="signature"><code>private Vector&lt;InferredLiteralMismatch&gt; literalMismatches</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualLiterals">
+<h3><span class="kind">field</span> ExpressionValidator.contextualLiterals</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; contextualLiterals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.ExpressionValidator">
+<h3><span class="kind">constructor</span> ExpressionValidator.ExpressionValidator</h3>
+<pre class="signature"><code>public ExpressionValidator(SemanticValidationState state, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, ExpressionTypeResolver expressionTypes, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, CallValidator calls, GpuValueSemantics gpuValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateDesignatorIndexes">
+<h3><span class="kind">method</span> ExpressionValidator.validateDesignatorIndexes</h3>
+<pre class="signature"><code>private void validateDesignatorIndexes(Node initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.knownNumericZero">
+<h3><span class="kind">method</span> ExpressionValidator.knownNumericZero</h3>
+<pre class="signature"><code>private bool knownNumericZero(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rejectThreadObservation">
+<h3><span class="kind">method</span> ExpressionValidator.rejectThreadObservation</h3>
+<pre class="signature"><code>private void rejectThreadObservation(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rejectThreadValueEscape">
+<h3><span class="kind">method</span> ExpressionValidator.rejectThreadValueEscape</h3>
+<pre class="signature"><code>private void rejectThreadValueEscape(Node? expression, string destination, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateCondition">
+<h3><span class="kind">method</span> ExpressionValidator.validateCondition</h3>
+<pre class="signature"><code>private void validateCondition(Node? expression, string subject, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.castPointerRepresentation">
+<h3><span class="kind">method</span> ExpressionValidator.castPointerRepresentation</h3>
+<pre class="signature"><code>public bool castPointerRepresentation(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validatePointerIntegerCast">
+<h3><span class="kind">method</span> ExpressionValidator.validatePointerIntegerCast</h3>
+<pre class="signature"><code>public void validatePointerIntegerCast(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.arrayElementType">
+<h3><span class="kind">method</span> ExpressionValidator.arrayElementType</h3>
+<pre class="signature"><code>public Node arrayElementType(Node arrayType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualAggregateInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.contextualAggregateInitializer</h3>
+<pre class="signature"><code>public bool contextualAggregateInitializer(Node? initializer)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.recordInferredLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.recordInferredLiteral</h3>
+<pre class="signature"><code>private void recordInferredLiteral(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.nonBoolNumericScalar">
+<h3><span class="kind">method</span> ExpressionValidator.nonBoolNumericScalar</h3>
+<pre class="signature"><code>private bool nonBoolNumericScalar(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.inferredLiteralMismatch">
+<h3><span class="kind">method</span> ExpressionValidator.inferredLiteralMismatch</h3>
+<pre class="signature"><code>private InferredLiteralMismatch? inferredLiteralMismatch(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.inferredLiteralPartType">
+<h3><span class="kind">method</span> ExpressionValidator.inferredLiteralPartType</h3>
+<pre class="signature"><code>private Node? inferredLiteralPartType(Vector&lt;Node&gt; parts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.literalPartMismatch">
+<h3><span class="kind">method</span> ExpressionValidator.literalPartMismatch</h3>
+<pre class="signature"><code>private string literalPartMismatch(string label, Node expected, Node value, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.hasPendingLiteralMismatch">
+<h3><span class="kind">method</span> ExpressionValidator.hasPendingLiteralMismatch</h3>
+<pre class="signature"><code>private bool hasPendingLiteralMismatch(Node part)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeInferredEmptyParts">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeInferredEmptyParts</h3>
+<pre class="signature"><code>private void contextualizeInferredEmptyParts(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.ternaryHasCollectionLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.ternaryHasCollectionLiteral</h3>
+<pre class="signature"><code>private bool ternaryHasCollectionLiteral(Node? expression, string collection)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.markContextualLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.markContextualLiteral</h3>
+<pre class="signature"><code>private void markContextualLiteral(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateAssignedCollectionLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.validateAssignedCollectionLiteral</h3>
+<pre class="signature"><code>private void validateAssignedCollectionLiteral(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.inferredLiteralMark">
+<h3><span class="kind">method</span> ExpressionValidator.inferredLiteralMark</h3>
+<pre class="signature"><code>public int inferredLiteralMark()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.checkInferredLiterals">
+<h3><span class="kind">method</span> ExpressionValidator.checkInferredLiterals</h3>
+<pre class="signature"><code>public void checkInferredLiterals(int mark)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.checkInferredLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.checkInferredLiteral</h3>
+<pre class="signature"><code>public void checkInferredLiteral(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.emptyContextualLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.emptyContextualLiteral</h3>
+<pre class="signature"><code>class bool emptyContextualLiteral(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.undeclaredCollectionLiteralMessage">
+<h3><span class="kind">method</span> ExpressionValidator.undeclaredCollectionLiteralMessage</h3>
+<pre class="signature"><code>private string undeclaredCollectionLiteralMessage(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rejectUndeclaredCollectionLiteral">
+<h3><span class="kind">method</span> ExpressionValidator.rejectUndeclaredCollectionLiteral</h3>
+<pre class="signature"><code>public void rejectUndeclaredCollectionLiteral(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInitializerElements">
+<h3><span class="kind">method</span> ExpressionValidator.validateInitializerElements</h3>
+<pre class="signature"><code>public void validateInitializerElements(Node expected, Vector&lt;Node&gt; elements, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateStructInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.validateStructInitializer</h3>
+<pre class="signature"><code>public void validateStructInitializer(Node expected, Node initializer, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateRecordInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.validateRecordInitializer</h3>
+<pre class="signature"><code>private void validateRecordInitializer(Node declaration, Node initializer, string subject, Map&lt;string, Node&gt; vars, Node enclosing)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateGpuValueInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.validateGpuValueInitializer</h3>
+<pre class="signature"><code>private bool validateGpuValueInitializer(Node canonical, Node value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateMapInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.validateMapInitializer</h3>
+<pre class="signature"><code>public void validateMapInitializer(Node expected, Node initializer, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInitializerValue">
+<h3><span class="kind">method</span> ExpressionValidator.validateInitializerValue</h3>
+<pre class="signature"><code>public void validateInitializerValue(Node expected, Node value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInitializerValueAs">
+<h3><span class="kind">method</span> ExpressionValidator.validateInitializerValueAs</h3>
+<pre class="signature"><code>private void validateInitializerValueAs(Node expected, Node value, string subject, string mismatch, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateTypedInitializer">
+<h3><span class="kind">method</span> ExpressionValidator.validateTypedInitializer</h3>
+<pre class="signature"><code>public void validateTypedInitializer(Node? expected, Node? initializer, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateClassProjection">
+<h3><span class="kind">method</span> ExpressionValidator.validateClassProjection</h3>
+<pre class="signature"><code>public void validateClassProjection(Node expression, string className, bool requireGetter = true, bool callTarget = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInstanceProjection">
+<h3><span class="kind">method</span> ExpressionValidator.validateInstanceProjection</h3>
+<pre class="signature"><code>public void validateInstanceProjection(Node expression, Node receiver, bool requireGetter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInstanceMemberProjection">
+<h3><span class="kind">method</span> ExpressionValidator.validateInstanceMemberProjection</h3>
+<pre class="signature"><code>public void validateInstanceMemberProjection(Node expression, Node receiver, bool requireGetter, bool callTarget)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateNativeCallbackRead">
+<h3><span class="kind">method</span> ExpressionValidator.validateNativeCallbackRead</h3>
+<pre class="signature"><code>private void validateNativeCallbackRead(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateField">
+<h3><span class="kind">method</span> ExpressionValidator.validateField</h3>
+<pre class="signature"><code>public void validateField(Node expression, bool requireGetter, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.arrayMemberFailure">
+<h3><span class="kind">method</span> ExpressionValidator.arrayMemberFailure</h3>
+<pre class="signature"><code>private bool arrayMemberFailure(Node expression, Node receiver)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.gpuValueMemberFailure">
+<h3><span class="kind">method</span> ExpressionValidator.gpuValueMemberFailure</h3>
+<pre class="signature"><code>private bool gpuValueMemberFailure(Node expression, Node receiver, bool callTarget)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rawPointer">
+<h3><span class="kind">method</span> ExpressionValidator.rawPointer</h3>
+<pre class="signature"><code>public bool rawPointer(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.hasBinaryOverload">
+<h3><span class="kind">method</span> ExpressionValidator.hasBinaryOverload</h3>
+<pre class="signature"><code>public bool hasBinaryOverload(Node leftType, string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.hasUnaryOverload">
+<h3><span class="kind">method</span> ExpressionValidator.hasUnaryOverload</h3>
+<pre class="signature"><code>public bool hasUnaryOverload(Node operandType, string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.operatorFailure">
+<h3><span class="kind">method</span> ExpressionValidator.operatorFailure</h3>
+<pre class="signature"><code>public void operatorFailure(Node expression, Node left, Node right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validatePortableNumericMix">
+<h3><span class="kind">method</span> ExpressionValidator.validatePortableNumericMix</h3>
+<pre class="signature"><code>public void validatePortableNumericMix(Node site, Node left, Node right, string context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateBinary">
+<h3><span class="kind">method</span> ExpressionValidator.validateBinary</h3>
+<pre class="signature"><code>public void validateBinary(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateUnary">
+<h3><span class="kind">method</span> ExpressionValidator.validateUnary</h3>
+<pre class="signature"><code>public void validateUnary(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.beginBodyMemo">
+<h3><span class="kind">method</span> ExpressionValidator.beginBodyMemo</h3>
+<pre class="signature"><code>public bool beginBodyMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.endBodyMemo">
+<h3><span class="kind">method</span> ExpressionValidator.endBodyMemo</h3>
+<pre class="signature"><code>public void endBodyMemo(bool owned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateBinaryTree">
+<h3><span class="kind">method</span> ExpressionValidator.validateBinaryTree</h3>
+<pre class="signature"><code>private void validateBinaryTree(Node root, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateExpr">
+<h3><span class="kind">method</span> ExpressionValidator.validateExpr</h3>
+<pre class="signature"><code>public void validateExpr(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.recordSpawnedLambda">
+<h3><span class="kind">method</span> ExpressionValidator.recordSpawnedLambda</h3>
+<pre class="signature"><code>public void recordSpawnedLambda(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateFlexibleArrayOperand">
+<h3><span class="kind">method</span> ExpressionValidator.validateFlexibleArrayOperand</h3>
+<pre class="signature"><code>private void validateFlexibleArrayOperand(Node? expression, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateFlexibleArraySizeof">
+<h3><span class="kind">method</span> ExpressionValidator.validateFlexibleArraySizeof</h3>
+<pre class="signature"><code>private void validateFlexibleArraySizeof(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateCalleeMember">
+<h3><span class="kind">method</span> ExpressionValidator.validateCalleeMember</h3>
+<pre class="signature"><code>private void validateCalleeMember(Node callee, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateInferredFlexibleArrayArguments">
+<h3><span class="kind">method</span> ExpressionValidator.validateInferredFlexibleArrayArguments</h3>
+<pre class="signature"><code>private void validateInferredFlexibleArrayArguments(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateFlexibleArrayArguments">
+<h3><span class="kind">method</span> ExpressionValidator.validateFlexibleArrayArguments</h3>
+<pre class="signature"><code>private void validateFlexibleArrayArguments(Vector&lt;Node&gt; arguments, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateFlexibleArrayLambda">
+<h3><span class="kind">method</span> ExpressionValidator.validateFlexibleArrayLambda</h3>
+<pre class="signature"><code>private void validateFlexibleArrayLambda(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.planLambda">
+<h3><span class="kind">method</span> ExpressionValidator.planLambda</h3>
+<pre class="signature"><code>public LambdaValidationPlan planLambda(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateLambda">
+<h3><span class="kind">method</span> ExpressionValidator.validateLambda</h3>
+<pre class="signature"><code>public void validateLambda(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateSpawnCaptures">
+<h3><span class="kind">method</span> ExpressionValidator.validateSpawnCaptures</h3>
+<pre class="signature"><code>public void validateSpawnCaptures(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateArrayBound">
+<h3><span class="kind">method</span> ExpressionValidator.validateArrayBound</h3>
+<pre class="signature"><code>public void validateArrayBound(Node? typeExpr, string subject, string context, Node site, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateExprList">
+<h3><span class="kind">method</span> ExpressionValidator.validateExprList</h3>
+<pre class="signature"><code>public void validateExprList(Vector&lt;Node&gt; expressions, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateNew">
+<h3><span class="kind">method</span> ExpressionValidator.validateNew</h3>
+<pre class="signature"><code>public void validateNew(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateMapEntries">
+<h3><span class="kind">method</span> ExpressionValidator.validateMapEntries</h3>
+<pre class="signature"><code>public void validateMapEntries(Vector&lt;Node&gt; entries, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateFStringParts">
+<h3><span class="kind">method</span> ExpressionValidator.validateFStringParts</h3>
+<pre class="signature"><code>public void validateFStringParts(Vector&lt;Node&gt; parts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.validateExprChildren">
+<h3><span class="kind">method</span> ExpressionValidator.validateExprChildren</h3>
+<pre class="signature"><code>public void validateExprChildren(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rejectNonescapingMethodArguments">
+<h3><span class="kind">method</span> ExpressionValidator.rejectNonescapingMethodArguments</h3>
+<pre class="signature"><code>private void rejectNonescapingMethodArguments(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.rejectNonescapingConstruction">
+<h3><span class="kind">method</span> ExpressionValidator.rejectNonescapingConstruction</h3>
+<pre class="signature"><code>private void rejectNonescapingConstruction(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.genericConstructorParameterIndex">
+<h3><span class="kind">method</span> ExpressionValidator.genericConstructorParameterIndex</h3>
+<pre class="signature"><code>public int genericConstructorParameterIndex(Vector&lt;Node&gt; parameters, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeGenericElements">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeGenericElements</h3>
+<pre class="signature"><code>public void contextualizeGenericElements(Node expected, Vector&lt;Node&gt; elements, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.recordContextualCollectionType">
+<h3><span class="kind">method</span> ExpressionValidator.recordContextualCollectionType</h3>
+<pre class="signature"><code>private void recordContextualCollectionType(Node expression, Node expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeGenericConstructor">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeGenericConstructor</h3>
+<pre class="signature"><code>public void contextualizeGenericConstructor(Node? expected, Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeGenericCallParameters">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeGenericCallParameters</h3>
+<pre class="signature"><code>public void contextualizeGenericCallParameters(Vector&lt;Node&gt; parameters, Map&lt;string, Node&gt; substitutions, Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeCallableArguments">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeCallableArguments</h3>
+<pre class="signature"><code>public void contextualizeCallableArguments(Node callable, Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeCallGenericConstructors">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeCallGenericConstructors</h3>
+<pre class="signature"><code>public void contextualizeCallGenericConstructors(Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionValidator.contextualizeNewGenericConstructors">
+<h3><span class="kind">method</span> ExpressionValidator.contextualizeNewGenericConstructors</h3>
+<pre class="signature"><code>public void contextualizeNewGenericConstructors(Node expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

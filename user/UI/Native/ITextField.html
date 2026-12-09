@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ITextField · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ITextField</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ITextField;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Edits native text and delivers scoped notifications for drafts, commits and cancellations.</p>
+<ul class="contents">
+<li><a href="#ITextField"><code>ITextField</code></a> <span class="kind">interface</span> The platform owns text editing, selection, input composition and undo. text() returns the live draft without committing composition. setText of the accepted baseline is a no-op; replacement cancels the interaction as MODEL. Eligibility loss retains the draft and sends one SYSTEM cancel. Subscriptions have one live receiver per channel, no initial delivery, and scope ownership.</li>
+<li><a href="#ITextControlEventHandler"><code>ITextControlEventHandler</code></a> <span class="kind">interface</span> Receives editable text snapshots from a native text field.</li>
+</ul>
+<section class="symbol" id="ITextField">
+<h2><span class="kind">interface</span> ITextField</h2>
+<pre class="signature"><code>interface ITextField extends IView</code></pre>
+<p>The platform owns text editing, selection, input composition and undo. text() returns the live draft without committing composition. setText of the accepted baseline is a no-op; replacement cancels the interaction as MODEL. Eligibility loss retains the draft and sends one SYSTEM cancel. Subscriptions have one live receiver per channel, no initial delivery, and scope ownership.</p>
+<h4>Example: Configure a native text edit</h4>
+<pre class="example"><code>import Library.UI.Native;
+
+GUI.initialize();
+var field = GUI.createTextField(&quot;&quot;, &quot;Search&quot;);
+field.setText(&quot;blue&quot;);
+if (field.text() != &quot;blue&quot;) { return 1; }
+GUI.close();</code></pre>
+<section class="symbol" id="ITextField.onDraftChanged">
+<h3><span class="kind">method</span> ITextField.onDraftChanged</h3>
+<pre class="signature"><code>ICallbackRegistration onDraftChanged(ITextControlEventHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped callback for draft text changes, including composition.</p>
+</section>
+<section class="symbol" id="ITextField.onCommit">
+<h3><span class="kind">method</span> ITextField.onCommit</h3>
+<pre class="signature"><code>ICallbackRegistration onCommit(ITextControlEventHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for committed user interactions.</p>
+</section>
+<section class="symbol" id="ITextField.onCancel">
+<h3><span class="kind">method</span> ITextField.onCancel</h3>
+<pre class="signature"><code>ICallbackRegistration onCancel(ITextControlEventHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for cancelled user interactions.</p>
+</section>
+<section class="symbol" id="ITextField.text">
+<h3><span class="kind">method</span> ITextField.text</h3>
+<pre class="signature"><code>string text()</code></pre>
+<p>Text displayed or edited by the control.</p>
+</section>
+<section class="symbol" id="ITextField.setText">
+<h3><span class="kind">method</span> ITextField.setText</h3>
+<pre class="signature"><code>void setText(string text)</code></pre>
+<p>Replaces the displayed text with the supplied value.</p>
+</section>
+<section class="symbol" id="ITextField.setPlaceholder">
+<h3><span class="kind">method</span> ITextField.setPlaceholder</h3>
+<pre class="signature"><code>void setPlaceholder(string text)</code></pre>
+<p>Sets the hint displayed when the field has no text.</p>
+</section>
+<section class="symbol" id="ITextField.isEnabled">
+<h3><span class="kind">method</span> ITextField.isEnabled</h3>
+<pre class="signature"><code>bool isEnabled()</code></pre>
+<p>Reports whether the control's model permits interaction.</p>
+</section>
+<section class="symbol" id="ITextField.setEnabled">
+<h3><span class="kind">method</span> ITextField.setEnabled</h3>
+<pre class="signature"><code>void setEnabled(bool enabled)</code></pre>
+<p>Sets whether the control can accept user interaction.</p>
+</section>
+<section class="symbol" id="ITextField.setFont">
+<h3><span class="kind">method</span> ITextField.setFont</h3>
+<pre class="signature"><code>void setFont(double size)</code></pre>
+<p>Sets the control's font size in points, subject to the provider's supported range.</p>
+</section>
+<section class="symbol" id="ITextField.setAlignment">
+<h3><span class="kind">method</span> ITextField.setAlignment</h3>
+<pre class="signature"><code>void setAlignment(TextAlignment alignment)</code></pre>
+<p>Sets horizontal text alignment within the text field.</p>
+</section>
+<section class="symbol" id="ITextField.setBorderless">
+<h3><span class="kind">method</span> ITextField.setBorderless</h3>
+<pre class="signature"><code>void setBorderless(bool borderless)</code></pre>
+<p>Removes or restores native border and background chrome on the text field.</p>
+</section>
+<section class="symbol" id="ITextField.focus">
+<h3><span class="kind">method</span> ITextField.focus</h3>
+<pre class="signature"><code>void focus()</code></pre>
+<p>Requests keyboard focus for this text field when attached to an open window.</p>
+</section>
+</section>
+<section class="symbol" id="ITextControlEventHandler">
+<h2><span class="kind">interface</span> ITextControlEventHandler</h2>
+<pre class="signature"><code>interface ITextControlEventHandler</code></pre>
+<p>Receives editable text snapshots from a native text field.</p>
+<section class="symbol" id="ITextControlEventHandler.textEvent">
+<h3><span class="kind">method</span> ITextControlEventHandler.textEvent</h3>
+<pre class="signature"><code>@ui void textEvent(TextControlEvent event)</code></pre>
+<p>Receives a native text interaction snapshot.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

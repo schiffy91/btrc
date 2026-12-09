@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPFraming · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPFraming</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPFraming;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>HTTP/1.1 message framing and syntax checks (RFC 9110 and 9112).</p>
+<p>Every decision about where a message ends is made here, for the server and the first-party client alike. The functions that look at payload bytes take <code>Bytes</code>, so an embedded NUL cannot cut a scan short. Their sentinel results are consistent: -1 means incomplete or absent, -2 malformed.</p>
+<ul class="contents">
+<li><a href="#HTTPFraming"><code>HTTPFraming</code></a> <span class="kind">class</span> HTTP/1.1 syntax checks and message-boundary decisions.</li>
+</ul>
+<section class="symbol" id="HTTPFraming">
+<h2><span class="kind">class</span> HTTPFraming</h2>
+<pre class="signature"><code>class HTTPFraming</code></pre>
+<p>HTTP/1.1 syntax checks and message-boundary decisions.</p>
+<h4>Example: Lengths and chunked bodies</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.HTTP.HTTPFraming;
+
+if (HTTPFraming.contentLength(&quot;HTTP/1.1 200 OK\r\nContent-Length: 12, 12&quot;) != 12) { return 1; }
+if (HTTPFraming.contentLength(&quot;HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2&quot;) != -2) { return 1; }
+Bytes body = Bytes.fromString(&quot;4\r\nWiki\r\n5;note=x\r\npedia\r\n0\r\nExpires: never\r\n\r\nextra&quot;);
+int end = HTTPFraming.chunkedEnd(body, 0, 1024, 1024);
+if (end != body.length - 5) { return 1; }
+if (HTTPFraming.decodeChunked(body.slice(0, end), 1024, 1024).toString() != &quot;Wikipedia&quot;) { return 1; }
+if (HTTPFraming.chunkedEnd(Bytes.fromString(&quot;4\r\nWi&quot;), 0, 1024, 1024) != -1) { return 1; }
+if (!HTTPFraming.headerLine(&quot;Accept: */*&quot;) || HTTPFraming.headerLine(&quot;Bad Name: x&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="HTTPFraming.hexVal">
+<h3><span class="kind">method</span> HTTPFraming.hexVal</h3>
+<pre class="signature"><code>class int hexVal(char ch)</code></pre>
+<p>The value of a hexadecimal digit.</p>
+<h4>Returns</h4>
+<p>0 to 15, or -1 when <code>ch</code> is not a hex digit</p>
+</section>
+<section class="symbol" id="HTTPFraming.tokenChar">
+<h3><span class="kind">method</span> HTTPFraming.tokenChar</h3>
+<pre class="signature"><code>class bool tokenChar(char ch)</code></pre>
+<p>Whether a character may appear in a token, such as a method or a field name.</p>
+<h4>Returns</h4>
+<p>true for ASCII letters and digits, the backtick, and <code>! # $ % &amp; ' * + - . ^ _ | ~</code></p>
+</section>
+<section class="symbol" id="HTTPFraming.token">
+<h3><span class="kind">method</span> HTTPFraming.token</h3>
+<pre class="signature"><code>class bool token(string? value)</code></pre>
+<p>Whether text is a token.</p>
+<h4>Returns</h4>
+<p>false for null, &quot;&quot; or any character outside <code>tokenChar</code></p>
+</section>
+<section class="symbol" id="HTTPFraming.fieldValue">
+<h3><span class="kind">method</span> HTTPFraming.fieldValue</h3>
+<pre class="signature"><code>class bool fieldValue(string? value)</code></pre>
+<p>Whether text can be a field value.</p>
+<h4>Returns</h4>
+<p>false for null and for any control character other than tab, including CR and LF; &quot;&quot; is valid</p>
+</section>
+<section class="symbol" id="HTTPFraming.requestTarget">
+<h3><span class="kind">method</span> HTTPFraming.requestTarget</h3>
+<pre class="signature"><code>class bool requestTarget(string? value)</code></pre>
+<p>Whether text can be a request target.</p>
+<h4>Returns</h4>
+<p>false for null, &quot;&quot; and any space or control character</p>
+</section>
+<section class="symbol" id="HTTPFraming.headerLine">
+<h3><span class="kind">method</span> HTTPFraming.headerLine</h3>
+<pre class="signature"><code>class bool headerLine(string? line)</code></pre>
+<p>Whether a line is a valid <code>Name: value</code> field, without its line end.</p>
+<h4>Returns</h4>
+<p>true when the text before the first colon is a token (no space before the colon) and the rest is a valid field value</p>
+</section>
+<section class="symbol" id="HTTPFraming.headerEnd">
+<h3><span class="kind">method</span> HTTPFraming.headerEnd</h3>
+<pre class="signature"><code>class int headerEnd(Bytes? raw)</code></pre>
+<p>Where the head of a message ends: the first CR LF CR LF.</p>
+<h4>Returns</h4>
+<p>the offset of that CR (the head's length), -1 when it has not arrived yet or <code>raw</code> is null, -2 when a NUL byte comes before it</p>
+</section>
+<section class="symbol" id="HTTPFraming.contentLength">
+<h3><span class="kind">method</span> HTTPFraming.contentLength</h3>
+<pre class="signature"><code>class int contentLength(string head)</code></pre>
+<p>The body length that a head's <code>Content-Length</code> fields give.</p>
+<p>The first line (the request or status line) is skipped, and field names are matched in any case. A field may list the same value more than once (&quot;12, 12&quot;), and repeated fields must agree.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>head</code></dt><dd>the message head, lines separated by CR LF</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length; -1 when there is no such field; -2 for an empty value, a trailing comma, anything but digits, a value above 2147483647, or values that disagree</p>
+</section>
+<section class="symbol" id="HTTPFraming.transferEncoding">
+<h3><span class="kind">method</span> HTTPFraming.transferEncoding</h3>
+<pre class="signature"><code>class int transferEncoding(string head)</code></pre>
+<p>Whether a head's <code>Transfer-Encoding</code> is one this stack can decode.</p>
+<p>Only a single field whose whole value is <code>chunked</code> is accepted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>head</code></dt><dd>the message head, lines separated by CR LF</dd>
+</dl>
+<h4>Returns</h4>
+<p>1 for chunked; -1 when there is no such field; -2 for any other coding, a list of codings, or a repeated field</p>
+</section>
+<section class="symbol" id="HTTPFraming.trailerLine">
+<h3><span class="kind">method</span> HTTPFraming.trailerLine</h3>
+<pre class="signature"><code>class bool trailerLine(Bytes raw, int start, int end)</code></pre>
+<p>Whether the bytes from <code>start</code> to <code>end</code> are an acceptable trailer field.</p>
+<h4>Returns</h4>
+<p>true for a token name, a colon and a value without control characters other than tab, unless the name is <code>Content-Length</code>, <code>Transfer-Encoding</code>, <code>Host</code> or <code>Connection</code></p>
+</section>
+<section class="symbol" id="HTTPFraming.chunkedEnd">
+<h3><span class="kind">method</span> HTTPFraming.chunkedEnd</h3>
+<pre class="signature"><code>class int chunkedEnd(Bytes? raw, int bodyStart, int maxBodyBytes, int maxTrailerBytes)</code></pre>
+<p>Where a chunked body that starts at <code>bodyStart</code> ends, trailers included.</p>
+<p>Each chunk is a hexadecimal size, an optional <code>;extension</code>, CR LF, the data and CR LF; a size of 0 ends the chunks, and trailer fields follow until an empty line. A bare LF, a size line longer than 8192 bytes, or a trailer that <code>trailerLine</code> refuses is malformed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxBodyBytes</code></dt><dd>the most decoded bytes accepted</dd>
+<dt><code>maxTrailerBytes</code></dt><dd>the most trailer bytes accepted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset just past the final CR LF; -1 when more bytes are needed; -2 when the body is malformed, exceeds a limit, or an argument is out of range</p>
+</section>
+<section class="symbol" id="HTTPFraming.decodeChunked">
+<h3><span class="kind">method</span> HTTPFraming.decodeChunked</h3>
+<pre class="signature"><code>class Bytes decodeChunked(Bytes body, int maxBodyBytes, int maxTrailerBytes)</code></pre>
+<p>The data of a chunked body, without sizes, extensions or trailers.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>body</code></dt><dd>the encoded body, starting at its first size line</dd>
+</dl>
+<h4>Returns</h4>
+<p>the decoded bytes; empty when the encoding is incomplete or fails <code>chunkedEnd</code> with these limits, which looks the same as an empty body</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

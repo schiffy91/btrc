@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilmstripScrubber · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FilmstripScrubber</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.FilmstripScrubber;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Layout and interaction for the thumbnail strip beneath the gallery viewer.</p>
+<ul class="contents">
+<li><a href="#ScrubberEvent"><code>ScrubberEvent</code></a> <span class="kind">enum class</span> Reports whether the filmstrip handled an input or selected a position in the visible item order.</li>
+<li><a href="#ScrubberTileSlot"><code>ScrubberTileSlot</code></a> <span class="kind">class</span> Viewport rectangle and interaction state for a visible filmstrip thumbnail.</li>
+<li><a href="#ScrubberRect"><code>ScrubberRect</code></a> <span class="kind">class</span> Rounded bar or dock geometry used by the filmstrip scrubber.</li>
+<li><a href="#FilmstripScrubber"><code>FilmstripScrubber</code></a> <span class="kind">class</span> Controls thumbnail layout, horizontal scrolling and expansion of a gallery filmstrip.</li>
+</ul>
+<section class="symbol" id="ScrubberEvent">
+<h2><span class="kind">enum class</span> ScrubberEvent</h2>
+<pre class="signature"><code>enum class ScrubberEvent</code></pre>
+<p>Reports whether the filmstrip handled an input or selected a position in the visible item order.</p>
+<section class="symbol" id="ScrubberEvent.Ignored">
+<h3><span class="kind">variant</span> ScrubberEvent.Ignored</h3>
+<pre class="signature"><code>Ignored</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScrubberEvent.Consumed">
+<h3><span class="kind">variant</span> ScrubberEvent.Consumed</h3>
+<pre class="signature"><code>Consumed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScrubberEvent.SelectedPosition">
+<h3><span class="kind">variant</span> ScrubberEvent.SelectedPosition</h3>
+<pre class="signature"><code>SelectedPosition(int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ScrubberTileSlot">
+<h2><span class="kind">class</span> ScrubberTileSlot</h2>
+<pre class="signature"><code>class ScrubberTileSlot</code></pre>
+<p>Viewport rectangle and interaction state for a visible filmstrip thumbnail.</p>
+<section class="symbol" id="ScrubberTileSlot.visiblePos">
+<h3><span class="kind">field</span> ScrubberTileSlot.visiblePos</h3>
+<pre class="signature"><code>public int visiblePos</code></pre>
+<p>Position of the thumbnail in the visible display order.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.x">
+<h3><span class="kind">field</span> ScrubberTileSlot.x</h3>
+<pre class="signature"><code>public float x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.y">
+<h3><span class="kind">field</span> ScrubberTileSlot.y</h3>
+<pre class="signature"><code>public float y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.width">
+<h3><span class="kind">field</span> ScrubberTileSlot.width</h3>
+<pre class="signature"><code>public float width</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.height">
+<h3><span class="kind">field</span> ScrubberTileSlot.height</h3>
+<pre class="signature"><code>public float height</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.isActive">
+<h3><span class="kind">field</span> ScrubberTileSlot.isActive</h3>
+<pre class="signature"><code>public bool isActive</code></pre>
+<p>Whether this is the selected thumbnail.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.isHovered">
+<h3><span class="kind">field</span> ScrubberTileSlot.isHovered</h3>
+<pre class="signature"><code>public bool isHovered</code></pre>
+<p>Whether the pointer is over the thumbnail.</p>
+</section>
+<section class="symbol" id="ScrubberTileSlot.ScrubberTileSlot">
+<h3><span class="kind">constructor</span> ScrubberTileSlot.ScrubberTileSlot</h3>
+<pre class="signature"><code>public ScrubberTileSlot(int visiblePos, float x, float y, float width, float height, bool isActive, bool isHovered)</code></pre>
+<p>Records one thumbnail's display position, bounds, active state and hover state.</p>
+</section>
+</section>
+<section class="symbol" id="ScrubberRect">
+<h2><span class="kind">class</span> ScrubberRect</h2>
+<pre class="signature"><code>class ScrubberRect</code></pre>
+<p>Rounded bar or dock geometry used by the filmstrip scrubber.</p>
+<section class="symbol" id="ScrubberRect.x">
+<h3><span class="kind">field</span> ScrubberRect.x</h3>
+<pre class="signature"><code>public float x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberRect.y">
+<h3><span class="kind">field</span> ScrubberRect.y</h3>
+<pre class="signature"><code>public float y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberRect.width">
+<h3><span class="kind">field</span> ScrubberRect.width</h3>
+<pre class="signature"><code>public float width</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberRect.height">
+<h3><span class="kind">field</span> ScrubberRect.height</h3>
+<pre class="signature"><code>public float height</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ScrubberRect.cornerRadius">
+<h3><span class="kind">field</span> ScrubberRect.cornerRadius</h3>
+<pre class="signature"><code>public float cornerRadius</code></pre>
+<p>Radius used to round the outer corners.</p>
+</section>
+<section class="symbol" id="ScrubberRect.ScrubberRect">
+<h3><span class="kind">constructor</span> ScrubberRect.ScrubberRect</h3>
+<pre class="signature"><code>public ScrubberRect(float x, float y, float width, float height, float cornerRadius)</code></pre>
+<p>Captures rectangular filmstrip geometry and its corner radius.</p>
+</section>
+</section>
+<section class="symbol" id="FilmstripScrubber">
+<h2><span class="kind">class</span> FilmstripScrubber</h2>
+<pre class="signature"><code>class FilmstripScrubber</code></pre>
+<p>Controls thumbnail layout, horizontal scrolling and expansion of a gallery filmstrip.</p>
+<h4>Example: Follow a selected image in the filmstrip</h4>
+<pre class="example"><code>import Library.UI.Native.FilmstripScrubber;
+
+var strip = FilmstripScrubber();
+strip.reset(40, 0);
+strip.syncActivePosition(12, 800.0, 600.0, 1.0, true);
+if (strip.activePos != 12) { return 1; }</code></pre>
+<section class="symbol" id="FilmstripScrubber.pillWidthPt">
+<h3><span class="kind">field</span> FilmstripScrubber.pillWidthPt</h3>
+<pre class="signature"><code>public double pillWidthPt</code></pre>
+<p>Configurable logical-point dimensions (scaled by backingScale at runtime).</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.pillHeightPt">
+<h3><span class="kind">field</span> FilmstripScrubber.pillHeightPt</h3>
+<pre class="signature"><code>public double pillHeightPt</code></pre>
+<p>Height of the collapsed filmstrip in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.pillBottomMarginPt">
+<h3><span class="kind">field</span> FilmstripScrubber.pillBottomMarginPt</h3>
+<pre class="signature"><code>public double pillBottomMarginPt</code></pre>
+<p>Space in points below the collapsed filmstrip.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockHeightPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockHeightPt</h3>
+<pre class="signature"><code>public double dockHeightPt</code></pre>
+<p>Height of the expanded filmstrip dock in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockBottomMarginPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockBottomMarginPt</h3>
+<pre class="signature"><code>public double dockBottomMarginPt</code></pre>
+<p>Space in points below the expanded dock.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockHorizontalMarginPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockHorizontalMarginPt</h3>
+<pre class="signature"><code>public double dockHorizontalMarginPt</code></pre>
+<p>Space in points between the dock and each side of the viewport.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockPaddingXPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockPaddingXPt</h3>
+<pre class="signature"><code>public double dockPaddingXPt</code></pre>
+<p>Horizontal padding inside the expanded dock in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockPaddingYPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockPaddingYPt</h3>
+<pre class="signature"><code>public double dockPaddingYPt</code></pre>
+<p>Vertical padding inside the expanded dock in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.dockCornerRadiusPt">
+<h3><span class="kind">field</span> FilmstripScrubber.dockCornerRadiusPt</h3>
+<pre class="signature"><code>public double dockCornerRadiusPt</code></pre>
+<p>Corner radius of the expanded dock in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.tileWidthPt">
+<h3><span class="kind">field</span> FilmstripScrubber.tileWidthPt</h3>
+<pre class="signature"><code>public double tileWidthPt</code></pre>
+<p>Displayed thumbnail width in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.tileHeightPt">
+<h3><span class="kind">field</span> FilmstripScrubber.tileHeightPt</h3>
+<pre class="signature"><code>public double tileHeightPt</code></pre>
+<p>Displayed thumbnail height in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.tileGapPt">
+<h3><span class="kind">field</span> FilmstripScrubber.tileGapPt</h3>
+<pre class="signature"><code>public double tileGapPt</code></pre>
+<p>Spacing in points between adjacent thumbnails.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.hoverTriggerHeightPt">
+<h3><span class="kind">field</span> FilmstripScrubber.hoverTriggerHeightPt</h3>
+<pre class="signature"><code>public double hoverTriggerHeightPt</code></pre>
+<p>Height of the hover region that opens the scrubber, in points.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.autoHideDelayMs">
+<h3><span class="kind">field</span> FilmstripScrubber.autoHideDelayMs</h3>
+<pre class="signature"><code>public double autoHideDelayMs</code></pre>
+<p>Idle delay in milliseconds before the filmstrip collapses.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.enabled">
+<h3><span class="kind">field</span> FilmstripScrubber.enabled</h3>
+<pre class="signature"><code>public bool enabled</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.openProgress">
+<h3><span class="kind">field</span> FilmstripScrubber.openProgress</h3>
+<pre class="signature"><code>public double openProgress</code></pre>
+<p>Live animation and scroll state (in stage pixels).</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.scrollX">
+<h3><span class="kind">field</span> FilmstripScrubber.scrollX</h3>
+<pre class="signature"><code>public double scrollX</code></pre>
+<p>Horizontal offset into the scrollable content.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.itemCount">
+<h3><span class="kind">field</span> FilmstripScrubber.itemCount</h3>
+<pre class="signature"><code>public int itemCount</code></pre>
+<p>Number of items in the current source or display order.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.activePos">
+<h3><span class="kind">field</span> FilmstripScrubber.activePos</h3>
+<pre class="signature"><code>public int activePos</code></pre>
+<p>Position of the selected item in the visible order.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.visibleTiles">
+<h3><span class="kind">field</span> FilmstripScrubber.visibleTiles</h3>
+<pre class="signature"><code>public Vector&lt;ScrubberTileSlot&gt; visibleTiles</code></pre>
+<p>Cached rects of visible thumbnails from the latest layout pass (for hit-testing).</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.FilmstripScrubber">
+<h3><span class="kind">constructor</span> FilmstripScrubber.FilmstripScrubber</h3>
+<pre class="signature"><code>public FilmstripScrubber()</code></pre>
+<p>Creates a filmstrip interaction model with the default dock and thumbnail dimensions.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.clampDouble">
+<h3><span class="kind">method</span> FilmstripScrubber.clampDouble</h3>
+<pre class="signature"><code>class double clampDouble(double v, double lo, double hi)</code></pre>
+<p>Limits the supplied value to the inclusive lower and upper bounds.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.isExpanded">
+<h3><span class="kind">method</span> FilmstripScrubber.isExpanded</h3>
+<pre class="signature"><code>public bool isExpanded()</code></pre>
+<p>Reports whether the scrubber is showing the expanded dock.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.isPinnedOpen">
+<h3><span class="kind">method</span> FilmstripScrubber.isPinnedOpen</h3>
+<pre class="signature"><code>public bool isPinnedOpen()</code></pre>
+<p>Reports whether the expanded filmstrip is pinned open.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.isDragging">
+<h3><span class="kind">method</span> FilmstripScrubber.isDragging</h3>
+<pre class="signature"><code>public bool isDragging()</code></pre>
+<p>Reports whether a pointer drag is adjusting the filmstrip.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.reset">
+<h3><span class="kind">method</span> FilmstripScrubber.reset</h3>
+<pre class="signature"><code>public void reset(int count, int currentPos)</code></pre>
+<p>Restores the filmstrip's initial interaction and scroll state.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.collapseNow">
+<h3><span class="kind">method</span> FilmstripScrubber.collapseNow</h3>
+<pre class="signature"><code>public void collapseNow()</code></pre>
+<p>Immediately returns the filmstrip to its collapsed state.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.expandPinned">
+<h3><span class="kind">method</span> FilmstripScrubber.expandPinned</h3>
+<pre class="signature"><code>public void expandPinned()</code></pre>
+<p>Expands the filmstrip and pins the dock open.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.setItemCount">
+<h3><span class="kind">method</span> FilmstripScrubber.setItemCount</h3>
+<pre class="signature"><code>public void setItemCount(int count)</code></pre>
+<p>Updates the number of available items and bounds the current position.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.stridePx">
+<h3><span class="kind">method</span> FilmstripScrubber.stridePx</h3>
+<pre class="signature"><code>public double stridePx(double scale)</code></pre>
+<p>Distance in pixels between the origins of adjacent filmstrip tiles.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.contentWidthPx">
+<h3><span class="kind">method</span> FilmstripScrubber.contentWidthPx</h3>
+<pre class="signature"><code>public double contentWidthPx(double scale)</code></pre>
+<p>Width in pixels of all the filmstrip tiles and gaps.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.expandedDockRect">
+<h3><span class="kind">method</span> FilmstripScrubber.expandedDockRect</h3>
+<pre class="signature"><code>public ScrubberRect expandedDockRect(double stageW, double stageH, double scale)</code></pre>
+<p>Expanded Dock geometry (independent of openProgress).</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.collapsedPillRect">
+<h3><span class="kind">method</span> FilmstripScrubber.collapsedPillRect</h3>
+<pre class="signature"><code>public ScrubberRect collapsedPillRect(double stageW, double stageH, double scale)</code></pre>
+<p>Collapsed pill handle geometry at bottom center.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.currentBarRect">
+<h3><span class="kind">method</span> FilmstripScrubber.currentBarRect</h3>
+<pre class="signature"><code>public ScrubberRect currentBarRect(double stageW, double stageH, double scale)</code></pre>
+<p>Current animated Dock container rect interpolated between pill and expanded bar.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.maxScrollXPx">
+<h3><span class="kind">method</span> FilmstripScrubber.maxScrollXPx</h3>
+<pre class="signature"><code>public double maxScrollXPx(double stageW, double stageH, double scale)</code></pre>
+<p>Largest horizontal scroll offset permitted by the filmstrip layout.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.syncActivePosition">
+<h3><span class="kind">method</span> FilmstripScrubber.syncActivePosition</h3>
+<pre class="signature"><code>public void syncActivePosition(int pos, double stageW, double stageH, double scale, bool immediate = false)</code></pre>
+<p>Updates the selected position and adjusts the filmstrip scroll as needed.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.needsFrame">
+<h3><span class="kind">method</span> FilmstripScrubber.needsFrame</h3>
+<pre class="signature"><code>public bool needsFrame(double nowMs)</code></pre>
+<p>Reports whether the current interaction or animation needs another frame.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.tick">
+<h3><span class="kind">method</span> FilmstripScrubber.tick</h3>
+<pre class="signature"><code>public void tick(double nowMs, double stageW, double stageH, double scale)</code></pre>
+<p>Advances the filmstrip's expansion and auto-hide state to the supplied time.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.layoutVisibleTiles">
+<h3><span class="kind">method</span> FilmstripScrubber.layoutVisibleTiles</h3>
+<pre class="signature"><code>public Vector&lt;ScrubberTileSlot&gt; layoutVisibleTiles(double stageW, double stageH, double scale)</code></pre>
+<p>Compute visible thumbnail slots inside the Dock (O(visible) even for 50k+ items).</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.hitTestPosition">
+<h3><span class="kind">method</span> FilmstripScrubber.hitTestPosition</h3>
+<pre class="signature"><code>public int hitTestPosition(double px, double py)</code></pre>
+<p>Returns the visible-order position of the tile at the point, or -1 when outside the tiles.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.onPointer">
+<h3><span class="kind">method</span> FilmstripScrubber.onPointer</h3>
+<pre class="signature"><code>public ScrubberEvent onPointer(AppPointerEvent ev, double px, double py, double stageW, double stageH, double scale, double nowMs)</code></pre>
+<p>Handle pointer events in viewer mode; returns ScrubberEvent indicating whether consumed or a selected position.</p>
+</section>
+<section class="symbol" id="FilmstripScrubber.onScroll">
+<h3><span class="kind">method</span> FilmstripScrubber.onScroll</h3>
+<pre class="signature"><code>public bool onScroll(AppScrollEvent ev, double scale, double stageW, double stageH, double nowMs)</code></pre>
+<p>Handle two-finger horizontal scroll (or wheel) when cursor is over the expanded Dock.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

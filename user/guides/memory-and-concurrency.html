@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory and concurrency · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li class="current"><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="memory-and-concurrency">Memory and concurrency</h1>
+<p>btrc frees class instances by counting references. There is no garbage collector and no pause: an object is destroyed at the point its last reference goes away. Structs, tuples and C memory follow C's rules.</p>
+<h2 id="reference-counting">Reference counting</h2>
+<p>Every class instance carries a count of the references to it. A local variable, a field and a collection slot each hold one. When the count reaches zero the object's <code>__del__()</code> runs, its fields are released and its memory is freed.</p>
+<pre><code>class Texture {
+    public string name;
+    public Texture(string name) { self.name = name; }
+    public void __del__() { print(f&quot;unloaded {self.name}&quot;); }
+}
+
+class Cache {
+    private Map&lt;string, Texture&gt; items = {};
+    public void store(Texture texture) { self.items.put(texture.name, texture); }
+    public void evict(string name) { self.items.remove(name); }
+}
+
+int main() {
+    Cache cache = Cache();
+    Texture grass = Texture(&quot;grass&quot;);
+    cache.store(grass);
+    release grass;
+    print(&quot;released the local&quot;);
+    cache.evict(&quot;grass&quot;);
+    print(&quot;evicted&quot;);
+
+    Texture scratch = new Texture(&quot;scratch&quot;);
+    delete scratch;
+    return 0;
+}</code></pre>
+<pre><code>released the local
+unloaded grass
+evicted
+unloaded scratch</code></pre>
+<p>The cache's map held its own reference, so releasing the local did not destroy the texture. Evicting it did.</p>
+<p>The rules the compiler applies:</p>
+<ul>
+<li>A local releases its object when its scope ends.</li>
+<li>Storing an object in a field, a property or a collection takes a reference for that slot. Overwriting or removing the slot releases it.</li>
+<li>A function that returns an object gives the caller one reference.</li>
+<li>An argument is borrowed for the length of the call.</li>
+</ul>
+<p>Code that touches no class instance and no computed string does no counting.</p>
+<h3 id="release-delete-and-keep"><code>release</code>, <code>delete</code> and <code>keep</code></h3>
+<table>
+<thead><tr><th>Statement</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>release p;</code></td><td>Drops this variable's reference now and sets <code>p</code> to null. The object is destroyed if that was the last reference.</td></tr>
+<tr><td><code>delete p;</code></td><td>Destroys the object now, whatever its count. Use it only when no other owner remains, because other references are left dangling.</td></tr>
+<tr><td><code>keep p;</code></td><td>Adds a reference that no variable owns. Use it to pin an object across a boundary the compiler cannot see, such as a pointer handed to a C callback, and pair it with a <code>release</code> on the other side.</td></tr>
+</tbody>
+</table>
+<p><code>keep</code> on a parameter (<code>void store(keep Node n)</code>) keeps the argument alive until the call returns.</p>
+<h3 id="cycles">Cycles</h3>
+<p>Two objects that refer to each other never reach a count of zero by themselves. The runtime has a cycle collector for that case: it finds groups of objects that are held only by each other and destroys them.</p>
+<pre><code>class Node {
+    public string name;
+    public Node? next = null;
+    public Node(string name) { self.name = name; }
+    public void __del__() { print(f&quot;freed {self.name}&quot;); }
+}
+
+void scope() {
+    Node a = Node(&quot;a&quot;);
+    Node b = Node(&quot;b&quot;);
+    a.next = b;
+    b.next = a;
+    print(&quot;leaving scope&quot;);
+}
+
+int main() {
+    scope();
+    print(&quot;end of main&quot;);
+    return 0;
+}</code></pre>
+<pre><code>leaving scope
+freed a
+freed b
+end of main</code></pre>
+<p>A class whose fields cannot lead back to it is never a candidate and skips the cycle bookkeeping.</p>
+<h3 id="what-it-costs">What it costs</h3>
+<p>Each heap instance has a 48-byte header, and counts are atomic so that objects can cross threads. For millions of small values, use a <code>struct</code>: it is stored inline, has no header and is copied by value.</p>
+<h2 id="structs-tuples-and-raw-memory">Structs, tuples and raw memory</h2>
+<p>A <code>struct</code> is a C struct. Tuples, structs, fixed arrays and the payload of an <code>enum class</code> are value aggregates: a class reference stored inside one is borrowed, not counted. Keep another owner of that object alive for as long as the aggregate is in use.</p>
+<p>Pointers, <code>malloc</code> and <code>free</code> work as in C, and memory you allocate yourself is yours to free.</p>
+<pre><code>#include &lt;math.h&gt;
+
+struct Vec2 { float x; float y; };
+
+float length(struct Vec2* v) {
+    return sqrtf(v-&gt;x * v-&gt;x + v-&gt;y * v-&gt;y);
+}
+
+int main() {
+    struct Vec2 v = {3.0f, 4.0f};
+    int* counts = (int*)malloc((size_t)4 * sizeof(int));
+    counts[0] = 7;
+    printf(&quot;%.1f %d\n&quot;, length(&amp;v), counts[0]);
+    free(counts);
+    return 0;
+}</code></pre>
+<p>The <code>(size_t)4</code> is required. Mixing <code>int</code> and <code>size_t</code> in arithmetic is a compile error in btrc.</p>
+<h2 id="strings">Strings</h2>
+<p>A <code>string</code> is a <code>char*</code> in the generated C. Literals and strings that come from C are borrowed and never freed by btrc. A string that btrc code computes (a concatenation, an f-string, <code>toUpper()</code>) is counted like an object and freed when its last owner lets go.</p>
+<h2 id="errors-and-cleanup">Errors and cleanup</h2>
+<p>A <code>throw</code> releases the locals of every function it leaves, in the same order as a normal return, and runs their destructors:</p>
+<pre><code>class Logger {
+    public void __del__() { print(&quot;logger closed&quot;); }
+}
+
+void load(string path) {
+    Logger logger = Logger();
+    if (path.isEmpty()) { throw &quot;empty path&quot;; }
+    print(f&quot;loading {path}&quot;);
+}
+
+int main() {
+    try {
+        load(&quot;config.toml&quot;);
+        load(&quot;&quot;);
+        print(&quot;not reached&quot;);
+    } catch (string message) {
+        print(f&quot;failed: {message}&quot;);
+    } finally {
+        print(&quot;finished&quot;);
+    }
+    return 0;
+}</code></pre>
+<pre><code>loading config.toml
+logger closed
+logger closed
+failed: empty path
+finished</code></pre>
+<p>Two rules apply at the edges. This paragraph describes the error-return design in <code>docs/design/error-return-exceptions.md</code> until its implementation lands.</p>
+<ul>
+<li>An error that escapes a destructor is fatal: the program prints <code>Unhandled exception: &lt;message&gt;</code> and exits with status 1. Catch inside <code>__del__()</code> anything it can recover from.</li>
+<li>An error never unwinds through C code. If a btrc function called back from C throws, the error is stopped at the boundary instead of jumping across the C frames.</li>
+</ul>
+<h2 id="threads">Threads</h2>
+<p><code>spawn</code> runs a lambda on a new thread and returns a <code>Thread&lt;T&gt;</code>, where <code>T</code> is the lambda's return type. <code>join()</code> waits for the thread and returns its value.</p>
+<pre><code>int sumTo(int limit) {
+    int total = 0;
+    for i in range(limit + 1) { total += i; }
+    return total;
+}
+
+int main() {
+    int small = 10;
+    int large = 100;
+    Thread&lt;int&gt; first = spawn(() =&gt; { return sumTo(small); });
+    Thread&lt;int&gt; second = spawn(() =&gt; { return sumTo(large); });
+
+    Mutex&lt;int&gt; total = Mutex(0);
+    total.set(total.get() + first.join());
+    total.set(total.get() + second.join());
+    print(f&quot;{total.get()}&quot;);
+    return 0;
+}</code></pre>
+<pre><code>5105</code></pre>
+<p>Variables the lambda uses are copied into the thread. A captured class instance is retained when the thread starts and released when it finishes.</p>
+<p>A <code>Thread&lt;T&gt;</code> is a unique handle. It must be the direct type of a variable: it cannot be stored in a collection or passed as an argument. Join it, or return it to a caller who will.</p>
+<p><code>Mutex&lt;T&gt;</code> guards one value behind <code>get()</code> and <code>set()</code>.</p>
+<p>For queued work that the owning loop polls instead of joining, use <code>BackgroundJobExecutor</code> from <code>Library.System.Concurrency</code> (its README).</p>
+<h2 id="realtime-functions">Realtime functions</h2>
+<p><code>@realtime</code> is a compile-time contract for code that runs on an audio thread or another thread that must never wait. The compilers follow every call the function makes and reject it if any reachable path allocates, counts references, throws, uses strings or collections, takes a lock, blocks, does I/O or calls something whose behavior is unknown. The diagnostic names the operation and the call path that reaches it.</p>
+<pre><code>@realtime void applyGain(float* samples, int count, float gain) {
+    for (int index = 0; index &lt; count; index++) {
+        samples[index] = samples[index] * gain;
+    }
+}
+
+int main() {
+    float block[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    applyGain(block, 4, 0.5f);
+    printf(&quot;%.1f %.1f\n&quot;, block[0], block[3]);
+    return 0;
+}</code></pre>
+<p>Realtime code is built from a small set of fixed-size types: fixed arrays, <code>OwnedBuffer&lt;T&gt;</code>, <code>Span&lt;T&gt;</code>, <code>Atomic&lt;T&gt;</code> and <code>SPSCQueue&lt;T&gt;</code>. They are specified in realtime primitives.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

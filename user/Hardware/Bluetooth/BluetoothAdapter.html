@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BluetoothAdapter · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li class="current"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+<ul>
+<li><a href="../../Hardware/Bluetooth/Bluetooth.html">Bluetooth</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAdapter.html">BluetoothAdapter</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAddress.html">BluetoothAddress</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothHID.html">BluetoothHID</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothPairing.html">BluetoothPairing</a></li>
+<li><a href="../../Hardware/Bluetooth/HIDP.html">HIDP</a></li>
+<li><a href="../../Hardware/Bluetooth/L2CAP.html">L2CAP</a></li>
+<li><a href="../../Hardware/Bluetooth/LowEnergy.html">LowEnergy</a></li>
+<li><a href="../../Hardware/Bluetooth/WindowsRFCOMM.html">WindowsRFCOMM</a></li>
+</ul>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BluetoothAdapter</h1>
+<p class="crumbs"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a></p>
+<pre class="import"><code>import Library.Hardware.Bluetooth.BluetoothAdapter;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>This machine's Bluetooth adapter: its identity, whether other devices can find and pair with it, and the services it advertises.</p>
+<p>The system's Bluetooth daemon owns the adapter; this asks it. On Linux that is BlueZ's <code>bluetoothd</code>, reached over the D-Bus system bus by the stdlib's own D-Bus client (no D-Bus library is linked). Each query or change is one call that blocks for up to 5 seconds waiting for the daemon's answer. Changing the adapter needs root or membership of the daemon's group.</p>
+<p>Pairing requests come back as calls from the daemon, so a program that lets devices pair waits on <code>watch</code>'s descriptor and calls <code>step</code>.</p>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> IOBluetoothHostController reports the default radio's address, name and power state. IOBluetoothDevice reports paired and connected peers.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> CBCentralManager reports power state. Core Bluetooth keeps the adapter address private. Apps cannot change global power or pairing settings.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Bluetooth radio handles expose identity, discovery, connection and bond information. Windows owns the pairing UI.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> BluetoothAdapter reports state, name and bonds. Android 12+ requires runtime BLUETOOTH_CONNECT permission for these queries. Discoverability requires the system activity and user consent.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers do not expose native Bluetooth radio management through C APIs.</p>
+<h4>Example: Letting devices pair for two minutes</h4>
+<pre class="example"><code>import Library.Hardware.Bluetooth.BluetoothAdapter;
+import Library.Hardware.Bluetooth.BluetoothPairing;
+import Library.Net.Sockets;
+
+if (!BluetoothAdapter.supported()) { return 0; }
+BluetoothPairingWindow window = BluetoothPairingWindow();
+BluetoothAdapter adapter = BluetoothAdapter.open(&quot;hci0&quot;, window);
+if (!adapter.setPowered(true) || !adapter.setAlias(&quot;btrc example&quot;)) { return 1; }
+window.open(120);
+if (!adapter.allowPairing(true) || !adapter.setDiscoverable(true, 120)) { return 1; }
+PollSet waiting = PollSet();
+while (window.isOpen()) {
+	waiting.clear();
+	adapter.watchIn(waiting);
+	waiting.wait(100);
+	if (!adapter.step()) { return 1; }
+}
+adapter.allowPairing(false);
+adapter.setDiscoverable(false);</code></pre>
+<ul class="contents">
+<li><a href="#BluetoothAdapter"><code>BluetoothAdapter</code></a> <span class="kind">class</span> One of this machine's Bluetooth adapters, as the system's Bluetooth daemon presents it.</li>
+<li><a href="#BluetoothBondedPeers"><code>BluetoothBondedPeers</code></a> <span class="kind">class</span> A policy that lets in only the devices an adapter is bonded with.</li>
+</ul>
+<section class="symbol" id="BluetoothAdapter">
+<h2><span class="kind">class</span> BluetoothAdapter</h2>
+<pre class="signature"><code>class BluetoothAdapter</code></pre>
+<p>One of this machine's Bluetooth adapters, as the system's Bluetooth daemon presents it.</p>
+<p>The adapter holds a connection to the daemon until <code>close</code> or the destructor, which also withdraw the published service and stop answering pairing requests. Power, name and discoverability are the daemon's settings, not the object's: closing the adapter does not undo them. Getters return false or &quot;&quot; when the daemon cannot be asked; setters return whether the daemon accepted the change. One thread should use an adapter at a time.</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothPairing.html#BluetoothPairingWindow"><code>BluetoothPairingWindow</code></a>, <a href="../../Hardware/Bluetooth/BluetoothAdapter.html#BluetoothBondedPeers"><code>BluetoothBondedPeers</code></a></p>
+<section class="symbol" id="BluetoothAdapter.supported">
+<h3><span class="kind">method</span> BluetoothAdapter.supported</h3>
+<pre class="signature"><code>class bool supported()</code></pre>
+<p>Whether this target can control an adapter at all.</p>
+<h4>Returns</h4>
+<p>whether a provider is available. Linux checks the daemon when the adapter opens. Apple and Android may require an app permission.</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.open">
+<h3><span class="kind">method</span> BluetoothAdapter.open</h3>
+<pre class="signature"><code>class BluetoothAdapter open(string name, IBluetoothPairing policy)</code></pre>
+<p>Opens an adapter by its system name.</p>
+<p>Connects to the system bus and reads the adapter's address, blocking until the daemon answers or 5 seconds pass.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the adapter, such as &quot;hci0&quot;: letters, digits and underscores only</dd>
+<dt><code>policy</code></dt><dd>decides which devices may pair once <code>allowPairing</code> is on; the adapter keeps it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the open adapter</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;An adapter needs a name and a pairing policy&quot; when <code>name</code> is null or empty or <code>policy</code> is null</li>
+<li>&quot;No Bluetooth adapter can be named '&lt;name&gt;'&quot; when the name has other characters</li>
+<li>&quot;Cannot reach the system bus (is D-Bus running?)&quot; when there is no system bus</li>
+<li>&quot;No Bluetooth adapter &lt;name&gt; (is bluetoothd running?)&quot; when the daemon is not running or has no such adapter</li>
+<li>&quot;The Bluetooth adapter &lt;name&gt; has no address&quot; when the daemon's address for it is not a Bluetooth address</li>
+<li>when the OS cannot open the selected adapter. Use &quot;default&quot; on macOS, iOS, Windows or Android. Windows also accepts &quot;hci&quot; plus a radio index.</li>
+</ul>
+</section>
+<section class="symbol" id="BluetoothAdapter.isOpen">
+<h3><span class="kind">method</span> BluetoothAdapter.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the adapter is still open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, or after <code>step</code> found the daemon gone</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.address">
+<h3><span class="kind">method</span> BluetoothAdapter.address</h3>
+<pre class="signature"><code>public BluetoothAddress address()</code></pre>
+<p>The adapter's own address, read once when it was opened.</p>
+<h4>Returns</h4>
+<p>the address, or BluetoothAddress.any() when the OS withholds it</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.alias">
+<h3><span class="kind">method</span> BluetoothAdapter.alias</h3>
+<pre class="signature"><code>public string alias()</code></pre>
+<p>The name other devices see.</p>
+<h4>Returns</h4>
+<p>the daemon's <code>Alias</code> property, or &quot;&quot; when it cannot be read</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.setAlias">
+<h3><span class="kind">method</span> BluetoothAdapter.setAlias</h3>
+<pre class="signature"><code>public bool setAlias(string alias)</code></pre>
+<p>Changes the name other devices see.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>alias</code></dt><dd>the new name</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon accepted it</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.powered">
+<h3><span class="kind">method</span> BluetoothAdapter.powered</h3>
+<pre class="signature"><code>public bool powered()</code></pre>
+<p>Whether the adapter's radio is on.</p>
+<h4>Returns</h4>
+<p>false when it is off or cannot be read</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.setPowered">
+<h3><span class="kind">method</span> BluetoothAdapter.setPowered</h3>
+<pre class="signature"><code>public bool setPowered(bool on)</code></pre>
+<p>Turns the adapter's radio on or off.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>on</code></dt><dd>true to power it on</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon accepted the change</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.discoverable">
+<h3><span class="kind">method</span> BluetoothAdapter.discoverable</h3>
+<pre class="signature"><code>public bool discoverable()</code></pre>
+<p>Whether other devices can find the adapter now.</p>
+<h4>Returns</h4>
+<p>false when it is not discoverable or cannot be read</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.setDiscoverable">
+<h3><span class="kind">method</span> BluetoothAdapter.setDiscoverable</h3>
+<pre class="signature"><code>public bool setDiscoverable(bool on, int seconds = 0)</code></pre>
+<p>Lets other devices find this one, or stops letting them.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>on</code></dt><dd>true to become discoverable</dd>
+<dt><code>seconds</code></dt><dd>when turning it on, how long until the daemon turns it off again; 0 keeps it on until it is turned off</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon accepted the change</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.allowPairing">
+<h3><span class="kind">method</span> BluetoothAdapter.allowPairing</h3>
+<pre class="signature"><code>public bool allowPairing(bool on)</code></pre>
+<p>Lets devices pair, or stops letting them.</p>
+<p>While it is on, this program is the system's default pairing agent (with no input or output, so it never shows a code) and answers its questions with the policy: a request to confirm a pairing, authorize a device or a service, or supply a PIN or passkey succeeds only when the policy accepts the device, and the PIN given is &quot;0000&quot; and the passkey 0. A device that pairs without a code (&quot;just works&quot;, as game controllers do) is never asked about, so turning this off is what ends a pairing window. Devices already paired stay paired either way.</p>
+<p>The daemon changes the setting itself as agents come and go and refuses a change while one is under way, so this retries for up to two seconds until the setting holds.</p>
+<p>The setting belongs to the system: another program's pairing agent, such as a desktop's Bluetooth applet, turns it on for its own pairings. <code>bonded</code> tells which devices actually paired.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>on</code></dt><dd>true to let devices pair</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon's <code>Pairable</code> setting now matches <code>on</code>; false on a closed adapter or when the agent cannot be registered</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.pairable">
+<h3><span class="kind">method</span> BluetoothAdapter.pairable</h3>
+<pre class="signature"><code>public bool pairable()</code></pre>
+<p>Whether the daemon lets devices pair now, by this program's agent or another's.</p>
+<h4>Returns</h4>
+<p>the daemon's <code>Pairable</code> property; false when it cannot be read</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.bonded">
+<h3><span class="kind">method</span> BluetoothAdapter.bonded</h3>
+<pre class="signature"><code>public bool bonded(BluetoothAddress peer)</code></pre>
+<p>Whether a device is bonded: it paired and both sides kept the keys.</p>
+<p>A host can also encrypt a link without bonding, at any time, so a service that should be for paired devices only checks this.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>peer</code></dt><dd>the device</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a device the daemon does not know, a null <code>peer</code> or a closed adapter</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.connected">
+<h3><span class="kind">method</span> BluetoothAdapter.connected</h3>
+<pre class="signature"><code>public bool connected(BluetoothAddress peer)</code></pre>
+<p>Whether a device has a link to this adapter right now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>peer</code></dt><dd>the device</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a device the daemon does not know, a null <code>peer</code> or a closed adapter</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.publish">
+<h3><span class="kind">method</span> BluetoothAdapter.publish</h3>
+<pre class="signature"><code>public bool publish(string uuid, string record)</code></pre>
+<p>Advertises a service in the adapter's service records.</p>
+<p>The daemon only lists the record; the program serves the channels it names itself. The service needs neither authentication nor authorization from the daemon, so the program decides whom to serve. An adapter publishes one service at a time: publishing again replaces the last one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>uuid</code></dt><dd>the profile's UUID, such as &quot;00001124-0000-1000-8000-00805f9b34fb&quot; for HID</dd>
+<dt><code>record</code></dt><dd>the service record as BlueZ's XML, such as <code>BluetoothHIDRecord.xml()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon registered it</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothAdapter.html#BluetoothAdapter.withdraw"><code>withdraw</code></a></p>
+</section>
+<section class="symbol" id="BluetoothAdapter.withdraw">
+<h3><span class="kind">method</span> BluetoothAdapter.withdraw</h3>
+<pre class="signature"><code>public void withdraw()</code></pre>
+<p>Withdraws the service <code>publish</code> advertised, if any.</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.forget">
+<h3><span class="kind">method</span> BluetoothAdapter.forget</h3>
+<pre class="signature"><code>public bool forget(BluetoothAddress peer)</code></pre>
+<p>Drops a device's pairing: the daemon removes the device and its keys.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>peer</code></dt><dd>the device</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the daemon removed it; false for a null <code>peer</code></p>
+</section>
+<section class="symbol" id="BluetoothAdapter.watch">
+<h3><span class="kind">method</span> BluetoothAdapter.watch</h3>
+<pre class="signature"><code>public int watch(struct pollfd* descriptors, int capacity)</code></pre>
+<p>Fills <code>poll</code> entries with what to wait on before the next <code>step</code>: the connection to the daemon, for reading.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptors</code></dt><dd>room for <code>capacity</code> entries</dd>
+<dt><code>capacity</code></dt><dd>how many entries may be filled</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number filled, 0 or 1; 0 on a closed adapter</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothAdapter.html#BluetoothAdapter.watchIn"><code>watchIn</code></a></p>
+</section>
+<section class="symbol" id="BluetoothAdapter.watchIn">
+<h3><span class="kind">method</span> BluetoothAdapter.watchIn</h3>
+<pre class="signature"><code>public int watchIn(PollSet set)</code></pre>
+<p>Adds what to wait on before the next <code>step</code> to a <code>PollSet</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>set</code></dt><dd>the set to add the daemon connection to</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number added, 0 or 1; 0 when <code>set</code> is null or full or the adapter is closed</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.step">
+<h3><span class="kind">method</span> BluetoothAdapter.step</h3>
+<pre class="signature"><code>public bool step()</code></pre>
+<p>Answers the pairing requests that arrived, without waiting for more.</p>
+<p>The policy is called from here, on this thread.</p>
+<h4>Returns</h4>
+<p>false when the daemon went away; the adapter is then closed</p>
+</section>
+<section class="symbol" id="BluetoothAdapter.close">
+<h3><span class="kind">method</span> BluetoothAdapter.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Withdraws the service, stops being the pairing agent and drops the connection to the daemon. Closing a closed adapter does nothing.</p>
+</section>
+</section>
+<section class="symbol" id="BluetoothBondedPeers">
+<h2><span class="kind">class</span> BluetoothBondedPeers</h2>
+<pre class="signature"><code>class BluetoothBondedPeers implements IBluetoothPairing</code></pre>
+<p>A policy that lets in only the devices an adapter is bonded with.</p>
+<p>Give it to <code>BluetoothHIDDevice.open</code> so that only hosts which paired, and kept the keys, are served.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Core Bluetooth does not expose a list of bonded device addresses.</p>
+<section class="symbol" id="BluetoothBondedPeers.BluetoothBondedPeers">
+<h3><span class="kind">constructor</span> BluetoothBondedPeers.BluetoothBondedPeers</h3>
+<pre class="signature"><code>public BluetoothBondedPeers(BluetoothAdapter adapter)</code></pre>
+<p>Asks <code>adapter</code> about each device. The policy keeps the adapter.</p>
+</section>
+<section class="symbol" id="BluetoothBondedPeers.accept">
+<h3><span class="kind">method</span> BluetoothBondedPeers.accept</h3>
+<pre class="signature"><code>public bool accept(BluetoothAddress peer)</code></pre>
+<p>Lets a device in when the adapter is bonded with it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>peer</code></dt><dd>the device that asks</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>adapter.bonded(peer)</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

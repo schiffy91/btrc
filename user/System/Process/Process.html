@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Process · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li class="current"><a href="../../System/Process/index.html">System.Process</a>
+<ul>
+<li><a href="../../System/Process/ChildProcess.html">ChildProcess</a></li>
+<li><a href="../../System/Process/Command.html">Command</a></li>
+<li><a href="../../System/Process/PipeProcess.html">PipeProcess</a></li>
+<li><a href="../../System/Process/Process.html">Process</a></li>
+<li><a href="../../System/Process/ShellWords.html">ShellWords</a></li>
+</ul>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Process</h1>
+<p class="crumbs"><a href="../../System/Process/index.html">System.Process</a></p>
+<pre class="import"><code>import Library.System.Process;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>One place to start every kind of child process, and to replace the current process with another program.</p>
+<p><code>import Library.System.Process;</code> brings in the whole package. Each member of <code>Process</code> forwards to the class that owns the work (<code>ChildProcess</code>, <code>UnixShell</code>, <code>BackgroundProcess</code>, <code>PipeProcess</code>) with the same defaults, except that <code>run</code> has no descriptor options and <code>shell</code> does not log failures unless asked.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers cannot execute OS child processes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process;
+
+ExecResult greeting = Process.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;echo hello world&quot;]);
+if (!greeting.ok() || greeting.trimmed() != &quot;hello world&quot;) { return 1; }
+
+ExecResult sum = Process.shell(&quot;echo $((LEFT + 2))&quot;, env=[&quot;LEFT=3&quot;]);
+if (sum.trimmed() != &quot;5&quot;) { return 1; }
+
+ExecResult failed = Process.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;echo oops &gt;&amp;2; exit 4&quot;]);
+if (failed.code != 4 || failed.stderr() != &quot;oops\n&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Process"><code>Process</code></a> <span class="kind">class</span> Starts child processes and hands the current process over to another program.</li>
+</ul>
+<section class="symbol" id="Process">
+<h2><span class="kind">class</span> Process</h2>
+<pre class="signature"><code>class Process</code></pre>
+<p>Starts child processes and hands the current process over to another program.</p>
+<p>Every member is static. A child is found the way <code>ChildProcess.run</code> finds it: a name with a <code>/</code> is a path relative to the child's working directory, any other name is looked up on the child's <code>PATH</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process;
+
+string? shell = Process.findExecutable(&quot;sh&quot;);
+if (shell == null) { return 1; }
+ExecResult listed = Process.run(shell, [&quot;-c&quot;, &quot;pwd&quot;], cwd=&quot;/&quot;);
+if (listed.trimmed() != &quot;/&quot;) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Process/ChildProcess.html"><code>ChildProcess</code></a></p>
+<section class="symbol" id="Process.run">
+<h3><span class="kind">method</span> Process.run</h3>
+<pre class="signature"><code>@blocking(spawn) class ExecResult run(string executable, Vector&lt;string&gt; arguments = [], string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = &quot;&quot;, Bytes? stdinBytes = null, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, bool check = false)</code></pre>
+<p>Runs a program to completion and returns its exit code and captured output.</p>
+<p>Blocks until the child exits and its captured streams close. This is <code>ChildProcess.run</code> without the descriptor options; see it for every parameter.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>stdinData</code></dt><dd>text written to the child's standard input, which is then closed</dd>
+<dt><code>stdinBytes</code></dt><dd>bytes written to the child's standard input instead of <code>stdinData</code></dd>
+<dt><code>check</code></dt><dd>whether to throw, as <code>ExecResult.check</code> does, when the exit code is not 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result; code 127 with the reason in <code>err</code> when the child could not start</p>
+<h4>Throws</h4>
+<ul>
+<li>the messages <code>ChildProcess.run</code> throws for an invalid argument, and &quot;Command failed (&lt;code&gt;): ...&quot; when <code>check</code> is true and the code is not 0</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Runs only on the MinGW (<code>windows-gnu</code>) targets; on <code>windows-msvc</code> every call returns code 127 with &quot;the launch seam is qualified only for the MinGW (gnu) rows&quot;. <code>foreground</code> returns code 127 because a console has no foreground handoff, a batch file is refused because no <code>cmd.exe</code> is inserted, and <code>terminatingSignal</code> is always 0.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<p class="see">See also: <a href="../../System/Process/ChildProcess.html#ChildProcess.run"><code>ChildProcess.run</code></a></p>
+</section>
+<section class="symbol" id="Process.shell">
+<h3><span class="kind">method</span> Process.shell</h3>
+<pre class="signature"><code>@blocking(spawn) class ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = &quot;&quot;, string stdin = &quot;&quot;, Bytes? stdinBytes = null, string cwd = &quot;&quot;, Vector&lt;string&gt; env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false)</code></pre>
+<p>Runs a command line through <code>/bin/sh -c</code> and returns its result.</p>
+<p>Blocks until the shell exits. By default stderr is merged into the captured stdout, and the shell inherits the caller's standard input unless <code>stdin</code> or <code>stdinBytes</code> is given. <code>env</code> adds or replaces variables in the shell's environment.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>command</code></dt><dd>the shell command line, passed to <code>/bin/sh -c</code> unchanged</dd>
+<dt><code>logCommand</code></dt><dd>whether to print &quot;LOG: &lt;command&gt;&quot; to stderr first</dd>
+<dt><code>logFailure</code></dt><dd>whether to print &quot;Command failed (&lt;code&gt;): &lt;command&gt;&quot; to stderr when the code is not 0</dd>
+<dt><code>check</code></dt><dd>whether to throw when the code is not 0; the failure is then printed to stderr as well</dd>
+<dt><code>redactSubstring</code></dt><dd>a secret to replace with &quot;***&quot;, together with its shell-quoted forms, in the logged command and the result's <code>command</code></dd>
+<dt><code>stdin</code></dt><dd>text written to the shell's standard input</dd>
+<dt><code>env</code></dt><dd><code>NAME=value</code> entries for the shell's environment</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, whose <code>command</code> is the redacted command line</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Command failed (&lt;code&gt;): &lt;command&gt;&quot; when <code>check</code> is true and the code is not 0, and the messages <code>UnixShell.run</code> throws</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Returns code 127 with &quot;UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector&quot;.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<p class="see">See also: <a href="../../System/Process/ChildProcess.html#UnixShell.run"><code>UnixShell.run</code></a></p>
+</section>
+<section class="symbol" id="Process.start">
+<h3><span class="kind">method</span> Process.start</h3>
+<pre class="signature"><code>@blocking(spawn) class BackgroundProcess start(string executable, Vector&lt;string&gt; arguments = [], Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [], string cwd = &quot;&quot;, CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false)</code></pre>
+<p>Starts a program that runs alongside the caller.</p>
+<p>Returns once the program has been executed. By default the child writes to the caller's stdout and stderr and reads the caller's stdin.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>killOnDrop</code></dt><dd>whether destroying the handle before the child was waited for kills the child's process group</dd>
+</dl>
+<h4>Returns</h4>
+<p>the handle of the running child</p>
+<h4>Throws</h4>
+<ul>
+<li>the messages <code>BackgroundProcess.start</code> throws</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<p class="see">See also: <a href="../../System/Process/ChildProcess.html#BackgroundProcess.start"><code>BackgroundProcess.start</code></a></p>
+</section>
+<section class="symbol" id="Process.findExecutable">
+<h3><span class="kind">method</span> Process.findExecutable</h3>
+<pre class="signature"><code>class string? findExecutable(string executable, string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [])</code></pre>
+<p>The file <code>run</code> would execute for a program name.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a name with a <code>/</code> is taken relative to <code>cwd</code>, any other is looked up on the <code>PATH</code> the child would have</dd>
+<dt><code>cwd</code></dt><dd>the child's working directory; &quot;&quot; for the current one</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries the child would get, which may replace <code>PATH</code></dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the child would not inherit</dd>
+</dl>
+<h4>Returns</h4>
+<p>the path; null when no <code>PATH</code> directory holds an executable file of that name</p>
+<h4>Throws</h4>
+<ul>
+<li>the messages <code>ChildProcess.findExecutable</code> throws</li>
+</ul>
+<p class="see">See also: <a href="../../System/Process/ChildProcess.html#ChildProcess.findExecutable"><code>ChildProcess.findExecutable</code></a></p>
+</section>
+<section class="symbol" id="Process.pipe">
+<h3><span class="kind">method</span> Process.pipe</h3>
+<pre class="signature"><code>@blocking(spawn) class PipeProcess pipe(string executable, Vector&lt;string&gt; arguments = [], string errorLog = &quot;&quot;, string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [])</code></pre>
+<p>Starts a program whose standard input and output are pipes the caller writes and reads.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>errorLog</code></dt><dd>a file that receives the child's stderr, created or emptied with mode <code>0o600</code>; &quot;&quot; lets the child write to the caller's stderr</dd>
+</dl>
+<h4>Returns</h4>
+<p>the open session</p>
+<h4>Throws</h4>
+<ul>
+<li>the messages the <code>PipeProcess</code> constructor throws</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<p class="see">See also: <a href="../../System/Process/PipeProcess.html"><code>PipeProcess</code></a></p>
+</section>
+<section class="symbol" id="Process.exec">
+<h3><span class="kind">method</span> Process.exec</h3>
+<pre class="signature"><code>@blocking(spawn) class void exec(Vector&lt;string&gt; command, string argv0 = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [])</code></pre>
+<p>Replaces the running program with another one in the same process.</p>
+<p>On success it does not return: the new program keeps the process id and every descriptor that is not close-on-exec. <code>command[0]</code> is looked up like a child's executable, relative to the current directory or on the <code>PATH</code> of the new environment.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>command</code></dt><dd>the program and its arguments</dd>
+<dt><code>argv0</code></dt><dd>the name the new program sees as its <code>argv[0]</code>; &quot;&quot; passes <code>command[0]</code></dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries that replace or add to the current environment</dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the new program does not inherit</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Process.exec requires a non-empty command vector&quot; for a null or empty <code>command</code></li>
+<li>&quot;Process.exec executable cannot be empty&quot; when <code>command[0]</code> is &quot;&quot;</li>
+<li>&quot;Cannot execute: &lt;program&gt;&quot; when the program cannot be found</li>
+<li>&quot;Cannot execute &lt;program&gt;: &lt;reason&gt;&quot; when <code>execve</code> fails</li>
+<li>the messages of <code>ChildProcess.validateArguments</code> and <code>ChildProcess.validateEnvironment</code> for a bad entry</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Always throws &quot;Process.exec is unavailable on Windows&quot;.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

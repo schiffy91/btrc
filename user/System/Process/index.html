@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System.Process · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li class="current"><a href="../../System/Process/index.html">System.Process</a>
+<ul>
+<li><a href="../../System/Process/ChildProcess.html">ChildProcess</a></li>
+<li><a href="../../System/Process/Command.html">Command</a></li>
+<li><a href="../../System/Process/PipeProcess.html">PipeProcess</a></li>
+<li><a href="../../System/Process/Process.html">Process</a></li>
+<li><a href="../../System/Process/ShellWords.html">ShellWords</a></li>
+</ul>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>System.Process</h1>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge partial" title="Web: partial">Web</span></p>
+<p>Running other programs: a child run to completion with its output captured, a <code>/bin/sh</code> command line, a child that runs in the background, a two-way pipe session, and handing the current process over to another program.</p>
+<p><code>Process</code> is the entry point most programs need. <code>ChildProcess</code>, <code>UnixShell</code>, <code>BackgroundProcess</code> and <code>PipeProcess</code> do the work behind it; <code>Command</code> and <code>ShellWords</code> build and quote command lines. A child receives its argument vector exactly as given: no shell sits in between unless the program asks for <code>/bin/sh</code>. Every child starts in a process group of its own, with only its standard streams open and the parent's environment plus the overrides it was given.</p>
+<p>One provider serves the Unix platforms and another serves Windows. The Windows provider runs a child to completion through <code>CreateProcessW</code> on the MinGW targets only, and has no shell, background child, pipe session or <code>exec</code>; the members that differ say how. On iOS the Unix provider's launch path does not build, because an iOS app cannot start a child process. On Android children run, but the shell members fail: Android's shell is <code>/system/bin/sh</code>, not <code>/bin/sh</code>.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../System/Process/ChildProcess.html">ChildProcess</a></td><td>Starting a child from an argument vector: <code>ChildProcess.run</code> runs one to completion and captures its output, <code>UnixShell</code> runs a <code>/bin/sh</code> command line, and <code>BackgroundProcess</code> keeps a handle to a child that runs alongside the caller.</td><td class="cell full" title="Linux: full">full</td><td class="cell partial" title="macOS: partial">partial</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Process/Command.html">Command</a></td><td>The values a child launch is described with and the result it returns: output and stdin modes, descriptor mappings, <code>ExecResult</code>, and the <code>Command</code> argument builder.</td><td class="cell full" title="Linux: full">full</td><td class="cell partial" title="macOS: partial">partial</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../System/Process/PipeProcess.html">PipeProcess</a></td><td>A conversation with a child process: the caller writes to its standard input and reads its standard output while it runs.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Process/Process.html">Process</a></td><td>One place to start every kind of child process, and to replace the current process with another program.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Process/ShellWords.html">ShellWords</a></td><td>Quoting text for a POSIX shell, recognising environment variable names, and hiding a secret in a command line before it is logged.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>ChildProcess</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Windows.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td class="none">none</td></tr>
+<tr><td><code>PipeProcess</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Windows.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td class="none">none</td></tr>
+<tr><td><code>Process</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Windows.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td><code>Unix.ProcessHostProvider</code></td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Process/ChildProcess.html"><code>System.Process.ChildProcess</code></a> <strong>unsupported</strong> Browsers cannot spawn OS child processes.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/ChildProcess.html#ProcessStatus.terminatingSignal"><code>ProcessStatus.terminatingSignal</code></a> <strong>partial</strong> Always 0: a Windows status is the exit code alone, with no signal to decode.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcessCapture"><code>ChildProcessCapture</code></a> <strong>unsupported</strong> The Windows provider reads no descriptors: <code>readReady</code> marks the capture failed and closed without reading, and <code>closeCapture</code> leaves the descriptor open.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.openPipe"><code>ChildProcess.openPipe</code></a> <strong>unsupported</strong> Always returns -1: the Windows provider has no POSIX pipes.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.closePipe"><code>ChildProcess.closePipe</code></a> <strong>unsupported</strong> Sets both entries to -1 and closes nothing: the Windows provider has no POSIX pipes.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.validateEnvironment"><code>ChildProcess.validateEnvironment</code></a> <strong>partial</strong> A name may hold any character but &quot;=&quot;, and names are compared without regard to case, as Windows compares them.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.assignmentHasName"><code>ChildProcess.assignmentHasName</code></a> <strong>partial</strong> Compares names without regard to case, as Windows does.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.descriptorCloseBound"><code>ChildProcess.descriptorCloseBound</code></a> <strong>unsupported</strong> Windows has no fork or RLIMIT_NOFILE.</li>
+<li class="partial"><span class="badge partial" title="macOS: partial">macOS</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.run"><code>ChildProcess.run</code></a> <strong>partial</strong> <code>executableDescriptor</code>, <code>workingDirectoryDescriptor</code> and <code>descriptorMappings</code> need Linux: with any of them set the result is code 127 with &quot;process descriptor capabilities require native Linux&quot; or &quot;executable descriptor is invalid or unsupported&quot;. Pass paths instead.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.run"><code>ChildProcess.run</code></a> <strong>partial</strong> Runs only on the MinGW (<code>windows-gnu</code>) targets; on <code>windows-msvc</code> every call returns code 127 with &quot;the launch seam is qualified only for the MinGW (gnu) rows&quot;. The descriptor parameters and <code>foreground</code> return code 127 because a Windows child gets only its three standard handles and a console has no foreground handoff. A batch file is refused, since no <code>cmd.exe</code> is inserted; run its interpreter instead. <code>terminatingSignal</code> is always 0.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/ChildProcess.html#ChildProcess.run"><code>ChildProcess.run</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/ChildProcess.html#UnixShell.run"><code>UnixShell.run</code></a> <strong>unsupported</strong> Returns code 127 with &quot;UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector&quot;.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/ChildProcess.html#UnixShell.run"><code>UnixShell.run</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/ChildProcess.html#BackgroundProcess"><code>BackgroundProcess</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <a href="../../System/Process/Command.html#ChildDescriptorMapping"><code>ChildDescriptorMapping</code></a> <strong>unsupported</strong> <code>ChildProcess.run</code> returns code 127 with &quot;process descriptor capabilities require native Linux&quot; when any mapping is given.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/Command.html#ChildDescriptorMapping"><code>ChildDescriptorMapping</code></a> <strong>unsupported</strong> <code>ChildProcess.run</code> does not build for iOS, and descriptor mappings need Linux.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/Command.html#ChildDescriptorMapping"><code>ChildDescriptorMapping</code></a> <strong>unsupported</strong> <code>ChildProcess.run</code> returns code 127 with &quot;exact executable/cwd descriptors and arbitrary descriptor mappings need a native handle contract&quot;: a Windows child gets only its three standard handles.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/Command.html#ExecResult.terminatingSignal"><code>ExecResult.terminatingSignal</code></a> <strong>partial</strong> Always 0: the Windows provider reports a process's exit code and nothing else.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Process/PipeProcess.html"><code>System.Process.PipeProcess</code></a> <strong>unsupported</strong> Browsers cannot spawn OS child processes or OS pipes.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/PipeProcess.html#PipeProcess"><code>PipeProcess</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Process/Process.html"><code>System.Process.Process</code></a> <strong>unsupported</strong> Browsers cannot execute OS child processes.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Process/Process.html#Process.run"><code>Process.run</code></a> <strong>partial</strong> Runs only on the MinGW (<code>windows-gnu</code>) targets; on <code>windows-msvc</code> every call returns code 127 with &quot;the launch seam is qualified only for the MinGW (gnu) rows&quot;. <code>foreground</code> returns code 127 because a console has no foreground handoff, a batch file is refused because no <code>cmd.exe</code> is inserted, and <code>terminatingSignal</code> is always 0.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/Process.html#Process.run"><code>Process.run</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/Process.html#Process.shell"><code>Process.shell</code></a> <strong>unsupported</strong> Returns code 127 with &quot;UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector&quot;.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/Process.html#Process.shell"><code>Process.shell</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/Process.html#Process.start"><code>Process.start</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Process/Process.html#Process.pipe"><code>Process.pipe</code></a> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../System/Process/Process.html#Process.exec"><code>Process.exec</code></a> <strong>unsupported</strong> Always throws &quot;Process.exec is unavailable on Windows&quot;.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

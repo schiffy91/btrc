@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPRequest · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPRequest</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPRequest;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>An HTTP request as <code>HTTPServer</code> parsed it.</p>
+<ul class="contents">
+<li><a href="#HTTPRequest"><code>HTTPRequest</code></a> <span class="kind">class</span> One parsed HTTP request: its request line, fields and body.</li>
+</ul>
+<section class="symbol" id="HTTPRequest">
+<h2><span class="kind">class</span> HTTPRequest</h2>
+<pre class="signature"><code>class HTTPRequest</code></pre>
+<p>One parsed HTTP request: its request line, fields and body.</p>
+<p>When <code>valid</code> is false the request could not be read or parsed, <code>error</code> says why, and the other fields hold their defaults or what was parsed before the failure.</p>
+<h4>Example: Reading a parsed request</h4>
+<pre class="example"><code>import Library.Net.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPServer;
+
+HTTPServer server = HTTPServer(0);
+HTTPRequest request = server.parse(&quot;POST /items?tag=a%20b&amp;flag HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello&quot;);
+if (!request.valid || !request.isPost() || request.path != &quot;/items&quot; || request.body != &quot;hello&quot;) { return 1; }
+if (request.header(&quot;HOST&quot;) != &quot;example.com&quot;) { return 1; }
+var query = request.queryParams();
+if (query.getOrDefault(&quot;tag&quot;, &quot;&quot;) != &quot;a b&quot; || !query.has(&quot;flag&quot;)) { return 1; }
+HTTPRequest missingHost = server.parse(&quot;GET / HTTP/1.1\r\n\r\n&quot;);
+if (missingHost.valid || missingHost.error != &quot;HTTP/1.1 requires exactly one Host header&quot;) { return 1; }</code></pre>
+<section class="symbol" id="HTTPRequest.valid">
+<h3><span class="kind">field</span> HTTPRequest.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p>Whether the request was read and parsed completely.</p>
+</section>
+<section class="symbol" id="HTTPRequest.error">
+<h3><span class="kind">field</span> HTTPRequest.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the request is not valid; &quot;&quot; when it is.</p>
+</section>
+<section class="symbol" id="HTTPRequest.method">
+<h3><span class="kind">field</span> HTTPRequest.method</h3>
+<pre class="signature"><code>public string method</code></pre>
+<p>The method as sent, such as &quot;GET&quot;; methods are case-sensitive.</p>
+</section>
+<section class="symbol" id="HTTPRequest.path">
+<h3><span class="kind">field</span> HTTPRequest.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The request target before any <code>?</code>, not percent-decoded.</p>
+</section>
+<section class="symbol" id="HTTPRequest.query">
+<h3><span class="kind">field</span> HTTPRequest.query</h3>
+<pre class="signature"><code>public string query</code></pre>
+<p>The raw query string after <code>?</code>, not decoded; &quot;&quot; when there is none.</p>
+</section>
+<section class="symbol" id="HTTPRequest.version">
+<h3><span class="kind">field</span> HTTPRequest.version</h3>
+<pre class="signature"><code>public string version</code></pre>
+<p>&quot;HTTP/1.1&quot; or &quot;HTTP/1.0&quot;.</p>
+</section>
+<section class="symbol" id="HTTPRequest.headers">
+<h3><span class="kind">field</span> HTTPRequest.headers</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; headers</code></pre>
+<p>The fields by lower-case name, values trimmed; of repeated fields the last one wins.</p>
+</section>
+<section class="symbol" id="HTTPRequest.body">
+<h3><span class="kind">field</span> HTTPRequest.body</h3>
+<pre class="signature"><code>public string body</code></pre>
+<p>The body as text: every byte is copied, but string operations stop at the first NUL. Use <code>bodyBytes</code> for binary bodies.</p>
+</section>
+<section class="symbol" id="HTTPRequest.bodyBytes">
+<h3><span class="kind">field</span> HTTPRequest.bodyBytes</h3>
+<pre class="signature"><code>public Bytes bodyBytes</code></pre>
+<p>The body's bytes, NUL bytes included; a chunked body is decoded.</p>
+</section>
+<section class="symbol" id="HTTPRequest.HTTPRequest">
+<h3><span class="kind">constructor</span> HTTPRequest.HTTPRequest</h3>
+<pre class="signature"><code>public HTTPRequest()</code></pre>
+<p>An invalid, empty GET request for &quot;/&quot;, with the error &quot;request is incomplete&quot;.</p>
+</section>
+<section class="symbol" id="HTTPRequest.header">
+<h3><span class="kind">method</span> HTTPRequest.header</h3>
+<pre class="signature"><code>public string header(string? name)</code></pre>
+<p>A field's value, by name in any case.</p>
+<h4>Returns</h4>
+<p>the value, or &quot;&quot; when the request has no such field or <code>name</code> is null</p>
+</section>
+<section class="symbol" id="HTTPRequest.queryParams">
+<h3><span class="kind">method</span> HTTPRequest.queryParams</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; queryParams()</code></pre>
+<p>The query string's parameters, decoded.</p>
+<p>The raw <code>query</code> is split at <code>&amp;</code> and each pair at its first <code>=</code> before decoding, so encoded separators stay part of a name or value. Each name and value is decoded with <code>HTTPUrl.decode</code> (<code>+</code> is a space). A name without <code>=</code> maps to &quot;&quot;, empty pairs are skipped, and of repeated names the last one wins.</p>
+<h4>Returns</h4>
+<p>a new map; empty when there is no query</p>
+</section>
+<section class="symbol" id="HTTPRequest.isGet">
+<h3><span class="kind">method</span> HTTPRequest.isGet</h3>
+<pre class="signature"><code>public bool isGet()</code></pre>
+<p>Whether the method is exactly &quot;GET&quot;.</p>
+<h4>Returns</h4>
+<p>false for any other method, including &quot;get&quot;</p>
+</section>
+<section class="symbol" id="HTTPRequest.isPost">
+<h3><span class="kind">method</span> HTTPRequest.isPost</h3>
+<pre class="signature"><code>public bool isPost()</code></pre>
+<p>Whether the method is exactly &quot;POST&quot;.</p>
+<h4>Returns</h4>
+<p>false for any other method, including &quot;post&quot;</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

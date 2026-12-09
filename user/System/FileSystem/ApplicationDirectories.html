@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApplicationDirectories · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ApplicationDirectories</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.ApplicationDirectories;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>The per-user roots for an application's state, cache and configuration, as each platform names them.</p>
+<p><code>ApplicationDirectories.resolveStandard()</code> returns three generic roots. Append your own application identifier and create the directories yourself: nothing is created or checked on disk.</p>
+<p>On macOS and iOS state and configuration go in <code>$HOME/Library/Application Support</code> and the cache in <code>$HOME/Library/Caches</code>; on iOS <code>HOME</code> is the app's sandbox container. On Linux the roots are <code>XDG_STATE_HOME</code>, <code>XDG_CACHE_HOME</code> and <code>XDG_CONFIG_HOME</code>, each used only when set to an absolute path, else <code>$HOME/.local/state</code>, <code>$HOME/.cache</code> and <code>$HOME/.config</code>. On Windows they are the shell's known folders, never the environment.</p>
+<p>Environment values are length-checked before they are copied, and &quot;.&quot; and &quot;..&quot; in them are resolved as text. A failure is a <code>FileSystemError</code> from the operation &quot;resolve application directories&quot;: <code>FS_INVALID_ARGUMENT</code> for limits outside 1 to 1048576 bytes or a root over the limit (native code <code>ENAMETOOLONG</code>, <code>ERROR_FILENAME_EXCED_RANGE</code> on Windows), <code>FS_NOT_FOUND</code> for a missing or relative <code>HOME</code>, and <code>FS_UNSUPPORTED</code> on a platform without roots.</p>
+<p class="callout full"><span class="badge full" title="Windows: full">Windows</span> <strong>full</strong> State uses LocalAppData, cache uses its Cache directory, and configuration uses RoamingAppData.</p>
+<p class="callout full"><span class="badge full" title="Android: full">Android</span> <strong>full</strong> Resolves <code>Context.getFilesDir()</code>, <code>Context.getCacheDir()</code>, and <code>Context.getNoBackupFilesDir()</code> through JNI when the Activity Context is registered (failing with <code>FS_UNSUPPORTED</code> only outside an Android Context).</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.ApplicationDirectories;
+
+ApplicationDirectoryResolve resolved = ApplicationDirectories.resolveStandard();
+if (!resolved.ok()) { return 1; }
+ApplicationDirectoryRoots roots = resolved.value();
+string cache = PathTools.join(roots.cacheRoot(), &quot;com.example.notes&quot;);
+if (!PathTools.isAbsolute(cache) || roots.stateRoot().isEmpty() || roots.configRoot().isEmpty()) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ApplicationDirectoryResolve"><code>ApplicationDirectoryResolve</code></a> <span class="kind">class</span> The resolved <code>ApplicationDirectoryRoots</code>, or the error that stopped resolution.</li>
+<li><a href="#ApplicationDirectoryLimits"><code>ApplicationDirectoryLimits</code></a> <span class="kind">class</span> The length budget the resolved roots must fit.</li>
+<li><a href="#ApplicationDirectoryRoots"><code>ApplicationDirectoryRoots</code></a> <span class="kind">class</span> The three per-user roots, each an absolute, normalized path.</li>
+<li><a href="#ApplicationDirectoryEnvironmentValue"><code>ApplicationDirectoryEnvironmentValue</code></a> <span class="kind">class</span> An environment variable read with a length limit.</li>
+<li><a href="#ApplicationDirectoryResolver"><code>ApplicationDirectoryResolver</code></a> <span class="kind">class</span> Resolves the roots by the rules of the platform the program was compiled for.</li>
+<li><a href="#ApplicationDirectories"><code>ApplicationDirectories</code></a> <span class="kind">class</span> Entry points for the per-user application roots.</li>
+</ul>
+<section class="symbol" id="ApplicationDirectoryResolve">
+<h2><span class="kind">class</span> ApplicationDirectoryResolve</h2>
+<pre class="signature"><code>class ApplicationDirectoryResolve</code></pre>
+<p>The resolved <code>ApplicationDirectoryRoots</code>, or the error that stopped resolution.</p>
+<section class="symbol" id="ApplicationDirectoryResolve.Ok">
+<h3><span class="kind">method</span> ApplicationDirectoryResolve.Ok</h3>
+<pre class="signature"><code>class ApplicationDirectoryResolve Ok(ApplicationDirectoryRoots value)</code></pre>
+<p>Wraps resolved roots as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolve.Err">
+<h3><span class="kind">method</span> ApplicationDirectoryResolve.Err</h3>
+<pre class="signature"><code>class ApplicationDirectoryResolve Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolve.ok">
+<h3><span class="kind">method</span> ApplicationDirectoryResolve.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether resolution succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the roots</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolve.value">
+<h3><span class="kind">method</span> ApplicationDirectoryResolve.value</h3>
+<pre class="signature"><code>public ApplicationDirectoryRoots value()</code></pre>
+<p>The resolved roots.</p>
+<h4>Returns</h4>
+<p>the roots</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ApplicationDirectoryResolve failed&quot; when resolution failed</li>
+</ul>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolve.error">
+<h3><span class="kind">method</span> ApplicationDirectoryResolve.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why resolution failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ApplicationDirectoryResolve succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="ApplicationDirectoryLimits">
+<h2><span class="kind">class</span> ApplicationDirectoryLimits</h2>
+<pre class="signature"><code>class ApplicationDirectoryLimits</code></pre>
+<p>The length budget the resolved roots must fit.</p>
+<section class="symbol" id="ApplicationDirectoryLimits.ApplicationDirectoryLimits">
+<h3><span class="kind">constructor</span> ApplicationDirectoryLimits.ApplicationDirectoryLimits</h3>
+<pre class="signature"><code>public ApplicationDirectoryLimits(int maximumPathBytes)</code></pre>
+<p>Sets the budget.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumPathBytes</code></dt><dd>the longest root allowed, in bytes; resolution accepts 1 to 1048576</dd>
+</dl>
+</section>
+<section class="symbol" id="ApplicationDirectoryLimits.standard">
+<h3><span class="kind">method</span> ApplicationDirectoryLimits.standard</h3>
+<pre class="signature"><code>class ApplicationDirectoryLimits standard()</code></pre>
+<p>The usual budget.</p>
+<h4>Returns</h4>
+<p>a budget of 32768 bytes</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryLimits.maximumPathBytes">
+<h3><span class="kind">method</span> ApplicationDirectoryLimits.maximumPathBytes</h3>
+<pre class="signature"><code>public int maximumPathBytes()</code></pre>
+<p>The longest root allowed.</p>
+<h4>Returns</h4>
+<p>the length in bytes</p>
+</section>
+</section>
+<section class="symbol" id="ApplicationDirectoryRoots">
+<h2><span class="kind">class</span> ApplicationDirectoryRoots</h2>
+<pre class="signature"><code>class ApplicationDirectoryRoots</code></pre>
+<p>The three per-user roots, each an absolute, normalized path.</p>
+<section class="symbol" id="ApplicationDirectoryRoots.ApplicationDirectoryRoots">
+<h3><span class="kind">constructor</span> ApplicationDirectoryRoots.ApplicationDirectoryRoots</h3>
+<pre class="signature"><code>public ApplicationDirectoryRoots(string stateRoot, string cacheRoot, string configRoot)</code></pre>
+<p>Records three roots after checking their form.</p>
+<p>On Unix a root must start with <code>/</code> and have no empty, &quot;.&quot; or &quot;..&quot; component and no trailing separator; on Windows it must start with a drive or UNC root.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;application directory roots must be absolute normalized paths&quot; when a root breaks those rules</li>
+</ul>
+</section>
+<section class="symbol" id="ApplicationDirectoryRoots.stateRoot">
+<h3><span class="kind">method</span> ApplicationDirectoryRoots.stateRoot</h3>
+<pre class="signature"><code>public string stateRoot()</code></pre>
+<p>The root for data the application keeps between runs.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryRoots.cacheRoot">
+<h3><span class="kind">method</span> ApplicationDirectoryRoots.cacheRoot</h3>
+<pre class="signature"><code>public string cacheRoot()</code></pre>
+<p>The root for data the application can recreate.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryRoots.configRoot">
+<h3><span class="kind">method</span> ApplicationDirectoryRoots.configRoot</h3>
+<pre class="signature"><code>public string configRoot()</code></pre>
+<p>The root for the user's settings.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+</section>
+<section class="symbol" id="ApplicationDirectoryEnvironmentValue">
+<h2><span class="kind">class</span> ApplicationDirectoryEnvironmentValue</h2>
+<pre class="signature"><code>class ApplicationDirectoryEnvironmentValue</code></pre>
+<p>An environment variable read with a length limit.</p>
+<section class="symbol" id="ApplicationDirectoryEnvironmentValue.read">
+<h3><span class="kind">method</span> ApplicationDirectoryEnvironmentValue.read</h3>
+<pre class="signature"><code>class ApplicationDirectoryEnvironmentValue read(string name, int maximumBytes)</code></pre>
+<p>Reads a variable without copying a value longer than <code>maximumBytes</code>.</p>
+<h4>Returns</h4>
+<p>the reading; a variable set to &quot;&quot; counts as absent</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryEnvironmentValue.present">
+<h3><span class="kind">method</span> ApplicationDirectoryEnvironmentValue.present</h3>
+<pre class="signature"><code>public bool present()</code></pre>
+<p>Whether the variable is set to a non-empty value.</p>
+<h4>Returns</h4>
+<p>true when it is set, too long or not</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryEnvironmentValue.tooLong">
+<h3><span class="kind">method</span> ApplicationDirectoryEnvironmentValue.tooLong</h3>
+<pre class="signature"><code>public bool tooLong()</code></pre>
+<p>Whether the value was longer than the limit.</p>
+<h4>Returns</h4>
+<p>true when the value was not copied for that reason</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryEnvironmentValue.value">
+<h3><span class="kind">method</span> ApplicationDirectoryEnvironmentValue.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>The variable's value.</p>
+<h4>Returns</h4>
+<p>the value, or &quot;&quot; when absent or too long</p>
+</section>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolver">
+<h2><span class="kind">class</span> ApplicationDirectoryResolver</h2>
+<pre class="signature"><code>class ApplicationDirectoryResolver</code></pre>
+<p>Resolves the roots by the rules of the platform the program was compiled for.</p>
+<section class="symbol" id="ApplicationDirectoryResolver.ApplicationDirectoryResolver">
+<h3><span class="kind">constructor</span> ApplicationDirectoryResolver.ApplicationDirectoryResolver</h3>
+<pre class="signature"><code>public ApplicationDirectoryResolver()</code></pre>
+<p>Makes a resolver; it holds no state.</p>
+</section>
+<section class="symbol" id="ApplicationDirectoryResolver.resolve">
+<h3><span class="kind">method</span> ApplicationDirectoryResolver.resolve</h3>
+<pre class="signature"><code>public ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits)</code></pre>
+<p>Resolves the three roots within a length budget.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limits</code></dt><dd>the budget; it must not be null</dd>
+</dl>
+<h4>Returns</h4>
+<p>the roots, or the error</p>
+</section>
+</section>
+<section class="symbol" id="ApplicationDirectories">
+<h2><span class="kind">class</span> ApplicationDirectories</h2>
+<pre class="signature"><code>class ApplicationDirectories</code></pre>
+<p>Entry points for the per-user application roots.</p>
+<p class="see">See also: <a href="../../System/FileSystem/ApplicationDirectories.html#ApplicationDirectoryRoots"><code>ApplicationDirectoryRoots</code></a></p>
+<section class="symbol" id="ApplicationDirectories.resolve">
+<h3><span class="kind">method</span> ApplicationDirectories.resolve</h3>
+<pre class="signature"><code>class ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits)</code></pre>
+<p>Resolves the three roots within a length budget.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limits</code></dt><dd>the budget; it must not be null</dd>
+</dl>
+<h4>Returns</h4>
+<p>the roots, or the error</p>
+</section>
+<section class="symbol" id="ApplicationDirectories.resolveStandard">
+<h3><span class="kind">method</span> ApplicationDirectories.resolveStandard</h3>
+<pre class="signature"><code>class ApplicationDirectoryResolve resolveStandard()</code></pre>
+<p>Resolves the three roots within the standard 32768-byte budget.</p>
+<h4>Returns</h4>
+<p>the roots, or the error</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

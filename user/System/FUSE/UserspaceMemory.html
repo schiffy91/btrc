@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UserspaceMemory · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li class="current"><a href="../../System/FUSE/index.html">System.FUSE</a>
+<ul>
+<li><a href="../../System/FUSE/FUSE.html">FUSE</a></li>
+<li><a href="../../System/FUSE/IUserspaceFileSystem.html">IUserspaceFileSystem</a></li>
+<li><a href="../../System/FUSE/Userspace.html">Userspace</a></li>
+<li><a href="../../System/FUSE/UserspaceForwarding.html">UserspaceForwarding</a></li>
+<li><a href="../../System/FUSE/UserspaceMemory.html">UserspaceMemory</a></li>
+<li><a href="../../System/FUSE/UserspaceRequest.html">UserspaceRequest</a></li>
+</ul>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UserspaceMemory</h1>
+<p class="crumbs"><a href="../../System/FUSE/index.html">System.FUSE</a></p>
+<pre class="import"><code>import Library.System.FUSE.UserspaceMemory;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A complete userspace file system held in memory: files, directories and symbolic links that exist only while the program runs.</p>
+<p>Every operation is answered from a few maps, with nothing underneath. Use it for scratch space, as a fixture in tests, or as the model to read before writing another file system. Its methods can be called without a mount, so a test can drive it directly through replies of its own (see <code>UserspaceMemory</code>).</p>
+<ul class="contents">
+<li><a href="#UserspaceMemoryNode"><code>UserspaceMemoryNode</code></a> <span class="kind">class</span> One node of a <code>UserspaceMemory</code>: its kind, owner, times and contents, and for a directory its names.</li>
+<li><a href="#UserspaceMemory"><code>UserspaceMemory</code></a> <span class="kind">class</span> A file system held in memory, with files, directories, symbolic links and hard links.</li>
+</ul>
+<section class="symbol" id="UserspaceMemoryNode">
+<h2><span class="kind">class</span> UserspaceMemoryNode</h2>
+<pre class="signature"><code>class UserspaceMemoryNode</code></pre>
+<p>One node of a <code>UserspaceMemory</code>: its kind, owner, times and contents, and for a directory its names.</p>
+<p>It is public so the file system's maps can hold it; <code>UserspaceMemory</code> gives no access to its nodes. Times are whole seconds since the Unix epoch.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceMemory;
+import Library.System.FUSE.UserspaceRequest;
+
+UserspaceMemoryNode folder = UserspaceMemoryNode(USERSPACE_DIRECTORY, 0o755, 501, 20);
+folder.add(&quot;notes.txt&quot;, 2L);
+if (folder.children.get(&quot;notes.txt&quot;) != 2L || folder.names.length != 1) { return 1; }
+folder.drop(&quot;notes.txt&quot;);
+if (folder.children.has(&quot;notes.txt&quot;) || folder.names.length != 0) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceMemoryNode.kind">
+<h3><span class="kind">field</span> UserspaceMemoryNode.kind</h3>
+<pre class="signature"><code>public UserspaceNodeKind kind</code></pre>
+<p>What the node is.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.permissions">
+<h3><span class="kind">field</span> UserspaceMemoryNode.permissions</h3>
+<pre class="signature"><code>public int permissions</code></pre>
+<p>The permission bits.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.user">
+<h3><span class="kind">field</span> UserspaceMemoryNode.user</h3>
+<pre class="signature"><code>public int user</code></pre>
+<p>The owner's user id.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.group">
+<h3><span class="kind">field</span> UserspaceMemoryNode.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p>The owner's group id.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.links">
+<h3><span class="kind">field</span> UserspaceMemoryNode.links</h3>
+<pre class="signature"><code>public int links</code></pre>
+<p>How many names the node has. A directory reports 2 links whatever this holds.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.lookups">
+<h3><span class="kind">field</span> UserspaceMemoryNode.lookups</h3>
+<pre class="signature"><code>public long lookups</code></pre>
+<p>How many lookups of the node the kernel holds. A node with no names and no lookups left is discarded.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.modified">
+<h3><span class="kind">field</span> UserspaceMemoryNode.modified</h3>
+<pre class="signature"><code>public long modified</code></pre>
+<p>When the contents last changed; also reported as the access time.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.changed">
+<h3><span class="kind">field</span> UserspaceMemoryNode.changed</h3>
+<pre class="signature"><code>public long changed</code></pre>
+<p>When the node last changed.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.data">
+<h3><span class="kind">field</span> UserspaceMemoryNode.data</h3>
+<pre class="signature"><code>public Bytes data</code></pre>
+<p>A file's contents.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.target">
+<h3><span class="kind">field</span> UserspaceMemoryNode.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p>A symbolic link's target.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.names">
+<h3><span class="kind">field</span> UserspaceMemoryNode.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p>A directory's names, in the order they were added, which is the order they are listed in.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.children">
+<h3><span class="kind">field</span> UserspaceMemoryNode.children</h3>
+<pre class="signature"><code>public Map&lt;string, long&gt; children</code></pre>
+<p>A directory's names and the nodes they lead to.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.UserspaceMemoryNode">
+<h3><span class="kind">constructor</span> UserspaceMemoryNode.UserspaceMemoryNode</h3>
+<pre class="signature"><code>public UserspaceMemoryNode(UserspaceNodeKind kind, int permissions, int user, int group)</code></pre>
+<p>Makes a node with no names or contents, modified and changed now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permissions</code></dt><dd>the permission bits, such as <code>0o644</code></dd>
+<dt><code>user</code></dt><dd>the owner's user id</dd>
+<dt><code>group</code></dt><dd>the owner's group id</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.touch">
+<h3><span class="kind">method</span> UserspaceMemoryNode.touch</h3>
+<pre class="signature"><code>public void touch()</code></pre>
+<p>Sets the modification and change times to now.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.add">
+<h3><span class="kind">method</span> UserspaceMemoryNode.add</h3>
+<pre class="signature"><code>public void add(string name, long node)</code></pre>
+<p>Adds a name to this directory and touches it.</p>
+<p>The name must not be there already: the list of names would hold it twice.</p>
+</section>
+<section class="symbol" id="UserspaceMemoryNode.drop">
+<h3><span class="kind">method</span> UserspaceMemoryNode.drop</h3>
+<pre class="signature"><code>public void drop(string name)</code></pre>
+<p>Removes a name and touches this directory if the name existed.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceMemory">
+<h2><span class="kind">class</span> UserspaceMemory</h2>
+<pre class="signature"><code>class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUserspaceLinker</code></pre>
+<p>A file system held in memory, with files, directories, symbolic links and hard links.</p>
+<p>It implements <code>IUserspaceFileSystem</code>, <code>IUserspaceWriter</code> and <code>IUserspaceLinker</code>. It has no extended attributes and no hole seeking, so the mount answers those with <code>ENOSYS</code>, and <code>allocate</code> fails the same way. Nodes are numbered from 2 upward and never reused, and an open file's or directory's handle is its node. The root belongs to user 0 with permissions <code>0o755</code>; a node made through the mount belongs to the caller. A node whose last name is gone stays while the kernel still holds lookups of it, so open files keep working. Nothing is synchronized: use it from the thread that serves the mount.</p>
+<h4>Example: Creating, writing and reading a file without a mount</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceMemory;
+import Library.System.FUSE.UserspaceRequest;
+
+/* Keeps the node and bytes of the answers, which a mount would send to the kernel. */
+class Answers implements IUserspaceChannel {
+	public long node = 0L;
+	public Bytes read = Bytes();
+	public int failures = 0;
+
+	public void fail(long unique, int native) { self.failures++; }
+	public void done(long unique) {}
+	public void entry(long unique, UserspaceEntry entry) { self.node = entry.node; }
+	public void missing(long unique, long rememberMilliseconds) {}
+	public void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds) {}
+	public void opened(long unique, long handle, bool keepCache, int direct) {}
+	public void created(long unique, UserspaceEntry entry, long handle, int direct) { self.node = entry.node; }
+	public void data(long unique, Bytes data) { self.read = data; }
+	public void listing(long unique, Vector&lt;UserspaceListed&gt; names, int capacity, bool withEntries) {}
+	public void written(long unique, long count) {}
+	public void statistics(long unique, UserspaceStatistics statistics) {}
+	public void size(long unique, long size) {}
+	public void offset(long unique, long offset) {}
+}
+
+int main() {
+	Answers answers = Answers();
+	UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+	UserspaceMemory files = UserspaceMemory();
+	files.create(UserspaceCreateReply(UserspaceAnswer(1L, caller, answers)), Userspace.root(), &quot;note.txt&quot;, 0o644, 0);
+	long note = answers.node;
+	files.write(UserspaceWriteReply(UserspaceAnswer(2L, caller, answers)), note, note, 0L, Bytes.fromString(&quot;hello&quot;));
+	files.read(UserspaceDataReply(UserspaceAnswer(3L, caller, answers)), note, note, 0L, 64);
+	if (answers.read.toString() != &quot;hello&quot; || files.nodeCount() != 2) { return 1; }
+	files.create(UserspaceCreateReply(UserspaceAnswer(4L, caller, answers)), Userspace.root(), &quot;note.txt&quot;, 0o644, 0);
+	return answers.failures == 1 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="UserspaceMemory.rememberMilliseconds">
+<h3><span class="kind">field</span> UserspaceMemory.rememberMilliseconds</h3>
+<pre class="signature"><code>public long rememberMilliseconds</code></pre>
+<p>How long the kernel may remember names and attributes, in milliseconds: an hour unless changed.</p>
+<p>Everything changes through the mount, so the kernel always knows when what it remembers is out of date.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.UserspaceMemory">
+<h3><span class="kind">constructor</span> UserspaceMemory.UserspaceMemory</h3>
+<pre class="signature"><code>public UserspaceMemory()</code></pre>
+<p>Makes an empty file system: only the root directory, owned by user 0 with permissions <code>0o755</code>.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.nodeCount">
+<h3><span class="kind">method</span> UserspaceMemory.nodeCount</h3>
+<pre class="signature"><code>public int nodeCount()</code></pre>
+<p>How many nodes the file system holds.</p>
+<h4>Returns</h4>
+<p>at least 1, the root</p>
+</section>
+<section class="symbol" id="UserspaceMemory.lookup">
+<h3><span class="kind">method</span> UserspaceMemory.lookup</h3>
+<pre class="signature"><code>public void lookup(UserspaceEntryReply reply, long parent, string name)</code></pre>
+<p>Finds <code>name</code> in a directory.</p>
+<p>Fails with <code>ENOTDIR</code> when <code>parent</code> is not a directory, and answers missing, not to be remembered, when the name is not there. Each entry found adds one lookup of its node.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.forget">
+<h3><span class="kind">method</span> UserspaceMemory.forget</h3>
+<pre class="signature"><code>public void forget(long node, long count)</code></pre>
+<p>Gives back lookups; a node with no names and no lookups left is discarded.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.attributes">
+<h3><span class="kind">method</span> UserspaceMemory.attributes</h3>
+<pre class="signature"><code>public void attributes(UserspaceAttributesReply reply, long node, long handle)</code></pre>
+<p>Reports a node's attributes, to be remembered for <code>rememberMilliseconds</code>.</p>
+<p>Fails with <code>ESTALE</code> for a node it does not hold.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.open">
+<h3><span class="kind">method</span> UserspaceMemory.open</h3>
+<pre class="signature"><code>public void open(UserspaceOpenReply reply, long node, int flags)</code></pre>
+<p>Opens a file; the handle is its node.</p>
+<p><code>O_TRUNC</code> in <code>flags</code> empties the file. Fails with <code>ESTALE</code> for a node it does not hold and <code>EISDIR</code> for a directory.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.read">
+<h3><span class="kind">method</span> UserspaceMemory.read</h3>
+<pre class="signature"><code>public void read(UserspaceDataReply reply, long node, long handle, long offset, int size)</code></pre>
+<p>Reads up to <code>size</code> bytes from <code>offset</code>; from the end on, it answers no bytes.</p>
+<p>Fails with <code>ESTALE</code> for a node it does not hold.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.close">
+<h3><span class="kind">method</span> UserspaceMemory.close</h3>
+<pre class="signature"><code>public void close(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes an open file; there is nothing to release.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.openDirectory">
+<h3><span class="kind">method</span> UserspaceMemory.openDirectory</h3>
+<pre class="signature"><code>public void openDirectory(UserspaceOpenReply reply, long node)</code></pre>
+<p>Opens a directory; the handle is its node.</p>
+<p>Fails with <code>ENOTDIR</code> for a node that is not a directory.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.list">
+<h3><span class="kind">method</span> UserspaceMemory.list</h3>
+<pre class="signature"><code>public void list(UserspaceListReply reply, long node, long handle, long offset)</code></pre>
+<p>Lists a directory: &quot;.&quot;, &quot;..&quot;, then its names in the order they were added.</p>
+<p>A name's offset is its position plus 3. &quot;..&quot; is listed with the directory's own node, not its parent's. Removing a name while a listing is under way moves the later names up one place, so that listing can miss one. When entries are asked for, a name that does not fit gives its lookup back. Fails with <code>ENOTDIR</code> for a node that is not a directory.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.closeDirectory">
+<h3><span class="kind">method</span> UserspaceMemory.closeDirectory</h3>
+<pre class="signature"><code>public void closeDirectory(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes a directory; there is nothing to release.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.statistics">
+<h3><span class="kind">method</span> UserspaceMemory.statistics</h3>
+<pre class="signature"><code>public void statistics(UserspaceStatisticsReply reply, long node)</code></pre>
+<p>Reports the number of nodes; every block count is 0.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.create">
+<h3><span class="kind">method</span> UserspaceMemory.create</h3>
+<pre class="signature"><code>public void create(UserspaceCreateReply reply, long parent, string name, int permissions, int flags)</code></pre>
+<p>Makes and opens an empty file that belongs to the caller; the handle is its node.</p>
+<p><code>flags</code> is not used. Fails with <code>ENOTDIR</code> when <code>parent</code> is not a directory and <code>EEXIST</code> when the name is taken.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.write">
+<h3><span class="kind">method</span> UserspaceMemory.write</h3>
+<pre class="signature"><code>public void write(UserspaceWriteReply reply, long node, long handle, long offset, Bytes data)</code></pre>
+<p>Writes <code>data</code> at <code>offset</code>, filling any gap before it with zero bytes.</p>
+<p>Fails with <code>ESTALE</code> for a node it does not hold.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.change">
+<h3><span class="kind">method</span> UserspaceMemory.change</h3>
+<pre class="signature"><code>public void change(UserspaceAttributesReply reply, long node, long handle, UserspaceChanges changes)</code></pre>
+<p>Changes the permissions, owner, size and modification time that <code>changes</code> names, then answers with the new attributes.</p>
+<p>The access time is not stored apart from the modification time, so access time changes are ignored, and times keep whole seconds. A size change also sets the modification time to now, and every change sets the change time to now. Fails with <code>ESTALE</code> for a node it does not hold.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.makeDirectory">
+<h3><span class="kind">method</span> UserspaceMemory.makeDirectory</h3>
+<pre class="signature"><code>public void makeDirectory(UserspaceEntryReply reply, long parent, string name, int permissions)</code></pre>
+<p>Makes an empty directory that belongs to the caller.</p>
+<p>Fails with <code>ENOTDIR</code> when <code>parent</code> is not a directory and <code>EEXIST</code> when the name is taken.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.remove">
+<h3><span class="kind">method</span> UserspaceMemory.remove</h3>
+<pre class="signature"><code>public void remove(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes a name that is not a directory.</p>
+<p>Fails with <code>ENOTDIR</code> when <code>parent</code> is not a directory, <code>ENOENT</code> when the name is not there and <code>EISDIR</code> when it names a directory.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.removeDirectory">
+<h3><span class="kind">method</span> UserspaceMemory.removeDirectory</h3>
+<pre class="signature"><code>public void removeDirectory(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes an empty directory.</p>
+<p>Fails with <code>ENOTDIR</code> when <code>parent</code> or the name is not a directory, <code>ENOENT</code> when the name is not there and <code>ENOTEMPTY</code> when the directory has names in it.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.rename">
+<h3><span class="kind">method</span> UserspaceMemory.rename</h3>
+<pre class="signature"><code>public void rename(UserspaceDoneReply reply, long parent, string name, long newParent, string newName, bool exclusive, bool exchange)</code></pre>
+<p>Moves a name, or swaps two.</p>
+<p>An existing <code>newName</code> is replaced, unless <code>exclusive</code> (<code>EEXIST</code>) or it is a directory with names in it (<code>ENOTEMPTY</code>). With <code>exchange</code>, both names must exist (<code>ENOENT</code>). Renaming a name onto its own node does nothing. Fails with <code>ENOTDIR</code> when either parent is not a directory and <code>ENOENT</code> when <code>name</code> is not there.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.flush">
+<h3><span class="kind">method</span> UserspaceMemory.flush</h3>
+<pre class="signature"><code>public void flush(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Answers at once: there is nothing to write back.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.synchronize">
+<h3><span class="kind">method</span> UserspaceMemory.synchronize</h3>
+<pre class="signature"><code>public void synchronize(UserspaceDoneReply reply, long node, long handle, bool dataOnly)</code></pre>
+<p>Answers at once: the contents are only in memory.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.allocate">
+<h3><span class="kind">method</span> UserspaceMemory.allocate</h3>
+<pre class="signature"><code>public void allocate(UserspaceDoneReply reply, long node, long handle, int mode, long offset, long length)</code></pre>
+<p>Fails with <code>ENOSYS</code>: space is not reserved in advance.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.readLink">
+<h3><span class="kind">method</span> UserspaceMemory.readLink</h3>
+<pre class="signature"><code>public void readLink(UserspaceDataReply reply, long node)</code></pre>
+<p>Reads a symbolic link's target.</p>
+<p>Fails with <code>EINVAL</code> for a node that is not a symbolic link.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.symbolicLink">
+<h3><span class="kind">method</span> UserspaceMemory.symbolicLink</h3>
+<pre class="signature"><code>public void symbolicLink(UserspaceEntryReply reply, long parent, string name, string target)</code></pre>
+<p>Makes a symbolic link that belongs to the caller, with permissions <code>0o777</code>.</p>
+<p>Fails with <code>ENOTDIR</code> when <code>parent</code> is not a directory and <code>EEXIST</code> when the name is taken.</p>
+</section>
+<section class="symbol" id="UserspaceMemory.link">
+<h3><span class="kind">method</span> UserspaceMemory.link</h3>
+<pre class="signature"><code>public void link(UserspaceEntryReply reply, long node, long newParent, string newName)</code></pre>
+<p>Gives an existing file or symbolic link another name.</p>
+<p>Fails with <code>EPERM</code> for a directory, <code>EEXIST</code> when the name is taken, and <code>ENOTDIR</code> when <code>newParent</code> is not a directory or when the file system does not hold <code>node</code>.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

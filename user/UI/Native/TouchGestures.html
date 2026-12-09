@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TouchGestures · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TouchGestures</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.TouchGestures;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Recognizes pan, pinch, rotation and swipe gestures from touch frames.</p>
+<ul class="contents">
+<li><a href="#ITouchGestureRecognizer"><code>ITouchGestureRecognizer</code></a> <span class="kind">interface</span> A recognizer sees every frame of one touch stream.</li>
+<li><a href="#TouchCluster"><code>TouchCluster</code></a> <span class="kind">class</span> The active touches of one frame, reduced to what gestures measure.</li>
+<li><a href="#TouchVelocity"><code>TouchVelocity</code></a> <span class="kind">class</span> Rate of change of one measurement over its most recent samples.</li>
+<li><a href="#TouchGestureState"><code>TouchGestureState</code></a> <span class="kind">enum</span> Internal progress of a touch recognizer across successive input frames.</li>
+<li><a href="#TouchGestureSet"><code>TouchGestureSet</code></a> <span class="kind">class</span> Delivers every frame to every recognizer, so they run at the same time.</li>
+<li><a href="#PinchGesture"><code>PinchGesture</code></a> <span class="kind">class</span> Recognized change in finger separation around a touch centroid.</li>
+<li><a href="#IPinchGestureHandler"><code>IPinchGestureHandler</code></a> <span class="kind">interface</span> Receives pinch updates with scale, phase and centroid.</li>
+<li><a href="#PinchGestureRecognizer"><code>PinchGestureRecognizer</code></a> <span class="kind">class</span> Fingers moving apart or together. Begins when the scale has changed by <code>minimumScaleChange</code> (a fraction of the starting spread).</li>
+<li><a href="#PanGesture"><code>PanGesture</code></a> <span class="kind">class</span> Recognized translation and velocity of a touch cluster.</li>
+<li><a href="#IPanGestureHandler"><code>IPanGestureHandler</code></a> <span class="kind">interface</span> Receives pan updates with translation, centroid and velocity.</li>
+<li><a href="#PanGestureRecognizer"><code>PanGestureRecognizer</code></a> <span class="kind">class</span> The centroid of <code>minimumFingers</code> to <code>maximumFingers</code> fingers moving together. A finger joining or lifting inside the range moves the reference, never the translation. Begins after <code>slop</code> points.</li>
+<li><a href="#RotateGesture"><code>RotateGesture</code></a> <span class="kind">class</span> Recognized rotation of a touch cluster around its centroid.</li>
+<li><a href="#IRotateGestureHandler"><code>IRotateGestureHandler</code></a> <span class="kind">interface</span> Receives rotation updates from the registered gesture recognizer.</li>
+<li><a href="#RotateGestureRecognizer"><code>RotateGestureRecognizer</code></a> <span class="kind">class</span> Fingers turning around their centroid. Begins after <code>minimumRotation</code> radians.</li>
+<li><a href="#SwipeDirection"><code>SwipeDirection</code></a> <span class="kind">enum</span> Bits, so a recognizer can accept several directions.</li>
+<li><a href="#SwipeGesture"><code>SwipeGesture</code></a> <span class="kind">class</span> A discrete gesture: reported once, when recognized.</li>
+<li><a href="#ISwipeGestureHandler"><code>ISwipeGestureHandler</code></a> <span class="kind">interface</span> Receives completed swipe gestures and their direction.</li>
+<li><a href="#SwipeGestureRecognizer"><code>SwipeGestureRecognizer</code></a> <span class="kind">class</span> <code>fingers</code> fingers moving quickly along one axis. Recognized once the centroid has covered <code>minimumDistance</code> points along a direction in <code>directions</code> (a mask of SwipeDirection bits), at least <code>axisRatio</code> times its travel across that axis, at <code>minimumSpeed</code> points per second or more, within <code>maximumDuration</code> seconds of the fingers coming down.</li>
+</ul>
+<section class="symbol" id="ITouchGestureRecognizer">
+<h2><span class="kind">interface</span> ITouchGestureRecognizer</h2>
+<pre class="signature"><code>interface ITouchGestureRecognizer</code></pre>
+<p>A recognizer sees every frame of one touch stream.</p>
+<section class="symbol" id="ITouchGestureRecognizer.touches">
+<h3><span class="kind">method</span> ITouchGestureRecognizer.touches</h3>
+<pre class="signature"><code>void touches(AppTouchEvent event)</code></pre>
+<p>Feeds a native touch frame into the recognizer.</p>
+</section>
+<section class="symbol" id="ITouchGestureRecognizer.reset">
+<h3><span class="kind">method</span> ITouchGestureRecognizer.reset</h3>
+<pre class="signature"><code>void reset()</code></pre>
+<p>Forget a gesture in progress without reporting it.</p>
+</section>
+</section>
+<section class="symbol" id="TouchCluster">
+<h2><span class="kind">class</span> TouchCluster</h2>
+<pre class="signature"><code>class TouchCluster</code></pre>
+<p>The active touches of one frame, reduced to what gestures measure.</p>
+<h4>Example: Measure an active touch cluster</h4>
+<pre class="example"><code>import Library.UI.Native.TouchGestures;
+import Library.UI.Native.App;
+
+var point = AppTouch(1LL, APP_TOUCH_BEGAN, 0.5, 0.5, 50.0, 50.0);
+var frame = AppTouchEvent(1.0, [point], 100.0, 100.0);
+if (TouchCluster.of(frame).count() != 1) { return 1; }</code></pre>
+<section class="symbol" id="TouchCluster.touches">
+<h3><span class="kind">field</span> TouchCluster.touches</h3>
+<pre class="signature"><code>public Vector&lt;AppTouch&gt; touches</code></pre>
+<p>Touch samples included in the current frame.</p>
+</section>
+<section class="symbol" id="TouchCluster.centroidX">
+<h3><span class="kind">field</span> TouchCluster.centroidX</h3>
+<pre class="signature"><code>public double centroidX</code></pre>
+<p>Horizontal center of the active fingers.</p>
+</section>
+<section class="symbol" id="TouchCluster.centroidY">
+<h3><span class="kind">field</span> TouchCluster.centroidY</h3>
+<pre class="signature"><code>public double centroidY</code></pre>
+<p>Vertical center of the active fingers.</p>
+</section>
+<section class="symbol" id="TouchCluster.spread">
+<h3><span class="kind">field</span> TouchCluster.spread</h3>
+<pre class="signature"><code>public double spread</code></pre>
+<p>Mean distance of the touches from their centroid, in points.</p>
+</section>
+<section class="symbol" id="TouchCluster.timestamp">
+<h3><span class="kind">field</span> TouchCluster.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="TouchCluster.of">
+<h3><span class="kind">method</span> TouchCluster.of</h3>
+<pre class="signature"><code>class TouchCluster of(AppTouchEvent event)</code></pre>
+<p>Builds a cluster from the active contacts in a touch frame.</p>
+</section>
+<section class="symbol" id="TouchCluster.length">
+<h3><span class="kind">method</span> TouchCluster.length</h3>
+<pre class="signature"><code>class double length(double x, double y)</code></pre>
+<p>Computes the Euclidean length of a two-dimensional displacement.</p>
+</section>
+<section class="symbol" id="TouchCluster.count">
+<h3><span class="kind">method</span> TouchCluster.count</h3>
+<pre class="signature"><code>public int count()</code></pre>
+<p>Number of contacts represented by this cluster.</p>
+</section>
+<section class="symbol" id="TouchCluster.find">
+<h3><span class="kind">method</span> TouchCluster.find</h3>
+<pre class="signature"><code>public AppTouch? find(long long id)</code></pre>
+<p>Returns the contact with the given ID, or null if absent.</p>
+</section>
+<section class="symbol" id="TouchCluster.sameTouches">
+<h3><span class="kind">method</span> TouchCluster.sameTouches</h3>
+<pre class="signature"><code>public bool sameTouches(TouchCluster other)</code></pre>
+<p>The same fingers, whatever their order.</p>
+</section>
+<section class="symbol" id="TouchCluster.rotationSince">
+<h3><span class="kind">method</span> TouchCluster.rotationSince</h3>
+<pre class="signature"><code>public double rotationSince(TouchCluster previous)</code></pre>
+<p>The mean turn of each touch around the centroid since <code>previous</code>, in radians, counterclockwise on screen positive. Zero unless both frames hold the same two or more touches.</p>
+</section>
+<section class="symbol" id="TouchCluster.wrap">
+<h3><span class="kind">method</span> TouchCluster.wrap</h3>
+<pre class="signature"><code>class double wrap(double angle)</code></pre>
+<p>Normalizes an angular difference across the rotation wraparound.</p>
+</section>
+</section>
+<section class="symbol" id="TouchVelocity">
+<h2><span class="kind">class</span> TouchVelocity</h2>
+<pre class="signature"><code>class TouchVelocity</code></pre>
+<p>Rate of change of one measurement over its most recent samples.</p>
+<section class="symbol" id="TouchVelocity.window">
+<h3><span class="kind">field</span> TouchVelocity.window</h3>
+<pre class="signature"><code>public double window</code></pre>
+<p>Duration of the velocity sample window.</p>
+</section>
+<section class="symbol" id="TouchVelocity.TouchVelocity">
+<h3><span class="kind">constructor</span> TouchVelocity.TouchVelocity</h3>
+<pre class="signature"><code>public TouchVelocity(double window = 0.1)</code></pre>
+<p>Creates a velocity estimator for the given sample window in seconds.</p>
+</section>
+<section class="symbol" id="TouchVelocity.reset">
+<h3><span class="kind">method</span> TouchVelocity.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Discards the retained velocity samples.</p>
+</section>
+<section class="symbol" id="TouchVelocity.add">
+<h3><span class="kind">method</span> TouchVelocity.add</h3>
+<pre class="signature"><code>public void add(double timestamp, double value)</code></pre>
+<p>Adds a timestamped position sample for velocity estimation.</p>
+</section>
+<section class="symbol" id="TouchVelocity.perSecond">
+<h3><span class="kind">method</span> TouchVelocity.perSecond</h3>
+<pre class="signature"><code>public double perSecond(double now)</code></pre>
+<p>Units per second as of <code>now</code>; zero once the newest sample is older than the window, or with fewer than two samples.</p>
+</section>
+</section>
+<section class="symbol" id="TouchGestureState">
+<h2><span class="kind">enum</span> TouchGestureState</h2>
+<pre class="signature"><code>enum TouchGestureState</code></pre>
+<p>Internal progress of a touch recognizer across successive input frames.</p>
+<section class="symbol" id="TouchGestureState.TOUCH_GESTURE_IDLE">
+<h3><span class="kind">value</span> TouchGestureState.TOUCH_GESTURE_IDLE</h3>
+<pre class="signature"><code>TOUCH_GESTURE_IDLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TouchGestureState.TOUCH_GESTURE_POSSIBLE">
+<h3><span class="kind">value</span> TouchGestureState.TOUCH_GESTURE_POSSIBLE</h3>
+<pre class="signature"><code>TOUCH_GESTURE_POSSIBLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TouchGestureState.TOUCH_GESTURE_ACTIVE">
+<h3><span class="kind">value</span> TouchGestureState.TOUCH_GESTURE_ACTIVE</h3>
+<pre class="signature"><code>TOUCH_GESTURE_ACTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TouchGestureState.TOUCH_GESTURE_DONE">
+<h3><span class="kind">value</span> TouchGestureState.TOUCH_GESTURE_DONE</h3>
+<pre class="signature"><code>TOUCH_GESTURE_DONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TouchGestureSet">
+<h2><span class="kind">class</span> TouchGestureSet</h2>
+<pre class="signature"><code>class TouchGestureSet implements IViewTouchHandler, IViewTouchGestureHandler</code></pre>
+<p>Delivers every frame to every recognizer, so they run at the same time.</p>
+<section class="symbol" id="TouchGestureSet.add">
+<h3><span class="kind">method</span> TouchGestureSet.add</h3>
+<pre class="signature"><code>public TouchGestureSet add(ITouchGestureRecognizer recognizer)</code></pre>
+<p>Adds a recognizer to the set receiving touch frames.</p>
+</section>
+<section class="symbol" id="TouchGestureSet.recognizerCount">
+<h3><span class="kind">method</span> TouchGestureSet.recognizerCount</h3>
+<pre class="signature"><code>public int recognizerCount()</code></pre>
+<p>Number of registered touch recognizers.</p>
+</section>
+<section class="symbol" id="TouchGestureSet.touches">
+<h3><span class="kind">method</span> TouchGestureSet.touches</h3>
+<pre class="signature"><code>public bool touches(AppTouchEvent event)</code></pre>
+<p>Takes the whole stream, so the view keeps it from begin to end.</p>
+</section>
+<section class="symbol" id="TouchGestureSet.touchGesture">
+<h3><span class="kind">method</span> TouchGestureSet.touchGesture</h3>
+<pre class="signature"><code>public bool touchGesture(AppTouchEvent event)</code></pre>
+<p>Dispatches a provider-recognized gesture through the gesture set.</p>
+</section>
+<section class="symbol" id="TouchGestureSet.reset">
+<h3><span class="kind">method</span> TouchGestureSet.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Resets each registered recognizer's tracking state.</p>
+</section>
+</section>
+<section class="symbol" id="PinchGesture">
+<h2><span class="kind">class</span> PinchGesture</h2>
+<pre class="signature"><code>class PinchGesture</code></pre>
+<p>Recognized change in finger separation around a touch centroid.</p>
+<section class="symbol" id="PinchGesture.phase">
+<h3><span class="kind">field</span> PinchGesture.phase</h3>
+<pre class="signature"><code>public AppGesturePhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="PinchGesture.fingers">
+<h3><span class="kind">field</span> PinchGesture.fingers</h3>
+<pre class="signature"><code>public int fingers</code></pre>
+<p>Number of fingers participating in the gesture.</p>
+</section>
+<section class="symbol" id="PinchGesture.scale">
+<h3><span class="kind">field</span> PinchGesture.scale</h3>
+<pre class="signature"><code>public double scale</code></pre>
+<p>Spread relative to the spread when the fingers came down.</p>
+</section>
+<section class="symbol" id="PinchGesture.centroidX">
+<h3><span class="kind">field</span> PinchGesture.centroidX</h3>
+<pre class="signature"><code>public double centroidX</code></pre>
+<p>Horizontal center of the active fingers.</p>
+</section>
+<section class="symbol" id="PinchGesture.centroidY">
+<h3><span class="kind">field</span> PinchGesture.centroidY</h3>
+<pre class="signature"><code>public double centroidY</code></pre>
+<p>Vertical center of the active fingers.</p>
+</section>
+<section class="symbol" id="PinchGesture.velocity">
+<h3><span class="kind">field</span> PinchGesture.velocity</h3>
+<pre class="signature"><code>public double velocity</code></pre>
+<p>Scale per second.</p>
+</section>
+<section class="symbol" id="PinchGesture.timestamp">
+<h3><span class="kind">field</span> PinchGesture.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="PinchGesture.PinchGesture">
+<h3><span class="kind">constructor</span> PinchGesture.PinchGesture</h3>
+<pre class="signature"><code>public PinchGesture(AppGesturePhase phase, int fingers, double scale, double centroidX, double centroidY, double velocity, double timestamp)</code></pre>
+<p>Captures pinch scale, centroid and velocity at one point in the gesture.</p>
+</section>
+</section>
+<section class="symbol" id="IPinchGestureHandler">
+<h2><span class="kind">interface</span> IPinchGestureHandler</h2>
+<pre class="signature"><code>interface IPinchGestureHandler</code></pre>
+<p>Receives pinch updates with scale, phase and centroid.</p>
+<section class="symbol" id="IPinchGestureHandler.pinch">
+<h3><span class="kind">method</span> IPinchGestureHandler.pinch</h3>
+<pre class="signature"><code>void pinch(PinchGesture gesture)</code></pre>
+<p>Receives a pinch update from the recognizer.</p>
+</section>
+</section>
+<section class="symbol" id="PinchGestureRecognizer">
+<h2><span class="kind">class</span> PinchGestureRecognizer</h2>
+<pre class="signature"><code>class PinchGestureRecognizer implements ITouchGestureRecognizer</code></pre>
+<p>Fingers moving apart or together. Begins when the scale has changed by <code>minimumScaleChange</code> (a fraction of the starting spread).</p>
+<section class="symbol" id="PinchGestureRecognizer.minimumScaleChange">
+<h3><span class="kind">field</span> PinchGestureRecognizer.minimumScaleChange</h3>
+<pre class="signature"><code>public double minimumScaleChange</code></pre>
+<p>Change in finger separation required to recognize a pinch.</p>
+</section>
+<section class="symbol" id="PinchGestureRecognizer.PinchGestureRecognizer">
+<h3><span class="kind">constructor</span> PinchGestureRecognizer.PinchGestureRecognizer</h3>
+<pre class="signature"><code>public PinchGestureRecognizer(IPinchGestureHandler handler, int fingers = 2)</code></pre>
+<p>Tracks a pinch with the requested finger count and delivers updates to the handler.</p>
+</section>
+<section class="symbol" id="PinchGestureRecognizer.isActive">
+<h3><span class="kind">method</span> PinchGestureRecognizer.isActive</h3>
+<pre class="signature"><code>public bool isActive()</code></pre>
+<p>Reports whether this recognizer has an active gesture.</p>
+</section>
+<section class="symbol" id="PinchGestureRecognizer.reset">
+<h3><span class="kind">method</span> PinchGestureRecognizer.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Discards the recognizer's current contacts and gesture progress.</p>
+</section>
+<section class="symbol" id="PinchGestureRecognizer.touches">
+<h3><span class="kind">method</span> PinchGestureRecognizer.touches</h3>
+<pre class="signature"><code>public void touches(AppTouchEvent event)</code></pre>
+<p>Processes the latest touch frame and reports whether the recognizer consumed it.</p>
+</section>
+</section>
+<section class="symbol" id="PanGesture">
+<h2><span class="kind">class</span> PanGesture</h2>
+<pre class="signature"><code>class PanGesture</code></pre>
+<p>Recognized translation and velocity of a touch cluster.</p>
+<section class="symbol" id="PanGesture.phase">
+<h3><span class="kind">field</span> PanGesture.phase</h3>
+<pre class="signature"><code>public AppGesturePhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="PanGesture.fingers">
+<h3><span class="kind">field</span> PanGesture.fingers</h3>
+<pre class="signature"><code>public int fingers</code></pre>
+<p>Number of fingers participating in the gesture.</p>
+</section>
+<section class="symbol" id="PanGesture.translationX">
+<h3><span class="kind">field</span> PanGesture.translationX</h3>
+<pre class="signature"><code>public double translationX</code></pre>
+<p>Centroid travel since the gesture's fingers came down, in points.</p>
+</section>
+<section class="symbol" id="PanGesture.translationY">
+<h3><span class="kind">field</span> PanGesture.translationY</h3>
+<pre class="signature"><code>public double translationY</code></pre>
+<p>Vertical displacement since the gesture began.</p>
+</section>
+<section class="symbol" id="PanGesture.centroidX">
+<h3><span class="kind">field</span> PanGesture.centroidX</h3>
+<pre class="signature"><code>public double centroidX</code></pre>
+<p>Horizontal center of the active fingers.</p>
+</section>
+<section class="symbol" id="PanGesture.centroidY">
+<h3><span class="kind">field</span> PanGesture.centroidY</h3>
+<pre class="signature"><code>public double centroidY</code></pre>
+<p>Vertical center of the active fingers.</p>
+</section>
+<section class="symbol" id="PanGesture.velocityX">
+<h3><span class="kind">field</span> PanGesture.velocityX</h3>
+<pre class="signature"><code>public double velocityX</code></pre>
+<p>Points per second.</p>
+</section>
+<section class="symbol" id="PanGesture.velocityY">
+<h3><span class="kind">field</span> PanGesture.velocityY</h3>
+<pre class="signature"><code>public double velocityY</code></pre>
+<p>Vertical component of gesture velocity.</p>
+</section>
+<section class="symbol" id="PanGesture.surfaceWidth">
+<h3><span class="kind">field</span> PanGesture.surfaceWidth</h3>
+<pre class="signature"><code>public double surfaceWidth</code></pre>
+<p>Width of the touch surface used to interpret coordinates.</p>
+</section>
+<section class="symbol" id="PanGesture.surfaceHeight">
+<h3><span class="kind">field</span> PanGesture.surfaceHeight</h3>
+<pre class="signature"><code>public double surfaceHeight</code></pre>
+<p>Height of the touch surface used to interpret coordinates.</p>
+</section>
+<section class="symbol" id="PanGesture.timestamp">
+<h3><span class="kind">field</span> PanGesture.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="PanGesture.PanGesture">
+<h3><span class="kind">constructor</span> PanGesture.PanGesture</h3>
+<pre class="signature"><code>public PanGesture(AppGesturePhase phase, int fingers, double translationX, double translationY, double centroidX, double centroidY, double velocityX, double velocityY, double surfaceWidth, double surfaceHeight, double timestamp)</code></pre>
+<p>Captures translation, centroid, velocity and surface dimensions at one point in a pan.</p>
+</section>
+</section>
+<section class="symbol" id="IPanGestureHandler">
+<h2><span class="kind">interface</span> IPanGestureHandler</h2>
+<pre class="signature"><code>interface IPanGestureHandler</code></pre>
+<p>Receives pan updates with translation, centroid and velocity.</p>
+<section class="symbol" id="IPanGestureHandler.pan">
+<h3><span class="kind">method</span> IPanGestureHandler.pan</h3>
+<pre class="signature"><code>void pan(PanGesture gesture)</code></pre>
+<p>Receives a pan update from the recognizer.</p>
+</section>
+</section>
+<section class="symbol" id="PanGestureRecognizer">
+<h2><span class="kind">class</span> PanGestureRecognizer</h2>
+<pre class="signature"><code>class PanGestureRecognizer implements ITouchGestureRecognizer</code></pre>
+<p>The centroid of <code>minimumFingers</code> to <code>maximumFingers</code> fingers moving together. A finger joining or lifting inside the range moves the reference, never the translation. Begins after <code>slop</code> points.</p>
+<section class="symbol" id="PanGestureRecognizer.slop">
+<h3><span class="kind">field</span> PanGestureRecognizer.slop</h3>
+<pre class="signature"><code>public double slop</code></pre>
+<p>Movement tolerated before recognizing a pan.</p>
+</section>
+<section class="symbol" id="PanGestureRecognizer.PanGestureRecognizer">
+<h3><span class="kind">constructor</span> PanGestureRecognizer.PanGestureRecognizer</h3>
+<pre class="signature"><code>public PanGestureRecognizer(IPanGestureHandler handler, int minimumFingers = 1, int maximumFingers = 0)</code></pre>
+<p>Tracks panning with the specified range of finger counts and delivers updates to the handler.</p>
+</section>
+<section class="symbol" id="PanGestureRecognizer.isActive">
+<h3><span class="kind">method</span> PanGestureRecognizer.isActive</h3>
+<pre class="signature"><code>public bool isActive()</code></pre>
+<p>Reports whether this recognizer has an active gesture.</p>
+</section>
+<section class="symbol" id="PanGestureRecognizer.reset">
+<h3><span class="kind">method</span> PanGestureRecognizer.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Discards the recognizer's current contacts and gesture progress.</p>
+</section>
+<section class="symbol" id="PanGestureRecognizer.touches">
+<h3><span class="kind">method</span> PanGestureRecognizer.touches</h3>
+<pre class="signature"><code>public void touches(AppTouchEvent event)</code></pre>
+<p>Processes the latest touch frame and reports whether the recognizer consumed it.</p>
+</section>
+</section>
+<section class="symbol" id="RotateGesture">
+<h2><span class="kind">class</span> RotateGesture</h2>
+<pre class="signature"><code>class RotateGesture</code></pre>
+<p>Recognized rotation of a touch cluster around its centroid.</p>
+<section class="symbol" id="RotateGesture.phase">
+<h3><span class="kind">field</span> RotateGesture.phase</h3>
+<pre class="signature"><code>public AppGesturePhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="RotateGesture.fingers">
+<h3><span class="kind">field</span> RotateGesture.fingers</h3>
+<pre class="signature"><code>public int fingers</code></pre>
+<p>Number of fingers participating in the gesture.</p>
+</section>
+<section class="symbol" id="RotateGesture.rotation">
+<h3><span class="kind">field</span> RotateGesture.rotation</h3>
+<pre class="signature"><code>public double rotation</code></pre>
+<p>Radians since the fingers came down, counterclockwise on screen positive.</p>
+</section>
+<section class="symbol" id="RotateGesture.centroidX">
+<h3><span class="kind">field</span> RotateGesture.centroidX</h3>
+<pre class="signature"><code>public double centroidX</code></pre>
+<p>Horizontal center of the active fingers.</p>
+</section>
+<section class="symbol" id="RotateGesture.centroidY">
+<h3><span class="kind">field</span> RotateGesture.centroidY</h3>
+<pre class="signature"><code>public double centroidY</code></pre>
+<p>Vertical center of the active fingers.</p>
+</section>
+<section class="symbol" id="RotateGesture.velocity">
+<h3><span class="kind">field</span> RotateGesture.velocity</h3>
+<pre class="signature"><code>public double velocity</code></pre>
+<p>Radians per second.</p>
+</section>
+<section class="symbol" id="RotateGesture.timestamp">
+<h3><span class="kind">field</span> RotateGesture.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="RotateGesture.RotateGesture">
+<h3><span class="kind">constructor</span> RotateGesture.RotateGesture</h3>
+<pre class="signature"><code>public RotateGesture(AppGesturePhase phase, int fingers, double rotation, double centroidX, double centroidY, double velocity, double timestamp)</code></pre>
+<p>Captures angular displacement, centroid and angular velocity at a timestamp.</p>
+</section>
+</section>
+<section class="symbol" id="IRotateGestureHandler">
+<h2><span class="kind">interface</span> IRotateGestureHandler</h2>
+<pre class="signature"><code>interface IRotateGestureHandler</code></pre>
+<p>Receives rotation updates from the registered gesture recognizer.</p>
+<section class="symbol" id="IRotateGestureHandler.rotate">
+<h3><span class="kind">method</span> IRotateGestureHandler.rotate</h3>
+<pre class="signature"><code>void rotate(RotateGesture gesture)</code></pre>
+<p>Receives a rotation update from the recognizer.</p>
+</section>
+</section>
+<section class="symbol" id="RotateGestureRecognizer">
+<h2><span class="kind">class</span> RotateGestureRecognizer</h2>
+<pre class="signature"><code>class RotateGestureRecognizer implements ITouchGestureRecognizer</code></pre>
+<p>Fingers turning around their centroid. Begins after <code>minimumRotation</code> radians.</p>
+<section class="symbol" id="RotateGestureRecognizer.minimumRotation">
+<h3><span class="kind">field</span> RotateGestureRecognizer.minimumRotation</h3>
+<pre class="signature"><code>public double minimumRotation</code></pre>
+<p>Angular change required before recognizing rotation.</p>
+</section>
+<section class="symbol" id="RotateGestureRecognizer.RotateGestureRecognizer">
+<h3><span class="kind">constructor</span> RotateGestureRecognizer.RotateGestureRecognizer</h3>
+<pre class="signature"><code>public RotateGestureRecognizer(IRotateGestureHandler handler, int fingers = 2)</code></pre>
+<p>Tracks rotation for the configured finger count and delivers updates to the handler.</p>
+</section>
+<section class="symbol" id="RotateGestureRecognizer.isActive">
+<h3><span class="kind">method</span> RotateGestureRecognizer.isActive</h3>
+<pre class="signature"><code>public bool isActive()</code></pre>
+<p>Reports whether this recognizer has an active gesture.</p>
+</section>
+<section class="symbol" id="RotateGestureRecognizer.reset">
+<h3><span class="kind">method</span> RotateGestureRecognizer.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Discards the recognizer's current contacts and gesture progress.</p>
+</section>
+<section class="symbol" id="RotateGestureRecognizer.touches">
+<h3><span class="kind">method</span> RotateGestureRecognizer.touches</h3>
+<pre class="signature"><code>public void touches(AppTouchEvent event)</code></pre>
+<p>Processes the latest touch frame and reports whether the recognizer consumed it.</p>
+</section>
+</section>
+<section class="symbol" id="SwipeDirection">
+<h2><span class="kind">enum</span> SwipeDirection</h2>
+<pre class="signature"><code>enum SwipeDirection</code></pre>
+<p>Bits, so a recognizer can accept several directions.</p>
+<section class="symbol" id="SwipeDirection.SWIPE_LEFT">
+<h3><span class="kind">value</span> SwipeDirection.SWIPE_LEFT</h3>
+<pre class="signature"><code>SWIPE_LEFT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwipeDirection.SWIPE_RIGHT">
+<h3><span class="kind">value</span> SwipeDirection.SWIPE_RIGHT</h3>
+<pre class="signature"><code>SWIPE_RIGHT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwipeDirection.SWIPE_UP">
+<h3><span class="kind">value</span> SwipeDirection.SWIPE_UP</h3>
+<pre class="signature"><code>SWIPE_UP = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwipeDirection.SWIPE_DOWN">
+<h3><span class="kind">value</span> SwipeDirection.SWIPE_DOWN</h3>
+<pre class="signature"><code>SWIPE_DOWN = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SwipeGesture">
+<h2><span class="kind">class</span> SwipeGesture</h2>
+<pre class="signature"><code>class SwipeGesture</code></pre>
+<p>A discrete gesture: reported once, when recognized.</p>
+<section class="symbol" id="SwipeGesture.direction">
+<h3><span class="kind">field</span> SwipeGesture.direction</h3>
+<pre class="signature"><code>public SwipeDirection direction</code></pre>
+<p>Recognized direction of travel.</p>
+</section>
+<section class="symbol" id="SwipeGesture.fingers">
+<h3><span class="kind">field</span> SwipeGesture.fingers</h3>
+<pre class="signature"><code>public int fingers</code></pre>
+<p>Number of fingers participating in the gesture.</p>
+</section>
+<section class="symbol" id="SwipeGesture.velocityX">
+<h3><span class="kind">field</span> SwipeGesture.velocityX</h3>
+<pre class="signature"><code>public double velocityX</code></pre>
+<p>Points per second at recognition.</p>
+</section>
+<section class="symbol" id="SwipeGesture.velocityY">
+<h3><span class="kind">field</span> SwipeGesture.velocityY</h3>
+<pre class="signature"><code>public double velocityY</code></pre>
+<p>Vertical component of gesture velocity.</p>
+</section>
+<section class="symbol" id="SwipeGesture.timestamp">
+<h3><span class="kind">field</span> SwipeGesture.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="SwipeGesture.SwipeGesture">
+<h3><span class="kind">constructor</span> SwipeGesture.SwipeGesture</h3>
+<pre class="signature"><code>public SwipeGesture(SwipeDirection direction, int fingers, double velocityX, double velocityY, double timestamp)</code></pre>
+<p>Captures the recognized swipe direction, finger count and terminal velocity.</p>
+</section>
+</section>
+<section class="symbol" id="ISwipeGestureHandler">
+<h2><span class="kind">interface</span> ISwipeGestureHandler</h2>
+<pre class="signature"><code>interface ISwipeGestureHandler</code></pre>
+<p>Receives completed swipe gestures and their direction.</p>
+<section class="symbol" id="ISwipeGestureHandler.swipe">
+<h3><span class="kind">method</span> ISwipeGestureHandler.swipe</h3>
+<pre class="signature"><code>void swipe(SwipeGesture gesture)</code></pre>
+<p>Receives a directional swipe from the recognizer.</p>
+</section>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer">
+<h2><span class="kind">class</span> SwipeGestureRecognizer</h2>
+<pre class="signature"><code>class SwipeGestureRecognizer implements ITouchGestureRecognizer</code></pre>
+<p><code>fingers</code> fingers moving quickly along one axis. Recognized once the centroid has covered <code>minimumDistance</code> points along a direction in <code>directions</code> (a mask of SwipeDirection bits), at least <code>axisRatio</code> times its travel across that axis, at <code>minimumSpeed</code> points per second or more, within <code>maximumDuration</code> seconds of the fingers coming down.</p>
+<section class="symbol" id="SwipeGestureRecognizer.minimumDistance">
+<h3><span class="kind">field</span> SwipeGestureRecognizer.minimumDistance</h3>
+<pre class="signature"><code>public double minimumDistance</code></pre>
+<p>Minimum travel required for a swipe.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.minimumSpeed">
+<h3><span class="kind">field</span> SwipeGestureRecognizer.minimumSpeed</h3>
+<pre class="signature"><code>public double minimumSpeed</code></pre>
+<p>Minimum velocity required for a swipe.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.maximumDuration">
+<h3><span class="kind">field</span> SwipeGestureRecognizer.maximumDuration</h3>
+<pre class="signature"><code>public double maximumDuration</code></pre>
+<p>Longest gesture duration that qualifies as a swipe.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.axisRatio">
+<h3><span class="kind">field</span> SwipeGestureRecognizer.axisRatio</h3>
+<pre class="signature"><code>public double axisRatio</code></pre>
+<p>Minimum dominance of the major movement axis for a directional swipe.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.SwipeGestureRecognizer">
+<h3><span class="kind">constructor</span> SwipeGestureRecognizer.SwipeGestureRecognizer</h3>
+<pre class="signature"><code>public SwipeGestureRecognizer(ISwipeGestureHandler handler, int fingers, int directions = 15)</code></pre>
+<p>Recognizes the requested finger count and direction mask before delivering a swipe.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.reset">
+<h3><span class="kind">method</span> SwipeGestureRecognizer.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Discards the recognizer's current contacts and gesture progress.</p>
+</section>
+<section class="symbol" id="SwipeGestureRecognizer.touches">
+<h3><span class="kind">method</span> SwipeGestureRecognizer.touches</h3>
+<pre class="signature"><code>public void touches(AppTouchEvent event)</code></pre>
+<p>Processes the latest touch frame and reports whether the recognizer consumed it.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

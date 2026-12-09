@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealtimeAudioRouter · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li class="current"><a href="../../Media/Audio/index.html">Media.Audio</a>
+<ul>
+<li><a href="../../Media/Audio/Audio.html">Audio</a></li>
+<li><a href="../../Media/Audio/AudioDevice.html">AudioDevice</a></li>
+<li><a href="../../Media/Audio/RealtimeAudio.html">RealtimeAudio</a></li>
+<li><a href="../../Media/Audio/RealtimeAudioRouter.html">RealtimeAudioRouter</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RealtimeAudioRouter</h1>
+<p class="crumbs"><a href="../../Media/Audio/index.html">Media.Audio</a></p>
+<pre class="import"><code>import Library.Media.Audio.RealtimeAudioRouter;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A fixed-capacity selector that lets one device session play any of several realtime programs, one at a time, switching between them without reopening the device.</p>
+<p>A device session runs the router's <code>providerProgram()</code> for its whole life. A control thread attaches prepared programs to slots and asks for one of them to play; on each block the callback calls exactly that program and gives the others nothing, so any mixing belongs inside a program. Switching fades the old program out and the new one in, <code>handoffFrames</code> frames each.</p>
+<p>Requests travel to the callback through a 64-entry queue and take effect at the start of the next block. <code>detach</code> closes the slot's gate and waits for a call already inside it, so once it succeeds the program's context may be released. <code>closeAfterProviderDrain</code> frees the router and is valid only after the session running <code>providerProgram()</code> has completed its <code>drain</code>.</p>
+<p>Every member except the callback belongs to one control thread.</p>
+<p class="see">See also: <a href="../../Media/Audio/RealtimeAudioRouter.html#RealtimeAudioRouter"><code>RealtimeAudioRouter</code></a></p>
+<ul class="contents">
+<li><a href="#RealtimeAudioRouteStatus"><code>RealtimeAudioRouteStatus</code></a> <span class="kind">enum</span> The outcome of a router request.</li>
+<li><a href="#RealtimeAudioRouteAttachment"><code>RealtimeAudioRouteAttachment</code></a> <span class="kind">class</span> A handle to one attached program: its slot and the generation that slot took when the program was attached.</li>
+<li><a href="#RealtimeAudioRouteActivation"><code>RealtimeAudioRouteActivation</code></a> <span class="kind">class</span> A handle to one activation request, needed to deactivate it.</li>
+<li><a href="#RealtimeAudioRouteAttachResult"><code>RealtimeAudioRouteAttachResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeAudioRouter.attach</code>: an attachment, or a status.</li>
+<li><a href="#RealtimeAudioRouteActivateResult"><code>RealtimeAudioRouteActivateResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeAudioRouter.activate</code>: an activation, or a status.</li>
+<li><a href="#BtrcRealtimeAudioRouteSlot"><code>BtrcRealtimeAudioRouteSlot</code></a> <span class="kind">struct</span> Internal: one slot of the router's callback state. Only the router reads or writes it.</li>
+<li><a href="#BtrcRealtimeAudioRouteCommand"><code>BtrcRealtimeAudioRouteCommand</code></a> <span class="kind">struct</span> Internal: one request in the router's queue to the callback.</li>
+<li><a href="#BtrcRealtimeAudioRouterAtomicIndex"><code>BtrcRealtimeAudioRouterAtomicIndex</code></a> <span class="kind">enum</span> Internal: positions in the router's array of atomics.</li>
+<li><a href="#BtrcRealtimeAudioRouterTransitionDirection"><code>BtrcRealtimeAudioRouterTransitionDirection</code></a> <span class="kind">enum</span> Internal: the fade the callback is running.</li>
+<li><a href="#BtrcRealtimeAudioRouterContext"><code>BtrcRealtimeAudioRouterContext</code></a> <span class="kind">struct</span> Internal: the plain-data state the router's callback works on, allocated once by the constructor.</li>
+<li><a href="#btrcRealtimeAudioRouterSlotGate"><code>btrcRealtimeAudioRouterSlotGate</code></a> <span class="kind">function</span> Internal: the gate atomic of one slot. Runs on the callback thread.</li>
+<li><a href="#btrcRealtimeAudioRouterSameRoute"><code>btrcRealtimeAudioRouterSameRoute</code></a> <span class="kind">function</span> Internal: whether two slot and generation pairs name the same program.</li>
+<li><a href="#btrcRealtimeAudioRouterSelect"><code>btrcRealtimeAudioRouterSelect</code></a> <span class="kind">function</span> Internal: applies one queued request on the callback thread, starting a fade or switching at once.</li>
+<li><a href="#btrcRealtimeAudioRouterDrainCommands"><code>btrcRealtimeAudioRouterDrainCommands</code></a> <span class="kind">function</span> Internal: applies up to 64 queued requests at the start of a block.</li>
+<li><a href="#btrcRealtimeAudioRouterInvokeCurrent"><code>btrcRealtimeAudioRouterInvokeCurrent</code></a> <span class="kind">function</span> Internal: calls the selected program through its slot's gate.</li>
+<li><a href="#btrcRealtimeAudioRouterApplyGain"><code>btrcRealtimeAudioRouterApplyGain</code></a> <span class="kind">function</span> Internal: applies the fade gain to a block the selected program wrote.</li>
+<li><a href="#btrcRealtimeAudioRouterProcess"><code>btrcRealtimeAudioRouterProcess</code></a> <span class="kind">function</span> Internal: the router's callback, the function <code>providerProgram()</code> carries.</li>
+<li><a href="#RealtimeAudioRouter"><code>RealtimeAudioRouter</code></a> <span class="kind">class</span> Lets one device session play any of up to 16 attached realtime programs, switching between them with a short fade.</li>
+</ul>
+<section class="symbol" id="RealtimeAudioRouteStatus">
+<h2><span class="kind">enum</span> RealtimeAudioRouteStatus</h2>
+<pre class="signature"><code>enum RealtimeAudioRouteStatus</code></pre>
+<p>The outcome of a router request.</p>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_OK">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_OK</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_OK</code></pre>
+<p>Done, or queued for the next block.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</code></pre>
+<p>The attachment, activation or program was null.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED</code></pre>
+<p>Every slot holds a program.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT</code></pre>
+<p>The attachment no longer names an attached program: it was detached, or it was never this router's.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_STALE_ACTIVATION">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_STALE_ACTIVATION</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_STALE_ACTIVATION</code></pre>
+<p>The activation is not the latest one: another activation, a deactivation or a detach has happened since.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_BUSY">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_BUSY</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_BUSY</code></pre>
+<p>64 requests are still waiting for the callback; try again after a block has run.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_CLOSED">
+<h3><span class="kind">value</span> RealtimeAudioRouteStatus.REALTIME_AUDIO_ROUTE_CLOSED</h3>
+<pre class="signature"><code>REALTIME_AUDIO_ROUTE_CLOSED</code></pre>
+<p>The router has been closed.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachment">
+<h2><span class="kind">class</span> RealtimeAudioRouteAttachment</h2>
+<pre class="signature"><code>class RealtimeAudioRouteAttachment</code></pre>
+<p>A handle to one attached program: its slot and the generation that slot took when the program was attached.</p>
+<p>Every attach takes a new generation, so an attachment kept after <code>detach</code> stays stale even when its slot is reused.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudioRouter;
+
+var router = RealtimeAudioRouter(1, 0);
+var madeUp = RealtimeAudioRouteAttachment(0, 99ULL);
+if (router.activate(madeUp).status() != REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT) { return 1; }
+if (router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioRouteAttachment.RealtimeAudioRouteAttachment">
+<h3><span class="kind">constructor</span> RealtimeAudioRouteAttachment.RealtimeAudioRouteAttachment</h3>
+<pre class="signature"><code>public RealtimeAudioRouteAttachment(int slot, unsigned long long generation)</code></pre>
+<p>Makes a handle; the router makes them in <code>attach</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime audio route attachment&quot; when <code>slot</code> is negative or <code>generation</code> is 0</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachment.slot">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachment.slot</h3>
+<pre class="signature"><code>public int slot()</code></pre>
+<p>The slot the program sits in.</p>
+<h4>Returns</h4>
+<p>a zero-based slot index</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachment.generation">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachment.generation</h3>
+<pre class="signature"><code>public unsigned long long generation()</code></pre>
+<p>The generation the slot took when the program was attached.</p>
+<h4>Returns</h4>
+<p>a nonzero number</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivation">
+<h2><span class="kind">class</span> RealtimeAudioRouteActivation</h2>
+<pre class="signature"><code>class RealtimeAudioRouteActivation</code></pre>
+<p>A handle to one activation request, needed to deactivate it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudioRouter;
+
+var router = RealtimeAudioRouter(1, 0);
+var never = RealtimeAudioRouteActivation(0, 1ULL, 1ULL);
+if (router.deactivate(never) != REALTIME_AUDIO_ROUTE_STALE_ACTIVATION) { return 1; }
+if (router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioRouteActivation.RealtimeAudioRouteActivation">
+<h3><span class="kind">constructor</span> RealtimeAudioRouteActivation.RealtimeAudioRouteActivation</h3>
+<pre class="signature"><code>public RealtimeAudioRouteActivation(int slot, unsigned long long attachmentGeneration, unsigned long long generation)</code></pre>
+<p>Makes a handle; the router makes them in <code>activate</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime audio route activation&quot; when <code>slot</code> is negative or a generation is 0</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivation.slot">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivation.slot</h3>
+<pre class="signature"><code>public int slot()</code></pre>
+<p>The slot that was activated.</p>
+<h4>Returns</h4>
+<p>a zero-based slot index</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivation.attachmentGeneration">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivation.attachmentGeneration</h3>
+<pre class="signature"><code>public unsigned long long attachmentGeneration()</code></pre>
+<p>The generation of the attachment that was activated.</p>
+<h4>Returns</h4>
+<p>a nonzero number</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivation.generation">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivation.generation</h3>
+<pre class="signature"><code>public unsigned long long generation()</code></pre>
+<p>The activation's own generation.</p>
+<h4>Returns</h4>
+<p>a nonzero number, larger for a later request</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachResult">
+<h2><span class="kind">class</span> RealtimeAudioRouteAttachResult</h2>
+<pre class="signature"><code>class RealtimeAudioRouteAttachResult</code></pre>
+<p>The outcome of <code>RealtimeAudioRouter.attach</code>: an attachment, or a status.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudioRouter;
+
+var router = RealtimeAudioRouter(1, 0);
+var attached = router.attach(null);
+if (attached.succeeded() || attached.status() != REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT) { return 1; }
+bool threw = false;
+try { attached.attachment(); } catch (string error) { threw = error == &quot;realtime audio route attach failed&quot;; }
+if (!threw || router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioRouteAttachResult.Attached">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachResult.Attached</h3>
+<pre class="signature"><code>class RealtimeAudioRouteAttachResult Attached(RealtimeAudioRouteAttachment attachment)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>attachment</code></p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachResult.Failed">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachResult.Failed</h3>
+<pre class="signature"><code>class RealtimeAudioRouteAttachResult Failed(RealtimeAudioRouteStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Returns</h4>
+<p>a result with no attachment</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachResult.succeeded">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the program was attached.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_AUDIO_ROUTE_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachResult.status">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachResult.status</h3>
+<pre class="signature"><code>public RealtimeAudioRouteStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_AUDIO_ROUTE_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteAttachResult.attachment">
+<h3><span class="kind">method</span> RealtimeAudioRouteAttachResult.attachment</h3>
+<pre class="signature"><code>public RealtimeAudioRouteAttachment attachment()</code></pre>
+<p>The attachment.</p>
+<h4>Returns</h4>
+<p>the attachment of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime audio route attach failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivateResult">
+<h2><span class="kind">class</span> RealtimeAudioRouteActivateResult</h2>
+<pre class="signature"><code>class RealtimeAudioRouteActivateResult</code></pre>
+<p>The outcome of <code>RealtimeAudioRouter.activate</code>: an activation, or a status.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudioRouter;
+
+var router = RealtimeAudioRouter(1, 0);
+var activated = router.activate(null);
+if (activated.succeeded() || activated.status() != REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT) { return 1; }
+bool threw = false;
+try { activated.activation(); } catch (string error) { threw = error == &quot;realtime audio route activate failed&quot;; }
+if (!threw || router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioRouteActivateResult.Activated">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivateResult.Activated</h3>
+<pre class="signature"><code>class RealtimeAudioRouteActivateResult Activated(RealtimeAudioRouteActivation activation)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>activation</code></p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivateResult.Failed">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivateResult.Failed</h3>
+<pre class="signature"><code>class RealtimeAudioRouteActivateResult Failed(RealtimeAudioRouteStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Returns</h4>
+<p>a result with no activation</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivateResult.succeeded">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivateResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the request was queued.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_AUDIO_ROUTE_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivateResult.status">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivateResult.status</h3>
+<pre class="signature"><code>public RealtimeAudioRouteStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_AUDIO_ROUTE_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouteActivateResult.activation">
+<h3><span class="kind">method</span> RealtimeAudioRouteActivateResult.activation</h3>
+<pre class="signature"><code>public RealtimeAudioRouteActivation activation()</code></pre>
+<p>The activation.</p>
+<h4>Returns</h4>
+<p>the activation of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime audio route activate failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteSlot">
+<h2><span class="kind">struct</span> BtrcRealtimeAudioRouteSlot</h2>
+<pre class="signature"><code>struct BtrcRealtimeAudioRouteSlot</code></pre>
+<p>Internal: one slot of the router's callback state. Only the router reads or writes it.</p>
+<section class="symbol" id="BtrcRealtimeAudioRouteSlot.process">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteSlot.process</h3>
+<pre class="signature"><code>RealtimeAudioProcess process</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteSlot.context">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteSlot.context</h3>
+<pre class="signature"><code>void* context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteSlot.generation">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteSlot.generation</h3>
+<pre class="signature"><code>unsigned long long generation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteSlot.occupied">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteSlot.occupied</h3>
+<pre class="signature"><code>int occupied</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteCommand">
+<h2><span class="kind">struct</span> BtrcRealtimeAudioRouteCommand</h2>
+<pre class="signature"><code>struct BtrcRealtimeAudioRouteCommand</code></pre>
+<p>Internal: one request in the router's queue to the callback.</p>
+<section class="symbol" id="BtrcRealtimeAudioRouteCommand.slot">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteCommand.slot</h3>
+<pre class="signature"><code>int slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteCommand.attachmentGeneration">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteCommand.attachmentGeneration</h3>
+<pre class="signature"><code>unsigned long long attachmentGeneration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouteCommand.activationGeneration">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouteCommand.activationGeneration</h3>
+<pre class="signature"><code>unsigned long long activationGeneration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterAtomicIndex">
+<h2><span class="kind">enum</span> BtrcRealtimeAudioRouterAtomicIndex</h2>
+<pre class="signature"><code>enum BtrcRealtimeAudioRouterAtomicIndex</code></pre>
+<p>Internal: positions in the router's array of atomics.</p>
+<section class="symbol" id="BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_CALLBACK_ACTIVE">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_CALLBACK_ACTIVE</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_CALLBACK_ACTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterAtomicIndex.BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterTransitionDirection">
+<h2><span class="kind">enum</span> BtrcRealtimeAudioRouterTransitionDirection</h2>
+<pre class="signature"><code>enum BtrcRealtimeAudioRouterTransitionDirection</code></pre>
+<p>Internal: the fade the callback is running.</p>
+<section class="symbol" id="BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_STEADY">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_STEADY</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_STEADY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT = -1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_FADE_IN">
+<h3><span class="kind">value</span> BtrcRealtimeAudioRouterTransitionDirection.BTRC_REALTIME_AUDIO_ROUTER_FADE_IN</h3>
+<pre class="signature"><code>BTRC_REALTIME_AUDIO_ROUTER_FADE_IN = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext">
+<h2><span class="kind">struct</span> BtrcRealtimeAudioRouterContext</h2>
+<pre class="signature"><code>struct BtrcRealtimeAudioRouterContext</code></pre>
+<p>Internal: the plain-data state the router's callback works on, allocated once by the constructor.</p>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.slots">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.slots</h3>
+<pre class="signature"><code>struct BtrcRealtimeAudioRouteSlot* slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.atomics">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.atomics</h3>
+<pre class="signature"><code>Atomic&lt;uint&gt;* atomics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.commands">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.commands</h3>
+<pre class="signature"><code>struct SPSCQueueStorage* commands</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.capacity">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.capacity</h3>
+<pre class="signature"><code>int capacity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.handoffFrames">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.handoffFrames</h3>
+<pre class="signature"><code>int handoffFrames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.currentSlot">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.currentSlot</h3>
+<pre class="signature"><code>int currentSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.currentAttachmentGeneration">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.currentAttachmentGeneration</h3>
+<pre class="signature"><code>unsigned long long currentAttachmentGeneration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.pendingSlot">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.pendingSlot</h3>
+<pre class="signature"><code>int pendingSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.pendingAttachmentGeneration">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.pendingAttachmentGeneration</h3>
+<pre class="signature"><code>unsigned long long pendingAttachmentGeneration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.gain">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.gain</h3>
+<pre class="signature"><code>float gain</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.gainStep">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.gainStep</h3>
+<pre class="signature"><code>float gainStep</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.transitionDirection">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.transitionDirection</h3>
+<pre class="signature"><code>int transitionDirection</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcRealtimeAudioRouterContext.routeDiscontinuity">
+<h3><span class="kind">field</span> BtrcRealtimeAudioRouterContext.routeDiscontinuity</h3>
+<pre class="signature"><code>int routeDiscontinuity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterSlotGate">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterSlotGate</h2>
+<pre class="signature"><code>@realtime static Atomic&lt;uint&gt;* btrcRealtimeAudioRouterSlotGate(struct BtrcRealtimeAudioRouterContext* context, int slot)</code></pre>
+<p>Internal: the gate atomic of one slot. Runs on the callback thread.</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterSameRoute">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterSameRoute</h2>
+<pre class="signature"><code>@realtime static bool btrcRealtimeAudioRouterSameRoute(int leftSlot, unsigned long long leftGeneration, int rightSlot, unsigned long long rightGeneration)</code></pre>
+<p>Internal: whether two slot and generation pairs name the same program.</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterSelect">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterSelect</h2>
+<pre class="signature"><code>@realtime static void btrcRealtimeAudioRouterSelect(struct BtrcRealtimeAudioRouterContext* context, int slot, unsigned long long attachmentGeneration)</code></pre>
+<p>Internal: applies one queued request on the callback thread, starting a fade or switching at once.</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterDrainCommands">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterDrainCommands</h2>
+<pre class="signature"><code>@realtime static void btrcRealtimeAudioRouterDrainCommands(struct BtrcRealtimeAudioRouterContext* context)</code></pre>
+<p>Internal: applies up to 64 queued requests at the start of a block.</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterInvokeCurrent">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterInvokeCurrent</h2>
+<pre class="signature"><code>@realtime static bool btrcRealtimeAudioRouterInvokeCurrent(struct BtrcRealtimeAudioRouterContext* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs)</code></pre>
+<p>Internal: calls the selected program through its slot's gate.</p>
+<h4>Returns</h4>
+<p>false when no program is selected, or its slot was detached or reused</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterApplyGain">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterApplyGain</h2>
+<pre class="signature"><code>@realtime static void btrcRealtimeAudioRouterApplyGain(struct BtrcRealtimeAudioRouterContext* context, struct AudioBlockView block, Span&lt;float&gt; outputs)</code></pre>
+<p>Internal: applies the fade gain to a block the selected program wrote.</p>
+</section>
+<section class="symbol" id="btrcRealtimeAudioRouterProcess">
+<h2><span class="kind">function</span> btrcRealtimeAudioRouterProcess</h2>
+<pre class="signature"><code>@realtime static void btrcRealtimeAudioRouterProcess(void* raw, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs)</code></pre>
+<p>Internal: the router's callback, the function <code>providerProgram()</code> carries.</p>
+<p>It silences the output, applies queued requests and calls the selected program, all without allocating, locking or waiting. A block whose sizes do not match its spans is silenced, as is one that arrives during another callback or after the router starts closing.</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter">
+<h2><span class="kind">class</span> RealtimeAudioRouter</h2>
+<pre class="signature"><code>class RealtimeAudioRouter</code></pre>
+<p>Lets one device session play any of up to 16 attached realtime programs, switching between them with a short fade.</p>
+<p>Give <code>providerProgram()</code> to the device session once and keep it there. On each block the callback applies the requests that have arrived, then calls the selected program with the block (its first block after a switch carries both discontinuity flags) or leaves the output silent when none is selected. A switch fades the playing program out over <code>handoffFrames</code> frames, then fades the new one in over as many; activating the playing program again cancels a pending switch. With <code>handoffFrames</code> 0 the switch happens at the block boundary.</p>
+<p>The constructor allocates the callback state; <code>attach</code>, <code>activate</code> and <code>deactivate</code> do not wait and may be called while the session runs, from one control thread. <code>detach</code> and <code>closeAfterProviderDrain</code> block. None of the members may be called from the callback. Destroying a router that is not closed throws &quot;RealtimeAudioRouter destroyed before closeAfterProviderDrain&quot;.</p>
+<h4>Example: Switching between two programs</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Audio.RealtimeAudioRouter;
+
+@realtime void low(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) {
+	size_t count = outputs.length;
+	for (size_t index = 0u; index &lt; count; index++) { outputs.trySet(index, 0.25f); }
+}
+
+@realtime void high(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) {
+	size_t count = outputs.length;
+	for (size_t index = 0u; index &lt; count; index++) { outputs.trySet(index, 0.75f); }
+}
+
+int main() {
+	var router = RealtimeAudioRouter(2, 0);
+	RealtimeAudioProgram device = router.providerProgram();
+	RealtimeAudioProcess process = device.invokePointer();
+	struct AudioBlockView block = {0, 1, 2, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+	const float noInput[1] = {0.0f};
+	float output[2];
+
+	var first = router.attach(RealtimeAudioProgram(low, null)).attachment();
+	var second = router.attach(RealtimeAudioProgram(high, null)).attachment();
+	router.activate(first);
+	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+	if (output[1] != 0.25f) { return 1; }
+	var switched = router.activate(second).activation();
+	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+	if (output[1] != 0.75f) { return 1; }
+	if (router.deactivate(switched) != REALTIME_AUDIO_ROUTE_OK) { return 1; }
+	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+	if (output[1] != 0.0f) { return 1; }
+
+	if (router.detach(first) != REALTIME_AUDIO_ROUTE_OK || router.detach(second) != REALTIME_AUDIO_ROUTE_OK) { return 1; }
+	return router.closeAfterProviderDrain() == REALTIME_AUDIO_ROUTE_OK ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="RealtimeAudioRouter.RealtimeAudioRouter">
+<h3><span class="kind">constructor</span> RealtimeAudioRouter.RealtimeAudioRouter</h3>
+<pre class="signature"><code>public RealtimeAudioRouter(int capacity = 4, int handoffFrames = 240)</code></pre>
+<p>Makes a router with every slot empty and no program selected.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>how many programs can be attached at once, 1 to 16</dd>
+<dt><code>handoffFrames</code></dt><dd>the length of each half of a switch's fade, in frames, 0 to 48000; 0 switches without a fade</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime audio router capacity or handoff&quot; when an argument is out of range</li>
+<li>&quot;realtime audio router allocation failed&quot; or &quot;realtime audio router command queue allocation failed&quot; when memory runs out</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.capacity">
+<h3><span class="kind">method</span> RealtimeAudioRouter.capacity</h3>
+<pre class="signature"><code>public int capacity()</code></pre>
+<p>How many programs can be attached at once.</p>
+<h4>Returns</h4>
+<p>1 to 16</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.handoffFrames">
+<h3><span class="kind">method</span> RealtimeAudioRouter.handoffFrames</h3>
+<pre class="signature"><code>public int handoffFrames()</code></pre>
+<p>The length of each half of a switch's fade.</p>
+<h4>Returns</h4>
+<p>frames, 0 for an immediate switch</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.isClosed">
+<h3><span class="kind">method</span> RealtimeAudioRouter.isClosed</h3>
+<pre class="signature"><code>public bool isClosed()</code></pre>
+<p>Whether <code>closeAfterProviderDrain</code> has run.</p>
+<h4>Returns</h4>
+<p>true once the router is closed</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.providerProgram">
+<h3><span class="kind">method</span> RealtimeAudioRouter.providerProgram</h3>
+<pre class="signature"><code>public RealtimeAudioProgram providerProgram()</code></pre>
+<p>The program to give the device session: the same callback and context on every call.</p>
+<h4>Returns</h4>
+<p>the router's program</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime audio router is closed&quot; after <code>closeAfterProviderDrain</code></li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.attach">
+<h3><span class="kind">method</span> RealtimeAudioRouter.attach</h3>
+<pre class="signature"><code>public RealtimeAudioRouteAttachResult attach(RealtimeAudioProgram? program)</code></pre>
+<p>Puts a program in a free slot without selecting it.</p>
+<p>The program's context must stay alive until <code>detach</code> of this attachment succeeds or the router closes.</p>
+<h4>Returns</h4>
+<p>the attachment; <code>REALTIME_AUDIO_ROUTE_CLOSED</code>; <code>REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</code> for a null program; <code>REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED</code> when every slot is taken</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.activate">
+<h3><span class="kind">method</span> RealtimeAudioRouter.activate</h3>
+<pre class="signature"><code>public RealtimeAudioRouteActivateResult activate(RealtimeAudioRouteAttachment? attachment)</code></pre>
+<p>Asks the callback to switch to an attached program at its next block.</p>
+<h4>Returns</h4>
+<p>the activation, which <code>deactivate</code> takes; <code>REALTIME_AUDIO_ROUTE_CLOSED</code>; <code>REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</code> for null; <code>REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT</code> when the program has been detached; <code>REALTIME_AUDIO_ROUTE_BUSY</code> when 64 requests are still queued</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.deactivate">
+<h3><span class="kind">method</span> RealtimeAudioRouter.deactivate</h3>
+<pre class="signature"><code>public RealtimeAudioRouteStatus deactivate(RealtimeAudioRouteActivation? activation)</code></pre>
+<p>Asks the callback to fade out the selected program and play silence.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>activation</code></dt><dd>the latest activation</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>REALTIME_AUDIO_ROUTE_OK</code> when queued; <code>REALTIME_AUDIO_ROUTE_CLOSED</code>; <code>REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</code> for null; <code>REALTIME_AUDIO_ROUTE_STALE_ACTIVATION</code> when it is not the latest activation; <code>REALTIME_AUDIO_ROUTE_BUSY</code> when 64 requests are still queued</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.detach">
+<h3><span class="kind">method</span> RealtimeAudioRouter.detach</h3>
+<pre class="signature"><code>public RealtimeAudioRouteStatus detach(RealtimeAudioRouteAttachment? attachment)</code></pre>
+<p>Empties a program's slot and waits until the callback can no longer call it.</p>
+<p>Blocks while a call of that program is in progress, with no time limit. Once it returns <code>REALTIME_AUDIO_ROUTE_OK</code> the program's context may be released. A detached program that was playing stops at the next block without a fade, and the router moves to the switch that was pending, or to silence.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_AUDIO_ROUTE_OK</code>; <code>REALTIME_AUDIO_ROUTE_CLOSED</code>; <code>REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT</code> for null; <code>REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT</code> when it was already detached</p>
+</section>
+<section class="symbol" id="RealtimeAudioRouter.closeAfterProviderDrain">
+<h3><span class="kind">method</span> RealtimeAudioRouter.closeAfterProviderDrain</h3>
+<pre class="signature"><code>public RealtimeAudioRouteStatus closeAfterProviderDrain()</code></pre>
+<p>Frees the router's callback state once the device session that runs <code>providerProgram()</code> has drained.</p>
+<p>Call it only after that session's <code>drain</code> has completed: it waits for a call already inside the router, but a session that is still running would call into freed memory. It detaches every program and blocks while a call is in progress.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_AUDIO_ROUTE_OK</code>, also when already closed</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

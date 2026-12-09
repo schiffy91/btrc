@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li class="current"><a href="../Testing/index.html">Testing</a>
+<ul>
+<li><a href="../Testing/Expect.html">Expect</a></li>
+<li><a href="../Testing/QA.html">QA</a></li>
+<li><a href="../Testing/Testing.html">Testing</a></li>
+</ul>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Testing</h1>
+<p class="crumbs"><a href="../Testing/index.html">Testing</a></p>
+<pre class="import"><code>import Library.Testing;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Assertions, scratch directories and test suites for btrc test programs.</p>
+<p>A failed check throws a string that says what was expected and what was found. A <code>TestSuite</code> runs named cases, catches each case's failure, prints one line per failure and a summary, and returns the exit status for <code>main</code>. <code>TestDir</code> gives a case its own temporary directory and removes it when the last reference goes away.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Testing;
+
+void addsUp() {
+    Expect.intEq(2 + 2, 4, &quot;sum&quot;);
+    Expect.strEq(f&quot;{2 + 2}&quot;, &quot;4&quot;);
+}
+
+void writesAFile() {
+    TestDir dir = TestDir(&quot;doc-example-&quot;);
+    string written = dir.writeFile(&quot;notes/today.txt&quot;, &quot;hello&quot;);
+    Expect.isTrue(written.endsWith(&quot;today.txt&quot;));
+}
+
+int main() {
+    TestSuite suite = TestSuite(&quot;doc_example&quot;);
+    suite.add(&quot;adds_up&quot;, addsUp).add(&quot;writes_a_file&quot;, writesAFile);
+    return suite.run();
+}</code></pre>
+<ul class="contents">
+<li><a href="#TestDir"><code>TestDir</code></a> <span class="kind">class</span> A fresh temporary directory for one test, removed with everything in it when the last reference to it is released.</li>
+<li><a href="#TestCase"><code>TestCase</code></a> <span class="kind">class</span> One named test: a function that passes by returning and fails by throwing.</li>
+<li><a href="#TestSuite"><code>TestSuite</code></a> <span class="kind">class</span> A named list of test cases that runs them all and reports the result.</li>
+<li><a href="#Test"><code>Test</code></a> <span class="kind">class</span> Helpers that structure a test without building a <code>TestSuite</code> by hand.</li>
+</ul>
+<section class="symbol" id="TestDir">
+<h2><span class="kind">class</span> TestDir</h2>
+<pre class="signature"><code>class TestDir</code></pre>
+<p>A fresh temporary directory for one test, removed with everything in it when the last reference to it is released.</p>
+<p>The directory is created empty with a unique name, <code>&lt;prefix&gt;.XXXXXX</code>. On Unix it lives in <code>TMPDIR</code> (or <code>/tmp</code> when that is unset) and is created with mode <code>0o700</code>; on Windows it lives in the user's temporary directory. Keep the <code>TestDir</code> in a local of the test so the tree goes away when the test returns, or call <code>cleanup</code> to remove it earlier.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.Testing;
+
+string root = &quot;&quot;;
+{
+    TestDir dir = TestDir(&quot;doc-testdir-&quot;);
+    root = dir.path;
+    dir.writeFile(&quot;config/app.toml&quot;, &quot;name = \&quot;demo\&quot;\n&quot;, 0o600);
+    string logs = dir.mkdir(&quot;logs&quot;);
+    if (!FileSystem.isDir(logs) || !FileSystem.isFile(dir.join(&quot;config/app.toml&quot;))) { return 1; }
+}
+if (FileSystem.exists(root)) { return 1; }</code></pre>
+<section class="symbol" id="TestDir.path">
+<h3><span class="kind">field</span> TestDir.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The absolute path of the directory; on Unix symbolic links in it are resolved.</p>
+</section>
+<section class="symbol" id="TestDir.TestDir">
+<h3><span class="kind">constructor</span> TestDir.TestDir</h3>
+<pre class="signature"><code>public TestDir(string prefix = &quot;btrc-test-&quot;)</code></pre>
+<p>Creates the directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the start of the directory's name; it must be non-empty, not &quot;.&quot; or &quot;..&quot;, and contain no &quot;/&quot;, &quot;\&quot; or &quot;:&quot;</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>Cannot create temporary test directory with prefix: &lt;prefix&gt;</code> when the prefix is invalid or the directory cannot be created</li>
+</ul>
+</section>
+<section class="symbol" id="TestDir.join">
+<h3><span class="kind">method</span> TestDir.join</h3>
+<pre class="signature"><code>public string join(string relative)</code></pre>
+<p>The path of an entry inside the directory.</p>
+<p>The path is only computed; nothing is created. It is not confined to the directory: an absolute <code>relative</code> is returned as it is, and &quot;..&quot; segments are kept.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>relative</code></dt><dd>a path relative to the directory, in <code>/</code> form</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>path</code> joined with <code>relative</code>, or <code>path</code> when <code>relative</code> is null or &quot;&quot;</p>
+</section>
+<section class="symbol" id="TestDir.mkdir">
+<h3><span class="kind">method</span> TestDir.mkdir</h3>
+<pre class="signature"><code>public string mkdir(string relative, int mode = 0o755)</code></pre>
+<p>Creates a directory inside the test directory, with any missing parents.</p>
+<p>Missing parents get mode <code>0o755</code>. A directory that already exists is accepted as it is.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>relative</code></dt><dd>the directory to create, relative to <code>path</code></dd>
+<dt><code>mode</code></dt><dd>the permission bits of the last directory, before the process umask applies</dd>
+</dl>
+<h4>Returns</h4>
+<p>the full path of the directory</p>
+<h4>Throws</h4>
+<ul>
+<li><code>Cannot create test directory: &lt;path&gt;</code> when it cannot be created, for example because a file has that name</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the directory gets the permissions it inherits from its parent.</p>
+</section>
+<section class="symbol" id="TestDir.writeFile">
+<h3><span class="kind">method</span> TestDir.writeFile</h3>
+<pre class="signature"><code>public string writeFile(string relative, string content, int mode = 0o644)</code></pre>
+<p>Writes a text file inside the test directory, creating its parent directories.</p>
+<p>The file is written to a temporary sibling, flushed and renamed over the target, so a reader sees the old file or the new one, never part of it. Missing parents get mode <code>0o755</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>relative</code></dt><dd>the file to write, relative to <code>path</code></dd>
+<dt><code>content</code></dt><dd>the text to write; null writes an empty file</dd>
+<dt><code>mode</code></dt><dd>the file's permission bits</dd>
+</dl>
+<h4>Returns</h4>
+<p>the full path of the file</p>
+<h4>Throws</h4>
+<ul>
+<li><code>Cannot create parent directory for test file: &lt;path&gt;</code> or <code>Cannot write test file: &lt;path&gt;</code> when the write fails</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the file gets the permissions it inherits from its directory.</p>
+<p class="see">See also: <a href="../Testing/Testing.html#TestDir.writeBytes"><code>writeBytes</code></a></p>
+</section>
+<section class="symbol" id="TestDir.writeBytes">
+<h3><span class="kind">method</span> TestDir.writeBytes</h3>
+<pre class="signature"><code>public string writeBytes(string relative, Bytes content, int mode = 0o644)</code></pre>
+<p>Writes a binary file inside the test directory, creating its parent directories.</p>
+<p>The write is atomic in the same way as <code>writeFile</code>, and every byte is kept, NUL included.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>relative</code></dt><dd>the file to write, relative to <code>path</code></dd>
+<dt><code>content</code></dt><dd>the bytes to write; null fails</dd>
+<dt><code>mode</code></dt><dd>the file's permission bits</dd>
+</dl>
+<h4>Returns</h4>
+<p>the full path of the file</p>
+<h4>Throws</h4>
+<ul>
+<li><code>Cannot create parent directory for test file: &lt;path&gt;</code> or <code>Cannot write binary test file: &lt;path&gt;</code> when the write fails or <code>content</code> is null</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the file gets the permissions it inherits from its directory.</p>
+<p class="see">See also: <a href="../Testing/Testing.html#TestDir.writeFile"><code>writeFile</code></a></p>
+</section>
+<section class="symbol" id="TestDir.cleanup">
+<h3><span class="kind">method</span> TestDir.cleanup</h3>
+<pre class="signature"><code>public void cleanup()</code></pre>
+<p>Removes the directory and everything in it now.</p>
+<p>Only the first call removes anything; later calls and the release of the last reference do nothing. A failure to remove is ignored. <code>path</code> keeps its value afterwards.</p>
+</section>
+</section>
+<section class="symbol" id="TestCase">
+<h2><span class="kind">class</span> TestCase</h2>
+<pre class="signature"><code>class TestCase</code></pre>
+<p>One named test: a function that passes by returning and fails by throwing.</p>
+<p class="see">See also: <a href="../Testing/Testing.html#TestSuite"><code>TestSuite</code></a></p>
+<section class="symbol" id="TestCase.name">
+<h3><span class="kind">field</span> TestCase.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The name printed when the case fails.</p>
+</section>
+<section class="symbol" id="TestCase.body">
+<h3><span class="kind">field</span> TestCase.body</h3>
+<pre class="signature"><code>public CFunction&lt;void&gt; body</code></pre>
+<p>The test; a plain function or a lambda that captures nothing.</p>
+</section>
+<section class="symbol" id="TestCase.TestCase">
+<h3><span class="kind">constructor</span> TestCase.TestCase</h3>
+<pre class="signature"><code>public TestCase(string name, CFunction&lt;void&gt; body)</code></pre>
+<p>Creates a case.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the name printed when the case fails</dd>
+<dt><code>body</code></dt><dd>the test to run</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="TestSuite">
+<h2><span class="kind">class</span> TestSuite</h2>
+<pre class="signature"><code>class TestSuite</code></pre>
+<p>A named list of test cases that runs them all and reports the result.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Testing;
+
+void passes() { Expect.isTrue(true); }
+
+int main() {
+    TestSuite suite = TestSuite(&quot;doc_suite&quot;).add(&quot;passes&quot;, passes);
+    return suite.cases.length == 1 ? suite.run() : 1;
+}</code></pre>
+<section class="symbol" id="TestSuite.name">
+<h3><span class="kind">field</span> TestSuite.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The name printed in the summary and in each failure line.</p>
+</section>
+<section class="symbol" id="TestSuite.cases">
+<h3><span class="kind">field</span> TestSuite.cases</h3>
+<pre class="signature"><code>public Vector&lt;TestCase&gt; cases</code></pre>
+<p>The cases in the order they run.</p>
+</section>
+<section class="symbol" id="TestSuite.TestSuite">
+<h3><span class="kind">constructor</span> TestSuite.TestSuite</h3>
+<pre class="signature"><code>public TestSuite(string name)</code></pre>
+<p>Creates a suite with no cases.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the suite's name in the output</dd>
+</dl>
+</section>
+<section class="symbol" id="TestSuite.add">
+<h3><span class="kind">method</span> TestSuite.add</h3>
+<pre class="signature"><code>public TestSuite add(string name, CFunction&lt;void&gt; body)</code></pre>
+<p>Adds a case to the end of the suite.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the case's name in a failure line</dd>
+<dt><code>body</code></dt><dd>the test; a plain function or a lambda that captures nothing</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite, so calls can be chained</p>
+</section>
+<section class="symbol" id="TestSuite.run">
+<h3><span class="kind">method</span> TestSuite.run</h3>
+<pre class="signature"><code>public int run()</code></pre>
+<p>Runs every case in order and prints the outcome.</p>
+<p>A case fails when it throws a string. A failing case does not stop the others. Each failure prints <code>FAIL [&lt;suite&gt; :: &lt;case&gt;]: &lt;message&gt;</code> to standard error. At the end, the suite prints <code>FAILED: &lt;suite&gt; (&lt;n&gt; of &lt;total&gt; failed)</code> to standard error or <code>PASS: &lt;suite&gt; (&lt;total&gt; cases)</code> to standard output.</p>
+<h4>Returns</h4>
+<p>1 when any case failed and 0 otherwise, ready to return from <code>main</code></p>
+</section>
+</section>
+<section class="symbol" id="Test">
+<h2><span class="kind">class</span> Test</h2>
+<pre class="signature"><code>class Test</code></pre>
+<p>Helpers that structure a test without building a <code>TestSuite</code> by hand.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Testing;
+
+try {
+    Test.section(&quot;parsing&quot;, () =&gt; { Expect.strEq(&quot;a&quot;, &quot;b&quot;); });
+    return 1;
+} catch (string failure) {
+    if (!failure.startsWith(&quot;[parsing] &quot;)) { return 1; }
+}</code></pre>
+<section class="symbol" id="Test.section">
+<h3><span class="kind">method</span> Test.section</h3>
+<pre class="signature"><code>class void section(string name, CFunction&lt;void&gt; body)</code></pre>
+<p>Runs a part of a test and labels its failure with the part's name.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the label put in front of a failure</dd>
+<dt><code>body</code></dt><dd>the code to run; a plain function or a lambda that captures nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>[&lt;name&gt;] &lt;message&gt;</code> when <code>body</code> throws <code>message</code></li>
+</ul>
+</section>
+<section class="symbol" id="Test.run">
+<h3><span class="kind">method</span> Test.run</h3>
+<pre class="signature"><code>class int run(string suiteName, Vector&lt;TestCase&gt; cases)</code></pre>
+<p>Runs a list of cases as one suite.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>suiteName</code></dt><dd>the name printed in the summary and failure lines</dd>
+<dt><code>cases</code></dt><dd>the cases, run in order</dd>
+</dl>
+<h4>Returns</h4>
+<p>1 when any case failed and 0 otherwise</p>
+<p class="see">See also: <a href="../Testing/Testing.html#TestSuite.run"><code>TestSuite.run</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

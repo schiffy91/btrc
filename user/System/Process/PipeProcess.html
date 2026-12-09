@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PipeProcess · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li class="current"><a href="../../System/Process/index.html">System.Process</a>
+<ul>
+<li><a href="../../System/Process/ChildProcess.html">ChildProcess</a></li>
+<li><a href="../../System/Process/Command.html">Command</a></li>
+<li><a href="../../System/Process/PipeProcess.html">PipeProcess</a></li>
+<li><a href="../../System/Process/Process.html">Process</a></li>
+<li><a href="../../System/Process/ShellWords.html">ShellWords</a></li>
+</ul>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>PipeProcess</h1>
+<p class="crumbs"><a href="../../System/Process/index.html">System.Process</a></p>
+<pre class="import"><code>import Library.System.Process.PipeProcess;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A conversation with a child process: the caller writes to its standard input and reads its standard output while it runs.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers cannot spawn OS child processes or OS pipes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Time.Timer;
+import Library.System.Process.PipeProcess;
+
+PipeProcess cat = PipeProcess(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;exec cat&quot;]);
+long long deadline = MonotonicClock.deadlineAfter(5000LL);
+cat.writeLine(&quot;first&quot;, deadline);
+cat.writeText(&quot;second\r\nthird&quot;, deadline);
+if (cat.readLine(deadline) != &quot;first&quot; || cat.readLine(deadline) != &quot;second&quot;) { return 1; }
+cat.closeInput();
+if (cat.readLine(deadline) != &quot;third&quot; || cat.readLine(deadline) != null) { return 1; }
+if (cat.wait(deadline) != 0) { return 1; }
+cat.close();</code></pre>
+<ul class="contents">
+<li><a href="#PipeProcess"><code>PipeProcess</code></a> <span class="kind">class</span> A running child whose standard input and output are pipes held by the caller.</li>
+</ul>
+<section class="symbol" id="PipeProcess">
+<h2><span class="kind">class</span> PipeProcess</h2>
+<pre class="signature"><code>class PipeProcess</code></pre>
+<p>A running child whose standard input and output are pipes held by the caller.</p>
+<p>Bytes pass through unchanged in both directions. The child starts in its own process group with every other descriptor of the parent closed; its stderr goes to the error log or the caller's stderr. Every <code>deadline</code> is a <code>MonotonicClock</code> deadline in milliseconds, and 0 waits as long as it takes. Closing or destroying the session kills and reaps a child that has not been waited for, so call <code>closeInput</code> and <code>wait</code> first to let it finish. One thread should use a session at a time.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.PipeProcess;
+
+PipeProcess sleeper = PipeProcess(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;exec sleep 30&quot;]);
+if (sleeper.pid() &lt;= 0) { return 1; }
+sleeper.kill();
+if (sleeper.wait() != 137) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Process/Process.html#Process.pipe"><code>Process.pipe</code></a></p>
+<section class="symbol" id="PipeProcess.PipeProcess">
+<h3><span class="kind">constructor</span> PipeProcess.PipeProcess</h3>
+<pre class="signature"><code>public PipeProcess(string executable, Vector&lt;string&gt; arguments = [], string errorLog = &quot;&quot;, string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [])</code></pre>
+<p>Starts the program with its standard input and output connected to the session.</p>
+<p>The program is found as <code>ChildProcess.run</code> finds it. Its <code>argv[0]</code> is <code>executable</code> as given.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>errorLog</code></dt><dd>a file that receives the child's stderr, created or emptied with mode <code>0o600</code>; &quot;&quot; lets the child write to the caller's stderr</dd>
+<dt><code>cwd</code></dt><dd>the child's working directory; &quot;&quot; for the current one</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries that replace or add to the inherited environment</dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the child does not inherit</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;executable cannot be empty&quot; for a null or empty <code>executable</code></li>
+<li>&quot;Cannot find executable: &lt;executable&gt;&quot; when the program is not found</li>
+<li>&quot;Cannot open child error log: &lt;errorLog&gt;&quot; when the log cannot be created</li>
+<li>&quot;Cannot start &lt;executable&gt;: &lt;reason&gt;&quot; when the program cannot be executed</li>
+<li>&quot;Cannot create child input pipe&quot;, &quot;Cannot create child output pipe&quot;, &quot;Cannot allocate child arguments&quot; or &quot;Cannot configure child pipes&quot; when the system runs out of a resource</li>
+<li>the messages of <code>ChildProcess.validateArguments</code> and <code>ChildProcess.validateEnvironment</code> for a bad entry</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.pid">
+<h3><span class="kind">method</span> PipeProcess.pid</h3>
+<pre class="signature"><code>public int pid()</code></pre>
+<p>The child's process id.</p>
+<h4>Returns</h4>
+<p>the id, which is also the id of the child's process group; -1 once the child has been waited for or the session closed</p>
+</section>
+<section class="symbol" id="PipeProcess.write">
+<h3><span class="kind">method</span> PipeProcess.write</h3>
+<pre class="signature"><code>public void write(Bytes bytes, long long deadline = 0LL)</code></pre>
+<p>Writes bytes to the child's standard input, blocking until all of them are written.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the bytes; null or empty writes nothing</dd>
+<dt><code>deadline</code></dt><dd>when to give up waiting for room in the pipe; 0 waits as long as it takes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Child input timed out&quot; when the deadline passes first, and also after <code>closeInput</code></li>
+<li>&quot;Child input closed&quot; when the child has closed its end</li>
+<li>&quot;Cannot poll child pipe&quot; when waiting for the pipe fails</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.writeText">
+<h3><span class="kind">method</span> PipeProcess.writeText</h3>
+<pre class="signature"><code>public void writeText(string text, long long deadline = 0LL)</code></pre>
+<p>Writes text to the child's standard input.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the text, without a terminating NUL; null or &quot;&quot; writes nothing</dd>
+<dt><code>deadline</code></dt><dd>when to give up; 0 waits as long as it takes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>what <code>write</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.writeLine">
+<h3><span class="kind">method</span> PipeProcess.writeLine</h3>
+<pre class="signature"><code>public void writeLine(string line, long long deadline = 0LL)</code></pre>
+<p>Writes a line and a line feed to the child's standard input.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>the line without its &quot;\n&quot;; null writes only &quot;\n&quot;</dd>
+<dt><code>deadline</code></dt><dd>when to give up; 0 waits as long as it takes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>what <code>write</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.read">
+<h3><span class="kind">method</span> PipeProcess.read</h3>
+<pre class="signature"><code>public Bytes? read(long long deadline = 0LL)</code></pre>
+<p>Reads the next bytes the child wrote to its standard output.</p>
+<p>Blocks until output arrives. Bytes <code>readLine</code> read ahead come back first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>when to give up; 0 waits as long as it takes</dd>
+</dl>
+<h4>Returns</h4>
+<p>up to 64 KiB; null once the child has closed its output and everything has been read</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Child output timed out&quot; when the deadline passes first</li>
+<li>&quot;Cannot read child output&quot; or &quot;Cannot poll child pipe&quot; when the pipe fails</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.readLine">
+<h3><span class="kind">method</span> PipeProcess.readLine</h3>
+<pre class="signature"><code>public string? readLine(long long deadline = 0LL)</code></pre>
+<p>Reads the next line the child wrote to its standard output.</p>
+<p>A line ends at &quot;\n&quot;; the &quot;\n&quot; and a &quot;\r&quot; before it are removed. Bytes after the line are kept for the next read.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>when to give up; 0 waits as long as it takes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the line; the unterminated rest of the output once the child closes it; null when nothing is left</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Child output timed out&quot; when the deadline passes first</li>
+<li>&quot;Cannot read child output&quot; or &quot;Cannot poll child pipe&quot; when the pipe fails</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.closeInput">
+<h3><span class="kind">method</span> PipeProcess.closeInput</h3>
+<pre class="signature"><code>public void closeInput()</code></pre>
+<p>Closes the child's standard input, so it reads end of file.</p>
+<p>Calling it again does nothing.</p>
+</section>
+<section class="symbol" id="PipeProcess.closeStdin">
+<h3><span class="kind">method</span> PipeProcess.closeStdin</h3>
+<pre class="signature"><code>public void closeStdin()</code></pre>
+<p>Closes the child's standard input; the same as <code>closeInput</code>.</p>
+</section>
+<section class="symbol" id="PipeProcess.wait">
+<h3><span class="kind">method</span> PipeProcess.wait</h3>
+<pre class="signature"><code>public int wait(long long deadline = 0LL)</code></pre>
+<p>Waits for the child to exit and reaps it.</p>
+<p>It does not close the child's input: a child that reads until end of file needs <code>closeInput</code> first, or it never exits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>when to give up; 0 waits as long as it takes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the exit code, 128 + N when signal N ended the child; 0 when it was already waited for</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Child did not exit before deadline&quot; when the deadline passes first</li>
+<li>&quot;Cannot wait for child&quot; when <code>waitpid</code> fails</li>
+</ul>
+</section>
+<section class="symbol" id="PipeProcess.kill">
+<h3><span class="kind">method</span> PipeProcess.kill</h3>
+<pre class="signature"><code>public void kill()</code></pre>
+<p>Sends <code>SIGKILL</code> to the child's process group.</p>
+<p>It does not reap the child; <code>wait</code> or <code>close</code> does.</p>
+</section>
+<section class="symbol" id="PipeProcess.close">
+<h3><span class="kind">method</span> PipeProcess.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes both pipes and, unless the child was already waited for, kills and reaps it.</p>
+<p>Destroying the session does the same. Calling it again does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

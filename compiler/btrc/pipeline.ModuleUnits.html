@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipeline.ModuleUnits · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>pipeline.ModuleUnits</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Module-unit compilation, per-group incremental reuse, and validation-record replay.</p>
+<ul class="contents">
+<li><a href="#ModuleUnitInterfaceSummary"><code>ModuleUnitInterfaceSummary</code></a> <span class="kind">class</span> Summarizes foreign callable bodies by their owned-transfer parameter indices.</li>
+<li><a href="#ModuleUnitGraph"><code>ModuleUnitGraph</code></a> <span class="kind">class</span> Tracks per-unit symbol dependency edges, entry roots, and generic-instance members.</li>
+<li><a href="#ModuleUnitRecord"><code>ModuleUnitRecord</code></a> <span class="kind">class</span> Captures a lowered module unit's published facts, consulted effects, and reachability graph.</li>
+<li><a href="#ModuleUnitDeclarations"><code>ModuleUnitDeclarations</code></a> <span class="kind">class</span> Holds shared type, forward, and extern declarations and merges only referenced slices per unit.</li>
+<li><a href="#ModuleUnitGroupState"><code>ModuleUnitGroupState</code></a> <span class="kind">class</span> Tracks one compilation group's cache key, record, unit text, and decision state.</li>
+<li><a href="#ModuleUnitBuild"><code>ModuleUnitBuild</code></a> <span class="kind">class</span> Holds the final emitted primary unit, secondary units, paths, and reuse diagnostics.</li>
+<li><a href="#ModuleUnitProgram"><code>ModuleUnitProgram</code></a> <span class="kind">class</span> Bundles the analyzed program and services shared by module-unit lowering and workers.</li>
+<li><a href="#ModuleUnitCompiler"><code>ModuleUnitCompiler</code></a> <span class="kind">class</span> Lowers, validates, caches, and emits one C unit per compilation group.</li>
+<li><a href="#ModuleUnitWorker"><code>ModuleUnitWorker</code></a> <span class="kind">class</span> Handles forked or in-process worker requests to lower, verify, and emit single groups.</li>
+<li><a href="#ValidationNodeIndex"><code>ValidationNodeIndex</code></a> <span class="kind">class</span> Maps AST nodes of indexed declarations to pre-order positions for validation replay.</li>
+<li><a href="#ValidationRecordCodec"><code>ValidationRecordCodec</code></a> <span class="kind">class</span> Encodes and decodes semantic validation journals using stable declaration-relative positions.</li>
+<li><a href="#ModuleUnitInterfaces"><code>ModuleUnitInterfaces</code></a> <span class="kind">class</span> Computes and caches pre-analysis interface headers and digests per compilation group.</li>
+<li><a href="#ValidationRecords"><code>ValidationRecords</code></a> <span class="kind">class</span> Replays and persists per-group semantic validation records across incremental builds.</li>
+</ul>
+<section class="symbol" id="ModuleUnitInterfaceSummary">
+<h2><span class="kind">class</span> ModuleUnitInterfaceSummary</h2>
+<pre class="signature"><code>class ModuleUnitInterfaceSummary implements IAstInterfaceSummary</code></pre>
+<p>Summarizes foreign callable bodies by their owned-transfer parameter indices.</p>
+<section class="symbol" id="ModuleUnitInterfaceSummary.ModuleUnitInterfaceSummary">
+<h3><span class="kind">constructor</span> ModuleUnitInterfaceSummary.ModuleUnitInterfaceSummary</h3>
+<pre class="signature"><code>public ModuleUnitInterfaceSummary()</code></pre>
+<p>Creates an interface summary callback for module-unit hashing.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaceSummary.callableBody">
+<h3><span class="kind">method</span> ModuleUnitInterfaceSummary.callableBody</h3>
+<pre class="signature"><code>public string callableBody(Node callable)</code></pre>
+<p>Returns a canonical summary of the parameter indices consumed by <code>callable</code>.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitGraph">
+<h2><span class="kind">class</span> ModuleUnitGraph</h2>
+<pre class="signature"><code>class ModuleUnitGraph</code></pre>
+<p>Tracks per-unit symbol dependency edges, entry roots, and generic-instance members.</p>
+<section class="symbol" id="ModuleUnitGraph.edges">
+<h3><span class="kind">field</span> ModuleUnitGraph.edges</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; edges</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.roots">
+<h3><span class="kind">field</span> ModuleUnitGraph.roots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; roots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.instances">
+<h3><span class="kind">field</span> ModuleUnitGraph.instances</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; instances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.ModuleUnitGraph">
+<h3><span class="kind">constructor</span> ModuleUnitGraph.ModuleUnitGraph</h3>
+<pre class="signature"><code>public ModuleUnitGraph()</code></pre>
+<p>Creates an empty module-unit reachability graph.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.references">
+<h3><span class="kind">method</span> ModuleUnitGraph.references</h3>
+<pre class="signature"><code>class void references(IRNode? root, Map&lt;string, bool&gt; out)</code></pre>
+<p>Collects all function and global identifiers referenced within IR subtree <code>root</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.writeTo">
+<h3><span class="kind">method</span> ModuleUnitGraph.writeTo</h3>
+<pre class="signature"><code>public void writeTo(JSONValue root)</code></pre>
+<p>Serializes the graph's edges, roots, and instances into JSON object <code>root</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.readFrom">
+<h3><span class="kind">method</span> ModuleUnitGraph.readFrom</h3>
+<pre class="signature"><code>class bool readFrom(JSONValue root, ModuleUnitGraph graph)</code></pre>
+<p>Deserializes a graph written by <code>writeTo</code> into <code>graph</code>, returning false if malformed.</p>
+</section>
+<section class="symbol" id="ModuleUnitGraph.fromUnit">
+<h3><span class="kind">method</span> ModuleUnitGraph.fromUnit</h3>
+<pre class="signature"><code>class ModuleUnitGraph fromUnit(IRModule unit, Map&lt;string, bool&gt; instanceNames)</code></pre>
+<p>Builds the symbol reachability graph for lowered <code>unit</code> and its <code>instanceNames</code>.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitRecord">
+<h2><span class="kind">class</span> ModuleUnitRecord</h2>
+<pre class="signature"><code>class ModuleUnitRecord</code></pre>
+<p>Captures a lowered module unit's published facts, consulted effects, and reachability graph.</p>
+<section class="symbol" id="ModuleUnitRecord.decimal">
+<h3><span class="kind">method</span> ModuleUnitRecord.decimal</h3>
+<pre class="signature"><code>class int decimal(string text)</code></pre>
+<p>Parses a canonical non-negative decimal integer without overflow, or returns <code>-1</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.group">
+<h3><span class="kind">field</span> ModuleUnitRecord.group</h3>
+<pre class="signature"><code>public string group</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.text">
+<h3><span class="kind">field</span> ModuleUnitRecord.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.kept">
+<h3><span class="kind">field</span> ModuleUnitRecord.kept</h3>
+<pre class="signature"><code>public bool kept</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.exports">
+<h3><span class="kind">field</span> ModuleUnitRecord.exports</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; exports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.hasRaise">
+<h3><span class="kind">field</span> ModuleUnitRecord.hasRaise</h3>
+<pre class="signature"><code>public bool hasRaise</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.effectClauses">
+<h3><span class="kind">field</span> ModuleUnitRecord.effectClauses</h3>
+<pre class="signature"><code>public Vector&lt;ErrorClause&gt; effectClauses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.effectReads">
+<h3><span class="kind">field</span> ModuleUnitRecord.effectReads</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; effectReads</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.releasesCyclable">
+<h3><span class="kind">field</span> ModuleUnitRecord.releasesCyclable</h3>
+<pre class="signature"><code>public bool releasesCyclable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.definesEntry">
+<h3><span class="kind">field</span> ModuleUnitRecord.definesEntry</h3>
+<pre class="signature"><code>public bool definesEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.programRelease">
+<h3><span class="kind">field</span> ModuleUnitRecord.programRelease</h3>
+<pre class="signature"><code>public bool programRelease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.helpers">
+<h3><span class="kind">field</span> ModuleUnitRecord.helpers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; helpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.realtimeRoots">
+<h3><span class="kind">field</span> ModuleUnitRecord.realtimeRoots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; realtimeRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.realtimeProofs">
+<h3><span class="kind">field</span> ModuleUnitRecord.realtimeProofs</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; realtimeProofs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.graph">
+<h3><span class="kind">field</span> ModuleUnitRecord.graph</h3>
+<pre class="signature"><code>public ModuleUnitGraph graph</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.keptInstances">
+<h3><span class="kind">field</span> ModuleUnitRecord.keptInstances</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; keptInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.consultedSources">
+<h3><span class="kind">field</span> ModuleUnitRecord.consultedSources</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; consultedSources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.declarationRoots">
+<h3><span class="kind">field</span> ModuleUnitRecord.declarationRoots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; declarationRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.declarationDigest">
+<h3><span class="kind">field</span> ModuleUnitRecord.declarationDigest</h3>
+<pre class="signature"><code>public string declarationDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.ModuleUnitRecord">
+<h3><span class="kind">constructor</span> ModuleUnitRecord.ModuleUnitRecord</h3>
+<pre class="signature"><code>public ModuleUnitRecord()</code></pre>
+<p>Creates an empty module-unit metadata record.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.stringsJson">
+<h3><span class="kind">method</span> ModuleUnitRecord.stringsJson</h3>
+<pre class="signature"><code>class JSONValue stringsJson(Vector&lt;string&gt; values)</code></pre>
+<p>Encodes <code>values</code> as a JSON array of strings.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.encodeProofs">
+<h3><span class="kind">method</span> ModuleUnitRecord.encodeProofs</h3>
+<pre class="signature"><code>class string encodeProofs(Map&lt;string, Vector&lt;string&gt;&gt; proofs)</code></pre>
+<p>Formats realtime proof call lists as tab-separated lines sorted by function name.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.decodeProofLine">
+<h3><span class="kind">method</span> ModuleUnitRecord.decodeProofLine</h3>
+<pre class="signature"><code>class bool decodeProofLine(string line, Map&lt;string, Vector&lt;string&gt;&gt; out)</code></pre>
+<p>Parses one tab-separated realtime proof line into <code>out</code>, returning false if malformed.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.toText">
+<h3><span class="kind">method</span> ModuleUnitRecord.toText</h3>
+<pre class="signature"><code>public string toText()</code></pre>
+<p>Serializes this record to versioned cache text, or <code>&quot;&quot;</code> if unencodable.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.listLine">
+<h3><span class="kind">method</span> ModuleUnitRecord.listLine</h3>
+<pre class="signature"><code>class string listLine(string name, Vector&lt;string&gt; values)</code></pre>
+<p>Formats a tab-separated record line starting with <code>name</code> followed by <code>values</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.section">
+<h3><span class="kind">method</span> ModuleUnitRecord.section</h3>
+<pre class="signature"><code>class void section(Vector&lt;string&gt; lines, string name, string text)</code></pre>
+<p>Appends a counted <code>@&lt;name&gt;</code> multi-line section to <code>lines</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.listFrom">
+<h3><span class="kind">method</span> ModuleUnitRecord.listFrom</h3>
+<pre class="signature"><code>class bool listFrom(string line, string name, Vector&lt;string&gt; out)</code></pre>
+<p>Parses a tab-separated list line prefixed with <code>name</code> into <code>out</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.sectionRows">
+<h3><span class="kind">method</span> ModuleUnitRecord.sectionRows</h3>
+<pre class="signature"><code>class int sectionRows(Vector&lt;string&gt; lines, string name, Vector&lt;int&gt; cursor)</code></pre>
+<p>Reads a <code>@&lt;name&gt;</code> section row count at <code>cursor[0]</code>, or returns <code>-1</code> if invalid.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.stringsFrom">
+<h3><span class="kind">method</span> ModuleUnitRecord.stringsFrom</h3>
+<pre class="signature"><code>class bool stringsFrom(JSONValue value, Vector&lt;string&gt; out)</code></pre>
+<p>Extracts all string elements from JSON array <code>value</code> into <code>out</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitRecord.fromPayload">
+<h3><span class="kind">method</span> ModuleUnitRecord.fromPayload</h3>
+<pre class="signature"><code>class ModuleUnitRecord? fromPayload(BtrccModuleUnitPayload? payload, string group)</code></pre>
+<p>Parses and validates a <code>ModuleUnitRecord</code> from a cached <code>payload</code>, or returns null.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations">
+<h2><span class="kind">class</span> ModuleUnitDeclarations</h2>
+<pre class="signature"><code>class ModuleUnitDeclarations</code></pre>
+<p>Holds shared type, forward, and extern declarations and merges only referenced slices per unit.</p>
+<section class="symbol" id="ModuleUnitDeclarations.shared">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.shared</h3>
+<pre class="signature"><code>private IRModule shared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.kinds">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.kinds</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; kinds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.positions">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.positions</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; positions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.provides">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.provides</h3>
+<pre class="signature"><code>private Vector&lt;Map&lt;string, bool&gt;&gt; provides</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.references">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.references</h3>
+<pre class="signature"><code>private Vector&lt;Map&lt;string, bool&gt;&gt; references</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.providers">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.providers</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;int&gt;&gt; providers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.gpuMetallibCompiler">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.gpuMetallibCompiler</h3>
+<pre class="signature"><code>public GpuMetallibCompiler? gpuMetallibCompiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.ModuleUnitDeclarations">
+<h3><span class="kind">constructor</span> ModuleUnitDeclarations.ModuleUnitDeclarations</h3>
+<pre class="signature"><code>public ModuleUnitDeclarations(IRModule shared)</code></pre>
+<p>Indexes all shared declarations from <code>shared</code> for fast per-unit name closure.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.add">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.add</h3>
+<pre class="signature"><code>private void add(int kind, int position, string name, Map&lt;string, bool&gt;? refs, Map&lt;string, bool&gt;? unused)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.addNames">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.addNames</h3>
+<pre class="signature"><code>private void addNames(int kind, int position, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; refs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.identifierCharacter">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.identifierCharacter</h3>
+<pre class="signature"><code>class bool identifierCharacter(char value)</code></pre>
+<p>Reports whether <code>value</code> can appear in a C identifier.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.collectText">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.collectText</h3>
+<pre class="signature"><code>class void collectText(string text, Map&lt;string, bool&gt; out)</code></pre>
+<p>Extracts every C identifier token from <code>text</code> into <code>out</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.collectField">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.collectField</h3>
+<pre class="signature"><code>class void collectField(IRStructField field, Map&lt;string, bool&gt; out)</code></pre>
+<p>Collects C type and array-bound identifiers referenced by struct <code>field</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.collectNode">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.collectNode</h3>
+<pre class="signature"><code>class void collectNode(IRNode? root, Map&lt;string, bool&gt; out)</code></pre>
+<p>Collects referenced symbols and C type names across IR subtree <code>root</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.unitProvided">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.unitProvided</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unitProvided(IRModule unit, int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.nativeHeaderNames">
+<h3><span class="kind">field</span> ModuleUnitDeclarations.nativeHeaderNames</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; nativeHeaderNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.configureNativeHeaders">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.configureNativeHeaders</h3>
+<pre class="signature"><code>public void configureNativeHeaders(Vector&lt;FeNativeImportedDeclaration&gt; imported)</code></pre>
+<p>Records which symbols each imported native header provides so unused includes can be trimmed.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.builtinWord">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.builtinWord</h3>
+<pre class="signature"><code>class bool builtinWord(string word)</code></pre>
+<p>Reports whether <code>word</code> is a C built-in type keyword or qualifier.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.runtimeModule">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.runtimeModule</h3>
+<pre class="signature"><code>public IRModule runtimeModule(IRModule unit)</code></pre>
+<p>Builds the runtime-helper IR module from <code>unit</code> without unneeded native binding headers.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.nativeInclude">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.nativeInclude</h3>
+<pre class="signature"><code>private bool nativeInclude(IRPreprocessorDecl declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.trimNativeIncludes">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.trimNativeIncludes</h3>
+<pre class="signature"><code>public void trimNativeIncludes(IRModule unit)</code></pre>
+<p>Drops native binding <code>#include</code> directives whose symbols are never referenced in <code>unit</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.dependencyDigest">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.dependencyDigest</h3>
+<pre class="signature"><code>public string dependencyDigest(Vector&lt;string&gt; roots)</code></pre>
+<p>Hashes the closed set of shared declarations reachable from <code>roots</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.appendEntry">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.appendEntry</h3>
+<pre class="signature"><code>private void appendEntry(IRModule unit, int entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitDeclarations.mergeInto">
+<h3><span class="kind">method</span> ModuleUnitDeclarations.mergeInto</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; mergeInto(IRModule unit)</code></pre>
+<p>Merges referenced shared declarations into <code>unit</code> and returns the root symbol names.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitGroupState">
+<h2><span class="kind">class</span> ModuleUnitGroupState</h2>
+<pre class="signature"><code>class ModuleUnitGroupState</code></pre>
+<p>Tracks one compilation group's cache key, record, unit text, and decision state.</p>
+<section class="symbol" id="ModuleUnitGroupState.errorInputs">
+<h3><span class="kind">field</span> ModuleUnitGroupState.errorInputs</h3>
+<pre class="signature"><code>public ErrorUnitInputs errorInputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.name">
+<h3><span class="kind">field</span> ModuleUnitGroupState.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.key">
+<h3><span class="kind">field</span> ModuleUnitGroupState.key</h3>
+<pre class="signature"><code>public string key</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.lines">
+<h3><span class="kind">field</span> ModuleUnitGroupState.lines</h3>
+<pre class="signature"><code>public int lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.record">
+<h3><span class="kind">field</span> ModuleUnitGroupState.record</h3>
+<pre class="signature"><code>public ModuleUnitRecord? record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.stored">
+<h3><span class="kind">field</span> ModuleUnitGroupState.stored</h3>
+<pre class="signature"><code>public bool stored</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.stale">
+<h3><span class="kind">field</span> ModuleUnitGroupState.stale</h3>
+<pre class="signature"><code>public bool stale</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.worker">
+<h3><span class="kind">field</span> ModuleUnitGroupState.worker</h3>
+<pre class="signature"><code>public int worker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.exports">
+<h3><span class="kind">field</span> ModuleUnitGroupState.exports</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; exports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.releasesCyclable">
+<h3><span class="kind">field</span> ModuleUnitGroupState.releasesCyclable</h3>
+<pre class="signature"><code>public bool releasesCyclable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.realtimeRoots">
+<h3><span class="kind">field</span> ModuleUnitGroupState.realtimeRoots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; realtimeRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.realtimeSafe">
+<h3><span class="kind">field</span> ModuleUnitGroupState.realtimeSafe</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; realtimeSafe</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.realtimeReached">
+<h3><span class="kind">field</span> ModuleUnitGroupState.realtimeReached</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; realtimeReached</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.consulted">
+<h3><span class="kind">field</span> ModuleUnitGroupState.consulted</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; consulted</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.realtimeProofs">
+<h3><span class="kind">field</span> ModuleUnitGroupState.realtimeProofs</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; realtimeProofs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.helpers">
+<h3><span class="kind">field</span> ModuleUnitGroupState.helpers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; helpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.graph">
+<h3><span class="kind">field</span> ModuleUnitGroupState.graph</h3>
+<pre class="signature"><code>public ModuleUnitGraph graph</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.keptInstances">
+<h3><span class="kind">field</span> ModuleUnitGroupState.keptInstances</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; keptInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitGroupState.ModuleUnitGroupState">
+<h3><span class="kind">constructor</span> ModuleUnitGroupState.ModuleUnitGroupState</h3>
+<pre class="signature"><code>public ModuleUnitGroupState(string name, string key)</code></pre>
+<p>Creates per-group compilation state for <code>name</code> and cache <code>key</code>.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitBuild">
+<h2><span class="kind">class</span> ModuleUnitBuild</h2>
+<pre class="signature"><code>class ModuleUnitBuild</code></pre>
+<p>Holds the final emitted primary unit, secondary units, paths, and reuse diagnostics.</p>
+<section class="symbol" id="ModuleUnitBuild.primary">
+<h3><span class="kind">field</span> ModuleUnitBuild.primary</h3>
+<pre class="signature"><code>public string primary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.units">
+<h3><span class="kind">field</span> ModuleUnitBuild.units</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; units</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.unitNames">
+<h3><span class="kind">field</span> ModuleUnitBuild.unitNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unitNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.unitKeys">
+<h3><span class="kind">field</span> ModuleUnitBuild.unitKeys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unitKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.lowered">
+<h3><span class="kind">field</span> ModuleUnitBuild.lowered</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lowered</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.reused">
+<h3><span class="kind">field</span> ModuleUnitBuild.reused</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; reused</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.program">
+<h3><span class="kind">field</span> ModuleUnitBuild.program</h3>
+<pre class="signature"><code>public IRModule? program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.failure">
+<h3><span class="kind">field</span> ModuleUnitBuild.failure</h3>
+<pre class="signature"><code>public string failure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitBuild.ModuleUnitBuild">
+<h3><span class="kind">constructor</span> ModuleUnitBuild.ModuleUnitBuild</h3>
+<pre class="signature"><code>public ModuleUnitBuild()</code></pre>
+<p>Creates an empty module-unit build result.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitProgram">
+<h2><span class="kind">class</span> ModuleUnitProgram</h2>
+<pre class="signature"><code>class ModuleUnitProgram</code></pre>
+<p>Bundles the analyzed program and services shared by module-unit lowering and workers.</p>
+<section class="symbol" id="ModuleUnitProgram.program">
+<h3><span class="kind">field</span> ModuleUnitProgram.program</h3>
+<pre class="signature"><code>public Node program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.analyzed">
+<h3><span class="kind">field</span> ModuleUnitProgram.analyzed</h3>
+<pre class="signature"><code>public Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.declarations">
+<h3><span class="kind">field</span> ModuleUnitProgram.declarations</h3>
+<pre class="signature"><code>public DeclarationRegistry declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.operators">
+<h3><span class="kind">field</span> ModuleUnitProgram.operators</h3>
+<pre class="signature"><code>public OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.expressionTypes">
+<h3><span class="kind">field</span> ModuleUnitProgram.expressionTypes</h3>
+<pre class="signature"><code>public ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.gpuProgram">
+<h3><span class="kind">field</span> ModuleUnitProgram.gpuProgram</h3>
+<pre class="signature"><code>public GpuProgram gpuProgram</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.managedValues">
+<h3><span class="kind">field</span> ModuleUnitProgram.managedValues</h3>
+<pre class="signature"><code>public ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.cycles">
+<h3><span class="kind">field</span> ModuleUnitProgram.cycles</h3>
+<pre class="signature"><code>public CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.hostedAbi">
+<h3><span class="kind">field</span> ModuleUnitProgram.hostedAbi</h3>
+<pre class="signature"><code>public HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.runtimeHelpers">
+<h3><span class="kind">field</span> ModuleUnitProgram.runtimeHelpers</h3>
+<pre class="signature"><code>public RuntimeHelperCatalog runtimeHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.resolved">
+<h3><span class="kind">field</span> ModuleUnitProgram.resolved</h3>
+<pre class="signature"><code>public FeResolvedSource resolved</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.sourcePath">
+<h3><span class="kind">field</span> ModuleUnitProgram.sourcePath</h3>
+<pre class="signature"><code>public string sourcePath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.stdlibKeys">
+<h3><span class="kind">field</span> ModuleUnitProgram.stdlibKeys</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt;? stdlibKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.target">
+<h3><span class="kind">field</span> ModuleUnitProgram.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.nativeDefines">
+<h3><span class="kind">field</span> ModuleUnitProgram.nativeDefines</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; nativeDefines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.gpuPayloads">
+<h3><span class="kind">field</span> ModuleUnitProgram.gpuPayloads</h3>
+<pre class="signature"><code>public GpuTargetSelection? gpuPayloads</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.gpuMetallib">
+<h3><span class="kind">field</span> ModuleUnitProgram.gpuMetallib</h3>
+<pre class="signature"><code>public bool gpuMetallib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.gpuMetallibCompiler">
+<h3><span class="kind">field</span> ModuleUnitProgram.gpuMetallibCompiler</h3>
+<pre class="signature"><code>public GpuMetallibCompiler? gpuMetallibCompiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.interfaceDigest">
+<h3><span class="kind">field</span> ModuleUnitProgram.interfaceDigest</h3>
+<pre class="signature"><code>public string interfaceDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.scopedInterfaces">
+<h3><span class="kind">field</span> ModuleUnitProgram.scopedInterfaces</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; scopedInterfaces</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.interfaceHeaders">
+<h3><span class="kind">field</span> ModuleUnitProgram.interfaceHeaders</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; interfaceHeaders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.knownSourceDigests">
+<h3><span class="kind">field</span> ModuleUnitProgram.knownSourceDigests</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; knownSourceDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitProgram.ModuleUnitProgram">
+<h3><span class="kind">constructor</span> ModuleUnitProgram.ModuleUnitProgram</h3>
+<pre class="signature"><code>public ModuleUnitProgram(Node program, Analyzed analyzed, SemanticAnalyzer analyzer, HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers, FeResolvedSource resolved, string sourcePath, Map&lt;string, bool&gt;? stdlibKeys, string target)</code></pre>
+<p>Creates the shared input bundle for a module-unit compilation.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitCompiler">
+<h2><span class="kind">class</span> ModuleUnitCompiler</h2>
+<pre class="signature"><code>class ModuleUnitCompiler</code></pre>
+<p>Lowers, validates, caches, and emits one C unit per compilation group.</p>
+<section class="symbol" id="ModuleUnitCompiler.input">
+<h3><span class="kind">field</span> ModuleUnitCompiler.input</h3>
+<pre class="signature"><code>private ModuleUnitProgram input</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.options">
+<h3><span class="kind">field</span> ModuleUnitCompiler.options</h3>
+<pre class="signature"><code>private BtrccOptions options</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.store">
+<h3><span class="kind">field</span> ModuleUnitCompiler.store</h3>
+<pre class="signature"><code>private IBtrccArtifactCache? store</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.groups">
+<h3><span class="kind">field</span> ModuleUnitCompiler.groups</h3>
+<pre class="signature"><code>private FeCompilationGroups groups</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.groupOfFile">
+<h3><span class="kind">field</span> ModuleUnitCompiler.groupOfFile</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; groupOfFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.facts">
+<h3><span class="kind">field</span> ModuleUnitCompiler.facts</h3>
+<pre class="signature"><code>private LoweringProgramFacts facts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.noLines">
+<h3><span class="kind">field</span> ModuleUnitCompiler.noLines</h3>
+<pre class="signature"><code>private Vector&lt;FeLine&gt; noLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.pools">
+<h3><span class="kind">field</span> ModuleUnitCompiler.pools</h3>
+<pre class="signature"><code>private IWorkerPoolFactory? pools</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.workers">
+<h3><span class="kind">field</span> ModuleUnitCompiler.workers</h3>
+<pre class="signature"><code>private int workers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.ModuleUnitCompiler">
+<h3><span class="kind">constructor</span> ModuleUnitCompiler.ModuleUnitCompiler</h3>
+<pre class="signature"><code>public ModuleUnitCompiler(ModuleUnitProgram input, BtrccOptions options, IBtrccArtifactCache? store, IWorkerPoolFactory? pools)</code></pre>
+<p>Creates a module-unit compiler for <code>input</code>, <code>options</code>, optional <code>store</code>, and worker <code>pools</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.emitter">
+<h3><span class="kind">method</span> ModuleUnitCompiler.emitter</h3>
+<pre class="signature"><code>public CEmitter emitter()</code></pre>
+<p>Creates a <code>CEmitter</code> configured with the host's offline Metal compiler if present.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.runtimeUnitName">
+<h3><span class="kind">method</span> ModuleUnitCompiler.runtimeUnitName</h3>
+<pre class="signature"><code>class string runtimeUnitName()</code></pre>
+<p>Returns the reserved unit stem <code>&quot;unit-runtime&quot;</code> for shared runtime helpers.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.interfaceHeader">
+<h3><span class="kind">method</span> ModuleUnitCompiler.interfaceHeader</h3>
+<pre class="signature"><code>private string interfaceHeader(string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.unitName">
+<h3><span class="kind">method</span> ModuleUnitCompiler.unitName</h3>
+<pre class="signature"><code>class string unitName(string group)</code></pre>
+<p>Computes a stable <code>&lt;stem&gt;-&lt;hash&gt;</code> output unit name for compilation <code>group</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.appendKeyField">
+<h3><span class="kind">method</span> ModuleUnitCompiler.appendKeyField</h3>
+<pre class="signature"><code>class void appendKeyField(SHA256 digest, string value)</code></pre>
+<p>Appends a length-prefixed UTF-8 field to SHA-256 <code>digest</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.appendSourceLine">
+<h3><span class="kind">method</span> ModuleUnitCompiler.appendSourceLine</h3>
+<pre class="signature"><code>class void appendSourceLine(SHA256 digest, string path, int line, string text)</code></pre>
+<p>Appends a source file path, line number, and text to cache-key <code>digest</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.cacheContext">
+<h3><span class="kind">method</span> ModuleUnitCompiler.cacheContext</h3>
+<pre class="signature"><code>class string cacheContext(BtrccOptions options, string target, Map&lt;string, string&gt; nativeDefines)</code></pre>
+<p>Hashes compiler options, target, and native defines into a module-unit context digest.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.cacheKey">
+<h3><span class="kind">method</span> ModuleUnitCompiler.cacheKey</h3>
+<pre class="signature"><code>class string cacheKey(string context, string group, string source, string program)</code></pre>
+<p>Computes the persistent cache key for <code>group</code> from context, source, and program digests.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lowerer">
+<h3><span class="kind">method</span> ModuleUnitCompiler.lowerer</h3>
+<pre class="signature"><code>private IRLowerer lowerer(string ownedGroup, bool declarationsElsewhere)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lastInstances">
+<h3><span class="kind">field</span> ModuleUnitCompiler.lastInstances</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; lastInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lastConsulted">
+<h3><span class="kind">field</span> ModuleUnitCompiler.lastConsulted</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; lastConsulted</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lastDeclarationRoots">
+<h3><span class="kind">field</span> ModuleUnitCompiler.lastDeclarationRoots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lastDeclarationRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lastInstanceNames">
+<h3><span class="kind">method</span> ModuleUnitCompiler.lastInstanceNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; lastInstanceNames()</code></pre>
+<p>Returns the generic-instance member names defined by the most recently lowered group.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lastConsultedSources">
+<h3><span class="kind">method</span> ModuleUnitCompiler.lastConsultedSources</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; lastConsultedSources()</code></pre>
+<p>Returns the source files consulted during the most recently lowered group.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.hostedAbi">
+<h3><span class="kind">method</span> ModuleUnitCompiler.hostedAbi</h3>
+<pre class="signature"><code>public HostedAbiRepository hostedAbi()</code></pre>
+<p>Returns the compilation's <code>HostedAbiRepository</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.unavailableHosted">
+<h3><span class="kind">method</span> ModuleUnitCompiler.unavailableHosted</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; unavailableHosted()</code></pre>
+<p>Returns the hosted C symbols unavailable on the active target platform.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.runtimeHelpers">
+<h3><span class="kind">method</span> ModuleUnitCompiler.runtimeHelpers</h3>
+<pre class="signature"><code>public RuntimeHelperCatalog runtimeHelpers()</code></pre>
+<p>Returns the compilation's <code>RuntimeHelperCatalog</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.runsDce">
+<h3><span class="kind">method</span> ModuleUnitCompiler.runsDce</h3>
+<pre class="signature"><code>public bool runsDce()</code></pre>
+<p>Reports whether dead-code elimination is enabled for this build.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.prepareDebugPaths">
+<h3><span class="kind">method</span> ModuleUnitCompiler.prepareDebugPaths</h3>
+<pre class="signature"><code>public void prepareDebugPaths(IRModule unit, string group)</code></pre>
+<p>Sets <code>unit.debugCfile</code> to the group's output C filename when <code>--debug</code> is active.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.baseSafe">
+<h3><span class="kind">field</span> ModuleUnitCompiler.baseSafe</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? baseSafe</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.baseRealtimeSafe">
+<h3><span class="kind">method</span> ModuleUnitCompiler.baseRealtimeSafe</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; baseRealtimeSafe()</code></pre>
+<p>Computes and caches the set of hosted and runtime names guaranteed realtime-safe.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lowerGroup">
+<h3><span class="kind">method</span> ModuleUnitCompiler.lowerGroup</h3>
+<pre class="signature"><code>public IRModule lowerGroup(string name, ModuleUnitDeclarations shared)</code></pre>
+<p>Lowers only the declarations owned by <code>name</code> and merges required shared declarations.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.demandInstances">
+<h3><span class="kind">method</span> ModuleUnitCompiler.demandInstances</h3>
+<pre class="signature"><code>private void demandInstances(Vector&lt;ModuleUnitGroupState&gt; states, ModuleUnitGraph programGraph)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.sameInstances">
+<h3><span class="kind">method</span> ModuleUnitCompiler.sameInstances</h3>
+<pre class="signature"><code>private bool sameInstances(Map&lt;string, bool&gt; current, Vector&lt;string&gt; recorded)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.addNativeRealtimeExternals">
+<h3><span class="kind">method</span> ModuleUnitCompiler.addNativeRealtimeExternals</h3>
+<pre class="signature"><code>private void addNativeRealtimeExternals(IRModule unit)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.addHostedRealtimeExternals">
+<h3><span class="kind">method</span> ModuleUnitCompiler.addHostedRealtimeExternals</h3>
+<pre class="signature"><code>public void addHostedRealtimeExternals(IRModule unit)</code></pre>
+<p>Adds hosted realtime-safe externals to <code>unit</code> when it defines any <code>@realtime</code> function.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.factRow">
+<h3><span class="kind">method</span> ModuleUnitCompiler.factRow</h3>
+<pre class="signature"><code>class string factRow(Vector&lt;string&gt; values)</code></pre>
+<p>Encodes a vector of strings as a length-prefixed fact row.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.factArguments">
+<h3><span class="kind">method</span> ModuleUnitCompiler.factArguments</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; factArguments(Vector&lt;Node&gt; arguments, AstCanonicalRenderer renderer)</code></pre>
+<p>Renders <code>arguments</code> canonically with a leading count for program-fact hashing.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.programFactsDigest">
+<h3><span class="kind">method</span> ModuleUnitCompiler.programFactsDigest</h3>
+<pre class="signature"><code>class string programFactsDigest(Map&lt;string, Vector&lt;string&gt;&gt; sections)</code></pre>
+<p>Hashes named fact <code>sections</code> into a deterministic whole-program facts digest.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.scopedProgramIdentity">
+<h3><span class="kind">method</span> ModuleUnitCompiler.scopedProgramIdentity</h3>
+<pre class="signature"><code>class string scopedProgramIdentity(string interfaceDigest, string program)</code></pre>
+<p>Combines a group's visible interface digest and program facts digest.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.programDigest">
+<h3><span class="kind">method</span> ModuleUnitCompiler.programDigest</h3>
+<pre class="signature"><code>private string programDigest()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.fileOfLine">
+<h3><span class="kind">method</span> ModuleUnitCompiler.fileOfLine</h3>
+<pre class="signature"><code>public string fileOfLine(int line)</code></pre>
+<p>Maps a combined source <code>line</code> back to its originating user file path, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.groupLines">
+<h3><span class="kind">field</span> ModuleUnitCompiler.groupLines</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; groupLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.groupSourceDigests">
+<h3><span class="kind">method</span> ModuleUnitCompiler.groupSourceDigests</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; groupSourceDigests()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.exporters">
+<h3><span class="kind">method</span> ModuleUnitCompiler.exporters</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; exporters(Vector&lt;ModuleUnitGroupState&gt; states)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.workerPool">
+<h3><span class="kind">field</span> ModuleUnitCompiler.workerPool</h3>
+<pre class="signature"><code>private IWorkerPool? workerPool</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.inlinePool">
+<h3><span class="kind">field</span> ModuleUnitCompiler.inlinePool</h3>
+<pre class="signature"><code>private bool inlinePool</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.pool">
+<h3><span class="kind">method</span> ModuleUnitCompiler.pool</h3>
+<pre class="signature"><code>private IWorkerPool pool(ModuleUnitWorker local, ModuleUnitDeclarations shared, int stale)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.exchange">
+<h3><span class="kind">method</span> ModuleUnitCompiler.exchange</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; exchange(IWorkerPool workers, Vector&lt;string&gt; requests, Vector&lt;int&gt; affinity, Vector&lt;int&gt; assigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.workerTimings">
+<h3><span class="kind">method</span> ModuleUnitCompiler.workerTimings</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; workerTimings(IWorkerPool workers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.withUsage">
+<h3><span class="kind">method</span> ModuleUnitCompiler.withUsage</h3>
+<pre class="signature"><code>class string withUsage(string report, WorkerUsage? used)</code></pre>
+<p>Appends worker CPU and RSS usage metrics to timing <code>report</code> when available.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.relowerReasons">
+<h3><span class="kind">field</span> ModuleUnitCompiler.relowerReasons</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; relowerReasons</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.relowered">
+<h3><span class="kind">method</span> ModuleUnitCompiler.relowered</h3>
+<pre class="signature"><code>private void relowered(string reason)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.workersFailed">
+<h3><span class="kind">method</span> ModuleUnitCompiler.workersFailed</h3>
+<pre class="signature"><code>private void workersFailed(IWorkerPool workers, string reason)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.request">
+<h3><span class="kind">method</span> ModuleUnitCompiler.request</h3>
+<pre class="signature"><code>private JSONValue request(string operation, string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.parseReply">
+<h3><span class="kind">method</span> ModuleUnitCompiler.parseReply</h3>
+<pre class="signature"><code>private JSONValue parseReply(string payload, string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.appendErrorRules">
+<h3><span class="kind">method</span> ModuleUnitCompiler.appendErrorRules</h3>
+<pre class="signature"><code>private void appendErrorRules(string owner, Vector&lt;ErrorClause&gt; rules, Vector&lt;ErrorClause&gt; all, Map&lt;string, string&gt; entryOwners)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.lowerGroups">
+<h3><span class="kind">method</span> ModuleUnitCompiler.lowerGroups</h3>
+<pre class="signature"><code>private void lowerGroups(IWorkerPool workers, Vector&lt;ModuleUnitGroupState&gt; toLower, Map&lt;string, bool&gt; lowered)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.proveRealtime">
+<h3><span class="kind">method</span> ModuleUnitCompiler.proveRealtime</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; proveRealtime(IWorkerPool workers, IRModule programUnit, Vector&lt;ModuleUnitGroupState&gt; states)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.rejectRealtimeCycles">
+<h3><span class="kind">method</span> ModuleUnitCompiler.rejectRealtimeCycles</h3>
+<pre class="signature"><code>private void rejectRealtimeCycles(Map&lt;string, Vector&lt;string&gt;&gt; edges)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitCompiler.compile">
+<h3><span class="kind">method</span> ModuleUnitCompiler.compile</h3>
+<pre class="signature"><code>public ModuleUnitBuild compile()</code></pre>
+<p>Compiles all groups with incremental reuse, cross-unit effect solving, and C emission.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitWorker">
+<h2><span class="kind">class</span> ModuleUnitWorker</h2>
+<pre class="signature"><code>class ModuleUnitWorker implements IWorkerRequestHandler</code></pre>
+<p>Handles forked or in-process worker requests to lower, verify, and emit single groups.</p>
+<section class="symbol" id="ModuleUnitWorker.compiler">
+<h3><span class="kind">field</span> ModuleUnitWorker.compiler</h3>
+<pre class="signature"><code>private ModuleUnitCompiler compiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.shared">
+<h3><span class="kind">field</span> ModuleUnitWorker.shared</h3>
+<pre class="signature"><code>private ModuleUnitDeclarations shared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.units">
+<h3><span class="kind">field</span> ModuleUnitWorker.units</h3>
+<pre class="signature"><code>private Map&lt;string, IRModule&gt; units</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.declarationRoots">
+<h3><span class="kind">field</span> ModuleUnitWorker.declarationRoots</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; declarationRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.consulted">
+<h3><span class="kind">field</span> ModuleUnitWorker.consulted</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; consulted</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.ownerProcess">
+<h3><span class="kind">field</span> ModuleUnitWorker.ownerProcess</h3>
+<pre class="signature"><code>private int ownerProcess</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.timingStarted">
+<h3><span class="kind">field</span> ModuleUnitWorker.timingStarted</h3>
+<pre class="signature"><code>private bool timingStarted</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.requestCounts">
+<h3><span class="kind">field</span> ModuleUnitWorker.requestCounts</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; requestCounts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.busyMicros">
+<h3><span class="kind">field</span> ModuleUnitWorker.busyMicros</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; busyMicros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.ModuleUnitWorker">
+<h3><span class="kind">constructor</span> ModuleUnitWorker.ModuleUnitWorker</h3>
+<pre class="signature"><code>public ModuleUnitWorker(ModuleUnitCompiler compiler, ModuleUnitDeclarations shared)</code></pre>
+<p>Creates a worker handler bound to <code>compiler</code> and <code>shared</code> declarations.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.timedOperations">
+<h3><span class="kind">method</span> ModuleUnitWorker.timedOperations</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; timedOperations()</code></pre>
+<p>Returns the worker operation names tracked in timing summaries.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.handle">
+<h3><span class="kind">method</span> ModuleUnitWorker.handle</h3>
+<pre class="signature"><code>public string handle(string request)</code></pre>
+<p>Dispatches one serialized worker request (<code>lower</code>, <code>realtime</code>, <code>finish</code>, or <code>report</code>).</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.timingReport">
+<h3><span class="kind">method</span> ModuleUnitWorker.timingReport</h3>
+<pre class="signature"><code>private string timingReport()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.answer">
+<h3><span class="kind">method</span> ModuleUnitWorker.answer</h3>
+<pre class="signature"><code>private string answer(string operation, JSONValue message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.lower">
+<h3><span class="kind">method</span> ModuleUnitWorker.lower</h3>
+<pre class="signature"><code>private string lower(string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.prove">
+<h3><span class="kind">method</span> ModuleUnitWorker.prove</h3>
+<pre class="signature"><code>private string prove(string group, JSONValue message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitWorker.finish">
+<h3><span class="kind">method</span> ModuleUnitWorker.finish</h3>
+<pre class="signature"><code>private string finish(string group, JSONValue message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ValidationNodeIndex">
+<h2><span class="kind">class</span> ValidationNodeIndex</h2>
+<pre class="signature"><code>class ValidationNodeIndex</code></pre>
+<p>Maps AST nodes of indexed declarations to pre-order positions for validation replay.</p>
+<section class="symbol" id="ValidationNodeIndex.positions">
+<h3><span class="kind">field</span> ValidationNodeIndex.positions</h3>
+<pre class="signature"><code>private Map&lt;Node, int&gt; positions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.starts">
+<h3><span class="kind">field</span> ValidationNodeIndex.starts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; starts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.slots">
+<h3><span class="kind">field</span> ValidationNodeIndex.slots</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.running">
+<h3><span class="kind">field</span> ValidationNodeIndex.running</h3>
+<pre class="signature"><code>private int running</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.ValidationNodeIndex">
+<h3><span class="kind">constructor</span> ValidationNodeIndex.ValidationNodeIndex</h3>
+<pre class="signature"><code>public ValidationNodeIndex()</code></pre>
+<p>Creates an empty validation node index.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.add">
+<h3><span class="kind">method</span> ValidationNodeIndex.add</h3>
+<pre class="signature"><code>public void add(string slot, Vector&lt;Node&gt; nodes, bool typesOnly)</code></pre>
+<p>Indexes all nodes (or only <code>TypeExpr</code> nodes) of declaration <code>slot</code>.</p>
+</section>
+<section class="symbol" id="ValidationNodeIndex.locate">
+<h3><span class="kind">method</span> ValidationNodeIndex.locate</h3>
+<pre class="signature"><code>public string? locate(Node node)</code></pre>
+<p>Returns <code>&quot;file\tordinal\tindex&quot;</code> for an indexed <code>node</code>, or null if absent.</p>
+</section>
+</section>
+<section class="symbol" id="ValidationRecordCodec">
+<h2><span class="kind">class</span> ValidationRecordCodec</h2>
+<pre class="signature"><code>class ValidationRecordCodec</code></pre>
+<p>Encodes and decodes semantic validation journals using stable declaration-relative positions.</p>
+<section class="symbol" id="ValidationRecordCodec.slotOfDeclaration">
+<h3><span class="kind">field</span> ValidationRecordCodec.slotOfDeclaration</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; slotOfDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.declarationAt">
+<h3><span class="kind">field</span> ValidationRecordCodec.declarationAt</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; declarationAt</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.fileOfSlot">
+<h3><span class="kind">field</span> ValidationRecordCodec.fileOfSlot</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; fileOfSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.slots">
+<h3><span class="kind">field</span> ValidationRecordCodec.slots</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.preorders">
+<h3><span class="kind">field</span> ValidationRecordCodec.preorders</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;Node&gt;&gt; preorders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.ownPositions">
+<h3><span class="kind">field</span> ValidationRecordCodec.ownPositions</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;Node, int&gt;&gt; ownPositions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.defaultsIndex">
+<h3><span class="kind">field</span> ValidationRecordCodec.defaultsIndex</h3>
+<pre class="signature"><code>private ValidationNodeIndex? defaultsIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.typesIndex">
+<h3><span class="kind">field</span> ValidationRecordCodec.typesIndex</h3>
+<pre class="signature"><code>private ValidationNodeIndex? typesIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.everyIndex">
+<h3><span class="kind">field</span> ValidationRecordCodec.everyIndex</h3>
+<pre class="signature"><code>private ValidationNodeIndex? everyIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.ValidationRecordCodec">
+<h3><span class="kind">constructor</span> ValidationRecordCodec.ValidationRecordCodec</h3>
+<pre class="signature"><code>public ValidationRecordCodec(Vector&lt;Node&gt; declarations, Map&lt;string, string&gt; files)</code></pre>
+<p>Assigns per-file declaration ordinals for every top-level declaration in <code>declarations</code>.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.slot">
+<h3><span class="kind">method</span> ValidationRecordCodec.slot</h3>
+<pre class="signature"><code>public string slot(Node declaration)</code></pre>
+<p>Returns the <code>&quot;file\tordinal&quot;</code> slot identifying <code>declaration</code>.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.preorder">
+<h3><span class="kind">method</span> ValidationRecordCodec.preorder</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; preorder(string slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.index">
+<h3><span class="kind">method</span> ValidationRecordCodec.index</h3>
+<pre class="signature"><code>private ValidationNodeIndex index(int scope)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.hasDefaults">
+<h3><span class="kind">method</span> ValidationRecordCodec.hasDefaults</h3>
+<pre class="signature"><code>class bool hasDefaults(Node declaration)</code></pre>
+<p>Reports whether <code>declaration</code> or any of its methods declares default parameter values.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.position">
+<h3><span class="kind">method</span> ValidationRecordCodec.position</h3>
+<pre class="signature"><code>private string? position(Node node, string ownSlot, Map&lt;Node, int&gt; own, Map&lt;string, bool&gt; foreign)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.typeText">
+<h3><span class="kind">method</span> ValidationRecordCodec.typeText</h3>
+<pre class="signature"><code>private string? typeText(Node type, string ownSlot, Map&lt;Node, int&gt; own, Map&lt;string, bool&gt; foreign)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.typesText">
+<h3><span class="kind">method</span> ValidationRecordCodec.typesText</h3>
+<pre class="signature"><code>private string? typesText(Vector&lt;Node&gt; types, string ownSlot, Map&lt;Node, int&gt; own, Map&lt;string, bool&gt; foreign)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.encode">
+<h3><span class="kind">method</span> ValidationRecordCodec.encode</h3>
+<pre class="signature"><code>public string? encode(Node declaration, ValidationJournal journal, Map&lt;string, bool&gt; foreign)</code></pre>
+<p>Serializes <code>journal</code> for <code>declaration</code> to cache text, or returns null if unencodable.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.plain">
+<h3><span class="kind">method</span> ValidationRecordCodec.plain</h3>
+<pre class="signature"><code>class bool plain(string text)</code></pre>
+<p>Reports whether <code>text</code> contains no tabs or newlines and fits inline in a record field.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.lastTag">
+<h3><span class="kind">field</span> ValidationRecordCodec.lastTag</h3>
+<pre class="signature"><code>private string lastTag</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.lastOrdinal">
+<h3><span class="kind">field</span> ValidationRecordCodec.lastOrdinal</h3>
+<pre class="signature"><code>private string lastOrdinal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.lastNodes">
+<h3><span class="kind">field</span> ValidationRecordCodec.lastNodes</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; lastNodes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.resolve">
+<h3><span class="kind">method</span> ValidationRecordCodec.resolve</h3>
+<pre class="signature"><code>private Node? resolve(Vector&lt;string&gt; fields, int at)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.typeAt">
+<h3><span class="kind">method</span> ValidationRecordCodec.typeAt</h3>
+<pre class="signature"><code>private Node? typeAt(Vector&lt;string&gt; fields, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.typesAt">
+<h3><span class="kind">method</span> ValidationRecordCodec.typesAt</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt;? typesAt(Vector&lt;string&gt; fields, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecordCodec.decode">
+<h3><span class="kind">method</span> ValidationRecordCodec.decode</h3>
+<pre class="signature"><code>public Vector&lt;ValidationFact&gt;? decode(string text)</code></pre>
+<p>Resolves serialized validation record <code>text</code> back into <code>ValidationFact</code> items, or null.</p>
+</section>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces">
+<h2><span class="kind">class</span> ModuleUnitInterfaces</h2>
+<pre class="signature"><code>class ModuleUnitInterfaces</code></pre>
+<p>Computes and caches pre-analysis interface headers and digests per compilation group.</p>
+<section class="symbol" id="ModuleUnitInterfaces.fileOfDeclaration">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.fileOfDeclaration</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; fileOfDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.groupOfFile">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.groupOfFile</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; groupOfFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.sourceDigests">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.sourceDigests</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; sourceDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.groupSourceDigests">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.groupSourceDigests</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; groupSourceDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.contextValue">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.contextValue</h3>
+<pre class="signature"><code>public string contextValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.digest">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.digest</h3>
+<pre class="signature"><code>public string digest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.scopedDigests">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.scopedDigests</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; scopedDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.groupHeaders">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.groupHeaders</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; groupHeaders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.groupDigests">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.groupDigests</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; groupDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.nativesDigest">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.nativesDigest</h3>
+<pre class="signature"><code>private string nativesDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.othersDigest">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.othersDigest</h3>
+<pre class="signature"><code>private string othersDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.store">
+<h3><span class="kind">field</span> ModuleUnitInterfaces.store</h3>
+<pre class="signature"><code>private IBtrccArtifactCache? store</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.ModuleUnitInterfaces">
+<h3><span class="kind">constructor</span> ModuleUnitInterfaces.ModuleUnitInterfaces</h3>
+<pre class="signature"><code>public ModuleUnitInterfaces(Node program, Vector&lt;Node&gt; sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IBtrccArtifactCache? store, string nativeIdentity, string target)</code></pre>
+<p>Builds declaration-to-group maps and interface digests for <code>program</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.context">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.context</h3>
+<pre class="signature"><code>class string context(BtrccOptions options, string target)</code></pre>
+<p>Builds the versioned validation cache context key for <code>options</code> and <code>target</code>.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.headerPrefix">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.headerPrefix</h3>
+<pre class="signature"><code>class string headerPrefix()</code></pre>
+<p>Returns the version header prefix for cached module-interface text.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.headerDigest">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.headerDigest</h3>
+<pre class="signature"><code>class string headerDigest(string header)</code></pre>
+<p>Validates and hashes a cached interface <code>header</code>, or returns <code>&quot;&quot;</code> if invalid.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.cacheKey">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.cacheKey</h3>
+<pre class="signature"><code>class string cacheKey(string context, string group, string source)</code></pre>
+<p>Computes the cache key for one group's pre-analysis interface header.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.nativeKey">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.nativeKey</h3>
+<pre class="signature"><code>class string nativeKey(string context, string identity)</code></pre>
+<p>Computes the cache key for the program's native-header interface summary.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.compose">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.compose</h3>
+<pre class="signature"><code>class string compose(Map&lt;string, string&gt; groups, string natives, string others)</code></pre>
+<p>Combines all group, native, and ungrouped interface digests into one program digest.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.cachedDigest">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.cachedDigest</h3>
+<pre class="signature"><code>private string cachedDigest(BtrccModuleUnitPayload? payload, string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.programInterface">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.programInterface</h3>
+<pre class="signature"><code>private string programInterface(Node program, string nativeIdentity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ModuleUnitInterfaces.groupAmong">
+<h3><span class="kind">method</span> ModuleUnitInterfaces.groupAmong</h3>
+<pre class="signature"><code>private string groupAmong(Node declaration, Map&lt;string, string&gt; groups)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ValidationRecords">
+<h2><span class="kind">class</span> ValidationRecords</h2>
+<pre class="signature"><code>class ValidationRecords implements IValidationRecords</code></pre>
+<p>Replays and persists per-group semantic validation records across incremental builds.</p>
+<section class="symbol" id="ValidationRecords.codec">
+<h3><span class="kind">field</span> ValidationRecords.codec</h3>
+<pre class="signature"><code>private ValidationRecordCodec codec</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.store">
+<h3><span class="kind">field</span> ValidationRecords.store</h3>
+<pre class="signature"><code>private IBtrccArtifactCache store</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.verify">
+<h3><span class="kind">field</span> ValidationRecords.verify</h3>
+<pre class="signature"><code>private bool verify</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.fileOfDeclaration">
+<h3><span class="kind">field</span> ValidationRecords.fileOfDeclaration</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; fileOfDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.groupOfFile">
+<h3><span class="kind">field</span> ValidationRecords.groupOfFile</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; groupOfFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.keys">
+<h3><span class="kind">field</span> ValidationRecords.keys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; keys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.loaded">
+<h3><span class="kind">field</span> ValidationRecords.loaded</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, string&gt;&gt; loaded</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.writing">
+<h3><span class="kind">field</span> ValidationRecords.writing</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, string&gt;&gt; writing</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.loadedDependencies">
+<h3><span class="kind">field</span> ValidationRecords.loadedDependencies</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; loadedDependencies</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.unreachedBodies">
+<h3><span class="kind">field</span> ValidationRecords.unreachedBodies</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; unreachedBodies</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.bodyCoverage">
+<h3><span class="kind">field</span> ValidationRecords.bodyCoverage</h3>
+<pre class="signature"><code>private Map&lt;Node, string&gt; bodyCoverage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.foreign">
+<h3><span class="kind">field</span> ValidationRecords.foreign</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; foreign</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.unwritable">
+<h3><span class="kind">field</span> ValidationRecords.unwritable</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unwritable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.abandoned">
+<h3><span class="kind">field</span> ValidationRecords.abandoned</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; abandoned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.replayed">
+<h3><span class="kind">field</span> ValidationRecords.replayed</h3>
+<pre class="signature"><code>public int replayed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.journaled">
+<h3><span class="kind">field</span> ValidationRecords.journaled</h3>
+<pre class="signature"><code>public int journaled</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.interfaceDigest">
+<h3><span class="kind">field</span> ValidationRecords.interfaceDigest</h3>
+<pre class="signature"><code>public string interfaceDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.groupSourceDigests">
+<h3><span class="kind">field</span> ValidationRecords.groupSourceDigests</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; groupSourceDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instancesLoaded">
+<h3><span class="kind">field</span> ValidationRecords.instancesLoaded</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, string&gt;&gt; instancesLoaded</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instanceSections">
+<h3><span class="kind">field</span> ValidationRecords.instanceSections</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, string&gt;&gt; instanceSections</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instancesWritten">
+<h3><span class="kind">field</span> ValidationRecords.instancesWritten</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, string&gt;&gt; instancesWritten</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instancesUnwritable">
+<h3><span class="kind">field</span> ValidationRecords.instancesUnwritable</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; instancesUnwritable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instancesReplayed">
+<h3><span class="kind">field</span> ValidationRecords.instancesReplayed</h3>
+<pre class="signature"><code>public int instancesReplayed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.ValidationRecords">
+<h3><span class="kind">constructor</span> ValidationRecords.ValidationRecords</h3>
+<pre class="signature"><code>public ValidationRecords(Node program, Vector&lt;Node&gt; sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IBtrccArtifactCache store, string nativeIdentity, string target, ModuleUnitInterfaces? prepared = null)</code></pre>
+<p>Initializes validation record loading and journaling for <code>program</code>.</p>
+</section>
+<section class="symbol" id="ValidationRecords.groupOf">
+<h3><span class="kind">method</span> ValidationRecords.groupOf</h3>
+<pre class="signature"><code>private string groupOf(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.load">
+<h3><span class="kind">method</span> ValidationRecords.load</h3>
+<pre class="signature"><code>private void load(string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.selectBodies">
+<h3><span class="kind">method</span> ValidationRecords.selectBodies</h3>
+<pre class="signature"><code>public void selectBodies(Map&lt;Node, bool&gt; unreached)</code></pre>
+<p>Records which bodies are unreached so replay matches the exact body coverage.</p>
+</section>
+<section class="symbol" id="ValidationRecords.coverage">
+<h3><span class="kind">method</span> ValidationRecords.coverage</h3>
+<pre class="signature"><code>private string coverage(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.section">
+<h3><span class="kind">method</span> ValidationRecords.section</h3>
+<pre class="signature"><code>private string section(int phase, Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.recorded">
+<h3><span class="kind">method</span> ValidationRecords.recorded</h3>
+<pre class="signature"><code>public Vector&lt;ValidationFact&gt;? recorded(int phase, Node declaration)</code></pre>
+<p>Returns cached validation facts for <code>(phase, declaration)</code>, or null on miss.</p>
+</section>
+<section class="symbol" id="ValidationRecords.journals">
+<h3><span class="kind">method</span> ValidationRecords.journals</h3>
+<pre class="signature"><code>public bool journals(int phase, Node declaration)</code></pre>
+<p>Reports whether <code>(phase, declaration)</code> should record a fresh validation journal.</p>
+</section>
+<section class="symbol" id="ValidationRecords.finish">
+<h3><span class="kind">method</span> ValidationRecords.finish</h3>
+<pre class="signature"><code>public bool finish(int phase, Node declaration, ValidationJournal journal)</code></pre>
+<p>Encodes and buffers <code>journal</code> after live validation of <code>(phase, declaration)</code>.</p>
+</section>
+<section class="symbol" id="ValidationRecords.divergenceMoved">
+<h3><span class="kind">method</span> ValidationRecords.divergenceMoved</h3>
+<pre class="signature"><code>private bool divergenceMoved(string stored, ValidationJournal journal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.reusable">
+<h3><span class="kind">method</span> ValidationRecords.reusable</h3>
+<pre class="signature"><code>public bool reusable(Node declaration)</code></pre>
+<p>Reports whether <code>declaration</code>'s group has a verified reusable validation record.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instanceKey">
+<h3><span class="kind">method</span> ValidationRecords.instanceKey</h3>
+<pre class="signature"><code>private string instanceKey(string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.instances">
+<h3><span class="kind">method</span> ValidationRecords.instances</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; instances(string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.recordedInstance">
+<h3><span class="kind">method</span> ValidationRecords.recordedInstance</h3>
+<pre class="signature"><code>public Vector&lt;ValidationFact&gt;? recordedInstance(Node template, string section)</code></pre>
+<p>Returns cached validation facts for generic instance <code>section</code> of <code>template</code>, or null.</p>
+</section>
+<section class="symbol" id="ValidationRecords.journalsInstance">
+<h3><span class="kind">method</span> ValidationRecords.journalsInstance</h3>
+<pre class="signature"><code>public bool journalsInstance(Node template)</code></pre>
+<p>Reports whether generic instances of <code>template</code> should be journaled.</p>
+</section>
+<section class="symbol" id="ValidationRecords.finishInstance">
+<h3><span class="kind">method</span> ValidationRecords.finishInstance</h3>
+<pre class="signature"><code>public bool finishInstance(Node template, string section, ValidationJournal journal)</code></pre>
+<p>Encodes and buffers <code>journal</code> for generic instance <code>section</code> of <code>template</code>.</p>
+</section>
+<section class="symbol" id="ValidationRecords.dependencyLines">
+<h3><span class="kind">method</span> ValidationRecords.dependencyLines</h3>
+<pre class="signature"><code>private string? dependencyLines(string group, Map&lt;string, bool&gt; files)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ValidationRecords.abandon">
+<h3><span class="kind">method</span> ValidationRecords.abandon</h3>
+<pre class="signature"><code>public void abandon(Node declaration)</code></pre>
+<p>Marks <code>declaration</code>'s group record abandoned so it is voided on persist.</p>
+</section>
+<section class="symbol" id="ValidationRecords.persist">
+<h3><span class="kind">method</span> ValidationRecords.persist</h3>
+<pre class="signature"><code>public void persist()</code></pre>
+<p>Writes completed validation records and voids abandoned ones after analysis succeeds.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

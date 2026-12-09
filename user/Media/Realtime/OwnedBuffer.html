@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OwnedBuffer · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li class="current"><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+<ul>
+<li><a href="../../Media/Realtime/MPSC.html">MPSC</a></li>
+<li><a href="../../Media/Realtime/OwnedBuffer.html">OwnedBuffer</a></li>
+<li><a href="../../Media/Realtime/RealtimeClock.html">RealtimeClock</a></li>
+<li><a href="../../Media/Realtime/SPSC.html">SPSC</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>OwnedBuffer</h1>
+<p class="crumbs"><a href="../../Media/Realtime/index.html">Media.Realtime</a></p>
+<pre class="import"><code>import Library.Media.Realtime.OwnedBuffer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Fixed-size, zero-initialized buffers whose storage never moves, for sharing with realtime callbacks and native code.</p>
+<p>A buffer is allocated once, at its full size, and its elements stay at the same address until it is closed, so a realtime thread or a native library can keep a borrowed pointer while ordinary code owns the buffer. The buffer does no locking: <code>close</code> (or releasing the owner) must run after every borrower has stopped.</p>
+<p>There are three layers. <code>OwnedBuffers</code> is the raw allocation boundary: <code>tryOpen</code> reports every failure, including allocating the owner token itself, so native boundaries that need fully fallible setup use it directly. <code>OwnedBuffer&lt;T&gt;</code> is the managed convenience owner for plain values. <code>AtomicBuffer&lt;T&gt;</code> is the narrower owner for <code>Atomic&lt;T&gt;</code> cells and offers no operation that could copy one. The managed owners are ordinary btrc objects, so allocating the object itself fails fast as every object does, while a failed backing allocation is reported through <code>status()</code>.</p>
+<p>Only <code>borrow</code> is <code>@realtime</code>; the copies and lookups are for control threads.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.OwnedBuffer;
+
+OwnedBuffer&lt;float&gt; gains = OwnedBuffer((size_t)2);
+if (!gains.opened() || !gains.set((size_t)0, 0.5f) || !gains.set((size_t)1, 0.25f)) { return 1; }
+float* shared = gains.borrow();
+float total = shared[0] + shared[1];
+if (total != 0.75f) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#OwnedBufferOpenKind"><code>OwnedBufferOpenKind</code></a> <span class="kind">enum</span> The outcome of opening a buffer.</li>
+<li><a href="#OwnedBufferStorage"><code>OwnedBufferStorage</code></a> <span class="kind">struct</span> The owner token of one raw buffer: its elements, their count and the size of one.</li>
+<li><a href="#OwnedBuffers"><code>OwnedBuffers</code></a> <span class="kind">class</span> The raw allocation boundary for owned buffers: open, borrow, copy and close an <code>OwnedBufferStorage</code> through a pointer.</li>
+<li><a href="#OwnedBuffer"><code>OwnedBuffer</code></a> <span class="kind">class</span> A managed, fixed-size buffer of plain values whose storage never moves.</li>
+<li><a href="#AtomicBuffer"><code>AtomicBuffer</code></a> <span class="kind">class</span> A fixed-size buffer of <code>Atomic&lt;T&gt;</code> cells whose storage never moves.</li>
+</ul>
+<section class="symbol" id="OwnedBufferOpenKind">
+<h2><span class="kind">enum</span> OwnedBufferOpenKind</h2>
+<pre class="signature"><code>enum OwnedBufferOpenKind</code></pre>
+<p>The outcome of opening a buffer.</p>
+<p class="see">See also: <a href="../../Media/Realtime/OwnedBuffer.html#OwnedBuffers.tryOpen"><code>OwnedBuffers.tryOpen</code></a></p>
+<section class="symbol" id="OwnedBufferOpenKind.OWNED_BUFFER_OPENED">
+<h3><span class="kind">value</span> OwnedBufferOpenKind.OWNED_BUFFER_OPENED</h3>
+<pre class="signature"><code>OWNED_BUFFER_OPENED = 0</code></pre>
+<p>The buffer is allocated and zeroed.</p>
+</section>
+<section class="symbol" id="OwnedBufferOpenKind.OWNED_BUFFER_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> OwnedBufferOpenKind.OWNED_BUFFER_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>OWNED_BUFFER_INVALID_ARGUMENT = 1</code></pre>
+<p>The output pointer was null or the element size was 0.</p>
+</section>
+<section class="symbol" id="OwnedBufferOpenKind.OWNED_BUFFER_COUNT_OUT_OF_RANGE">
+<h3><span class="kind">value</span> OwnedBufferOpenKind.OWNED_BUFFER_COUNT_OUT_OF_RANGE</h3>
+<pre class="signature"><code>OWNED_BUFFER_COUNT_OUT_OF_RANGE = 2</code></pre>
+<p>The element count was 0.</p>
+</section>
+<section class="symbol" id="OwnedBufferOpenKind.OWNED_BUFFER_SIZE_OVERFLOW">
+<h3><span class="kind">value</span> OwnedBufferOpenKind.OWNED_BUFFER_SIZE_OVERFLOW</h3>
+<pre class="signature"><code>OWNED_BUFFER_SIZE_OVERFLOW = 3</code></pre>
+<p>The count times the element size does not fit in a <code>size_t</code>.</p>
+</section>
+<section class="symbol" id="OwnedBufferOpenKind.OWNED_BUFFER_OUT_OF_MEMORY">
+<h3><span class="kind">value</span> OwnedBufferOpenKind.OWNED_BUFFER_OUT_OF_MEMORY</h3>
+<pre class="signature"><code>OWNED_BUFFER_OUT_OF_MEMORY = 4</code></pre>
+<p>An allocation failed.</p>
+</section>
+</section>
+<section class="symbol" id="OwnedBufferStorage">
+<h2><span class="kind">struct</span> OwnedBufferStorage</h2>
+<pre class="signature"><code>struct OwnedBufferStorage</code></pre>
+<p>The owner token of one raw buffer: its elements, their count and the size of one.</p>
+<p>Treat it as opaque and pass it to <code>OwnedBuffers</code>; the element size is checked on every access, so a token read with the wrong type is refused.</p>
+<p class="see">See also: <a href="../../Media/Realtime/OwnedBuffer.html#OwnedBuffers"><code>OwnedBuffers</code></a></p>
+<section class="symbol" id="OwnedBufferStorage.values">
+<h3><span class="kind">field</span> OwnedBufferStorage.values</h3>
+<pre class="signature"><code>unsigned char* values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnedBufferStorage.count">
+<h3><span class="kind">field</span> OwnedBufferStorage.count</h3>
+<pre class="signature"><code>size_t count</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnedBufferStorage.valueSize">
+<h3><span class="kind">field</span> OwnedBufferStorage.valueSize</h3>
+<pre class="signature"><code>size_t valueSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="OwnedBuffers">
+<h2><span class="kind">class</span> OwnedBuffers</h2>
+<pre class="signature"><code>class OwnedBuffers</code></pre>
+<p>The raw allocation boundary for owned buffers: open, borrow, copy and close an <code>OwnedBufferStorage</code> through a pointer.</p>
+<p>Every operation takes the element size the caller expects and refuses a token whose element size differs, or a null one. Copies use <code>memmove</code>, so the source and destination may overlap.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.OwnedBuffer;
+
+struct OwnedBufferStorage* storage = null;
+if (OwnedBuffers.tryOpen((size_t)4, sizeof(int), &amp;storage) != OWNED_BUFFER_OPENED) { return 1; }
+int values[4] = {1, 2, 3, 4};
+bool ok = OwnedBuffers.tryCopyFrom(storage, sizeof(int), (size_t)0, values, (size_t)4);
+int* lent = (int*)OwnedBuffers.borrow(storage, sizeof(int));
+ok = ok &amp;&amp; lent != null &amp;&amp; lent[2] == 3 &amp;&amp; OwnedBuffers.borrow(storage, sizeof(double)) == null;
+OwnedBuffers.close(&amp;storage);
+if (!ok || storage != null) { return 1; }</code></pre>
+<section class="symbol" id="OwnedBuffers.tryOpen">
+<h3><span class="kind">method</span> OwnedBuffers.tryOpen</h3>
+<pre class="signature"><code>class OwnedBufferOpenKind tryOpen(size_t count, size_t valueSize, struct OwnedBufferStorage** output)</code></pre>
+<p>Allocates a zeroed buffer of <code>count</code> elements of <code>valueSize</code> bytes.</p>
+<p>Nothing is allocated unless every allocation succeeds.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the number of elements, at least 1</dd>
+<dt><code>valueSize</code></dt><dd>the size of one element, such as <code>sizeof(float)</code></dd>
+<dt><code>output</code></dt><dd>receives the owner token, or null on any failure</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>OWNED_BUFFER_OPENED</code>, or the reason the buffer was not opened</p>
+</section>
+<section class="symbol" id="OwnedBuffers.borrow">
+<h3><span class="kind">method</span> OwnedBuffers.borrow</h3>
+<pre class="signature"><code>@realtime class void* borrow(struct OwnedBufferStorage* storage, size_t expectedValueSize)</code></pre>
+<p>Lends the buffer's first element.</p>
+<p>The pointer stays valid until <code>close</code>. Safe to call from <code>@realtime</code> code.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>storage</code></dt><dd>the owner token</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size the caller reads</dd>
+</dl>
+<h4>Returns</h4>
+<p>the storage, or null for a null token or a different element size</p>
+</section>
+<section class="symbol" id="OwnedBuffers.count">
+<h3><span class="kind">method</span> OwnedBuffers.count</h3>
+<pre class="signature"><code>class size_t count(struct OwnedBufferStorage* storage, size_t expectedValueSize)</code></pre>
+<p>The number of elements in the buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>storage</code></dt><dd>the owner token</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size the caller reads</dd>
+</dl>
+<h4>Returns</h4>
+<p>the count, or 0 for a null token or a different element size</p>
+</section>
+<section class="symbol" id="OwnedBuffers.tryPointerAt">
+<h3><span class="kind">method</span> OwnedBuffers.tryPointerAt</h3>
+<pre class="signature"><code>class bool tryPointerAt(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t index, void** output)</code></pre>
+<p>Finds the address of one element.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>storage</code></dt><dd>the owner token</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size the caller reads</dd>
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+<dt><code>output</code></dt><dd>receives the address, or null on failure</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null <code>output</code> or token, a different element size, or an index past the end</p>
+</section>
+<section class="symbol" id="OwnedBuffers.tryCopyFrom">
+<h3><span class="kind">method</span> OwnedBuffers.tryCopyFrom</h3>
+<pre class="signature"><code>class bool tryCopyFrom(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t destinationIndex, const void* source, size_t elementCount)</code></pre>
+<p>Copies elements into the buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>storage</code></dt><dd>the owner token</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size of <code>source</code></dd>
+<dt><code>destinationIndex</code></dt><dd>the first element to overwrite</dd>
+<dt><code>source</code></dt><dd>the elements to copy; may be null when <code>elementCount</code> is 0</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when they were copied, or when <code>elementCount</code> is 0 and the range is valid; false for a bad token or element size, a range past the end, or a null <code>source</code></p>
+</section>
+<section class="symbol" id="OwnedBuffers.tryCopyTo">
+<h3><span class="kind">method</span> OwnedBuffers.tryCopyTo</h3>
+<pre class="signature"><code>class bool tryCopyTo(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t sourceIndex, void* output, size_t elementCount)</code></pre>
+<p>Copies elements out of the buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>storage</code></dt><dd>the owner token</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size of <code>output</code></dd>
+<dt><code>sourceIndex</code></dt><dd>the first element to copy</dd>
+<dt><code>output</code></dt><dd>where the elements go; may be null when <code>elementCount</code> is 0</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when they were copied, or when <code>elementCount</code> is 0 and the range is valid; false for a bad token or element size, a range past the end, or a null <code>output</code></p>
+</section>
+<section class="symbol" id="OwnedBuffers.tryCopyBetween">
+<h3><span class="kind">method</span> OwnedBuffers.tryCopyBetween</h3>
+<pre class="signature"><code>class bool tryCopyBetween(struct OwnedBufferStorage* destination, size_t expectedValueSize, size_t destinationIndex, struct OwnedBufferStorage* source, size_t sourceIndex, size_t elementCount)</code></pre>
+<p>Copies elements from one buffer to another, or within one buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>destination</code></dt><dd>the token to copy into</dd>
+<dt><code>expectedValueSize</code></dt><dd>the element size both buffers must have</dd>
+<dt><code>destinationIndex</code></dt><dd>the first element of <code>destination</code> to overwrite</dd>
+<dt><code>source</code></dt><dd>the token to copy from; may be <code>destination</code></dd>
+<dt><code>sourceIndex</code></dt><dd>the first element of <code>source</code> to copy</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null token, a different element size, or a range past the end of either buffer</p>
+</section>
+<section class="symbol" id="OwnedBuffers.close">
+<h3><span class="kind">method</span> OwnedBuffers.close</h3>
+<pre class="signature"><code>class void close(struct OwnedBufferStorage** owner)</code></pre>
+<p>Frees a buffer and sets the caller's token to null.</p>
+<p>Every pointer <code>borrow</code> or <code>tryPointerAt</code> gave out dangles afterwards, so call it only after every borrower has stopped. A null token, or a pointer to one, is ignored, so closing twice through the same variable is safe.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the variable that holds the token</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="OwnedBuffer">
+<h2><span class="kind">class</span> OwnedBuffer</h2>
+<pre class="signature"><code>class OwnedBuffer&lt;T&gt;</code></pre>
+<p>A managed, fixed-size buffer of plain values whose storage never moves.</p>
+<p><code>T</code> should be plain data (numbers, pointers, structs of them): elements are copied as bytes and start as all-zero bytes. The buffer frees its storage on <code>close</code> or when it is released. Accessors on a closed or unopened buffer fail as an out-of-range index does. One thread should own it; others may only use pointers from <code>borrow</code>, and only until the buffer is closed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.OwnedBuffer;
+
+OwnedBuffer&lt;int&gt; frames = OwnedBuffer((size_t)4);
+if (!frames.opened() || frames.length != (size_t)4) { return 1; }
+int source[3] = {7, 8, 9};
+if (!frames.tryCopyFrom((size_t)1, source, (size_t)3) || frames.get((size_t)3) != 9) { return 1; }
+if (frames.get((size_t)0) != 0 || frames.set((size_t)4, 1)) { return 1; }
+int last = 0;
+if (!frames.tryGet((size_t)2, &amp;last) || last != 8) { return 1; }
+frames.close();
+if (frames.length != (size_t)0 || frames.borrow() != null) { return 1; }</code></pre>
+<section class="symbol" id="OwnedBuffer.OwnedBuffer">
+<h3><span class="kind">constructor</span> OwnedBuffer.OwnedBuffer</h3>
+<pre class="signature"><code>public OwnedBuffer(size_t count)</code></pre>
+<p>Allocates a zeroed buffer of <code>count</code> elements.</p>
+<p>A failed allocation does not throw: check <code>opened</code> or <code>status</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the number of elements, at least 1</dd>
+</dl>
+</section>
+<section class="symbol" id="OwnedBuffer.status">
+<h3><span class="kind">method</span> OwnedBuffer.status</h3>
+<pre class="signature"><code>public OwnedBufferOpenKind status()</code></pre>
+<p>How opening the buffer went.</p>
+<h4>Returns</h4>
+<p><code>OWNED_BUFFER_OPENED</code>, or why the storage was not allocated; it does not change on <code>close</code></p>
+</section>
+<section class="symbol" id="OwnedBuffer.opened">
+<h3><span class="kind">method</span> OwnedBuffer.opened</h3>
+<pre class="signature"><code>public bool opened()</code></pre>
+<p>Whether the buffer has storage.</p>
+<h4>Returns</h4>
+<p>false when opening failed or after <code>close</code></p>
+</section>
+<section class="symbol" id="OwnedBuffer.borrow">
+<h3><span class="kind">method</span> OwnedBuffer.borrow</h3>
+<pre class="signature"><code>public T* borrow()</code></pre>
+<p>Lends the first element, for a realtime thread or native code.</p>
+<p>The pointer stays valid until the buffer is closed or released.</p>
+<h4>Returns</h4>
+<p>the storage, or null when the buffer is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.tryPointerAt">
+<h3><span class="kind">method</span> OwnedBuffer.tryPointerAt</h3>
+<pre class="signature"><code>public bool tryPointerAt(size_t index, T** output)</code></pre>
+<p>Finds the address of one element.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+<dt><code>output</code></dt><dd>receives the address, or null on failure</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an index past the end or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.tryGet">
+<h3><span class="kind">method</span> OwnedBuffer.tryGet</h3>
+<pre class="signature"><code>public bool tryGet(size_t index, T* output)</code></pre>
+<p>Copies one element out.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+<dt><code>output</code></dt><dd>where the value goes; left unchanged on failure</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an index past the end, a null <code>output</code> or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.trySet">
+<h3><span class="kind">method</span> OwnedBuffer.trySet</h3>
+<pre class="signature"><code>public bool trySet(size_t index, const T* value)</code></pre>
+<p>Copies one element in from a pointer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+<dt><code>value</code></dt><dd>the value to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an index past the end, a null <code>value</code> or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.get">
+<h3><span class="kind">method</span> OwnedBuffer.get</h3>
+<pre class="signature"><code>public T get(size_t index)</code></pre>
+<p>Reads one element.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>a copy of the element</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;OwnedBuffer index out of bounds&quot; for an index past the end or a buffer that is not open</li>
+</ul>
+</section>
+<section class="symbol" id="OwnedBuffer.set">
+<h3><span class="kind">method</span> OwnedBuffer.set</h3>
+<pre class="signature"><code>public bool set(size_t index, T value)</code></pre>
+<p>Writes one element.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the element, from 0</dd>
+<dt><code>value</code></dt><dd>the new value</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an index past the end or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.tryCopyFrom">
+<h3><span class="kind">method</span> OwnedBuffer.tryCopyFrom</h3>
+<pre class="signature"><code>public bool tryCopyFrom(size_t destinationIndex, const T* source, size_t elementCount)</code></pre>
+<p>Copies elements in from memory, such as a C array.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>destinationIndex</code></dt><dd>the first element to overwrite</dd>
+<dt><code>source</code></dt><dd>the elements; may be null when <code>elementCount</code> is 0, and may point into this buffer</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a range past the end, a null <code>source</code> or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.tryCopyTo">
+<h3><span class="kind">method</span> OwnedBuffer.tryCopyTo</h3>
+<pre class="signature"><code>public bool tryCopyTo(size_t sourceIndex, T* output, size_t elementCount)</code></pre>
+<p>Copies elements out to memory, such as a C array.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sourceIndex</code></dt><dd>the first element to copy</dd>
+<dt><code>output</code></dt><dd>where the elements go; may be null when <code>elementCount</code> is 0</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a range past the end, a null <code>output</code> or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.tryCopyFromBuffer">
+<h3><span class="kind">method</span> OwnedBuffer.tryCopyFromBuffer</h3>
+<pre class="signature"><code>public bool tryCopyFromBuffer(size_t destinationIndex, OwnedBuffer&lt;T&gt; source, size_t sourceIndex, size_t elementCount)</code></pre>
+<p>Copies elements from another buffer of the same type, or from this one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>destinationIndex</code></dt><dd>the first element of this buffer to overwrite</dd>
+<dt><code>source</code></dt><dd>the buffer to copy from</dd>
+<dt><code>sourceIndex</code></dt><dd>the first element of <code>source</code> to copy</dd>
+<dt><code>elementCount</code></dt><dd>how many elements to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null <code>source</code>, a range past the end of either buffer, or a buffer that is not open</p>
+</section>
+<section class="symbol" id="OwnedBuffer.close">
+<h3><span class="kind">method</span> OwnedBuffer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Frees the storage; later calls do nothing.</p>
+<p>Pointers from <code>borrow</code> and <code>tryPointerAt</code> dangle afterwards, so close only after every borrower has stopped.</p>
+</section>
+<section class="symbol" id="OwnedBuffer.length">
+<h3><span class="kind">property</span> OwnedBuffer.length</h3>
+<pre class="signature"><code>public size_t length</code></pre>
+<p>The number of elements, or 0 when the buffer is not open.</p>
+</section>
+</section>
+<section class="symbol" id="AtomicBuffer">
+<h2><span class="kind">class</span> AtomicBuffer</h2>
+<pre class="signature"><code>class AtomicBuffer&lt;T&gt;</code></pre>
+<p>A fixed-size buffer of <code>Atomic&lt;T&gt;</code> cells whose storage never moves.</p>
+<p>The cells are reached only through <code>borrow</code>; there is no get, set or copy, because copying an atomic is not an atomic operation. The storage starts as zero bytes: give each cell its value with <code>init</code> before threads share it. The buffer frees its storage on <code>close</code> or when it is released.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.OwnedBuffer;
+
+AtomicBuffer&lt;uint&gt; counters = AtomicBuffer((size_t)2);
+if (!counters.opened() || counters.length != (size_t)2) { return 1; }
+Atomic&lt;uint&gt;* cells = counters.borrow();
+cells[0].init(0u);
+cells[1].init(0u);
+cells[1].store(5u, MemoryOrder.RELEASE);
+if (cells[1].load(MemoryOrder.ACQUIRE) != 5u || cells[0].load(MemoryOrder.ACQUIRE) != 0u) { return 1; }</code></pre>
+<section class="symbol" id="AtomicBuffer.AtomicBuffer">
+<h3><span class="kind">constructor</span> AtomicBuffer.AtomicBuffer</h3>
+<pre class="signature"><code>public AtomicBuffer(size_t count)</code></pre>
+<p>Allocates <code>count</code> zeroed cells.</p>
+<p>A failed allocation does not throw: check <code>opened</code> or <code>status</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the number of cells, at least 1</dd>
+</dl>
+</section>
+<section class="symbol" id="AtomicBuffer.status">
+<h3><span class="kind">method</span> AtomicBuffer.status</h3>
+<pre class="signature"><code>public OwnedBufferOpenKind status()</code></pre>
+<p>How opening the buffer went.</p>
+<h4>Returns</h4>
+<p><code>OWNED_BUFFER_OPENED</code>, or why the storage was not allocated; it does not change on <code>close</code></p>
+</section>
+<section class="symbol" id="AtomicBuffer.opened">
+<h3><span class="kind">method</span> AtomicBuffer.opened</h3>
+<pre class="signature"><code>public bool opened()</code></pre>
+<p>Whether the buffer has storage.</p>
+<h4>Returns</h4>
+<p>false when opening failed or after <code>close</code></p>
+</section>
+<section class="symbol" id="AtomicBuffer.borrow">
+<h3><span class="kind">method</span> AtomicBuffer.borrow</h3>
+<pre class="signature"><code>public Atomic&lt;T&gt;* borrow()</code></pre>
+<p>Lends the first cell; the others follow it.</p>
+<p>The pointer stays valid until the buffer is closed or released.</p>
+<h4>Returns</h4>
+<p>the cells, or null when the buffer is not open</p>
+</section>
+<section class="symbol" id="AtomicBuffer.close">
+<h3><span class="kind">method</span> AtomicBuffer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Frees the cells; later calls do nothing.</p>
+<p>Pointers from <code>borrow</code> dangle afterwards, so close only after every thread using the cells has stopped.</p>
+</section>
+<section class="symbol" id="AtomicBuffer.length">
+<h3><span class="kind">property</span> AtomicBuffer.length</h3>
+<pre class="signature"><code>public size_t length</code></pre>
+<p>The number of cells, or 0 when the buffer is not open.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

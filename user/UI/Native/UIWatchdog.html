@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIWatchdog · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UIWatchdog</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.UIWatchdog;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Runtime main-thread frame-budget watchdog for UI callbacks.</p>
+<p>Static <code>@ui</code> analysis rejects blocking APIs, while <code>UIWatchdog</code> measures real wall-clock turn duration on the UI executor to detect driver stalls, native contention, or accidental quadratic loops.</p>
+<p>Configure the watchdog with <code>BTRC_UI_WATCHDOG_BUDGET_MS</code> (positive float milliseconds; disabled when unset or nonpositive) and optional <code>BTRC_UI_WATCHDOG_FAIL=1</code> (throws on stall), or call <code>UIWatchdog.setBudgetMillis</code> directly in tests and benchmarks.</p>
+<h4>Example: Measure and enforce a UI turn budget</h4>
+<pre class="example"><code>import Library.UI.Native.UIWatchdog;
+
+int main() {
+	UIWatchdog.setBudgetMillis(1000.0, false);
+	UIWatchdog.resetMetrics();
+	long long start = UIWatchdog.enter(&quot;frame&quot;);
+	UIWatchdog.leave(&quot;frame&quot;, start);
+	int stalls = UIWatchdog.stallCount();
+	UIWatchdog.setBudgetMillis(0.0, false);
+	return stalls == 0 ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#btrcUiWatchdogInitialized"><code>btrcUiWatchdogInitialized</code></a> <span class="kind">variable</span> Atomic flag recording whether <code>UIWatchdog</code> has loaded its environment configuration.</li>
+<li><a href="#btrcUiWatchdogFailOnStall"><code>btrcUiWatchdogFailOnStall</code></a> <span class="kind">variable</span> Atomic flag recording whether frame-budget stalls throw an error.</li>
+<li><a href="#btrcUiWatchdogFailOnBlocking"><code>btrcUiWatchdogFailOnBlocking</code></a> <span class="kind">variable</span> Atomic flag recording whether unwaived blocking calls on the UI thread throw an error.</li>
+<li><a href="#btrcUiWatchdogDispatchDepth"><code>btrcUiWatchdogDispatchDepth</code></a> <span class="kind">variable</span> Atomic nesting depth of active UI callbacks on the owner thread.</li>
+<li><a href="#btrcUiWatchdogAllowBlockingDepth"><code>btrcUiWatchdogAllowBlockingDepth</code></a> <span class="kind">variable</span> Atomic nesting depth of intentional <code>enterBlocking()</code> scopes on the UI thread.</li>
+<li><a href="#btrcUiWatchdogStallCount"><code>btrcUiWatchdogStallCount</code></a> <span class="kind">variable</span> Atomic count of frame-budget stalls observed since reset.</li>
+<li><a href="#btrcUiWatchdogBlockingViolationCount"><code>btrcUiWatchdogBlockingViolationCount</code></a> <span class="kind">variable</span> Atomic count of blocking-call violations observed since reset.</li>
+<li><a href="#btrcUiWatchdogThreadToken"><code>btrcUiWatchdogThreadToken</code></a> <span class="kind">variable</span> Atomic opaque token identifying the active UI thread so worker threads short-circuit lock-free.</li>
+<li><a href="#UIWatchdog"><code>UIWatchdog</code></a> <span class="kind">class</span> Tracks main-thread UI callback dispatch depth and frame-budget stalls.</li>
+<li><a href="#Watchdog"><code>Watchdog</code></a> <span class="kind">class</span> Compile-time watchdog aspect that brackets a UI callback with <code>UIWatchdog.enter</code>, <code>UIWatchdog.abort</code> on throw, and <code>UIWatchdog.leave</code> on normal return.</li>
+<li><a href="#AllowUIBlocking"><code>AllowUIBlocking</code></a> <span class="kind">class</span> Compile-time aspect that brackets an intentional blocking UI operation (such as a modal dialog) with <code>UIWatchdog.enterBlocking</code> and <code>UIWatchdog.leaveBlocking</code>.</li>
+</ul>
+<section class="symbol" id="btrcUiWatchdogInitialized">
+<h2><span class="kind">variable</span> btrcUiWatchdogInitialized</h2>
+<pre class="signature"><code>static Atomic&lt;bool&gt; btrcUiWatchdogInitialized</code></pre>
+<p>Atomic flag recording whether <code>UIWatchdog</code> has loaded its environment configuration.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogFailOnStall">
+<h2><span class="kind">variable</span> btrcUiWatchdogFailOnStall</h2>
+<pre class="signature"><code>static Atomic&lt;bool&gt; btrcUiWatchdogFailOnStall</code></pre>
+<p>Atomic flag recording whether frame-budget stalls throw an error.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogFailOnBlocking">
+<h2><span class="kind">variable</span> btrcUiWatchdogFailOnBlocking</h2>
+<pre class="signature"><code>static Atomic&lt;bool&gt; btrcUiWatchdogFailOnBlocking</code></pre>
+<p>Atomic flag recording whether unwaived blocking calls on the UI thread throw an error.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogDispatchDepth">
+<h2><span class="kind">variable</span> btrcUiWatchdogDispatchDepth</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcUiWatchdogDispatchDepth</code></pre>
+<p>Atomic nesting depth of active UI callbacks on the owner thread.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogAllowBlockingDepth">
+<h2><span class="kind">variable</span> btrcUiWatchdogAllowBlockingDepth</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcUiWatchdogAllowBlockingDepth</code></pre>
+<p>Atomic nesting depth of intentional <code>enterBlocking()</code> scopes on the UI thread.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogStallCount">
+<h2><span class="kind">variable</span> btrcUiWatchdogStallCount</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcUiWatchdogStallCount</code></pre>
+<p>Atomic count of frame-budget stalls observed since reset.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogBlockingViolationCount">
+<h2><span class="kind">variable</span> btrcUiWatchdogBlockingViolationCount</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcUiWatchdogBlockingViolationCount</code></pre>
+<p>Atomic count of blocking-call violations observed since reset.</p>
+</section>
+<section class="symbol" id="btrcUiWatchdogThreadToken">
+<h2><span class="kind">variable</span> btrcUiWatchdogThreadToken</h2>
+<pre class="signature"><code>static Atomic&lt;void*&gt; btrcUiWatchdogThreadToken</code></pre>
+<p>Atomic opaque token identifying the active UI thread so worker threads short-circuit lock-free.</p>
+</section>
+<section class="symbol" id="UIWatchdog">
+<h2><span class="kind">class</span> UIWatchdog</h2>
+<pre class="signature"><code>class UIWatchdog</code></pre>
+<p>Tracks main-thread UI callback dispatch depth and frame-budget stalls.</p>
+<p>All mutating methods are owner-thread operations called from the UI executor, while <code>checkBlocking</code> may be entered from any thread and short-circuits non-UI threads on atomic state. When no positive budget is configured, <code>enter</code> and <code>leave</code> perform no clock reads or allocations.</p>
+<section class="symbol" id="UIWatchdog.configureFromEnvironment">
+<h3><span class="kind">method</span> UIWatchdog.configureFromEnvironment</h3>
+<pre class="signature"><code>class void configureFromEnvironment()</code></pre>
+<p>Reloads <code>BTRC_UI_WATCHDOG_BUDGET_MS</code> and <code>BTRC_UI_WATCHDOG_FAIL</code> from the process environment.</p>
+</section>
+<section class="symbol" id="UIWatchdog.setBudgetMillis">
+<h3><span class="kind">method</span> UIWatchdog.setBudgetMillis</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void setBudgetMillis(double millis, bool failOnStall = false)</code></pre>
+<p>Sets the per-callback stall budget in milliseconds and whether stalls throw.</p>
+<p>Passing zero, negative, or non-finite values disables stall timing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>millis</code></dt><dd>positive stall threshold in milliseconds, or 0 to disable</dd>
+<dt><code>failOnStall</code></dt><dd>when true, exceeding the budget throws a stall error</dd>
+</dl>
+</section>
+<section class="symbol" id="UIWatchdog.setFailOnBlocking">
+<h3><span class="kind">method</span> UIWatchdog.setFailOnBlocking</h3>
+<pre class="signature"><code>class void setFailOnBlocking(bool failOnBlocking)</code></pre>
+<p>Enables or disables dynamic blocking-call assertions on the active UI thread.</p>
+<p>When enabled, blocking operations in <code>FileSystem</code>, <code>Process</code>, <code>Timer</code>, <code>GPUFence.wait</code>, and <code>GPUDevice.waitIdle</code> throw if invoked on the UI thread while <code>dispatchDepth() &gt; 0</code> and <code>allowBlockingDepth() == 0</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>failOnBlocking</code></dt><dd>true to reject unwaived blocking operations on the UI thread</dd>
+</dl>
+</section>
+<section class="symbol" id="UIWatchdog.failOnBlocking">
+<h3><span class="kind">method</span> UIWatchdog.failOnBlocking</h3>
+<pre class="signature"><code>class bool failOnBlocking()</code></pre>
+<p>Returns whether dynamic blocking-call assertions are enabled on the UI thread.</p>
+</section>
+<section class="symbol" id="UIWatchdog.enterBlocking">
+<h3><span class="kind">method</span> UIWatchdog.enterBlocking</h3>
+<pre class="signature"><code>class void enterBlocking()</code></pre>
+<p>Marks the start of an intentional blocking scope (such as a modal dialog) on the UI thread.</p>
+</section>
+<section class="symbol" id="UIWatchdog.leaveBlocking">
+<h3><span class="kind">method</span> UIWatchdog.leaveBlocking</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void leaveBlocking()</code></pre>
+<p>Marks the end of an intentional blocking scope opened by <code>enterBlocking</code>.</p>
+</section>
+<section class="symbol" id="UIWatchdog.allowBlockingDepth">
+<h3><span class="kind">method</span> UIWatchdog.allowBlockingDepth</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class int allowBlockingDepth()</code></pre>
+<p>Returns the current nesting depth of intentional blocking scopes.</p>
+</section>
+<section class="symbol" id="UIWatchdog.checkBlocking">
+<h3><span class="kind">method</span> UIWatchdog.checkBlocking</h3>
+<pre class="signature"><code>class void checkBlocking(string operation)</code></pre>
+<p>Dynamic blocking guard callback registered with <code>BlockingGuard</code>.</p>
+<p>Throws when <code>failOnBlocking()</code> is enabled and the current thread is actively executing a UI callback outside an <code>enterBlocking()</code> scope.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>operation</code></dt><dd>descriptive name of the blocking operation being entered</dd>
+</dl>
+</section>
+<section class="symbol" id="UIWatchdog.budgetMillis">
+<h3><span class="kind">method</span> UIWatchdog.budgetMillis</h3>
+<pre class="signature"><code>class double budgetMillis()</code></pre>
+<p>Returns the configured stall budget in milliseconds, or 0 when disabled.</p>
+</section>
+<section class="symbol" id="UIWatchdog.enter">
+<h3><span class="kind">method</span> UIWatchdog.enter</h3>
+<pre class="signature"><code>class long long enter(string label)</code></pre>
+<p>Begins timing a UI callback and increments the active UI dispatch depth.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>label</code></dt><dd>descriptive name of the callback or turn being entered</dd>
+</dl>
+<h4>Returns</h4>
+<p>monotonic start timestamp in nanoseconds, or 0 when disabled</p>
+</section>
+<section class="symbol" id="UIWatchdog.abort">
+<h3><span class="kind">method</span> UIWatchdog.abort</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void abort()</code></pre>
+<p>Decrements UI dispatch depth after a callback exits via an exception without masking it.</p>
+</section>
+<section class="symbol" id="UIWatchdog.leave">
+<h3><span class="kind">method</span> UIWatchdog.leave</h3>
+<pre class="signature"><code>class void leave(string label, long long startNanos)</code></pre>
+<p>Finishes timing a UI callback, records any budget overrun, and optionally throws.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>label</code></dt><dd>descriptive name of the callback or turn that finished</dd>
+<dt><code>startNanos</code></dt><dd>value returned by the matching <code>enter</code> call</dd>
+</dl>
+</section>
+<section class="symbol" id="UIWatchdog.dispatchDepth">
+<h3><span class="kind">method</span> UIWatchdog.dispatchDepth</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class int dispatchDepth()</code></pre>
+<p>Returns the current nested UI callback dispatch depth.</p>
+</section>
+<section class="symbol" id="UIWatchdog.stallCount">
+<h3><span class="kind">method</span> UIWatchdog.stallCount</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class int stallCount()</code></pre>
+<p>Returns the number of callbacks that exceeded the configured budget since the last reset.</p>
+</section>
+<section class="symbol" id="UIWatchdog.blockingViolationCount">
+<h3><span class="kind">method</span> UIWatchdog.blockingViolationCount</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class int blockingViolationCount()</code></pre>
+<p>Returns the number of forbidden blocking calls caught since the last reset.</p>
+</section>
+<section class="symbol" id="UIWatchdog.maxStallMillis">
+<h3><span class="kind">method</span> UIWatchdog.maxStallMillis</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class double maxStallMillis()</code></pre>
+<p>Returns the longest observed callback duration in milliseconds since the last reset.</p>
+</section>
+<section class="symbol" id="UIWatchdog.lastStallLabel">
+<h3><span class="kind">method</span> UIWatchdog.lastStallLabel</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class string lastStallLabel()</code></pre>
+<p>Returns the label of the most recent callback that exceeded the budget, or empty string.</p>
+</section>
+<section class="symbol" id="UIWatchdog.resetMetrics">
+<h3><span class="kind">method</span> UIWatchdog.resetMetrics</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void resetMetrics()</code></pre>
+<p>Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label.</p>
+</section>
+</section>
+<section class="symbol" id="Watchdog">
+<h2><span class="kind">class</span> Watchdog</h2>
+<pre class="signature"><code>@aspect class Watchdog</code></pre>
+<p>Compile-time watchdog aspect that brackets a UI callback with <code>UIWatchdog.enter</code>, <code>UIWatchdog.abort</code> on throw, and <code>UIWatchdog.leave</code> on normal return.</p>
+<section class="symbol" id="Watchdog.Watchdog">
+<h3><span class="kind">constructor</span> Watchdog.Watchdog</h3>
+<pre class="signature"><code>public Watchdog(string label = &quot;&quot;)</code></pre>
+<p>Configures an explicit watchdog label; an empty string defaults to <code>call.qualifiedName</code>.</p>
+</section>
+<section class="symbol" id="Watchdog.around">
+<h3><span class="kind">method</span> Watchdog.around</h3>
+<pre class="signature"><code>public void around(CallSite call)</code></pre>
+<p>Runs the target callable inside a timed <code>UIWatchdog</code> scope without masking thrown exceptions.</p>
+</section>
+</section>
+<section class="symbol" id="AllowUIBlocking">
+<h2><span class="kind">class</span> AllowUIBlocking</h2>
+<pre class="signature"><code>@aspect class AllowUIBlocking</code></pre>
+<p>Compile-time aspect that brackets an intentional blocking UI operation (such as a modal dialog) with <code>UIWatchdog.enterBlocking</code> and <code>UIWatchdog.leaveBlocking</code>.</p>
+<section class="symbol" id="AllowUIBlocking.enter">
+<h3><span class="kind">method</span> AllowUIBlocking.enter</h3>
+<pre class="signature"><code>public void enter(CallSite call)</code></pre>
+<p>Enters an intentional blocking scope before the target callable runs.</p>
+</section>
+<section class="symbol" id="AllowUIBlocking.exit">
+<h3><span class="kind">method</span> AllowUIBlocking.exit</h3>
+<pre class="signature"><code>public void exit(CallSite call)</code></pre>
+<p>Leaves the intentional blocking scope when the target callable exits or throws.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guides · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Guides</h1>
+<table class="listing">
+<thead><tr><th>Guide</th><th>Summary</th></tr></thead>
+<tbody>
+<tr><td><a href="../guides/architecture.html">Compiler architecture</a></td><td>btrc has two compilers that implement one pipeline. <code>src/compiler/python/</code> is the reference compiler (<code>btrcpy</code>). <code>src/compiler/btrc/</code> is the same compiler written in btrc (<code>btrcc</code>), which the reference compiler builds and which can then build itself. Both are driven by the shared specifications in <code>src/language/</code>.</td></tr>
+<tr><td><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></td><td>btrc relates to C in two ways. It accepts C syntax in btrc source, so a C program is close to a btrc program. And it binds existing native libraries through typed declarations read from their real headers.</td></tr>
+<tr><td><a href="../guides/devex-and-ci.html">DevEx and CI</a></td><td>The tools around the compilers live in <code>src/devex/</code>, the tests in <code>tests/</code>, and everything CI needs in <code>.github/</code>. This page covers what each one is, how to run the gates, and how CI decides what to run.</td></tr>
+<tr><td><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></td><td>GPU functions go through the same six stages as CPU code. The analyzer validates them, IR generation lowers them to a GPU module, and one emitter per shader language prints that module. The C emitter prints the descriptors that connect the shader to its CPU call sites.</td></tr>
+<tr><td><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></td><td>The runtime is a set of C helpers that generated programs include as needed. This page covers how helpers reach a program, how reference counting and the cycle collector work, and how <code>throw</code> is lowered.</td></tr>
+<tr><td><a href="../guides/specs-and-codegen.html">Specs and code generation</a></td><td>Both compilers read the same machine-readable specifications. A generator turns each one into data for the Python compiler and data for the self-hosted compiler, so a keyword, an AST field or a hosted C name is written once.</td></tr>
+</tbody>
+</table>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

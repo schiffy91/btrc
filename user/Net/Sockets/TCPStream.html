@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCPStream · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li class="current"><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+<ul>
+<li><a href="../../Net/Sockets/IPv4Address.html">IPv4Address</a></li>
+<li><a href="../../Net/Sockets/Sockets.html">Sockets</a></li>
+<li><a href="../../Net/Sockets/TCPListener.html">TCPListener</a></li>
+<li><a href="../../Net/Sockets/TCPStream.html">TCPStream</a></li>
+</ul>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TCPStream</h1>
+<p class="crumbs"><a href="../../Net/Sockets/index.html">Net.Sockets</a></p>
+<pre class="import"><code>import Library.Net.Sockets.TCPStream;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A connected TCP stream that owns its socket, and a set of sockets to wait on together.</p>
+<p>Every wait takes a timeout in milliseconds, at most a day, and is bounded by one monotonic deadline however many partial reads or writes it takes; zero or less tries once without waiting. The socket is nonblocking and is not inherited by child processes, and writes never raise <code>SIGPIPE</code>: a peer that went away is a failed write. One stream should be used by one thread at a time.</p>
+<p>One provider uses BSD sockets on Linux, macOS, iOS and Android, another Winsock on Windows.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers do not expose raw TCP stream sockets.</p>
+<ul class="contents">
+<li><a href="#TCPStreamRead"><code>TCPStreamRead</code></a> <span class="kind">enum</span> What a read reports instead of a byte count.</li>
+<li><a href="#PollSet"><code>PollSet</code></a> <span class="kind">class</span> Up to 64 sockets to wait on together, for an event loop that serves several of them.</li>
+<li><a href="#TCPStreamPair"><code>TCPStreamPair</code></a> <span class="kind">class</span> The two connected ends that <code>TCPStream.localPair</code> makes.</li>
+<li><a href="#TCPStream"><code>TCPStream</code></a> <span class="kind">class</span> A connected TCP stream that owns its socket until <code>close</code>, <code>detach</code> or the destructor.</li>
+</ul>
+<section class="symbol" id="TCPStreamRead">
+<h2><span class="kind">enum</span> TCPStreamRead</h2>
+<pre class="signature"><code>enum TCPStreamRead</code></pre>
+<p>What a read reports instead of a byte count.</p>
+<section class="symbol" id="TCPStreamRead.TCP_STREAM_READ_CLOSED">
+<h3><span class="kind">value</span> TCPStreamRead.TCP_STREAM_READ_CLOSED</h3>
+<pre class="signature"><code>TCP_STREAM_READ_CLOSED = 0</code></pre>
+<p>The peer closed its side: no more bytes will come.</p>
+</section>
+<section class="symbol" id="TCPStreamRead.TCP_STREAM_READ_TIMED_OUT">
+<h3><span class="kind">value</span> TCPStreamRead.TCP_STREAM_READ_TIMED_OUT</h3>
+<pre class="signature"><code>TCP_STREAM_READ_TIMED_OUT = -1</code></pre>
+<p>Nothing arrived before the timeout.</p>
+</section>
+<section class="symbol" id="TCPStreamRead.TCP_STREAM_READ_FAILED">
+<h3><span class="kind">value</span> TCPStreamRead.TCP_STREAM_READ_FAILED</h3>
+<pre class="signature"><code>TCP_STREAM_READ_FAILED = -2</code></pre>
+<p>The connection failed, the stream is closed, or the arguments were bad.</p>
+</section>
+</section>
+<section class="symbol" id="PollSet">
+<h2><span class="kind">class</span> PollSet</h2>
+<pre class="signature"><code>class PollSet</code></pre>
+<p>Up to 64 sockets to wait on together, for an event loop that serves several of them.</p>
+<p><code>wait</code> reports how many entries are ready but not which ones, so the loop then tries each one without waiting (a timeout of 0).</p>
+<p>On the Unix systems the set is handed to <code>poll()</code>, so it takes any file descriptor (sockets, devices, pipes) and any poll event mask.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Only handles of this package can be waited on, and only the readable (1) and writable (4) events. <code>wait</code> blocks on the Winsock <code>WSAEventSelect</code> event handles via <code>WaitForMultipleObjects</code>.</p>
+<h4>Example: Waiting until the other end writes</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.Sockets.TCPStream;
+
+TCPStreamPair pair = TCPStream.localPair();
+PollSet waiting = PollSet();
+if (!waiting.addReadable(pair.second.handle())) { return 1; }
+if (waiting.wait(0) != 0) { return 1; }
+if (!pair.first.writeBytes(Bytes.fromString(&quot;x&quot;), 1000)) { return 1; }
+if (waiting.wait(1000) != 1) { return 1; }
+pair.first.close();
+Bytes got = Bytes();
+if (pair.second.readInto(got, 16, 1000) != 1 || got.toString() != &quot;x&quot;) { return 1; }
+if (pair.second.readInto(got, 16, 1000) != TCP_STREAM_READ_CLOSED) { return 1; }</code></pre>
+<section class="symbol" id="PollSet.PollSet">
+<h3><span class="kind">constructor</span> PollSet.PollSet</h3>
+<pre class="signature"><code>public PollSet()</code></pre>
+<p>An empty set.</p>
+</section>
+<section class="symbol" id="PollSet.clear">
+<h3><span class="kind">method</span> PollSet.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every entry.</p>
+</section>
+<section class="symbol" id="PollSet.length">
+<h3><span class="kind">property</span> PollSet.length</h3>
+<pre class="signature"><code>public size_t length</code></pre>
+<p>How many entries the set holds.</p>
+</section>
+<section class="symbol" id="PollSet.remaining">
+<h3><span class="kind">method</span> PollSet.remaining</h3>
+<pre class="signature"><code>public int remaining()</code></pre>
+<p>How many more entries fit.</p>
+<h4>Returns</h4>
+<p>64 less the current length</p>
+</section>
+<section class="symbol" id="PollSet.addEvents">
+<h3><span class="kind">method</span> PollSet.addEvents</h3>
+<pre class="signature"><code>public bool addEvents(int descriptor, int events)</code></pre>
+<p>Adds a handle with the events to wait for.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>events</code></dt><dd>a poll event mask, such as 1 for readable or 4 for writable</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when <code>descriptor</code> is negative or the set already holds 64 entries</p>
+</section>
+<section class="symbol" id="PollSet.addReadable">
+<h3><span class="kind">method</span> PollSet.addReadable</h3>
+<pre class="signature"><code>public bool addReadable(int descriptor)</code></pre>
+<p>Adds a handle to wait on until it is readable, or for a listener, until a connection is waiting.</p>
+<h4>Returns</h4>
+<p>false when <code>descriptor</code> is negative or the set is full</p>
+</section>
+<section class="symbol" id="PollSet.wait">
+<h3><span class="kind">method</span> PollSet.wait</h3>
+<pre class="signature"><code>public int wait(int timeoutMilliseconds)</code></pre>
+<p>Waits until at least one entry is ready or the timeout passes.</p>
+<p>A peer that closed or failed counts as ready.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; on the Unix systems a negative value waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>how many entries are ready; 0 when the time ran out (on the Unix systems also when a signal interrupted the wait); -1 on failure</p>
+</section>
+<section class="symbol" id="PollSet.waitReadable">
+<h3><span class="kind">method</span> PollSet.waitReadable</h3>
+<pre class="signature"><code>class bool waitReadable(int descriptor, int timeoutMilliseconds)</code></pre>
+<p>Waits until one handle is readable or the timeout passes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; on the Unix systems a negative value waits without limit, on Windows it does not wait</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the handle became readable, false when the time ran out, the wait failed or was interrupted, or <code>descriptor</code> is negative</p>
+</section>
+</section>
+<section class="symbol" id="TCPStreamPair">
+<h2><span class="kind">class</span> TCPStreamPair</h2>
+<pre class="signature"><code>class TCPStreamPair</code></pre>
+<p>The two connected ends that <code>TCPStream.localPair</code> makes.</p>
+<section class="symbol" id="TCPStreamPair.first">
+<h3><span class="kind">field</span> TCPStreamPair.first</h3>
+<pre class="signature"><code>public TCPStream first</code></pre>
+<p>One end.</p>
+</section>
+<section class="symbol" id="TCPStreamPair.second">
+<h3><span class="kind">field</span> TCPStreamPair.second</h3>
+<pre class="signature"><code>public TCPStream second</code></pre>
+<p>The other end.</p>
+</section>
+<section class="symbol" id="TCPStreamPair.TCPStreamPair">
+<h3><span class="kind">constructor</span> TCPStreamPair.TCPStreamPair</h3>
+<pre class="signature"><code>public TCPStreamPair(TCPStream first, TCPStream second)</code></pre>
+<p>Pairs two streams.</p>
+</section>
+</section>
+<section class="symbol" id="TCPStream">
+<h2><span class="kind">class</span> TCPStream</h2>
+<pre class="signature"><code>class TCPStream</code></pre>
+<p>A connected TCP stream that owns its socket until <code>close</code>, <code>detach</code> or the destructor.</p>
+<p>Reads and writes take a timeout and never wait past it. Reads that come back short, time out or fail leave the stream open; call <code>close</code> when done.</p>
+<h4>Example: Tuning a connection</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPListener;
+import Library.Net.Sockets.TCPStream;
+
+TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+TCPStream client = TCPStream.connect(IPv4Address.loopback(), listener.port(), 2000);
+TCPStream? accepted = listener.accept(2000);
+if (accepted == null || !accepted.peer().isLoopback()) { return 1; }
+if (!client.setNoDelay(true) || !client.setKeepAlive(true) || !client.setKeepAliveTiming(30, 10, 3)) { return 1; }
+if (!client.writeBytes(Bytes.fromString(&quot;hello&quot;), 2000)) { return 1; }
+Bytes got = accepted.readBytes(16, 2000);
+if (got.toString() != &quot;hello&quot;) { return 1; }
+if (accepted.readInto(got, 16, 0) != TCP_STREAM_READ_TIMED_OUT) { return 1; }
+client.close();
+if (client.isOpen() || client.writeBytes(Bytes.fromString(&quot;late&quot;), 100)) { return 1; }</code></pre>
+<section class="symbol" id="TCPStream.deadlineAfter">
+<h3><span class="kind">method</span> TCPStream.deadlineAfter</h3>
+<pre class="signature"><code>class long long deadlineAfter(int timeoutMilliseconds)</code></pre>
+<p>The <code>MonotonicClock</code> deadline <code>timeoutMilliseconds</code> from now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>the delay, held between 0 and a day (86400000)</dd>
+</dl>
+<h4>Returns</h4>
+<p>the deadline</p>
+</section>
+<section class="symbol" id="TCPStream.waitFor">
+<h3><span class="kind">method</span> TCPStream.waitFor</h3>
+<pre class="signature"><code>class bool waitFor(int descriptor, short events, long long deadline)</code></pre>
+<p>Waits until a raw socket is ready for <code>events</code> or the deadline passes.</p>
+<p>A deadline already in the past still checks once.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>events</code></dt><dd>a poll mask: 1 for readable, 4 for writable, or both</dd>
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the socket became ready, false at the deadline or on failure</p>
+</section>
+<section class="symbol" id="TCPStream.configureDescriptor">
+<h3><span class="kind">method</span> TCPStream.configureDescriptor</h3>
+<pre class="signature"><code>class bool configureDescriptor(int descriptor)</code></pre>
+<p>Makes a raw socket nonblocking and not inherited by child processes.</p>
+<h4>Returns</h4>
+<p>whether that succeeded; on Windows, whether the handle is an open socket of the provider's registry, which already has both properties</p>
+</section>
+<section class="symbol" id="TCPStream.closeDescriptor">
+<h3><span class="kind">method</span> TCPStream.closeDescriptor</h3>
+<pre class="signature"><code>class void closeDescriptor(int descriptor)</code></pre>
+<p>Shuts a raw socket down in both directions and closes it.</p>
+<p>The peer sees the connection end even when another process holds a copy of the socket. On Windows only the sending side is shut down before the close.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>the handle; a negative one is ignored</dd>
+</dl>
+</section>
+<section class="symbol" id="TCPStream.releaseDescriptor">
+<h3><span class="kind">method</span> TCPStream.releaseDescriptor</h3>
+<pre class="signature"><code>class void releaseDescriptor(int descriptor)</code></pre>
+<p>Closes this process's copy of a raw socket without shutting the connection down, so another process that holds a copy keeps using it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>the handle; a negative one is ignored</dd>
+</dl>
+</section>
+<section class="symbol" id="TCPStream.shutdownSendDescriptor">
+<h3><span class="kind">method</span> TCPStream.shutdownSendDescriptor</h3>
+<pre class="signature"><code>class bool shutdownSendDescriptor(int descriptor)</code></pre>
+<p>Shuts down the sending side of a raw socket.</p>
+<h4>Returns</h4>
+<p>false for a negative handle or when the system refuses</p>
+</section>
+<section class="symbol" id="TCPStream.receiveChunkDescriptor">
+<h3><span class="kind">method</span> TCPStream.receiveChunkDescriptor</h3>
+<pre class="signature"><code>class int receiveChunkDescriptor(int descriptor, Bytes into, int maximum)</code></pre>
+<p>Receives what has arrived on a raw socket, without waiting, and appends it to <code>into</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximum</code></dt><dd>the most bytes to take; at most 16384 are taken</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, 0 when the peer closed, -1 when nothing has arrived yet, or -2 on failure or bad arguments</p>
+</section>
+<section class="symbol" id="TCPStream.sendSliceDescriptor">
+<h3><span class="kind">method</span> TCPStream.sendSliceDescriptor</h3>
+<pre class="signature"><code>class int sendSliceDescriptor(int descriptor, Bytes data, int offset, int length)</code></pre>
+<p>Sends what a raw socket accepts now from <code>length</code> bytes of <code>data</code> at <code>offset</code>, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>length</code></dt><dd>how many bytes to offer; at most 16384 are offered</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes sent, -1 when the socket cannot take any now, or -2 on failure or when the slice is not inside <code>data</code></p>
+</section>
+<section class="symbol" id="TCPStream.sendStringSliceDescriptor">
+<h3><span class="kind">method</span> TCPStream.sendStringSliceDescriptor</h3>
+<pre class="signature"><code>class int sendStringSliceDescriptor(int descriptor, string text, int offset, int length)</code></pre>
+<p>Sends what a raw socket accepts now from <code>length</code> bytes of <code>text</code> at <code>offset</code>, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>length</code></dt><dd>how many bytes to offer; at most 16384 are offered</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes sent, -1 when the socket cannot take any now, or -2 on failure or bad arguments</p>
+</section>
+<section class="symbol" id="TCPStream.liveSocketCount">
+<h3><span class="kind">method</span> TCPStream.liveSocketCount</h3>
+<pre class="signature"><code>class int liveSocketCount()</code></pre>
+<p>How many sockets the Windows provider's registry holds open, for leak checks.</p>
+<h4>Returns</h4>
+<p>the count on Windows; always 0 on the Unix systems, which keep no registry</p>
+</section>
+<section class="symbol" id="TCPStream.socketStartupCount">
+<h3><span class="kind">method</span> TCPStream.socketStartupCount</h3>
+<pre class="signature"><code>class int socketStartupCount()</code></pre>
+<p>How many times the Windows provider started Winsock.</p>
+<h4>Returns</h4>
+<p>the <code>WSAStartup</code> count on Windows; always 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="TCPStream.socketCleanupCount">
+<h3><span class="kind">method</span> TCPStream.socketCleanupCount</h3>
+<pre class="signature"><code>class int socketCleanupCount()</code></pre>
+<p>How many times the Windows provider shut Winsock down again.</p>
+<h4>Returns</h4>
+<p>the <code>WSACleanup</code> count on Windows; always 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="TCPStream.isDescriptorInheritable">
+<h3><span class="kind">method</span> TCPStream.isDescriptorInheritable</h3>
+<pre class="signature"><code>class bool isDescriptorInheritable(int descriptor)</code></pre>
+<p>Whether a child process would inherit a raw socket.</p>
+<h4>Returns</h4>
+<p>the handle's inherit flag on Windows; always false on the Unix systems, which do not check</p>
+</section>
+<section class="symbol" id="TCPStream.adopt">
+<h3><span class="kind">method</span> TCPStream.adopt</h3>
+<pre class="signature"><code>class TCPStream adopt(int descriptor, IPv4Address remote)</code></pre>
+<p>Takes ownership of a connected socket, such as one a raw listener accepted, and makes it nonblocking and not inherited by child processes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>a connected socket handle of this package</dd>
+<dt><code>remote</code></dt><dd>the peer's address, which <code>peer()</code> reports</dd>
+</dl>
+<h4>Returns</h4>
+<p>the stream, which now closes the socket</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A TCP stream needs a connected socket and its peer address&quot; when <code>descriptor</code> is negative or <code>remote</code> is null</li>
+<li>&quot;Cannot configure the TCP socket&quot; when the socket cannot be configured; the socket is closed first</li>
+</ul>
+</section>
+<section class="symbol" id="TCPStream.openRawPair">
+<h3><span class="kind">method</span> TCPStream.openRawPair</h3>
+<pre class="signature"><code>class Vector&lt;int&gt; openRawPair()</code></pre>
+<p>Makes two connected raw sockets.</p>
+<h4>Returns</h4>
+<p>the two handles, which the caller closes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot create a local stream pair&quot; when the system cannot make them</li>
+</ul>
+</section>
+<section class="symbol" id="TCPStream.localPair">
+<h3><span class="kind">method</span> TCPStream.localPair</h3>
+<pre class="signature"><code>class TCPStreamPair localPair()</code></pre>
+<p>Makes two connected streams inside this process, both nonblocking and not inherited by child processes.</p>
+<p>Both ends report 127.0.0.1 as their peer. On the Unix systems they are the two ends of a Unix-domain <code>socketpair</code>, so TCP options such as <code>setNoDelay</code> and the keep-alive settings return false on them. On Windows they are the two ends of a loopback TCP connection.</p>
+<h4>Returns</h4>
+<p>the pair</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot create a local stream pair&quot; when the system cannot make the sockets</li>
+<li>&quot;Cannot configure the TCP socket&quot; when one of them cannot be configured; both are closed first</li>
+</ul>
+</section>
+<section class="symbol" id="TCPStream.resolve">
+<h3><span class="kind">method</span> TCPStream.resolve</h3>
+<pre class="signature"><code>class IPv4Address? resolve(string host)</code></pre>
+<p>The first IPv4 address of a host name or of dotted text.</p>
+<p>This asks the system resolver, which can block for as long as the system's own lookup takes; there is no timeout.</p>
+<h4>Returns</h4>
+<p>the address, or null when <code>host</code> is null, empty, longer than 255 bytes, or does not resolve to an IPv4 address</p>
+</section>
+<section class="symbol" id="TCPStream.connect">
+<h3><span class="kind">method</span> TCPStream.connect</h3>
+<pre class="signature"><code>class TCPStream connect(IPv4Address address, int port, int timeoutMilliseconds)</code></pre>
+<p>Connects to an address and port, waiting at most <code>timeoutMilliseconds</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait for the connection, at most a day; 0 or less does not wait</dd>
+</dl>
+<h4>Returns</h4>
+<p>the connected stream</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A TCP connection needs an address and a port from 1 to 65535&quot; when <code>address</code> is null or <code>port</code> is out of range</li>
+<li>&quot;Cannot create a TCP socket&quot; on the Unix systems when the system gives no socket</li>
+<li>&quot;Cannot connect to &lt;address&gt;:&lt;port&gt;: &lt;reason&gt;&quot; with the system's reason, such as a refused connection or the timeout passing</li>
+</ul>
+</section>
+<section class="symbol" id="TCPStream.connectHost">
+<h3><span class="kind">method</span> TCPStream.connectHost</h3>
+<pre class="signature"><code>class TCPStream connectHost(string host, int port, int timeoutMilliseconds)</code></pre>
+<p>Resolves a host name, then connects to its first IPv4 address.</p>
+<p>The timeout covers the connection only: the lookup has none (see <code>resolve</code>).</p>
+<h4>Returns</h4>
+<p>the connected stream</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot resolve &lt;host&gt;&quot; when the name does not resolve</li>
+<li>the failures of <code>connect</code></li>
+</ul>
+</section>
+<section class="symbol" id="TCPStream.isOpen">
+<h3><span class="kind">method</span> TCPStream.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the stream still owns its socket.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code> or <code>detach</code></p>
+</section>
+<section class="symbol" id="TCPStream.handle">
+<h3><span class="kind">method</span> TCPStream.handle</h3>
+<pre class="signature"><code>public int handle()</code></pre>
+<p>The stream's socket handle, still owned by the stream.</p>
+<h4>Returns</h4>
+<p>a file descriptor on the Unix systems, a token of the provider's socket registry on Windows; -1 once closed or detached</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> The handle is a registry token, not a Winsock <code>SOCKET</code>, so it works only with this package and <code>PollSet</code>.</p>
+</section>
+<section class="symbol" id="TCPStream.peer">
+<h3><span class="kind">method</span> TCPStream.peer</h3>
+<pre class="signature"><code>public IPv4Address peer()</code></pre>
+<p>The address of the other end.</p>
+<h4>Returns</h4>
+<p>the address given to <code>connect</code>, the connecting address for an accepted stream, or 127.0.0.1 for a <code>localPair</code> end</p>
+</section>
+<section class="symbol" id="TCPStream.setNoDelay">
+<h3><span class="kind">method</span> TCPStream.setNoDelay</h3>
+<pre class="signature"><code>public bool setNoDelay(bool enabled)</code></pre>
+<p>Sends small writes at once instead of batching them (<code>TCP_NODELAY</code>).</p>
+<h4>Returns</h4>
+<p>whether the system accepted the setting; false on a closed stream</p>
+</section>
+<section class="symbol" id="TCPStream.setKeepAlive">
+<h3><span class="kind">method</span> TCPStream.setKeepAlive</h3>
+<pre class="signature"><code>public bool setKeepAlive(bool enabled)</code></pre>
+<p>Probes an idle connection so that a dead peer is noticed (<code>SO_KEEPALIVE</code>).</p>
+<p>The system's own probe timing takes hours; <code>setKeepAliveTiming</code> sets a faster pace.</p>
+<h4>Returns</h4>
+<p>whether the system accepted the setting; false on a closed stream</p>
+</section>
+<section class="symbol" id="TCPStream.setKeepAliveTiming">
+<h3><span class="kind">method</span> TCPStream.setKeepAliveTiming</h3>
+<pre class="signature"><code>public bool setKeepAliveTiming(int idleSeconds, int intervalSeconds, int probes)</code></pre>
+<p>Sets when keep-alive probes go out: the first after <code>idleSeconds</code> of silence, then one every <code>intervalSeconds</code>, and the connection is dropped once <code>probes</code> of them went unanswered.</p>
+<p>This only sets the pace; call <code>setKeepAlive(true)</code> as well.</p>
+<h4>Returns</h4>
+<p>whether the system accepted every value; false on a closed stream or when any argument is 0 or less</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Sets idle time and interval via <code>SIO_KEEPALIVE_VALS</code> (which also turns keep-alive on) and sets <code>probes</code> via <code>TCP_KEEPCNT</code> on Windows 10 1709+.</p>
+</section>
+<section class="symbol" id="TCPStream.setUnacknowledgedTimeout">
+<h3><span class="kind">method</span> TCPStream.setUnacknowledgedTimeout</h3>
+<pre class="signature"><code>public bool setUnacknowledgedTimeout(int milliseconds)</code></pre>
+<p>Drops the connection when data it sent stays unacknowledged for <code>milliseconds</code>, so that writing to a peer that is gone fails instead of queueing.</p>
+<p>Linux and Android use <code>TCP_USER_TIMEOUT</code>.</p>
+<h4>Returns</h4>
+<p>whether the system accepted the setting; false on a closed stream, for 0 or less, or where the system cannot do it</p>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> Rounded up to whole seconds: Apple's systems have no <code>TCP_USER_TIMEOUT</code>, so this sets <code>TCP_RXT_CONNDROPTIME</code>.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Rounded up to whole seconds: Apple's systems have no <code>TCP_USER_TIMEOUT</code>, so this sets <code>TCP_RXT_CONNDROPTIME</code>.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Rounded up to whole seconds: sets <code>TCP_MAXRT</code>.</p>
+</section>
+<section class="symbol" id="TCPStream.read">
+<h3><span class="kind">method</span> TCPStream.read</h3>
+<pre class="signature"><code>public int read(unsigned char* buffer, int capacity, int timeoutMilliseconds)</code></pre>
+<p>Reads what has arrived into a buffer, waiting at most <code>timeoutMilliseconds</code> for the first byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>buffer</code></dt><dd>memory that holds at least <code>capacity</code> bytes</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait, at most a day; 0 or less does not wait</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, or a <code>TCPStreamRead</code> value: closed (0), timed out (-1) or failed (-2, also for a closed stream or a null buffer)</p>
+</section>
+<section class="symbol" id="TCPStream.readExactly">
+<h3><span class="kind">method</span> TCPStream.readExactly</h3>
+<pre class="signature"><code>public bool readExactly(unsigned char* buffer, int length, int timeoutMilliseconds)</code></pre>
+<p>Fills a whole buffer before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>buffer</code></dt><dd>memory that holds at least <code>length</code> bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when all <code>length</code> bytes arrived; false when the peer closed, time ran out or the connection failed first, and the bytes read until then are in <code>buffer</code> but not counted</p>
+</section>
+<section class="symbol" id="TCPStream.readBytes">
+<h3><span class="kind">method</span> TCPStream.readBytes</h3>
+<pre class="signature"><code>public Bytes readBytes(int maximum, int timeoutMilliseconds)</code></pre>
+<p>Reads what has arrived into a new buffer, waiting at most <code>timeoutMilliseconds</code> for the first byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximum</code></dt><dd>the most bytes to read; at most 4096 are read per call</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; empty when nothing was read, whatever the reason (use <code>readInto</code> to tell them apart)</p>
+</section>
+<section class="symbol" id="TCPStream.readExactBytes">
+<h3><span class="kind">method</span> TCPStream.readExactBytes</h3>
+<pre class="signature"><code>public Bytes? readExactBytes(int length, int timeoutMilliseconds)</code></pre>
+<p>Reads exactly <code>length</code> bytes into a new buffer before the deadline.</p>
+<h4>Returns</h4>
+<p>the bytes (empty for a length of 0), or null when the peer closed, time ran out or the connection failed first; the bytes read until then are lost</p>
+</section>
+<section class="symbol" id="TCPStream.readInto">
+<h3><span class="kind">method</span> TCPStream.readInto</h3>
+<pre class="signature"><code>public int readInto(Bytes out, int maximum, int timeoutMilliseconds)</code></pre>
+<p>Reads what has arrived and appends it to <code>out</code>, waiting at most <code>timeoutMilliseconds</code> for the first byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximum</code></dt><dd>the most bytes to read; at most 16384 are read per call</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, or a <code>TCPStreamRead</code> value: closed (0), timed out (-1) or failed (-2, also when <code>out</code> is null or <code>maximum</code> is 0 or less)</p>
+</section>
+<section class="symbol" id="TCPStream.readIntoBytes">
+<h3><span class="kind">method</span> TCPStream.readIntoBytes</h3>
+<pre class="signature"><code>public int readIntoBytes(Bytes out, int maximum, int timeoutMilliseconds)</code></pre>
+<p>The same as <code>readInto</code>.</p>
+<h4>Returns</h4>
+<p>the byte count or a <code>TCPStreamRead</code> value</p>
+</section>
+<section class="symbol" id="TCPStream.write">
+<h3><span class="kind">method</span> TCPStream.write</h3>
+<pre class="signature"><code>public bool write(unsigned char* data, int length, int timeoutMilliseconds)</code></pre>
+<p>Sends every byte of a buffer before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>memory that holds at least <code>length</code> bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when every byte was handed to the system (also for a length of 0); false when the peer closed, time ran out or the connection failed first, in which case some bytes may have been sent</p>
+</section>
+<section class="symbol" id="TCPStream.writeBytes">
+<h3><span class="kind">method</span> TCPStream.writeBytes</h3>
+<pre class="signature"><code>public bool writeBytes(Bytes data, int timeoutMilliseconds)</code></pre>
+<p>Sends every byte of <code>data</code> before the deadline.</p>
+<h4>Returns</h4>
+<p>true when every byte was handed to the system (also for empty data); false on a closed stream, for null data, or when the peer closed, time ran out or the connection failed first, in which case some bytes may have been sent</p>
+</section>
+<section class="symbol" id="TCPStream.finishWriting">
+<h3><span class="kind">method</span> TCPStream.finishWriting</h3>
+<pre class="signature"><code>public bool finishWriting()</code></pre>
+<p>Tells the peer no more bytes are coming; it reads end of input after everything already sent.</p>
+<p>The stream can still read.</p>
+<h4>Returns</h4>
+<p>false on a closed stream or when the system refuses</p>
+</section>
+<section class="symbol" id="TCPStream.detach">
+<h3><span class="kind">method</span> TCPStream.detach</h3>
+<pre class="signature"><code>public int detach()</code></pre>
+<p>Gives the socket to the caller, who now closes it.</p>
+<p>The stream no longer owns a socket and behaves as closed.</p>
+<h4>Returns</h4>
+<p>the handle, or -1 when the stream was already closed or detached</p>
+</section>
+<section class="symbol" id="TCPStream.close">
+<h3><span class="kind">method</span> TCPStream.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Shuts the connection down in both directions and closes the socket.</p>
+<p>Calling it again does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

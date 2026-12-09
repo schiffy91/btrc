@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocModel · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DocModel</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>What btrcdoc knows about a set of packages.</p>
+<p><code>DocModel</code> loads package roots into packages, modules and symbols, reads each package's <code>btrc.toml</code>, computes the Platform Support Matrix and collects every problem <code>btrcdoc check</code> reports except failing doctests. The rules are docs/design/doc-comments.md.</p>
+<ul class="contents">
+<li><a href="#ManifestTable"><code>ManifestTable</code></a> <span class="kind">class</span> One <code>[table]</code> or <code>[[table]]</code> of a manifest: its string and string-array keys.</li>
+<li><a href="#PackageManifest"><code>PackageManifest</code></a> <span class="kind">class</span> The part of a <code>btrc.toml</code> documentation reads: the package name, its exports, and every table with its platform selectors.</li>
+<li><a href="#Platforms"><code>Platforms</code></a> <span class="kind">class</span> The six platforms of the support matrix and the three support levels.</li>
+<li><a href="#PlatformScope"><code>PlatformScope</code></a> <span class="kind">class</span> The <code>@platform</code> annotations in force at one point of the nesting, one slot per platform; an empty level means none.</li>
+<li><a href="#PlatformNote"><code>PlatformNote</code></a> <span class="kind">class</span> One yellow or red cell's explanation, with the text exactly as written.</li>
+<li><a href="#DocProblem"><code>DocProblem</code></a> <span class="kind">class</span> One finding of <code>btrcdoc check</code>.</li>
+<li><a href="#DocSymbol"><code>DocSymbol</code></a> <span class="kind">class</span> A documented declaration.</li>
+<li><a href="#DocModule"><code>DocModule</code></a> <span class="kind">class</span> One source file of a package.</li>
+<li><a href="#GpuBackend"><code>GpuBackend</code></a> <span class="kind">class</span> A GPU backend a manifest names, and the platforms it is linked on.</li>
+<li><a href="#DocPackage"><code>DocPackage</code></a> <span class="kind">class</span> One package: a directory with a <code>btrc.toml</code>, or a source tree without one.</li>
+<li><a href="#DocGuide"><code>DocGuide</code></a> <span class="kind">class</span> One conceptual guide, loaded from a Markdown file.</li>
+<li><a href="#DocOptions"><code>DocOptions</code></a> <span class="kind">class</span> How a model is loaded.</li>
+<li><a href="#DocModel"><code>DocModel</code></a> <span class="kind">class</span> Packages, their documentation, the platform matrix and the problems found.</li>
+</ul>
+<section class="symbol" id="ManifestTable">
+<h2><span class="kind">class</span> ManifestTable</h2>
+<pre class="signature"><code>class ManifestTable</code></pre>
+<p>One <code>[table]</code> or <code>[[table]]</code> of a manifest: its string and string-array keys.</p>
+<section class="symbol" id="ManifestTable.name">
+<h3><span class="kind">field</span> ManifestTable.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManifestTable.values">
+<h3><span class="kind">field</span> ManifestTable.values</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManifestTable.lists">
+<h3><span class="kind">field</span> ManifestTable.lists</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; lists</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManifestTable.ManifestTable">
+<h3><span class="kind">constructor</span> ManifestTable.ManifestTable</h3>
+<pre class="signature"><code>public ManifestTable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManifestTable.value">
+<h3><span class="kind">method</span> ManifestTable.value</h3>
+<pre class="signature"><code>public string value(string key)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>a key of the table</dd>
+</dl>
+<h4>Returns</h4>
+<p>its string value, or &quot;&quot; when the key is absent</p>
+</section>
+<section class="symbol" id="ManifestTable.list">
+<h3><span class="kind">method</span> ManifestTable.list</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; list(string key)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>a key of the table</dd>
+</dl>
+<h4>Returns</h4>
+<p>its string array, empty when the key is absent</p>
+</section>
+</section>
+<section class="symbol" id="PackageManifest">
+<h2><span class="kind">class</span> PackageManifest</h2>
+<pre class="signature"><code>class PackageManifest</code></pre>
+<p>The part of a <code>btrc.toml</code> documentation reads: the package name, its exports, and every table with its platform selectors.</p>
+<section class="symbol" id="PackageManifest.path">
+<h3><span class="kind">field</span> PackageManifest.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.tables">
+<h3><span class="kind">field</span> PackageManifest.tables</h3>
+<pre class="signature"><code>public Vector&lt;ManifestTable&gt; tables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.PackageManifest">
+<h3><span class="kind">constructor</span> PackageManifest.PackageManifest</h3>
+<pre class="signature"><code>public PackageManifest(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.read">
+<h3><span class="kind">method</span> PackageManifest.read</h3>
+<pre class="signature"><code>class PackageManifest read(string path)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a <code>btrc.toml</code> or another file in the same TOML subset</dd>
+</dl>
+<h4>Returns</h4>
+<p>the tables of the file, the keys before any table first</p>
+</section>
+<section class="symbol" id="PackageManifest.withoutComment">
+<h3><span class="kind">method</span> PackageManifest.withoutComment</h3>
+<pre class="signature"><code>class string withoutComment(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.depth">
+<h3><span class="kind">method</span> PackageManifest.depth</h3>
+<pre class="signature"><code>class int depth(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.unquoted">
+<h3><span class="kind">method</span> PackageManifest.unquoted</h3>
+<pre class="signature"><code>class string unquoted(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.strings">
+<h3><span class="kind">method</span> PackageManifest.strings</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; strings(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PackageManifest.named">
+<h3><span class="kind">method</span> PackageManifest.named</h3>
+<pre class="signature"><code>public Vector&lt;ManifestTable&gt; named(string name)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>a table name such as <code>package.providers</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>every table of that name, in file order</p>
+</section>
+<section class="symbol" id="PackageManifest.packageName">
+<h3><span class="kind">method</span> PackageManifest.packageName</h3>
+<pre class="signature"><code>public string packageName()</code></pre>
+<h4>Returns</h4>
+<p>the package's <code>name</code>, or &quot;&quot; when the manifest has none</p>
+</section>
+<section class="symbol" id="PackageManifest.exports">
+<h3><span class="kind">method</span> PackageManifest.exports</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; exports()</code></pre>
+<h4>Returns</h4>
+<p>the modules the package exports</p>
+</section>
+</section>
+<section class="symbol" id="Platforms">
+<h2><span class="kind">class</span> Platforms</h2>
+<pre class="signature"><code>class Platforms</code></pre>
+<p>The six platforms of the support matrix and the three support levels.</p>
+<section class="symbol" id="Platforms.names">
+<h3><span class="kind">method</span> Platforms.names</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; names()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Platforms.title">
+<h3><span class="kind">method</span> Platforms.title</h3>
+<pre class="signature"><code>class string title(string name)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>a platform as a tag spells it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the platform as a reader spells it</p>
+</section>
+<section class="symbol" id="Platforms.combined">
+<h3><span class="kind">method</span> Platforms.combined</h3>
+<pre class="signature"><code>class string combined(Vector&lt;string&gt; levels)</code></pre>
+<p>The level of a group from the levels of its parts: <code>full</code> when all are, <code>unsupported</code> when all are, <code>partial</code> otherwise.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>levels</code></dt><dd>the level of each part</dd>
+</dl>
+<h4>Returns</h4>
+<p>the group's level; <code>full</code> for a group with no parts</p>
+</section>
+</section>
+<section class="symbol" id="PlatformScope">
+<h2><span class="kind">class</span> PlatformScope</h2>
+<pre class="signature"><code>class PlatformScope</code></pre>
+<p>The <code>@platform</code> annotations in force at one point of the nesting, one slot per platform; an empty level means none.</p>
+<section class="symbol" id="PlatformScope.levels">
+<h3><span class="kind">field</span> PlatformScope.levels</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; levels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformScope.reasons">
+<h3><span class="kind">field</span> PlatformScope.reasons</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; reasons</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformScope.PlatformScope">
+<h3><span class="kind">constructor</span> PlatformScope.PlatformScope</h3>
+<pre class="signature"><code>public PlatformScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformScope.entered">
+<h3><span class="kind">method</span> PlatformScope.entered</h3>
+<pre class="signature"><code>public PlatformScope entered(DocComment? comment)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>comment</code></dt><dd>the documentation of the scope being entered, or null</dd>
+</dl>
+<h4>Returns</h4>
+<p>this scope overridden by that comment's <code>@platform</code> tags</p>
+</section>
+</section>
+<section class="symbol" id="PlatformNote">
+<h2><span class="kind">class</span> PlatformNote</h2>
+<pre class="signature"><code>class PlatformNote</code></pre>
+<p>One yellow or red cell's explanation, with the text exactly as written.</p>
+<section class="symbol" id="PlatformNote.subject">
+<h3><span class="kind">field</span> PlatformNote.subject</h3>
+<pre class="signature"><code>public string subject</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformNote.platform">
+<h3><span class="kind">field</span> PlatformNote.platform</h3>
+<pre class="signature"><code>public string platform</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformNote.level">
+<h3><span class="kind">field</span> PlatformNote.level</h3>
+<pre class="signature"><code>public string level</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformNote.text">
+<h3><span class="kind">field</span> PlatformNote.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformNote.link">
+<h3><span class="kind">field</span> PlatformNote.link</h3>
+<pre class="signature"><code>public string link</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PlatformNote.PlatformNote">
+<h3><span class="kind">constructor</span> PlatformNote.PlatformNote</h3>
+<pre class="signature"><code>public PlatformNote(string subject, string platform, string level, string text, string link)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocProblem">
+<h2><span class="kind">class</span> DocProblem</h2>
+<pre class="signature"><code>class DocProblem</code></pre>
+<p>One finding of <code>btrcdoc check</code>.</p>
+<section class="symbol" id="DocProblem.path">
+<h3><span class="kind">field</span> DocProblem.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocProblem.line">
+<h3><span class="kind">field</span> DocProblem.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocProblem.rule">
+<h3><span class="kind">field</span> DocProblem.rule</h3>
+<pre class="signature"><code>public string rule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocProblem.message">
+<h3><span class="kind">field</span> DocProblem.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocProblem.DocProblem">
+<h3><span class="kind">constructor</span> DocProblem.DocProblem</h3>
+<pre class="signature"><code>public DocProblem(string path, int line, string rule, string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocProblem.render">
+<h3><span class="kind">method</span> DocProblem.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<h4>Returns</h4>
+<p>the problem as <code>path:line: [rule] message</code></p>
+</section>
+<section class="symbol" id="DocProblem.before">
+<h3><span class="kind">method</span> DocProblem.before</h3>
+<pre class="signature"><code>public bool before(DocProblem other)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the problem to compare with</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether this problem sorts before <code>other</code></p>
+</section>
+</section>
+<section class="symbol" id="DocSymbol">
+<h2><span class="kind">class</span> DocSymbol</h2>
+<pre class="signature"><code>class DocSymbol</code></pre>
+<p>A documented declaration.</p>
+<section class="symbol" id="DocSymbol.declaration">
+<h3><span class="kind">field</span> DocSymbol.declaration</h3>
+<pre class="signature"><code>public Declaration declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSymbol.doc">
+<h3><span class="kind">field</span> DocSymbol.doc</h3>
+<pre class="signature"><code>public DocComment? doc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSymbol.qualifiedName">
+<h3><span class="kind">field</span> DocSymbol.qualifiedName</h3>
+<pre class="signature"><code>public string qualifiedName</code></pre>
+<p><code>Type</code>, <code>Type.member</code> or a function name.</p>
+</section>
+<section class="symbol" id="DocSymbol.link">
+<h3><span class="kind">field</span> DocSymbol.link</h3>
+<pre class="signature"><code>public string link</code></pre>
+<p>The page and anchor, relative to the site root.</p>
+</section>
+<section class="symbol" id="DocSymbol.counted">
+<h3><span class="kind">field</span> DocSymbol.counted</h3>
+<pre class="signature"><code>public bool counted</code></pre>
+<p>Whether the symbol counts toward coverage.</p>
+</section>
+<section class="symbol" id="DocSymbol.support">
+<h3><span class="kind">field</span> DocSymbol.support</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; support</code></pre>
+<p>The support level on each platform.</p>
+</section>
+<section class="symbol" id="DocSymbol.members">
+<h3><span class="kind">field</span> DocSymbol.members</h3>
+<pre class="signature"><code>public Vector&lt;DocSymbol&gt; members</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSymbol.DocSymbol">
+<h3><span class="kind">constructor</span> DocSymbol.DocSymbol</h3>
+<pre class="signature"><code>public DocSymbol(Declaration declaration, string qualifiedName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSymbol.isDocumented">
+<h3><span class="kind">method</span> DocSymbol.isDocumented</h3>
+<pre class="signature"><code>public bool isDocumented()</code></pre>
+<h4>Returns</h4>
+<p>whether the symbol has a doc comment that says something</p>
+</section>
+</section>
+<section class="symbol" id="DocModule">
+<h2><span class="kind">class</span> DocModule</h2>
+<pre class="signature"><code>class DocModule</code></pre>
+<p>One source file of a package.</p>
+<section class="symbol" id="DocModule.name">
+<h3><span class="kind">field</span> DocModule.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.path">
+<h3><span class="kind">field</span> DocModule.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.importPath">
+<h3><span class="kind">field</span> DocModule.importPath</h3>
+<pre class="signature"><code>public string importPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.link">
+<h3><span class="kind">field</span> DocModule.link</h3>
+<pre class="signature"><code>public string link</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.exported">
+<h3><span class="kind">field</span> DocModule.exported</h3>
+<pre class="signature"><code>public bool exported</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.doc">
+<h3><span class="kind">field</span> DocModule.doc</h3>
+<pre class="signature"><code>public DocComment? doc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.symbols">
+<h3><span class="kind">field</span> DocModule.symbols</h3>
+<pre class="signature"><code>public Vector&lt;DocSymbol&gt; symbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.providerPlatforms">
+<h3><span class="kind">field</span> DocModule.providerPlatforms</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; providerPlatforms</code></pre>
+<p>The platforms <code>[[package.providers]]</code> selects an implementation for, and that implementation; empty when the module has no providers.</p>
+</section>
+<section class="symbol" id="DocModule.providerImplementations">
+<h3><span class="kind">field</span> DocModule.providerImplementations</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; providerImplementations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.hasProviders">
+<h3><span class="kind">field</span> DocModule.hasProviders</h3>
+<pre class="signature"><code>public bool hasProviders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.support">
+<h3><span class="kind">field</span> DocModule.support</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; support</code></pre>
+<p>The module's own level per platform, then the level after its declarations are rolled up.</p>
+</section>
+<section class="symbol" id="DocModule.cells">
+<h3><span class="kind">field</span> DocModule.cells</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; cells</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.DocModule">
+<h3><span class="kind">constructor</span> DocModule.DocModule</h3>
+<pre class="signature"><code>public DocModule(string name, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModule.implementationOn">
+<h3><span class="kind">method</span> DocModule.implementationOn</h3>
+<pre class="signature"><code>public string implementationOn(string platform)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>platform</code></dt><dd>a platform name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the implementation module selected there, or &quot;&quot;</p>
+</section>
+</section>
+<section class="symbol" id="GpuBackend">
+<h2><span class="kind">class</span> GpuBackend</h2>
+<pre class="signature"><code>class GpuBackend</code></pre>
+<p>A GPU backend a manifest names, and the platforms it is linked on.</p>
+<section class="symbol" id="GpuBackend.name">
+<h3><span class="kind">field</span> GpuBackend.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuBackend.platforms">
+<h3><span class="kind">field</span> GpuBackend.platforms</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; platforms</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuBackend.GpuBackend">
+<h3><span class="kind">constructor</span> GpuBackend.GpuBackend</h3>
+<pre class="signature"><code>public GpuBackend(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocPackage">
+<h2><span class="kind">class</span> DocPackage</h2>
+<pre class="signature"><code>class DocPackage</code></pre>
+<p>One package: a directory with a <code>btrc.toml</code>, or a source tree without one.</p>
+<section class="symbol" id="DocPackage.path">
+<h3><span class="kind">field</span> DocPackage.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The directory relative to the base, <code>/</code>-separated: <code>System/Platform</code>.</p>
+</section>
+<section class="symbol" id="DocPackage.name">
+<h3><span class="kind">field</span> DocPackage.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The path with dots: <code>System.Platform</code>.</p>
+</section>
+<section class="symbol" id="DocPackage.domain">
+<h3><span class="kind">field</span> DocPackage.domain</h3>
+<pre class="signature"><code>public string domain</code></pre>
+<p>The first segment of the path: <code>System</code>.</p>
+</section>
+<section class="symbol" id="DocPackage.directory">
+<h3><span class="kind">field</span> DocPackage.directory</h3>
+<pre class="signature"><code>public string directory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.link">
+<h3><span class="kind">field</span> DocPackage.link</h3>
+<pre class="signature"><code>public string link</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.manifest">
+<h3><span class="kind">field</span> DocPackage.manifest</h3>
+<pre class="signature"><code>public PackageManifest? manifest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.docPath">
+<h3><span class="kind">field</span> DocPackage.docPath</h3>
+<pre class="signature"><code>public string docPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.doc">
+<h3><span class="kind">field</span> DocPackage.doc</h3>
+<pre class="signature"><code>public DocComment? doc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.modules">
+<h3><span class="kind">field</span> DocPackage.modules</h3>
+<pre class="signature"><code>public Vector&lt;DocModule&gt; modules</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.cells">
+<h3><span class="kind">field</span> DocPackage.cells</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; cells</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.backends">
+<h3><span class="kind">field</span> DocPackage.backends</h3>
+<pre class="signature"><code>public Vector&lt;GpuBackend&gt; backends</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocPackage.DocPackage">
+<h3><span class="kind">constructor</span> DocPackage.DocPackage</h3>
+<pre class="signature"><code>public DocPackage(string path, string directory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocGuide">
+<h2><span class="kind">class</span> DocGuide</h2>
+<pre class="signature"><code>class DocGuide</code></pre>
+<p>One conceptual guide, loaded from a Markdown file.</p>
+<section class="symbol" id="DocGuide.slug">
+<h3><span class="kind">field</span> DocGuide.slug</h3>
+<pre class="signature"><code>public string slug</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.title">
+<h3><span class="kind">field</span> DocGuide.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.summary">
+<h3><span class="kind">field</span> DocGuide.summary</h3>
+<pre class="signature"><code>public string summary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.path">
+<h3><span class="kind">field</span> DocGuide.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.link">
+<h3><span class="kind">field</span> DocGuide.link</h3>
+<pre class="signature"><code>public string link</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.markdown">
+<h3><span class="kind">field</span> DocGuide.markdown</h3>
+<pre class="signature"><code>public string markdown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocGuide.DocGuide">
+<h3><span class="kind">constructor</span> DocGuide.DocGuide</h3>
+<pre class="signature"><code>public DocGuide(string slug, string title, string summary, string path, string markdown)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocOptions">
+<h2><span class="kind">class</span> DocOptions</h2>
+<pre class="signature"><code>class DocOptions</code></pre>
+<p>How a model is loaded.</p>
+<section class="symbol" id="DocOptions.kind">
+<h3><span class="kind">field</span> DocOptions.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p><code>user</code> documents exported modules; <code>compiler</code> documents every file.</p>
+</section>
+<section class="symbol" id="DocOptions.base">
+<h3><span class="kind">field</span> DocOptions.base</h3>
+<pre class="signature"><code>public string base</code></pre>
+<p>The directory import paths are relative to; each root when empty.</p>
+</section>
+<section class="symbol" id="DocOptions.prefix">
+<h3><span class="kind">field</span> DocOptions.prefix</h3>
+<pre class="signature"><code>public string prefix</code></pre>
+<p>The first segment of import paths.</p>
+</section>
+<section class="symbol" id="DocOptions.targets">
+<h3><span class="kind">field</span> DocOptions.targets</h3>
+<pre class="signature"><code>public string targets</code></pre>
+<p>The compilation-target table, or &quot;&quot; for none.</p>
+</section>
+<section class="symbol" id="DocOptions.guides">
+<h3><span class="kind">field</span> DocOptions.guides</h3>
+<pre class="signature"><code>public string guides</code></pre>
+<p>Directory of Markdown guides to include, or &quot;&quot; to auto-discover.</p>
+</section>
+<section class="symbol" id="DocOptions.loadGuides">
+<h3><span class="kind">field</span> DocOptions.loadGuides</h3>
+<pre class="signature"><code>public bool loadGuides</code></pre>
+<p>Whether to discover and load conceptual guides alongside packages.</p>
+</section>
+<section class="symbol" id="DocOptions.DocOptions">
+<h3><span class="kind">constructor</span> DocOptions.DocOptions</h3>
+<pre class="signature"><code>public DocOptions()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocModel">
+<h2><span class="kind">class</span> DocModel</h2>
+<pre class="signature"><code>class DocModel</code></pre>
+<p>Packages, their documentation, the platform matrix and the problems found.</p>
+<section class="symbol" id="DocModel.options">
+<h3><span class="kind">field</span> DocModel.options</h3>
+<pre class="signature"><code>public DocOptions options</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.packages">
+<h3><span class="kind">field</span> DocModel.packages</h3>
+<pre class="signature"><code>public Vector&lt;DocPackage&gt; packages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.guides">
+<h3><span class="kind">field</span> DocModel.guides</h3>
+<pre class="signature"><code>public Vector&lt;DocGuide&gt; guides</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.problems">
+<h3><span class="kind">field</span> DocModel.problems</h3>
+<pre class="signature"><code>public Vector&lt;DocProblem&gt; problems</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.notes">
+<h3><span class="kind">field</span> DocModel.notes</h3>
+<pre class="signature"><code>public Vector&lt;PlatformNote&gt; notes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.targetPlatforms">
+<h3><span class="kind">field</span> DocModel.targetPlatforms</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; targetPlatforms</code></pre>
+<p>The platforms the toolchain can target; meaningful when <code>hasTargets</code>.</p>
+</section>
+<section class="symbol" id="DocModel.hasTargets">
+<h3><span class="kind">field</span> DocModel.hasTargets</h3>
+<pre class="signature"><code>public bool hasTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.documented">
+<h3><span class="kind">field</span> DocModel.documented</h3>
+<pre class="signature"><code>public int documented</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.counted">
+<h3><span class="kind">field</span> DocModel.counted</h3>
+<pre class="signature"><code>public int counted</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.links">
+<h3><span class="kind">field</span> DocModel.links</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; links</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.scopedLinks">
+<h3><span class="kind">field</span> DocModel.scopedLinks</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; scopedLinks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.DocModel">
+<h3><span class="kind">constructor</span> DocModel.DocModel</h3>
+<pre class="signature"><code>public DocModel(DocOptions options)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.load">
+<h3><span class="kind">method</span> DocModel.load</h3>
+<pre class="signature"><code>class DocModel load(DocOptions options, Vector&lt;string&gt; roots)</code></pre>
+<p>Loads the packages under each root and evaluates every rule that needs no compiler.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>options</code></dt><dd>how to read the roots</dd>
+<dt><code>roots</code></dt><dd>the package roots, as directories</dd>
+</dl>
+<h4>Returns</h4>
+<p>the loaded model</p>
+</section>
+<section class="symbol" id="DocModel.hasGuide">
+<h3><span class="kind">method</span> DocModel.hasGuide</h3>
+<pre class="signature"><code>public bool hasGuide(string slug)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>slug</code></dt><dd>a guide filename without <code>.md</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the model includes a guide with that slug</p>
+</section>
+<section class="symbol" id="DocModel.report">
+<h3><span class="kind">method</span> DocModel.report</h3>
+<pre class="signature"><code>public void report(string path, int line, string rule, string message)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>where the problem is</dd>
+<dt><code>line</code></dt><dd>its line</dd>
+<dt><code>rule</code></dt><dd>the rule that failed</dd>
+<dt><code>message</code></dt><dd>what is wrong</dd>
+</dl>
+</section>
+<section class="symbol" id="DocModel.coverageLine">
+<h3><span class="kind">method</span> DocModel.coverageLine</h3>
+<pre class="signature"><code>public string coverageLine()</code></pre>
+<h4>Returns</h4>
+<p>the coverage line <code>check</code> prints</p>
+</section>
+<section class="symbol" id="DocModel.domains">
+<h3><span class="kind">method</span> DocModel.domains</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; domains()</code></pre>
+<h4>Returns</h4>
+<p>the domains of the packages, sorted, each once</p>
+</section>
+<section class="symbol" id="DocModel.domainCell">
+<h3><span class="kind">method</span> DocModel.domainCell</h3>
+<pre class="signature"><code>public string domainCell(string domain, int platform)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>domain</code></dt><dd>a domain name</dd>
+<dt><code>platform</code></dt><dd>a slot of <code>Platforms.names()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the domain's rolled-up level on that platform</p>
+</section>
+<section class="symbol" id="DocModel.trimmed">
+<h3><span class="kind">method</span> DocModel.trimmed</h3>
+<pre class="signature"><code>class string trimmed(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.relative">
+<h3><span class="kind">method</span> DocModel.relative</h3>
+<pre class="signature"><code>class string relative(string base, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.readTargets">
+<h3><span class="kind">method</span> DocModel.readTargets</h3>
+<pre class="signature"><code>private void readTargets()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.discoverGuidesDir">
+<h3><span class="kind">method</span> DocModel.discoverGuidesDir</h3>
+<pre class="signature"><code>private string discoverGuidesDir(Vector&lt;string&gt; roots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.readGuides">
+<h3><span class="kind">method</span> DocModel.readGuides</h3>
+<pre class="signature"><code>private void readGuides(Vector&lt;string&gt; roots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.guideTitle">
+<h3><span class="kind">method</span> DocModel.guideTitle</h3>
+<pre class="signature"><code>class string guideTitle(string slug, string markdown)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.guideSummary">
+<h3><span class="kind">method</span> DocModel.guideSummary</h3>
+<pre class="signature"><code>class string guideSummary(string markdown)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.walk">
+<h3><span class="kind">method</span> DocModel.walk</h3>
+<pre class="signature"><code>private void walk(string directory, Vector&lt;string&gt; files, Vector&lt;string&gt; manifests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.addRoot">
+<h3><span class="kind">method</span> DocModel.addRoot</h3>
+<pre class="signature"><code>private void addRoot(string root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.addFile">
+<h3><span class="kind">method</span> DocModel.addFile</h3>
+<pre class="signature"><code>private void addFile(DocPackage package, string file)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.importPath">
+<h3><span class="kind">method</span> DocModel.importPath</h3>
+<pre class="signature"><code>private string importPath(DocPackage package, string module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.comment">
+<h3><span class="kind">method</span> DocModel.comment</h3>
+<pre class="signature"><code>private DocComment comment(DocBlock block, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.providers">
+<h3><span class="kind">method</span> DocModel.providers</h3>
+<pre class="signature"><code>private void providers(DocModule module, PackageManifest manifest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.addSymbol">
+<h3><span class="kind">method</span> DocModel.addSymbol</h3>
+<pre class="signature"><code>private void addSymbol(DocModule module, Vector&lt;DocSymbol&gt; siblings, Declaration declaration, DocSymbol? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.backends">
+<h3><span class="kind">method</span> DocModel.backends</h3>
+<pre class="signature"><code>private void backends(DocPackage package)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.index">
+<h3><span class="kind">method</span> DocModel.index</h3>
+<pre class="signature"><code>private void index()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.indexSymbol">
+<h3><span class="kind">method</span> DocModel.indexSymbol</h3>
+<pre class="signature"><code>private void indexSymbol(DocModule module, DocSymbol symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.resolve">
+<h3><span class="kind">method</span> DocModel.resolve</h3>
+<pre class="signature"><code>public string resolve(DocModule? module, string owner, string name)</code></pre>
+<p>Resolves the symbol of an <code>@see</code> tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>module</code></dt><dd>the module the tag is written in</dd>
+<dt><code>owner</code></dt><dd>the enclosing type's name, or &quot;&quot; at file scope</dd>
+<dt><code>name</code></dt><dd>the symbol as written</dd>
+</dl>
+<h4>Returns</h4>
+<p>the link relative to the site root, or &quot;&quot; when it resolves nowhere</p>
+</section>
+<section class="symbol" id="DocModel.validate">
+<h3><span class="kind">method</span> DocModel.validate</h3>
+<pre class="signature"><code>private void validate()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.validateSymbol">
+<h3><span class="kind">method</span> DocModel.validateSymbol</h3>
+<pre class="signature"><code>private void validateSymbol(DocModule module, DocSymbol symbol, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.validateTags">
+<h3><span class="kind">method</span> DocModel.validateTags</h3>
+<pre class="signature"><code>private void validateTags(DocModule? module, string path, DocComment doc, Declaration? declaration, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.returnsNothing">
+<h3><span class="kind">method</span> DocModel.returnsNothing</h3>
+<pre class="signature"><code>class bool returnsNothing(string type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.evaluatePlatforms">
+<h3><span class="kind">method</span> DocModel.evaluatePlatforms</h3>
+<pre class="signature"><code>private void evaluatePlatforms()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.limitedOn">
+<h3><span class="kind">method</span> DocModel.limitedOn</h3>
+<pre class="signature"><code>private bool limitedOn(Vector&lt;DocSymbol&gt; symbols, int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.note">
+<h3><span class="kind">method</span> DocModel.note</h3>
+<pre class="signature"><code>private void note(string subject, DocComment? doc, string link)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.targetable">
+<h3><span class="kind">method</span> DocModel.targetable</h3>
+<pre class="signature"><code>private bool targetable(string platform)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.moduleSupport">
+<h3><span class="kind">method</span> DocModel.moduleSupport</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; moduleSupport(DocModule module, PlatformScope scope)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocModel.symbolSupport">
+<h3><span class="kind">method</span> DocModel.symbolSupport</h3>
+<pre class="signature"><code>private void symbolSupport(DocModule module, DocSymbol symbol, PlatformScope outer, Vector&lt;string&gt; enclosing)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

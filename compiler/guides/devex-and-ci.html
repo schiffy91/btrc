@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevEx and CI · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li class="current"><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="devex-and-ci">DevEx and CI</h1>
+<p>The tools around the compilers live in <code>src/devex/</code>, the tests in <code>tests/</code>, and everything CI needs in <code>.github/</code>. This page covers what each one is, how to run the gates, and how CI decides what to run.</p>
+<h2 id="developer-tools">Developer tools</h2>
+<table>
+<thead><tr><th>Tool</th><th>Location</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>btrc-format</code></td><td><code>src/devex/formatter/</code></td><td>Checks and rewrites <code>.btrc</code> files. It parses with the compiler frontend and proves that the result keeps the same tokens and comments. Style and exit codes.</td></tr>
+<tr><td><code>btrc-lsp</code></td><td><code>src/devex/lsp/</code></td><td>The language server: completion, hover, navigation, signature help, document symbols, semantic tokens, code actions, and document and range formatting through <code>btrc-format</code>. Hover, completion and signature help show a declaration's <code>///</code> documentation. Its builtin catalog (<code>catalog/generated.py</code>) is generated from the compiler's tables, <code>catalog/docs.toml</code> and <code>src/language/builtins_docs.toml</code>.</td></tr>
+<tr><td>Debugger</td><td><code>src/devex/debug/</code></td><td>A Debug Adapter Protocol adapter over LLDB. It builds the program with <code>--debug --emit-link-plan</code> and the native-plan builder, so breakpoints and stepping follow btrc lines. Design.</td></tr>
+<tr><td>VS Code extension</td><td><code>src/devex/vscode/</code></td><td>The TextMate grammar, which the unified generator writes from <code>grammar.ebnf</code>, format on save, and the launchers for the language server and the debugger. <code>make extension</code> packages it.</td></tr>
+<tr><td>Test kit</td><td><code>src/devex/testkit/</code></td><td>btrc helpers for tests: <code>Check</code>, <code>TestDirectory</code>, <code>CommandLog</code>, <code>OwnedProcess</code>, and the <code>Lab</code>, <code>Guest</code> and <code>Framebuffer</code> types that NixOS VM tests use.</td></tr>
+<tr><td>Migration codemod</td><td><code>src/devex/migrate.py</code></td><td><code>btrc-migrate</code> rewrites a downstream project's sources and manifests for the standard library's domain layout.</td></tr>
+</tbody>
+</table>
+<p><code>btrcdoc</code> (<code>src/devex/docgen/</code>) is a btrc program that reads <code>///</code> and <code>//!</code> doc comments and builds two searchable sites, one for the standard library and one for the self-hosted compiler, runtime and tools. It runs the examples in doc comments as tests and derives a platform support matrix from each package's <code>btrc.toml</code> providers and <code>/// @platform</code> annotations; <code>btrcdoc check</code> fails when a partial or unsupported entry has no explanation. The <code>docs/user/</code> and <code>docs/compiler/</code> guides are not in the sites yet. Doc comments is the specification.</p>
+<h2 id="the-test-tree">The test tree</h2>
+<pre><code>tests/
+  harness/      the corpus runner, the self-hosted compiler cache, skip accounting, GUI and target helpers
+  unit/         pytest suites: python/ (reference compiler and tools), btrc/ (self-hosted compiler and
+                parity), lsp/, formatter/, debug/, vscode/
+  corpus/       language programs by topic, each directory with expected/ golden output
+  native/       programs and C harnesses that need a native provider, each with its own pytest driver
+  targets/      Android, iOS and Windows executors and their templates
+  benchmarks/   programs and scripts that measure compile time and generated-code speed
+  fixtures/     frozen compiler boundaries, the C-output parity manifest, shared inputs</code></pre>
+<p>A corpus program is a PascalCase <code>.btrc</code> file. The runner compiles it with each compiler, builds the C, runs it and compares standard output with <code>expected/&lt;Name&gt;.stdout</code>. A source that another corpus source imports is a fixture and is not run by itself (<code>tests/harness/runner.py</code>).</p>
+<p>The harness builds the self-hosted compiler once per source revision and caches it under <code>build/test-btrcc/&lt;fingerprint&gt;/</code> (<code>tests/harness/cache.py</code>). A change to a compiler source, to a stdlib module the compiler imports, to a shared spec, to a runtime asset or to the C compiler invalidates it. <code>BTRC_TEST_COMPILER_CACHE</code> names a cache directory several checkouts share, and <code>BTRC_TEST_BTRCC</code> reuses a binary you built.</p>
+<h2 id="make-targets">Make targets</h2>
+<p><code>make help</code> prints the canonical targets, which the root <code>Makefile</code> defines. The ones used most:</p>
+<table>
+<thead><tr><th>Target</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td><code>make build</code></td><td>Writes <code>bin/btrcpy</code></td></tr>
+<tr><td><code>make btrcc</code></td><td>Builds the self-hosted compiler for this machine</td></tr>
+<tr><td><code>make test-fast</code></td><td>The edit-loop tier: tests that need neither <code>btrcc</code> nor a display, and one corpus pass through the reference compiler</td></tr>
+<tr><td><code>make test</code></td><td>Everything: unit suites, the corpus through both compilers, the boundary check, the bootstrap</td></tr>
+<tr><td><code>make bootstrap</code></td><td>The self-hosting fixed point</td></tr>
+<tr><td><code>make test-c11</code></td><td>Strict C11 with GCC and Clang at <code>-O0</code> and <code>-O2</code></td></tr>
+<tr><td><code>make test-nightly</code></td><td>The long-running loads, and strict C11 at <code>-O1</code> and <code>-O3</code></td></tr>
+<tr><td><code>make lint</code></td><td>Generated-source check, the stdlib dependency rule and <code>ruff</code></td></tr>
+<tr><td><code>make format-check</code></td><td><code>ruff format --check</code> and <code>btrc-format check</code></td></tr>
+<tr><td><code>make generate</code></td><td>Regenerates compiler and devex data from the shared specs</td></tr>
+<tr><td><code>make generated-check</code></td><td>Fails if a generated file is stale</td></tr>
+<tr><td><code>make docs</code></td><td>Builds <code>btrcdoc</code>, checks every stdlib package and writes both sites to <code>build/docs/</code></td></tr>
+<tr><td><code>make lsp-catalog</code></td><td>Rewrites <code>catalog/docs.toml</code> from the stdlib's <code>///</code> comments and regenerates the LSP catalog</td></tr>
+<tr><td><code>make linux-ci</code></td><td>Runs the Linux CI targets in the dev container</td></tr>
+</tbody>
+</table>
+<p>Every other target is in <code>.github/ci/ci.mk</code>, which the <code>Makefile</code> includes, so it runs as <code>make &lt;name&gt;</code> like the rest: CI's shards and cells (<code>test-shard-*</code>, <code>test-c11-one</code>, <code>test-e40-linux</code>), the per-platform release builds below, and helper targets that a workflow, a CI script or a test invokes by name, such as <code>make test-generate-goldens</code>, which regenerates the corpus golden output, and <code>make coverage</code>.</p>
+<p>Inside <code>nix develop</code>, pass <code>NIX=</code> so a target does not start a second shell: <code>make NIX= test-fast</code>.</p>
+<h3 id="skips">Skips</h3>
+<p>A test that cannot run on a host skips, and a green run looks the same either way. <code>tests/harness/skips.py</code> writes a skip report for each run, and the skip gate compares it with the manifest for the runner in <code>.github/ci/expected-skips/</code>. A skip the manifest does not explain fails the gate.</p>
+<p>On a Linux desktop, run a gate through <code>.github/ci/headless-gate.sh</code>. It removes the session's display from the environment so no test opens a window on the desktop.</p>
+<h2 id="release-builds-of-the-compiler">Release builds of the compiler</h2>
+<p><code>make btrcc</code> builds <code>bin/btrcc</code> for the machine it runs on. The release targets (<code>.github/ci/ci.mk</code>) cross-compile with <code>zig cc</code> and write relocatable, checksummed archives to <code>dist/</code>:</p>
+<pre><code>make btrcc-macos-arm64    # also btrcc-macos-x64, btrcc-linux-x64, btrcc-linux-arm64, btrcc-windows-x64
+make btrcc-dist           # all five</code></pre>
+<p>Each archive is compiled from C that the compiler generated for one explicit target row, never for the build host. <code>make btrcc-release-c</code> regenerates that C for the other architecture of the same operating system and requires the two to be byte-identical before a bundle is built.</p>
+<h2 id="binary-cache">Binary cache</h2>
+<p>Downstream projects need <code>btrcpy</code>, <code>btrcc</code> and <code>btrc-native-plan</code> before they can build anything, so the repository publishes them to a Nix binary cache. <code>.github/ci/targets.nix</code> is the one list of what is cached and for which systems; <code>make cache</code> and <code>.github/workflows/cache.yml</code> both read it. <code>make cache</code> builds and signs this host's attributes, and <code>make cache-serve</code> serves the cache over HTTP to other machines. The signing key stays on the machine that signs.</p>
+<p><code>nix/attic-cache.nix</code> provides the declarative NixOS module for hosting a shared Attic binary cache backed by Cloudflare R2 (for example on a Hetzner CAX31 instance) so <code>FRACTAL-NORTH</code>, <code>STEAM-DECK-OLED</code>, macOS workstations and GitHub Actions share one deduplicated cache instead of relying on Magic Nix Cache. To activate it on GitHub Actions, set repository variables <code>BTRC_CACHE_URL</code>, <code>BTRC_CACHE_PUBLIC_KEY</code> and <code>BTRC_ATTIC_CACHE</code>, and repository secret <code>ATTIC_TOKEN</code>.</p>
+<h2 id="gates-on-the-shared-mac">Gates on the shared Mac</h2>
+<p>One machine runs every gate, guest and agent, so heavy work is serialized:</p>
+<ul>
+<li>Heavy gates (<code>make test</code>, <code>make bootstrap</code>, <code>make test-c11</code>) hold the lock <code>~/.cache/btrc/locks/gate</code>, taken with <code>~/.cache/btrc/tools/withlock.sh gate &lt;command&gt;</code>, and run from a clone outside Google Drive.</li>
+<li><code>make bootstrap</code> and <code>make test-c11</code> run alone. At most one other build runs beside <code>make test</code>.</li>
+<li>Check free disk space before a gate and stop below 80 GB. Prune <code>build/test-btrcc</code> to the newest 20 fingerprints.</li>
+</ul>
+<p><code>AGENTS.md</code> has the complete rules, including locks for benchmarks, guests and signing.</p>
+<h2 id="ci">CI</h2>
+<p>The workflows are in <code>.github/workflows/</code>: <code>ci.yml</code> (Linux), <code>macos.yml</code>, <code>windows.yml</code> and <code>windows-arm64.yml</code>, the host workflows for Android, iOS and Windows, <code>stdlib.yml</code>, <code>cache.yml</code> and <code>release.yml</code>.</p>
+<p><code>.github/ci/tiers.toml</code> is the tier manifest. <code>ci.yml</code>, <code>macos.yml</code> and <code>windows.yml</code> each begin with a <code>scope</code> job that classifies the event into one tier and reads the manifest (<code>.github/ci/tiers.py</code>) to decide which jobs and matrix rows run. A job never names its tiers in YAML.</p>
+<table>
+<thead><tr><th>Tier</th><th>When</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td><code>docs</code></td><td>A pull request that changes only Markdown no test or tool reads</td><td>The static gates</td></tr>
+<tr><td><code>pr</code></td><td>Any other pull request</td><td>Generated, lint and format checks, the unit shard, the corpus directories its paths select, and platform shards whose paths changed</td></tr>
+<tr><td><code>main</code></td><td>A push to <code>main</code>, a pull request that touches the compilers, or a full dispatch</td><td>The full matrix</td></tr>
+<tr><td><code>extended</code></td><td>Nightly</td><td>The main matrix plus the remaining C11 cells</td></tr>
+<tr><td><code>release</code></td><td>A release tag or dispatch</td><td>Every hosted job, then one ledger bundle</td></tr>
+</tbody>
+</table>
+<p>Some Markdown is read by tests: <code>AGENTS.md</code>, every <code>README.md</code>, and several documents under <code>docs/design/</code>. A change to one of those is not a <code>docs</code>-tier change. <code>TEST_READ_MARKDOWN</code> in <code>ci.yml</code> is the list, and <code>tests/unit/python/test_ci_workflow_contracts.py</code> checks it against what the tests read.</p>
+<h3 id="what-gates">What gates</h3>
+<p>Every job a plan lists gates its run. No job in <code>.github/workflows/</code> carries <code>continue-on-error</code>, and the manifest refuses a <code>report_only</code> row, so a shard cannot be scheduled and left advisory. This covers the Wayland GUI partitions and their union check, the Linux E40 cells, the Windows and Android <code>target-corpus</code> rows, and the iOS simulator corpus step.</p>
+<p>Three steps of <code>ci.yml</code> keep <code>continue-on-error</code>. Each runs <code>chmod</code> in the container after the tests so the runner can read the evidence the uploads after it keep, and the step that decides the job has already run. <code>tests/unit/python/test_ci_workflow_contracts.py</code> lists them (<code>QUIET_STEPS</code>) and fails on any other.</p>
+<p>What still does not fail a job, by design:</p>
+<ul>
+<li>An evidence upload with <code>if-no-files-found: warn</code> or <code>ignore</code>: a missing file does not fail the upload. A skip report is gated by the recipe or step that wrote it.</li>
+<li>The <code>skip-reports</code> job of <code>ci.yml</code> and <code>macos.yml</code>, which only names the reports a lost shard never uploaded. The shard's own job has failed.</li>
+<li>A corpus cross-build step (<code>target-corpus-build</code>, and the iOS simulator build). A program that fails to build is recorded as a failed result, and the run step that follows fails on it. The build step itself fails only on a runner error.</li>
+<li><code>cache.yml</code> without its signing secret: it builds and does not publish.</li>
+</ul>
+<h3 id="gpu-lanes">GPU lanes</h3>
+<p>Three hosted lanes run the GPU backend tests. Each is a job whose <code>tests</code> globs in <code>.github/ci/tiers.toml</code> are its whole selection, so a new test file joins its lane by its name. <code>python3 .github/ci/tiers.py --workflow ci.yml --tests gpu-spirv</code> prints what a lane selects.</p>
+<table>
+<thead><tr><th>Job</th><th>Runner</th><th>Selects</th><th>Runs in</th></tr></thead>
+<tbody>
+<tr><td><code>ci.yml</code> <code>gpu-spirv</code></td><td><code>ubuntu-latest</code></td><td><code>tests/unit/python/test_gpu_spirv*.py</code></td><td>The dev shell, with <code>spirv-val</code> from the flake's nixpkgs on <code>PATH</code></td></tr>
+<tr><td><code>ci.yml</code> <code>gpu-vulkan</code></td><td><code>ubuntu-latest</code></td><td><code>tests/unit/python/test_gpu_vulkan*.py</code></td><td>The dev shell under <code>.github/ci/virtual-display.sh</code>, which selects Mesa's software driver (lavapipe)</td></tr>
+<tr><td><code>macos.yml</code> <code>gpu-metal</code></td><td><code>macos-latest</code></td><td><code>tests/unit/python/test_gpu_metal*.py</code></td><td>The dev shell, on the runner's Metal device</td></tr>
+</tbody>
+</table>
+<p>Each lane runs in the <code>main</code>, <code>extended</code> and <code>release</code> tiers, and on a pull request that changes one of its own test files. A compiler or runtime change is already the <code>main</code> tier. Each ends with the skip gate against its hosted runner's manifest (<code>linux-hosted</code>, <code>macos-hosted</code>), so a test that skips because the validator, the driver or the device is missing fails the lane. A hosted macOS image has a virtual GPU; a Metal test it cannot run needs a <code>hardware</code> rule in <code>macos-hosted.json</code> that names the acceptance Mac before that skip passes.</p>
+<p>While no tracked file matches a lane's globs, its job prints a warning and runs nothing. <code>UNMATCHED_SELECTORS</code> in <code>tests/unit/python/test_ci_workflow_contracts.py</code> lists each such glob with its reason. That test fails as soon as a file matches, so the entry is removed when the tests land, and from then on a glob that matches nothing fails the test.</p>
+<h3 id="open-lanes">Open lanes</h3>
+<p>Two lanes need hardware that no GitHub-hosted runner has. They are not in the workflows, and <code>test_no_job_asks_for_a_self_hosted_runner</code> keeps it that way until someone registers a runner and decides to add them. Each would be a job like the hosted lanes, with a <code>tests</code> entry in <code>tiers.toml</code>, a <code>[[hardware]]</code> entry for its runner and an expected-skips manifest for that runner.</p>
+<p>NVIDIA CUDA, on a self-hosted Linux runner with an NVIDIA GPU and driver:</p>
+<pre><code>  gpu-cuda:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'gpu-cuda')
+    runs-on: [self-hosted, linux, x64, nvidia]
+    timeout-minutes: 60
+    env:
+      BTRC_TEST_RUNNER: linux-nvidia
+    steps:
+      - uses: actions/checkout@&lt;pinned commit&gt;
+      - name: Select the lane's tests
+        id: select
+        run: |
+          tests=$(python3 .github/ci/tiers.py --workflow &quot;$CI_WORKFLOW&quot; --tests gpu-cuda | tr '\n' ' ')
+          echo &quot;tests=$tests&quot; &gt;&gt; &quot;$GITHUB_OUTPUT&quot;
+      - name: Record the driver and the device
+        run: nvidia-smi
+      - name: Run the lane's tests on the NVIDIA device
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-cuda.json
+      - name: Gate the lane's skips
+        run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-cuda.json
+      - name: Retain the skip report
+        if: always()
+        uses: actions/upload-artifact@&lt;pinned commit&gt;
+        with:
+          name: skip-report-ci-gpu-cuda
+          path: build/skip-report*.json
+          if-no-files-found: warn</code></pre>
+<pre><code>[[jobs]]
+workflow = &quot;ci.yml&quot;
+job = &quot;gpu-cuda&quot;
+tiers = [&quot;main&quot;, &quot;extended&quot;, &quot;release&quot;]
+tests = [&quot;tests/unit/python/test_gpu_cuda*.py&quot;]
+reports = [&quot;skip-report&quot;]</code></pre>
+<p>Vulkan on a real driver, on a self-hosted Linux or Windows runner with a GPU. It runs the files <code>gpu-vulkan</code> runs, without the wrapper that selects lavapipe, so the loader picks the machine's own driver:</p>
+<pre><code>  gpu-vulkan-hardware:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'gpu-vulkan-hardware')
+    runs-on: [self-hosted, linux, x64, vulkan]
+    timeout-minutes: 60
+    env:
+      BTRC_TEST_RUNNER: linux
+    steps:
+      - uses: actions/checkout@&lt;pinned commit&gt;
+      - name: Select the lane's tests
+        id: select
+        run: |
+          tests=$(python3 .github/ci/tiers.py --workflow &quot;$CI_WORKFLOW&quot; --tests gpu-vulkan-hardware | tr '\n' ' ')
+          echo &quot;tests=$tests&quot; &gt;&gt; &quot;$GITHUB_OUTPUT&quot;
+      - name: Record the driver and the device
+        run: nix shell --inputs-from . nixpkgs#vulkan-tools --command vulkaninfo --summary
+      - name: Run the lane's tests on the machine's driver
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-vulkan-hardware.json
+      - name: Gate the lane's skips
+        run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-vulkan-hardware.json
+      - name: Retain the skip report
+        if: always()
+        uses: actions/upload-artifact@&lt;pinned commit&gt;
+        with:
+          name: skip-report-ci-gpu-vulkan-hardware
+          path: build/skip-report*.json
+          if-no-files-found: warn</code></pre>
+<pre><code>[[jobs]]
+workflow = &quot;ci.yml&quot;
+job = &quot;gpu-vulkan-hardware&quot;
+tiers = [&quot;main&quot;, &quot;extended&quot;, &quot;release&quot;]
+tests = [&quot;tests/unit/python/test_gpu_vulkan*.py&quot;]
+reports = [&quot;skip-report&quot;]</code></pre>
+<p>Before either is added: register the runner, add its name to <code>RUNNERS</code> in <code>tests/harness/skips.py</code> if it is new (<code>linux-nvidia</code> above is not one yet), write its expected-skips manifest, and add the job to <code>NOT_LOCAL</code> or give it a <code>local</code> platform. A self-hosted runner must not run pull requests from forks.</p>
+<p>A job that names <code>local = &quot;&lt;platform&gt;&quot;</code> in the manifest can be reproduced on one of the owner's machines. <code>.github/ci/local.py</code> derives <code>.github/ci/local.json</code> from those jobs, and a pass recorded there stands in for the job in CI.</p>
+<p><code>.github/ci/toolchain.py</code> reads the pinned versions in <code>docs/design/platform-toolchain-matrix.md</code>. <code>.github/ci/targets.nix</code> lists what CI and <code>make cache</code> build for the binary cache.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealtimeClipTransport · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li class="current"><a href="../../Media/Transport/index.html">Media.Transport</a>
+<ul>
+<li><a href="../../Media/Transport/RealtimeClipPractice.html">RealtimeClipPractice</a></li>
+<li><a href="../../Media/Transport/RealtimeClipTransport.html">RealtimeClipTransport</a></li>
+</ul>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RealtimeClipTransport</h1>
+<p class="crumbs"><a href="../../Media/Transport/index.html">Media.Transport</a></p>
+<pre class="import"><code>import Library.Media.Transport.RealtimeClipTransport;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Plays clips from the realtime audio callback: one clip at a time, with play, pause, seek, speed, volume and loops, driven by commands from a control thread.</p>
+<p><code>RealtimeClipTransport.open</code> allocates everything the callback will use, sized by <code>RealtimeClipTransportLimits</code>. <code>stage</code> copies a <code>RealtimeClip</code> into the transport and returns a token; <code>activate</code> makes that clip the current one, paused at frame 0; <code>play</code>, <code>pause</code>, <code>seek</code>, <code>setSpeed</code>, <code>setVolume</code> and <code>setLoop</code> act on the current clip. These calls only queue a command: the callback applies the queued commands in order at the start of its next block, so their status says whether the command was queued, and a command for a clip that is no longer current by then does nothing. What happened comes back as events (<code>pollEvent</code>), the playhead (<code>clock</code>) and counters (<code>telemetry</code>).</p>
+<p>The callback side is <code>realtimeProgram()</code>, a whole program for an audio session, or <code>renderer()</code> with <code>RealtimeClipTransport.render</code> for a <code>@realtime</code> program that mixes the transport with other sources. Rendering neither allocates, locks nor waits. Both loans end at <code>suspend()</code>, the transport's drain barrier: it closes callback admission, waits for a render already inside, and from then on a render writes silence and touches no clip state. Stop calling the transport before <code>close()</code>, which frees the callback state.</p>
+<p>Clip positions (seek, loop bounds, <code>RealtimeClipClock.frame()</code>) count clip frames, at the transport format's sample rate. At speed 1.0 the transport renders source frames directly; at other speeds it applies allocation-free WSOLA time-stretching to preserve pitch (falling back to linear interpolation when the clip or loop is shorter than the analysis window). Each output sample is scaled by the volume; with practice configured (see <code>RealtimeClipPracticeConfiguration</code>), monitoring and the click are added and the sum is clamped to -1 to 1.</p>
+<p>A block that does not follow the previous one (a new <code>streamEpoch</code>, a discontinuity flag, or an <code>outputDeviceFrame</code> other than where the last block ended) re-anchors a playing clip's practice mapping at the block's first frame under a new mapping generation; the playhead does not move.</p>
+<p>Every member except <code>render</code> and <code>renderWithClock</code> belongs to one control thread.</p>
+<h4>Example: Playing a clip to its end</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+var limits = RealtimeClipTransportLimits(8, 2, 8, 8, 2, 8, 8);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits)).transport();
+RealtimeClip clip = RealtimeClip.open(format, 6LL).clip();
+const float samples[6] = {0.5f, 0.25f, 0.125f, -0.125f, -0.25f, -0.5f};
+if (!clip.tryWriteChannel(0, 0LL, Span(samples))) { return 1; }
+RealtimeClipToken token = transport.stage(clip).token();
+clip.close();
+if (transport.activate(token) != REALTIME_CLIP_TRANSPORT_OK || transport.play(token) != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
+
+// What the device would do: render two blocks of four frames.
+const float noInput[1] = {0.0f};
+float output[4];
+struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+if (output[0] != 0.5f || output[3] != -0.125f) { return 1; }
+block.outputDeviceFrame = 4ULL;
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+if (output[1] != -0.5f || output[2] != 0.0f) { return 1; }
+
+if (transport.pollEvent().value().kind() != REALTIME_CLIP_ACTIVATED || transport.pollEvent().value().kind() != REALTIME_CLIP_COMPLETED) { return 1; }
+RealtimeClipTransportTelemetry counters = transport.telemetry().telemetry();
+if (counters.renderedFrames() != 6ULL || counters.silentFrames() != 2ULL || counters.stagedClips() != 0) { return 1; }
+if (transport.suspend() != REALTIME_CLIP_TRANSPORT_OK || transport.close() != REALTIME_CLIP_TRANSPORT_OK) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#RealtimeClipTransportStatus"><code>RealtimeClipTransportStatus</code></a> <span class="kind">enum</span> The outcome of a transport call.</li>
+<li><a href="#RealtimeClipPlaybackState"><code>RealtimeClipPlaybackState</code></a> <span class="kind">enum</span> Where the current clip's playback is.</li>
+<li><a href="#RealtimeClipEventKind"><code>RealtimeClipEventKind</code></a> <span class="kind">enum</span> What happened to a clip, as <code>pollEvent</code> reports it.</li>
+<li><a href="#RealtimeClipTransportLimits"><code>RealtimeClipTransportLimits</code></a> <span class="kind">class</span> The fixed capacities a transport allocates when it opens.</li>
+<li><a href="#RealtimeClipCompletionPolicy"><code>RealtimeClipCompletionPolicy</code></a> <span class="kind">enum</span> What happens to a clip that plays to its end.</li>
+<li><a href="#RealtimeClipTransportConfiguration"><code>RealtimeClipTransportConfiguration</code></a> <span class="kind">class</span> The format, capacities and completion policy a transport opens with.</li>
+<li><a href="#RealtimeClip"><code>RealtimeClip</code></a> <span class="kind">class</span> The samples of one clip, filled on the control thread and copied into a transport by <code>RealtimeClipTransport.stage</code>.</li>
+<li><a href="#RealtimeClipOpenResult"><code>RealtimeClipOpenResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeClip.open</code>: a clip, or a status.</li>
+<li><a href="#RealtimeClipToken"><code>RealtimeClipToken</code></a> <span class="kind">class</span> Names one staged clip inside one transport.</li>
+<li><a href="#RealtimeClipStageResult"><code>RealtimeClipStageResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeClipTransport.stage</code>: a token, or a status.</li>
+<li><a href="#RealtimeClipTransportLifecycle"><code>RealtimeClipTransportLifecycle</code></a> <span class="kind">enum</span> Where a transport is in its life.</li>
+<li><a href="#RealtimePlaybackVolume"><code>RealtimePlaybackVolume</code></a> <span class="kind">class</span> A playback volume in thousandths of the clip's level, from silence to the clip as it is.</li>
+<li><a href="#RealtimePlaybackLoop"><code>RealtimePlaybackLoop</code></a> <span class="kind">class</span> A loop region of a clip, from a start frame up to but not including an end frame, or no loop.</li>
+<li><a href="#RealtimeClipEvent"><code>RealtimeClipEvent</code></a> <span class="kind">class</span> Something that happened to one clip.</li>
+<li><a href="#RealtimeClipEventPoll"><code>RealtimeClipEventPoll</code></a> <span class="kind">class</span> The result of polling a transport for events: an event, nothing, or a failure.</li>
+<li><a href="#RealtimeClipClock"><code>RealtimeClipClock</code></a> <span class="kind">class</span> Where the current clip's playhead was after the last rendered block.</li>
+<li><a href="#RealtimeClipClockResult"><code>RealtimeClipClockResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeClipTransport.clock</code>: a playhead, or a status.</li>
+<li><a href="#RealtimeClipTransportTelemetry"><code>RealtimeClipTransportTelemetry</code></a> <span class="kind">class</span> The transport's counters, as of the last rendered block.</li>
+<li><a href="#RealtimeClipTransportTelemetryResult"><code>RealtimeClipTransportTelemetryResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeClipTransport.telemetry</code>: counters, or a status.</li>
+<li><a href="#IRealtimeClipTransport"><code>IRealtimeClipTransport</code></a> <span class="kind">interface</span> The clip transport contract, implemented by <code>RealtimeClipTransport</code> and by adapters that stand in for it.</li>
+<li><a href="#RealtimeClipTransportRenderer"><code>RealtimeClipTransportRenderer</code></a> <span class="kind">struct</span> A plain-data handle to a transport's callback state, for a <code>@realtime</code> program that renders the transport itself.</li>
+<li><a href="#RealtimeClipTransportBlockClock"><code>RealtimeClipTransportBlockClock</code></a> <span class="kind">struct</span> Where one render found and left the transport, filled by <code>RealtimeClipTransport.renderWithClock</code> into storage the caller owns.</li>
+<li><a href="#RealtimeClipTransportOpenResult"><code>RealtimeClipTransportOpenResult</code></a> <span class="kind">class</span> The outcome of <code>RealtimeClipTransport.open</code>: a transport, or a status.</li>
+<li><a href="#RealtimeClipTransport"><code>RealtimeClipTransport</code></a> <span class="kind">class</span> The preallocated clip transport: one current clip, played from the realtime callback and controlled from one control thread.</li>
+</ul>
+<section class="symbol" id="RealtimeClipTransportStatus">
+<h2><span class="kind">enum</span> RealtimeClipTransportStatus</h2>
+<pre class="signature"><code>enum RealtimeClipTransportStatus</code></pre>
+<p>The outcome of a transport call.</p>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_OK">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_OK</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_OK</code></pre>
+<p>Done, or for a command, queued for the next block.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code></pre>
+<p>A null argument, a clip that is closed or in another format, or a seek or loop outside the clip.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_WRONG_STATE">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_WRONG_STATE</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code></pre>
+<p>The transport is suspended or closed, or the clip is not in the state the call needs: a clip activated twice, or a command for a clip that was staged but never activated.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_NOT_FOUND">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_NOT_FOUND</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_NOT_FOUND</code></pre>
+<p>No clip has that token: it was never staged, or it has been retired.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code></pre>
+<p>Every staged-clip slot is in use, the token counter is used up, or the command queue is full.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED</code></pre>
+<p>A clip or a capacity too large to allocate.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY</code></pre>
+<p>Memory ran out.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_FAILED">
+<h3><span class="kind">value</span> RealtimeClipTransportStatus.REALTIME_CLIP_TRANSPORT_FAILED</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_FAILED</code></pre>
+<p>An internal failure, such as a clock read that kept racing the callback or a <code>suspend</code> whose wait expired.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPlaybackState">
+<h2><span class="kind">enum</span> RealtimeClipPlaybackState</h2>
+<pre class="signature"><code>enum RealtimeClipPlaybackState</code></pre>
+<p>Where the current clip's playback is.</p>
+<section class="symbol" id="RealtimeClipPlaybackState.REALTIME_CLIP_STAGED">
+<h3><span class="kind">value</span> RealtimeClipPlaybackState.REALTIME_CLIP_STAGED</h3>
+<pre class="signature"><code>REALTIME_CLIP_STAGED</code></pre>
+<p>No clip is current.</p>
+</section>
+<section class="symbol" id="RealtimeClipPlaybackState.REALTIME_CLIP_PAUSED">
+<h3><span class="kind">value</span> RealtimeClipPlaybackState.REALTIME_CLIP_PAUSED</h3>
+<pre class="signature"><code>REALTIME_CLIP_PAUSED</code></pre>
+<p>The current clip is stopped at its playhead.</p>
+</section>
+<section class="symbol" id="RealtimeClipPlaybackState.REALTIME_CLIP_PLAYING">
+<h3><span class="kind">value</span> RealtimeClipPlaybackState.REALTIME_CLIP_PLAYING</h3>
+<pre class="signature"><code>REALTIME_CLIP_PLAYING</code></pre>
+<p>The current clip is playing.</p>
+</section>
+<section class="symbol" id="RealtimeClipPlaybackState.REALTIME_CLIP_ENDED">
+<h3><span class="kind">value</span> RealtimeClipPlaybackState.REALTIME_CLIP_ENDED</h3>
+<pre class="signature"><code>REALTIME_CLIP_ENDED</code></pre>
+<p>The current clip reached its end and is kept under <code>REALTIME_CLIP_RETAIN_AT_END</code>.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipEventKind">
+<h2><span class="kind">enum</span> RealtimeClipEventKind</h2>
+<pre class="signature"><code>enum RealtimeClipEventKind</code></pre>
+<p>What happened to a clip, as <code>pollEvent</code> reports it.</p>
+<section class="symbol" id="RealtimeClipEventKind.REALTIME_CLIP_ACTIVATED">
+<h3><span class="kind">value</span> RealtimeClipEventKind.REALTIME_CLIP_ACTIVATED</h3>
+<pre class="signature"><code>REALTIME_CLIP_ACTIVATED</code></pre>
+<p>The clip became the current clip.</p>
+</section>
+<section class="symbol" id="RealtimeClipEventKind.REALTIME_CLIP_REPLACED">
+<h3><span class="kind">value</span> RealtimeClipEventKind.REALTIME_CLIP_REPLACED</h3>
+<pre class="signature"><code>REALTIME_CLIP_REPLACED</code></pre>
+<p>The current clip was retired because another clip was activated.</p>
+</section>
+<section class="symbol" id="RealtimeClipEventKind.REALTIME_CLIP_CANCELLED">
+<h3><span class="kind">value</span> RealtimeClipEventKind.REALTIME_CLIP_CANCELLED</h3>
+<pre class="signature"><code>REALTIME_CLIP_CANCELLED</code></pre>
+<p>The clip was retired by <code>cancel</code>.</p>
+</section>
+<section class="symbol" id="RealtimeClipEventKind.REALTIME_CLIP_COMPLETED">
+<h3><span class="kind">value</span> RealtimeClipEventKind.REALTIME_CLIP_COMPLETED</h3>
+<pre class="signature"><code>REALTIME_CLIP_COMPLETED</code></pre>
+<p>The clip played to its end; it is retired unless the transport keeps finished clips.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits">
+<h2><span class="kind">class</span> RealtimeClipTransportLimits</h2>
+<pre class="signature"><code>class RealtimeClipTransportLimits</code></pre>
+<p>The fixed capacities a transport allocates when it opens.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+var limits = RealtimeClipTransportLimits(256, 4, 64, 64, 4, 4096, 64);
+if (limits.captureCapacity() != 4096 || limits.maximumStagedClips() != 4) { return 1; }
+bool rejected = false;
+try { RealtimeClipTransportLimits(256, 4, 64, 64, 2, 4096, 64); } catch (string error) { rejected = error == &quot;invalid realtime clip transport limits&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipTransportLimits.RealtimeClipTransportLimits">
+<h3><span class="kind">constructor</span> RealtimeClipTransportLimits.RealtimeClipTransportLimits</h3>
+<pre class="signature"><code>public RealtimeClipTransportLimits(int maximumBlockFrames, int maximumStagedClips, int commandCapacity, int eventCapacity, int retirementCapacity, int captureCapacity, int telemetryCapacity)</code></pre>
+<p>Sets the capacities.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumBlockFrames</code></dt><dd>the most frames a rendered block may have, 1 to 8192; a larger block renders silence</dd>
+<dt><code>maximumStagedClips</code></dt><dd>how many clips the transport holds at once, staged or current, 1 to 4096</dd>
+<dt><code>commandCapacity</code></dt><dd>commands that can wait for the next block, 1 to 65536</dd>
+<dt><code>eventCapacity</code></dt><dd>events that can wait for <code>pollEvent</code>, 1 to 65536; events beyond it are dropped and counted</dd>
+<dt><code>retirementCapacity</code></dt><dd>retired clips that can wait for the control thread to free them, from <code>maximumStagedClips</code> to 65536; a clip whose retirement is dropped keeps its slot until <code>close</code></dd>
+<dt><code>captureCapacity</code></dt><dd>captured input frames that can wait for <code>pollPracticeInput</code>, from <code>maximumBlockFrames</code> to 16777216</dd>
+<dt><code>telemetryCapacity</code></dt><dd>practice snapshots that can wait for <code>pollPracticeTelemetry</code>, 1 to 65536</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip transport limits&quot; when a value is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.maximumBlockFrames">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.maximumBlockFrames</h3>
+<pre class="signature"><code>public int maximumBlockFrames()</code></pre>
+<p>The most frames a rendered block may have.</p>
+<h4>Returns</h4>
+<p>1 to 8192</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.maximumStagedClips">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.maximumStagedClips</h3>
+<pre class="signature"><code>public int maximumStagedClips()</code></pre>
+<p>How many clips the transport holds at once.</p>
+<h4>Returns</h4>
+<p>1 to 4096</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.commandCapacity">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.commandCapacity</h3>
+<pre class="signature"><code>public int commandCapacity()</code></pre>
+<p>How many commands can wait for the next block.</p>
+<h4>Returns</h4>
+<p>1 to 65536</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.eventCapacity">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.eventCapacity</h3>
+<pre class="signature"><code>public int eventCapacity()</code></pre>
+<p>How many events can wait for <code>pollEvent</code>.</p>
+<h4>Returns</h4>
+<p>1 to 65536</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.retirementCapacity">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.retirementCapacity</h3>
+<pre class="signature"><code>public int retirementCapacity()</code></pre>
+<p>How many retired clips can wait to be freed.</p>
+<h4>Returns</h4>
+<p>at least <code>maximumStagedClips()</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.captureCapacity">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.captureCapacity</h3>
+<pre class="signature"><code>public int captureCapacity()</code></pre>
+<p>How many captured input frames can wait for <code>pollPracticeInput</code>.</p>
+<h4>Returns</h4>
+<p>at least <code>maximumBlockFrames()</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLimits.telemetryCapacity">
+<h3><span class="kind">method</span> RealtimeClipTransportLimits.telemetryCapacity</h3>
+<pre class="signature"><code>public int telemetryCapacity()</code></pre>
+<p>How many practice snapshots can wait for <code>pollPracticeTelemetry</code>.</p>
+<h4>Returns</h4>
+<p>1 to 65536</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipCompletionPolicy">
+<h2><span class="kind">enum</span> RealtimeClipCompletionPolicy</h2>
+<pre class="signature"><code>enum RealtimeClipCompletionPolicy</code></pre>
+<p>What happens to a clip that plays to its end.</p>
+<section class="symbol" id="RealtimeClipCompletionPolicy.REALTIME_CLIP_RETIRE_AT_END">
+<h3><span class="kind">value</span> RealtimeClipCompletionPolicy.REALTIME_CLIP_RETIRE_AT_END</h3>
+<pre class="signature"><code>REALTIME_CLIP_RETIRE_AT_END</code></pre>
+<p>The clip is retired: its token stops working and its samples are freed.</p>
+</section>
+<section class="symbol" id="RealtimeClipCompletionPolicy.REALTIME_CLIP_RETAIN_AT_END">
+<h3><span class="kind">value</span> RealtimeClipCompletionPolicy.REALTIME_CLIP_RETAIN_AT_END</h3>
+<pre class="signature"><code>REALTIME_CLIP_RETAIN_AT_END</code></pre>
+<p>The clip stays current in <code>REALTIME_CLIP_ENDED</code>: <code>play</code> restarts it from frame 0 and <code>seek</code> moves it back to paused.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportConfiguration">
+<h2><span class="kind">class</span> RealtimeClipTransportConfiguration</h2>
+<pre class="signature"><code>class RealtimeClipTransportConfiguration</code></pre>
+<p>The format, capacities and completion policy a transport opens with.</p>
+<h4>Example: Keeping a finished clip</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+var configuration = RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4), REALTIME_CLIP_RETAIN_AT_END);
+RealtimeClipTransport transport = RealtimeClipTransport.open(configuration).transport();
+RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 4LL).clip()).token();
+transport.activate(token);
+transport.play(token);
+const float noInput[1] = {0.0f};
+float output[4];
+struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+RealtimeClipClock ended = transport.clock(token).clock();
+if (ended.state() != REALTIME_CLIP_ENDED || ended.frame() != 4LL) { return 1; }
+transport.play(token);
+block.frameCount = 2;
+block.outputDeviceFrame = 4ULL;
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output, (size_t)2));
+if (transport.clock(token).clock().frame() != 2LL) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipTransportConfiguration.RealtimeClipTransportConfiguration">
+<h3><span class="kind">constructor</span> RealtimeClipTransportConfiguration.RealtimeClipTransportConfiguration</h3>
+<pre class="signature"><code>public RealtimeClipTransportConfiguration(RealtimeAudioFormat format, RealtimeClipTransportLimits limits, RealtimeClipCompletionPolicy completionPolicy = REALTIME_CLIP_RETIRE_AT_END)</code></pre>
+<p>Makes a configuration.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>completionPolicy</code></dt><dd>what happens to a clip that plays to its end</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip transport configuration&quot; when <code>format</code> or <code>limits</code> is null</li>
+<li>&quot;invalid realtime clip completion policy&quot; for a value that is not a <code>RealtimeClipCompletionPolicy</code></li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransportConfiguration.format">
+<h3><span class="kind">method</span> RealtimeClipTransportConfiguration.format</h3>
+<pre class="signature"><code>public RealtimeAudioFormat format()</code></pre>
+<p>The sample rate and channel count of every clip and block.</p>
+<h4>Returns</h4>
+<p>the format</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportConfiguration.limits">
+<h3><span class="kind">method</span> RealtimeClipTransportConfiguration.limits</h3>
+<pre class="signature"><code>public RealtimeClipTransportLimits limits()</code></pre>
+<p>The capacities.</p>
+<h4>Returns</h4>
+<p>the limits</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportConfiguration.completionPolicy">
+<h3><span class="kind">method</span> RealtimeClipTransportConfiguration.completionPolicy</h3>
+<pre class="signature"><code>public RealtimeClipCompletionPolicy completionPolicy()</code></pre>
+<p>What happens to a clip that plays to its end.</p>
+<h4>Returns</h4>
+<p>the policy</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClip">
+<h2><span class="kind">class</span> RealtimeClip</h2>
+<pre class="signature"><code>class RealtimeClip</code></pre>
+<p>The samples of one clip, filled on the control thread and copied into a transport by <code>RealtimeClipTransport.stage</code>.</p>
+<p>The clip stores each channel's frames together, all set to 0 when it opens. Staging copies them, so a clip can be changed, reused or closed afterwards. <code>close</code> frees the samples, and so does the destructor.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var clip = RealtimeClip.open(RealtimeAudioFormat(48000, 2), 4LL).clip();
+const float tail[2] = {0.5f, -0.5f};
+if (!clip.tryWriteChannel(0, 2LL, Span(tail)) || clip.tryWriteChannel(2, 0LL, Span(tail))) { return 1; }
+float copied[4];
+if (!clip.tryCopyChannel(0, 0LL, Span(copied)) || copied[0] != 0.0f || copied[3] != -0.5f) { return 1; }
+clip.close();
+if (clip.isOpen() || clip.tryCopyChannel(0, 0LL, Span(copied))) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClip.open">
+<h3><span class="kind">method</span> RealtimeClip.open</h3>
+<pre class="signature"><code>class RealtimeClipOpenResult open(RealtimeAudioFormat format, long long frames)</code></pre>
+<p>Allocates a clip of <code>frames</code> frames, every sample 0.</p>
+<h4>Returns</h4>
+<p>the clip; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null format or <code>frames</code> of 0 or less; <code>REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED</code> when the samples are too many to allocate; <code>REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY</code></p>
+</section>
+<section class="symbol" id="RealtimeClip.format">
+<h3><span class="kind">method</span> RealtimeClip.format</h3>
+<pre class="signature"><code>public RealtimeAudioFormat format()</code></pre>
+<p>The sample rate and channel count.</p>
+<h4>Returns</h4>
+<p>the format the clip was opened with</p>
+</section>
+<section class="symbol" id="RealtimeClip.frames">
+<h3><span class="kind">method</span> RealtimeClip.frames</h3>
+<pre class="signature"><code>public long long frames()</code></pre>
+<p>The clip's length.</p>
+<h4>Returns</h4>
+<p>frames per channel</p>
+</section>
+<section class="symbol" id="RealtimeClip.isOpen">
+<h3><span class="kind">method</span> RealtimeClip.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the samples are still allocated.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="RealtimeClip.tryWriteChannel">
+<h3><span class="kind">method</span> RealtimeClip.tryWriteChannel</h3>
+<pre class="signature"><code>public bool tryWriteChannel(int channel, long long firstFrame, Span&lt;const float&gt; source)</code></pre>
+<p>Copies samples into one channel, starting at a frame.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>channel</code></dt><dd>zero-based, below the format's channel count</dd>
+<dt><code>firstFrame</code></dt><dd>where the first sample goes, 0 to <code>frames()</code></dd>
+<dt><code>source</code></dt><dd>the samples; they must fit before the clip's end</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, writing nothing, when the clip is closed, the channel or range is outside the clip, the span is invalid, or a sample is not finite</p>
+</section>
+<section class="symbol" id="RealtimeClip.tryCopyChannel">
+<h3><span class="kind">method</span> RealtimeClip.tryCopyChannel</h3>
+<pre class="signature"><code>public bool tryCopyChannel(int channel, long long firstFrame, Span&lt;float&gt; destination)</code></pre>
+<p>Copies samples out of one channel, starting at a frame.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>channel</code></dt><dd>zero-based, below the format's channel count</dd>
+<dt><code>firstFrame</code></dt><dd>the first frame to copy, 0 to <code>frames()</code></dd>
+<dt><code>destination</code></dt><dd>receives one sample per element; it must not reach past the clip's end</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the clip is closed, the channel or range is outside the clip, or the span is invalid</p>
+</section>
+<section class="symbol" id="RealtimeClip.close">
+<h3><span class="kind">method</span> RealtimeClip.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Frees the samples; later calls do nothing.</p>
+<h4>Returns</h4>
+<p>always true</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipOpenResult">
+<h2><span class="kind">class</span> RealtimeClipOpenResult</h2>
+<pre class="signature"><code>class RealtimeClipOpenResult</code></pre>
+<p>The outcome of <code>RealtimeClip.open</code>: a clip, or a status.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var opened = RealtimeClip.open(RealtimeAudioFormat(48000, 2), 0LL);
+if (opened.succeeded() || opened.status() != REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT) { return 1; }
+bool threw = false;
+try { opened.clip(); } catch (string error) { threw = error == &quot;RealtimeClipOpenResult failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipOpenResult.Opened">
+<h3><span class="kind">method</span> RealtimeClipOpenResult.Opened</h3>
+<pre class="signature"><code>class RealtimeClipOpenResult Opened(RealtimeClip value)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>value</code></p>
+</section>
+<section class="symbol" id="RealtimeClipOpenResult.Failed">
+<h3><span class="kind">method</span> RealtimeClipOpenResult.Failed</h3>
+<pre class="signature"><code>class RealtimeClipOpenResult Failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure; not <code>REALTIME_CLIP_TRANSPORT_OK</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no clip</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipOpenResult.succeeded">
+<h3><span class="kind">method</span> RealtimeClipOpenResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the clip was allocated.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipOpenResult.status">
+<h3><span class="kind">method</span> RealtimeClipOpenResult.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeClipOpenResult.clip">
+<h3><span class="kind">method</span> RealtimeClipOpenResult.clip</h3>
+<pre class="signature"><code>public RealtimeClip clip()</code></pre>
+<p>The allocated clip.</p>
+<h4>Returns</h4>
+<p>the clip of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RealtimeClipOpenResult failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipToken">
+<h2><span class="kind">class</span> RealtimeClipToken</h2>
+<pre class="signature"><code>class RealtimeClipToken</code></pre>
+<p>Names one staged clip inside one transport.</p>
+<p>A transport numbers its clips from 1 and never reuses a number. Two tokens are equal when their numbers are.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+if (RealtimeClipToken(3ULL) != RealtimeClipToken(3ULL) || RealtimeClipToken(3ULL).value() != 3ULL) { return 1; }
+bool rejected = false;
+try { RealtimeClipToken(0ULL); } catch (string error) { rejected = error == &quot;invalid realtime clip token&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipToken.RealtimeClipToken">
+<h3><span class="kind">constructor</span> RealtimeClipToken.RealtimeClipToken</h3>
+<pre class="signature"><code>public RealtimeClipToken(unsigned long long value)</code></pre>
+<p>Wraps a token number.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip token&quot; when <code>value</code> is 0</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipToken.value">
+<h3><span class="kind">method</span> RealtimeClipToken.value</h3>
+<pre class="signature"><code>public unsigned long long value()</code></pre>
+<p>The token's number.</p>
+<h4>Returns</h4>
+<p>a nonzero number</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipStageResult">
+<h2><span class="kind">class</span> RealtimeClipStageResult</h2>
+<pre class="signature"><code>class RealtimeClipStageResult</code></pre>
+<p>The outcome of <code>RealtimeClipTransport.stage</code>: a token, or a status.</p>
+<h4>Example: Running out of slots</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(48000, 2);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(128, 1, 8, 8, 1, 128, 8))).transport();
+RealtimeClip clip = RealtimeClip.open(format, 16LL).clip();
+if (!transport.stage(clip).succeeded()) { return 1; }
+var full = transport.stage(clip);
+if (full.succeeded() || full.status() != REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED) { return 1; }
+bool threw = false;
+try { full.token(); } catch (string error) { threw = error == &quot;RealtimeClipStageResult failed&quot;; }
+if (!threw) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipStageResult.Staged">
+<h3><span class="kind">method</span> RealtimeClipStageResult.Staged</h3>
+<pre class="signature"><code>class RealtimeClipStageResult Staged(RealtimeClipToken value)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>value</code></p>
+</section>
+<section class="symbol" id="RealtimeClipStageResult.Failed">
+<h3><span class="kind">method</span> RealtimeClipStageResult.Failed</h3>
+<pre class="signature"><code>class RealtimeClipStageResult Failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure; not <code>REALTIME_CLIP_TRANSPORT_OK</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no token</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipStageResult.succeeded">
+<h3><span class="kind">method</span> RealtimeClipStageResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the clip was staged.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipStageResult.status">
+<h3><span class="kind">method</span> RealtimeClipStageResult.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeClipStageResult.token">
+<h3><span class="kind">method</span> RealtimeClipStageResult.token</h3>
+<pre class="signature"><code>public RealtimeClipToken token()</code></pre>
+<p>The staged clip's token.</p>
+<h4>Returns</h4>
+<p>the token of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RealtimeClipStageResult failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportLifecycle">
+<h2><span class="kind">enum</span> RealtimeClipTransportLifecycle</h2>
+<pre class="signature"><code>enum RealtimeClipTransportLifecycle</code></pre>
+<p>Where a transport is in its life.</p>
+<section class="symbol" id="RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_ACTIVE">
+<h3><span class="kind">value</span> RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_ACTIVE</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_ACTIVE</code></pre>
+<p>Open: commands are accepted and the callback may render.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_DRAINED">
+<h3><span class="kind">value</span> RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_DRAINED</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_DRAINED</code></pre>
+<p><code>suspend</code> has returned: no render touches clip state, commands are refused, and the polls and reads still work until <code>close</code>.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_CLOSED">
+<h3><span class="kind">value</span> RealtimeClipTransportLifecycle.REALTIME_CLIP_TRANSPORT_CLOSED</h3>
+<pre class="signature"><code>REALTIME_CLIP_TRANSPORT_CLOSED</code></pre>
+<p><code>close</code> has freed the callback state.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimePlaybackVolume">
+<h2><span class="kind">class</span> RealtimePlaybackVolume</h2>
+<pre class="signature"><code>class RealtimePlaybackVolume</code></pre>
+<p>A playback volume in thousandths of the clip's level, from silence to the clip as it is.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+if (RealtimePlaybackVolume(500).permille() != 500 || RealtimePlaybackVolume.unity() != RealtimePlaybackVolume(1000)) { return 1; }
+bool rejected = false;
+try { RealtimePlaybackVolume(1001); } catch (string error) { rejected = error == &quot;invalid realtime playback volume&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="RealtimePlaybackVolume.RealtimePlaybackVolume">
+<h3><span class="kind">constructor</span> RealtimePlaybackVolume.RealtimePlaybackVolume</h3>
+<pre class="signature"><code>public RealtimePlaybackVolume(int permille)</code></pre>
+<p>Makes a volume.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permille</code></dt><dd>0 (silent) to 1000 (unchanged)</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime playback volume&quot; when <code>permille</code> is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimePlaybackVolume.unity">
+<h3><span class="kind">method</span> RealtimePlaybackVolume.unity</h3>
+<pre class="signature"><code>class RealtimePlaybackVolume unity()</code></pre>
+<p>The clip's own level.</p>
+<h4>Returns</h4>
+<p>a volume of 1000</p>
+</section>
+<section class="symbol" id="RealtimePlaybackVolume.permille">
+<h3><span class="kind">method</span> RealtimePlaybackVolume.permille</h3>
+<pre class="signature"><code>public int permille()</code></pre>
+<p>The volume in thousandths.</p>
+<h4>Returns</h4>
+<p>0 to 1000</p>
+</section>
+</section>
+<section class="symbol" id="RealtimePlaybackLoop">
+<h2><span class="kind">class</span> RealtimePlaybackLoop</h2>
+<pre class="signature"><code>class RealtimePlaybackLoop</code></pre>
+<p>A loop region of a clip, from a start frame up to but not including an end frame, or no loop.</p>
+<p>The transport checks the region against the clip in <code>setLoop</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+var loop = RealtimePlaybackLoop.active(2LL, 6LL);
+if (!loop.enabled() || loop.endFrame() - loop.startFrame() != 4LL) { return 1; }
+if (RealtimePlaybackLoop.disabled().enabled()) { return 1; }
+bool rejected = false;
+try { RealtimePlaybackLoop.active(6LL, 2LL); } catch (string error) { rejected = error == &quot;invalid realtime playback loop&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="RealtimePlaybackLoop.disabled">
+<h3><span class="kind">method</span> RealtimePlaybackLoop.disabled</h3>
+<pre class="signature"><code>class RealtimePlaybackLoop disabled()</code></pre>
+<p>No loop.</p>
+<h4>Returns</h4>
+<p>a loop whose <code>enabled()</code> is false</p>
+</section>
+<section class="symbol" id="RealtimePlaybackLoop.active">
+<h3><span class="kind">method</span> RealtimePlaybackLoop.active</h3>
+<pre class="signature"><code>class RealtimePlaybackLoop active(long long startFrame, long long endFrame)</code></pre>
+<p>Loops the clip frames from <code>startFrame</code> up to <code>endFrame</code>.</p>
+<h4>Returns</h4>
+<p>the loop</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime playback loop&quot; when <code>startFrame</code> is negative or <code>endFrame</code> is not above it</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimePlaybackLoop.enabled">
+<h3><span class="kind">method</span> RealtimePlaybackLoop.enabled</h3>
+<pre class="signature"><code>public bool enabled()</code></pre>
+<p>Whether the loop is on.</p>
+<h4>Returns</h4>
+<p>false for <code>disabled()</code></p>
+</section>
+<section class="symbol" id="RealtimePlaybackLoop.startFrame">
+<h3><span class="kind">method</span> RealtimePlaybackLoop.startFrame</h3>
+<pre class="signature"><code>public long long startFrame()</code></pre>
+<p>The first frame of the loop.</p>
+<h4>Returns</h4>
+<p>a clip frame; 0 when the loop is off</p>
+</section>
+<section class="symbol" id="RealtimePlaybackLoop.endFrame">
+<h3><span class="kind">method</span> RealtimePlaybackLoop.endFrame</h3>
+<pre class="signature"><code>public long long endFrame()</code></pre>
+<p>The frame the loop jumps back from, which never plays.</p>
+<h4>Returns</h4>
+<p>a clip frame; 0 when the loop is off</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipEvent">
+<h2><span class="kind">class</span> RealtimeClipEvent</h2>
+<pre class="signature"><code>class RealtimeClipEvent</code></pre>
+<p>Something that happened to one clip.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+var event = RealtimeClipEvent(REALTIME_CLIP_COMPLETED, RealtimeClipToken(1ULL));
+if (event.kind() != REALTIME_CLIP_COMPLETED || event.token().value() != 1ULL) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipEvent.RealtimeClipEvent">
+<h3><span class="kind">constructor</span> RealtimeClipEvent.RealtimeClipEvent</h3>
+<pre class="signature"><code>public RealtimeClipEvent(RealtimeClipEventKind kind, RealtimeClipToken token)</code></pre>
+<p>Records an event; the transport makes them in <code>pollEvent</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip event&quot; when <code>token</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipEvent.kind">
+<h3><span class="kind">method</span> RealtimeClipEvent.kind</h3>
+<pre class="signature"><code>public RealtimeClipEventKind kind()</code></pre>
+<p>What happened.</p>
+<h4>Returns</h4>
+<p>the event kind</p>
+</section>
+<section class="symbol" id="RealtimeClipEvent.token">
+<h3><span class="kind">method</span> RealtimeClipEvent.token</h3>
+<pre class="signature"><code>public RealtimeClipToken token()</code></pre>
+<p>The clip it happened to.</p>
+<h4>Returns</h4>
+<p>the token</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll">
+<h2><span class="kind">class</span> RealtimeClipEventPoll</h2>
+<pre class="signature"><code>class RealtimeClipEventPoll</code></pre>
+<p>The result of polling a transport for events: an event, nothing, or a failure.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+var nothing = RealtimeClipEventPoll.empty();
+if (!nothing.succeeded() || nothing.hasEvent()) { return 1; }
+var closed = RealtimeClipEventPoll.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE);
+if (closed.succeeded() || closed.status() != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipEventPoll.event">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.event</h3>
+<pre class="signature"><code>class RealtimeClipEventPoll event(RealtimeClipEvent event)</code></pre>
+<p>A poll that found an event.</p>
+<h4>Returns</h4>
+<p>a poll holding <code>event</code></p>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.empty">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.empty</h3>
+<pre class="signature"><code>class RealtimeClipEventPoll empty()</code></pre>
+<p>A poll that found no event.</p>
+<h4>Returns</h4>
+<p>a successful poll with no event</p>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.failed">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.failed</h3>
+<pre class="signature"><code>class RealtimeClipEventPoll failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed poll.</p>
+<h4>Returns</h4>
+<p>a poll with the failure</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;successful realtime clip event poll requires event() or empty()&quot; when <code>status</code> is <code>REALTIME_CLIP_TRANSPORT_OK</code></li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.status">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The poll's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> for an event or an empty poll</p>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.succeeded">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the poll worked, whether or not it found an event.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.hasEvent">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.hasEvent</h3>
+<pre class="signature"><code>public bool hasEvent()</code></pre>
+<p>Whether the poll found an event.</p>
+<h4>Returns</h4>
+<p>false for an empty or failed poll</p>
+</section>
+<section class="symbol" id="RealtimeClipEventPoll.value">
+<h3><span class="kind">method</span> RealtimeClipEventPoll.value</h3>
+<pre class="signature"><code>public RealtimeClipEvent value()</code></pre>
+<p>The event the poll found.</p>
+<h4>Returns</h4>
+<p>the event</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime clip event is unavailable&quot; when the poll found none</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipClock">
+<h2><span class="kind">class</span> RealtimeClipClock</h2>
+<pre class="signature"><code>class RealtimeClipClock</code></pre>
+<p>Where the current clip's playhead was after the last rendered block.</p>
+<h4>Example: A seek waits for the next block</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Realtime.RealtimeClock;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 64LL).clip()).token();
+transport.activate(token);
+transport.seek(token, 10LL);
+transport.setSpeed(token, RealtimePlaybackSpeed(2.0));
+const float noInput[1] = {0.0f};
+float output[4];
+struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+RealtimeClipClock clock = transport.clock(token).clock();
+if (clock.state() != REALTIME_CLIP_PAUSED || clock.frame() != 10LL || clock.speed().value() != 2.0 || clock.totalFrames() != 64LL) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipClock.RealtimeClipClock">
+<h3><span class="kind">constructor</span> RealtimeClipClock.RealtimeClipClock</h3>
+<pre class="signature"><code>public RealtimeClipClock(RealtimeClipToken token, RealtimeClipPlaybackState state, long long frame, long long deviceFrame, long long mappingGeneration, long long totalFrames, RealtimePlaybackSpeed speed, RealtimePlaybackVolume volume, RealtimePlaybackLoop loop)</code></pre>
+<p>Records a playhead; the transport makes them in <code>clock</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip clock&quot; when an argument is null or negative, <code>totalFrames</code> is 0 or less, <code>frame</code> is past <code>totalFrames</code>, or the loop ends past the clip</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipClock.token">
+<h3><span class="kind">method</span> RealtimeClipClock.token</h3>
+<pre class="signature"><code>public RealtimeClipToken token()</code></pre>
+<p>The clip the clock describes.</p>
+<h4>Returns</h4>
+<p>the token</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.state">
+<h3><span class="kind">method</span> RealtimeClipClock.state</h3>
+<pre class="signature"><code>public RealtimeClipPlaybackState state()</code></pre>
+<p>Whether the clip was paused, playing or ended.</p>
+<h4>Returns</h4>
+<p>the playback state</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.frame">
+<h3><span class="kind">method</span> RealtimeClipClock.frame</h3>
+<pre class="signature"><code>public long long frame()</code></pre>
+<p>The playhead in clip frames, rounded down.</p>
+<h4>Returns</h4>
+<p>0 to <code>totalFrames()</code></p>
+</section>
+<section class="symbol" id="RealtimeClipClock.deviceFrame">
+<h3><span class="kind">method</span> RealtimeClipClock.deviceFrame</h3>
+<pre class="signature"><code>public long long deviceFrame()</code></pre>
+<p>The output device frame after the last rendered block.</p>
+<h4>Returns</h4>
+<p>a frame of the output device's timeline</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.mappingGeneration">
+<h3><span class="kind">method</span> RealtimeClipClock.mappingGeneration</h3>
+<pre class="signature"><code>public long long mappingGeneration()</code></pre>
+<p>The mapping generation after the last rendered block.</p>
+<p>It changes on activation, every seek, starting to play from paused or ended, a change of speed, entering or wrapping a loop, <code>configurePractice</code> while playing, and a device discontinuity while playing.</p>
+<h4>Returns</h4>
+<p>the generation captured input carries</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.totalFrames">
+<h3><span class="kind">method</span> RealtimeClipClock.totalFrames</h3>
+<pre class="signature"><code>public long long totalFrames()</code></pre>
+<p>The clip's length.</p>
+<h4>Returns</h4>
+<p>frames</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.speed">
+<h3><span class="kind">method</span> RealtimeClipClock.speed</h3>
+<pre class="signature"><code>public RealtimePlaybackSpeed speed()</code></pre>
+<p>The playback speed, to a millionth.</p>
+<h4>Returns</h4>
+<p>the speed</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.volume">
+<h3><span class="kind">method</span> RealtimeClipClock.volume</h3>
+<pre class="signature"><code>public RealtimePlaybackVolume volume()</code></pre>
+<p>The playback volume.</p>
+<h4>Returns</h4>
+<p>the volume</p>
+</section>
+<section class="symbol" id="RealtimeClipClock.loop">
+<h3><span class="kind">method</span> RealtimeClipClock.loop</h3>
+<pre class="signature"><code>public RealtimePlaybackLoop loop()</code></pre>
+<p>The loop region.</p>
+<h4>Returns</h4>
+<p>the loop, possibly disabled</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipClockResult">
+<h2><span class="kind">class</span> RealtimeClipClockResult</h2>
+<pre class="signature"><code>class RealtimeClipClockResult</code></pre>
+<p>The outcome of <code>RealtimeClipTransport.clock</code>: a playhead, or a status.</p>
+<h4>Example: No clock before the first block</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 8LL).clip()).token();
+transport.activate(token);
+if (transport.clock(token).status() != REALTIME_CLIP_TRANSPORT_NOT_FOUND) { return 1; }
+const float noInput[1] = {0.0f};
+float output[4];
+struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+if (!transport.clock(token).succeeded()) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipClockResult.Available">
+<h3><span class="kind">method</span> RealtimeClipClockResult.Available</h3>
+<pre class="signature"><code>class RealtimeClipClockResult Available(RealtimeClipClock value)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>value</code></p>
+</section>
+<section class="symbol" id="RealtimeClipClockResult.Failed">
+<h3><span class="kind">method</span> RealtimeClipClockResult.Failed</h3>
+<pre class="signature"><code>class RealtimeClipClockResult Failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure; not <code>REALTIME_CLIP_TRANSPORT_OK</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no clock</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipClockResult.succeeded">
+<h3><span class="kind">method</span> RealtimeClipClockResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the playhead was read.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipClockResult.status">
+<h3><span class="kind">method</span> RealtimeClipClockResult.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeClipClockResult.clock">
+<h3><span class="kind">method</span> RealtimeClipClockResult.clock</h3>
+<pre class="signature"><code>public RealtimeClipClock clock()</code></pre>
+<p>The playhead.</p>
+<h4>Returns</h4>
+<p>the clock of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RealtimeClipClockResult failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry">
+<h2><span class="kind">class</span> RealtimeClipTransportTelemetry</h2>
+<pre class="signature"><code>class RealtimeClipTransportTelemetry</code></pre>
+<p>The transport's counters, as of the last rendered block.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 8, 4))).transport();
+const float noInput[1] = {0.0f};
+float output[8];
+struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+RealtimeClipTransportTelemetry counters = transport.telemetry().telemetry();
+if (counters.renderCalls() != 1ULL || counters.silentFrames() != 8ULL || counters.renderedFrames() != 0ULL) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipTransportTelemetry.RealtimeClipTransportTelemetry">
+<h3><span class="kind">constructor</span> RealtimeClipTransportTelemetry.RealtimeClipTransportTelemetry</h3>
+<pre class="signature"><code>public RealtimeClipTransportTelemetry(int stagedClips, unsigned long long renderCalls, unsigned long long renderedFrames, unsigned long long silentFrames, unsigned long long completedClips, unsigned long long droppedEvents, unsigned long long droppedRetirements, unsigned long long rejectedCommands)</code></pre>
+<p>Records counters; the transport makes them in <code>telemetry</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clip transport telemetry&quot; when <code>stagedClips</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.stagedClips">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.stagedClips</h3>
+<pre class="signature"><code>public int stagedClips()</code></pre>
+<p>Clips the transport holds, staged or current, that are not yet freed.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.renderCalls">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.renderCalls</h3>
+<pre class="signature"><code>public unsigned long long renderCalls()</code></pre>
+<p>Blocks the transport has rendered.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.renderedFrames">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.renderedFrames</h3>
+<pre class="signature"><code>public unsigned long long renderedFrames()</code></pre>
+<p>Frames that played clip audio.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.silentFrames">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.silentFrames</h3>
+<pre class="signature"><code>public unsigned long long silentFrames()</code></pre>
+<p>Frames rendered without clip audio: no clip, paused, count-in, or the rest of a block after a clip ended.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.completedClips">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.completedClips</h3>
+<pre class="signature"><code>public unsigned long long completedClips()</code></pre>
+<p>Clips that played to their end.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.droppedEvents">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.droppedEvents</h3>
+<pre class="signature"><code>public unsigned long long droppedEvents()</code></pre>
+<p>Events lost because the event queue was full.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.droppedRetirements">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.droppedRetirements</h3>
+<pre class="signature"><code>public unsigned long long droppedRetirements()</code></pre>
+<p>Retirements lost because the retirement queue was full; each keeps a slot until <code>close</code>.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetry.rejectedCommands">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetry.rejectedCommands</h3>
+<pre class="signature"><code>public unsigned long long rejectedCommands()</code></pre>
+<p>Commands refused because the command queue was full.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult">
+<h2><span class="kind">class</span> RealtimeClipTransportTelemetryResult</h2>
+<pre class="signature"><code>class RealtimeClipTransportTelemetryResult</code></pre>
+<p>The outcome of <code>RealtimeClipTransport.telemetry</code>: counters, or a status.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 8, 4))).transport();
+transport.suspend();
+transport.close();
+var closed = transport.telemetry();
+if (closed.succeeded() || closed.status() != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }
+bool threw = false;
+try { closed.telemetry(); } catch (string error) { threw = error == &quot;RealtimeClipTransportTelemetryResult failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult.Available">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetryResult.Available</h3>
+<pre class="signature"><code>class RealtimeClipTransportTelemetryResult Available(RealtimeClipTransportTelemetry value)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>value</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult.Failed">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetryResult.Failed</h3>
+<pre class="signature"><code>class RealtimeClipTransportTelemetryResult Failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure; not <code>REALTIME_CLIP_TRANSPORT_OK</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no counters</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult.succeeded">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetryResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the counters were read.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult.status">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetryResult.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportTelemetryResult.telemetry">
+<h3><span class="kind">method</span> RealtimeClipTransportTelemetryResult.telemetry</h3>
+<pre class="signature"><code>public RealtimeClipTransportTelemetry telemetry()</code></pre>
+<p>The counters.</p>
+<h4>Returns</h4>
+<p>the telemetry of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RealtimeClipTransportTelemetryResult failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="IRealtimeClipTransport">
+<h2><span class="kind">interface</span> IRealtimeClipTransport</h2>
+<pre class="signature"><code>interface IRealtimeClipTransport</code></pre>
+<p>The clip transport contract, implemented by <code>RealtimeClipTransport</code> and by adapters that stand in for it.</p>
+<p><code>RealtimeClipTransport</code> documents each member's behaviour. As there, every member belongs to one control thread; the realtime side is <code>realtimeProgram()</code>.</p>
+<h4>Example: Code written against the contract</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+RealtimeClipTransportStatus restart(IRealtimeClipTransport transport, RealtimeClipToken token) {
+	RealtimeClipTransportStatus sought = transport.seek(token, 0LL);
+	return sought == REALTIME_CLIP_TRANSPORT_OK ? transport.play(token) : sought;
+}
+
+int main() {
+	var format = RealtimeAudioFormat(8000, 1);
+	RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+	RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 8LL).clip()).token();
+	if (restart(transport, token) != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }
+	transport.activate(token);
+	if (restart(transport, token) != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
+	transport.suspend();
+	return transport.close() == REALTIME_CLIP_TRANSPORT_OK ? 0 : 1;
+}</code></pre>
+<p class="see">See also: <a href="../../Media/Transport/RealtimeClipTransport.html#RealtimeClipTransport"><code>RealtimeClipTransport</code></a></p>
+<section class="symbol" id="IRealtimeClipTransport.format">
+<h3><span class="kind">method</span> IRealtimeClipTransport.format</h3>
+<pre class="signature"><code>RealtimeAudioFormat format()</code></pre>
+<p>The sample rate and channel count of every clip and block.</p>
+<h4>Returns</h4>
+<p>the format</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.limits">
+<h3><span class="kind">method</span> IRealtimeClipTransport.limits</h3>
+<pre class="signature"><code>RealtimeClipTransportLimits limits()</code></pre>
+<p>The capacities.</p>
+<h4>Returns</h4>
+<p>the limits</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.lifecycle">
+<h3><span class="kind">method</span> IRealtimeClipTransport.lifecycle</h3>
+<pre class="signature"><code>RealtimeClipTransportLifecycle lifecycle()</code></pre>
+<p>Where the transport is in its life.</p>
+<h4>Returns</h4>
+<p>the lifecycle</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.configurePractice">
+<h3><span class="kind">method</span> IRealtimeClipTransport.configurePractice</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus configurePractice(RealtimeClipPracticeConfiguration configuration)</code></pre>
+<p>Queues a practice configuration for the next block.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.disablePractice">
+<h3><span class="kind">method</span> IRealtimeClipTransport.disablePractice</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus disablePractice()</code></pre>
+<p>Queues turning practice off for the next block.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.realtimeProgram">
+<h3><span class="kind">method</span> IRealtimeClipTransport.realtimeProgram</h3>
+<pre class="signature"><code>RealtimeAudioProgram realtimeProgram()</code></pre>
+<p>Lends the transport's callback as a program for an audio session, until <code>suspend</code>.</p>
+<h4>Returns</h4>
+<p>the program</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.stage">
+<h3><span class="kind">method</span> IRealtimeClipTransport.stage</h3>
+<pre class="signature"><code>RealtimeClipStageResult stage(RealtimeClip clip)</code></pre>
+<p>Copies a clip into the transport.</p>
+<h4>Returns</h4>
+<p>the clip's token, or why it was not staged</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.activate">
+<h3><span class="kind">method</span> IRealtimeClipTransport.activate</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus activate(RealtimeClipToken token)</code></pre>
+<p>Queues making a staged clip the current one.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.cancel">
+<h3><span class="kind">method</span> IRealtimeClipTransport.cancel</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus cancel(RealtimeClipToken token)</code></pre>
+<p>Queues retiring a clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.play">
+<h3><span class="kind">method</span> IRealtimeClipTransport.play</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus play(RealtimeClipToken token)</code></pre>
+<p>Queues playing the current clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.pause">
+<h3><span class="kind">method</span> IRealtimeClipTransport.pause</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus pause(RealtimeClipToken token)</code></pre>
+<p>Queues pausing the current clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.seek">
+<h3><span class="kind">method</span> IRealtimeClipTransport.seek</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus seek(RealtimeClipToken token, long long frame)</code></pre>
+<p>Queues moving the current clip's playhead.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.setSpeed">
+<h3><span class="kind">method</span> IRealtimeClipTransport.setSpeed</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus setSpeed(RealtimeClipToken token, RealtimePlaybackSpeed speed)</code></pre>
+<p>Queues a playback speed for the current clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.setVolume">
+<h3><span class="kind">method</span> IRealtimeClipTransport.setVolume</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus setVolume(RealtimeClipToken token, RealtimePlaybackVolume volume)</code></pre>
+<p>Queues a volume for the current clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.setLoop">
+<h3><span class="kind">method</span> IRealtimeClipTransport.setLoop</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus setLoop(RealtimeClipToken token, RealtimePlaybackLoop loop)</code></pre>
+<p>Queues a loop region for the current clip.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued, or why not</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.pollEvent">
+<h3><span class="kind">method</span> IRealtimeClipTransport.pollEvent</h3>
+<pre class="signature"><code>RealtimeClipEventPoll pollEvent()</code></pre>
+<p>Takes the oldest unread event.</p>
+<h4>Returns</h4>
+<p>the event, an empty poll, or a failure</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.clock">
+<h3><span class="kind">method</span> IRealtimeClipTransport.clock</h3>
+<pre class="signature"><code>RealtimeClipClockResult clock(RealtimeClipToken token)</code></pre>
+<p>Reads the current clip's playhead.</p>
+<h4>Returns</h4>
+<p>the clock, or why it could not be read</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.telemetry">
+<h3><span class="kind">method</span> IRealtimeClipTransport.telemetry</h3>
+<pre class="signature"><code>RealtimeClipTransportTelemetryResult telemetry()</code></pre>
+<p>Reads the transport's counters.</p>
+<h4>Returns</h4>
+<p>the counters, or why they could not be read</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.pollPracticeTelemetry">
+<h3><span class="kind">method</span> IRealtimeClipTransport.pollPracticeTelemetry</h3>
+<pre class="signature"><code>RealtimeClipPracticeTelemetryPoll pollPracticeTelemetry()</code></pre>
+<p>Takes the oldest unread practice snapshot.</p>
+<h4>Returns</h4>
+<p>the snapshot, an empty poll, or an unavailable one</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.pollPracticeInput">
+<h3><span class="kind">method</span> IRealtimeClipTransport.pollPracticeInput</h3>
+<pre class="signature"><code>RealtimeClipPracticeInputPoll pollPracticeInput()</code></pre>
+<p>Takes the oldest unread captured input frame.</p>
+<h4>Returns</h4>
+<p>the sample, an empty poll, or an unavailable one</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.suspend">
+<h3><span class="kind">method</span> IRealtimeClipTransport.suspend</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus suspend()</code></pre>
+<p>Closes callback admission and waits for a render in progress: the drain barrier.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> once no render can touch clip state</p>
+</section>
+<section class="symbol" id="IRealtimeClipTransport.close">
+<h3><span class="kind">method</span> IRealtimeClipTransport.close</h3>
+<pre class="signature"><code>RealtimeClipTransportStatus close()</code></pre>
+<p>Frees the callback state after <code>suspend</code>.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> once closed</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportRenderer">
+<h2><span class="kind">struct</span> RealtimeClipTransportRenderer</h2>
+<pre class="signature"><code>struct RealtimeClipTransportRenderer</code></pre>
+<p>A plain-data handle to a transport's callback state, for a <code>@realtime</code> program that renders the transport itself.</p>
+<p>Being plain data, it can live in a composing program's own context. Pass it to <code>RealtimeClipTransport.render</code>. It is a loan that ends when the transport's <code>suspend</code> returns: a render after that writes silence, and one after <code>close</code> reads freed memory.</p>
+<h4>Example: A program that plays the transport at half level</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+@realtime bool renderHalf(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) {
+	if (!RealtimeClipTransport.render(renderer, block, inputs, outputs)) { return false; }
+	size_t count = outputs.length;
+	for (size_t index = 0u; index &lt; count; index++) {
+		float sample = 0.0f;
+		if (outputs.tryGet(index, &amp;sample)) { outputs.trySet(index, sample * 0.5f); }
+	}
+	return true;
+}
+
+int main() {
+	var format = RealtimeAudioFormat(8000, 1);
+	RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+	RealtimeClip clip = RealtimeClip.open(format, 4LL).clip();
+	const float level[4] = {0.5f, 0.5f, 0.5f, 0.5f};
+	clip.tryWriteChannel(0, 0LL, Span(level));
+	RealtimeClipToken token = transport.stage(clip).token();
+	transport.activate(token);
+	transport.play(token);
+	const float noInput[1] = {0.0f};
+	float output[4];
+	struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+	if (!renderHalf(transport.renderer(), block, Span(noInput, (size_t)0), Span(output)) || output[2] != 0.25f) { return 1; }
+	transport.suspend();
+	return transport.close() == REALTIME_CLIP_TRANSPORT_OK ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="RealtimeClipTransportRenderer.context">
+<h3><span class="kind">field</span> RealtimeClipTransportRenderer.context</h3>
+<pre class="signature"><code>void* context</code></pre>
+<p>The transport's callback context; opaque.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock">
+<h2><span class="kind">struct</span> RealtimeClipTransportBlockClock</h2>
+<pre class="signature"><code>struct RealtimeClipTransportBlockClock</code></pre>
+<p>Where one render found and left the transport, filled by <code>RealtimeClipTransport.renderWithClock</code> into storage the caller owns.</p>
+<p>The first group of fields is the block's start, after the commands queued before it were applied; the <code>end</code> fields are what the next block starts from. Frames are clip frames rounded down, as in <code>RealtimeClipClock.frame()</code>. A token of 0 means no clip was current. Filling it takes no lock, allocation or retry, so a composing <code>@realtime</code> program can read the playhead of every block it renders.</p>
+<h4>Example: Reading where a block played</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 16LL).clip()).token();
+transport.activate(token);
+transport.seek(token, 4LL);
+transport.play(token);
+const float noInput[1] = {0.0f};
+float output[2];
+struct AudioBlockView block = {0, 1, 2, 0ULL, 100ULL, 1ULL, 0ULL, 0u};
+struct RealtimeClipTransportBlockClock clock;
+if (!RealtimeClipTransport.renderWithClock(transport.renderer(), block, Span(noInput, (size_t)0), Span(output), &amp;clock)) { return 1; }
+if (clock.token != token.value() || clock.state != REALTIME_CLIP_PLAYING || clock.frame != 4LL || clock.endFrame != 6LL || clock.deviceFrame != 100ULL) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipTransportBlockClock.token">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.token</h3>
+<pre class="signature"><code>unsigned long long token</code></pre>
+<p>The current clip's token at the block's start, or 0 for none.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.state">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.state</h3>
+<pre class="signature"><code>RealtimeClipPlaybackState state</code></pre>
+<p>The playback state at the block's start.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.frame">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.frame</h3>
+<pre class="signature"><code>long long frame</code></pre>
+<p>The playhead at the block's start, in clip frames.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.speed">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.speed</h3>
+<pre class="signature"><code>double speed</code></pre>
+<p>The playback speed at the block's start.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.mappingGeneration">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.mappingGeneration</h3>
+<pre class="signature"><code>unsigned long long mappingGeneration</code></pre>
+<p>The mapping generation at the block's start.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.deviceFrame">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.deviceFrame</h3>
+<pre class="signature"><code>unsigned long long deviceFrame</code></pre>
+<p>The block's output device frame.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.streamEpoch">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.streamEpoch</h3>
+<pre class="signature"><code>unsigned long long streamEpoch</code></pre>
+<p>The block's stream epoch.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.endToken">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.endToken</h3>
+<pre class="signature"><code>unsigned long long endToken</code></pre>
+<p>The current clip's token after the block, or 0 for none.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.endState">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.endState</h3>
+<pre class="signature"><code>RealtimeClipPlaybackState endState</code></pre>
+<p>The playback state after the block.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.endFrame">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.endFrame</h3>
+<pre class="signature"><code>long long endFrame</code></pre>
+<p>The playhead after the block, in clip frames.</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportBlockClock.endMappingGeneration">
+<h3><span class="kind">field</span> RealtimeClipTransportBlockClock.endMappingGeneration</h3>
+<pre class="signature"><code>unsigned long long endMappingGeneration</code></pre>
+<p>The mapping generation after the block.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransportOpenResult">
+<h2><span class="kind">class</span> RealtimeClipTransportOpenResult</h2>
+<pre class="signature"><code>class RealtimeClipTransportOpenResult</code></pre>
+<p>The outcome of <code>RealtimeClipTransport.open</code>: a transport, or a status.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipTransport;
+
+var failed = RealtimeClipTransportOpenResult.Failed(REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY);
+if (failed.succeeded() || failed.status() != REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY) { return 1; }
+bool threw = false;
+try { failed.transport(); } catch (string error) { threw = error == &quot;RealtimeClipTransportOpenResult failed&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipTransportOpenResult.Opened">
+<h3><span class="kind">method</span> RealtimeClipTransportOpenResult.Opened</h3>
+<pre class="signature"><code>class RealtimeClipTransportOpenResult Opened(RealtimeClipTransport value)</code></pre>
+<p>A successful result.</p>
+<h4>Returns</h4>
+<p>a result holding <code>value</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportOpenResult.Failed">
+<h3><span class="kind">method</span> RealtimeClipTransportOpenResult.Failed</h3>
+<pre class="signature"><code>class RealtimeClipTransportOpenResult Failed(RealtimeClipTransportStatus status)</code></pre>
+<p>A failed result.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>status</code></dt><dd>the failure; not <code>REALTIME_CLIP_TRANSPORT_OK</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a result with no transport</p>
+<h4>Throws</h4>
+<ul>
+<li>when a success status is supplied</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransportOpenResult.succeeded">
+<h3><span class="kind">method</span> RealtimeClipTransportOpenResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the transport was opened.</p>
+<h4>Returns</h4>
+<p>true when the status is <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransportOpenResult.status">
+<h3><span class="kind">method</span> RealtimeClipTransportOpenResult.status</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus status()</code></pre>
+<p>The result's status.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> on success</p>
+</section>
+<section class="symbol" id="RealtimeClipTransportOpenResult.transport">
+<h3><span class="kind">method</span> RealtimeClipTransportOpenResult.transport</h3>
+<pre class="signature"><code>public RealtimeClipTransport transport()</code></pre>
+<p>The opened transport.</p>
+<h4>Returns</h4>
+<p>the transport of a successful result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RealtimeClipTransportOpenResult failed&quot; when the result failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipTransport">
+<h2><span class="kind">class</span> RealtimeClipTransport</h2>
+<pre class="signature"><code>class RealtimeClipTransport implements IRealtimeClipTransport</code></pre>
+<p>The preallocated clip transport: one current clip, played from the realtime callback and controlled from one control thread.</p>
+<p>Its callback state is plain data allocated by <code>open</code>. Commands are queued and applied at the start of the next rendered block; the status a command method returns says whether it was queued. The control-thread methods that look at clips (<code>stage</code>, <code>activate</code>, <code>cancel</code>, the playback commands, <code>pollEvent</code>, <code>clock</code> and <code>telemetry</code>) also free the samples of clips the callback has retired.</p>
+<p>A transport destroyed before <code>close</code> suspends and closes itself, and throws &quot;RealtimeClipTransport destruction did not drain its callback&quot; when that fails.</p>
+<h4>Example: Looping part of a clip</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+var limits = RealtimeClipTransportLimits(16, 2, 16, 16, 2, 16, 16);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits)).transport();
+RealtimeClip clip = RealtimeClip.open(format, 8LL).clip();
+const float ramp[8] = {0.0f, 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f};
+if (!clip.tryWriteChannel(0, 0LL, Span(ramp))) { return 1; }
+RealtimeClipToken token = transport.stage(clip).token();
+clip.close();
+transport.activate(token);
+transport.setLoop(token, RealtimePlaybackLoop.active(2LL, 6LL));
+transport.play(token);
+
+const float noInput[1] = {0.0f};
+float output[8];
+struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+if (!RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output))) { return 1; }
+// Play jumps into the loop: frames 2 to 5, twice.
+if (output[0] != 0.25f || output[3] != 0.625f || output[4] != 0.25f) { return 1; }
+if (transport.clock(token).clock().frame() != 2LL) { return 1; }
+if (transport.suspend() != REALTIME_CLIP_TRANSPORT_OK || transport.close() != REALTIME_CLIP_TRANSPORT_OK) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipTransport.open">
+<h3><span class="kind">method</span> RealtimeClipTransport.open</h3>
+<pre class="signature"><code>class RealtimeClipTransportOpenResult open(RealtimeClipTransportConfiguration configuration)</code></pre>
+<p>Allocates a transport's callback state for a configuration.</p>
+<h4>Returns</h4>
+<p>the transport; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null configuration; <code>REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED</code> when a capacity is too large to allocate; <code>REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY</code>; <code>REALTIME_CLIP_TRANSPORT_FAILED</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.format">
+<h3><span class="kind">method</span> RealtimeClipTransport.format</h3>
+<pre class="signature"><code>public RealtimeAudioFormat format()</code></pre>
+<p>The sample rate and channel count of every clip and block.</p>
+<h4>Returns</h4>
+<p>the configuration's format</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.limits">
+<h3><span class="kind">method</span> RealtimeClipTransport.limits</h3>
+<pre class="signature"><code>public RealtimeClipTransportLimits limits()</code></pre>
+<p>The capacities.</p>
+<h4>Returns</h4>
+<p>the configuration's limits</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.lifecycle">
+<h3><span class="kind">method</span> RealtimeClipTransport.lifecycle</h3>
+<pre class="signature"><code>public RealtimeClipTransportLifecycle lifecycle()</code></pre>
+<p>Where the transport is in its life.</p>
+<h4>Returns</h4>
+<p>the lifecycle</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.configurePractice">
+<h3><span class="kind">method</span> RealtimeClipTransport.configurePractice</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus configurePractice(RealtimeClipPracticeConfiguration configuration)</code></pre>
+<p>Queues a practice configuration for the next block.</p>
+<p>Applying it restarts the practice layer. When the current clip is playing, practice continues at the playhead, without a count-in, under a new mapping generation; otherwise the count-in comes at the next <code>play</code>.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for null; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when the command queue is full</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.disablePractice">
+<h3><span class="kind">method</span> RealtimeClipTransport.disablePractice</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus disablePractice()</code></pre>
+<p>Queues turning practice off for the next block: no click, monitoring or capture.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when the command queue is full</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.realtimeProgram">
+<h3><span class="kind">method</span> RealtimeClipTransport.realtimeProgram</h3>
+<pre class="signature"><code>public RealtimeAudioProgram realtimeProgram()</code></pre>
+<p>Lends the transport's callback as a program for an audio session.</p>
+<p>The loan ends when <code>suspend</code> returns: drain the session first, then suspend the transport, then close it.</p>
+<h4>Returns</h4>
+<p>a program whose context is the transport's callback state</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime clip transport cannot lend a drained program&quot; once <code>suspend</code> has been called</li>
+<li>&quot;realtime clip transport callback context is unavailable&quot; when the callback state is gone</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransport.renderer">
+<h3><span class="kind">method</span> RealtimeClipTransport.renderer</h3>
+<pre class="signature"><code>public struct RealtimeClipTransportRenderer renderer()</code></pre>
+<p>Lends the transport's callback state to a <code>@realtime</code> program that renders the transport itself; the same loan as <code>realtimeProgram()</code>.</p>
+<h4>Returns</h4>
+<p>the handle to pass to <code>render</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime clip transport cannot lend a drained renderer&quot; once <code>suspend</code> has been called</li>
+<li>&quot;realtime clip transport callback context is unavailable&quot; when the callback state is gone</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipTransport.render">
+<h3><span class="kind">method</span> RealtimeClipTransport.render</h3>
+<pre class="signature"><code>@realtime class bool render(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs)</code></pre>
+<p>Renders one block of the transport into <code>outputs</code>, overwriting them, as its <code>realtimeProgram()</code> would.</p>
+<p>Safe on the realtime thread: no allocation, lock or wait. Call it for one block at a time; a render that finds another inside writes silence. After <code>suspend</code> returns it writes silence and touches no clip state; stop calling it before <code>close</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>renderer</code></dt><dd>the handle from <code>renderer()</code></dd>
+<dt><code>block</code></dt><dd>the block's sizes and clocks; the output channel count must be the transport format's</dd>
+<dt><code>inputs</code></dt><dd>the block's input, for practice monitoring and capture</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the transport rendered the block; false when it wrote silence instead, because the block does not match the format or limits or its spans, another render was inside, or <code>suspend</code> has closed admission</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.renderWithClock">
+<h3><span class="kind">method</span> RealtimeClipTransport.renderWithClock</h3>
+<pre class="signature"><code>@realtime class bool renderWithClock(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs, struct RealtimeClipTransportBlockClock* clock)</code></pre>
+<p>Renders one block like <code>render</code> and fills <code>clock</code>, when it is not null, with the playhead the block was rendered at.</p>
+<p>Safe on the realtime thread: no allocation, lock or wait.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>clock</code></dt><dd>the caller's storage, or null; when the render returns false it reports no clip (token 0) with the block's device frame and epoch</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the transport rendered the block, false when it wrote silence instead</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.stage">
+<h3><span class="kind">method</span> RealtimeClipTransport.stage</h3>
+<pre class="signature"><code>public RealtimeClipStageResult stage(RealtimeClip clip)</code></pre>
+<p>Copies a clip into transport-owned storage and returns its token.</p>
+<p>Allocates, so call it on the control thread only. The clip is not kept: it can be closed or changed afterwards.</p>
+<h4>Returns</h4>
+<p>the token; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null or closed clip, or one whose format is not the transport's; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when <code>maximumStagedClips</code> clips are held; <code>REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED</code>; <code>REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY</code>; <code>REALTIME_CLIP_TRANSPORT_FAILED</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.activate">
+<h3><span class="kind">method</span> RealtimeClipTransport.activate</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus activate(RealtimeClipToken token)</code></pre>
+<p>Queues making a staged clip the current one.</p>
+<p>At the next block the clip becomes current, paused at frame 0 with speed 1, unity volume and no loop, and the clip that was current is retired with <code>REALTIME_CLIP_REPLACED</code>.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called or when the clip was already activated or cancelled; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for null; <code>REALTIME_CLIP_TRANSPORT_NOT_FOUND</code>; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when the command queue is full</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.cancel">
+<h3><span class="kind">method</span> RealtimeClipTransport.cancel</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus cancel(RealtimeClipToken token)</code></pre>
+<p>Queues retiring a clip, current or only staged, with <code>REALTIME_CLIP_CANCELLED</code>.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for null; <code>REALTIME_CLIP_TRANSPORT_NOT_FOUND</code>; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when the command queue is full</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.play">
+<h3><span class="kind">method</span> RealtimeClipTransport.play</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus play(RealtimeClipToken token)</code></pre>
+<p>Queues playing the current clip.</p>
+<p>A clip ended under <code>REALTIME_CLIP_RETAIN_AT_END</code> restarts at frame 0. With a loop on, a playhead outside the loop jumps to its start. With practice configured, the count-in plays first.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code> when queued; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> once <code>suspend</code> has been called or when the clip was staged but not activated; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for null; <code>REALTIME_CLIP_TRANSPORT_NOT_FOUND</code>; <code>REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED</code> when the command queue is full</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.pause">
+<h3><span class="kind">method</span> RealtimeClipTransport.pause</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus pause(RealtimeClipToken token)</code></pre>
+<p>Queues pausing the current clip at its playhead; an ended clip stays ended.</p>
+<h4>Returns</h4>
+<p>the same statuses as <code>play</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.seek">
+<h3><span class="kind">method</span> RealtimeClipTransport.seek</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus seek(RealtimeClipToken token, long long frame)</code></pre>
+<p>Queues moving the current clip's playhead.</p>
+<p>A playing clip keeps playing from there, and wraps into an active loop when the new playhead is past the loop's end; an ended clip moved before its end becomes paused.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>frame</code></dt><dd>the new playhead, 0 to the clip's length</dd>
+</dl>
+<h4>Returns</h4>
+<p>the same statuses as <code>play</code>, and <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> when <code>frame</code> is outside the clip</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.setSpeed">
+<h3><span class="kind">method</span> RealtimeClipTransport.setSpeed</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus setSpeed(RealtimeClipToken token, RealtimePlaybackSpeed speed)</code></pre>
+<p>Queues a playback speed for the current clip.</p>
+<p>At speed 1.0 samples pass through bit-exact; at other speeds WSOLA time-stretching preserves pitch across clips and loops at least one analysis window long, falling back to linear interpolation on shorter spans.</p>
+<h4>Returns</h4>
+<p>the same statuses as <code>play</code>, and <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null speed</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.setVolume">
+<h3><span class="kind">method</span> RealtimeClipTransport.setVolume</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus setVolume(RealtimeClipToken token, RealtimePlaybackVolume volume)</code></pre>
+<p>Queues a volume for the current clip.</p>
+<h4>Returns</h4>
+<p>the same statuses as <code>play</code>, and <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null volume</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.setLoop">
+<h3><span class="kind">method</span> RealtimeClipTransport.setLoop</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus setLoop(RealtimeClipToken token, RealtimePlaybackLoop loop)</code></pre>
+<p>Queues a loop region for the current clip, or turns looping off.</p>
+<p>Changing the loop while paused keeps the playhead, and <code>play</code> enters the loop if the playhead is outside it. While playing, a loop that does not hold the playhead moves it to the loop's start at once.</p>
+<h4>Returns</h4>
+<p>the same statuses as <code>play</code>, and <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for a null loop or one that ends past the clip</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.pollEvent">
+<h3><span class="kind">method</span> RealtimeClipTransport.pollEvent</h3>
+<pre class="signature"><code>public RealtimeClipEventPoll pollEvent()</code></pre>
+<p>Takes the oldest unread event.</p>
+<p>Events come in the order the callback made them. Events lost to a full queue are counted in <code>telemetry().droppedEvents()</code>.</p>
+<h4>Returns</h4>
+<p>the event, or an empty poll; a failed poll with <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.clock">
+<h3><span class="kind">method</span> RealtimeClipTransport.clock</h3>
+<pre class="signature"><code>public RealtimeClipClockResult clock(RealtimeClipToken token)</code></pre>
+<p>Reads a clip's playhead as the last rendered block left it.</p>
+<p>The read retries while the callback publishes and gives up after 16 tries.</p>
+<h4>Returns</h4>
+<p>the clock; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> after <code>close</code>; <code>REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT</code> for null; <code>REALTIME_CLIP_TRANSPORT_NOT_FOUND</code> when the token is unknown, not yet activated, or not the clip the last rendered block played (as before the first block after <code>activate</code>); <code>REALTIME_CLIP_TRANSPORT_FAILED</code> when every try raced the callback</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.telemetry">
+<h3><span class="kind">method</span> RealtimeClipTransport.telemetry</h3>
+<pre class="signature"><code>public RealtimeClipTransportTelemetryResult telemetry()</code></pre>
+<p>Reads the transport's counters as the last rendered block left them.</p>
+<h4>Returns</h4>
+<p>the counters; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> after <code>close</code>; <code>REALTIME_CLIP_TRANSPORT_FAILED</code> when the read kept racing the callback</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.pollPracticeTelemetry">
+<h3><span class="kind">method</span> RealtimeClipTransport.pollPracticeTelemetry</h3>
+<pre class="signature"><code>public RealtimeClipPracticeTelemetryPoll pollPracticeTelemetry()</code></pre>
+<p>Takes the oldest unread practice snapshot.</p>
+<h4>Returns</h4>
+<p>the snapshot; an empty poll when no block has been rendered since the last one; an unavailable poll after <code>close</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.pollPracticeInput">
+<h3><span class="kind">method</span> RealtimeClipTransport.pollPracticeInput</h3>
+<pre class="signature"><code>public RealtimeClipPracticeInputPoll pollPracticeInput()</code></pre>
+<p>Takes the oldest unread captured input frame.</p>
+<h4>Returns</h4>
+<p>the sample; an empty poll when nothing new was captured; an unavailable poll after <code>close</code></p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.suspend">
+<h3><span class="kind">method</span> RealtimeClipTransport.suspend</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus suspend()</code></pre>
+<p>Closes callback admission and waits until no render can touch clip state: the transport's drain barrier.</p>
+<p>Blocks the calling thread while a render is in progress; never call it from the callback. From the first call, commands are refused and the transport lends no more programs or renderers; once it returns <code>REALTIME_CLIP_TRANSPORT_OK</code>, a render writes silence.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code>, also when already suspended; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> after <code>close</code>; <code>REALTIME_CLIP_TRANSPORT_FAILED</code> when a render still counted as in flight after five seconds, after which <code>suspend</code> may be called again</p>
+</section>
+<section class="symbol" id="RealtimeClipTransport.close">
+<h3><span class="kind">method</span> RealtimeClipTransport.close</h3>
+<pre class="signature"><code>public RealtimeClipTransportStatus close()</code></pre>
+<p>Frees the callback state and every clip the transport holds.</p>
+<p>Stop calling <code>render</code> and the lent program first: a call after <code>close</code> reads freed memory.</p>
+<h4>Returns</h4>
+<p><code>REALTIME_CLIP_TRANSPORT_OK</code>, also when already closed; <code>REALTIME_CLIP_TRANSPORT_WRONG_STATE</code> unless <code>suspend</code> has returned <code>REALTIME_CLIP_TRANSPORT_OK</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

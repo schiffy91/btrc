@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIAppDriver · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UIAppDriver</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.UIAppDriver;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Live in-process Unix-domain socket app driver for automated UI verification.</p>
+<p>When <code>BTRC_DRIVER_SOCK=&lt;path&gt;</code> is set, <code>MacOSApplication</code> starts a non-blocking Unix domain socket listener whose background reader thread forwards newline-delimited JSON-RPC commands safely onto the UI executor (<code>GUI.post</code>). Every command (<code>ping</code>, <code>inspect</code>, <code>click</code>, <code>double_click</code>, <code>drag</code>, <code>mouse_burst</code>, <code>trackpad_scroll</code>, <code>trackpad_two_finger_swipe</code>, <code>trackpad_pinch</code>, <code>key</code>, <code>resize_sweep</code>, <code>screenshot</code>, <code>telemetry</code>, <code>telemetry_reset</code>, <code>quit</code>) drives the live window and view tree without blocking the main thread or imposing overhead when <code>BTRC_DRIVER_SOCK</code> is unset.</p>
+<p>Gesture and pointer stream commands accept an optional <code>inputHz</code> parameter so suites can reproduce 60 Hz, 120 Hz trackpad gestures, or 1000-8000 Hz high-DPI mouse storms.</p>
+<h4>Example: Handle a live JSON-RPC ping command</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+import Library.UI.Native.UIAppDriver;
+
+int main() {
+	string reply = UIAppDriver.executeJsonCommand(&quot;{\&quot;id\&quot;:7,\&quot;method\&quot;:\&quot;ping\&quot;,\&quot;params\&quot;:{}}&quot;);
+	var doc = JSONValue.parse(reply);
+	if (doc.isError() || !doc.get(&quot;ok&quot;).asBool() || doc.get(&quot;id&quot;).asInt() != 7) { return 1; }
+	return doc.has(&quot;pid&quot;) ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#IUIAppDriverCaptureProvider"><code>IUIAppDriverCaptureProvider</code></a> <span class="kind">interface</span> Supplies optional composed GPU readback layers when <code>UIAppDriver</code> captures a window screenshot.</li>
+<li><a href="#IUIAppDriverHost"><code>IUIAppDriverHost</code></a> <span class="kind">interface</span> Application-owned adapter connecting <code>UIAppDriver</code> to the active event loop and windows.</li>
+<li><a href="#UIAppDriverPumpWork"><code>UIAppDriverPumpWork</code></a> <span class="kind">class</span> Internal UI work item that pumps the next pending <code>UIAppDriver</code> socket request.</li>
+<li><a href="#UIAppDriverDragWork"><code>UIAppDriverDragWork</code></a> <span class="kind">class</span> Internal UI work item driving timed pointer drag and high-polling-rate mouse bursts.</li>
+<li><a href="#UIAppDriverScrollWork"><code>UIAppDriverScrollWork</code></a> <span class="kind">class</span> Internal UI work item driving timed trackpad scroll and paired two-finger swipe streams.</li>
+<li><a href="#UIAppDriverPinchWork"><code>UIAppDriverPinchWork</code></a> <span class="kind">class</span> Internal UI work item driving timed trackpad pinch magnification streams.</li>
+<li><a href="#UIAppDriverResizeWork"><code>UIAppDriverResizeWork</code></a> <span class="kind">class</span> Internal UI work item driving smooth live window resize sweeps.</li>
+<li><a href="#UIAppDriver"><code>UIAppDriver</code></a> <span class="kind">class</span> Live in-process JSON-RPC app driver over a non-blocking Unix domain socket.</li>
+</ul>
+<section class="symbol" id="IUIAppDriverCaptureProvider">
+<h2><span class="kind">interface</span> IUIAppDriverCaptureProvider</h2>
+<pre class="signature"><code>interface IUIAppDriverCaptureProvider</code></pre>
+<p>Supplies optional composed GPU readback layers when <code>UIAppDriver</code> captures a window screenshot.</p>
+<section class="symbol" id="IUIAppDriverCaptureProvider.captureLayersForWindow">
+<h3><span class="kind">method</span> IUIAppDriverCaptureProvider.captureLayersForWindow</h3>
+<pre class="signature"><code>@ui Vector&lt;GUICaptureLayer&gt; captureLayersForWindow(IWindow window)</code></pre>
+<p>Returns any <code>GUICaptureLayer</code> overlays to composite into <code>window</code> during capture.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>window</code></dt><dd>target window being captured</dd>
+</dl>
+<h4>Returns</h4>
+<p>list of GPU capture layers, or an empty vector</p>
+</section>
+</section>
+<section class="symbol" id="IUIAppDriverHost">
+<h2><span class="kind">interface</span> IUIAppDriverHost</h2>
+<pre class="signature"><code>interface IUIAppDriverHost</code></pre>
+<p>Application-owned adapter connecting <code>UIAppDriver</code> to the active event loop and windows.</p>
+<section class="symbol" id="IUIAppDriverHost.openWindows">
+<h3><span class="kind">method</span> IUIAppDriverHost.openWindows</h3>
+<pre class="signature"><code>@ui Vector&lt;IWindow&gt; openWindows()</code></pre>
+<p>Returns currently open windows owned by the application.</p>
+</section>
+<section class="symbol" id="IUIAppDriverHost.post">
+<h3><span class="kind">method</span> IUIAppDriverHost.post</h3>
+<pre class="signature"><code>@ui void post(IApplicationWork work)</code></pre>
+<p>Queues work to run on a subsequent UI executor turn.</p>
+</section>
+<section class="symbol" id="IUIAppDriverHost.postAfter">
+<h3><span class="kind">method</span> IUIAppDriverHost.postAfter</h3>
+<pre class="signature"><code>@ui ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work)</code></pre>
+<p>Schedules work after <code>delaySeconds</code> on the UI executor.</p>
+</section>
+<section class="symbol" id="IUIAppDriverHost.requestQuit">
+<h3><span class="kind">method</span> IUIAppDriverHost.requestQuit</h3>
+<pre class="signature"><code>@ui void requestQuit()</code></pre>
+<p>Requests clean termination of the application event loop.</p>
+</section>
+<section class="symbol" id="IUIAppDriverHost.isQuitting">
+<h3><span class="kind">method</span> IUIAppDriverHost.isQuitting</h3>
+<pre class="signature"><code>@ui bool isQuitting()</code></pre>
+<p>Reports whether application quit has already been requested.</p>
+</section>
+<section class="symbol" id="IUIAppDriverHost.captureWindow">
+<h3><span class="kind">method</span> IUIAppDriverHost.captureWindow</h3>
+<pre class="signature"><code>@ui Image? captureWindow(int windowIndex, Vector&lt;GUICaptureLayer&gt; layers)</code></pre>
+<p>Captures the live RGBA pixels of the window at <code>windowIndex</code>, compositing <code>layers</code>.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriverPumpWork">
+<h2><span class="kind">class</span> UIAppDriverPumpWork</h2>
+<pre class="signature"><code>class UIAppDriverPumpWork implements IApplicationWork</code></pre>
+<p>Internal UI work item that pumps the next pending <code>UIAppDriver</code> socket request.</p>
+<section class="symbol" id="UIAppDriverPumpWork.UIAppDriverPumpWork">
+<h3><span class="kind">constructor</span> UIAppDriverPumpWork.UIAppDriverPumpWork</h3>
+<pre class="signature"><code>public UIAppDriverPumpWork()</code></pre>
+<p>Creates a work item that services one pending driver request.</p>
+</section>
+<section class="symbol" id="UIAppDriverPumpWork.run">
+<h3><span class="kind">method</span> UIAppDriverPumpWork.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Dispatches the pending driver request on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriverDragWork">
+<h2><span class="kind">class</span> UIAppDriverDragWork</h2>
+<pre class="signature"><code>class UIAppDriverDragWork implements IApplicationWork</code></pre>
+<p>Internal UI work item driving timed pointer drag and high-polling-rate mouse bursts.</p>
+<section class="symbol" id="UIAppDriverDragWork.UIAppDriverDragWork">
+<h3><span class="kind">constructor</span> UIAppDriverDragWork.UIAppDriverDragWork</h3>
+<pre class="signature"><code>public UIAppDriverDragWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, int button, bool dragMode, double x1, double y1, double x2, double y2, int totalEvents, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, double durationMs, unsigned int modifiers, bool isBurst)</code></pre>
+<p>Initializes a timed pointer drag or mouse burst state machine.</p>
+</section>
+<section class="symbol" id="UIAppDriverDragWork.run">
+<h3><span class="kind">method</span> UIAppDriverDragWork.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Advances one pointer drag or mouse burst tick on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriverScrollWork">
+<h2><span class="kind">class</span> UIAppDriverScrollWork</h2>
+<pre class="signature"><code>class UIAppDriverScrollWork implements IApplicationWork</code></pre>
+<p>Internal UI work item driving timed trackpad scroll and paired two-finger swipe streams.</p>
+<section class="symbol" id="UIAppDriverScrollWork.UIAppDriverScrollWork">
+<h3><span class="kind">constructor</span> UIAppDriverScrollWork.UIAppDriverScrollWork</h3>
+<pre class="signature"><code>public UIAppDriverScrollWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double x, double y, double dx, double dy, int directSteps, int momentumSteps, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, unsigned int modifiers, bool twoFinger, long long touchId1, long long touchId2)</code></pre>
+<p>Initializes a timed trackpad scroll or two-finger swipe state machine.</p>
+</section>
+<section class="symbol" id="UIAppDriverScrollWork.run">
+<h3><span class="kind">method</span> UIAppDriverScrollWork.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Advances one trackpad scroll or two-finger swipe tick on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriverPinchWork">
+<h2><span class="kind">class</span> UIAppDriverPinchWork</h2>
+<pre class="signature"><code>class UIAppDriverPinchWork implements IApplicationWork</code></pre>
+<p>Internal UI work item driving timed trackpad pinch magnification streams.</p>
+<section class="symbol" id="UIAppDriverPinchWork.UIAppDriverPinchWork">
+<h3><span class="kind">constructor</span> UIAppDriverPinchWork.UIAppDriverPinchWork</h3>
+<pre class="signature"><code>public UIAppDriverPinchWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double x, double y, double magnification, int steps, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, unsigned int modifiers)</code></pre>
+<p>Initializes a timed trackpad pinch state machine.</p>
+</section>
+<section class="symbol" id="UIAppDriverPinchWork.run">
+<h3><span class="kind">method</span> UIAppDriverPinchWork.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Advances one trackpad pinch magnification tick on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriverResizeWork">
+<h2><span class="kind">class</span> UIAppDriverResizeWork</h2>
+<pre class="signature"><code>class UIAppDriverResizeWork implements IApplicationWork</code></pre>
+<p>Internal UI work item driving smooth live window resize sweeps.</p>
+<section class="symbol" id="UIAppDriverResizeWork.UIAppDriverResizeWork">
+<h3><span class="kind">constructor</span> UIAppDriverResizeWork.UIAppDriverResizeWork</h3>
+<pre class="signature"><code>public UIAppDriverResizeWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double startW, double startH, double endW, double endH, int steps, double tickDelaySec)</code></pre>
+<p>Initializes a live window resize sweep state machine.</p>
+</section>
+<section class="symbol" id="UIAppDriverResizeWork.run">
+<h3><span class="kind">method</span> UIAppDriverResizeWork.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Advances one window resize step on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="UIAppDriver">
+<h2><span class="kind">class</span> UIAppDriver</h2>
+<pre class="signature"><code>class UIAppDriver</code></pre>
+<p>Live in-process JSON-RPC app driver over a non-blocking Unix domain socket.</p>
+<section class="symbol" id="UIAppDriver.start">
+<h3><span class="kind">method</span> UIAppDriver.start</h3>
+<pre class="signature"><code>class bool start(string socketPath, IUIAppDriverHost host)</code></pre>
+<p>Starts the Unix domain socket app-driver listener at <code>socketPath</code>, bound to <code>host</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>socketPath</code></dt><dd>Unix domain socket filesystem path</dd>
+<dt><code>host</code></dt><dd>application host adapter that schedules UI work and exposes open windows</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the listener started successfully</p>
+</section>
+<section class="symbol" id="UIAppDriver.configureFromEnvironment">
+<h3><span class="kind">method</span> UIAppDriver.configureFromEnvironment</h3>
+<pre class="signature"><code>class bool configureFromEnvironment(IUIAppDriverHost host)</code></pre>
+<p>Reads <code>BTRC_DRIVER_SOCK</code> from the process environment and starts the driver when set.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>application host adapter</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when a driver socket was configured and started</p>
+</section>
+<section class="symbol" id="UIAppDriver.stop">
+<h3><span class="kind">method</span> UIAppDriver.stop</h3>
+<pre class="signature"><code>class void stop()</code></pre>
+<p>Stops the driver listener thread, unlinks the socket path, and detaches the host.</p>
+</section>
+<section class="symbol" id="UIAppDriver.detachHost">
+<h3><span class="kind">method</span> UIAppDriver.detachHost</h3>
+<pre class="signature"><code>class void detachHost(IUIAppDriverHost host)</code></pre>
+<p>Stops the driver if <code>host</code> is the currently attached application host.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>host instance being torn down</dd>
+</dl>
+</section>
+<section class="symbol" id="UIAppDriver.isRunning">
+<h3><span class="kind">method</span> UIAppDriver.isRunning</h3>
+<pre class="signature"><code>class bool isRunning()</code></pre>
+<p>Reports whether the Unix domain socket app driver is currently listening.</p>
+<h4>Returns</h4>
+<p>true while the driver listener is active</p>
+</section>
+<section class="symbol" id="UIAppDriver.setCaptureProvider">
+<h3><span class="kind">method</span> UIAppDriver.setCaptureProvider</h3>
+<pre class="signature"><code>class void setCaptureProvider(IUIAppDriverCaptureProvider? provider)</code></pre>
+<p>Registers or clears an optional GPU capture-layer provider used by the <code>screenshot</code> command.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>provider</code></dt><dd>capture provider, or null to clear</dd>
+</dl>
+</section>
+<section class="symbol" id="UIAppDriver.wakeFromNative">
+<h3><span class="kind">method</span> UIAppDriver.wakeFromNative</h3>
+<pre class="signature"><code>class void wakeFromNative()</code></pre>
+<p>Native main-thread wake bridge that queues one driver command turn via <code>host.post</code>.</p>
+</section>
+<section class="symbol" id="UIAppDriver.makeOkReply">
+<h3><span class="kind">method</span> UIAppDriver.makeOkReply</h3>
+<pre class="signature"><code>class JSONValue makeOkReply(int reqId, bool hasId)</code></pre>
+<p>Builds a passing JSON-RPC response object with optional <code>id</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>reqId</code></dt><dd>request identifier when <code>hasId</code> is true</dd>
+<dt><code>hasId</code></dt><dd>true to include <code>id</code> on the response</dd>
+</dl>
+<h4>Returns</h4>
+<p>mutable <code>JSONValue</code> object initialized with <code>&quot;ok&quot;: true</code></p>
+</section>
+<section class="symbol" id="UIAppDriver.makeErrorReply">
+<h3><span class="kind">method</span> UIAppDriver.makeErrorReply</h3>
+<pre class="signature"><code>class string makeErrorReply(int reqId, bool hasId, string message)</code></pre>
+<p>Formats a failing JSON-RPC response string with optional <code>id</code> and error detail.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>reqId</code></dt><dd>request identifier when <code>hasId</code> is true</dd>
+<dt><code>hasId</code></dt><dd>true to include <code>id</code> on the response</dd>
+<dt><code>message</code></dt><dd>diagnostic error message</dd>
+</dl>
+<h4>Returns</h4>
+<p>serialized JSON error payload</p>
+</section>
+<section class="symbol" id="UIAppDriver.completeJson">
+<h3><span class="kind">method</span> UIAppDriver.completeJson</h3>
+<pre class="signature"><code>class void completeJson(string jsonResponse)</code></pre>
+<p>Completes the active socket request with <code>jsonResponse</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>jsonResponse</code></dt><dd>serialized JSON reply line</dd>
+</dl>
+</section>
+<section class="symbol" id="UIAppDriver.injectPointerNative">
+<h3><span class="kind">method</span> UIAppDriver.injectPointerNative</h3>
+<pre class="signature"><code>class bool injectPointerNative(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec)</code></pre>
+<p>Injects one low-level pointer sample into the live native window.</p>
+</section>
+<section class="symbol" id="UIAppDriver.injectScrollNative">
+<h3><span class="kind">method</span> UIAppDriver.injectScrollNative</h3>
+<pre class="signature"><code>class bool injectScrollNative(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec)</code></pre>
+<p>Injects one low-level trackpad scroll sample into the live native window.</p>
+</section>
+<section class="symbol" id="UIAppDriver.injectMagnifyNative">
+<h3><span class="kind">method</span> UIAppDriver.injectMagnifyNative</h3>
+<pre class="signature"><code>class bool injectMagnifyNative(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec)</code></pre>
+<p>Injects one low-level magnification gesture sample into the live native window.</p>
+</section>
+<section class="symbol" id="UIAppDriver.injectTwoFingerTouchNative">
+<h3><span class="kind">method</span> UIAppDriver.injectTwoFingerTouchNative</h3>
+<pre class="signature"><code>class bool injectTwoFingerTouchNative(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec)</code></pre>
+<p>Injects one two-finger indirect trackpad touch frame into the live native window.</p>
+</section>
+<section class="symbol" id="UIAppDriver.executeJsonCommand">
+<h3><span class="kind">method</span> UIAppDriver.executeJsonCommand</h3>
+<pre class="signature"><code>class string executeJsonCommand(string requestJson, bool asyncAllowed = false)</code></pre>
+<p>Executes one synchronous or asynchronous JSON-RPC command on the UI thread.</p>
+<p>Synchronous commands return their JSON reply directly; multi-step timed gestures schedule onto the host and return empty string when <code>asyncAllowed</code> is true (completing via <code>completeJson</code> on the final step).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>requestJson</code></dt><dd>newline-free JSON-RPC command object</dd>
+<dt><code>asyncAllowed</code></dt><dd>true when running from the live socket driver loop</dd>
+</dl>
+<h4>Returns</h4>
+<p>serialized JSON response, or empty string if deferred asynchronously</p>
+</section>
+<section class="symbol" id="UIAppDriver.servicePending">
+<h3><span class="kind">method</span> UIAppDriver.servicePending</h3>
+<pre class="signature"><code>class void servicePending()</code></pre>
+<p>Dequeues and dispatches the pending JSON-RPC command from the driver socket on the UI thread.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

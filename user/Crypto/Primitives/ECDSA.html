@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECDSA · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ECDSA</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.ECDSA;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>ECDSA signature verification (FIPS 186-5) on the SEC 2 curves P-256 and P-384.</p>
+<p>Verification only. The key, the signature and the scalars are public, and the arithmetic is variable time, so no secret-key operation may use it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.ECDSA;
+
+// NIST CAVP SigVer, P-256 with SHA-256: a signature that verifies.
+Bytes? point = Bytes.fromHex(&quot;04e424dc61d4bb3cb7ef4344a7f8957a0c5134e16f7a67c074f82e6e12f49abf3c&quot;
+    + &quot;970eed7aa2bc48651545949de1dddaf0127e5965ac85d1243d6f60e7dfaee927&quot;);
+Bytes? message = Bytes.fromHex(&quot;e1130af6a38ccb412a9c8d13e15dbfc9e69a16385af3c3f1e5da954fd5e7c45f&quot;
+    + &quot;d75e2b8c36699228e92840c0562fbf3772f07e17f1add56588dd45f7450e1217&quot;
+    + &quot;ad239922dd9c32695dc71ff2424ca0dec1321aa47064a044b7fe3c2b97d03ce4&quot;
+    + &quot;70a592304c5ef21eed9f93da56bb232d1eeb0035f9bf0dfafdcc4606272b20a3&quot;);
+Bytes? r = Bytes.fromHex(&quot;bf96b99aa49c705c910be33142017c642ff540c76349b9dab72f981fd9347f4f&quot;);
+Bytes? s = Bytes.fromHex(&quot;17c55095819089c2e03b9cd415abdf12444e323075d98f31920b9e0f57ec871c&quot;);
+if (point == null || message == null || r == null || s == null) { return 1; }
+if (!ECDSA.verify(23, 0x0403, point, message, r, s)) { return 1; }
+message.append(0);
+if (ECDSA.verify(23, 0x0403, point, message, r, s)) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ECPoint"><code>ECPoint</code></a> <span class="kind">struct</span> A point in Jacobian coordinates (X, Y, Z), with x = X/Z^2 and y = Y/Z^3; Z = 0 is the point at infinity.</li>
+<li><a href="#ECDSA"><code>ECDSA</code></a> <span class="kind">class</span> ECDSA verification for the TLS signature schemes on P-256 and P-384.</li>
+</ul>
+<section class="symbol" id="ECPoint">
+<h2><span class="kind">struct</span> ECPoint</h2>
+<pre class="signature"><code>struct ECPoint</code></pre>
+<p>A point in Jacobian coordinates (X, Y, Z), with x = X/Z^2 and y = Y/Z^3; Z = 0 is the point at infinity.</p>
+<section class="symbol" id="ECPoint.x">
+<h3><span class="kind">field</span> ECPoint.x</h3>
+<pre class="signature"><code>struct ECValue x</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ECPoint.y">
+<h3><span class="kind">field</span> ECPoint.y</h3>
+<pre class="signature"><code>struct ECValue y</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ECPoint.z">
+<h3><span class="kind">field</span> ECPoint.z</h3>
+<pre class="signature"><code>struct ECValue z</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ECDSA">
+<h2><span class="kind">class</span> ECDSA</h2>
+<pre class="signature"><code>class ECDSA</code></pre>
+<p>ECDSA verification for the TLS signature schemes on P-256 and P-384.</p>
+<p>Call <code>ECDSA.verify</code>; each call builds its own curve, so calls may run on any thread.</p>
+<section class="symbol" id="ECDSA.verify">
+<h3><span class="kind">method</span> ECDSA.verify</h3>
+<pre class="signature"><code>class bool verify(int group, int scheme, Bytes point, Bytes message, Bytes r, Bytes s)</code></pre>
+<p>Whether (<code>r</code>, <code>s</code>) is a valid signature of <code>message</code> under a public point.</p>
+<p>The curve and the hash are independent here, as they are in X.509; TLS CertificateVerify enforces their pairing at its own layer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>group</code></dt><dd>the TLS named group: 23 for P-256, 24 for P-384</dd>
+<dt><code>scheme</code></dt><dd>selects the hash by TLS SignatureScheme code: 0x0403 for SHA-256, 0x0503 for SHA-384, 0x0603 for SHA-512</dd>
+<dt><code>point</code></dt><dd>the public key as an uncompressed SEC 1 point: 0x04, then X and Y, 65 bytes for P-256 and 97 for P-384</dd>
+<dt><code>message</code></dt><dd>the signed message, hashed here</dd>
+<dt><code>r</code></dt><dd>unsigned big-endian, at most 32 bytes for P-256 or 48 for P-384</dd>
+<dt><code>s</code></dt><dd>unsigned big-endian, at most 32 bytes for P-256 or 48 for P-384</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an unknown group or scheme, a null argument, a point that is not on the curve, an <code>r</code> or <code>s</code> that is zero or not below the group order, or a signature that does not match</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

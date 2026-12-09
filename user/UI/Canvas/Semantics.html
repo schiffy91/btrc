@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantics · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li class="current"><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+<ul>
+<li><a href="../../UI/Canvas/Canvas.html">Canvas</a></li>
+<li><a href="../../UI/Canvas/Element.html">Element</a></li>
+<li><a href="../../UI/Canvas/Render.html">Render</a></li>
+<li><a href="../../UI/Canvas/Semantics.html">Semantics</a></li>
+<li><a href="../../UI/Canvas/Text.html">Text</a></li>
+<li><a href="../../UI/Canvas/TextRaster.html">TextRaster</a></li>
+<li><a href="../../UI/Canvas/Typography.html">Typography</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Semantics</h1>
+<p class="crumbs"><a href="../../UI/Canvas/index.html">UI.Canvas</a></p>
+<pre class="import"><code>import Library.UI.Canvas.Semantics;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Accessible descriptions of canvas elements and the state resolved for presentation to an accessibility client.</p>
+<ul class="contents">
+<li><a href="#UISemanticRole"><code>UISemanticRole</code></a> <span class="kind">enum</span> Accessible role exposed for a canvas element.</li>
+<li><a href="#UISemanticLiveMode"><code>UISemanticLiveMode</code></a> <span class="kind">enum</span> Determines how an accessibility client announces changes in a live region.</li>
+<li><a href="#UISemanticToggleState"><code>UISemanticToggleState</code></a> <span class="kind">enum</span> Accessible checked or pressed state of a toggle control.</li>
+<li><a href="#UISemanticExpansionState"><code>UISemanticExpansionState</code></a> <span class="kind">enum</span> Accessible state describing whether related content is expanded.</li>
+<li><a href="#UISemantics"><code>UISemantics</code></a> <span class="kind">class</span> Accessible role, text and control states attached to a canvas element.</li>
+<li><a href="#UIResolvedSemantics"><code>UIResolvedSemantics</code></a> <span class="kind">class</span> Accessible description after the renderer applies control defaults, eligibility and focus.</li>
+</ul>
+<section class="symbol" id="UISemanticRole">
+<h2><span class="kind">enum</span> UISemanticRole</h2>
+<pre class="signature"><code>enum UISemanticRole</code></pre>
+<p>Accessible role exposed for a canvas element.</p>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_AUTOMATIC">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_AUTOMATIC</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_AUTOMATIC = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_GROUP">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_GROUP</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_GROUP = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TEXT">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TEXT</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TEXT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_IMAGE">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_IMAGE</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_IMAGE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_BUTTON">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_BUTTON</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_BUTTON = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TOGGLE_BUTTON">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TOGGLE_BUTTON</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TOGGLE_BUTTON = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_CHECKBOX">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_CHECKBOX</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_CHECKBOX = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TAB">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TAB</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TAB = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TAB_LIST">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TAB_LIST</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TAB_LIST = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_GRID">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_GRID</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_GRID = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_GRID_CELL">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_GRID_CELL</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_GRID_CELL = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_LIST">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_LIST</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_LIST = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_LIST_ITEM">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_LIST_ITEM</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_LIST_ITEM = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_HEADING">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_HEADING</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_HEADING = 13</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_STATUS">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_STATUS</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_STATUS = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_ALERT">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_ALERT</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_ALERT = 15</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_SLIDER">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_SLIDER</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_SLIDER = 16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TEXT_FIELD">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TEXT_FIELD</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TEXT_FIELD = 17</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_RADIO">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_RADIO</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_RADIO = 18</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_RADIO_GROUP">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_RADIO_GROUP</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_RADIO_GROUP = 19</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_TOOLBAR">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_TOOLBAR</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_TOOLBAR = 20</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_NAVIGATION">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_NAVIGATION</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_NAVIGATION = 21</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_MAIN">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_MAIN</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_MAIN = 22</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_SEPARATOR">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_SEPARATOR</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_SEPARATOR = 23</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_PROGRESS">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_PROGRESS</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_PROGRESS = 24</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticRole.UI_SEMANTIC_ROLE_COMBO_BOX">
+<h3><span class="kind">value</span> UISemanticRole.UI_SEMANTIC_ROLE_COMBO_BOX</h3>
+<pre class="signature"><code>UI_SEMANTIC_ROLE_COMBO_BOX = 25</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UISemanticLiveMode">
+<h2><span class="kind">enum</span> UISemanticLiveMode</h2>
+<pre class="signature"><code>enum UISemanticLiveMode</code></pre>
+<p>Determines how an accessibility client announces changes in a live region.</p>
+<section class="symbol" id="UISemanticLiveMode.UI_SEMANTIC_LIVE_OFF">
+<h3><span class="kind">value</span> UISemanticLiveMode.UI_SEMANTIC_LIVE_OFF</h3>
+<pre class="signature"><code>UI_SEMANTIC_LIVE_OFF = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticLiveMode.UI_SEMANTIC_LIVE_POLITE">
+<h3><span class="kind">value</span> UISemanticLiveMode.UI_SEMANTIC_LIVE_POLITE</h3>
+<pre class="signature"><code>UI_SEMANTIC_LIVE_POLITE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticLiveMode.UI_SEMANTIC_LIVE_ASSERTIVE">
+<h3><span class="kind">value</span> UISemanticLiveMode.UI_SEMANTIC_LIVE_ASSERTIVE</h3>
+<pre class="signature"><code>UI_SEMANTIC_LIVE_ASSERTIVE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UISemanticToggleState">
+<h2><span class="kind">enum</span> UISemanticToggleState</h2>
+<pre class="signature"><code>enum UISemanticToggleState</code></pre>
+<p>Accessible checked or pressed state of a toggle control.</p>
+<section class="symbol" id="UISemanticToggleState.UI_SEMANTIC_TOGGLE_UNSET">
+<h3><span class="kind">value</span> UISemanticToggleState.UI_SEMANTIC_TOGGLE_UNSET</h3>
+<pre class="signature"><code>UI_SEMANTIC_TOGGLE_UNSET = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticToggleState.UI_SEMANTIC_TOGGLE_OFF">
+<h3><span class="kind">value</span> UISemanticToggleState.UI_SEMANTIC_TOGGLE_OFF</h3>
+<pre class="signature"><code>UI_SEMANTIC_TOGGLE_OFF = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticToggleState.UI_SEMANTIC_TOGGLE_ON">
+<h3><span class="kind">value</span> UISemanticToggleState.UI_SEMANTIC_TOGGLE_ON</h3>
+<pre class="signature"><code>UI_SEMANTIC_TOGGLE_ON = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticToggleState.UI_SEMANTIC_TOGGLE_MIXED">
+<h3><span class="kind">value</span> UISemanticToggleState.UI_SEMANTIC_TOGGLE_MIXED</h3>
+<pre class="signature"><code>UI_SEMANTIC_TOGGLE_MIXED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UISemanticExpansionState">
+<h2><span class="kind">enum</span> UISemanticExpansionState</h2>
+<pre class="signature"><code>enum UISemanticExpansionState</code></pre>
+<p>Accessible state describing whether related content is expanded.</p>
+<section class="symbol" id="UISemanticExpansionState.UI_SEMANTIC_EXPANSION_UNSET">
+<h3><span class="kind">value</span> UISemanticExpansionState.UI_SEMANTIC_EXPANSION_UNSET</h3>
+<pre class="signature"><code>UI_SEMANTIC_EXPANSION_UNSET = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticExpansionState.UI_SEMANTIC_EXPANSION_OFF">
+<h3><span class="kind">value</span> UISemanticExpansionState.UI_SEMANTIC_EXPANSION_OFF</h3>
+<pre class="signature"><code>UI_SEMANTIC_EXPANSION_OFF = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UISemanticExpansionState.UI_SEMANTIC_EXPANSION_ON">
+<h3><span class="kind">value</span> UISemanticExpansionState.UI_SEMANTIC_EXPANSION_ON</h3>
+<pre class="signature"><code>UI_SEMANTIC_EXPANSION_ON = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UISemantics">
+<h2><span class="kind">class</span> UISemantics</h2>
+<pre class="signature"><code>class UISemantics</code></pre>
+<p>Accessible role, text and control states attached to a canvas element.</p>
+<h4>Example: Describe a busy region</h4>
+<pre class="example"><code>import Library.UI.Canvas.Semantics;
+
+var status = UISemantics(UI_SEMANTIC_ROLE_GROUP, &quot;Downloads&quot;).busy(true);
+if (!status.isBusy() || status.label() != &quot;Downloads&quot;) { return 1; }</code></pre>
+<section class="symbol" id="UISemantics.UISemantics">
+<h3><span class="kind">constructor</span> UISemantics.UISemantics</h3>
+<pre class="signature"><code>public UISemantics(UISemanticRole role = UI_SEMANTIC_ROLE_AUTOMATIC, string label = &quot;&quot;, string hint = &quot;&quot;, string value = &quot;&quot;, UISemanticLiveMode live = UI_SEMANTIC_LIVE_OFF)</code></pre>
+<p>Creates an accessible description. The automatic role lets the renderer infer a role from the element kind.</p>
+</section>
+<section class="symbol" id="UISemantics.checked">
+<h3><span class="kind">method</span> UISemantics.checked</h3>
+<pre class="signature"><code>public UISemantics checked(UISemanticToggleState state)</code></pre>
+<p>Sets the accessible checked state and returns this descriptor.</p>
+</section>
+<section class="symbol" id="UISemantics.pressed">
+<h3><span class="kind">method</span> UISemantics.pressed</h3>
+<pre class="signature"><code>public UISemantics pressed(UISemanticToggleState state)</code></pre>
+<p>Sets the accessible pressed state and returns this descriptor.</p>
+</section>
+<section class="symbol" id="UISemantics.expanded">
+<h3><span class="kind">method</span> UISemantics.expanded</h3>
+<pre class="signature"><code>public UISemantics expanded(UISemanticExpansionState state)</code></pre>
+<p>Sets the accessible expansion state and returns this descriptor.</p>
+</section>
+<section class="symbol" id="UISemantics.busy">
+<h3><span class="kind">method</span> UISemantics.busy</h3>
+<pre class="signature"><code>public UISemantics busy(bool value)</code></pre>
+<p>Sets the accessible busy flag and returns this descriptor.</p>
+</section>
+<section class="symbol" id="UISemantics.readOnly">
+<h3><span class="kind">method</span> UISemantics.readOnly</h3>
+<pre class="signature"><code>public UISemantics readOnly(bool value)</code></pre>
+<p>Sets the accessible read-only flag and returns this descriptor.</p>
+</section>
+<section class="symbol" id="UISemantics.role">
+<h3><span class="kind">method</span> UISemantics.role</h3>
+<pre class="signature"><code>public UISemanticRole role()</code></pre>
+<p>Accessible role communicated to assistive technology.</p>
+</section>
+<section class="symbol" id="UISemantics.label">
+<h3><span class="kind">method</span> UISemantics.label</h3>
+<pre class="signature"><code>public string label()</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="UISemantics.hint">
+<h3><span class="kind">method</span> UISemantics.hint</h3>
+<pre class="signature"><code>public string hint()</code></pre>
+<p>Additional usage guidance for assistive technology.</p>
+</section>
+<section class="symbol" id="UISemantics.value">
+<h3><span class="kind">method</span> UISemantics.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>Accessible text describing the element's value.</p>
+</section>
+<section class="symbol" id="UISemantics.live">
+<h3><span class="kind">method</span> UISemantics.live</h3>
+<pre class="signature"><code>public UISemanticLiveMode live()</code></pre>
+<p>Announcement policy for changes to this live region.</p>
+</section>
+<section class="symbol" id="UISemantics.checkedState">
+<h3><span class="kind">method</span> UISemantics.checkedState</h3>
+<pre class="signature"><code>public UISemanticToggleState checkedState()</code></pre>
+<p>Accessible checked state, including mixed or unspecified states where supported.</p>
+</section>
+<section class="symbol" id="UISemantics.pressedState">
+<h3><span class="kind">method</span> UISemantics.pressedState</h3>
+<pre class="signature"><code>public UISemanticToggleState pressedState()</code></pre>
+<p>Accessible pressed state of a toggle button.</p>
+</section>
+<section class="symbol" id="UISemantics.expansionState">
+<h3><span class="kind">method</span> UISemantics.expansionState</h3>
+<pre class="signature"><code>public UISemanticExpansionState expansionState()</code></pre>
+<p>Whether the associated contents are expanded.</p>
+</section>
+<section class="symbol" id="UISemantics.isBusy">
+<h3><span class="kind">method</span> UISemantics.isBusy</h3>
+<pre class="signature"><code>public bool isBusy()</code></pre>
+<p>Reports whether the element's contents are undergoing an update.</p>
+</section>
+<section class="symbol" id="UISemantics.isReadOnly">
+<h3><span class="kind">method</span> UISemantics.isReadOnly</h3>
+<pre class="signature"><code>public bool isReadOnly()</code></pre>
+<p>Reports whether the element allows its value to be edited.</p>
+</section>
+<section class="symbol" id="UISemantics.valid">
+<h3><span class="kind">method</span> UISemantics.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Checks that the accessible descriptor and its text satisfy canvas constraints.</p>
+</section>
+</section>
+<section class="symbol" id="UIResolvedSemantics">
+<h2><span class="kind">class</span> UIResolvedSemantics</h2>
+<pre class="signature"><code>class UIResolvedSemantics</code></pre>
+<p>Accessible description after the renderer applies control defaults, eligibility and focus.</p>
+<section class="symbol" id="UIResolvedSemantics.UIResolvedSemantics">
+<h3><span class="kind">constructor</span> UIResolvedSemantics.UIResolvedSemantics</h3>
+<pre class="signature"><code>public UIResolvedSemantics(UISemanticRole role, string label, string hint, string value, UISemanticLiveMode live, UISemanticToggleState checked, UISemanticToggleState pressed, UISemanticExpansionState expanded, bool enabled, bool selected, bool focusable, bool focused, bool busy, bool readOnly)</code></pre>
+<p>Captures the role, names, toggle states and focus eligibility resolved for one element.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.role">
+<h3><span class="kind">method</span> UIResolvedSemantics.role</h3>
+<pre class="signature"><code>public UISemanticRole role()</code></pre>
+<p>Accessible role communicated to assistive technology.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.label">
+<h3><span class="kind">method</span> UIResolvedSemantics.label</h3>
+<pre class="signature"><code>public string label()</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.hint">
+<h3><span class="kind">method</span> UIResolvedSemantics.hint</h3>
+<pre class="signature"><code>public string hint()</code></pre>
+<p>Additional usage guidance for assistive technology.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.value">
+<h3><span class="kind">method</span> UIResolvedSemantics.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>Accessible text describing the current value of this resolved element.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.live">
+<h3><span class="kind">method</span> UIResolvedSemantics.live</h3>
+<pre class="signature"><code>public UISemanticLiveMode live()</code></pre>
+<p>Announcement policy for changes to this live region.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.checkedState">
+<h3><span class="kind">method</span> UIResolvedSemantics.checkedState</h3>
+<pre class="signature"><code>public UISemanticToggleState checkedState()</code></pre>
+<p>Accessible checked state, including mixed or unspecified states where supported.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.pressedState">
+<h3><span class="kind">method</span> UIResolvedSemantics.pressedState</h3>
+<pre class="signature"><code>public UISemanticToggleState pressedState()</code></pre>
+<p>Accessible pressed state of a toggle button.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.expansionState">
+<h3><span class="kind">method</span> UIResolvedSemantics.expansionState</h3>
+<pre class="signature"><code>public UISemanticExpansionState expansionState()</code></pre>
+<p>Whether the associated contents are expanded.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.enabled">
+<h3><span class="kind">method</span> UIResolvedSemantics.enabled</h3>
+<pre class="signature"><code>public bool enabled()</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.selected">
+<h3><span class="kind">method</span> UIResolvedSemantics.selected</h3>
+<pre class="signature"><code>public bool selected()</code></pre>
+<p>Reports whether the element is selected in the current frame.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.focusable">
+<h3><span class="kind">method</span> UIResolvedSemantics.focusable</h3>
+<pre class="signature"><code>public bool focusable()</code></pre>
+<p>Reports whether keyboard navigation can focus this element.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.focused">
+<h3><span class="kind">method</span> UIResolvedSemantics.focused</h3>
+<pre class="signature"><code>public bool focused()</code></pre>
+<p>Reports whether this element has input focus.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.isBusy">
+<h3><span class="kind">method</span> UIResolvedSemantics.isBusy</h3>
+<pre class="signature"><code>public bool isBusy()</code></pre>
+<p>Reports whether the element's contents are undergoing an update.</p>
+</section>
+<section class="symbol" id="UIResolvedSemantics.isReadOnly">
+<h3><span class="kind">method</span> UIResolvedSemantics.isReadOnly</h3>
+<pre class="signature"><code>public bool isReadOnly()</code></pre>
+<p>Reports whether the element allows its value to be edited.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

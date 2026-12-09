@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li class="current"><a href="../testkit/index.html">testkit</a>
+<ul>
+<li><a href="../testkit/Channel.html">Channel</a></li>
+<li><a href="../testkit/Check.html">Check</a></li>
+<li><a href="../testkit/CommandLog.html">CommandLog</a></li>
+<li><a href="../testkit/CredentialDigest.html">CredentialDigest</a></li>
+<li><a href="../testkit/Framebuffer.html">Framebuffer</a></li>
+<li><a href="../testkit/Guest.html">Guest</a></li>
+<li><a href="../testkit/HTTPProbe.html">HTTPProbe</a></li>
+<li><a href="../testkit/Keyboard.html">Keyboard</a></li>
+<li><a href="../testkit/Lab.html">Lab</a></li>
+<li><a href="../testkit/OwnedProcess.html">OwnedProcess</a></li>
+<li><a href="../testkit/ParallelCommands.html">ParallelCommands</a></li>
+<li><a href="../testkit/TerminalSession.html">TerminalSession</a></li>
+<li><a href="../testkit/TestDirectory.html">TestDirectory</a></li>
+<li><a href="../testkit/vnc.h.html">vnc.h</a></li>
+</ul>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Lab</h1>
+<p class="crumbs"><a href="../testkit/index.html">testkit</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#Lab"><code>Lab</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="Lab">
+<h2><span class="kind">class</span> Lab</h2>
+<pre class="signature"><code>class Lab</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="Lab.guests">
+<h3><span class="kind">field</span> Lab.guests</h3>
+<pre class="signature"><code>private Map&lt;string, Guest&gt; guests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.networks">
+<h3><span class="kind">field</span> Lab.networks</h3>
+<pre class="signature"><code>private Vector&lt;PipeProcess&gt; networks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.workspace">
+<h3><span class="kind">field</span> Lab.workspace</h3>
+<pre class="signature"><code>private TemporaryDirectory workspace</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.artifacts">
+<h3><span class="kind">field</span> Lab.artifacts</h3>
+<pre class="signature"><code>private string artifacts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.configuration">
+<h3><span class="kind">field</span> Lab.configuration</h3>
+<pre class="signature"><code>private JSONValue configuration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.closed">
+<h3><span class="kind">field</span> Lab.closed</h3>
+<pre class="signature"><code>private bool closed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.Lab">
+<h3><span class="kind">constructor</span> Lab.Lab</h3>
+<pre class="signature"><code>public Lab(string descriptor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.guest">
+<h3><span class="kind">method</span> Lab.guest</h3>
+<pre class="signature"><code>public Guest guest(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.startAll">
+<h3><span class="kind">method</span> Lab.startAll</h3>
+<pre class="signature"><code>public void startAll()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.artifact">
+<h3><span class="kind">method</span> Lab.artifact</h3>
+<pre class="signature"><code>public string artifact(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.settings">
+<h3><span class="kind">method</span> Lab.settings</h3>
+<pre class="signature"><code>public JSONValue settings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.close">
+<h3><span class="kind">method</span> Lab.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Lab.__del__">
+<h3><span class="kind">method</span> Lab.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

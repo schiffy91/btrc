@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPServer · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPServer</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPServer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A small HTTP/1.1 server: listening, reading one bounded request per connection, and writing one response.</p>
+<p>The server does not loop or spawn on its own. The caller accepts a connection, reads its request, responds and closes it, so a program decides how many connections it serves at once. Every response closes its connection (<code>Connection: close</code>); there is no keep-alive, pipelining or TLS.</p>
+<ul class="contents">
+<li><a href="#HTTPServer"><code>HTTPServer</code></a> <span class="kind">class</span> An HTTP/1.1 listener with request limits, configured through its fields before <code>start</code>.</li>
+</ul>
+<section class="symbol" id="HTTPServer">
+<h2><span class="kind">class</span> HTTPServer</h2>
+<pre class="signature"><code>class HTTPServer</code></pre>
+<p>An HTTP/1.1 listener with request limits, configured through its fields before <code>start</code>.</p>
+<p>Connections are raw socket handles of <code>Library.Net.Sockets</code> (<code>SocketPrimitives</code>): <code>acceptConn</code> returns one, and the caller passes it to <code>readRequest</code> and <code>respond</code> and then to <code>closeConn</code>. One thread should drive a connection; the limits are read on every call.</p>
+<h4>Example: Serving one request on a port the system chose</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPResponse;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPStream;
+
+HTTPServer server = HTTPServer(0);
+server.timeoutSecs = 5;
+if (!server.start()) { return 1; }
+TCPStream client = TCPStream.connect(IPv4Address.loopback(), server.boundPort(), 2000);
+if (!client.writeBytes(Bytes.fromString(&quot;GET /greet?name=btrc HTTP/1.1\r\nHost: localhost\r\n\r\n&quot;), 2000)) { return 1; }
+
+int connection = server.acceptConn();
+if (connection &lt; 0) { return 1; }
+HTTPRequest request = server.readRequest(connection);
+string name = request.queryParams().getOrDefault(&quot;name&quot;, &quot;nobody&quot;);
+HTTPResponse response = request.valid ? HTTPResponse.text(f&quot;hello {name}&quot;) : HTTPResponse.error(400, request.error);
+bool sent = server.respond(connection, response.addHeader(&quot;X-Example: 1&quot;));
+server.closeConn(connection);
+server.stop();
+
+Bytes reply = Bytes();
+while (client.readInto(reply, 4096, 2000) &gt; 0) {}
+string text = reply.toString();
+if (!sent || !text.startsWith(&quot;HTTP/1.1 200 OK\r\n&quot;) || !text.contains(&quot;\r\nX-Example: 1\r\n&quot;) || !text.endsWith(&quot;\r\n\r\nhello btrc&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="HTTPServer.port">
+<h3><span class="kind">field</span> HTTPServer.port</h3>
+<pre class="signature"><code>public int port</code></pre>
+<p>The port to listen on; 0 lets the system choose, which <code>boundPort</code> then reports.</p>
+</section>
+<section class="symbol" id="HTTPServer.bindAny">
+<h3><span class="kind">field</span> HTTPServer.bindAny</h3>
+<pre class="signature"><code>public bool bindAny</code></pre>
+<p>Whether to listen on every interface (0.0.0.0) instead of only 127.0.0.1; false by default.</p>
+</section>
+<section class="symbol" id="HTTPServer.timeoutSecs">
+<h3><span class="kind">field</span> HTTPServer.timeoutSecs</h3>
+<pre class="signature"><code>public int timeoutSecs</code></pre>
+<p>How long <code>acceptConn</code> waits for a connection, and how long reading a request or writing a response may take, in seconds; 15 by default. Values below 1 count as 1, and values above 86400 as 86400.</p>
+</section>
+<section class="symbol" id="HTTPServer.maxHeaderBytes">
+<h3><span class="kind">field</span> HTTPServer.maxHeaderBytes</h3>
+<pre class="signature"><code>public int maxHeaderBytes</code></pre>
+<p>The largest request head, the blank line included, in bytes; 64 KiB by default. It also bounds a chunked body's trailers.</p>
+</section>
+<section class="symbol" id="HTTPServer.maxBodyBytes">
+<h3><span class="kind">field</span> HTTPServer.maxBodyBytes</h3>
+<pre class="signature"><code>public int maxBodyBytes</code></pre>
+<p>The largest request body in bytes; 8 MiB by default.</p>
+</section>
+<section class="symbol" id="HTTPServer.maxRequestBytes">
+<h3><span class="kind">field</span> HTTPServer.maxRequestBytes</h3>
+<pre class="signature"><code>public int maxRequestBytes</code></pre>
+<p>The largest whole request in bytes; 16 MiB by default. It must be at least <code>maxHeaderBytes</code>.</p>
+</section>
+<section class="symbol" id="HTTPServer.HTTPServer">
+<h3><span class="kind">constructor</span> HTTPServer.HTTPServer</h3>
+<pre class="signature"><code>public HTTPServer(int port)</code></pre>
+<p>A server for <code>port</code> with the default limits, not yet listening.</p>
+</section>
+<section class="symbol" id="HTTPServer.isListening">
+<h3><span class="kind">method</span> HTTPServer.isListening</h3>
+<pre class="signature"><code>public bool isListening()</code></pre>
+<p>Whether <code>start</code> succeeded and <code>stop</code> has not been called.</p>
+<h4>Returns</h4>
+<p>true while listening</p>
+</section>
+<section class="symbol" id="HTTPServer.boundPort">
+<h3><span class="kind">method</span> HTTPServer.boundPort</h3>
+<pre class="signature"><code>public int boundPort()</code></pre>
+<p>The port the server listens on.</p>
+<h4>Returns</h4>
+<p>the port, which is the system's choice for port 0; -1 when not listening</p>
+</section>
+<section class="symbol" id="HTTPServer.handle">
+<h3><span class="kind">method</span> HTTPServer.handle</h3>
+<pre class="signature"><code>public int handle()</code></pre>
+<p>The listening socket's raw handle, still owned by the server.</p>
+<h4>Returns</h4>
+<p>the handle, or -1 when not listening</p>
+</section>
+<section class="symbol" id="HTTPServer.start">
+<h3><span class="kind">method</span> HTTPServer.start</h3>
+<pre class="signature"><code>public bool start()</code></pre>
+<p>Starts listening on <code>port</code>, with a backlog of 64 connections.</p>
+<h4>Returns</h4>
+<p>false when already listening or when the socket cannot be opened or bound, such as for a port in use</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> With <code>bindAny</code>, it prints to standard error that other machines reach the server only after Windows Firewall allows it. Keep the loopback default, or add an inbound firewall rule when installing.</p>
+</section>
+<section class="symbol" id="HTTPServer.acceptConn">
+<h3><span class="kind">method</span> HTTPServer.acceptConn</h3>
+<pre class="signature"><code>public int acceptConn()</code></pre>
+<p>Waits up to <code>timeoutSecs</code> for the next connection.</p>
+<h4>Returns</h4>
+<p>the connection's raw handle, which the caller closes with <code>closeConn</code>; -1 when none arrived in time, accepting failed, or the server is not listening</p>
+</section>
+<section class="symbol" id="HTTPServer.closeConn">
+<h3><span class="kind">method</span> HTTPServer.closeConn</h3>
+<pre class="signature"><code>public void closeConn(int c)</code></pre>
+<p>Shuts a connection down and closes it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>c</code></dt><dd>a handle from <code>acceptConn</code></dd>
+</dl>
+</section>
+<section class="symbol" id="HTTPServer.stop">
+<h3><span class="kind">method</span> HTTPServer.stop</h3>
+<pre class="signature"><code>public void stop()</code></pre>
+<p>Stops listening.</p>
+<p>Accepted connections stay open. Calling it again does nothing, and <code>start</code> may listen again.</p>
+</section>
+<section class="symbol" id="HTTPServer.readRequestRawBytes">
+<h3><span class="kind">method</span> HTTPServer.readRequestRawBytes</h3>
+<pre class="signature"><code>public Bytes readRequestRawBytes(int c)</code></pre>
+<p>Reads the bytes of exactly one request from a connection, within <code>timeoutSecs</code> and the size limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>c</code></dt><dd>a handle from <code>acceptConn</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the request's head and body; empty when the time ran out, the peer closed early, a limit was exceeded or the framing was invalid (see <code>HTTPSocket.readRequest</code>)</p>
+</section>
+<section class="symbol" id="HTTPServer.readRequest">
+<h3><span class="kind">method</span> HTTPServer.readRequest</h3>
+<pre class="signature"><code>public HTTPRequest readRequest(int c)</code></pre>
+<p>Reads and parses one request from a connection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>c</code></dt><dd>a handle from <code>acceptConn</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the request; invalid with &quot;request is incomplete&quot; when nothing usable was read, or with the reason <code>parseBytes</code> gives</p>
+</section>
+<section class="symbol" id="HTTPServer.invalidRequest">
+<h3><span class="kind">method</span> HTTPServer.invalidRequest</h3>
+<pre class="signature"><code>class HTTPRequest invalidRequest(string message)</code></pre>
+<p>An invalid request that carries an error.</p>
+<h4>Returns</h4>
+<p>a new request with <code>valid</code> false and <code>error</code> set to <code>message</code></p>
+</section>
+<section class="symbol" id="HTTPServer.parseBytes">
+<h3><span class="kind">method</span> HTTPServer.parseBytes</h3>
+<pre class="signature"><code>public HTTPRequest parseBytes(Bytes? raw)</code></pre>
+<p>Parses exactly one framed request; bytes after it are ignored.</p>
+<p>The request line must be a token method, a target without spaces or control characters, and <code>HTTP/1.1</code> or <code>HTTP/1.0</code>, separated by single spaces. Every field must be a valid <code>Name: value</code> line, and an HTTP/1.1 request needs exactly one non-empty <code>Host</code>. The body is framed by <code>Content-Length</code> or chunked encoding (not both, and not chunked in HTTP/1.0); without either there is none.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>raw</code></dt><dd>the request's bytes, as <code>readRequestRawBytes</code> returns them</dd>
+</dl>
+<h4>Returns</h4>
+<p>the request; when it is invalid, <code>error</code> is one of &quot;request is incomplete&quot;, &quot;server request limits are invalid&quot;, &quot;request exceeds configured limit&quot;, &quot;request headers are incomplete&quot;, &quot;request headers are malformed or too large&quot;, &quot;invalid Content-Length&quot;, &quot;unsupported Transfer-Encoding&quot;, &quot;Content-Length and Transfer-Encoding cannot be combined&quot;, &quot;request body exceeds configured limit&quot;, &quot;missing request line&quot;, &quot;malformed request line&quot;, &quot;malformed header line&quot;, &quot;empty Host header&quot;, &quot;HTTP/1.1 requires exactly one Host header&quot;, &quot;HTTP/1.0 does not support Transfer-Encoding&quot;, &quot;chunked request is incomplete&quot;, &quot;chunked request is malformed or too large&quot; or &quot;request body is incomplete&quot;</p>
+</section>
+<section class="symbol" id="HTTPServer.parse">
+<h3><span class="kind">method</span> HTTPServer.parse</h3>
+<pre class="signature"><code>public HTTPRequest parse(string? raw)</code></pre>
+<p>Parses one request given as text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>raw</code></dt><dd>the request; text cannot hold NUL bytes, so binary bodies need <code>parseBytes</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the same as <code>parseBytes</code>, or an invalid request with &quot;request is null&quot;</p>
+</section>
+<section class="symbol" id="HTTPServer.respond">
+<h3><span class="kind">method</span> HTTPServer.respond</h3>
+<pre class="signature"><code>public bool respond(int c, HTTPResponse? resp)</code></pre>
+<p>Writes one final response and finishes sending on the connection.</p>
+<p>The head is the status line with <code>HTTPStatus.reason</code>'s phrase, then <code>Content-Type</code>, <code>Content-Length</code>, <code>Cache-Control: no-store</code> and <code>Connection: close</code>, then the response's extra fields that are valid, not <code>HTTPResponseHeaders.reserved</code>, and fit in a 64 KiB head; others are dropped without notice. A status outside 200 to 599 is sent as 500, and a null response as 500 &quot;Internal Server Error&quot;. 204, 205 and 304 responses have no body. Only 205 carries a zero Content-Length. A content type that is empty, longer than 1024 bytes or invalid is sent as <code>application/octet-stream</code>. The server does not know the request's method: answer HEAD with an empty body.</p>
+<p>Every byte must be sent within <code>timeoutSecs</code>. The connection is then shut down for sending but stays open; close it with <code>closeConn</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>c</code></dt><dd>a handle from <code>acceptConn</code></dd>
+<dt><code>resp</code></dt><dd>the response; null sends a 500</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a negative handle or when any byte missed the deadline or failed to send</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

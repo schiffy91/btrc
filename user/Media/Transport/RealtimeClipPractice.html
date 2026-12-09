@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealtimeClipPractice · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li class="current"><a href="../../Media/Transport/index.html">Media.Transport</a>
+<ul>
+<li><a href="../../Media/Transport/RealtimeClipPractice.html">RealtimeClipPractice</a></li>
+<li><a href="../../Media/Transport/RealtimeClipTransport.html">RealtimeClipTransport</a></li>
+</ul>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RealtimeClipPractice</h1>
+<p class="crumbs"><a href="../../Media/Transport/index.html">Media.Transport</a></p>
+<pre class="import"><code>import Library.Media.Transport.RealtimeClipPractice;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Practice settings for a <code>RealtimeClipTransport</code>, and the telemetry and captured input it reports while a clip plays.</p>
+<p>Practice adds a beat grid to playback: an optional count-in before the clip starts, a metronome click on every beat, the input mixed into the output (monitoring), and every input frame of one channel captured with the practice frame it was heard at. The transport applies a configuration at its next block; the callback then publishes one telemetry snapshot per block, and one captured sample per input frame while the clip plays, into bounded queues, which the control thread drains with <code>pollPracticeTelemetry</code> and <code>pollPracticeInput</code>.</p>
+<p>Practice frames count at the configuration's <code>transportRate()</code>, while clip positions count clip frames at the transport format's sample rate; the transport converts between the two. Every value here is immutable and belongs to the control thread.</p>
+<ul class="contents">
+<li><a href="#RealtimeClipPracticeConfiguration"><code>RealtimeClipPracticeConfiguration</code></a> <span class="kind">class</span> Practice settings: the practice timeline's rate, the beat grid, count-in, metronome, input monitoring and input latency.</li>
+<li><a href="#RealtimeClipPracticePhase"><code>RealtimeClipPracticePhase</code></a> <span class="kind">enum</span> Where the practice layer is in its cycle.</li>
+<li><a href="#RealtimeClipInputMonitorState"><code>RealtimeClipInputMonitorState</code></a> <span class="kind">enum</span> What input monitoring did in the last block.</li>
+<li><a href="#RealtimeClipPracticeInputSample"><code>RealtimeClipPracticeInputSample</code></a> <span class="kind">class</span> One captured input frame of the monitored channel, with the device frame it was heard at and the practice frame it maps to.</li>
+<li><a href="#RealtimeClipPracticeInputPollKind"><code>RealtimeClipPracticeInputPollKind</code></a> <span class="kind">enum</span> What polling for captured input found.</li>
+<li><a href="#RealtimeClipPracticeInputPoll"><code>RealtimeClipPracticeInputPoll</code></a> <span class="kind">class</span> The result of polling a transport for captured input.</li>
+<li><a href="#RealtimeClipPracticeTelemetry"><code>RealtimeClipPracticeTelemetry</code></a> <span class="kind">class</span> A snapshot of the practice layer, published at the end of every block the transport renders.</li>
+<li><a href="#RealtimeClipPracticeTelemetryPollKind"><code>RealtimeClipPracticeTelemetryPollKind</code></a> <span class="kind">enum</span> What polling for practice telemetry found.</li>
+<li><a href="#RealtimeClipPracticeTelemetryPoll"><code>RealtimeClipPracticeTelemetryPoll</code></a> <span class="kind">class</span> The result of polling a transport for practice telemetry.</li>
+</ul>
+<section class="symbol" id="RealtimeClipPracticeConfiguration">
+<h2><span class="kind">class</span> RealtimeClipPracticeConfiguration</h2>
+<pre class="signature"><code>class RealtimeClipPracticeConfiguration</code></pre>
+<p>Practice settings: the practice timeline's rate, the beat grid, count-in, metronome, input monitoring and input latency.</p>
+<p>Monitoring and the click are added to every output channel, and the sum is clamped to -1 to 1. The click is a square wave of <code>clickFrames</code> device frames at the metronome gain. Capture records the monitored channel whether or not monitoring is on.</p>
+<h4>Example: A one-beat count-in with monitoring</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Realtime.RealtimeClock;
+import Library.Media.Transport.RealtimeClipPractice;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 16, 8))).transport();
+RealtimeClip silence = RealtimeClip.open(format, 16LL).clip();
+RealtimeClipToken token = transport.stage(silence).token();
+// Beats every 4 frames, one beat of count-in, a 2-frame click at half scale, input monitored at full scale.
+var practice = RealtimeClipPracticeConfiguration(RealtimeFrameRate(8000), 4LL, 1, true, 500, 2, true, 0, 1000);
+transport.configurePractice(practice);
+transport.activate(token);
+transport.play(token);
+
+const float input[8] = {0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f};
+float output[8];
+struct AudioBlockView block = {1, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+if (!RealtimeClipTransport.render(transport.renderer(), block, Span(input), Span(output))) { return 1; }
+// The count-in click (+0.5, -0.5) rides on the monitored input.
+if (output[0] != 0.75f || output[1] != -0.25f || output[2] != 0.25f) { return 1; }
+RealtimeClipPracticeTelemetry telemetry = transport.pollPracticeTelemetry().telemetry();
+if (telemetry.countInClicks() != 1ULL || telemetry.metronomeClicks() != 1ULL || telemetry.phase() != REALTIME_CLIP_PRACTICE_PLAYING) { return 1; }
+// Capture starts with the clip, at practice frame 0, after four frames of count-in.
+RealtimeClipPracticeInputSample first = transport.pollPracticeInput().sample();
+if (first.transportFrame() != 0LL || first.deviceFrame() != 4LL || first.sample() != 0.25f) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<p class="see">See also: <a href="../../Media/Transport/RealtimeClipTransport.html#RealtimeClipTransport.configurePractice"><code>RealtimeClipTransport.configurePractice</code></a></p>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.RealtimeClipPracticeConfiguration">
+<h3><span class="kind">constructor</span> RealtimeClipPracticeConfiguration.RealtimeClipPracticeConfiguration</h3>
+<pre class="signature"><code>public RealtimeClipPracticeConfiguration(RealtimeFrameRate transportRate, long long beatIntervalFrames, int countInBeats, bool metronomeEnabled, int metronomeGainPermille, int clickFrames, bool monitorEnabled, int monitorInputChannel, int monitorGainPermille, bool inputLatencyKnown = false, long long inputLatencyFrames = 0LL)</code></pre>
+<p>Makes a practice configuration.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>transportRate</code></dt><dd>the rate practice frames count at, at most 384000 frames per second</dd>
+<dt><code>beatIntervalFrames</code></dt><dd>practice frames from one beat to the next, 1 to 2^57 - 1</dd>
+<dt><code>countInBeats</code></dt><dd>beats played before the clip starts, 0 to 64; the clip waits through them</dd>
+<dt><code>metronomeEnabled</code></dt><dd>whether beats click</dd>
+<dt><code>metronomeGainPermille</code></dt><dd>the click's level in thousandths of full scale, 0 to 1000</dd>
+<dt><code>clickFrames</code></dt><dd>how many device frames one click lasts, 1 to 8192</dd>
+<dt><code>monitorEnabled</code></dt><dd>whether the input channel is mixed into the output</dd>
+<dt><code>monitorInputChannel</code></dt><dd>the input channel to monitor and capture, 0 to 255</dd>
+<dt><code>monitorGainPermille</code></dt><dd>the monitored input's level in thousandths, 0 to 2000</dd>
+<dt><code>inputLatencyKnown</code></dt><dd>whether <code>inputLatencyFrames</code> is a measured value</dd>
+<dt><code>inputLatencyFrames</code></dt><dd>how many device frames the input lags the output; captured input is mapped to the practice frame that was playing that long before. Must be 0 when <code>inputLatencyKnown</code> is false.</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime practice configuration&quot; when <code>transportRate</code> is null or a value is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.transportRate">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.transportRate</h3>
+<pre class="signature"><code>public RealtimeFrameRate transportRate()</code></pre>
+<p>The rate practice frames count at.</p>
+<h4>Returns</h4>
+<p>the frame rate</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.beatIntervalFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.beatIntervalFrames</h3>
+<pre class="signature"><code>public long long beatIntervalFrames()</code></pre>
+<p>Practice frames from one beat to the next.</p>
+<h4>Returns</h4>
+<p>a positive frame count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.countInBeats">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.countInBeats</h3>
+<pre class="signature"><code>public int countInBeats()</code></pre>
+<p>Beats played before the clip starts.</p>
+<h4>Returns</h4>
+<p>0 to 64</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.metronomeEnabled">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.metronomeEnabled</h3>
+<pre class="signature"><code>public bool metronomeEnabled()</code></pre>
+<p>Whether beats click.</p>
+<h4>Returns</h4>
+<p>true when the metronome is on</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.metronomeGainPermille">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.metronomeGainPermille</h3>
+<pre class="signature"><code>public int metronomeGainPermille()</code></pre>
+<p>The click's level.</p>
+<h4>Returns</h4>
+<p>thousandths of full scale, 0 to 1000</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.clickFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.clickFrames</h3>
+<pre class="signature"><code>public int clickFrames()</code></pre>
+<p>How long one click lasts.</p>
+<h4>Returns</h4>
+<p>device frames, 1 to 8192</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.monitorEnabled">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.monitorEnabled</h3>
+<pre class="signature"><code>public bool monitorEnabled()</code></pre>
+<p>Whether the input channel is mixed into the output.</p>
+<h4>Returns</h4>
+<p>true when monitoring is on</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.monitorInputChannel">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.monitorInputChannel</h3>
+<pre class="signature"><code>public int monitorInputChannel()</code></pre>
+<p>The input channel monitored and captured.</p>
+<h4>Returns</h4>
+<p>a zero-based channel</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.monitorGainPermille">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.monitorGainPermille</h3>
+<pre class="signature"><code>public int monitorGainPermille()</code></pre>
+<p>The monitored input's level.</p>
+<h4>Returns</h4>
+<p>thousandths, 0 to 2000</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.inputLatencyKnown">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.inputLatencyKnown</h3>
+<pre class="signature"><code>public bool inputLatencyKnown()</code></pre>
+<p>Whether the input latency is a measured value.</p>
+<h4>Returns</h4>
+<p>true when <code>inputLatencyFrames</code> is used</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeConfiguration.inputLatencyFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeConfiguration.inputLatencyFrames</h3>
+<pre class="signature"><code>public long long inputLatencyFrames()</code></pre>
+<p>How many device frames the input lags the output.</p>
+<h4>Returns</h4>
+<p>0 when the latency is not known</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticePhase">
+<h2><span class="kind">enum</span> RealtimeClipPracticePhase</h2>
+<pre class="signature"><code>enum RealtimeClipPracticePhase</code></pre>
+<p>Where the practice layer is in its cycle.</p>
+<section class="symbol" id="RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_IDLE">
+<h3><span class="kind">value</span> RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_IDLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_IDLE</code></pre>
+<p>No practice running: not configured, no clip playing, or paused.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_COUNT_IN">
+<h3><span class="kind">value</span> RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_COUNT_IN</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_COUNT_IN</code></pre>
+<p>Count-in beats are playing and the clip waits.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_PLAYING">
+<h3><span class="kind">value</span> RealtimeClipPracticePhase.REALTIME_CLIP_PRACTICE_PLAYING</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_PLAYING</code></pre>
+<p>The clip plays on the practice timeline.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipInputMonitorState">
+<h2><span class="kind">enum</span> RealtimeClipInputMonitorState</h2>
+<pre class="signature"><code>enum RealtimeClipInputMonitorState</code></pre>
+<p>What input monitoring did in the last block.</p>
+<section class="symbol" id="RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_DISABLED">
+<h3><span class="kind">value</span> RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_DISABLED</h3>
+<pre class="signature"><code>REALTIME_CLIP_INPUT_MONITOR_DISABLED</code></pre>
+<p>Monitoring is off.</p>
+</section>
+<section class="symbol" id="RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_ACTIVE">
+<h3><span class="kind">value</span> RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_ACTIVE</h3>
+<pre class="signature"><code>REALTIME_CLIP_INPUT_MONITOR_ACTIVE</code></pre>
+<p>The monitored channel is mixed into the output.</p>
+</section>
+<section class="symbol" id="RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_INPUT_UNAVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_INPUT_UNAVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_INPUT_MONITOR_INPUT_UNAVAILABLE</code></pre>
+<p>Monitoring is on, but the block had no input.</p>
+</section>
+<section class="symbol" id="RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_CHANNEL_UNAVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipInputMonitorState.REALTIME_CLIP_INPUT_MONITOR_CHANNEL_UNAVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_INPUT_MONITOR_CHANNEL_UNAVAILABLE</code></pre>
+<p>Monitoring is on, but the input has fewer channels than the monitored channel needs.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputSample">
+<h2><span class="kind">class</span> RealtimeClipPracticeInputSample</h2>
+<pre class="signature"><code>class RealtimeClipPracticeInputSample</code></pre>
+<p>One captured input frame of the monitored channel, with the device frame it was heard at and the practice frame it maps to.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipPractice;
+
+var sample = RealtimeClipPracticeInputSample(4LL, 1LL, 0LL, 0.25f);
+if (sample.deviceFrame() != 4LL || sample.transportFrame() != 0LL || sample.sample() != 0.25f) { return 1; }
+bool rejected = false;
+try { RealtimeClipPracticeInputSample(4LL, 1LL, 0LL, 2.0f); } catch (string error) { rejected = error == &quot;invalid realtime practice input sample&quot;; }
+if (!rejected) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipPracticeInputSample.RealtimeClipPracticeInputSample">
+<h3><span class="kind">constructor</span> RealtimeClipPracticeInputSample.RealtimeClipPracticeInputSample</h3>
+<pre class="signature"><code>public RealtimeClipPracticeInputSample(long long deviceFrame, long long mappingGeneration, long long transportFrame, float sample)</code></pre>
+<p>Makes a captured sample; the transport makes them in <code>pollPracticeInput</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime practice input sample&quot; when a frame is negative, <code>mappingGeneration</code> is 0 or less, or <code>sample</code> is not a finite value from -1 to 1</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputSample.deviceFrame">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputSample.deviceFrame</h3>
+<pre class="signature"><code>public long long deviceFrame()</code></pre>
+<p>The device frame the sample was captured at: the block's input device frame plus the frame's offset in the block.</p>
+<h4>Returns</h4>
+<p>a frame of the input device's timeline</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputSample.mappingGeneration">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputSample.mappingGeneration</h3>
+<pre class="signature"><code>public long long mappingGeneration()</code></pre>
+<p>The practice mapping the sample was mapped with.</p>
+<p>Samples with different generations were mapped from different anchors, such as before and after a seek, a loop wrap or a speed change.</p>
+<h4>Returns</h4>
+<p>a positive generation</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputSample.transportFrame">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputSample.transportFrame</h3>
+<pre class="signature"><code>public long long transportFrame()</code></pre>
+<p>The practice frame the sample maps to, at the configuration's <code>transportRate()</code>.</p>
+<h4>Returns</h4>
+<p>a frame from 0; with a known input latency, the frame that was playing that many device frames earlier</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputSample.sample">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputSample.sample</h3>
+<pre class="signature"><code>public float sample()</code></pre>
+<p>The captured value, clamped to -1 to 1.</p>
+<h4>Returns</h4>
+<p>the sample</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPollKind">
+<h2><span class="kind">enum</span> RealtimeClipPracticeInputPollKind</h2>
+<pre class="signature"><code>enum RealtimeClipPracticeInputPollKind</code></pre>
+<p>What polling for captured input found.</p>
+<section class="symbol" id="RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_AVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_AVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_INPUT_AVAILABLE</code></pre>
+<p>A captured sample.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_EMPTY">
+<h3><span class="kind">value</span> RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_EMPTY</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_INPUT_EMPTY</code></pre>
+<p>Nothing has been captured since the last poll.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_UNAVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipPracticeInputPollKind.REALTIME_CLIP_PRACTICE_INPUT_UNAVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_INPUT_UNAVAILABLE</code></pre>
+<p>The transport is closed.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPoll">
+<h2><span class="kind">class</span> RealtimeClipPracticeInputPoll</h2>
+<pre class="signature"><code>class RealtimeClipPracticeInputPoll</code></pre>
+<p>The result of polling a transport for captured input.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipPractice;
+
+var poll = RealtimeClipPracticeInputPoll.empty();
+if (poll.kind() != REALTIME_CLIP_PRACTICE_INPUT_EMPTY) { return 1; }
+bool threw = false;
+try { poll.sample(); } catch (string error) { threw = error == &quot;realtime practice input sample is unavailable&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipPracticeInputPoll.available">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputPoll.available</h3>
+<pre class="signature"><code>class RealtimeClipPracticeInputPoll available(RealtimeClipPracticeInputSample sample)</code></pre>
+<p>A poll that found a sample.</p>
+<h4>Returns</h4>
+<p>a poll holding <code>sample</code></p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPoll.empty">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputPoll.empty</h3>
+<pre class="signature"><code>class RealtimeClipPracticeInputPoll empty()</code></pre>
+<p>A poll that found nothing.</p>
+<h4>Returns</h4>
+<p>an empty poll</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPoll.unavailable">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputPoll.unavailable</h3>
+<pre class="signature"><code>class RealtimeClipPracticeInputPoll unavailable()</code></pre>
+<p>A poll of a closed transport.</p>
+<h4>Returns</h4>
+<p>an unavailable poll</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPoll.kind">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputPoll.kind</h3>
+<pre class="signature"><code>public RealtimeClipPracticeInputPollKind kind()</code></pre>
+<p>What the poll found.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeInputPoll.sample">
+<h3><span class="kind">method</span> RealtimeClipPracticeInputPoll.sample</h3>
+<pre class="signature"><code>public RealtimeClipPracticeInputSample sample()</code></pre>
+<p>The captured sample.</p>
+<h4>Returns</h4>
+<p>the sample of an available poll</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime practice input sample is unavailable&quot; when the poll is empty or unavailable</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry">
+<h2><span class="kind">class</span> RealtimeClipPracticeTelemetry</h2>
+<pre class="signature"><code>class RealtimeClipPracticeTelemetry</code></pre>
+<p>A snapshot of the practice layer, published at the end of every block the transport renders.</p>
+<p>The counters run from when the transport opened; <code>inputPeakPermille</code> covers only the block since the previous snapshot.</p>
+<h4>Example: Reading the snapshot of one block</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipPractice;
+import Library.Media.Transport.RealtimeClipTransport;
+
+var format = RealtimeAudioFormat(8000, 1);
+RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 4, 4, 1, 8, 4))).transport();
+const float noInput[1] = {0.0f};
+float output[8];
+struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+RealtimeClipPracticeTelemetryPoll poll = transport.pollPracticeTelemetry();
+if (poll.kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE) { return 1; }
+RealtimeClipPracticeTelemetry telemetry = poll.telemetry();
+if (telemetry.callbacks() != 1ULL || telemetry.deviceFrame() != 8LL || telemetry.phase() != REALTIME_CLIP_PRACTICE_IDLE || !telemetry.xrunsKnown() || telemetry.xruns() != 0ULL) { return 1; }
+if (transport.pollPracticeTelemetry().kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY) { return 1; }
+transport.suspend();
+transport.close();</code></pre>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.RealtimeClipPracticeTelemetry">
+<h3><span class="kind">constructor</span> RealtimeClipPracticeTelemetry.RealtimeClipPracticeTelemetry</h3>
+<pre class="signature"><code>public RealtimeClipPracticeTelemetry(long long deviceFrame, long long mappingGeneration, long long mappedTransportFrame, RealtimeClipPracticePhase phase, RealtimeClipInputMonitorState monitorState, unsigned long long callbacks, unsigned long long capturedInputFrames, unsigned long long monitoredInputFrames, unsigned long long droppedInputFrames, unsigned long long droppedTelemetrySnapshots, unsigned long long countInClicks, unsigned long long metronomeClicks, int inputPeakPermille, bool inputLatencyKnown, long long inputLatencyFrames, bool xrunsKnown, unsigned long long xruns, unsigned long long callbackViolations)</code></pre>
+<p>Makes a snapshot; the transport makes them in <code>pollPracticeTelemetry</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime practice telemetry&quot; when <code>deviceFrame</code>, <code>mappingGeneration</code> or <code>inputLatencyFrames</code> is negative, <code>inputPeakPermille</code> is outside 0 to 1000, or a latency or xrun count is nonzero while marked unknown</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.deviceFrame">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.deviceFrame</h3>
+<pre class="signature"><code>public long long deviceFrame()</code></pre>
+<p>The output device frame after the block.</p>
+<h4>Returns</h4>
+<p>a frame of the output device's timeline</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.mappingGeneration">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.mappingGeneration</h3>
+<pre class="signature"><code>public long long mappingGeneration()</code></pre>
+<p>The transport's mapping generation after the block.</p>
+<h4>Returns</h4>
+<p>the generation captured input carries</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.mappedTransportFrame">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.mappedTransportFrame</h3>
+<pre class="signature"><code>public long long mappedTransportFrame()</code></pre>
+<p>The last practice frame the block mapped.</p>
+<h4>Returns</h4>
+<p>a practice frame; negative only during a count-in that started before practice frame 0</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.phase">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.phase</h3>
+<pre class="signature"><code>public RealtimeClipPracticePhase phase()</code></pre>
+<p>Where the practice layer is.</p>
+<h4>Returns</h4>
+<p>the phase</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.monitorState">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.monitorState</h3>
+<pre class="signature"><code>public RealtimeClipInputMonitorState monitorState()</code></pre>
+<p>What input monitoring did in the block.</p>
+<h4>Returns</h4>
+<p>the monitor state</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.callbacks">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.callbacks</h3>
+<pre class="signature"><code>public unsigned long long callbacks()</code></pre>
+<p>How many blocks the transport has rendered.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.capturedInputFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.capturedInputFrames</h3>
+<pre class="signature"><code>public unsigned long long capturedInputFrames()</code></pre>
+<p>Input frames captured so far.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.monitoredInputFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.monitoredInputFrames</h3>
+<pre class="signature"><code>public unsigned long long monitoredInputFrames()</code></pre>
+<p>Input frames mixed into the output so far.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.droppedInputFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.droppedInputFrames</h3>
+<pre class="signature"><code>public unsigned long long droppedInputFrames()</code></pre>
+<p>Captured frames lost because the capture queue was full.</p>
+<p>Poll <code>pollPracticeInput</code> more often or raise <code>RealtimeClipTransportLimits.captureCapacity</code>.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.droppedTelemetrySnapshots">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.droppedTelemetrySnapshots</h3>
+<pre class="signature"><code>public unsigned long long droppedTelemetrySnapshots()</code></pre>
+<p>Snapshots lost because the telemetry queue was full.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.countInClicks">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.countInClicks</h3>
+<pre class="signature"><code>public unsigned long long countInClicks()</code></pre>
+<p>Count-in clicks played so far.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.metronomeClicks">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.metronomeClicks</h3>
+<pre class="signature"><code>public unsigned long long metronomeClicks()</code></pre>
+<p>Metronome clicks played after the count-in so far.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.inputPeakPermille">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.inputPeakPermille</h3>
+<pre class="signature"><code>public int inputPeakPermille()</code></pre>
+<p>The loudest monitored-channel sample since the previous snapshot.</p>
+<h4>Returns</h4>
+<p>thousandths of full scale, 0 to 1000</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.inputLatencyKnown">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.inputLatencyKnown</h3>
+<pre class="signature"><code>public bool inputLatencyKnown()</code></pre>
+<p>Whether the configured input latency is a measured value.</p>
+<h4>Returns</h4>
+<p>the configuration's <code>inputLatencyKnown()</code></p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.inputLatencyFrames">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.inputLatencyFrames</h3>
+<pre class="signature"><code>public long long inputLatencyFrames()</code></pre>
+<p>The configured input latency.</p>
+<h4>Returns</h4>
+<p>device frames, 0 when not known</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.xrunsKnown">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.xrunsKnown</h3>
+<pre class="signature"><code>public bool xrunsKnown()</code></pre>
+<p>Whether the xrun count is known.</p>
+<p><code>RealtimeClipTransport</code> tracks audio discontinuities reported through <code>AudioBlockView</code> flags, frame gaps, and stream restarts after the initial block, so this is true once at least one block has been rendered.</p>
+<h4>Returns</h4>
+<p>true when xruns are tracked for this snapshot</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.xruns">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.xruns</h3>
+<pre class="signature"><code>public unsigned long long xruns()</code></pre>
+<p>Observed device overruns, underruns, and stream discontinuities.</p>
+<h4>Returns</h4>
+<p>cumulative xrun count, or 0 unless <code>xrunsKnown()</code> is true</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetry.callbackViolations">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetry.callbackViolations</h3>
+<pre class="signature"><code>public unsigned long long callbackViolations()</code></pre>
+<p>How often the callback could not keep the practice mapping consistent.</p>
+<p>It counts frames it could not map, mapping restarts that lost the previous anchor, and an exhausted generation counter. It stays 0 in normal use.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPollKind">
+<h2><span class="kind">enum</span> RealtimeClipPracticeTelemetryPollKind</h2>
+<pre class="signature"><code>enum RealtimeClipPracticeTelemetryPollKind</code></pre>
+<p>What polling for practice telemetry found.</p>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE</code></pre>
+<p>A snapshot.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY">
+<h3><span class="kind">value</span> RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY</code></pre>
+<p>No block has been rendered since the last poll.</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE">
+<h3><span class="kind">value</span> RealtimeClipPracticeTelemetryPollKind.REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE</h3>
+<pre class="signature"><code>REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE</code></pre>
+<p>The transport is closed.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll">
+<h2><span class="kind">class</span> RealtimeClipPracticeTelemetryPoll</h2>
+<pre class="signature"><code>class RealtimeClipPracticeTelemetryPoll</code></pre>
+<p>The result of polling a transport for practice telemetry.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Transport.RealtimeClipPractice;
+
+var poll = RealtimeClipPracticeTelemetryPoll.unavailable();
+if (poll.kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE) { return 1; }
+bool threw = false;
+try { poll.telemetry(); } catch (string error) { threw = error == &quot;realtime practice telemetry is unavailable&quot;; }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll.available">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetryPoll.available</h3>
+<pre class="signature"><code>class RealtimeClipPracticeTelemetryPoll available(RealtimeClipPracticeTelemetry telemetry)</code></pre>
+<p>A poll that found a snapshot.</p>
+<h4>Returns</h4>
+<p>a poll holding <code>telemetry</code></p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll.empty">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetryPoll.empty</h3>
+<pre class="signature"><code>class RealtimeClipPracticeTelemetryPoll empty()</code></pre>
+<p>A poll that found nothing.</p>
+<h4>Returns</h4>
+<p>an empty poll</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll.unavailable">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetryPoll.unavailable</h3>
+<pre class="signature"><code>class RealtimeClipPracticeTelemetryPoll unavailable()</code></pre>
+<p>A poll of a closed transport.</p>
+<h4>Returns</h4>
+<p>an unavailable poll</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll.kind">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetryPoll.kind</h3>
+<pre class="signature"><code>public RealtimeClipPracticeTelemetryPollKind kind()</code></pre>
+<p>What the poll found.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="RealtimeClipPracticeTelemetryPoll.telemetry">
+<h3><span class="kind">method</span> RealtimeClipPracticeTelemetryPoll.telemetry</h3>
+<pre class="signature"><code>public RealtimeClipPracticeTelemetry telemetry()</code></pre>
+<p>The snapshot.</p>
+<h4>Returns</h4>
+<p>the telemetry of an available poll</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime practice telemetry is unavailable&quot; when the poll is empty or unavailable</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

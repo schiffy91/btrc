@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPSC · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li class="current"><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+<ul>
+<li><a href="../../Media/Realtime/MPSC.html">MPSC</a></li>
+<li><a href="../../Media/Realtime/OwnedBuffer.html">OwnedBuffer</a></li>
+<li><a href="../../Media/Realtime/RealtimeClock.html">RealtimeClock</a></li>
+<li><a href="../../Media/Realtime/SPSC.html">SPSC</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SPSC</h1>
+<p class="crumbs"><a href="../../Media/Realtime/index.html">Media.Realtime</a></p>
+<pre class="import"><code>import Library.Media.Realtime.SPSC;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded single-producer, single-consumer queues that never lock or allocate after they are opened.</p>
+<p>One thread pushes and one other thread pops. Each value is copied into a fixed ring of slots, and the two threads meet only through an acquire and a release of two atomic cursors, so a realtime thread (an audio callback, say) can exchange values with a control thread without waiting on it. A push to a full queue and a pop from an empty one return false at once.</p>
+<p><code>SPSCQueues</code> is the raw boundary that stored realtime callbacks use: <code>tryOpen</code> reports a typed failure and hands out one owning pointer, and <code>tryPushBorrowed</code> and <code>tryPopBorrowed</code> (both <code>@realtime</code>) only borrow it. <code>SPSCQueue&lt;T&gt;</code> is the managed, typed wrapper for ordinary code; its constructor throws when the queue cannot be opened. Either way, close a queue only after both threads have stopped using it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.SPSC;
+
+SPSCQueue&lt;int&gt; queue = SPSCQueue(64u);
+Thread&lt;int&gt; producer = spawn(() =&gt; {
+    for (int value = 1; value &lt;= 1000; value++) {
+        while (!queue.tryPush(value)) {}
+    }
+    return 0;
+});
+int total = 0;
+int received = 0;
+while (received &lt; 1000) {
+    int value = 0;
+    if (queue.tryPop(&amp;value)) {
+        total += value;
+        received++;
+    }
+}
+if (producer.join() != 0 || total != 500500) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#SPSCQueueOpenKind"><code>SPSCQueueOpenKind</code></a> <span class="kind">enum</span> The outcome of opening a queue.</li>
+<li><a href="#SPSCQueueStorage"><code>SPSCQueueStorage</code></a> <span class="kind">struct</span> The owner token of one raw queue: its slots, the size of one value and the two cursors.</li>
+<li><a href="#SPSCQueueCursor"><code>SPSCQueueCursor</code></a> <span class="kind">enum</span> The indexes of a queue's two cursors in <code>SPSCQueueStorage.cursors</code>.</li>
+<li><a href="#SPSCQueues"><code>SPSCQueues</code></a> <span class="kind">class</span> The raw queue boundary: open, push, pop and close an <code>SPSCQueueStorage</code> through a pointer.</li>
+<li><a href="#SPSCQueue"><code>SPSCQueue</code></a> <span class="kind">class</span> A typed, bounded queue between one producer thread and one consumer thread.</li>
+</ul>
+<section class="symbol" id="SPSCQueueOpenKind">
+<h2><span class="kind">enum</span> SPSCQueueOpenKind</h2>
+<pre class="signature"><code>enum SPSCQueueOpenKind</code></pre>
+<p>The outcome of opening a queue.</p>
+<p class="see">See also: <a href="../../Media/Realtime/SPSC.html#SPSCQueues.tryOpen"><code>SPSCQueues.tryOpen</code></a></p>
+<section class="symbol" id="SPSCQueueOpenKind.SPSC_QUEUE_OPENED">
+<h3><span class="kind">value</span> SPSCQueueOpenKind.SPSC_QUEUE_OPENED</h3>
+<pre class="signature"><code>SPSC_QUEUE_OPENED = 0</code></pre>
+<p>The queue is allocated and empty.</p>
+</section>
+<section class="symbol" id="SPSCQueueOpenKind.SPSC_QUEUE_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> SPSCQueueOpenKind.SPSC_QUEUE_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>SPSC_QUEUE_INVALID_ARGUMENT = 1</code></pre>
+<p>The output pointer was null or the value size was 0.</p>
+</section>
+<section class="symbol" id="SPSCQueueOpenKind.SPSC_QUEUE_CAPACITY_OUT_OF_RANGE">
+<h3><span class="kind">value</span> SPSCQueueOpenKind.SPSC_QUEUE_CAPACITY_OUT_OF_RANGE</h3>
+<pre class="signature"><code>SPSC_QUEUE_CAPACITY_OUT_OF_RANGE = 2</code></pre>
+<p>The capacity was 0 or <code>UINT_MAX</code>.</p>
+</section>
+<section class="symbol" id="SPSCQueueOpenKind.SPSC_QUEUE_SIZE_OVERFLOW">
+<h3><span class="kind">value</span> SPSCQueueOpenKind.SPSC_QUEUE_SIZE_OVERFLOW</h3>
+<pre class="signature"><code>SPSC_QUEUE_SIZE_OVERFLOW = 3</code></pre>
+<p>The slots' total size does not fit in a <code>size_t</code>.</p>
+</section>
+<section class="symbol" id="SPSCQueueOpenKind.SPSC_QUEUE_OUT_OF_MEMORY">
+<h3><span class="kind">value</span> SPSCQueueOpenKind.SPSC_QUEUE_OUT_OF_MEMORY</h3>
+<pre class="signature"><code>SPSC_QUEUE_OUT_OF_MEMORY = 4</code></pre>
+<p>An allocation failed.</p>
+</section>
+</section>
+<section class="symbol" id="SPSCQueueStorage">
+<h2><span class="kind">struct</span> SPSCQueueStorage</h2>
+<pre class="signature"><code>struct SPSCQueueStorage</code></pre>
+<p>The owner token of one raw queue: its slots, the size of one value and the two cursors.</p>
+<p>The ring has one slot more than the capacity, so a full queue and an empty one look different. Treat it as opaque and pass it to <code>SPSCQueues</code>.</p>
+<p class="see">See also: <a href="../../Media/Realtime/SPSC.html#SPSCQueues"><code>SPSCQueues</code></a></p>
+<section class="symbol" id="SPSCQueueStorage.values">
+<h3><span class="kind">field</span> SPSCQueueStorage.values</h3>
+<pre class="signature"><code>unsigned char* values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SPSCQueueStorage.valueSize">
+<h3><span class="kind">field</span> SPSCQueueStorage.valueSize</h3>
+<pre class="signature"><code>size_t valueSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SPSCQueueStorage.slotCount">
+<h3><span class="kind">field</span> SPSCQueueStorage.slotCount</h3>
+<pre class="signature"><code>uint slotCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SPSCQueueStorage.cursors">
+<h3><span class="kind">field</span> SPSCQueueStorage.cursors</h3>
+<pre class="signature"><code>Atomic&lt;uint&gt;* cursors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SPSCQueueCursor">
+<h2><span class="kind">enum</span> SPSCQueueCursor</h2>
+<pre class="signature"><code>enum SPSCQueueCursor</code></pre>
+<p>The indexes of a queue's two cursors in <code>SPSCQueueStorage.cursors</code>.</p>
+<section class="symbol" id="SPSCQueueCursor.SPSC_QUEUE_WRITE_CURSOR">
+<h3><span class="kind">value</span> SPSCQueueCursor.SPSC_QUEUE_WRITE_CURSOR</h3>
+<pre class="signature"><code>SPSC_QUEUE_WRITE_CURSOR = 0</code></pre>
+<p>The next slot the producer writes.</p>
+</section>
+<section class="symbol" id="SPSCQueueCursor.SPSC_QUEUE_READ_CURSOR">
+<h3><span class="kind">value</span> SPSCQueueCursor.SPSC_QUEUE_READ_CURSOR</h3>
+<pre class="signature"><code>SPSC_QUEUE_READ_CURSOR = 1</code></pre>
+<p>The next slot the consumer reads.</p>
+</section>
+<section class="symbol" id="SPSCQueueCursor.SPSC_QUEUE_CURSOR_COUNT">
+<h3><span class="kind">value</span> SPSCQueueCursor.SPSC_QUEUE_CURSOR_COUNT</h3>
+<pre class="signature"><code>SPSC_QUEUE_CURSOR_COUNT = 2</code></pre>
+<p>How many cursors a queue has.</p>
+</section>
+</section>
+<section class="symbol" id="SPSCQueues">
+<h2><span class="kind">class</span> SPSCQueues</h2>
+<pre class="signature"><code>class SPSCQueues</code></pre>
+<p>The raw queue boundary: open, push, pop and close an <code>SPSCQueueStorage</code> through a pointer.</p>
+<p>A value is a block of <code>valueSize</code> bytes copied in and out. One thread may push and one other thread may pop at the same time; more than one of either is a data race.</p>
+<h4>Example: A queue a realtime callback drains</h4>
+<pre class="example"><code>import Library.Media.Realtime.SPSC;
+
+struct SPSCQueueStorage* events = null;
+if (SPSCQueues.tryOpen(2u, sizeof(int), &amp;events) != SPSC_QUEUE_OPENED) { return 1; }
+int first = 10;
+int second = 20;
+int third = 30;
+bool ok = SPSCQueues.tryPushBorrowed(events, &amp;first) &amp;&amp; SPSCQueues.tryPushBorrowed(events, &amp;second);
+ok = ok &amp;&amp; !SPSCQueues.tryPushBorrowed(events, &amp;third);
+int received = 0;
+ok = ok &amp;&amp; SPSCQueues.tryPopBorrowed(events, &amp;received) &amp;&amp; received == 10;
+SPSCQueues.close(&amp;events);
+if (!ok || events != null) { return 1; }</code></pre>
+<section class="symbol" id="SPSCQueues.nextCursor">
+<h3><span class="kind">method</span> SPSCQueues.nextCursor</h3>
+<pre class="signature"><code>@realtime class uint nextCursor(uint cursor, uint slotCount)</code></pre>
+<p>The ring position after <code>cursor</code>, wrapping to 0 at <code>slotCount</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>cursor</code></dt><dd>a slot index below <code>slotCount</code></dd>
+<dt><code>slotCount</code></dt><dd>the number of slots in the ring</dd>
+</dl>
+<h4>Returns</h4>
+<p>the next slot index</p>
+</section>
+<section class="symbol" id="SPSCQueues.copyBytes">
+<h3><span class="kind">method</span> SPSCQueues.copyBytes</h3>
+<pre class="signature"><code>@realtime class void copyBytes(unsigned char* destination, const unsigned char* source, size_t count)</code></pre>
+<p>Copies <code>count</code> bytes with a plain loop, so a realtime thread never calls into the C library.</p>
+<p>The two ranges must not overlap.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>destination</code></dt><dd>where the bytes go</dd>
+<dt><code>source</code></dt><dd>the bytes to copy</dd>
+<dt><code>count</code></dt><dd>how many bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="SPSCQueues.tryOpen">
+<h3><span class="kind">method</span> SPSCQueues.tryOpen</h3>
+<pre class="signature"><code>class SPSCQueueOpenKind tryOpen(uint capacity, size_t valueSize, struct SPSCQueueStorage** output)</code></pre>
+<p>Allocates an empty queue that holds up to <code>capacity</code> values of <code>valueSize</code> bytes.</p>
+<p>Nothing is allocated unless every allocation succeeds.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>the most values the queue holds, from 1 to <code>UINT_MAX - 1</code></dd>
+<dt><code>valueSize</code></dt><dd>the size of one value, such as <code>sizeof(int)</code></dd>
+<dt><code>output</code></dt><dd>receives the owner token, or null on any failure</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>SPSC_QUEUE_OPENED</code>, or the reason the queue was not opened</p>
+</section>
+<section class="symbol" id="SPSCQueues.tryPushBorrowed">
+<h3><span class="kind">method</span> SPSCQueues.tryPushBorrowed</h3>
+<pre class="signature"><code>@realtime class bool tryPushBorrowed(struct SPSCQueueStorage* queue, const void* value)</code></pre>
+<p>Copies one value into the queue, from the producer thread.</p>
+<p>Never blocks, locks or allocates.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>queue</code></dt><dd>the owner token</dd>
+<dt><code>value</code></dt><dd>the <code>valueSize</code> bytes to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the queue is full or either argument is null</p>
+</section>
+<section class="symbol" id="SPSCQueues.tryPopBorrowed">
+<h3><span class="kind">method</span> SPSCQueues.tryPopBorrowed</h3>
+<pre class="signature"><code>@realtime class bool tryPopBorrowed(struct SPSCQueueStorage* queue, void* output)</code></pre>
+<p>Copies the oldest value out of the queue, from the consumer thread.</p>
+<p>Never blocks, locks or allocates.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>queue</code></dt><dd>the owner token</dd>
+<dt><code>output</code></dt><dd>where the <code>valueSize</code> bytes go; left unchanged when nothing is popped</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the queue is empty or either argument is null</p>
+</section>
+<section class="symbol" id="SPSCQueues.close">
+<h3><span class="kind">method</span> SPSCQueues.close</h3>
+<pre class="signature"><code>class void close(struct SPSCQueueStorage** owner)</code></pre>
+<p>Frees a queue and sets the caller's token to null.</p>
+<p>Call it only after both threads have stopped using the queue. A null token, or a pointer to one, is ignored, so closing twice through the same variable is safe.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the variable that holds the token</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="SPSCQueue">
+<h2><span class="kind">class</span> SPSCQueue</h2>
+<pre class="signature"><code>class SPSCQueue&lt;T&gt;</code></pre>
+<p>A typed, bounded queue between one producer thread and one consumer thread.</p>
+<p><code>T</code> should be plain data: values are copied as bytes. The queue frees its storage on <code>close</code> or when it is released; after that every push and pop returns false.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.SPSC;
+
+SPSCQueue&lt;int&gt; queue = SPSCQueue(2u);
+if (queue.capacity() != 2u || !queue.tryPush(1) || !queue.tryPush(2) || queue.tryPush(3)) { return 1; }
+int value = 0;
+if (queue.length != 2u || !queue.tryPop(&amp;value) || value != 1 || queue.length != 1u) { return 1; }
+bool threw = false;
+try { SPSCQueue&lt;int&gt; empty = SPSCQueue(0u); } catch (string message) { threw = message.startsWith(&quot;SPSCQueue construction failed&quot;); }
+if (!threw) { return 1; }</code></pre>
+<section class="symbol" id="SPSCQueue.SPSCQueue">
+<h3><span class="kind">constructor</span> SPSCQueue.SPSCQueue</h3>
+<pre class="signature"><code>public SPSCQueue(uint capacity)</code></pre>
+<p>Opens an empty queue that holds up to <code>capacity</code> values.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>the most values the queue holds, from 1 to <code>UINT_MAX - 1</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SPSCQueue construction failed (&lt;kind&gt;)&quot;, with the <code>SPSCQueueOpenKind</code>, when the capacity is out of range, the size overflows or memory runs out</li>
+</ul>
+</section>
+<section class="symbol" id="SPSCQueue.length">
+<h3><span class="kind">property</span> SPSCQueue.length</h3>
+<pre class="signature"><code>public uint length</code></pre>
+<p>The number of values waiting.</p>
+<p>While the other thread is working the count may already be out of date when it is returned. It is 0 after <code>close</code>.</p>
+</section>
+<section class="symbol" id="SPSCQueue.capacity">
+<h3><span class="kind">method</span> SPSCQueue.capacity</h3>
+<pre class="signature"><code>public uint capacity()</code></pre>
+<p>The most values the queue holds.</p>
+<h4>Returns</h4>
+<p>the capacity it was opened with, or 0 after <code>close</code></p>
+</section>
+<section class="symbol" id="SPSCQueue.tryPush">
+<h3><span class="kind">method</span> SPSCQueue.tryPush</h3>
+<pre class="signature"><code>public bool tryPush(T value)</code></pre>
+<p>Copies a value into the queue, from the producer thread.</p>
+<p>Never blocks or allocates.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the value to add</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the queue is full or closed</p>
+</section>
+<section class="symbol" id="SPSCQueue.tryPop">
+<h3><span class="kind">method</span> SPSCQueue.tryPop</h3>
+<pre class="signature"><code>public bool tryPop(T* output)</code></pre>
+<p>Takes the oldest value out of the queue, from the consumer thread.</p>
+<p>Never blocks or allocates.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>output</code></dt><dd>where the value goes; left unchanged when nothing is popped</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the queue is empty or closed, or <code>output</code> is null</p>
+</section>
+<section class="symbol" id="SPSCQueue.close">
+<h3><span class="kind">method</span> SPSCQueue.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Frees the queue; later calls do nothing.</p>
+<p>Call it only after both threads have stopped using the queue.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections.List · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Collections.List</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Collections.List;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p><code>List&lt;T&gt;</code>, a singly linked list with O(1) insertion at both ends and removal at the front.</p>
+<p>The list owns its first node and each node owns the next, so dropping a node releases the rest of the chain behind it unless something else refers to it. Reaching an index walks the chain from the front, so <code>get</code>, <code>set</code>, <code>insert</code>, <code>remove</code> and <code>popBack</code> are O(n). A <code>for</code> loop over a list follows the links directly and costs O(n) in all.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.List;
+
+List&lt;string&gt; queue = List();
+queue.pushBack(&quot;b&quot;);
+queue.pushBack(&quot;c&quot;);
+queue.pushFront(&quot;a&quot;);
+if (queue.length != 3 || queue.front() != &quot;a&quot; || queue.back() != &quot;c&quot;) { return 1; }
+if (queue.popFront() != &quot;a&quot; || queue.get(1) != &quot;c&quot;) { return 1; }
+string joined = &quot;&quot;;
+for item in queue { joined = joined + item; }
+if (joined != &quot;bc&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ListNode"><code>ListNode</code></a> <span class="kind">class</span> One link of a <code>List</code>: a value and the node after it.</li>
+<li><a href="#List"><code>List</code></a> <span class="kind">class</span> A singly linked sequence of <code>T</code> that tracks its first and last node.</li>
+</ul>
+<section class="symbol" id="ListNode">
+<h2><span class="kind">class</span> ListNode</h2>
+<pre class="signature"><code>class ListNode&lt;T&gt;</code></pre>
+<p>One link of a <code>List</code>: a value and the node after it.</p>
+<p><code>List.headNode</code> hands out the first node for a manual walk. Changing <code>next</code> by hand bypasses the list's length and tail, so treat the chain as read-only unless the list is no longer used.</p>
+<section class="symbol" id="ListNode.value">
+<h3><span class="kind">field</span> ListNode.value</h3>
+<pre class="signature"><code>public T value</code></pre>
+<p>The element this node holds.</p>
+</section>
+<section class="symbol" id="ListNode.next">
+<h3><span class="kind">field</span> ListNode.next</h3>
+<pre class="signature"><code>public ListNode&lt;T&gt;? next</code></pre>
+<p>The following node, or null for the last node.</p>
+</section>
+<section class="symbol" id="ListNode.ListNode">
+<h3><span class="kind">constructor</span> ListNode.ListNode</h3>
+<pre class="signature"><code>public ListNode(T val)</code></pre>
+<p>Creates an unlinked node holding <code>val</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the element</dd>
+</dl>
+</section>
+<section class="symbol" id="ListNode.copiedValue">
+<h3><span class="kind">method</span> ListNode.copiedValue</h3>
+<pre class="signature"><code>public T copiedValue()</code></pre>
+<p>The node's value, read through a call.</p>
+<p><code>popFront</code> and <code>popBack</code> use it to hand the value out before they drop the node.</p>
+<h4>Returns</h4>
+<p><code>value</code></p>
+</section>
+</section>
+<section class="symbol" id="List">
+<h2><span class="kind">class</span> List</h2>
+<pre class="signature"><code>class List&lt;T&gt; implements Iterable</code></pre>
+<p>A singly linked sequence of <code>T</code> that tracks its first and last node.</p>
+<p>A list is an object: assigning it shares the same chain. It holds a reference to every element it stores. A list does no locking: guard one that several threads use.</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector"><code>Vector</code></a></p>
+<section class="symbol" id="List.List">
+<h3><span class="kind">constructor</span> List.List</h3>
+<pre class="signature"><code>public List()</code></pre>
+<p>Creates an empty list.</p>
+</section>
+<section class="symbol" id="List.pushBack">
+<h3><span class="kind">method</span> List.pushBack</h3>
+<pre class="signature"><code>public void pushBack(T val)</code></pre>
+<p>Appends an element at the end, in O(1).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the element; the list keeps a reference to it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List length overflow&quot; when the list already holds 2147483647 elements</li>
+</ul>
+</section>
+<section class="symbol" id="List.pushFront">
+<h3><span class="kind">method</span> List.pushFront</h3>
+<pre class="signature"><code>public void pushFront(T val)</code></pre>
+<p>Inserts an element at the front, in O(1).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the element; the list keeps a reference to it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List length overflow&quot; when the list already holds 2147483647 elements</li>
+</ul>
+</section>
+<section class="symbol" id="List.push">
+<h3><span class="kind">method</span> List.push</h3>
+<pre class="signature"><code>public void push(T val)</code></pre>
+<p>Appends an element at the end; the same as <code>pushBack</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the element</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List length overflow&quot; when the list already holds 2147483647 elements</li>
+</ul>
+</section>
+<section class="symbol" id="List.popBack">
+<h3><span class="kind">method</span> List.popBack</h3>
+<pre class="signature"><code>public T popBack()</code></pre>
+<p>Removes the last element and returns it.</p>
+<p>A singly linked list has no back links, so this walks the whole chain: O(n). Use a <code>Vector</code> for a stack.</p>
+<h4>Returns</h4>
+<p>the element that was last</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List popBack from empty list&quot; when the list is empty</li>
+</ul>
+</section>
+<section class="symbol" id="List.popFront">
+<h3><span class="kind">method</span> List.popFront</h3>
+<pre class="signature"><code>public T popFront()</code></pre>
+<p>Removes the first element and returns it, in O(1).</p>
+<h4>Returns</h4>
+<p>the element that was first</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List popFront from empty list&quot; when the list is empty</li>
+</ul>
+</section>
+<section class="symbol" id="List.pop">
+<h3><span class="kind">method</span> List.pop</h3>
+<pre class="signature"><code>public T pop()</code></pre>
+<p>Removes the last element and returns it; the same as <code>popBack</code>, O(n).</p>
+<h4>Returns</h4>
+<p>the element that was last</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List popBack from empty list&quot; when the list is empty</li>
+</ul>
+</section>
+<section class="symbol" id="List.front">
+<h3><span class="kind">method</span> List.front</h3>
+<pre class="signature"><code>public T front()</code></pre>
+<p>The first element, without removing it.</p>
+<h4>Returns</h4>
+<p>the element at the front</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List.front() on empty list&quot; when the list is empty</li>
+</ul>
+</section>
+<section class="symbol" id="List.back">
+<h3><span class="kind">method</span> List.back</h3>
+<pre class="signature"><code>public T back()</code></pre>
+<p>The last element, without removing it, in O(1).</p>
+<h4>Returns</h4>
+<p>the element at the back</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List.back() on empty list&quot; when the list is empty</li>
+</ul>
+</section>
+<section class="symbol" id="List.get">
+<h3><span class="kind">method</span> List.get</h3>
+<pre class="signature"><code>public T get(int idx)</code></pre>
+<p>The element at an index, found by walking from the front: O(idx).</p>
+<p><code>items[i]</code> calls this method.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>a zero-based index</dd>
+</dl>
+<h4>Returns</h4>
+<p>the element at <code>idx</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="List.set">
+<h3><span class="kind">method</span> List.set</h3>
+<pre class="signature"><code>public void set(int idx, T val)</code></pre>
+<p>Replaces the element at an index, found by walking from the front: O(idx).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>a zero-based index</dd>
+<dt><code>val</code></dt><dd>the new element</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="List.isEmpty">
+<h3><span class="kind">method</span> List.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the list has no elements.</p>
+<h4>Returns</h4>
+<p>true when <code>length</code> is 0</p>
+</section>
+<section class="symbol" id="List.headNode">
+<h3><span class="kind">method</span> List.headNode</h3>
+<pre class="signature"><code>public ListNode&lt;T&gt;? headNode()</code></pre>
+<p>The first node of the chain, for walking it by hand.</p>
+<h4>Returns</h4>
+<p>the first node, or null for an empty list</p>
+</section>
+<section class="symbol" id="List.contains">
+<h3><span class="kind">method</span> List.contains</h3>
+<pre class="signature"><code>public bool contains(T val)</code></pre>
+<p>Whether any element equals <code>val</code>, by a linear walk.</p>
+<p>Strings compare by content, numbers by value and objects by identity.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when an element equals <code>val</code></p>
+</section>
+<section class="symbol" id="List.indexOf">
+<h3><span class="kind">method</span> List.indexOf</h3>
+<pre class="signature"><code>public int indexOf(T val)</code></pre>
+<p>The index of the first element equal to <code>val</code>, by a linear walk.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lowest matching index, or -1 when none matches</p>
+</section>
+<section class="symbol" id="List.insert">
+<h3><span class="kind">method</span> List.insert</h3>
+<pre class="signature"><code>public void insert(int idx, T val)</code></pre>
+<p>Inserts an element before index <code>idx</code>.</p>
+<p>Inserting at 0 or at <code>length</code> is O(1); anywhere else walks to the node before <code>idx</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>where the element goes; <code>length</code> appends</dd>
+<dt><code>val</code></dt><dd>the element; the list keeps a reference to it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List insert index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length</code>, or &quot;List length overflow&quot; when the list is full</li>
+</ul>
+</section>
+<section class="symbol" id="List.remove">
+<h3><span class="kind">method</span> List.remove</h3>
+<pre class="signature"><code>public void remove(int idx)</code></pre>
+<p>Removes the element at an index.</p>
+<p>Removing index 0 is O(1); any other index walks to the node before it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>a zero-based index</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;List remove index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="List.reverse">
+<h3><span class="kind">method</span> List.reverse</h3>
+<pre class="signature"><code>public void reverse()</code></pre>
+<p>Reverses the order of the elements, in O(n).</p>
+<p>The list gets a new chain of nodes, so a node from an earlier <code>headNode</code> call no longer belongs to it.</p>
+</section>
+<section class="symbol" id="List.clear">
+<h3><span class="kind">method</span> List.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every element.</p>
+<p>The nodes are released one at a time from the front, so clearing a long list does not recurse.</p>
+</section>
+<section class="symbol" id="List.free">
+<h3><span class="kind">method</span> List.free</h3>
+<pre class="signature"><code>public void free()</code></pre>
+<p>Removes every element; the same as <code>clear</code>.</p>
+</section>
+<section class="symbol" id="List.toVector">
+<h3><span class="kind">method</span> List.toVector</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; toVector()</code></pre>
+<p>A new vector with the elements in list order.</p>
+<h4>Returns</h4>
+<p>the elements, front first</p>
+</section>
+<section class="symbol" id="List.iterLen">
+<h3><span class="kind">method</span> List.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of elements.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="List.iterGet">
+<h3><span class="kind">method</span> List.iterGet</h3>
+<pre class="signature"><code>public T iterGet(int n)</code></pre>
+<p>Returns the element at index <code>n</code> during iteration. Finding a list element by index takes O(n).</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>n</code> is negative or at least <code>length</code></li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

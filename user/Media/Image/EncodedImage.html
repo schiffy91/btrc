@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EncodedImage · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>EncodedImage</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.EncodedImage;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded decoding of encoded images from untrusted bytes, the same contract on every platform.</p>
+<p>A decoder recognizes a format by its content, never by a file name or extension; <code>EncodedImageSignature.sniff</code> is the one table of signatures they all use. PNG, JPEG, strip-based linear TIFF and DDS decode on every platform. GIF and other TIFF layouts decode only through Apple's ImageIO on macOS and iOS, and other decoders report them as <code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code>.</p>
+<p><code>IEncodedImageDecoder.decode</code> is synchronous and reports failure as a status instead of throwing. It reads the input only until it returns, and checks the input's length and the image's dimensions against <code>EncodedImageDecodeLimits</code> before it allocates a raster. A successful result owns one tightly packed, top-down, straight-alpha RGBA <code>Image</code>; a failure owns no image.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.PortableEncodedImageDecoder;
+
+IEncodedImageDecoder decoder = PortableEncodedImageDecoder();
+var limits = EncodedImageDecodeLimits(1 &lt;&lt; 20, 4096, 4096, 16000000LL);
+EncodedImageDecodeResult result = decoder.decode(Bytes.fromString(&quot;not an image&quot;), limits);
+if (result.succeeded() || result.status() != ENCODED_IMAGE_DECODE_UNSUPPORTED) { return 1; }
+if (result.message() != &quot;encoded image format is unsupported&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#EncodedImageDecodeStatus"><code>EncodedImageDecodeStatus</code></a> <span class="kind">enum</span> Why a decode succeeded or failed.</li>
+<li><a href="#encodedImageDecodeStatusMessage"><code>encodedImageDecodeStatusMessage</code></a> <span class="kind">function</span> A short English description of a status, for logs and error messages.</li>
+<li><a href="#EncodedImageFormat"><code>EncodedImageFormat</code></a> <span class="kind">enum</span> The formats <code>EncodedImageSignature.sniff</code> recognizes.</li>
+<li><a href="#EncodedImageSignature"><code>EncodedImageSignature</code></a> <span class="kind">class</span> The content signatures, request checks and result constructors that every decoder shares.</li>
+<li><a href="#EncodedImageDecodeLimits"><code>EncodedImageDecodeLimits</code></a> <span class="kind">class</span> The largest input and image one decode may accept.</li>
+<li><a href="#EncodedImageDecodeResult"><code>EncodedImageDecodeResult</code></a> <span class="kind">class</span> The outcome of one decode: a status, and the image when it succeeded.</li>
+<li><a href="#IEncodedImageDecoder"><code>IEncodedImageDecoder</code></a> <span class="kind">interface</span> A bounded, synchronous decoder of encoded image bytes.</li>
+<li><a href="#IEncodedImageFormatDecoder"><code>IEncodedImageFormatDecoder</code></a> <span class="kind">interface</span> A platform codec behind <code>EncodedImageDispatch</code>: it decodes a request the dispatcher has already admitted and recognized.</li>
+</ul>
+<section class="symbol" id="EncodedImageDecodeStatus">
+<h2><span class="kind">enum</span> EncodedImageDecodeStatus</h2>
+<pre class="signature"><code>enum EncodedImageDecodeStatus</code></pre>
+<p>Why a decode succeeded or failed.</p>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_OK">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_OK</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_OK</code></pre>
+<p>The image was decoded.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_INVALID_ARGUMENT</code></pre>
+<p>The input was null or empty, or the limits were null.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_UNSUPPORTED">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_UNSUPPORTED</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code></pre>
+<p>The content is in no format the decoder reads, or in a variant of one it does not, such as a DDS cube map.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_CORRUPT">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_CORRUPT</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_CORRUPT</code></pre>
+<p>The content starts like a supported format but is malformed or truncated.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED</code></pre>
+<p>The input or the image exceeds the limits, or a bound of the codec itself.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_OUT_OF_MEMORY">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_OUT_OF_MEMORY</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_OUT_OF_MEMORY</code></pre>
+<p>The raster or a working buffer could not be allocated.</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_FAILED">
+<h3><span class="kind">value</span> EncodedImageDecodeStatus.ENCODED_IMAGE_DECODE_FAILED</h3>
+<pre class="signature"><code>ENCODED_IMAGE_DECODE_FAILED</code></pre>
+<p>The platform codec failed for another reason.</p>
+</section>
+</section>
+<section class="symbol" id="encodedImageDecodeStatusMessage">
+<h2><span class="kind">function</span> encodedImageDecodeStatusMessage</h2>
+<pre class="signature"><code>string encodedImageDecodeStatusMessage(EncodedImageDecodeStatus status)</code></pre>
+<p>A short English description of a status, for logs and error messages.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; for <code>ENCODED_IMAGE_DECODE_OK</code>, otherwise a message such as &quot;encoded image data is corrupt&quot;</p>
+</section>
+<section class="symbol" id="EncodedImageFormat">
+<h2><span class="kind">enum</span> EncodedImageFormat</h2>
+<pre class="signature"><code>enum EncodedImageFormat</code></pre>
+<p>The formats <code>EncodedImageSignature.sniff</code> recognizes.</p>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_UNKNOWN">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_UNKNOWN</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_UNKNOWN</code></pre>
+<p>None of the signatures below.</p>
+</section>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_PNG">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_PNG</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_PNG</code></pre>
+<p>The 8-byte PNG signature.</p>
+</section>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_JPEG">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_JPEG</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_JPEG</code></pre>
+<p>The JPEG start-of-image marker, the bytes 0xff 0xd8.</p>
+</section>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_DDS">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_DDS</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_DDS</code></pre>
+<p>&quot;DDS &quot;, a DirectDraw Surface texture.</p>
+</section>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_GIF">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_GIF</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_GIF</code></pre>
+<p>&quot;GIF87a&quot; or &quot;GIF89a&quot;.</p>
+</section>
+<section class="symbol" id="EncodedImageFormat.ENCODED_IMAGE_FORMAT_TIFF">
+<h3><span class="kind">value</span> EncodedImageFormat.ENCODED_IMAGE_FORMAT_TIFF</h3>
+<pre class="signature"><code>ENCODED_IMAGE_FORMAT_TIFF</code></pre>
+<p>&quot;II*&quot; and a zero byte (little-endian), or &quot;MM&quot;, a zero byte and &quot;*&quot; (big-endian).</p>
+</section>
+</section>
+<section class="symbol" id="EncodedImageSignature">
+<h2><span class="kind">class</span> EncodedImageSignature</h2>
+<pre class="signature"><code>class EncodedImageSignature</code></pre>
+<p>The content signatures, request checks and result constructors that every decoder shares.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+
+Bytes png = PNG.encode(Image(1, 1));
+if (EncodedImageSignature.sniff(png) != ENCODED_IMAGE_FORMAT_PNG) { return 1; }
+if (EncodedImageSignature.sniff(Bytes.fromString(&quot;GIF89a&quot;)) != ENCODED_IMAGE_FORMAT_GIF) { return 1; }
+if (EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_GIF)) { return 1; }
+EncodedImageDecodeResult? rejected = EncodedImageSignature.admit(png, EncodedImageDecodeLimits(16, 64, 64, 4096LL));
+if (rejected == null || rejected.status() != ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return 1; }
+if (EncodedImageSignature.admit(png, EncodedImageDecodeLimits(png.length, 64, 64, 4096LL)) != null) { return 1; }</code></pre>
+<section class="symbol" id="EncodedImageSignature.sniff">
+<h3><span class="kind">method</span> EncodedImageSignature.sniff</h3>
+<pre class="signature"><code>class EncodedImageFormat sniff(Bytes encoded)</code></pre>
+<p>Recognizes a format by the bytes it starts with.</p>
+<p>Only the signature is checked, not the rest of the content.</p>
+<h4>Returns</h4>
+<p>the format, or <code>ENCODED_IMAGE_FORMAT_UNKNOWN</code> for null, short or unrecognized input</p>
+</section>
+<section class="symbol" id="EncodedImageSignature.portable">
+<h3><span class="kind">method</span> EncodedImageSignature.portable</h3>
+<pre class="signature"><code>class bool portable(EncodedImageFormat format)</code></pre>
+<p>Whether every platform's decoder reads a format.</p>
+<h4>Returns</h4>
+<p>true for PNG, JPEG, DDS and TIFF (linear 8- or 16-bit grayscale or RGB strips)</p>
+</section>
+<section class="symbol" id="EncodedImageSignature.decoded">
+<h3><span class="kind">method</span> EncodedImageSignature.decoded</h3>
+<pre class="signature"><code>class EncodedImageDecodeResult decoded(Image image, int inputBytes)</code></pre>
+<p>A successful result holding an image.</p>
+<p>Its <code>decodedBytes</code> is <code>width * height * 4</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>inputBytes</code></dt><dd>the length of the encoded input</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, which owns <code>image</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;decoded image is empty&quot; when <code>image</code> is null or empty or <code>inputBytes</code> is 0 or less</li>
+</ul>
+</section>
+<section class="symbol" id="EncodedImageSignature.rejected">
+<h3><span class="kind">method</span> EncodedImageSignature.rejected</h3>
+<pre class="signature"><code>class EncodedImageDecodeResult rejected(EncodedImageDecodeStatus status, int inputBytes)</code></pre>
+<p>A failed result, holding no image.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>inputBytes</code></dt><dd>the length of the encoded input; a negative value is recorded as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;rejected image decode requires an error status&quot; when <code>status</code> is <code>ENCODED_IMAGE_DECODE_OK</code></li>
+</ul>
+</section>
+<section class="symbol" id="EncodedImageSignature.admit">
+<h3><span class="kind">method</span> EncodedImageSignature.admit</h3>
+<pre class="signature"><code>class EncodedImageDecodeResult? admit(Bytes encoded, EncodedImageDecodeLimits limits)</code></pre>
+<p>Makes the checks every decoder makes before it reads the content.</p>
+<h4>Returns</h4>
+<p>null when the request is admitted; otherwise a failed result with <code>ENCODED_IMAGE_DECODE_INVALID_ARGUMENT</code> for null or empty input or null limits, or <code>ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED</code> for input longer than the limits allow</p>
+</section>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits">
+<h2><span class="kind">class</span> EncodedImageDecodeLimits</h2>
+<pre class="signature"><code>class EncodedImageDecodeLimits</code></pre>
+<p>The largest input and image one decode may accept.</p>
+<p>The limits bound the encoded length and the image's width, height and pixel count. Decoders hold the dimensions in the header to them before allocating anything. A limits object does not change after it is made.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.EncodedImage;
+
+var limits = EncodedImageDecodeLimits(1048576, 4096, 4096, 8000000LL);
+if (!limits.allowsDimensions(4000, 2000) || limits.allowsDimensions(4096, 4096)) { return 1; }
+if (limits.allowsInput(0) || !limits.allowsInput(1048576)) { return 1; }</code></pre>
+<section class="symbol" id="EncodedImageDecodeLimits.EncodedImageDecodeLimits">
+<h3><span class="kind">constructor</span> EncodedImageDecodeLimits.EncodedImageDecodeLimits</h3>
+<pre class="signature"><code>public EncodedImageDecodeLimits(int maximumInputBytes, int maximumWidth, int maximumHeight, long long maximumPixels)</code></pre>
+<p>Sets the four limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumInputBytes</code></dt><dd>the longest input, 1 to 1,073,740,800 bytes (1 GiB - 1024)</dd>
+<dt><code>maximumWidth</code></dt><dd>the widest image, at least 1</dd>
+<dt><code>maximumHeight</code></dt><dd>the tallest image, at least 1</dd>
+<dt><code>maximumPixels</code></dt><dd>the most pixels, 1 to 268,435,200, the most an <code>Image</code> holds</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid encoded image decode limits&quot; when a value is outside its range</li>
+</ul>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.maximumInputBytes">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.maximumInputBytes</h3>
+<pre class="signature"><code>public int maximumInputBytes()</code></pre>
+<p>The longest input accepted.</p>
+<h4>Returns</h4>
+<p>the length in bytes</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.maximumWidth">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.maximumWidth</h3>
+<pre class="signature"><code>public int maximumWidth()</code></pre>
+<p>The widest image accepted.</p>
+<h4>Returns</h4>
+<p>the width in pixels</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.maximumHeight">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.maximumHeight</h3>
+<pre class="signature"><code>public int maximumHeight()</code></pre>
+<p>The tallest image accepted.</p>
+<h4>Returns</h4>
+<p>the height in pixels</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.maximumPixels">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.maximumPixels</h3>
+<pre class="signature"><code>public long long maximumPixels()</code></pre>
+<p>The most pixels an accepted image may have.</p>
+<h4>Returns</h4>
+<p>the pixel count</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.allowsInput">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.allowsInput</h3>
+<pre class="signature"><code>public bool allowsInput(int inputBytes)</code></pre>
+<p>Whether an input of this length is within the limits.</p>
+<h4>Returns</h4>
+<p>false for 0 or fewer bytes or more than <code>maximumInputBytes()</code></p>
+</section>
+<section class="symbol" id="EncodedImageDecodeLimits.allowsDimensions">
+<h3><span class="kind">method</span> EncodedImageDecodeLimits.allowsDimensions</h3>
+<pre class="signature"><code>public bool allowsDimensions(int width, int height)</code></pre>
+<p>Whether an image of this size is within the limits.</p>
+<h4>Returns</h4>
+<p>false when a side is 0 or less or above its maximum, or the area is above <code>maximumPixels()</code></p>
+</section>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult">
+<h2><span class="kind">class</span> EncodedImageDecodeResult</h2>
+<pre class="signature"><code>class EncodedImageDecodeResult</code></pre>
+<p>The outcome of one decode: a status, and the image when it succeeded.</p>
+<p>Decoders make results with <code>EncodedImageSignature.decoded</code> and <code>EncodedImageSignature.rejected</code>. A result owns its image.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.EncodedImage;
+import Library.Media.Image.Pixels;
+
+EncodedImageDecodeResult decoded = EncodedImageSignature.decoded(Image(2, 3), 40);
+EncodedImageDecodeResult failed = EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, 40);
+if (!decoded.succeeded() || decoded.decodedBytes() != 24ULL || decoded.image().height != 3) { return 1; }
+if (failed.succeeded() || failed.inputBytes() != 40 || failed.message() != &quot;encoded image data is corrupt&quot;) { return 1; }
+try {
+    failed.image();
+    return 1;
+} catch (string error) {
+    if (error != &quot;encoded image decode failed&quot;) { return 1; }
+}</code></pre>
+<section class="symbol" id="EncodedImageDecodeResult.Decoded">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.Decoded</h3>
+<pre class="signature"><code>class EncodedImageDecodeResult Decoded(Image image, int inputBytes, unsigned long long decodedBytes)</code></pre>
+<p>A successful result, made without the checks of <code>EncodedImageSignature.decoded</code>, which decoders should use instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>decodedBytes</code></dt><dd>the size of the decoded raster in bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.Rejected">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.Rejected</h3>
+<pre class="signature"><code>class EncodedImageDecodeResult Rejected(EncodedImageDecodeStatus status, int inputBytes)</code></pre>
+<p>A failed result, made without the checks of <code>EncodedImageSignature.rejected</code>, which decoders should use instead.</p>
+<h4>Returns</h4>
+<p>the result, which holds no image</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.succeeded">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.succeeded</h3>
+<pre class="signature"><code>public bool succeeded()</code></pre>
+<p>Whether the decode produced an image.</p>
+<h4>Returns</h4>
+<p>true when <code>status()</code> is <code>ENCODED_IMAGE_DECODE_OK</code></p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.status">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.status</h3>
+<pre class="signature"><code>public EncodedImageDecodeStatus status()</code></pre>
+<p>Why the decode succeeded or failed.</p>
+<h4>Returns</h4>
+<p>the status</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.message">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>The status as a short English message.</p>
+<h4>Returns</h4>
+<p>&quot;&quot; on success, otherwise the text of <code>encodedImageDecodeStatusMessage</code></p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.inputBytes">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.inputBytes</h3>
+<pre class="signature"><code>public int inputBytes()</code></pre>
+<p>The length of the encoded input.</p>
+<h4>Returns</h4>
+<p>the length in bytes; 0 when the input was null</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.decodedBytes">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.decodedBytes</h3>
+<pre class="signature"><code>public unsigned long long decodedBytes()</code></pre>
+<p>The size of the decoded raster.</p>
+<h4>Returns</h4>
+<p><code>width * height * 4</code> on success, 0 on failure</p>
+</section>
+<section class="symbol" id="EncodedImageDecodeResult.image">
+<h3><span class="kind">method</span> EncodedImageDecodeResult.image</h3>
+<pre class="signature"><code>public Image image()</code></pre>
+<p>The decoded image.</p>
+<h4>Returns</h4>
+<p>the image, which the result owns; it stays valid while the caller keeps a reference</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;encoded image decode failed&quot; when the decode did not succeed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="IEncodedImageDecoder">
+<h2><span class="kind">interface</span> IEncodedImageDecoder</h2>
+<pre class="signature"><code>interface IEncodedImageDecoder</code></pre>
+<p>A bounded, synchronous decoder of encoded image bytes.</p>
+<p><code>SystemImageDecoder</code>, <code>PortableEncodedImageDecoder</code> and <code>DDSEncodedImageDecoder</code> implement it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+import Library.Media.Image.PortableEncodedImageDecoder;
+
+int widthOf(IEncodedImageDecoder decoder, Bytes encoded) {
+    var result = decoder.decode(encoded, EncodedImageDecodeLimits(encoded.length, 256, 256, 65536LL));
+    return result.succeeded() ? result.image().width : -1;
+}
+
+int main() {
+    Bytes png = PNG.encode(Image(5, 3));
+    return widthOf(PortableEncodedImageDecoder(), png) == 5 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="IEncodedImageDecoder.decode">
+<h3><span class="kind">method</span> IEncodedImageDecoder.decode</h3>
+<pre class="signature"><code>EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits)</code></pre>
+<p>Decodes one image within the limits.</p>
+<p>An implementation recognizes the format from the content, reports bad input as a status without throwing, and reads <code>encoded</code> only until it returns.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>encoded</code></dt><dd>the encoded bytes, borrowed for the call</dd>
+<dt><code>limits</code></dt><dd>the largest input and image to accept</dd>
+</dl>
+<h4>Returns</h4>
+<p>the image, or a result whose status says why there is none</p>
+</section>
+</section>
+<section class="symbol" id="IEncodedImageFormatDecoder">
+<h2><span class="kind">interface</span> IEncodedImageFormatDecoder</h2>
+<pre class="signature"><code>interface IEncodedImageFormatDecoder</code></pre>
+<p>A platform codec behind <code>EncodedImageDispatch</code>: it decodes a request the dispatcher has already admitted and recognized.</p>
+<p>The dispatcher never hands it DDS or unknown content.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.EncodedImageDispatch;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+
+class PNGOnly implements IEncodedImageFormatDecoder {
+    public EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
+        if (format != ENCODED_IMAGE_FORMAT_PNG) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, encoded.length); }
+        try {
+            var header = PNGHeader.inspect(encoded);
+            if (!limits.allowsDimensions(header.width, header.height)) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, encoded.length); }
+            return EncodedImageSignature.decoded(PNG.decode(encoded, header.width * header.height), encoded.length);
+        } catch (string error) {
+            return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length);
+        }
+    }
+}
+
+int main() {
+    Bytes png = PNG.encode(Image(2, 2));
+    var limits = EncodedImageDecodeLimits(png.length, 16, 16, 256LL);
+    if (!EncodedImageDispatch.decode(png, limits, PNGOnly()).succeeded()) { return 1; }
+    if (EncodedImageDispatch.decode(png.slice(0, 40), limits, PNGOnly()).status() != ENCODED_IMAGE_DECODE_CORRUPT) { return 1; }
+    Bytes text = Bytes.fromString(&quot;plain text&quot;);
+    return EncodedImageDispatch.decode(text, limits, PNGOnly()).status() == ENCODED_IMAGE_DECODE_UNSUPPORTED ? 0 : 1;
+}</code></pre>
+<p class="see">See also: <a href="../../Media/Image/EncodedImageDispatch.html"><code>EncodedImageDispatch</code></a></p>
+<section class="symbol" id="IEncodedImageFormatDecoder.decodeFormat">
+<h3><span class="kind">method</span> IEncodedImageFormatDecoder.decodeFormat</h3>
+<pre class="signature"><code>EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits)</code></pre>
+<p>Decodes a request whose format the dispatcher recognized.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>format</code></dt><dd>the recognized format: PNG, JPEG, GIF or TIFF</dd>
+<dt><code>encoded</code></dt><dd>the encoded bytes, not empty and within the input limit, borrowed for the call</dd>
+<dt><code>limits</code></dt><dd>the limits; the input length already passed them, and the codec holds the image's dimensions to them</dd>
+</dl>
+<h4>Returns</h4>
+<p>the image, <code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code> for a format the codec does not read, or another failure status</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

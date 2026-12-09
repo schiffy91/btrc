@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SplitView · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SplitView</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.SplitView;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Resizable horizontal or vertical split-pane composite with interactive divider dragging, clamping and pane collapse.</p>
+<p><code>SplitView</code> composes primary and secondary pane hosts with an interactive resize divider panel carrying the appropriate <code>ViewCursorKind</code>, live drag updates, minimum pane size enforcement and collapsible primary pane support.</p>
+<ul class="contents">
+<li><a href="#SplitOrientation"><code>SplitOrientation</code></a> <span class="kind">enum</span> Selects whether a <code>SplitView</code> arranges its panes left-to-right or top-to-bottom.</li>
+<li><a href="#ISplitViewHandler"><code>ISplitViewHandler</code></a> <span class="kind">interface</span> Observes changes to a <code>SplitView</code>'s effective primary pane extent in logical points.</li>
+<li><a href="#SplitViewRegistration"><code>SplitViewRegistration</code></a> <span class="kind">class</span> Scoped subscription handle returned by <code>SplitView.onPositionChanged</code>.</li>
+<li><a href="#SplitViewDividerPointerAdapter"><code>SplitViewDividerPointerAdapter</code></a> <span class="kind">class</span> Routes pointer hover and drag events on the divider handle into <code>SplitView</code>.</li>
+<li><a href="#SplitViewAttachmentAdapter"><code>SplitViewAttachmentAdapter</code></a> <span class="kind">class</span> Binds divider pointer input automatically once the split view is attached to a window.</li>
+<li><a href="#SplitView"><code>SplitView</code></a> <span class="kind">class</span> Two-pane split container with a draggable divider, resize cursor, minimum clamping and collapse toggle.</li>
+</ul>
+<section class="symbol" id="SplitOrientation">
+<h2><span class="kind">enum</span> SplitOrientation</h2>
+<pre class="signature"><code>enum SplitOrientation</code></pre>
+<p>Selects whether a <code>SplitView</code> arranges its panes left-to-right or top-to-bottom.</p>
+<section class="symbol" id="SplitOrientation.SPLIT_HORIZONTAL">
+<h3><span class="kind">value</span> SplitOrientation.SPLIT_HORIZONTAL</h3>
+<pre class="signature"><code>SPLIT_HORIZONTAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SplitOrientation.SPLIT_VERTICAL">
+<h3><span class="kind">value</span> SplitOrientation.SPLIT_VERTICAL</h3>
+<pre class="signature"><code>SPLIT_VERTICAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ISplitViewHandler">
+<h2><span class="kind">interface</span> ISplitViewHandler</h2>
+<pre class="signature"><code>interface ISplitViewHandler</code></pre>
+<p>Observes changes to a <code>SplitView</code>'s effective primary pane extent in logical points.</p>
+<section class="symbol" id="ISplitViewHandler.splitPositionChanged">
+<h3><span class="kind">method</span> ISplitViewHandler.splitPositionChanged</h3>
+<pre class="signature"><code>@ui void splitPositionChanged(double primarySize)</code></pre>
+<p>Invoked on the UI executor whenever the primary pane size changes.</p>
+</section>
+</section>
+<section class="symbol" id="SplitViewRegistration">
+<h2><span class="kind">class</span> SplitViewRegistration</h2>
+<pre class="signature"><code>class SplitViewRegistration implements ICallbackRegistration</code></pre>
+<p>Scoped subscription handle returned by <code>SplitView.onPositionChanged</code>.</p>
+<section class="symbol" id="SplitViewRegistration.SplitViewRegistration">
+<h3><span class="kind">constructor</span> SplitViewRegistration.SplitViewRegistration</h3>
+<pre class="signature"><code>public SplitViewRegistration(SplitView owner, ISplitViewHandler handler)</code></pre>
+<p>Binds <code>handler</code> to <code>owner</code> until cancelled.</p>
+</section>
+<section class="symbol" id="SplitViewRegistration.activeHandler">
+<h3><span class="kind">method</span> SplitViewRegistration.activeHandler</h3>
+<pre class="signature"><code>public ISplitViewHandler? activeHandler()</code></pre>
+<p>Returns the active handler while open, or null after cancellation.</p>
+</section>
+<section class="symbol" id="SplitViewRegistration.isOpen">
+<h3><span class="kind">method</span> SplitViewRegistration.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether this subscription is still receiving split-position updates.</p>
+</section>
+<section class="symbol" id="SplitViewRegistration.cancel">
+<h3><span class="kind">method</span> SplitViewRegistration.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Unsubscribes this handler from the split view without waiting.</p>
+</section>
+<section class="symbol" id="SplitViewRegistration.pollCompletion">
+<h3><span class="kind">method</span> SplitViewRegistration.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports whether cancellation has completed.</p>
+</section>
+</section>
+<section class="symbol" id="SplitViewDividerPointerAdapter">
+<h2><span class="kind">class</span> SplitViewDividerPointerAdapter</h2>
+<pre class="signature"><code>class SplitViewDividerPointerAdapter implements IViewPointerHandler</code></pre>
+<p>Routes pointer hover and drag events on the divider handle into <code>SplitView</code>.</p>
+<section class="symbol" id="SplitViewDividerPointerAdapter.SplitViewDividerPointerAdapter">
+<h3><span class="kind">constructor</span> SplitViewDividerPointerAdapter.SplitViewDividerPointerAdapter</h3>
+<pre class="signature"><code>public SplitViewDividerPointerAdapter(SplitView owner)</code></pre>
+<p>Wraps <code>owner</code> to receive divider pointer events.</p>
+</section>
+<section class="symbol" id="SplitViewDividerPointerAdapter.pointer">
+<h3><span class="kind">method</span> SplitViewDividerPointerAdapter.pointer</h3>
+<pre class="signature"><code>@ui public bool pointer(AppPointerEvent event)</code></pre>
+<p>Forwards divider pointer events to <code>SplitView.handleDividerPointer</code>.</p>
+</section>
+</section>
+<section class="symbol" id="SplitViewAttachmentAdapter">
+<h2><span class="kind">class</span> SplitViewAttachmentAdapter</h2>
+<pre class="signature"><code>class SplitViewAttachmentAdapter implements IViewInteractionStateHandler</code></pre>
+<p>Binds divider pointer input automatically once the split view is attached to a window.</p>
+<section class="symbol" id="SplitViewAttachmentAdapter.SplitViewAttachmentAdapter">
+<h3><span class="kind">constructor</span> SplitViewAttachmentAdapter.SplitViewAttachmentAdapter</h3>
+<pre class="signature"><code>public SplitViewAttachmentAdapter(SplitView owner)</code></pre>
+<p>Wraps <code>owner</code> to observe attachment eligibility transitions.</p>
+</section>
+<section class="symbol" id="SplitViewAttachmentAdapter.interactionChanged">
+<h3><span class="kind">method</span> SplitViewAttachmentAdapter.interactionChanged</h3>
+<pre class="signature"><code>@ui public void interactionChanged(ViewInteractionState state)</code></pre>
+<p>Attempts lazy divider pointer subscription whenever view eligibility changes.</p>
+</section>
+</section>
+<section class="symbol" id="SplitView">
+<h2><span class="kind">class</span> SplitView</h2>
+<pre class="signature"><code>class SplitView</code></pre>
+<p>Two-pane split container with a draggable divider, resize cursor, minimum clamping and collapse toggle.</p>
+<p>Attach <code>root()</code> to a window or parent container, assign panes with <code>setPrimary</code> and <code>setSecondary</code>, and drive layout via <code>layout</code> or <code>setFrame</code>.</p>
+<h4>Example: Create a horizontal split pane with minimum bounds</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.SplitView;
+
+GUI.initialize();
+var scope = CallbackScope();
+var split = SplitView(SPLIT_HORIZONTAL, scope, 240.0, 120.0, 160.0);
+split.setPrimary(GUI.createLabel(&quot;Sidebar&quot;));
+split.setSecondary(GUI.createLabel(&quot;Content&quot;));
+split.layout(800.0, 600.0);
+scope.cancel();
+GUI.close();</code></pre>
+<section class="symbol" id="SplitView.SplitView">
+<h3><span class="kind">constructor</span> SplitView.SplitView</h3>
+<pre class="signature"><code>public SplitView(SplitOrientation orientation, CallbackScope owner, double initialPrimarySize = 240.0, double minPrimarySize = 120.0, double minSecondarySize = 160.0, double dividerThickness = 6.0)</code></pre>
+<p>Builds a split view with the requested orientation, scope, initial primary extent and minimum limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>orientation</code></dt><dd><code>SPLIT_HORIZONTAL</code> for left/right panes or <code>SPLIT_VERTICAL</code> for top/bottom panes</dd>
+<dt><code>owner</code></dt><dd>callback scope owning divider pointer and interaction-state registrations</dd>
+<dt><code>initialPrimarySize</code></dt><dd>starting extent of the primary pane in logical points</dd>
+<dt><code>minPrimarySize</code></dt><dd>minimum extent enforced on the primary pane while expanded</dd>
+<dt><code>minSecondarySize</code></dt><dd>minimum extent enforced on the secondary pane while expanded</dd>
+<dt><code>dividerThickness</code></dt><dd>thickness of the interactive divider handle in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>owner</code> is null or closed, or any geometric parameter is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="SplitView.ensurePointerBound">
+<h3><span class="kind">method</span> SplitView.ensurePointerBound</h3>
+<pre class="signature"><code>public void ensurePointerBound()</code></pre>
+<p>Lazily binds native pointer events on the divider once attached to a window.</p>
+</section>
+<section class="symbol" id="SplitView.removeRegistration">
+<h3><span class="kind">method</span> SplitView.removeRegistration</h3>
+<pre class="signature"><code>public void removeRegistration(SplitViewRegistration registration)</code></pre>
+<p>Removes a cancelled handler registration from this split view.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>registration</code></dt><dd>registration to detach</dd>
+</dl>
+</section>
+<section class="symbol" id="SplitView.handleDividerPointer">
+<h3><span class="kind">method</span> SplitView.handleDividerPointer</h3>
+<pre class="signature"><code>public bool handleDividerPointer(AppPointerEvent event)</code></pre>
+<p>Handles divider pointer hover, drag start, live drag resize and drag end.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>event</code></dt><dd>divider-local pointer event</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the split view consumed the event</p>
+</section>
+<section class="symbol" id="SplitView.root">
+<h3><span class="kind">method</span> SplitView.root</h3>
+<pre class="signature"><code>public IView root()</code></pre>
+<p>Returns the root container view to attach into a window or parent container.</p>
+<h4>Returns</h4>
+<p>the split view's root view</p>
+</section>
+<section class="symbol" id="SplitView.divider">
+<h3><span class="kind">method</span> SplitView.divider</h3>
+<pre class="signature"><code>public IView divider()</code></pre>
+<p>Returns the interactive divider panel view.</p>
+<h4>Returns</h4>
+<p>the divider view</p>
+</section>
+<section class="symbol" id="SplitView.orientation">
+<h3><span class="kind">method</span> SplitView.orientation</h3>
+<pre class="signature"><code>public SplitOrientation orientation()</code></pre>
+<p>Returns this split view's layout orientation.</p>
+<h4>Returns</h4>
+<p><code>SPLIT_HORIZONTAL</code> or <code>SPLIT_VERTICAL</code></p>
+</section>
+<section class="symbol" id="SplitView.setPrimary">
+<h3><span class="kind">method</span> SplitView.setPrimary</h3>
+<pre class="signature"><code>public void setPrimary(IView? view)</code></pre>
+<p>Installs or replaces the primary pane view (left in horizontal splits, top in vertical splits).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>view</code></dt><dd>view to place in the primary pane, or null to detach the current primary view</dd>
+</dl>
+</section>
+<section class="symbol" id="SplitView.setSecondary">
+<h3><span class="kind">method</span> SplitView.setSecondary</h3>
+<pre class="signature"><code>public void setSecondary(IView? view)</code></pre>
+<p>Installs or replaces the secondary pane view (right in horizontal splits, bottom in vertical splits).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>view</code></dt><dd>view to place in the secondary pane, or null to detach the current secondary view</dd>
+</dl>
+</section>
+<section class="symbol" id="SplitView.setDividerColor">
+<h3><span class="kind">method</span> SplitView.setDividerColor</h3>
+<pre class="signature"><code>public void setDividerColor(RGBA color, RGBA hoverColor)</code></pre>
+<p>Sets the resting and hover/active fill colours of the resize divider handle.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>color</code></dt><dd>resting divider fill colour</dd>
+<dt><code>hoverColor</code></dt><dd>fill colour used while hovered or actively dragged</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when either colour is null</li>
+</ul>
+</section>
+<section class="symbol" id="SplitView.primarySize">
+<h3><span class="kind">method</span> SplitView.primarySize</h3>
+<pre class="signature"><code>public double primarySize()</code></pre>
+<p>Returns the current visible primary pane extent in logical points, or 0 while collapsed.</p>
+<h4>Returns</h4>
+<p>effective primary pane size</p>
+</section>
+<section class="symbol" id="SplitView.secondarySize">
+<h3><span class="kind">method</span> SplitView.secondarySize</h3>
+<pre class="signature"><code>public double secondarySize()</code></pre>
+<p>Returns the current laid-out secondary pane extent in logical points.</p>
+<h4>Returns</h4>
+<p>effective secondary pane size</p>
+</section>
+<section class="symbol" id="SplitView.dividerPosition">
+<h3><span class="kind">method</span> SplitView.dividerPosition</h3>
+<pre class="signature"><code>public double dividerPosition()</code></pre>
+<p>Returns the divider handle's origin along the split axis in logical points.</p>
+<h4>Returns</h4>
+<p>divider offset from the split root's leading edge</p>
+</section>
+<section class="symbol" id="SplitView.dividerThickness">
+<h3><span class="kind">method</span> SplitView.dividerThickness</h3>
+<pre class="signature"><code>public double dividerThickness()</code></pre>
+<p>Returns the visual thickness of the divider line in logical points.</p>
+<h4>Returns</h4>
+<p>visual divider line width or height</p>
+</section>
+<section class="symbol" id="SplitView.dividerHitThickness">
+<h3><span class="kind">method</span> SplitView.dividerHitThickness</h3>
+<pre class="signature"><code>public double dividerHitThickness()</code></pre>
+<p>Returns the interactive hit-target thickness of the transparent drag strip in logical points.</p>
+<p>Always at least 8 logical points (clamped to the host extent) even when the visual divider line is a 1 px hairline.</p>
+<h4>Returns</h4>
+<p>interactive drag hit-strip thickness</p>
+</section>
+<section class="symbol" id="SplitView.maxPrimarySize">
+<h3><span class="kind">method</span> SplitView.maxPrimarySize</h3>
+<pre class="signature"><code>public double maxPrimarySize()</code></pre>
+<p>Returns the optional upper bound on primary pane extent in logical points, or 0 when unbounded.</p>
+<h4>Returns</h4>
+<p>configured maximum primary pane extent, or 0 for no explicit cap</p>
+</section>
+<section class="symbol" id="SplitView.setMaxPrimarySize">
+<h3><span class="kind">method</span> SplitView.setMaxPrimarySize</h3>
+<pre class="signature"><code>public void setMaxPrimarySize(double maxSize)</code></pre>
+<p>Sets an optional upper bound on the primary pane extent in logical points (0 removes the cap).</p>
+<p>When visible and currently wider than <code>maxSize</code>, the split immediately clamps and notifies <code>onPositionChanged</code> observers.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxSize</code></dt><dd>upper limit in logical points, or 0 to remove the explicit upper bound</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>maxSize</code> is negative, not finite, or smaller than <code>minPrimarySize</code></li>
+</ul>
+<h4>Example: Cap sidebar width with a 1 px hairline divider and 8 px drag target</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.SplitView;
+
+GUI.initialize();
+var scope = CallbackScope();
+var split = SplitView(SPLIT_HORIZONTAL, scope, 240.0, 140.0, 200.0, 1.0);
+split.setMaxPrimarySize(320.0);
+split.layout(800.0, 600.0);
+scope.cancel();
+GUI.close();</code></pre>
+</section>
+<section class="symbol" id="SplitView.setPrimarySize">
+<h3><span class="kind">method</span> SplitView.setPrimarySize</h3>
+<pre class="signature"><code>public void setPrimarySize(double size)</code></pre>
+<p>Sets the primary pane extent in logical points, clamped to valid pane limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>size</code></dt><dd>requested primary pane extent</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>size</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SplitView.setPrimaryCollapsed">
+<h3><span class="kind">method</span> SplitView.setPrimaryCollapsed</h3>
+<pre class="signature"><code>public void setPrimaryCollapsed(bool collapsed)</code></pre>
+<p>Collapses or restores the primary pane while preserving its pre-collapse size.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>collapsed</code></dt><dd>true to collapse the primary pane so the secondary fills the full extent</dd>
+</dl>
+</section>
+<section class="symbol" id="SplitView.isPrimaryCollapsed">
+<h3><span class="kind">method</span> SplitView.isPrimaryCollapsed</h3>
+<pre class="signature"><code>public bool isPrimaryCollapsed()</code></pre>
+<p>Reports whether the primary pane is currently collapsed.</p>
+<h4>Returns</h4>
+<p>true when the primary pane is collapsed</p>
+</section>
+<section class="symbol" id="SplitView.layout">
+<h3><span class="kind">method</span> SplitView.layout</h3>
+<pre class="signature"><code>public void layout(double width, double height)</code></pre>
+<p>Arranges both panes and the divider inside a <code>(width, height)</code> box, clamping the split position to fit.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>available width in logical points</dd>
+<dt><code>height</code></dt><dd>available height in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>width</code> or <code>height</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SplitView.setFrame">
+<h3><span class="kind">method</span> SplitView.setFrame</h3>
+<pre class="signature"><code>public void setFrame(double x, double y, double width, double height)</code></pre>
+<p>Positions the split root at <code>(x, y, width, height)</code> inside its parent container and lays out both panes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>horizontal position in logical points</dd>
+<dt><code>y</code></dt><dd>vertical position in logical points</dd>
+<dt><code>width</code></dt><dd>outer width in logical points</dd>
+<dt><code>height</code></dt><dd>outer height in logical points</dd>
+</dl>
+</section>
+<section class="symbol" id="SplitView.onPositionChanged">
+<h3><span class="kind">method</span> SplitView.onPositionChanged</h3>
+<pre class="signature"><code>public ICallbackRegistration onPositionChanged(ISplitViewHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler notified whenever the effective primary pane size changes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>callback receiver invoked on the UI executor</dd>
+<dt><code>owner</code></dt><dd>scope whose cancellation unsubscribes <code>handler</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a cancellation handle for this subscription</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>handler</code> or <code>owner</code> is null or <code>owner</code> is closed</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

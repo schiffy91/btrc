@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li class="current"><a href="../testkit/index.html">testkit</a>
+<ul>
+<li><a href="../testkit/Channel.html">Channel</a></li>
+<li><a href="../testkit/Check.html">Check</a></li>
+<li><a href="../testkit/CommandLog.html">CommandLog</a></li>
+<li><a href="../testkit/CredentialDigest.html">CredentialDigest</a></li>
+<li><a href="../testkit/Framebuffer.html">Framebuffer</a></li>
+<li><a href="../testkit/Guest.html">Guest</a></li>
+<li><a href="../testkit/HTTPProbe.html">HTTPProbe</a></li>
+<li><a href="../testkit/Keyboard.html">Keyboard</a></li>
+<li><a href="../testkit/Lab.html">Lab</a></li>
+<li><a href="../testkit/OwnedProcess.html">OwnedProcess</a></li>
+<li><a href="../testkit/ParallelCommands.html">ParallelCommands</a></li>
+<li><a href="../testkit/TerminalSession.html">TerminalSession</a></li>
+<li><a href="../testkit/TestDirectory.html">TestDirectory</a></li>
+<li><a href="../testkit/vnc.h.html">vnc.h</a></li>
+</ul>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Guest</h1>
+<p class="crumbs"><a href="../testkit/index.html">testkit</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GuestResult"><code>GuestResult</code></a> <span class="kind">class</span> </li>
+<li><a href="#Guest"><code>Guest</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GuestResult">
+<h2><span class="kind">class</span> GuestResult</h2>
+<pre class="signature"><code>class GuestResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GuestResult._code">
+<h3><span class="kind">field</span> GuestResult._code</h3>
+<pre class="signature"><code>private int _code</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuestResult._output">
+<h3><span class="kind">field</span> GuestResult._output</h3>
+<pre class="signature"><code>private string _output</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuestResult.GuestResult">
+<h3><span class="kind">constructor</span> GuestResult.GuestResult</h3>
+<pre class="signature"><code>public GuestResult(int code, string output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuestResult.code">
+<h3><span class="kind">property</span> GuestResult.code</h3>
+<pre class="signature"><code>public int code</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuestResult.output">
+<h3><span class="kind">property</span> GuestResult.output</h3>
+<pre class="signature"><code>public string output</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Guest">
+<h2><span class="kind">class</span> Guest</h2>
+<pre class="signature"><code>class Guest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="Guest._name">
+<h3><span class="kind">field</span> Guest._name</h3>
+<pre class="signature"><code>private string _name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.executable">
+<h3><span class="kind">field</span> Guest.executable</h3>
+<pre class="signature"><code>private string executable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.directory">
+<h3><span class="kind">field</span> Guest.directory</h3>
+<pre class="signature"><code>private string directory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.shared">
+<h3><span class="kind">field</span> Guest.shared</h3>
+<pre class="signature"><code>private string shared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.environment">
+<h3><span class="kind">field</span> Guest.environment</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.headless">
+<h3><span class="kind">field</span> Guest.headless</h3>
+<pre class="signature"><code>private bool headless</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.process">
+<h3><span class="kind">field</span> Guest.process</h3>
+<pre class="signature"><code>private OwnedProcess? process</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.shell">
+<h3><span class="kind">field</span> Guest.shell</h3>
+<pre class="signature"><code>private Channel? shell</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.monitor">
+<h3><span class="kind">field</span> Guest.monitor</h3>
+<pre class="signature"><code>private Channel? monitor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.connected">
+<h3><span class="kind">field</span> Guest.connected</h3>
+<pre class="signature"><code>private bool connected</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.sequence">
+<h3><span class="kind">field</span> Guest.sequence</h3>
+<pre class="signature"><code>private int sequence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.patience">
+<h3><span class="kind">field</span> Guest.patience</h3>
+<pre class="signature"><code>public int patience</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.Guest">
+<h3><span class="kind">constructor</span> Guest.Guest</h3>
+<pre class="signature"><code>public Guest(string name, string executable, string directory, string shared, Vector&lt;string&gt; environment, bool headless = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.name">
+<h3><span class="kind">property</span> Guest.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.console">
+<h3><span class="kind">method</span> Guest.console</h3>
+<pre class="signature"><code>public string console()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.statePath">
+<h3><span class="kind">method</span> Guest.statePath</h3>
+<pre class="signature"><code>public string statePath(string relative)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.saveEvidence">
+<h3><span class="kind">method</span> Guest.saveEvidence</h3>
+<pre class="signature"><code>public void saveEvidence(string destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.path">
+<h3><span class="kind">method</span> Guest.path</h3>
+<pre class="signature"><code>private string path(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.runningProcess">
+<h3><span class="kind">method</span> Guest.runningProcess</h3>
+<pre class="signature"><code>private OwnedProcess runningProcess()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.shellChannel">
+<h3><span class="kind">method</span> Guest.shellChannel</h3>
+<pre class="signature"><code>private Channel shellChannel()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.start">
+<h3><span class="kind">method</span> Guest.start</h3>
+<pre class="signature"><code>public void start()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.qmp">
+<h3><span class="kind">method</span> Guest.qmp</h3>
+<pre class="signature"><code>public JSONValue qmp(string command, JSONValue arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.qmpRequest">
+<h3><span class="kind">method</span> Guest.qmpRequest</h3>
+<pre class="signature"><code>private JSONValue qmpRequest(string command, JSONValue arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.monitorCommand">
+<h3><span class="kind">method</span> Guest.monitorCommand</h3>
+<pre class="signature"><code>public string monitorCommand(string command)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.connect">
+<h3><span class="kind">method</span> Guest.connect</h3>
+<pre class="signature"><code>public void connect(int timeoutSeconds = 180)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.execute">
+<h3><span class="kind">method</span> Guest.execute</h3>
+<pre class="signature"><code>public GuestResult execute(string command, int timeoutSeconds = 90)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.executeFramed">
+<h3><span class="kind">method</span> Guest.executeFramed</h3>
+<pre class="signature"><code>private GuestResult executeFramed(string command, int timeoutSeconds)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.succeed">
+<h3><span class="kind">method</span> Guest.succeed</h3>
+<pre class="signature"><code>public string succeed(string command, int timeoutSeconds = 90)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.fail">
+<h3><span class="kind">method</span> Guest.fail</h3>
+<pre class="signature"><code>public string fail(string command, int timeoutSeconds = 90)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.waitUntil">
+<h3><span class="kind">method</span> Guest.waitUntil</h3>
+<pre class="signature"><code>public string waitUntil(string command, int timeoutSeconds = 0)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.waitForUnit">
+<h3><span class="kind">method</span> Guest.waitForUnit</h3>
+<pre class="signature"><code>public void waitForUnit(string unit, int timeoutSeconds = 90)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.waitForConsole">
+<h3><span class="kind">method</span> Guest.waitForConsole</h3>
+<pre class="signature"><code>public void waitForConsole(string pattern, int timeoutSeconds = 180)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.sendKey">
+<h3><span class="kind">method</span> Guest.sendKey</h3>
+<pre class="signature"><code>public void sendKey(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.sendChars">
+<h3><span class="kind">method</span> Guest.sendChars</h3>
+<pre class="signature"><code>public void sendChars(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.reboot">
+<h3><span class="kind">method</span> Guest.reboot</h3>
+<pre class="signature"><code>public void reboot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.crash">
+<h3><span class="kind">method</span> Guest.crash</h3>
+<pre class="signature"><code>public void crash()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.switchRoot">
+<h3><span class="kind">method</span> Guest.switchRoot</h3>
+<pre class="signature"><code>public void switchRoot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.shutdown">
+<h3><span class="kind">method</span> Guest.shutdown</h3>
+<pre class="signature"><code>public void shutdown()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.waitForFile">
+<h3><span class="kind">method</span> Guest.waitForFile</h3>
+<pre class="signature"><code>public void waitForFile(string path, int timeoutSeconds = 90)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.screenshot">
+<h3><span class="kind">method</span> Guest.screenshot</h3>
+<pre class="signature"><code>public void screenshot(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.waitForShutdown">
+<h3><span class="kind">method</span> Guest.waitForShutdown</h3>
+<pre class="signature"><code>public void waitForShutdown(int timeoutSeconds = 180)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.close">
+<h3><span class="kind">method</span> Guest.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Guest.__del__">
+<h3><span class="kind">method</span> Guest.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

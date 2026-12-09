@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The language · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li class="current"><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="the-language">The language</h1>
+<p>btrc reads like Java, C# or TypeScript and compiles to C11. C syntax is also accepted in the same file: structs, pointers, <code>#include</code>, <code>malloc</code>. This page covers the btrc side. C compatibility and the known gaps cover the C side.</p>
+<p>Every complete program on this page compiles with the reference compiler.</p>
+<h2 id="values-variables-and-functions">Values, variables and functions</h2>
+<pre><code>int add(int a, int b) { return a + b; }
+
+string greet(string name, string prefix = &quot;Hello&quot;) {
+    return f&quot;{prefix}, {name}!&quot;;
+}
+
+int main() {
+    int count = 3;
+    double ratio = 0.75;
+    bool ready = true;
+    string name = &quot;btrc&quot;;
+    var total = add(count, 4);          // int
+    var names = [&quot;Ada&quot;, &quot;Grace&quot;];       // Vector&lt;string&gt;
+    var ages = {&quot;Ada&quot;: 36};             // Map&lt;string, int&gt;
+
+    for i in range(3) { print(f&quot;{i}&quot;); }
+    for person in names { print(greet(person)); }
+    for key, value in ages { print(f&quot;{key} is {value}&quot;); }
+    if (ready &amp;&amp; ratio &gt; 0.5) { print(greet(name, prefix=&quot;Hi&quot;)); }
+
+    var twice = (int x) =&gt; x * 2;
+    print(f&quot;{twice(total)} {names.length} {0xFF} {0b101} {0o17}&quot;);
+    return 0;
+}</code></pre>
+<p>The primitive types are C's (<code>int</code>, <code>long</code>, <code>float</code>, <code>double</code>, <code>char</code>, <code>bool</code>, the sized and unsigned integers) plus <code>string</code>. <code>var</code> infers a type from the initializer. Integer literals may be decimal, <code>0x</code> hexadecimal, <code>0b</code> binary or <code>0o</code> octal.</p>
+<p><code>f&quot;...&quot;</code> strings interpolate expressions. <code>print</code> writes a line to standard output.</p>
+<p>Control flow is C's <code>if</code>, <code>for</code>, <code>while</code>, <code>do</code> and <code>switch</code>, plus <code>for x in</code> over a collection, a string, a map (<code>for key, value in</code>) or <code>range</code>. <code>range(n)</code> counts from zero, <code>range(a, b)</code> from <code>a</code> up to but excluding <code>b</code>, and <code>range(a, b, step)</code> by <code>step</code>.</p>
+<p>Parameters can have defaults, and a call can name its arguments (<code>prefix=&quot;Hi&quot;</code>). A lambda is written <code>(int x) =&gt; x * 2</code>, with a block body <code>(int x) =&gt; { ... }</code>, or in the long form <code>int function(int x) { ... }</code>.</p>
+<h2 id="classes">Classes</h2>
+<pre><code>interface Shape {
+    double area();
+}
+
+abstract class Named {
+    public string name;
+    public abstract string describe();
+    public string label() { return f&quot;[{self.name}]&quot;; }
+}
+
+class Rect extends Named implements Shape {
+    private double w;
+    private double h;
+
+    public Rect(string name, double w, double h) {
+        self.name = name;
+        self.w = w;
+        self.h = h;
+    }
+
+    public double area() { return self.w * self.h; }
+    public string describe() { return f&quot;{self.label()} {self.area()}&quot;; }
+
+    public double width {
+        get { return self.w; }
+        set { self.w = value; }
+    }
+
+    class Rect square(string name, double side) { return Rect(name, side, side); }
+
+    public Rect __add__(Rect other) { return Rect(self.name, self.w + other.w, self.h); }
+    public bool __eq__(Rect other) { return self.w == other.w &amp;&amp; self.h == other.h; }
+}
+
+int main() {
+    Rect a = Rect(&quot;a&quot;, 2.0, 3.0);
+    Rect b = Rect.square(&quot;b&quot;, 3.0);
+    a.width = 4.0;
+    Rect wide = a + b;
+    print(a.describe());
+    print(f&quot;{wide.width} {a == b}&quot;);
+    return 0;
+}</code></pre>
+<pre><code>[a] 12.000000
+7.000000 false</code></pre>
+<p>A member is <code>public</code>, <code>private</code> or <code>class</code>, which means static. The constructor has the class's name, and methods reach the instance through <code>self</code>. <code>Rect(...)</code> constructs an instance; no <code>new</code> is needed. A class extends at most one class and implements any number of interfaces, and the compiler checks that overrides and implementations have compatible signatures.</p>
+<p>A property has a <code>get</code> and optionally a <code>set</code>, whose argument is named <code>value</code>. <code>public int x { get; set; }</code> declares an auto-property.</p>
+<p>Operators are methods with reserved names: <code>__add__</code>, <code>__sub__</code>, <code>__mul__</code>, <code>__div__</code>, <code>__mod__</code>, <code>__neg__</code>, and the comparisons <code>__eq__</code>, <code>__ne__</code>, <code>__lt__</code>, <code>__gt__</code>, <code>__le__</code>, <code>__ge__</code>. A class may also define <code>toString()</code> and the destructor <code>__del__()</code>.</p>
+<p>Class instances are reference counted. <a href="../guides/memory-and-concurrency.html">Memory and concurrency</a> explains when they are released.</p>
+<h2 id="generics">Generics</h2>
+<pre><code>class Stack&lt;T&gt; {
+    private Vector&lt;T&gt; items = [];
+
+    public void push(T item) { self.items.push(item); }
+    public T pop() { return self.items.pop(); }
+    public bool isEmpty() { return self.items.length == 0; }
+}
+
+class Pick {
+    public Pick() {}
+
+    public T largest&lt;T&gt;(Vector&lt;T&gt; values) {
+        T best = values[0];
+        for value in values {
+            if (value &gt; best) { best = value; }
+        }
+        return best;
+    }
+}
+
+int main() {
+    Stack&lt;string&gt; words = Stack();
+    words.push(&quot;first&quot;);
+    words.push(&quot;second&quot;);
+    print(words.pop());
+
+    Pick pick = Pick();
+    Vector&lt;int&gt; ints = [3, 9, 4];
+    Vector&lt;double&gt; doubles = [1.5, 0.5];
+    print(f&quot;{pick.largest(ints)} {pick.largest(doubles)}&quot;);
+    return 0;
+}</code></pre>
+<p>Classes, interfaces and methods can take type parameters. The compiler generates separate C for each combination of type arguments a program uses, so a generic call costs the same as a plain one and each new combination adds code. Type parameters belong to classes and methods; a free function cannot declare its own.</p>
+<p>Some combinations are refused today: a generic class that extends another class, static fields and static methods on a generic class, and a lambda or <code>spawn</code> written inside a generic body. Specialization that would never end is refused too (translation limits).</p>
+<h2 id="collections-and-strings">Collections and strings</h2>
+<p><code>Vector&lt;T&gt;</code>, <code>Map&lt;K, V&gt;</code>, <code>Set&lt;T&gt;</code>, <code>List&lt;T&gt;</code> and <code>Array&lt;T&gt;</code> come from the prelude. <code>[...]</code> builds a vector and <code>{...}</code> a map or, where the type says so, a set. Every collection and every string reports its size as <code>.length</code>.</p>
+<pre><code>int main() {
+    Vector&lt;int&gt; nums = [5, 3, 8];
+    nums.push(1);
+    nums.sort();
+    Vector&lt;int&gt; evens = nums.filter(bool function(int x) { return x % 2 == 0; });
+    Vector&lt;int&gt; doubled = nums.map(int function(int x) { return x * 2; });
+    print(f&quot;{nums.length} {nums[0]} {evens.length} {doubled.sum()} {nums.contains(8)}&quot;);
+
+    Map&lt;string, int&gt; stock = {&quot;apples&quot;: 3};
+    stock.put(&quot;pears&quot;, 7);
+    print(f&quot;{stock.get(&quot;pears&quot;)} {stock.has(&quot;plums&quot;)} {stock.getOrDefault(&quot;plums&quot;, 0)} {stock.length}&quot;);
+
+    Set&lt;string&gt; seen = {};
+    seen.add(&quot;a&quot;);
+    seen.add(&quot;a&quot;);
+    print(f&quot;{seen.length} {seen.contains(&quot;a&quot;)}&quot;);
+
+    string s = &quot;  Hello, world  &quot;.trim();
+    Vector&lt;string&gt; parts = Strings.split(s, &quot;, &quot;);
+    print(f&quot;{s.length} {s.toUpper()} {parts[1]} {s.startsWith(&quot;Hello&quot;)} {s.replace(&quot;world&quot;, &quot;btrc&quot;)}&quot;);
+    print(&quot;42&quot;.toInt() + 1);
+    return 0;
+}</code></pre>
+<pre><code>4 1 1 34 true
+7 false 0 2
+1 true
+12 HELLO, WORLD world true Hello, btrc
+43</code></pre>
+<p>Strings compare with <code>==</code> and concatenate with <code>+</code>. Any class with <code>iterLen()</code> and <code>iterGet(int i)</code> methods works in <code>for x in</code>.</p>
+<h2 id="enums-and-tuples">Enums and tuples</h2>
+<pre><code>enum class Shape {
+    Circle(double radius),
+    Rect(double w, double h),
+    Point
+}
+
+double area(Shape s) {
+    if (s.tag == Shape.Circle) { return 3.14159 * s.data.Circle.radius * s.data.Circle.radius; }
+    if (s.tag == Shape.Rect) { return s.data.Rect.w * s.data.Rect.h; }
+    return 0.0;
+}
+
+(int, int) divmod(int a, int b) { return (a / b, a % b); }
+
+int main() {
+    Shape s = Shape.Rect(2.0, 3.0);
+    print(f&quot;{area(s)} {s.toString()}&quot;);
+    (int, int) qr = divmod(17, 5);
+    print(f&quot;{qr._0} {qr._1}&quot;);
+    return 0;
+}</code></pre>
+<pre><code>6.000000 Rect
+3 2</code></pre>
+<p><code>enum</code> declares C-style constants. <code>enum class</code> declares a tagged union whose cases can carry fields. A tuple type is written <code>(A, B)</code> and its elements are <code>._0</code>, <code>._1</code> and so on.</p>
+<h2 id="null">Null</h2>
+<p>A type followed by <code>?</code> may hold <code>null</code>. <code>?.</code> reads a member only when the receiver is not null, and <code>??</code> supplies a fallback:</p>
+<pre><code>class Box {
+    public int value;
+    public Box(int value) { self.value = value; }
+}
+
+Box? find(int id) {
+    if (id == 1) { return Box(41); }
+    return null;
+}
+
+int main() {
+    Box? hit = find(1);
+    Box? miss = find(2);
+    int a = hit?.value ?? -1;
+    int b = miss?.value ?? -1;
+    print(f&quot;{a} {b}&quot;);
+    if (hit != null) { print(f&quot;{hit.value + 1}&quot;); }
+    return 0;
+}</code></pre>
+<p>The compilers follow null checks along each path and warn when a nullable value is used as if it could not be null. These are warnings: they do not fail a compile.</p>
+<h2 id="errors">Errors</h2>
+<p><code>throw</code> raises an error, and <code>try</code>, <code>catch</code> and <code>finally</code> handle it. An error is a string.</p>
+<pre><code>int parsePort(string text) {
+    int port = text.toInt();
+    if (port &lt;= 0 || port &gt; 65535) {
+        throw f&quot;bad port: {text}&quot;;
+    }
+    return port;
+}
+
+int main() {
+    try {
+        print(f&quot;{parsePort(&quot;8080&quot;)}&quot;);
+        print(f&quot;{parsePort(&quot;99999&quot;)}&quot;);
+    } catch (string e) {
+        print(f&quot;caught: {e}&quot;);
+    } finally {
+        print(&quot;done&quot;);
+    }
+    return 0;
+}</code></pre>
+<pre><code>8080
+caught: bad port: 99999
+done</code></pre>
+<p>An error nobody catches prints <code>Unhandled exception: &lt;message&gt;</code> and exits with status 1. Objects that go out of scope while an error propagates are released as on a normal return. For a value that may be absent, return <code>T?</code>; for one of several outcomes, return an <code>enum class</code>.</p>
+<h2 id="imports">Imports</h2>
+<p>Strict imports are the default: a file may use a top-level name only if it imports the file that declares it, directly or through that file's own imports. The prelude is the exception (see <a href="../guides/getting-started.html#imports">Getting started</a>).</p>
+<pre><code>import Library.System.FileSystem;                    // a package's facade module
+import Library.Net.HTTP.HTTPClient;                  // one module of a package
+import Library.{Core.Text.Regex, System.Platform};   // several at once
+import ./Model.btrc;                                 // a file beside this one
+import ./commands/*;                                 // every file in a directory
+import mathx.Stats;                                  // a module of a dependency</code></pre>
+<p>An import is one-directional: the imported file does not see its importer. <code>#include &quot;file.btrc&quot;</code> still works and joins files into one unit that shares visibility both ways. <code>--relaxed-imports</code> turns the per-file check off for old code. The import contract is normative.</p>
+<h2 id="annotations">Annotations</h2>
+<p><code>@realtime</code> marks a function that must not allocate, lock or block (<a href="../guides/memory-and-concurrency.html#realtime-functions">Memory and concurrency</a>). <code>@gpu(compute)</code>, <code>@gpu(vertex)</code>, <code>@gpu(pixel)</code> and <code>@gpu(stage)</code> mark functions that run on the GPU (<a href="../guides/gpu-and-ml.html">GPU and ML</a>).</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

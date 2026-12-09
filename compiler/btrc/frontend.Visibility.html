@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontend.Visibility · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>frontend.Visibility</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#FeImportReference"><code>FeImportReference</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeImportReferenceCollector"><code>FeImportReferenceCollector</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDeclarationSymbolExtractor"><code>FeDeclarationSymbolExtractor</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeImportVisibilityChecker"><code>FeImportVisibilityChecker</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalTestChecker"><code>FeConditionalTestChecker</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="FeImportReference">
+<h2><span class="kind">class</span> FeImportReference</h2>
+<pre class="signature"><code>class FeImportReference</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeImportReference.name">
+<h3><span class="kind">field</span> FeImportReference.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReference.line">
+<h3><span class="kind">field</span> FeImportReference.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReference.col">
+<h3><span class="kind">field</span> FeImportReference.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReference.tag">
+<h3><span class="kind">field</span> FeImportReference.tag</h3>
+<pre class="signature"><code>public bool tag</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReference.FeImportReference">
+<h3><span class="kind">constructor</span> FeImportReference.FeImportReference</h3>
+<pre class="signature"><code>public FeImportReference(string name, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeImportReferenceCollector">
+<h2><span class="kind">class</span> FeImportReferenceCollector</h2>
+<pre class="signature"><code>class FeImportReferenceCollector</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeImportReferenceCollector.references">
+<h3><span class="kind">field</span> FeImportReferenceCollector.references</h3>
+<pre class="signature"><code>public Vector&lt;FeImportReference&gt; references</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.genericParameters">
+<h3><span class="kind">field</span> FeImportReferenceCollector.genericParameters</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; genericParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.knownTypes">
+<h3><span class="kind">field</span> FeImportReferenceCollector.knownTypes</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; knownTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.topLevelValues">
+<h3><span class="kind">field</span> FeImportReferenceCollector.topLevelValues</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; topLevelValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.scopes">
+<h3><span class="kind">field</span> FeImportReferenceCollector.scopes</h3>
+<pre class="signature"><code>public Vector&lt;Map&lt;string, bool&gt;&gt; scopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.taggedName">
+<h3><span class="kind">method</span> FeImportReferenceCollector.taggedName</h3>
+<pre class="signature"><code>class string taggedName(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.FeImportReferenceCollector">
+<h3><span class="kind">constructor</span> FeImportReferenceCollector.FeImportReferenceCollector</h3>
+<pre class="signature"><code>public FeImportReferenceCollector(Vector&lt;string&gt; genericParameters, Map&lt;string, bool&gt;? knownTypes = null, Map&lt;string, bool&gt;? topLevelValues = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.isKnownTypeName">
+<h3><span class="kind">method</span> FeImportReferenceCollector.isKnownTypeName</h3>
+<pre class="signature"><code>private bool isKnownTypeName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.hasNamedCallArgs">
+<h3><span class="kind">method</span> FeImportReferenceCollector.hasNamedCallArgs</h3>
+<pre class="signature"><code>class bool hasNamedCallArgs(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.extractAmbiguousFnPtrRet">
+<h3><span class="kind">method</span> FeImportReferenceCollector.extractAmbiguousFnPtrRet</h3>
+<pre class="signature"><code>private Node? extractAmbiguousFnPtrRet(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.extractAmbiguousFnPtrCall">
+<h3><span class="kind">method</span> FeImportReferenceCollector.extractAmbiguousFnPtrCall</h3>
+<pre class="signature"><code>private Node? extractAmbiguousFnPtrCall(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.extractAmbiguousFnPtrDeclarator">
+<h3><span class="kind">method</span> FeImportReferenceCollector.extractAmbiguousFnPtrDeclarator</h3>
+<pre class="signature"><code>private Node? extractAmbiguousFnPtrDeclarator(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.collectAmbiguousParamTypes">
+<h3><span class="kind">method</span> FeImportReferenceCollector.collectAmbiguousParamTypes</h3>
+<pre class="signature"><code>private bool collectAmbiguousParamTypes(Node arg, Vector&lt;Node&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.visitAmbiguousFnPtrExpr">
+<h3><span class="kind">method</span> FeImportReferenceCollector.visitAmbiguousFnPtrExpr</h3>
+<pre class="signature"><code>private bool visitAmbiguousFnPtrExpr(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.isBound">
+<h3><span class="kind">method</span> FeImportReferenceCollector.isBound</h3>
+<pre class="signature"><code>public bool isBound(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.add">
+<h3><span class="kind">method</span> FeImportReferenceCollector.add</h3>
+<pre class="signature"><code>public void add(string name, int line, int col, bool typeName, bool tag = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.pushScope">
+<h3><span class="kind">method</span> FeImportReferenceCollector.pushScope</h3>
+<pre class="signature"><code>public void pushScope(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.popScope">
+<h3><span class="kind">method</span> FeImportReferenceCollector.popScope</h3>
+<pre class="signature"><code>public void popScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.bind">
+<h3><span class="kind">method</span> FeImportReferenceCollector.bind</h3>
+<pre class="signature"><code>public void bind(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.visitParameters">
+<h3><span class="kind">method</span> FeImportReferenceCollector.visitParameters</h3>
+<pre class="signature"><code>public void visitParameters(Vector&lt;Node&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.addGenericParameters">
+<h3><span class="kind">method</span> FeImportReferenceCollector.addGenericParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; addGenericParameters(Vector&lt;string&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.removeGenericParameters">
+<h3><span class="kind">method</span> FeImportReferenceCollector.removeGenericParameters</h3>
+<pre class="signature"><code>public void removeGenericParameters(Vector&lt;string&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.visitList">
+<h3><span class="kind">method</span> FeImportReferenceCollector.visitList</h3>
+<pre class="signature"><code>public void visitList(Vector&lt;Node&gt; nodes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.visit">
+<h3><span class="kind">method</span> FeImportReferenceCollector.visit</h3>
+<pre class="signature"><code>public void visit(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.pushReferenceList">
+<h3><span class="kind">method</span> FeImportReferenceCollector.pushReferenceList</h3>
+<pre class="signature"><code>private void pushReferenceList(Vector&lt;Node&gt; nodes, Vector&lt;Node&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportReferenceCollector.visitReferenceNode">
+<h3><span class="kind">method</span> FeImportReferenceCollector.visitReferenceNode</h3>
+<pre class="signature"><code>private void visitReferenceNode(Node node, Vector&lt;Node&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDeclarationSymbolExtractor">
+<h2><span class="kind">class</span> FeDeclarationSymbolExtractor</h2>
+<pre class="signature"><code>class FeDeclarationSymbolExtractor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDeclarationSymbolExtractor.isNamedDeclaration">
+<h3><span class="kind">method</span> FeDeclarationSymbolExtractor.isNamedDeclaration</h3>
+<pre class="signature"><code>public bool isNamedDeclaration(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDeclarationSymbolExtractor.declarationName">
+<h3><span class="kind">method</span> FeDeclarationSymbolExtractor.declarationName</h3>
+<pre class="signature"><code>private string declarationName(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDeclarationSymbolExtractor.names">
+<h3><span class="kind">method</span> FeDeclarationSymbolExtractor.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker">
+<h2><span class="kind">class</span> FeImportVisibilityChecker</h2>
+<pre class="signature"><code>class FeImportVisibilityChecker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeImportVisibilityChecker.program">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.program</h3>
+<pre class="signature"><code>private Node program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.resolved">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.resolved</h3>
+<pre class="signature"><code>private FeResolvedSource resolved</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.stdlib">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.stdlib</h3>
+<pre class="signature"><code>private FeStdlibRepository stdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.stdlibSymbols">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.stdlibSymbols</h3>
+<pre class="signature"><code>private FeStdlibSymbolIndex stdlibSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.symbolExtractor">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.symbolExtractor</h3>
+<pre class="signature"><code>private FeDeclarationSymbolExtractor symbolExtractor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.compilerImplicitSymbols">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.compilerImplicitSymbols</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; compilerImplicitSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.grammar">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.sourcePaths">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.packageAccess">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.packageAccess</h3>
+<pre class="signature"><code>private FePackageImportPolicy packageAccess</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.visibleFiles">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.visibleFiles</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; visibleFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.permittedFiles">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.permittedFiles</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; permittedFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.stdlibSourceFiles">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.stdlibSourceFiles</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; stdlibSourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.environments">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.environments</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalEnvironment&gt;? environments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.preludeIdentities">
+<h3><span class="kind">field</span> FeImportVisibilityChecker.preludeIdentities</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? preludeIdentities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.FeImportVisibilityChecker">
+<h3><span class="kind">constructor</span> FeImportVisibilityChecker.FeImportVisibilityChecker</h3>
+<pre class="signature"><code>public FeImportVisibilityChecker(Node program, FeResolvedSource resolved, FeStdlibRepository stdlib, FeStdlibSymbolIndex stdlibSymbols, GrammarInfo grammar, Map&lt;string, bool&gt; compilerImplicitSymbols, Vector&lt;FeConditionalEnvironment&gt;? environments = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.anyPreludeOwner">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.anyPreludeOwner</h3>
+<pre class="signature"><code>private bool anyPreludeOwner(Vector&lt;string&gt; owners)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.containsPath">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.containsPath</h3>
+<pre class="signature"><code>private bool containsPath(Vector&lt;string&gt; paths, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.addSymbolOwner">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.addSymbolOwner</h3>
+<pre class="signature"><code>private void addSymbolOwner(Map&lt;string, Vector&lt;string&gt;&gt; symbols, string name, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.addDeclarationSymbols">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.addDeclarationSymbols</h3>
+<pre class="signature"><code>private void addDeclarationSymbols(Map&lt;string, Vector&lt;string&gt;&gt; symbols, Node declaration, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.typeName">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.typeName</h3>
+<pre class="signature"><code>private string typeName(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.localTypeFiles">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.localTypeFiles</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; localTypeFiles()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.localSymbolFiles">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.localSymbolFiles</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; localSymbolFiles()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.anyOwnerVisible">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.anyOwnerVisible</h3>
+<pre class="signature"><code>private bool anyOwnerVisible(string start, Vector&lt;string&gt; owners, Map&lt;string, bool&gt; reachable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.queueUnseen">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.queueUnseen</h3>
+<pre class="signature"><code>private void queueUnseen(string path, Map&lt;string, bool&gt; seen, Vector&lt;string&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.visibilityReachable">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.visibilityReachable</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; visibilityReachable(string sourceFile)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.compilerStdlibSource">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.compilerStdlibSource</h3>
+<pre class="signature"><code>private bool compilerStdlibSource(string sourceFile)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.targetEnvironments">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.targetEnvironments</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalEnvironment&gt; targetEnvironments()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.ensureStdlibIndex">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.ensureStdlibIndex</h3>
+<pre class="signature"><code>private FeStdlibSymbolIndexResult ensureStdlibIndex()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.check">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.check</h3>
+<pre class="signature"><code>public FeVisibilityCheckResult check()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.recordVisibleTypeParameters">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.recordVisibleTypeParameters</h3>
+<pre class="signature"><code>private void recordVisibleTypeParameters(Node declaration, Map&lt;string, Vector&lt;string&gt;&gt; symbols, string sourceIdentity, Map&lt;string, bool&gt; reachable, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportVisibilityChecker.recordVisibleNames">
+<h3><span class="kind">method</span> FeImportVisibilityChecker.recordVisibleNames</h3>
+<pre class="signature"><code>private void recordVisibleNames(Node owner, Map&lt;string, Vector&lt;string&gt;&gt; symbols, string sourceIdentity, Map&lt;string, bool&gt; reachable, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalTestChecker">
+<h2><span class="kind">class</span> FeConditionalTestChecker</h2>
+<pre class="signature"><code>class FeConditionalTestChecker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalTestChecker.sourcePaths">
+<h3><span class="kind">field</span> FeConditionalTestChecker.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.symbols">
+<h3><span class="kind">field</span> FeConditionalTestChecker.symbols</h3>
+<pre class="signature"><code>private FeDeclarationSymbolExtractor symbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.directiveIdentities">
+<h3><span class="kind">field</span> FeConditionalTestChecker.directiveIdentities</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; directiveIdentities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.directiveTexts">
+<h3><span class="kind">field</span> FeConditionalTestChecker.directiveTexts</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; directiveTexts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.FeConditionalTestChecker">
+<h3><span class="kind">constructor</span> FeConditionalTestChecker.FeConditionalTestChecker</h3>
+<pre class="signature"><code>public FeConditionalTestChecker()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.basename">
+<h3><span class="kind">method</span> FeConditionalTestChecker.basename</h3>
+<pre class="signature"><code>class string basename(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.verify">
+<h3><span class="kind">method</span> FeConditionalTestChecker.verify</h3>
+<pre class="signature"><code>public FeConditionalFailure? verify(Node program, FeResolvedSource resolved, FeNativeLinkPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.elsewhere">
+<h3><span class="kind">method</span> FeConditionalTestChecker.elsewhere</h3>
+<pre class="signature"><code>private string elsewhere(string name, bool define, string identity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.failure">
+<h3><span class="kind">method</span> FeConditionalTestChecker.failure</h3>
+<pre class="signature"><code>private string failure(FeConditionalTest test, Map&lt;string, bool&gt; nativeNames, FeResolvedSource resolved, FeNativeLinkPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.quotedInclude">
+<h3><span class="kind">method</span> FeConditionalTestChecker.quotedInclude</h3>
+<pre class="signature"><code>class string quotedInclude(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTestChecker.cEvidence">
+<h3><span class="kind">method</span> FeConditionalTestChecker.cEvidence</h3>
+<pre class="signature"><code>private string cEvidence(string identity, string here, FeResolvedSource resolved, FeNativeLinkPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

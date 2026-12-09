@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUCommandBatch · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUCommandBatch</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUCommandBatch;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Records compute, draw and copy commands for one device. Submit a batch once and use its fence to observe completion.</p>
+<ul class="contents">
+<li><a href="#RequireBatchRecording"><code>RequireBatchRecording</code></a> <span class="kind">class</span> Compile-time guard aspect verifying a GPU command batch is still open for recording.</li>
+<li><a href="#RequireOutsideRenderPass"><code>RequireOutsideRenderPass</code></a> <span class="kind">class</span> Compile-time guard aspect verifying a GPU command batch is recording and has no open render pass.</li>
+<li><a href="#GPUCommandBatch"><code>GPUCommandBatch</code></a> <span class="kind">class</span> An ordered list of GPU commands, executed in that order once submitted. Barriers, layouts and host synchronization follow from what each command reads and writes; no caller states them. A batch may be recorded on any thread, by one thread at a time.</li>
+</ul>
+<section class="symbol" id="RequireBatchRecording">
+<h2><span class="kind">class</span> RequireBatchRecording</h2>
+<pre class="signature"><code>@aspect class RequireBatchRecording</code></pre>
+<p>Compile-time guard aspect verifying a GPU command batch is still open for recording.</p>
+<section class="symbol" id="RequireBatchRecording.RequireBatchRecording">
+<h3><span class="kind">constructor</span> RequireBatchRecording.RequireBatchRecording</h3>
+<pre class="signature"><code>public RequireBatchRecording(BtrcGpuBatch* batch, bool submitted)</code></pre>
+<p>Captures the batch handle and submission state checked on entry.</p>
+</section>
+<section class="symbol" id="RequireBatchRecording.enter">
+<h3><span class="kind">method</span> RequireBatchRecording.enter</h3>
+<pre class="signature"><code>public void enter(CallSite call)</code></pre>
+<p>Throws when the batch has already been submitted or closed.</p>
+</section>
+</section>
+<section class="symbol" id="RequireOutsideRenderPass">
+<h2><span class="kind">class</span> RequireOutsideRenderPass</h2>
+<pre class="signature"><code>@aspect class RequireOutsideRenderPass</code></pre>
+<p>Compile-time guard aspect verifying a GPU command batch is recording and has no open render pass.</p>
+<section class="symbol" id="RequireOutsideRenderPass.RequireOutsideRenderPass">
+<h3><span class="kind">constructor</span> RequireOutsideRenderPass.RequireOutsideRenderPass</h3>
+<pre class="signature"><code>public RequireOutsideRenderPass(BtrcGpuBatch* batch, bool submitted, GPURenderPass? pass, string command = &quot;&quot;)</code></pre>
+<p>Captures the batch state and optional command label (defaulting to <code>call.methodName</code>).</p>
+</section>
+<section class="symbol" id="RequireOutsideRenderPass.enter">
+<h3><span class="kind">method</span> RequireOutsideRenderPass.enter</h3>
+<pre class="signature"><code>public void enter(CallSite call)</code></pre>
+<p>Throws when the batch is closed/submitted or when a render pass is open.</p>
+</section>
+</section>
+<section class="symbol" id="GPUCommandBatch">
+<h2><span class="kind">class</span> GPUCommandBatch</h2>
+<pre class="signature"><code>@resource(submit, submitAndWait, close) class GPUCommandBatch</code></pre>
+<p>An ordered list of GPU commands, executed in that order once submitted. Barriers, layouts and host synchronization follow from what each command reads and writes; no caller states them. A batch may be recorded on any thread, by one thread at a time.</p>
+<h4>Example: Copy a buffer range</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+
+var device = GPUDevice.openForCompute();
+var src = new GPUBuffer&lt;int&gt;(device, 4);
+var dst = new GPUBuffer&lt;int&gt;(device, 4);
+var batch = GPUCommandBatch.begin(device);
+batch.copyBufferToBuffer(src, 0, dst, 0, 16);
+batch.submitAndWait();</code></pre>
+<section class="symbol" id="GPUCommandBatch.begin">
+<h3><span class="kind">method</span> GPUCommandBatch.begin</h3>
+<pre class="signature"><code>class GPUCommandBatch begin(GPUDevice device)</code></pre>
+<p>Starts recording commands for the device. The batch must be submitted before they execute.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.dispatch">
+<h3><span class="kind">method</span> GPUCommandBatch.dispatch</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass) public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments)</code></pre>
+<p>Typed GPU calls (gpu-native.md, 2.10): the arguments after the declared ones bind the kernel's parameters, and the compiler packs <code>kernel</code> into <code>arguments</code>, where the driver front checks it. <code>count</code> elements of an ElementIndex kernel.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.dispatch2D">
+<h3><span class="kind">method</span> GPUCommandBatch.dispatch2D</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass) public void dispatch2D(GPUComputeShader kernel, int width, int height, GPUArguments arguments)</code></pre>
+<p><code>width</code> by <code>height</code> pixels of a PixelCoordinate kernel.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.dispatchGroups">
+<h3><span class="kind">method</span> GPUCommandBatch.dispatchGroups</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass) public void dispatchGroups(GPUComputeShader kernel, int groupsX, int groupsY, int groupsZ, GPUArguments arguments)</code></pre>
+<p>Workgroup counts of a WorkgroupPosition kernel.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.dispatchIndirect">
+<h3><span class="kind">method</span> GPUCommandBatch.dispatchIndirect</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass) public void dispatchIndirect(GPUComputeShader kernel, IGPUBuffer groups, long byteOffset, GPUArguments arguments)</code></pre>
+<p>Workgroup counts read by the GPU from three uint words at <code>byteOffset</code> of <code>groups</code>, a buffer created with GPU_BUFFER_USE_INDIRECT.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.copyBufferToBuffer">
+<h3><span class="kind">method</span> GPUCommandBatch.copyBufferToBuffer</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, &quot;buffer copy&quot;) public void copyBufferToBuffer(IGPUBuffer source, long sourceByteOffset, IGPUBuffer destination, long destinationByteOffset, long byteCount)</code></pre>
+<p>Records a copy between byte ranges. Both buffers must belong to the batch's device.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.copyTextureToTexture">
+<h3><span class="kind">method</span> GPUCommandBatch.copyTextureToTexture</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, &quot;texture copy&quot;) public void copyTextureToTexture(GPUTexture2D source, int sourceX, int sourceY, GPUTexture2D destination, int destinationX, int destinationY, int width, int height)</code></pre>
+<p>A <code>width</code> by <code>height</code> region of mip level 0. The source needs GPU_TEXTURE_USE_COPY_SOURCE; the formats must agree.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.copyTextureLayer">
+<h3><span class="kind">method</span> GPUCommandBatch.copyTextureLayer</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, &quot;texture layer copy&quot;) public void copyTextureLayer(GPUTexture2DArray source, int sourceLayer, GPUTexture2DArray destination, int destinationLayer)</code></pre>
+<p>One whole layer of one array into a layer of another (or the same).</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.beginRenderPass">
+<h3><span class="kind">method</span> GPUCommandBatch.beginRenderPass</h3>
+<pre class="signature"><code>@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, &quot;render pass&quot;) public GPURenderPass beginRenderPass(GPURenderTargets targets)</code></pre>
+<p>Opens the batch's one render pass; end it before the next compute or copy command.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.submit">
+<h3><span class="kind">method</span> GPUCommandBatch.submit</h3>
+<pre class="signature"><code>@RequireBatchRecording(self._batch, self._submitted) public GPUFence submit()</code></pre>
+<p>Hands the batch to the GPU. The batch is consumed either way; a discarded result fence is legal.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.submitAndWait">
+<h3><span class="kind">method</span> GPUCommandBatch.submitAndWait</h3>
+<pre class="signature"><code>@blocking(gpuWait) public void submitAndWait(long timeoutMilliseconds = 30000)</code></pre>
+<p>Submits and blocks until the work finished. Throws &quot;GPU work did not finish within &lt;n&gt; ms&quot; when the time runs out (the work continues) and &quot;GPU work failed: &lt;message&gt;&quot; when it failed.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.close">
+<h3><span class="kind">method</span> GPUCommandBatch.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Discards an unsubmitted batch. Idempotent.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.computeBarrier">
+<h3><span class="kind">method</span> GPUCommandBatch.computeBarrier</h3>
+<pre class="signature"><code>public void computeBarrier()</code></pre>
+<p>Kept; does nothing: barriers are automatic.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.endComputePass">
+<h3><span class="kind">method</span> GPUCommandBatch.endComputePass</h3>
+<pre class="signature"><code>public void endComputePass()</code></pre>
+<p>Kept; does nothing: there is no compute pass to end.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.device">
+<h3><span class="kind">method</span> GPUCommandBatch.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.isSubmitted">
+<h3><span class="kind">method</span> GPUCommandBatch.isSubmitted</h3>
+<pre class="signature"><code>public bool isSubmitted()</code></pre>
+<p>Reports whether the batch has already been submitted.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.driverBatch">
+<h3><span class="kind">method</span> GPUCommandBatch.driverBatch</h3>
+<pre class="signature"><code>@RequireBatchRecording(self._batch, self._submitted) public BtrcGpuBatch* driverBatch()</code></pre>
+<p>Borrows the native command batch used to encode work.</p>
+</section>
+<section class="symbol" id="GPUCommandBatch.driverFence">
+<h3><span class="kind">method</span> GPUCommandBatch.driverFence</h3>
+<pre class="signature"><code>public GPUFence? driverFence()</code></pre>
+<p>For GPUReadback: the fence of the submitted batch; null before.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

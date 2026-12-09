@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bytes.BitReader · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Bytes.BitReader</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Bytes.BitReader;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reads bit fields of 1 to 57 bits from bytes in memory, for entropy decoders.</p>
+<p><code>BitReader</code> serves Huffman, Golomb-Rice and similar decoders that peek a code, look it up and consume its length. It reads its bytes in place, from a <code>Bytes</code> buffer or a pinned range of a <code>MappedFile</code>, and keeps up to 64 bits in a cache that one unaligned 8-byte load refills. Between refills, <code>peek</code>, <code>skip</code> and <code>read</code> are a compare, a shift and a mask: they retain nothing, allocate nothing and register no cleanup.</p>
+<p>The calling loop stays that cheap only when it calls the methods on a local reader with plain values as arguments. A reader read from a field or a collection inside the loop is retained there on every pass. So is a reader whose method call has another call nested in its arguments, such as <code>reader.skip(1 + Bits.countLeadingZeros(window))</code>: the compiler retains the reader and registers a cleanup each time. Compute the argument into a local first and pass the local, as the example below does.</p>
+<p>Past the end of the data a reader yields zero bits and never throws, which is what RAW and JPEG decoders expect: a Huffman or Golomb decoder peeks further than the last code it decodes, and the last code of a segment is padded with whatever follows. A caller that must reject truncated data checks <code>pastEnd</code> or <code>remaining</code> once the segment is decoded. Only a bit count outside 1..57 throws.</p>
+<p>A reader borrows its bytes. A <code>Bytes</code> buffer must not be resized while a reader reads it; a mapped range stays mapped while any reader holds it, even after <code>MappedFile.close</code>. One reader belongs to one thread at a time; several readers over the same bytes may run on different threads.</p>
+<h4>Example: Decoding unary codes</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Bytes.BitReader;
+import Library.Core.Bytes.Bits;
+
+// The codes 1, 01, 001 and 0001: each counts the zeros before its 1.
+Bytes data = Bytes.fromHex(&quot;a440&quot;) ?? Bytes();
+BitReader reader = BitReader(data, BitOrder.MSB_FIRST);
+int total = 0;
+for (int code = 0; code &lt; 4; code++) {
+    long long window = reader.peek(16);
+    int zeros = Bits.countLeadingZeros((unsigned long long)window) - 48;
+    int length = zeros + 1;
+    reader.skip(length);
+    total += zeros;
+}
+if (total != 6 || reader.position != 10LL || reader.remaining != 6LL) { return 1; }
+if (reader.read(8) != 0LL || !reader.pastEnd) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#BitOrder"><code>BitOrder</code></a> <span class="kind">enum</span> The order in which a <code>BitReader</code> takes the bits of each byte.</li>
+<li><a href="#IMappedBytes"><code>IMappedBytes</code></a> <span class="kind">interface</span> Bytes that a <code>BitReader</code> can read in place without copying them.</li>
+<li><a href="#BitReader"><code>BitReader</code></a> <span class="kind">class</span> A reader of bit fields, in one <code>BitOrder</code>, over bytes it borrows.</li>
+</ul>
+<section class="symbol" id="BitOrder">
+<h2><span class="kind">enum</span> BitOrder</h2>
+<pre class="signature"><code>enum BitOrder</code></pre>
+<p>The order in which a <code>BitReader</code> takes the bits of each byte.</p>
+<section class="symbol" id="BitOrder.MSB_FIRST">
+<h3><span class="kind">value</span> BitOrder.MSB_FIRST</h3>
+<pre class="signature"><code>MSB_FIRST</code></pre>
+<p>The most significant bit of each byte first: JPEG, lossless JPEG, most camera RAW formats and TIFF CCITT.</p>
+</section>
+<section class="symbol" id="BitOrder.LSB_FIRST">
+<h3><span class="kind">value</span> BitOrder.LSB_FIRST</h3>
+<pre class="signature"><code>LSB_FIRST</code></pre>
+<p>The least significant bit of each byte first: Deflate and GIF LZW.</p>
+</section>
+<section class="symbol" id="BitOrder.JPEG_STUFFED">
+<h3><span class="kind">value</span> BitOrder.JPEG_STUFFED</h3>
+<pre class="signature"><code>JPEG_STUFFED</code></pre>
+<p><code>MSB_FIRST</code> over a JPEG entropy-coded segment. The pair 0xFF 0x00 is one data byte 0xFF. A 0xFF followed by any other byte, or by nothing, is a marker, which ends the data, and <code>markerOffset</code> reports where it starts. An RSTn marker ends the data too: to read on after it, start a new reader at <code>markerOffset + 2</code>.</p>
+</section>
+</section>
+<section class="symbol" id="IMappedBytes">
+<h2><span class="kind">interface</span> IMappedBytes</h2>
+<pre class="signature"><code>interface IMappedBytes</code></pre>
+<p>Bytes that a <code>BitReader</code> can read in place without copying them.</p>
+<p><code>MappedFile</code> implements it for <code>BitReader.ofMapped</code>. Both methods may be called from any thread.</p>
+<p class="see">See also: <a href="../Core/Bytes.BitReader.html#BitReader.ofMapped"><code>BitReader.ofMapped</code></a></p>
+<section class="symbol" id="IMappedBytes.pinBytes">
+<h3><span class="kind">method</span> IMappedBytes.pinBytes</h3>
+<pre class="signature"><code>const unsigned char* pinBytes(long long offset, long long length)</code></pre>
+<p>Pins a range of the source, keeping it readable until the matching <code>unpinBytes</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the first byte of the range, from the start of the source</dd>
+<dt><code>length</code></dt><dd>the number of bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the address of the range's first byte; may be null when the range is empty</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when the range does not lie within the source or the source is closed</li>
+</ul>
+</section>
+<section class="symbol" id="IMappedBytes.unpinBytes">
+<h3><span class="kind">method</span> IMappedBytes.unpinBytes</h3>
+<pre class="signature"><code>void unpinBytes()</code></pre>
+<p>Releases one range that <code>pinBytes</code> pinned.</p>
+<p>Call it exactly once per successful <code>pinBytes</code>.</p>
+</section>
+</section>
+<section class="symbol" id="BitReader">
+<h2><span class="kind">class</span> BitReader</h2>
+<pre class="signature"><code>class BitReader</code></pre>
+<p>A reader of bit fields, in one <code>BitOrder</code>, over bytes it borrows.</p>
+<p><code>peek</code>, <code>skip</code> and <code>read</code> take 1 to 57 bits at a time. Values come back unsigned: in <code>MSB_FIRST</code> and <code>JPEG_STUFFED</code> order the first bit read is the value's most significant bit, and in <code>LSB_FIRST</code> order its least significant.</p>
+<h4>Example: Least significant bit first</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Bytes.BitReader;
+
+Bytes data = Bytes.fromHex(&quot;a5c30f80&quot;) ?? Bytes();
+BitReader reader = BitReader(data, BitOrder.LSB_FIRST);
+if (reader.read(4) != 0x5LL || reader.read(8) != 0x3ALL) { return 1; }
+reader.alignToByte();
+if (reader.position != 16LL || reader.read(16) != 0x800FLL) { return 1; }</code></pre>
+<section class="symbol" id="BitReader.BitReader">
+<h3><span class="kind">constructor</span> BitReader.BitReader</h3>
+<pre class="signature"><code>public BitReader(Bytes data, BitOrder order)</code></pre>
+<p>A reader over every byte of <code>data</code>, starting at its first bit.</p>
+<p>The reader keeps <code>data</code> alive and reads its storage in place, so <code>data</code> must not grow or shrink while the reader is in use: that can move the storage the reader points at.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to read</dd>
+<dt><code>order</code></dt><dd>how bits come out of each byte</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;BitReader requires data&quot; when <code>data</code> is null</li>
+<li>&quot;BitReader bit order is not a BitOrder&quot; when <code>order</code> holds another value</li>
+</ul>
+</section>
+<section class="symbol" id="BitReader.ofMapped">
+<h3><span class="kind">method</span> BitReader.ofMapped</h3>
+<pre class="signature"><code>class BitReader ofMapped(IMappedBytes file, long long offset, long long length, BitOrder order)</code></pre>
+<p>A reader over <code>length</code> bytes of a mapped file, starting at <code>offset</code>, that reads them in place.</p>
+<p>The range is pinned with <code>file.pinBytes</code> and stays mapped until the reader is released, even after <code>MappedFile.close</code>. Offsets the reader reports, such as <code>markerOffset</code>, count from <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>file</code></dt><dd>the source, usually a <code>MappedFile</code></dd>
+<dt><code>offset</code></dt><dd>the first byte of the range</dd>
+<dt><code>length</code></dt><dd>the number of bytes to read</dd>
+<dt><code>order</code></dt><dd>how bits come out of each byte</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reader</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;BitReader.ofMapped requires a file&quot; when <code>file</code> is null</li>
+<li>&quot;BitReader.ofMapped range &lt;offset&gt;+&lt;length&gt; is out of bounds&quot; when either is negative</li>
+<li>&quot;BitReader bit order is not a BitOrder&quot; when <code>order</code> holds another value</li>
+<li>what <code>file.pinBytes</code> throws: for a <code>MappedFile</code>, &quot;MappedFile is closed&quot; or &quot;MappedFile range &lt;offset&gt;+&lt;length&gt; is out of bounds (size=&lt;size&gt;)&quot;</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Bytes.BitReader;
+import Library.System.FileSystem;
+import Library.System.FileSystem.MappedFile;
+
+string directory = FileSystem.tempDir(&quot;bitreader-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;bits.bin&quot;);
+bool ok = FileSystem.writeBytes(path, Bytes.fromHex(&quot;00a5c3ff&quot;) ?? Bytes());
+MappedFile file = MappedFile.openReadOnly(path);
+BitReader reader = BitReader.ofMapped(file, 1LL, 2LL, BitOrder.MSB_FIRST);
+file.close();
+ok = ok &amp;&amp; reader.read(16) == 0xA5C3LL &amp;&amp; reader.remaining == 0LL;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="BitReader.order">
+<h3><span class="kind">method</span> BitReader.order</h3>
+<pre class="signature"><code>public BitOrder order()</code></pre>
+<p>The bit order the reader was made with.</p>
+<h4>Returns</h4>
+<p>the order</p>
+</section>
+<section class="symbol" id="BitReader.peek">
+<h3><span class="kind">method</span> BitReader.peek</h3>
+<pre class="signature"><code>public long long peek(int bits)</code></pre>
+<p>The next <code>bits</code> bits as an unsigned value, without consuming them.</p>
+<p>Past the end of the data the missing bits are zeros. Peeking never sets <code>pastEnd</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bits</code></dt><dd>how many bits, 1 to 57</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 2^bits - 1</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;BitReader reads 1 to 57 bits at a time&quot; when <code>bits</code> is outside 1..57</li>
+</ul>
+</section>
+<section class="symbol" id="BitReader.skip">
+<h3><span class="kind">method</span> BitReader.skip</h3>
+<pre class="signature"><code>public void skip(int bits)</code></pre>
+<p>Consumes the next <code>bits</code> bits without returning them.</p>
+<p>Skipping past the end of the data is allowed and sets <code>pastEnd</code>. To skip more than 57 bits, call it more than once.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bits</code></dt><dd>how many bits, 1 to 57</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;BitReader reads 1 to 57 bits at a time&quot; when <code>bits</code> is outside 1..57</li>
+</ul>
+</section>
+<section class="symbol" id="BitReader.read">
+<h3><span class="kind">method</span> BitReader.read</h3>
+<pre class="signature"><code>public long long read(int bits)</code></pre>
+<p>The next <code>bits</code> bits as an unsigned value, consumed: <code>peek(bits)</code> followed by <code>skip(bits)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bits</code></dt><dd>how many bits, 1 to 57</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 2^bits - 1; zeros past the end of the data</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;BitReader reads 1 to 57 bits at a time&quot; when <code>bits</code> is outside 1..57</li>
+</ul>
+</section>
+<section class="symbol" id="BitReader.alignToByte">
+<h3><span class="kind">method</span> BitReader.alignToByte</h3>
+<pre class="signature"><code>public void alignToByte()</code></pre>
+<p>Drops the bits left in the current byte, so the next read starts on a byte boundary.</p>
+<p>It does nothing on a boundary. For <code>JPEG_STUFFED</code> the boundary is one of the decoded data, where a stuffed 0xFF 0x00 is one byte.</p>
+</section>
+<section class="symbol" id="BitReader.position">
+<h3><span class="kind">property</span> BitReader.position</h3>
+<pre class="signature"><code>public long long position</code></pre>
+<p>The number of bits consumed since the start, zeros consumed past the end included.</p>
+<p>For <code>JPEG_STUFFED</code> it counts decoded bits, so a stuffed 0xFF 0x00 counts as 8.</p>
+</section>
+<section class="symbol" id="BitReader.remaining">
+<h3><span class="kind">property</span> BitReader.remaining</h3>
+<pre class="signature"><code>public long long remaining</code></pre>
+<p>The number of data bits not yet consumed, 0 once the reader is past the end and never negative.</p>
+<p>For <code>JPEG_STUFFED</code> it counts decoded bits up to the marker. The first read of <code>remaining</code>, <code>pastEnd</code> or <code>markerOffset</code> on a <code>JPEG_STUFFED</code> reader scans the segment once to find the marker.</p>
+</section>
+<section class="symbol" id="BitReader.pastEnd">
+<h3><span class="kind">property</span> BitReader.pastEnd</h3>
+<pre class="signature"><code>public bool pastEnd</code></pre>
+<p>Whether <code>read</code> or <code>skip</code> has consumed a bit past the end of the data, or for <code>JPEG_STUFFED</code> past the marker, so the zeros it gave were padding.</p>
+</section>
+<section class="symbol" id="BitReader.markerOffset">
+<h3><span class="kind">property</span> BitReader.markerOffset</h3>
+<pre class="signature"><code>public long long markerOffset</code></pre>
+<p>For <code>JPEG_STUFFED</code>, the byte offset of the 0xFF that starts the marker ending the segment, counted from the start of the reader's data.</p>
+<p>It is -1 when the data ends without a marker, and always -1 for <code>MSB_FIRST</code> and <code>LSB_FIRST</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Bytes.BitReader;
+
+Bytes segment = Bytes.fromHex(&quot;12ff0034ffd95678&quot;) ?? Bytes();
+BitReader reader = BitReader(segment, BitOrder.JPEG_STUFFED);
+if (reader.markerOffset != 4LL || reader.remaining != 24LL) { return 1; }
+if (reader.read(8) != 0x12LL || reader.read(8) != 0xFFLL || reader.read(8) != 0x34LL) { return 1; }
+if (reader.pastEnd || reader.read(8) != 0LL || !reader.pastEnd) { return 1; }</code></pre>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

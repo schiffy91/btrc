@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text.Regex · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Text.Regex</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Text.Regex;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Regular expressions with POSIX Extended syntax, on top of the C library's <code>regcomp</code> and <code>regexec</code>.</p>
+<p>Patterns use POSIX Extended Regular Expression syntax (<code>REG_EXTENDED</code>): <code>.</code>, <code>*</code>, <code>+</code>, <code>?</code>, <code>|</code>, <code>(...)</code>, <code>[...]</code>, <code>[^...]</code>, <code>{m,n}</code>, <code>^</code> and <code>$</code> work without backslashes, and bracket classes such as <code>[[:digit:]]</code> are available. Perl shorthands such as <code>\d</code> and <code>\w</code>, lazy quantifiers and lookaround are not POSIX, and C libraries differ in which of them they accept. Every engine reports the leftmost, longest match. Matching is case-sensitive and works on bytes in the C locale. On Windows, where MinGW-w64 has no regex engine, btrc supplies its own POSIX engine.</p>
+<p><code>Regex</code> compiles the pattern on every call. Use <code>CompiledRegex</code> to match one pattern many times.</p>
+<p>Match rules:</p>
+<p>- <code>matches</code> and <code>find</code> search: the pattern may match anywhere in the text, as with Python's <code>re.search</code>. - <code>fullMatch</code> is anchored: the match must cover the whole text. - <code>findAll</code>, <code>replace</code> and <code>replaceAll</code> walk non-overlapping matches from left to right. After an empty match the walk moves on one byte. - <code>Regex</code>'s members throw for a pattern that does not compile, naming the pattern and the engine's reason. <code>isValid</code> and <code>compileError</code> check a pattern without throwing. A null pattern or text is not an error: the call returns its empty result. - <code>CompiledRegex</code> does not throw: an invalid pattern makes <code>isValid</code> false, and every match then fails. - Replacement text is inserted literally: <code>\1</code> and <code>&amp;</code> are not expanded.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Text.Regex;
+
+string text = &quot;id=17, id=4&quot;;
+if (!Regex.matches(&quot;id=[0-9]+&quot;, text)) { return 1; }
+if (Regex.fullMatch(&quot;id=[0-9]+&quot;, text)) { return 1; }
+if (Regex.find(&quot;[0-9]+&quot;, text) != 3 || Regex.first(&quot;[0-9]+&quot;, text) != &quot;17&quot;) { return 1; }
+var numbers = Regex.findAll(&quot;[0-9]+&quot;, text);
+if (numbers.length != 2 || numbers.get(1) != &quot;4&quot;) { return 1; }
+if (Regex.replaceAll(&quot;[0-9]+&quot;, text, &quot;N&quot;) != &quot;id=N, id=N&quot;) { return 1; }
+if (Regex.isValid(&quot;[&quot;)) { return 1; }
+bool rejected = false;
+try { Regex.matches(&quot;[&quot;, text); } catch (string error) { rejected = error.startsWith(&quot;Invalid regular expression '['&quot;); }
+if (!rejected) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Regex"><code>Regex</code></a> <span class="kind">class</span> One-call regular expression searches and replacements.</li>
+<li><a href="#CompiledRegex"><code>CompiledRegex</code></a> <span class="kind">class</span> A pattern compiled once and matched many times.</li>
+</ul>
+<section class="symbol" id="Regex">
+<h2><span class="kind">class</span> Regex</h2>
+<pre class="signature"><code>class Regex</code></pre>
+<p>One-call regular expression searches and replacements.</p>
+<p>Every member is static and compiles <code>pattern</code> afresh, then frees it before returning. Offsets are byte offsets.</p>
+<p class="see">See also: <a href="../Core/Text.Regex.html#CompiledRegex"><code>CompiledRegex</code></a></p>
+<section class="symbol" id="Regex.isValid">
+<h3><span class="kind">method</span> Regex.isValid</h3>
+<pre class="signature"><code>class bool isValid(string pattern)</code></pre>
+<p>Whether <code>pattern</code> is a valid POSIX extended regular expression.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>the expression to check</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null pattern or one that does not compile</p>
+<p class="see">See also: <a href="../Core/Text.Regex.html#Regex.compileError"><code>compileError</code></a></p>
+</section>
+<section class="symbol" id="Regex.compileError">
+<h3><span class="kind">method</span> Regex.compileError</h3>
+<pre class="signature"><code>class string? compileError(string pattern)</code></pre>
+<p>The engine's reason that <code>pattern</code> does not compile.</p>
+<p>The text comes from the C library's <code>regerror</code>, so its wording differs between C libraries.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>the expression to check</dd>
+</dl>
+<h4>Returns</h4>
+<p>null when the pattern compiles; &quot;the pattern is null&quot; for a null pattern</p>
+</section>
+<section class="symbol" id="Regex.invalidPattern">
+<h3><span class="kind">method</span> Regex.invalidPattern</h3>
+<pre class="signature"><code>class string invalidPattern(string pattern)</code></pre>
+<p>The message the other members throw for a pattern that does not compile: <code>Invalid regular expression '&lt;pattern&gt;': &lt;reason&gt;</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>the expression that failed</dd>
+</dl>
+<h4>Returns</h4>
+<p>the message, with the reason <code>compileError</code> gives</p>
+</section>
+<section class="symbol" id="Regex.matches">
+<h3><span class="kind">method</span> Regex.matches</h3>
+<pre class="signature"><code>class bool matches(string pattern, string text)</code></pre>
+<p>Whether <code>pattern</code> matches anywhere in <code>text</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when there is no match or when either argument is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+<section class="symbol" id="Regex.fullMatch">
+<h3><span class="kind">method</span> Regex.fullMatch</h3>
+<pre class="signature"><code>class bool fullMatch(string pattern, string text)</code></pre>
+<p>Whether the leftmost match of <code>pattern</code> covers the whole of <code>text</code>.</p>
+<p>The engine reports the leftmost, longest match, so <code>a|ab</code> fully matches <code>ab</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to test</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the match does not start at 0 and end at the text's length, or when either argument is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+<section class="symbol" id="Regex.find">
+<h3><span class="kind">method</span> Regex.find</h3>
+<pre class="signature"><code>class int find(string pattern, string text)</code></pre>
+<p>The byte offset where the first match of <code>pattern</code> in <code>text</code> begins.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset, or -1 when there is no match or when either argument is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+<section class="symbol" id="Regex.first">
+<h3><span class="kind">method</span> Regex.first</h3>
+<pre class="signature"><code>class string first(string pattern, string text)</code></pre>
+<p>The text of the first match of <code>pattern</code> in <code>text</code>.</p>
+<p>An empty match and no match both give &quot;&quot;, so use <code>find</code> to tell them apart.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>the matched substring, or &quot;&quot; when there is no match or when either argument is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+<section class="symbol" id="Regex.findAll">
+<h3><span class="kind">method</span> Regex.findAll</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; findAll(string pattern, string text)</code></pre>
+<p>Every non-overlapping match of <code>pattern</code> in <code>text</code>, left to right.</p>
+<p>After an empty match the search resumes one byte later, so a pattern that can match &quot;&quot; still terminates. When the search resumes inside the text, <code>^</code> no longer matches there.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>the matched substrings in order; empty when there is no match or when either argument is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+<section class="symbol" id="Regex.replace">
+<h3><span class="kind">method</span> Regex.replace</h3>
+<pre class="signature"><code>class string replace(string pattern, string text, string replacement)</code></pre>
+<p>Replaces the first match of <code>pattern</code> in <code>text</code> with literal text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+<dt><code>replacement</code></dt><dd>the text to insert, used as written; null deletes the match</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new string; a copy of <code>text</code> when there is no match or the pattern is null; &quot;&quot; when <code>text</code> is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+<p class="see">See also: <a href="../Core/Text.Regex.html#Regex.replaceAll"><code>replaceAll</code></a></p>
+</section>
+<section class="symbol" id="Regex.replaceAll">
+<h3><span class="kind">method</span> Regex.replaceAll</h3>
+<pre class="signature"><code>class string replaceAll(string pattern, string text, string replacement)</code></pre>
+<p>Replaces every non-overlapping match of <code>pattern</code> in <code>text</code> with literal text.</p>
+<p>An empty match inserts the replacement and keeps the byte after it, so <code>replaceAll(&quot;x*&quot;, &quot;ab&quot;, &quot;-&quot;)</code> gives <code>-a-b-</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+<dt><code>replacement</code></dt><dd>the text to insert, used as written; null deletes each match</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new string; a copy of <code>text</code> when there is no match or the pattern is null; &quot;&quot; when <code>text</code> is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+<p class="see">See also: <a href="../Core/Text.Regex.html#Regex.replace"><code>replace</code></a></p>
+</section>
+<section class="symbol" id="Regex.subst">
+<h3><span class="kind">method</span> Regex.subst</h3>
+<pre class="signature"><code>class string subst(string pattern, string text, string replacement, bool all)</code></pre>
+<p>The substitution that <code>replace</code> and <code>replaceAll</code> share: copies the text between matches and inserts <code>replacement</code> at each match.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>a POSIX extended regular expression</dd>
+<dt><code>text</code></dt><dd>the text to search</dd>
+<dt><code>replacement</code></dt><dd>the text to insert, used as written; null deletes each match</dd>
+<dt><code>all</code></dt><dd>true to replace every match, false to replace only the first</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new string; a copy of <code>text</code> when there is no match or the pattern is null; &quot;&quot; when <code>text</code> is null</p>
+<h4>Throws</h4>
+<ul>
+<li>when the pattern does not compile</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CompiledRegex">
+<h2><span class="kind">class</span> CompiledRegex</h2>
+<pre class="signature"><code>class CompiledRegex</code></pre>
+<p>A pattern compiled once and matched many times.</p>
+<p>The compiled program is freed when the last reference to the object goes away. The match rules are the ones <code>Regex</code> documents.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Text.Regex;
+
+CompiledRegex version = CompiledRegex(&quot;^v[0-9]+\\.[0-9]+$&quot;);
+if (!version.isValid()) { return 1; }
+if (!version.test(&quot;v1.20&quot;) || version.test(&quot;v1.x&quot;)) { return 1; }
+if (!version.fullMatch(&quot;v3.4&quot;)) { return 1; }
+if (CompiledRegex(&quot;[&quot;).isValid()) { return 1; }</code></pre>
+<section class="symbol" id="CompiledRegex.CompiledRegex">
+<h3><span class="kind">constructor</span> CompiledRegex.CompiledRegex</h3>
+<pre class="signature"><code>public CompiledRegex(string pattern)</code></pre>
+<p>Compiles a POSIX extended regular expression.</p>
+<p>A pattern that fails to compile does not throw, unlike <code>Regex</code>'s members; check <code>isValid</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pattern</code></dt><dd>the expression; null gives an invalid object</dd>
+</dl>
+</section>
+<section class="symbol" id="CompiledRegex.isValid">
+<h3><span class="kind">method</span> CompiledRegex.isValid</h3>
+<pre class="signature"><code>public bool isValid()</code></pre>
+<p>Whether the pattern compiled.</p>
+<h4>Returns</h4>
+<p>false for a null or malformed pattern, in which case every match fails</p>
+</section>
+<section class="symbol" id="CompiledRegex.test">
+<h3><span class="kind">method</span> CompiledRegex.test</h3>
+<pre class="signature"><code>public bool test(string text)</code></pre>
+<p>Whether the pattern matches anywhere in <code>text</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when there is no match, when the pattern is invalid, or when <code>text</code> is null</p>
+</section>
+<section class="symbol" id="CompiledRegex.fullMatch">
+<h3><span class="kind">method</span> CompiledRegex.fullMatch</h3>
+<pre class="signature"><code>public bool fullMatch(string text)</code></pre>
+<p>Whether the leftmost match covers the whole of <code>text</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the text to test</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the match does not start at 0 and end at the text's length, when the pattern is invalid, or when <code>text</code> is null</p>
+</section>
+<section class="symbol" id="CompiledRegex.find">
+<h3><span class="kind">method</span> CompiledRegex.find</h3>
+<pre class="signature"><code>public int find(string text)</code></pre>
+<p>The byte offset where the first match in <code>text</code> begins.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the text to search</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset, or -1 when there is no match, when the pattern is invalid, or when <code>text</code> is null</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

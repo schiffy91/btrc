@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUSurfaceRenderer · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUSurfaceRenderer</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUSurfaceRenderer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Acquires, draws and presents frames on a native surface or an offscreen texture.</p>
+<ul class="contents">
+<li><a href="#GPUFrameAvailability"><code>GPUFrameAvailability</code></a> <span class="kind">enum</span> Whether a renderer acquired a frame, must retry later or failed to acquire one.</li>
+<li><a href="#GPUSurfaceRenderer"><code>GPUSurfaceRenderer</code></a> <span class="kind">class</span> Frames on a window system surface, or on an offscreen texture that a compositor samples instead of presenting. One frame at a time: beginFrame acquires it and opens its batch and render pass, compute and copies may be recorded into batch() once finishDrawing ends the pass, and present submits the batch once while discardFrame submits nothing. A surface renderer stays on the UI thread. Close it before the device and before the window system object the surface came from.</li>
+</ul>
+<section class="symbol" id="GPUFrameAvailability">
+<h2><span class="kind">enum</span> GPUFrameAvailability</h2>
+<pre class="signature"><code>enum GPUFrameAvailability</code></pre>
+<p>Whether a renderer acquired a frame, must retry later or failed to acquire one.</p>
+<section class="symbol" id="GPUFrameAvailability.GPU_SURFACE_FRAME_READY">
+<h3><span class="kind">value</span> GPUFrameAvailability.GPU_SURFACE_FRAME_READY</h3>
+<pre class="signature"><code>GPU_SURFACE_FRAME_READY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFrameAvailability.GPU_SURFACE_FRAME_EMPTY">
+<h3><span class="kind">value</span> GPUFrameAvailability.GPU_SURFACE_FRAME_EMPTY</h3>
+<pre class="signature"><code>GPU_SURFACE_FRAME_EMPTY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFrameAvailability.GPU_SURFACE_FRAME_RETRY">
+<h3><span class="kind">value</span> GPUFrameAvailability.GPU_SURFACE_FRAME_RETRY</h3>
+<pre class="signature"><code>GPU_SURFACE_FRAME_RETRY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFrameAvailability.GPU_SURFACE_FRAME_UNAVAILABLE">
+<h3><span class="kind">value</span> GPUFrameAvailability.GPU_SURFACE_FRAME_UNAVAILABLE</h3>
+<pre class="signature"><code>GPU_SURFACE_FRAME_UNAVAILABLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer">
+<h2><span class="kind">class</span> GPUSurfaceRenderer</h2>
+<pre class="signature"><code>class GPUSurfaceRenderer</code></pre>
+<p>Frames on a window system surface, or on an offscreen texture that a compositor samples instead of presenting. One frame at a time: beginFrame acquires it and opens its batch and render pass, compute and copies may be recorded into batch() once finishDrawing ends the pass, and present submits the batch once while discardFrame submits nothing. A surface renderer stays on the UI thread. Close it before the device and before the window system object the surface came from.</p>
+<h4>Example: Render to a texture</h4>
+<pre class="example"><code>import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+var device = GPUDevice.openForCompute();
+var texture = GPUTexture2D.create(device, 64, 32, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET);
+var renderer = GPUSurfaceRenderer.offscreen(device, texture);
+if (renderer.width() != 64) { return 1; }
+renderer.close();</code></pre>
+<section class="symbol" id="GPUSurfaceRenderer.forSurface">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.forSurface</h3>
+<pre class="signature"><code>class GPUSurfaceRenderer forSurface(GPUDevice device, BtrcGpuSurfaceSource source, bool capture = false, bool preferHDR = false)</code></pre>
+<p>Presents to the window system surface <code>source</code> names. The device must have been opened for it (GPUDevice.openForSurface).</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.offscreen">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.offscreen</h3>
+<pre class="signature"><code>class GPUSurfaceRenderer offscreen(GPUDevice device, GPUTexture2D target, bool capture = false)</code></pre>
+<p>Frames render into <code>target</code>, a texture created with GPU_TEXTURE_USE_RENDER_TARGET; present submits without a swapchain. The frame has the target's size; make a new target to resize.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.isOpen">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.isHDR">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.isHDR</h3>
+<pre class="signature"><code>public bool isHDR()</code></pre>
+<p>An extended-range swapchain or a 10-bit or float target.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.captureEnabled">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.captureEnabled</h3>
+<pre class="signature"><code>public bool captureEnabled()</code></pre>
+<p>Whether the active frame can be read back; between frames, whether the next one can.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.requestCapture">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.requestCapture</h3>
+<pre class="signature"><code>public void requestCapture()</code></pre>
+<p>Makes the next frame capturable; the frame after it is configured without the copy usage again, so a window frame stays framebuffer-only where the platform composites that without a copy.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.width">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Returns the horizontal extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.height">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Returns the vertical extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.format">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.format</h3>
+<pre class="signature"><code>public GPUTextureFormat format()</code></pre>
+<p>The frame format: the target's, or the surface's: BGRA8_UNORM, or RGBA16_FLOAT with an extended range when HDR was preferred, unless the surface refused that, in which case the first frame reports the backend's choice.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.error">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.error</h3>
+<pre class="signature"><code>public string error()</code></pre>
+<p>Returns the last frame acquisition or presentation error recorded by the renderer.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.device">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.frameNumber">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.frameNumber</h3>
+<pre class="signature"><code>public unsigned long long frameNumber()</code></pre>
+<p>Returns the renderer's current acquisition sequence number.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.frameActive">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.frameActive</h3>
+<pre class="signature"><code>public bool frameActive(unsigned long long number)</code></pre>
+<p>Reports whether the supplied frame number still identifies the acquired frame.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.resize">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.resize</h3>
+<pre class="signature"><code>public void resize(int width, int height)</code></pre>
+<p>Changes the drawable size in pixels. The next frame uses the updated extent.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.beginFrame">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.beginFrame</h3>
+<pre class="signature"><code>public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0)</code></pre>
+<p>Acquires the next frame and opens its render pass, cleared to the colour. EMPTY: the size is zero. RETRY: try again on a later turn. UNAVAILABLE: error() says why.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.pass">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.pass</h3>
+<pre class="signature"><code>public GPURenderPass pass()</code></pre>
+<p>The frame's open render pass.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.batch">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.batch</h3>
+<pre class="signature"><code>public GPUCommandBatch batch()</code></pre>
+<p>The frame's batch, for compute and copies once finishDrawing has ended the pass.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.frameTexture">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.frameTexture</h3>
+<pre class="signature"><code>public GPUTexture2D frameTexture()</code></pre>
+<p>Borrowed; valid until present or discardFrame.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.finishDrawing">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.finishDrawing</h3>
+<pre class="signature"><code>public void finishDrawing()</code></pre>
+<p>Ends the frame's render pass.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.driverPresent">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.driverPresent</h3>
+<pre class="signature"><code>public GPUFence? driverPresent()</code></pre>
+<p>For GPUReadback: presents the frame and returns the fence of its batch, or null with error() set.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.present">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.present</h3>
+<pre class="signature"><code>public bool present()</code></pre>
+<p>Submits the frame once and presents it. False with error() set when the frame could not be submitted.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.presentedCount">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.presentedCount</h3>
+<pre class="signature"><code>public unsigned long long presentedCount()</code></pre>
+<p>Frames submitted so far; a compositor samples an offscreen target only after the count moves.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.discardFrame">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.discardFrame</h3>
+<pre class="signature"><code>public void discardFrame()</code></pre>
+<p>Drops the active frame without submitting anything.</p>
+</section>
+<section class="symbol" id="GPUSurfaceRenderer.close">
+<h3><span class="kind">method</span> GPUSurfaceRenderer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases this resource and its device reference. Callers must finish using borrowed handles first.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

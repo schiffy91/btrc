@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BackgroundJobExecutor · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li class="current"><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+<ul>
+<li><a href="../../System/Concurrency/BackgroundJobExecutor.html">BackgroundJobExecutor</a></li>
+<li><a href="../../System/Concurrency/Concurrency.html">Concurrency</a></li>
+<li><a href="../../System/Concurrency/ConcurrentQueue.html">ConcurrentQueue</a></li>
+<li><a href="../../System/Concurrency/HostWorkerPools.html">HostWorkerPools</a></li>
+<li><a href="../../System/Concurrency/NativeWorker.html">NativeWorker</a></li>
+<li><a href="../../System/Concurrency/Parallel.html">Parallel</a></li>
+<li><a href="../../System/Concurrency/ParallelWork.html">ParallelWork</a></li>
+<li><a href="../../System/Concurrency/ProcessThreads.html">ProcessThreads</a></li>
+<li><a href="../../System/Concurrency/WorkerPools.html">WorkerPools</a></li>
+</ul>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BackgroundJobExecutor</h1>
+<p class="crumbs"><a href="../../System/Concurrency/index.html">System.Concurrency</a></p>
+<pre class="import"><code>import Library.System.Concurrency.BackgroundJobExecutor;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A fixed pool of worker threads that runs jobs for one owner thread, which collects each result when it is ready instead of blocking on the work.</p>
+<p>The thread that opens a <code>BackgroundJobExecutor</code> is its owner, and every call but <code>open</code> must come from it; from another thread, a call that returns a result gets <code>NOT_OWNER</code>. The executor runs 1 to 16 workers and holds at most a fixed number of jobs (1 to 4096): queued, running, or finished and not yet claimed. A job is a <code>BackgroundJobWork</code> object holding its data, a <code>BackgroundJobAction</code> function that a worker calls with it, and a <code>BackgroundJobGeneration</code> that groups it with related jobs. The owner claims finished jobs with <code>poll</code>, which never waits, or <code>awaitCompletion</code>, which does; each finished job is handed over exactly once, together with its work. Failures come back as result values with a kind and a message, not as exceptions.</p>
+<p>Cancellation is cooperative: a queued job that is cancelled never runs, and a running action must check <code>BackgroundJobCancellation.requested</code> and return. <code>close</code> blocks until every worker has finished, so an action must always return in the end. Only <code>BackgroundJobExecutor</code> and the classes it returns are for programs; the slot, ring, queue and registration classes are its machinery.</p>
+<h4>Example: A sum computed on a worker</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+class SumWork extends BackgroundJobWork {
+	public int limit;
+	public long long total = 0LL;
+
+	public SumWork(int limit) { self.limit = limit; }
+}
+
+BackgroundJobCompletionKind sumUpTo(BackgroundJobWork work, BackgroundJobCancellation cancellation) {
+	SumWork sum = (SumWork)work;
+	for (int value = 1; value &lt;= sum.limit; value++) {
+		if (cancellation.requested()) { return BACKGROUND_JOB_CANCELLED; }
+		sum.total += (long long)value;
+	}
+	return BACKGROUND_JOB_COMPLETED;
+}
+
+int main() {
+	BackgroundJobsOpen opened = BackgroundJobExecutor.open(2, 8);
+	if (opened.kind != BACKGROUND_JOBS_OPENED || opened.executor == null) { return 1; }
+	BackgroundJobExecutor executor = opened.executor;
+	BackgroundJobGeneration generation = BackgroundJobGeneration(1ULL);
+	BackgroundJobSubmit submitted = executor.submit(generation, SumWork(1000), sumUpTo);
+	if (submitted.kind != BACKGROUND_JOB_SUBMITTED) { return 1; }
+	BackgroundJobPoll done = executor.awaitCompletion();
+	if (done.kind != BACKGROUND_JOB_POLL_READY || done.completion == null) { return 1; }
+	BackgroundJobCompletion completion = done.completion;
+	if (completion.kind != BACKGROUND_JOB_COMPLETED || ((SumWork)completion.work()).total != 500500LL) { return 1; }
+	if (executor.awaitCompletion().kind != BACKGROUND_JOB_POLL_EMPTY) { return 1; }
+	return executor.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#BackgroundJobCompletionKind"><code>BackgroundJobCompletionKind</code></a> <span class="kind">enum</span> How a job ended, as its action reports it.</li>
+<li><a href="#BackgroundJobsCloseMode"><code>BackgroundJobsCloseMode</code></a> <span class="kind">enum</span> What <code>BackgroundJobExecutor.close</code> does with jobs that have not finished.</li>
+<li><a href="#BackgroundQueueInitState"><code>BackgroundQueueInitState</code></a> <span class="kind">enum</span> Whether a <code>BackgroundJobQueue</code> could allocate and initialize what it needs.</li>
+<li><a href="#BackgroundJobsOpenKind"><code>BackgroundJobsOpenKind</code></a> <span class="kind">enum</span> The outcome of <code>BackgroundJobExecutor.open</code>.</li>
+<li><a href="#BackgroundJobsOpen"><code>BackgroundJobsOpen</code></a> <span class="kind">class</span> The result of <code>BackgroundJobExecutor.open</code>: the executor, or why there is none.</li>
+<li><a href="#BackgroundJobSubmitKind"><code>BackgroundJobSubmitKind</code></a> <span class="kind">enum</span> The outcome of <code>BackgroundJobExecutor.submit</code>.</li>
+<li><a href="#BackgroundJobSubmit"><code>BackgroundJobSubmit</code></a> <span class="kind">class</span> The result of <code>BackgroundJobExecutor.submit</code>: the job's ticket, or why it was not queued.</li>
+<li><a href="#BackgroundJobCancelKind"><code>BackgroundJobCancelKind</code></a> <span class="kind">enum</span> The outcome of <code>BackgroundJobExecutor.cancel</code> and <code>cancelGeneration</code>.</li>
+<li><a href="#BackgroundJobCancel"><code>BackgroundJobCancel</code></a> <span class="kind">class</span> The result of a cancellation request.</li>
+<li><a href="#BackgroundJobPollKind"><code>BackgroundJobPollKind</code></a> <span class="kind">enum</span> The outcome of <code>BackgroundJobExecutor.poll</code> and <code>awaitCompletion</code>.</li>
+<li><a href="#BackgroundJobPoll"><code>BackgroundJobPoll</code></a> <span class="kind">class</span> The result of claiming a finished job.</li>
+<li><a href="#BackgroundJobsCloseKind"><code>BackgroundJobsCloseKind</code></a> <span class="kind">enum</span> The outcome of <code>BackgroundJobExecutor.close</code>.</li>
+<li><a href="#BackgroundJobsClose"><code>BackgroundJobsClose</code></a> <span class="kind">class</span> The result of <code>BackgroundJobExecutor.close</code>, with counts of the finished jobs nobody claimed.</li>
+<li><a href="#BackgroundJobWork"><code>BackgroundJobWork</code></a> <span class="kind">class</span> The data of one job: subclass it with the inputs the action reads and the results it writes.</li>
+<li><a href="#BackgroundJobCancellation"><code>BackgroundJobCancellation</code></a> <span class="kind">class</span> A job's cancellation flag: the owner sets it, the job's action reads it.</li>
+<li><a href="#BackgroundJobAction"><code>BackgroundJobAction</code></a> <span class="kind">typedef</span> The function a worker calls to run a job: it gets the job's work and its cancellation flag and says how the job ended.</li>
+<li><a href="#BackgroundJobGeneration"><code>BackgroundJobGeneration</code></a> <span class="kind">class</span> A nonzero number that groups jobs, so that <code>cancelGeneration</code> can cancel them together.</li>
+<li><a href="#BackgroundJobTicket"><code>BackgroundJobTicket</code></a> <span class="kind">class</span> Names one submitted job: the number the executor gave it and its generation.</li>
+<li><a href="#BackgroundJobCompletion"><code>BackgroundJobCompletion</code></a> <span class="kind">class</span> A finished job handed back to the owner: how it ended, its ticket and its work.</li>
+<li><a href="#BackgroundJobState"><code>BackgroundJobState</code></a> <span class="kind">enum</span> Where a <code>BackgroundJobSlot</code> is in a job's life.</li>
+<li><a href="#BackgroundJobSlot"><code>BackgroundJobSlot</code></a> <span class="kind">class</span> One of an executor's fixed job slots; internal to <code>BackgroundJobQueue</code>.</li>
+<li><a href="#BackgroundJobRing"><code>BackgroundJobRing</code></a> <span class="kind">class</span> A fixed-size first-in, first-out queue of slot numbers; internal to <code>BackgroundJobQueue</code>, which guards it with its lock.</li>
+<li><a href="#BackgroundJobCompletionWake"><code>BackgroundJobCompletionWake</code></a> <span class="kind">typedef</span> A native function the executor calls whenever it changes whether a finished job is waiting to be claimed.</li>
+<li><a href="#BackgroundJobCompletionRegistration"><code>BackgroundJobCompletionRegistration</code></a> <span class="kind">class</span> The registration <code>BackgroundJobExecutor.subscribeCompletionReady</code> returns; cancel it through its <code>ICallbackRegistration</code> methods.</li>
+<li><a href="#BackgroundJobQueue"><code>BackgroundJobQueue</code></a> <span class="kind">class</span> The executor's shared state: its job slots, the queue of waiting jobs, the queue of finished ones, and the lock and conditions that guard them.</li>
+<li><a href="#BackgroundJobExecutor"><code>BackgroundJobExecutor</code></a> <span class="kind">class</span> A pool of worker threads that runs jobs submitted by one owner thread and hands each finished job back to it once.</li>
+<li><a href="#BackgroundJobProducer"><code>BackgroundJobProducer</code></a> <span class="kind">class</span> A thread-safe multi-producer handle bound to a <code>BackgroundJobExecutor</code>.</li>
+</ul>
+<section class="symbol" id="BackgroundJobCompletionKind">
+<h2><span class="kind">enum</span> BackgroundJobCompletionKind</h2>
+<pre class="signature"><code>enum BackgroundJobCompletionKind</code></pre>
+<p>How a job ended, as its action reports it.</p>
+<section class="symbol" id="BackgroundJobCompletionKind.BACKGROUND_JOB_COMPLETED">
+<h3><span class="kind">value</span> BackgroundJobCompletionKind.BACKGROUND_JOB_COMPLETED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_COMPLETED = 0</code></pre>
+<p>The action did its work.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionKind.BACKGROUND_JOB_FAILED">
+<h3><span class="kind">value</span> BackgroundJobCompletionKind.BACKGROUND_JOB_FAILED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_FAILED = 1</code></pre>
+<p>The action failed, threw, or returned a value outside this enum.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionKind.BACKGROUND_JOB_CANCELLED">
+<h3><span class="kind">value</span> BackgroundJobCompletionKind.BACKGROUND_JOB_CANCELLED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCELLED = 2</code></pre>
+<p>The job was cancelled before it ran, or its action stopped early.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobsCloseMode">
+<h2><span class="kind">enum</span> BackgroundJobsCloseMode</h2>
+<pre class="signature"><code>enum BackgroundJobsCloseMode</code></pre>
+<p>What <code>BackgroundJobExecutor.close</code> does with jobs that have not finished.</p>
+<section class="symbol" id="BackgroundJobsCloseMode.BACKGROUND_JOBS_DRAIN">
+<h3><span class="kind">value</span> BackgroundJobsCloseMode.BACKGROUND_JOBS_DRAIN</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_DRAIN = 0</code></pre>
+<p>Let queued and running jobs finish.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseMode.BACKGROUND_JOBS_CANCEL_PENDING">
+<h3><span class="kind">value</span> BackgroundJobsCloseMode.BACKGROUND_JOBS_CANCEL_PENDING</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CANCEL_PENDING = 1</code></pre>
+<p>Request cancellation of every queued and running job first.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundQueueInitState">
+<h2><span class="kind">enum</span> BackgroundQueueInitState</h2>
+<pre class="signature"><code>enum BackgroundQueueInitState</code></pre>
+<p>Whether a <code>BackgroundJobQueue</code> could allocate and initialize what it needs.</p>
+<section class="symbol" id="BackgroundQueueInitState.QUEUE_INIT_READY">
+<h3><span class="kind">value</span> BackgroundQueueInitState.QUEUE_INIT_READY</h3>
+<pre class="signature"><code>QUEUE_INIT_READY = 0</code></pre>
+<p>Ready to use.</p>
+</section>
+<section class="symbol" id="BackgroundQueueInitState.QUEUE_INIT_OOM">
+<h3><span class="kind">value</span> BackgroundQueueInitState.QUEUE_INIT_OOM</h3>
+<pre class="signature"><code>QUEUE_INIT_OOM = 1</code></pre>
+<p>Memory ran out.</p>
+</section>
+<section class="symbol" id="BackgroundQueueInitState.QUEUE_INIT_THREAD_FAILED">
+<h3><span class="kind">value</span> BackgroundQueueInitState.QUEUE_INIT_THREAD_FAILED</h3>
+<pre class="signature"><code>QUEUE_INIT_THREAD_FAILED = 2</code></pre>
+<p>A mutex or condition variable could not be initialized.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobsOpenKind">
+<h2><span class="kind">enum</span> BackgroundJobsOpenKind</h2>
+<pre class="signature"><code>enum BackgroundJobsOpenKind</code></pre>
+<p>The outcome of <code>BackgroundJobExecutor.open</code>.</p>
+<section class="symbol" id="BackgroundJobsOpenKind.BACKGROUND_JOBS_OPENED">
+<h3><span class="kind">value</span> BackgroundJobsOpenKind.BACKGROUND_JOBS_OPENED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_OPENED = 0</code></pre>
+<p>The executor is running.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_INVALID">
+<h3><span class="kind">value</span> BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_INVALID</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_OPEN_INVALID = 1</code></pre>
+<p>The worker count or capacity is out of range.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_OOM">
+<h3><span class="kind">value</span> BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_OOM</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_OPEN_OOM = 2</code></pre>
+<p>Memory ran out.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_THREAD_FAILED">
+<h3><span class="kind">value</span> BackgroundJobsOpenKind.BACKGROUND_JOBS_OPEN_THREAD_FAILED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_OPEN_THREAD_FAILED = 3</code></pre>
+<p>A thread, mutex or condition variable could not be created.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobsOpen">
+<h2><span class="kind">class</span> BackgroundJobsOpen</h2>
+<pre class="signature"><code>class BackgroundJobsOpen</code></pre>
+<p>The result of <code>BackgroundJobExecutor.open</code>: the executor, or why there is none.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobsOpen tooMany = BackgroundJobExecutor.open(17, 8);
+if (tooMany.kind != BACKGROUND_JOBS_OPEN_INVALID || tooMany.executor != null) { return 1; }
+if (tooMany.error != &quot;worker count must be 1..16 and capacity 1..4096&quot;) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobsOpen.kind">
+<h3><span class="kind">field</span> BackgroundJobsOpen.kind</h3>
+<pre class="signature"><code>public BackgroundJobsOpenKind kind</code></pre>
+<p>Whether the executor opened, and if not why.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.executor">
+<h3><span class="kind">field</span> BackgroundJobsOpen.executor</h3>
+<pre class="signature"><code>public BackgroundJobExecutor? executor</code></pre>
+<p>The executor when <code>kind</code> is <code>BACKGROUND_JOBS_OPENED</code>. After a partial start that could not be cleaned up it is also set, with <code>BACKGROUND_JOBS_OPEN_THREAD_FAILED</code>, so the caller can retry <code>close</code>; null otherwise.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.error">
+<h3><span class="kind">field</span> BackgroundJobsOpen.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why it did not open; &quot;&quot; when it did.</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.Opened">
+<h3><span class="kind">method</span> BackgroundJobsOpen.Opened</h3>
+<pre class="signature"><code>class BackgroundJobsOpen Opened(BackgroundJobExecutor executor)</code></pre>
+<p>A result for an executor that opened.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.Invalid">
+<h3><span class="kind">method</span> BackgroundJobsOpen.Invalid</h3>
+<pre class="signature"><code>class BackgroundJobsOpen Invalid(string error)</code></pre>
+<p>A result for a worker count or capacity out of range.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.OutOfMemory">
+<h3><span class="kind">method</span> BackgroundJobsOpen.OutOfMemory</h3>
+<pre class="signature"><code>class BackgroundJobsOpen OutOfMemory(string error)</code></pre>
+<p>A result for an executor that ran out of memory while opening.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsOpen.ThreadFailed">
+<h3><span class="kind">method</span> BackgroundJobsOpen.ThreadFailed</h3>
+<pre class="signature"><code>class BackgroundJobsOpen ThreadFailed(string error, BackgroundJobExecutor? executor = null)</code></pre>
+<p>A result for a thread or synchronization object that could not be created.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executor</code></dt><dd>the partly started executor, when <code>close</code> must be retried on it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind">
+<h2><span class="kind">enum</span> BackgroundJobSubmitKind</h2>
+<pre class="signature"><code>enum BackgroundJobSubmitKind</code></pre>
+<p>The outcome of <code>BackgroundJobExecutor.submit</code>.</p>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMITTED">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMITTED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMITTED = 0</code></pre>
+<p>The job is queued.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_QUEUE_FULL">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_QUEUE_FULL</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_QUEUE_FULL = 1</code></pre>
+<p>As many jobs as the capacity allows are outstanding.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_CLOSED">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_CLOSED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_CLOSED = 2</code></pre>
+<p>The executor is closed or closing, or its lock failed.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_INVALID">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_INVALID</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_INVALID = 3</code></pre>
+<p>The generation, work or action is null.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_NOT_OWNER">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_NOT_OWNER</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_NOT_OWNER = 4</code></pre>
+<p>The call came from a thread other than the owner.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED = 5</code></pre>
+<p>The executor has issued every ticket number it has.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_OOM">
+<h3><span class="kind">value</span> BackgroundJobSubmitKind.BACKGROUND_JOB_SUBMIT_OOM</h3>
+<pre class="signature"><code>BACKGROUND_JOB_SUBMIT_OOM = 6</code></pre>
+<p>Memory ran out; the executor does not currently return it.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobSubmit">
+<h2><span class="kind">class</span> BackgroundJobSubmit</h2>
+<pre class="signature"><code>class BackgroundJobSubmit</code></pre>
+<p>The result of <code>BackgroundJobExecutor.submit</code>: the job's ticket, or why it was not queued.</p>
+<p>A job that was not queued leaves nothing retained: the caller still owns its work.</p>
+<section class="symbol" id="BackgroundJobSubmit.kind">
+<h3><span class="kind">field</span> BackgroundJobSubmit.kind</h3>
+<pre class="signature"><code>public BackgroundJobSubmitKind kind</code></pre>
+<p>Whether the job was queued, and if not why.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.ticket">
+<h3><span class="kind">field</span> BackgroundJobSubmit.ticket</h3>
+<pre class="signature"><code>public BackgroundJobTicket? ticket</code></pre>
+<p>The job's ticket when it was queued; null otherwise.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.error">
+<h3><span class="kind">field</span> BackgroundJobSubmit.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why it was not queued; &quot;&quot; when it was.</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.Submitted">
+<h3><span class="kind">method</span> BackgroundJobSubmit.Submitted</h3>
+<pre class="signature"><code>class BackgroundJobSubmit Submitted(BackgroundJobTicket ticket)</code></pre>
+<p>A result for a queued job.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.QueueFull">
+<h3><span class="kind">method</span> BackgroundJobSubmit.QueueFull</h3>
+<pre class="signature"><code>class BackgroundJobSubmit QueueFull(string error)</code></pre>
+<p>A result for an executor with no free slot.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.Closed">
+<h3><span class="kind">method</span> BackgroundJobSubmit.Closed</h3>
+<pre class="signature"><code>class BackgroundJobSubmit Closed(string error)</code></pre>
+<p>A result for a closed executor.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.Invalid">
+<h3><span class="kind">method</span> BackgroundJobSubmit.Invalid</h3>
+<pre class="signature"><code>class BackgroundJobSubmit Invalid(string error)</code></pre>
+<p>A result for an incomplete submission.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.NotOwner">
+<h3><span class="kind">method</span> BackgroundJobSubmit.NotOwner</h3>
+<pre class="signature"><code>class BackgroundJobSubmit NotOwner(string error)</code></pre>
+<p>A result for a call from the wrong thread.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.TicketsExhausted">
+<h3><span class="kind">method</span> BackgroundJobSubmit.TicketsExhausted</h3>
+<pre class="signature"><code>class BackgroundJobSubmit TicketsExhausted(string error)</code></pre>
+<p>A result for an executor out of ticket numbers.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobSubmit.OutOfMemory">
+<h3><span class="kind">method</span> BackgroundJobSubmit.OutOfMemory</h3>
+<pre class="signature"><code>class BackgroundJobSubmit OutOfMemory(string error)</code></pre>
+<p>A result for a submission that ran out of memory.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobCancelKind">
+<h2><span class="kind">enum</span> BackgroundJobCancelKind</h2>
+<pre class="signature"><code>enum BackgroundJobCancelKind</code></pre>
+<p>The outcome of <code>BackgroundJobExecutor.cancel</code> and <code>cancelGeneration</code>.</p>
+<section class="symbol" id="BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_REQUESTED">
+<h3><span class="kind">value</span> BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_REQUESTED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCEL_REQUESTED = 0</code></pre>
+<p>Cancellation was requested of the jobs that matched.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL">
+<h3><span class="kind">value</span> BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL = 1</code></pre>
+<p>The job has already finished; its completion is waiting to be claimed.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_STALE">
+<h3><span class="kind">value</span> BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_STALE</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCEL_STALE = 2</code></pre>
+<p>No outstanding job matches the ticket.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_CLOSED">
+<h3><span class="kind">value</span> BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_CLOSED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCEL_CLOSED = 3</code></pre>
+<p>The executor is closed or closing, or its lock failed.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_NOT_OWNER">
+<h3><span class="kind">value</span> BackgroundJobCancelKind.BACKGROUND_JOB_CANCEL_NOT_OWNER</h3>
+<pre class="signature"><code>BACKGROUND_JOB_CANCEL_NOT_OWNER = 4</code></pre>
+<p>The call came from a thread other than the owner.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobCancel">
+<h2><span class="kind">class</span> BackgroundJobCancel</h2>
+<pre class="signature"><code>class BackgroundJobCancel</code></pre>
+<p>The result of a cancellation request.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+if (opened.executor == null) { return 1; }
+BackgroundJobExecutor executor = opened.executor;
+BackgroundJobCancel none = executor.cancelGeneration(BackgroundJobGeneration(7ULL));
+if (none.kind != BACKGROUND_JOB_CANCEL_REQUESTED || none.requested != 0) { return 1; }
+BackgroundJobCancel stale = executor.cancel(BackgroundJobTicket(99ULL, BackgroundJobGeneration(7ULL)));
+if (stale.kind != BACKGROUND_JOB_CANCEL_STALE) { return 1; }
+executor.close();</code></pre>
+<section class="symbol" id="BackgroundJobCancel.kind">
+<h3><span class="kind">field</span> BackgroundJobCancel.kind</h3>
+<pre class="signature"><code>public BackgroundJobCancelKind kind</code></pre>
+<p>What the request found.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.requested">
+<h3><span class="kind">field</span> BackgroundJobCancel.requested</h3>
+<pre class="signature"><code>public int requested</code></pre>
+<p>How many queued or running jobs were asked to stop; 0 unless <code>kind</code> is <code>BACKGROUND_JOB_CANCEL_REQUESTED</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.error">
+<h3><span class="kind">field</span> BackgroundJobCancel.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the request was refused; &quot;&quot; otherwise.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.Requested">
+<h3><span class="kind">method</span> BackgroundJobCancel.Requested</h3>
+<pre class="signature"><code>class BackgroundJobCancel Requested(int requested)</code></pre>
+<p>A result for a request that reached <code>requested</code> jobs.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.AlreadyTerminal">
+<h3><span class="kind">method</span> BackgroundJobCancel.AlreadyTerminal</h3>
+<pre class="signature"><code>class BackgroundJobCancel AlreadyTerminal()</code></pre>
+<p>A result for a job that has already finished.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.Stale">
+<h3><span class="kind">method</span> BackgroundJobCancel.Stale</h3>
+<pre class="signature"><code>class BackgroundJobCancel Stale()</code></pre>
+<p>A result for a ticket that matches no outstanding job.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.Closed">
+<h3><span class="kind">method</span> BackgroundJobCancel.Closed</h3>
+<pre class="signature"><code>class BackgroundJobCancel Closed()</code></pre>
+<p>A result for a closed executor.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobCancel.NotOwner">
+<h3><span class="kind">method</span> BackgroundJobCancel.NotOwner</h3>
+<pre class="signature"><code>class BackgroundJobCancel NotOwner(string error)</code></pre>
+<p>A result for a call from the wrong thread.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobPollKind">
+<h2><span class="kind">enum</span> BackgroundJobPollKind</h2>
+<pre class="signature"><code>enum BackgroundJobPollKind</code></pre>
+<p>The outcome of <code>BackgroundJobExecutor.poll</code> and <code>awaitCompletion</code>.</p>
+<section class="symbol" id="BackgroundJobPollKind.BACKGROUND_JOB_POLL_READY">
+<h3><span class="kind">value</span> BackgroundJobPollKind.BACKGROUND_JOB_POLL_READY</h3>
+<pre class="signature"><code>BACKGROUND_JOB_POLL_READY = 0</code></pre>
+<p>A finished job is handed over in <code>completion</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobPollKind.BACKGROUND_JOB_POLL_EMPTY">
+<h3><span class="kind">value</span> BackgroundJobPollKind.BACKGROUND_JOB_POLL_EMPTY</h3>
+<pre class="signature"><code>BACKGROUND_JOB_POLL_EMPTY = 1</code></pre>
+<p>No finished job is waiting; from <code>awaitCompletion</code>, no job is outstanding at all.</p>
+</section>
+<section class="symbol" id="BackgroundJobPollKind.BACKGROUND_JOB_POLL_CLOSED">
+<h3><span class="kind">value</span> BackgroundJobPollKind.BACKGROUND_JOB_POLL_CLOSED</h3>
+<pre class="signature"><code>BACKGROUND_JOB_POLL_CLOSED = 2</code></pre>
+<p>The executor is closed, a worker failed, or synchronization failed.</p>
+</section>
+<section class="symbol" id="BackgroundJobPollKind.BACKGROUND_JOB_POLL_NOT_OWNER">
+<h3><span class="kind">value</span> BackgroundJobPollKind.BACKGROUND_JOB_POLL_NOT_OWNER</h3>
+<pre class="signature"><code>BACKGROUND_JOB_POLL_NOT_OWNER = 3</code></pre>
+<p>The call came from a thread other than the owner.</p>
+</section>
+<section class="symbol" id="BackgroundJobPollKind.BACKGROUND_JOB_POLL_BUSY">
+<h3><span class="kind">value</span> BackgroundJobPollKind.BACKGROUND_JOB_POLL_BUSY</h3>
+<pre class="signature"><code>BACKGROUND_JOB_POLL_BUSY = 4</code></pre>
+<p>A worker held the queue at that moment; poll again.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobPoll">
+<h2><span class="kind">class</span> BackgroundJobPoll</h2>
+<pre class="signature"><code>class BackgroundJobPoll</code></pre>
+<p>The result of claiming a finished job.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+if (opened.executor == null) { return 1; }
+BackgroundJobExecutor executor = opened.executor;
+BackgroundJobPoll nothing = executor.poll();
+if (nothing.kind != BACKGROUND_JOB_POLL_EMPTY || nothing.completion != null) { return 1; }
+executor.close();
+if (executor.poll().kind != BACKGROUND_JOB_POLL_CLOSED) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobPoll.kind">
+<h3><span class="kind">field</span> BackgroundJobPoll.kind</h3>
+<pre class="signature"><code>public BackgroundJobPollKind kind</code></pre>
+<p>Whether a job was handed over, and if not why.</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.completion">
+<h3><span class="kind">field</span> BackgroundJobPoll.completion</h3>
+<pre class="signature"><code>public BackgroundJobCompletion? completion</code></pre>
+<p>The finished job when <code>kind</code> is <code>BACKGROUND_JOB_POLL_READY</code>; null otherwise.</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.error">
+<h3><span class="kind">field</span> BackgroundJobPoll.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why nothing could be claimed, for <code>CLOSED</code> and <code>NOT_OWNER</code>; &quot;&quot; otherwise.</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.Ready">
+<h3><span class="kind">method</span> BackgroundJobPoll.Ready</h3>
+<pre class="signature"><code>class BackgroundJobPoll Ready(BackgroundJobCompletion completion)</code></pre>
+<p>A result that hands over a finished job.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.Empty">
+<h3><span class="kind">method</span> BackgroundJobPoll.Empty</h3>
+<pre class="signature"><code>class BackgroundJobPoll Empty()</code></pre>
+<p>A result for nothing to claim.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.Closed">
+<h3><span class="kind">method</span> BackgroundJobPoll.Closed</h3>
+<pre class="signature"><code>class BackgroundJobPoll Closed(string error)</code></pre>
+<p>A result for a closed or failed executor.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.NotOwner">
+<h3><span class="kind">method</span> BackgroundJobPoll.NotOwner</h3>
+<pre class="signature"><code>class BackgroundJobPoll NotOwner(string error)</code></pre>
+<p>A result for a call from the wrong thread.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobPoll.Busy">
+<h3><span class="kind">method</span> BackgroundJobPoll.Busy</h3>
+<pre class="signature"><code>class BackgroundJobPoll Busy()</code></pre>
+<p>A result for a queue a worker was holding.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind">
+<h2><span class="kind">enum</span> BackgroundJobsCloseKind</h2>
+<pre class="signature"><code>enum BackgroundJobsCloseKind</code></pre>
+<p>The outcome of <code>BackgroundJobExecutor.close</code>.</p>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSED">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSED = 0</code></pre>
+<p>Every worker joined and every unclaimed job was disposed of.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED = 1</code></pre>
+<p>An earlier call already closed the executor.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_NOT_OWNER">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_NOT_OWNER</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_NOT_OWNER = 2</code></pre>
+<p>The call came from a thread other than the owner.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_INVALID_MODE">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_INVALID_MODE</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_INVALID_MODE = 3</code></pre>
+<p>The mode is not one of the two, or differs from the mode of a close being retried.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_JOIN_FAILED">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_JOIN_FAILED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_JOIN_FAILED = 4</code></pre>
+<p>A worker could not be joined; retry with the same mode.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_WORKER_FAILED">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_WORKER_FAILED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_WORKER_FAILED = 5</code></pre>
+<p>The executor closed, but a worker had failed or disposing of a job's work threw.</p>
+</section>
+<section class="symbol" id="BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_SYNC_FAILED">
+<h3><span class="kind">value</span> BackgroundJobsCloseKind.BACKGROUND_JOBS_CLOSE_SYNC_FAILED</h3>
+<pre class="signature"><code>BACKGROUND_JOBS_CLOSE_SYNC_FAILED = 6</code></pre>
+<p>A mutex or condition variable could not be locked or destroyed; retry with the same mode.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobsClose">
+<h2><span class="kind">class</span> BackgroundJobsClose</h2>
+<pre class="signature"><code>class BackgroundJobsClose</code></pre>
+<p>The result of <code>BackgroundJobExecutor.close</code>, with counts of the finished jobs nobody claimed.</p>
+<p>The counts cover the jobs still outstanding when the workers stopped; their work is released and their results are gone.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+if (opened.executor == null) { return 1; }
+BackgroundJobExecutor executor = opened.executor;
+BackgroundJobsClose closed = executor.close();
+if (closed.kind != BACKGROUND_JOBS_CLOSED || closed.disposed != 0) { return 1; }
+if (executor.close().kind != BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobsClose.kind">
+<h3><span class="kind">field</span> BackgroundJobsClose.kind</h3>
+<pre class="signature"><code>public BackgroundJobsCloseKind kind</code></pre>
+<p>Whether the executor closed, and if not why.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.completed">
+<h3><span class="kind">field</span> BackgroundJobsClose.completed</h3>
+<pre class="signature"><code>public int completed</code></pre>
+<p>Unclaimed jobs that had completed.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.failed">
+<h3><span class="kind">field</span> BackgroundJobsClose.failed</h3>
+<pre class="signature"><code>public int failed</code></pre>
+<p>Unclaimed jobs that had failed.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.cancelled">
+<h3><span class="kind">field</span> BackgroundJobsClose.cancelled</h3>
+<pre class="signature"><code>public int cancelled</code></pre>
+<p>Unclaimed jobs that were cancelled or never finished.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.disposed">
+<h3><span class="kind">field</span> BackgroundJobsClose.disposed</h3>
+<pre class="signature"><code>public int disposed</code></pre>
+<p>All the unclaimed jobs whose work was released.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.error">
+<h3><span class="kind">field</span> BackgroundJobsClose.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the close did not succeed cleanly; &quot;&quot; when it did.</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.Closed">
+<h3><span class="kind">method</span> BackgroundJobsClose.Closed</h3>
+<pre class="signature"><code>class BackgroundJobsClose Closed(int completed, int failed, int cancelled, int disposed)</code></pre>
+<p>A result for a clean close.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.AlreadyClosed">
+<h3><span class="kind">method</span> BackgroundJobsClose.AlreadyClosed</h3>
+<pre class="signature"><code>class BackgroundJobsClose AlreadyClosed()</code></pre>
+<p>A result for an executor that was already closed.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.NotOwner">
+<h3><span class="kind">method</span> BackgroundJobsClose.NotOwner</h3>
+<pre class="signature"><code>class BackgroundJobsClose NotOwner(string error)</code></pre>
+<p>A result for a call from the wrong thread.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.InvalidMode">
+<h3><span class="kind">method</span> BackgroundJobsClose.InvalidMode</h3>
+<pre class="signature"><code>class BackgroundJobsClose InvalidMode(string error)</code></pre>
+<p>A result for a mode that cannot be used.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.JoinFailed">
+<h3><span class="kind">method</span> BackgroundJobsClose.JoinFailed</h3>
+<pre class="signature"><code>class BackgroundJobsClose JoinFailed(int completed, int failed, int cancelled, int disposed, string error)</code></pre>
+<p>A result for a worker that could not be joined.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.WorkerFailed">
+<h3><span class="kind">method</span> BackgroundJobsClose.WorkerFailed</h3>
+<pre class="signature"><code>class BackgroundJobsClose WorkerFailed(int completed, int failed, int cancelled, int disposed, string error)</code></pre>
+<p>A result for a close that finished after a worker failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BackgroundJobsClose.SyncFailed">
+<h3><span class="kind">method</span> BackgroundJobsClose.SyncFailed</h3>
+<pre class="signature"><code>class BackgroundJobsClose SyncFailed(int completed, int failed, int cancelled, int disposed, string error)</code></pre>
+<p>A result for a synchronization failure during close.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobWork">
+<h2><span class="kind">class</span> BackgroundJobWork</h2>
+<pre class="signature"><code>class BackgroundJobWork</code></pre>
+<p>The data of one job: subclass it with the inputs the action reads and the results it writes.</p>
+<p>The executor keeps the work from <code>submit</code> until the job's completion is claimed, which hands it back. While the job runs, a worker thread uses it, so the owner should leave it alone until then.</p>
+<p class="see">See also: <a href="../../System/Concurrency/BackgroundJobExecutor.html#BackgroundJobCompletion.work"><code>BackgroundJobCompletion.work</code></a></p>
+<section class="symbol" id="BackgroundJobWork.BackgroundJobWork">
+<h3><span class="kind">constructor</span> BackgroundJobWork.BackgroundJobWork</h3>
+<pre class="signature"><code>public BackgroundJobWork()</code></pre>
+<p>Makes an empty work object.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobCancellation">
+<h2><span class="kind">class</span> BackgroundJobCancellation</h2>
+<pre class="signature"><code>class BackgroundJobCancellation</code></pre>
+<p>A job's cancellation flag: the owner sets it, the job's action reads it.</p>
+<p>Safe to use from any thread.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobCancellation flag = BackgroundJobCancellation();
+if (flag.requested()) { return 1; }
+flag.request();
+if (!flag.requested()) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobCancellation.BackgroundJobCancellation">
+<h3><span class="kind">constructor</span> BackgroundJobCancellation.BackgroundJobCancellation</h3>
+<pre class="signature"><code>public BackgroundJobCancellation()</code></pre>
+<p>Makes a flag that is not set.</p>
+</section>
+<section class="symbol" id="BackgroundJobCancellation.requested">
+<h3><span class="kind">method</span> BackgroundJobCancellation.requested</h3>
+<pre class="signature"><code>public bool requested()</code></pre>
+<p>Whether cancellation has been requested.</p>
+<h4>Returns</h4>
+<p>true once <code>request</code> has been called</p>
+</section>
+<section class="symbol" id="BackgroundJobCancellation.request">
+<h3><span class="kind">method</span> BackgroundJobCancellation.request</h3>
+<pre class="signature"><code>public void request()</code></pre>
+<p>Requests cancellation. It cannot be undone.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobAction">
+<h2><span class="kind">typedef</span> BackgroundJobAction</h2>
+<pre class="signature"><code>typedef CFunction&lt;BackgroundJobCompletionKind, BackgroundJobWork, BackgroundJobCancellation&gt; BackgroundJobAction</code></pre>
+<p>The function a worker calls to run a job: it gets the job's work and its cancellation flag and says how the job ended.</p>
+<p>It must be a top-level function, not a lambda that captures. A string it throws, or a value outside <code>BackgroundJobCompletionKind</code>, makes the job <code>BACKGROUND_JOB_FAILED</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobGeneration">
+<h2><span class="kind">class</span> BackgroundJobGeneration</h2>
+<pre class="signature"><code>class BackgroundJobGeneration</code></pre>
+<p>A nonzero number that groups jobs, so that <code>cancelGeneration</code> can cancel them together.</p>
+<p>Generations are compared by value: two objects with the same number are the same generation.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobGeneration document = BackgroundJobGeneration(42ULL);
+if (document.value() != 42ULL) { return 1; }
+bool refused = false;
+try { BackgroundJobGeneration zero = BackgroundJobGeneration(0ULL); } catch (string message) { refused = message == &quot;background job generation zero is reserved&quot;; }
+if (!refused) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobGeneration.BackgroundJobGeneration">
+<h3><span class="kind">constructor</span> BackgroundJobGeneration.BackgroundJobGeneration</h3>
+<pre class="signature"><code>public BackgroundJobGeneration(unsigned long long identity)</code></pre>
+<p>Makes a generation.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>identity</code></dt><dd>the number, not 0</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;background job generation zero is reserved&quot; for 0</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobGeneration.value">
+<h3><span class="kind">method</span> BackgroundJobGeneration.value</h3>
+<pre class="signature"><code>public unsigned long long value()</code></pre>
+<p>The generation's number.</p>
+<h4>Returns</h4>
+<p>the number, never 0</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobTicket">
+<h2><span class="kind">class</span> BackgroundJobTicket</h2>
+<pre class="signature"><code>class BackgroundJobTicket</code></pre>
+<p>Names one submitted job: the number the executor gave it and its generation.</p>
+<p>An executor numbers its jobs 1, 2, 3 and so on. A completion carries a new ticket with the same numbers, so compare tickets by <code>sequence</code> and <code>generation().value()</code>, not by identity.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobTicket ticket = BackgroundJobTicket(3ULL, BackgroundJobGeneration(2ULL));
+if (ticket.sequence() != 3ULL || ticket.generation().value() != 2ULL) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobTicket.BackgroundJobTicket">
+<h3><span class="kind">constructor</span> BackgroundJobTicket.BackgroundJobTicket</h3>
+<pre class="signature"><code>public BackgroundJobTicket(unsigned long long sequence, BackgroundJobGeneration generation)</code></pre>
+<p>Makes a ticket.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sequence</code></dt><dd>the job's number, not 0</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid background job ticket&quot; for sequence 0 or a null generation</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobTicket.sequence">
+<h3><span class="kind">method</span> BackgroundJobTicket.sequence</h3>
+<pre class="signature"><code>public unsigned long long sequence()</code></pre>
+<p>The job's number within its executor.</p>
+<h4>Returns</h4>
+<p>the number, never 0</p>
+</section>
+<section class="symbol" id="BackgroundJobTicket.generation">
+<h3><span class="kind">method</span> BackgroundJobTicket.generation</h3>
+<pre class="signature"><code>public BackgroundJobGeneration generation()</code></pre>
+<p>The job's generation.</p>
+<h4>Returns</h4>
+<p>the generation</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobCompletion">
+<h2><span class="kind">class</span> BackgroundJobCompletion</h2>
+<pre class="signature"><code>class BackgroundJobCompletion</code></pre>
+<p>A finished job handed back to the owner: how it ended, its ticket and its work.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobTicket ticket = BackgroundJobTicket(1ULL, BackgroundJobGeneration(1ULL));
+BackgroundJobCompletion completion = BackgroundJobCompletion(BACKGROUND_JOB_CANCELLED, ticket, BackgroundJobWork());
+if (completion.kind != BACKGROUND_JOB_CANCELLED || completion.ticket.sequence() != 1ULL) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobCompletion.kind">
+<h3><span class="kind">field</span> BackgroundJobCompletion.kind</h3>
+<pre class="signature"><code>public BackgroundJobCompletionKind kind</code></pre>
+<p>How the job ended.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletion.ticket">
+<h3><span class="kind">field</span> BackgroundJobCompletion.ticket</h3>
+<pre class="signature"><code>public BackgroundJobTicket ticket</code></pre>
+<p>The job's ticket.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletion.BackgroundJobCompletion">
+<h3><span class="kind">constructor</span> BackgroundJobCompletion.BackgroundJobCompletion</h3>
+<pre class="signature"><code>public BackgroundJobCompletion(BackgroundJobCompletionKind kind, BackgroundJobTicket ticket, BackgroundJobWork work)</code></pre>
+<p>Makes a completion.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid background job completion&quot; for a null ticket or work</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobCompletion.work">
+<h3><span class="kind">method</span> BackgroundJobCompletion.work</h3>
+<pre class="signature"><code>public BackgroundJobWork work()</code></pre>
+<p>The work the job was submitted with, with whatever its action wrote.</p>
+<h4>Returns</h4>
+<p>the work; cast it back to the subclass that was submitted</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobState">
+<h2><span class="kind">enum</span> BackgroundJobState</h2>
+<pre class="signature"><code>enum BackgroundJobState</code></pre>
+<p>Where a <code>BackgroundJobSlot</code> is in a job's life.</p>
+<section class="symbol" id="BackgroundJobState.BACKGROUND_SLOT_FREE">
+<h3><span class="kind">value</span> BackgroundJobState.BACKGROUND_SLOT_FREE</h3>
+<pre class="signature"><code>BACKGROUND_SLOT_FREE</code></pre>
+<p>Holds no job.</p>
+</section>
+<section class="symbol" id="BackgroundJobState.BACKGROUND_SLOT_QUEUED">
+<h3><span class="kind">value</span> BackgroundJobState.BACKGROUND_SLOT_QUEUED</h3>
+<pre class="signature"><code>BACKGROUND_SLOT_QUEUED</code></pre>
+<p>Holds a job waiting for a worker.</p>
+</section>
+<section class="symbol" id="BackgroundJobState.BACKGROUND_SLOT_RUNNING">
+<h3><span class="kind">value</span> BackgroundJobState.BACKGROUND_SLOT_RUNNING</h3>
+<pre class="signature"><code>BACKGROUND_SLOT_RUNNING</code></pre>
+<p>Holds a job a worker is running.</p>
+</section>
+<section class="symbol" id="BackgroundJobState.BACKGROUND_SLOT_TERMINAL">
+<h3><span class="kind">value</span> BackgroundJobState.BACKGROUND_SLOT_TERMINAL</h3>
+<pre class="signature"><code>BACKGROUND_SLOT_TERMINAL</code></pre>
+<p>Holds a finished job waiting to be claimed.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobSlot">
+<h2><span class="kind">class</span> BackgroundJobSlot</h2>
+<pre class="signature"><code>class BackgroundJobSlot</code></pre>
+<p>One of an executor's fixed job slots; internal to <code>BackgroundJobQueue</code>.</p>
+<p>The queue changes a slot only while holding its lock, except that a worker calls <code>run</code> on a slot it has taken.</p>
+<section class="symbol" id="BackgroundJobSlot.state">
+<h3><span class="kind">field</span> BackgroundJobSlot.state</h3>
+<pre class="signature"><code>public BackgroundJobState state</code></pre>
+<p>Where the slot's job is in its life.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.sequence">
+<h3><span class="kind">field</span> BackgroundJobSlot.sequence</h3>
+<pre class="signature"><code>public unsigned long long sequence</code></pre>
+<p>The job's number; 0 when the slot is free.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.generation">
+<h3><span class="kind">field</span> BackgroundJobSlot.generation</h3>
+<pre class="signature"><code>public unsigned long long generation</code></pre>
+<p>The number of the job's generation; 0 when the slot is free.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.result">
+<h3><span class="kind">field</span> BackgroundJobSlot.result</h3>
+<pre class="signature"><code>public BackgroundJobCompletionKind result</code></pre>
+<p>How the job ended, once it has.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.BackgroundJobSlot">
+<h3><span class="kind">constructor</span> BackgroundJobSlot.BackgroundJobSlot</h3>
+<pre class="signature"><code>public BackgroundJobSlot()</code></pre>
+<p>Makes a free slot.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.prepare">
+<h3><span class="kind">method</span> BackgroundJobSlot.prepare</h3>
+<pre class="signature"><code>public void prepare(unsigned long long sequence, BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action)</code></pre>
+<p>Loads a job into the slot, with a fresh cancellation flag, and marks it queued.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.cancel">
+<h3><span class="kind">method</span> BackgroundJobSlot.cancel</h3>
+<pre class="signature"><code>public void cancel()</code></pre>
+<p>Sets the job's cancellation flag; does nothing for a free slot.</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.run">
+<h3><span class="kind">method</span> BackgroundJobSlot.run</h3>
+<pre class="signature"><code>public BackgroundJobCompletionKind run()</code></pre>
+<p>Runs the job's action on the calling thread.</p>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOB_CANCELLED</code> without calling the action when cancellation was already requested; <code>BACKGROUND_JOB_FAILED</code> for a free slot, a thrown string or an out-of-range result; otherwise what the action returned</p>
+</section>
+<section class="symbol" id="BackgroundJobSlot.completion">
+<h3><span class="kind">method</span> BackgroundJobSlot.completion</h3>
+<pre class="signature"><code>public BackgroundJobCompletion completion()</code></pre>
+<p>The finished job as a completion for the owner.</p>
+<h4>Returns</h4>
+<p>a completion carrying the slot's result, a new ticket and the work</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid background completion&quot; unless the slot holds a finished job</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobSlot.clear">
+<h3><span class="kind">method</span> BackgroundJobSlot.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Empties the slot and releases its work.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobRing">
+<h2><span class="kind">class</span> BackgroundJobRing</h2>
+<pre class="signature"><code>class BackgroundJobRing</code></pre>
+<p>A fixed-size first-in, first-out queue of slot numbers; internal to <code>BackgroundJobQueue</code>, which guards it with its lock.</p>
+<section class="symbol" id="BackgroundJobRing.BackgroundJobRing">
+<h3><span class="kind">constructor</span> BackgroundJobRing.BackgroundJobRing</h3>
+<pre class="signature"><code>public BackgroundJobRing(int capacity)</code></pre>
+<p>Allocates room for <code>capacity</code> entries.</p>
+</section>
+<section class="symbol" id="BackgroundJobRing.opened">
+<h3><span class="kind">method</span> BackgroundJobRing.opened</h3>
+<pre class="signature"><code>public bool opened()</code></pre>
+<p>Whether the storage could be allocated.</p>
+<h4>Returns</h4>
+<p>false when memory ran out</p>
+</section>
+<section class="symbol" id="BackgroundJobRing.length">
+<h3><span class="kind">property</span> BackgroundJobRing.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>How many entries the ring holds.</p>
+</section>
+<section class="symbol" id="BackgroundJobRing.push">
+<h3><span class="kind">method</span> BackgroundJobRing.push</h3>
+<pre class="signature"><code>public bool push(int slot)</code></pre>
+<p>Adds a slot number at the back.</p>
+<h4>Returns</h4>
+<p>false when the ring is full</p>
+</section>
+<section class="symbol" id="BackgroundJobRing.pop">
+<h3><span class="kind">method</span> BackgroundJobRing.pop</h3>
+<pre class="signature"><code>public int pop()</code></pre>
+<p>Removes the slot number at the front.</p>
+<h4>Returns</h4>
+<p>the number; -1 when the ring is empty</p>
+</section>
+<section class="symbol" id="BackgroundJobRing.clear">
+<h3><span class="kind">method</span> BackgroundJobRing.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every entry.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobCompletionWake">
+<h2><span class="kind">typedef</span> BackgroundJobCompletionWake</h2>
+<pre class="signature"><code>typedef CFunction&lt;void, void*, bool&gt; BackgroundJobCompletionWake</code></pre>
+<p>A native function the executor calls whenever it changes whether a finished job is waiting to be claimed.</p>
+<p>It receives the registered context and the current level: true while any finished job is unclaimed, false once none is. It runs on a worker or the owner thread while the executor's queue is locked, so it must be quick, must not throw, must never call the executor, and must not take a lock that the owner holds while it waits on the executor. Its usual job is to store the level and wake the owner's event loop, which then calls <code>poll</code>. It is not a place to deliver results.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionRegistration">
+<h2><span class="kind">class</span> BackgroundJobCompletionRegistration</h2>
+<pre class="signature"><code>class BackgroundJobCompletionRegistration implements ICallbackRegistration</code></pre>
+<p>The registration <code>BackgroundJobExecutor.subscribeCompletionReady</code> returns; cancel it through its <code>ICallbackRegistration</code> methods.</p>
+<p>Every method must be called on the thread that created it, and throws &quot;background completion registration requires its owner thread&quot; otherwise.</p>
+<section class="symbol" id="BackgroundJobCompletionRegistration.BackgroundJobCompletionRegistration">
+<h3><span class="kind">constructor</span> BackgroundJobCompletionRegistration.BackgroundJobCompletionRegistration</h3>
+<pre class="signature"><code>public BackgroundJobCompletionRegistration(BackgroundJobQueue queue)</code></pre>
+<p>Makes an inactive registration for a queue, owned by the calling thread.</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionRegistration.activate">
+<h3><span class="kind">method</span> BackgroundJobCompletionRegistration.activate</h3>
+<pre class="signature"><code>public void activate(BackgroundJobCompletionWake wake, void* context)</code></pre>
+<p>Installs the wake function on the queue, which calls it at once with the current level.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>context</code></dt><dd>passed to every call of <code>wake</code>; it must stay valid until cancellation completes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>what <code>BackgroundJobQueue.subscribeCompletionReady</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobCompletionRegistration.isOpen">
+<h3><span class="kind">method</span> BackgroundJobCompletionRegistration.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the wake function is still installed and no cancellation has been requested.</p>
+<h4>Returns</h4>
+<p>false after <code>cancel</code>, and once the executor closed</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionRegistration.cancel">
+<h3><span class="kind">method</span> BackgroundJobCompletionRegistration.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Removes the wake function, calling it one last time with false.</p>
+<p>Once cancellation is requested the executor stops calling the wake function with new levels.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_COMPLETE</code> when it is removed and the context may be released; <code>CALLBACK_CANCELLATION_PENDING</code> while a worker holds the queue, so call <code>pollCompletion</code> later; <code>CALLBACK_CANCELLATION_RETRYABLE_FAILURE</code> when the lock failed</p>
+</section>
+<section class="symbol" id="BackgroundJobCompletionRegistration.pollCompletion">
+<h3><span class="kind">method</span> BackgroundJobCompletionRegistration.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Finishes a cancellation that was pending.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_NOT_REQUESTED</code> while the registration is open; a final result (<code>COMPLETE</code>, <code>RETRYABLE_FAILURE</code> or <code>FAILED</code>) again as it was, so retry a retryable failure with <code>cancel</code>; otherwise the result of trying to remove the wake function again, as <code>cancel</code> reports it</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobQueue">
+<h2><span class="kind">class</span> BackgroundJobQueue</h2>
+<pre class="signature"><code>class BackgroundJobQueue implements INativeWorkerBody</code></pre>
+<p>The executor's shared state: its job slots, the queue of waiting jobs, the queue of finished ones, and the lock and conditions that guard them.</p>
+<p>Internal to <code>BackgroundJobExecutor</code>, which checks the calling thread and the executor's state before it calls these methods. Each worker runs <code>workLoop</code>. Methods that cannot lock return a closed or failed result instead of throwing, except where noted.</p>
+<section class="symbol" id="BackgroundJobQueue.BackgroundJobQueue">
+<h3><span class="kind">constructor</span> BackgroundJobQueue.BackgroundJobQueue</h3>
+<pre class="signature"><code>public BackgroundJobQueue(int capacity)</code></pre>
+<p>Allocates <code>capacity</code> slots and the queue's synchronization; <code>status</code> says whether that worked.</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.status">
+<h3><span class="kind">method</span> BackgroundJobQueue.status</h3>
+<pre class="signature"><code>public BackgroundQueueInitState status()</code></pre>
+<p>Whether construction succeeded.</p>
+<h4>Returns</h4>
+<p><code>QUEUE_INIT_READY</code>, or what ran out</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.subscribeCompletionReady">
+<h3><span class="kind">method</span> BackgroundJobQueue.subscribeCompletionReady</h3>
+<pre class="signature"><code>public unsigned long long subscribeCompletionReady(BackgroundJobCompletionWake wake, void* context)</code></pre>
+<p>Installs the one wake function and calls it at once with the current level.</p>
+<h4>Returns</h4>
+<p>the registration's number, which <code>cancelCompletionReady</code> takes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;background completion wake is null&quot; for a null <code>wake</code></li>
+<li>&quot;background completion synchronization failed&quot; when the lock fails</li>
+<li>&quot;background completion registration is closed, occupied or exhausted&quot; when the queue is closing or already has a wake function</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobQueue.completionReadyRegistered">
+<h3><span class="kind">method</span> BackgroundJobQueue.completionReadyRegistered</h3>
+<pre class="signature"><code>public bool completionReadyRegistered(unsigned long long epoch)</code></pre>
+<p>Whether a registration is the one installed; owner thread only.</p>
+<h4>Returns</h4>
+<p>false once it was cancelled or the queue closed</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.cancelCompletionReady">
+<h3><span class="kind">method</span> BackgroundJobQueue.cancelCompletionReady</h3>
+<pre class="signature"><code>public CallbackCancellation cancelCompletionReady(unsigned long long epoch)</code></pre>
+<p>Removes a registration's wake function without waiting for the lock.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_PENDING</code> when a worker holds the lock; <code>CALLBACK_CANCELLATION_RETRYABLE_FAILURE</code> when locking failed; otherwise <code>CALLBACK_CANCELLATION_COMPLETE</code></p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.workLoop">
+<h3><span class="kind">method</span> BackgroundJobQueue.workLoop</h3>
+<pre class="signature"><code>public int workLoop()</code></pre>
+<p>A worker's life: take queued jobs and run them until the queue closes and nothing is waiting.</p>
+<h4>Returns</h4>
+<p>0 when the queue closed; 1 when synchronization failed, which also fails the queue and cancels its jobs</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.submit">
+<h3><span class="kind">method</span> BackgroundJobQueue.submit</h3>
+<pre class="signature"><code>public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action)</code></pre>
+<p>Queues a job in a free slot and wakes a worker.</p>
+<h4>Returns</h4>
+<p>the result, as <code>BackgroundJobExecutor.submit</code> describes it</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.cancel">
+<h3><span class="kind">method</span> BackgroundJobQueue.cancel</h3>
+<pre class="signature"><code>public BackgroundJobCancel cancel(unsigned long long generation, unsigned long long sequence, bool wholeGeneration)</code></pre>
+<p>Requests cancellation of one job, or of every queued or running job of a generation.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sequence</code></dt><dd>the job's number; ignored when <code>wholeGeneration</code> is true</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, as <code>BackgroundJobExecutor.cancel</code> and <code>cancelGeneration</code> describe it</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.outstanding">
+<h3><span class="kind">method</span> BackgroundJobQueue.outstanding</h3>
+<pre class="signature"><code>public int outstanding()</code></pre>
+<p>How many jobs are queued, running, or finished and unclaimed.</p>
+<h4>Returns</h4>
+<p>the count; 0 when the lock fails</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.poll">
+<h3><span class="kind">method</span> BackgroundJobQueue.poll</h3>
+<pre class="signature"><code>public BackgroundJobPoll poll()</code></pre>
+<p>Claims the oldest finished job without waiting for the lock.</p>
+<h4>Returns</h4>
+<p>the result, as <code>BackgroundJobExecutor.poll</code> describes it</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.awaitCompletion">
+<h3><span class="kind">method</span> BackgroundJobQueue.awaitCompletion</h3>
+<pre class="signature"><code>@blocking(threadWait) public BackgroundJobPoll awaitCompletion()</code></pre>
+<p>Blocks until a finished job can be claimed, and claims it.</p>
+<p>With nothing outstanding the wait would never end, so it returns <code>BACKGROUND_JOB_POLL_EMPTY</code> instead, and a failed worker, which may strand queued work, ends it with <code>BACKGROUND_JOB_POLL_CLOSED</code>.</p>
+<h4>Returns</h4>
+<p>the result, as <code>BackgroundJobExecutor.awaitCompletion</code> describes it</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.beginClose">
+<h3><span class="kind">method</span> BackgroundJobQueue.beginClose</h3>
+<pre class="signature"><code>public bool beginClose(BackgroundJobsCloseMode mode)</code></pre>
+<p>Stops accepting jobs and wakes every worker and waiter, cancelling unfinished jobs first for <code>BACKGROUND_JOBS_CANCEL_PENDING</code>.</p>
+<h4>Returns</h4>
+<p>false when the lock fails</p>
+</section>
+<section class="symbol" id="BackgroundJobQueue.finishClose">
+<h3><span class="kind">method</span> BackgroundJobQueue.finishClose</h3>
+<pre class="signature"><code>public BackgroundJobsClose finishClose(bool workerFailed)</code></pre>
+<p>After every worker has been joined: disposes of the unclaimed jobs, retires the wake function and destroys the synchronization objects.</p>
+<p>It counts and disposes of the jobs only once, so a retry after <code>BACKGROUND_JOBS_CLOSE_SYNC_FAILED</code> only destroys what is left.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>workerFailed</code></dt><dd>whether a joined worker reported failure</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, as <code>BackgroundJobExecutor.close</code> describes it</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobExecutor">
+<h2><span class="kind">class</span> BackgroundJobExecutor</h2>
+<pre class="signature"><code>class BackgroundJobExecutor</code></pre>
+<p>A pool of worker threads that runs jobs submitted by one owner thread and hands each finished job back to it once.</p>
+<p>Make one with <code>open</code>; the thread that calls it is the owner. Every other method checks the calling thread: on another thread <code>isOpen</code> is false, <code>outstanding</code> is 0, <code>subscribeCompletionReady</code> throws, and the rest return a <code>NOT_OWNER</code> result. Destroying an executor that was not closed closes it with <code>BACKGROUND_JOBS_CANCEL_PENDING</code>, blocking until the workers finish, and throws &quot;BackgroundJobExecutor destruction did not join workers&quot; when that close fails.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency;
+
+BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+if (opened.kind != BACKGROUND_JOBS_OPENED || opened.executor == null) { return 1; }
+BackgroundJobExecutor executor = opened.executor;
+if (!executor.isOpen() || executor.outstanding() != 0) { return 1; }
+if (executor.awaitCompletion().kind != BACKGROUND_JOB_POLL_EMPTY) { return 1; }
+if (executor.close().kind != BACKGROUND_JOBS_CLOSED || executor.isOpen()) { return 1; }</code></pre>
+<section class="symbol" id="BackgroundJobExecutor.open">
+<h3><span class="kind">method</span> BackgroundJobExecutor.open</h3>
+<pre class="signature"><code>class BackgroundJobsOpen open(int workerCount, int capacity)</code></pre>
+<p>Starts an executor whose owner is the calling thread.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>workerCount</code></dt><dd>the number of worker threads, 1 to 16</dd>
+<dt><code>capacity</code></dt><dd>the most jobs outstanding at once, 1 to 4096: queued, running, or finished and unclaimed</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result: <code>BACKGROUND_JOBS_OPENED</code> with the executor; <code>BACKGROUND_JOBS_OPEN_INVALID</code> with &quot;worker count must be 1..16 and capacity 1..4096&quot;; <code>BACKGROUND_JOBS_OPEN_OOM</code> or <code>BACKGROUND_JOBS_OPEN_THREAD_FAILED</code> when memory, a thread or a synchronization object could not be had, the latter with the executor and &quot;partial worker startup requires close retry&quot; when the workers already started could not be stopped</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.openShared">
+<h3><span class="kind">method</span> BackgroundJobExecutor.openShared</h3>
+<pre class="signature"><code>class BackgroundJobsOpen openShared(int workerCount, int capacity)</code></pre>
+<p>Starts a shared executor callable from any thread (multi-producer / multi-consumer).</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.producer">
+<h3><span class="kind">method</span> BackgroundJobExecutor.producer</h3>
+<pre class="signature"><code>public BackgroundJobProducer producer()</code></pre>
+<p>Returns a thread-safe producer handle usable from any thread while the executor is open.</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.submitShared">
+<h3><span class="kind">method</span> BackgroundJobExecutor.submitShared</h3>
+<pre class="signature"><code>public BackgroundJobSubmit submitShared(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action)</code></pre>
+<p>Internal thread-safe submit helper used by <code>BackgroundJobProducer</code> from any thread.</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.isOpenShared">
+<h3><span class="kind">method</span> BackgroundJobExecutor.isOpenShared</h3>
+<pre class="signature"><code>public bool isOpenShared()</code></pre>
+<p>Internal thread-safe open check for <code>BackgroundJobProducer</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.outstandingShared">
+<h3><span class="kind">method</span> BackgroundJobExecutor.outstandingShared</h3>
+<pre class="signature"><code>public int outstandingShared()</code></pre>
+<p>Internal thread-safe outstanding count for <code>BackgroundJobProducer</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.isOpen">
+<h3><span class="kind">method</span> BackgroundJobExecutor.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the executor accepts calls: it is open, not closing, and the caller is the owner.</p>
+<h4>Returns</h4>
+<p>false on any other thread, and once <code>close</code> has been called</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.outstanding">
+<h3><span class="kind">method</span> BackgroundJobExecutor.outstanding</h3>
+<pre class="signature"><code>public int outstanding()</code></pre>
+<p>How many jobs are queued, running, or finished and unclaimed.</p>
+<h4>Returns</h4>
+<p>the count; 0 on another thread or once the executor is closing</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.subscribeCompletionReady">
+<h3><span class="kind">method</span> BackgroundJobExecutor.subscribeCompletionReady</h3>
+<pre class="signature"><code>public ICallbackRegistration subscribeCompletionReady(BackgroundJobCompletionWake wake, void* context, CallbackScope owner)</code></pre>
+<p>Registers a native function to be told whenever a finished job starts or stops waiting to be claimed.</p>
+<p>The function is called at once with the current level, then whenever it changes, and with false when the registration is cancelled or the executor closes. It only signals: completions are still claimed with <code>poll</code> or <code>awaitCompletion</code>. An executor has at most one registration at a time, and a new one needs the old one cancelled first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>wake</code></dt><dd>the function; see <code>BackgroundJobCompletionWake</code> for what it may do</dd>
+<dt><code>context</code></dt><dd>passed to every call of <code>wake</code>; it is borrowed and must stay valid until the registration's cancellation reports <code>CALLBACK_CANCELLATION_COMPLETE</code> or <code>close</code> succeeds</dd>
+<dt><code>owner</code></dt><dd>the callback scope that tracks the registration; it must have been created on this thread</dd>
+</dl>
+<h4>Returns</h4>
+<p>the registration</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;background completion registration requires its owner thread&quot; on another thread</li>
+<li>&quot;background job executor is closed&quot; once <code>close</code> has been called</li>
+<li>&quot;background completion registration is incomplete&quot; for a null <code>wake</code> or <code>owner</code></li>
+<li>&quot;background completion registration is closed, occupied or exhausted&quot; when a registration is already active</li>
+<li>what <code>owner</code> throws when it was created on another thread or is closing</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.submit">
+<h3><span class="kind">method</span> BackgroundJobExecutor.submit</h3>
+<pre class="signature"><code>public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action)</code></pre>
+<p>Queues a job for the next free worker.</p>
+<p>The executor keeps <code>work</code> until the job's completion is claimed or the executor closes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the job's group, for <code>cancelGeneration</code></dd>
+<dt><code>work</code></dt><dd>the job's data, which <code>action</code> receives</dd>
+<dt><code>action</code></dt><dd>the function a worker calls to run the job</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result: <code>BACKGROUND_JOB_SUBMITTED</code> with the ticket; <code>QUEUE_FULL</code> when <code>capacity</code> jobs are outstanding; <code>CLOSED</code>, <code>INVALID</code> for a null argument, <code>NOT_OWNER</code>, or <code>TICKETS_EXHAUSTED</code>, each with a message</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.cancel">
+<h3><span class="kind">method</span> BackgroundJobExecutor.cancel</h3>
+<pre class="signature"><code>public BackgroundJobCancel cancel(BackgroundJobTicket ticket)</code></pre>
+<p>Requests cancellation of one job.</p>
+<p>A queued job then never runs and completes as cancelled; a running job's action sees its flag set.</p>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOB_CANCEL_REQUESTED</code> with <code>requested</code> 1 for a queued or running job; <code>ALREADY_TERMINAL</code> when it has finished but not been claimed; <code>STALE</code> when no outstanding job has that ticket, or the ticket is null; <code>CLOSED</code> or <code>NOT_OWNER</code> otherwise</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.cancelGeneration">
+<h3><span class="kind">method</span> BackgroundJobExecutor.cancelGeneration</h3>
+<pre class="signature"><code>public BackgroundJobCancel cancelGeneration(BackgroundJobGeneration generation)</code></pre>
+<p>Requests cancellation of every queued and running job of a generation.</p>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOB_CANCEL_REQUESTED</code> with the number of jobs asked to stop, which may be 0; <code>STALE</code> for a null generation; <code>CLOSED</code> or <code>NOT_OWNER</code> otherwise</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.poll">
+<h3><span class="kind">method</span> BackgroundJobExecutor.poll</h3>
+<pre class="signature"><code>public BackgroundJobPoll poll()</code></pre>
+<p>Claims the oldest finished job, if there is one, without waiting.</p>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOB_POLL_READY</code> with the completion; <code>EMPTY</code> when no finished job is waiting; <code>BUSY</code> when a worker held the queue at that moment; <code>CLOSED</code> or <code>NOT_OWNER</code> with a message</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.awaitCompletion">
+<h3><span class="kind">method</span> BackgroundJobExecutor.awaitCompletion</h3>
+<pre class="signature"><code>@blocking(threadWait) public BackgroundJobPoll awaitCompletion()</code></pre>
+<p>Blocks until a job finishes and claims it, for an owner whose next step depends on the result.</p>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOB_POLL_READY</code> with the completion; <code>EMPTY</code> at once when no job is outstanding; <code>CLOSED</code> when a worker failed (&quot;background job worker failed&quot;), synchronization failed or the executor is closed; <code>NOT_OWNER</code> on another thread</p>
+</section>
+<section class="symbol" id="BackgroundJobExecutor.close">
+<h3><span class="kind">method</span> BackgroundJobExecutor.close</h3>
+<pre class="signature"><code>@blocking(threadWait) public BackgroundJobsClose close(BackgroundJobsCloseMode mode = BACKGROUND_JOBS_CANCEL_PENDING)</code></pre>
+<p>Stops the executor: no new jobs, every worker joined, every unclaimed job's work released.</p>
+<p>Blocks until each worker finishes the job it is running, so it is not suited to a thread that must stay responsive. After <code>JOIN_FAILED</code> or <code>SYNC_FAILED</code> the executor stays alive; call <code>close</code> again with the same mode.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>whether queued and running jobs finish or are cancelled first</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>BACKGROUND_JOBS_CLOSED</code> with the counts of unclaimed jobs; <code>WORKER_FAILED</code> when the executor closed but a worker had failed; <code>ALREADY_CLOSED</code>, <code>NOT_OWNER</code>, <code>INVALID_MODE</code>, <code>JOIN_FAILED</code> or <code>SYNC_FAILED</code> otherwise</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundJobProducer">
+<h2><span class="kind">class</span> BackgroundJobProducer</h2>
+<pre class="signature"><code>class BackgroundJobProducer</code></pre>
+<p>A thread-safe multi-producer handle bound to a <code>BackgroundJobExecutor</code>.</p>
+<p>May be cloned or shared across any number of producer threads to submit jobs while the owner or shared callers drain completions.</p>
+<section class="symbol" id="BackgroundJobProducer.BackgroundJobProducer">
+<h3><span class="kind">constructor</span> BackgroundJobProducer.BackgroundJobProducer</h3>
+<pre class="signature"><code>public BackgroundJobProducer(BackgroundJobExecutor executor)</code></pre>
+<p>Creates a producer handle referencing <code>executor</code>.</p>
+</section>
+<section class="symbol" id="BackgroundJobProducer.isOpen">
+<h3><span class="kind">method</span> BackgroundJobProducer.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the underlying executor is still accepting submissions.</p>
+</section>
+<section class="symbol" id="BackgroundJobProducer.outstanding">
+<h3><span class="kind">method</span> BackgroundJobProducer.outstanding</h3>
+<pre class="signature"><code>public int outstanding()</code></pre>
+<p>How many jobs are currently outstanding in the underlying executor.</p>
+</section>
+<section class="symbol" id="BackgroundJobProducer.submit">
+<h3><span class="kind">method</span> BackgroundJobProducer.submit</h3>
+<pre class="signature"><code>public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action)</code></pre>
+<p>Queues a job from any thread.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

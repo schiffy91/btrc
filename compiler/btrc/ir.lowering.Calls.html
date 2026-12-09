@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Calls · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Calls</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#CallTargetKind"><code>CallTargetKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#CallSignature"><code>CallSignature</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallTarget"><code>CallTarget</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallArgumentSlot"><code>CallArgumentSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallArgumentPlan"><code>CallArgumentPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#DefaultHelperPlan"><code>DefaultHelperPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallTargetResolver"><code>CallTargetResolver</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallLowerer"><code>CallLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="CallTargetKind">
+<h2><span class="kind">enum</span> CallTargetKind</h2>
+<pre class="signature"><code>enum CallTargetKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_UNRESOLVED">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_UNRESOLVED</h3>
+<pre class="signature"><code>CALL_TARGET_UNRESOLVED = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_FUNCTION">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_FUNCTION</h3>
+<pre class="signature"><code>CALL_TARGET_FUNCTION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_METHOD">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_METHOD</h3>
+<pre class="signature"><code>CALL_TARGET_METHOD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_CONSTRUCTOR">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_CONSTRUCTOR</h3>
+<pre class="signature"><code>CALL_TARGET_CONSTRUCTOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_CALLABLE_VALUE">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_CALLABLE_VALUE</h3>
+<pre class="signature"><code>CALL_TARGET_CALLABLE_VALUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_IMMEDIATE_LAMBDA">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_IMMEDIATE_LAMBDA</h3>
+<pre class="signature"><code>CALL_TARGET_IMMEDIATE_LAMBDA</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_HOSTED">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_HOSTED</h3>
+<pre class="signature"><code>CALL_TARGET_HOSTED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_BUILTIN">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_BUILTIN</h3>
+<pre class="signature"><code>CALL_TARGET_BUILTIN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetKind.CALL_TARGET_GPU_VALUE">
+<h3><span class="kind">value</span> CallTargetKind.CALL_TARGET_GPU_VALUE</h3>
+<pre class="signature"><code>CALL_TARGET_GPU_VALUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallSignature">
+<h2><span class="kind">class</span> CallSignature</h2>
+<pre class="signature"><code>class CallSignature</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallSignature.parameters">
+<h3><span class="kind">field</span> CallSignature.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallSignature.returnType">
+<h3><span class="kind">field</span> CallSignature.returnType</h3>
+<pre class="signature"><code>public Node? returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallSignature.substitutions">
+<h3><span class="kind">field</span> CallSignature.substitutions</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; substitutions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallSignature.variadic">
+<h3><span class="kind">field</span> CallSignature.variadic</h3>
+<pre class="signature"><code>public bool variadic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallSignature.CallSignature">
+<h3><span class="kind">constructor</span> CallSignature.CallSignature</h3>
+<pre class="signature"><code>public CallSignature()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallTarget">
+<h2><span class="kind">class</span> CallTarget</h2>
+<pre class="signature"><code>class CallTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallTarget.kind">
+<h3><span class="kind">field</span> CallTarget.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.call">
+<h3><span class="kind">field</span> CallTarget.call</h3>
+<pre class="signature"><code>public Node call</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.signature">
+<h3><span class="kind">field</span> CallTarget.signature</h3>
+<pre class="signature"><code>public CallSignature signature</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.declaration">
+<h3><span class="kind">field</span> CallTarget.declaration</h3>
+<pre class="signature"><code>public Node? declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.receiver">
+<h3><span class="kind">field</span> CallTarget.receiver</h3>
+<pre class="signature"><code>public Node? receiver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.receiverType">
+<h3><span class="kind">field</span> CallTarget.receiverType</h3>
+<pre class="signature"><code>public Node? receiverType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.instanceType">
+<h3><span class="kind">field</span> CallTarget.instanceType</h3>
+<pre class="signature"><code>public Node? instanceType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.callableType">
+<h3><span class="kind">field</span> CallTarget.callableType</h3>
+<pre class="signature"><code>public Node? callableType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.symbol">
+<h3><span class="kind">field</span> CallTarget.symbol</h3>
+<pre class="signature"><code>public string symbol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.receiverRequired">
+<h3><span class="kind">field</span> CallTarget.receiverRequired</h3>
+<pre class="signature"><code>public bool receiverRequired</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.specializedBuiltin">
+<h3><span class="kind">field</span> CallTarget.specializedBuiltin</h3>
+<pre class="signature"><code>public bool specializedBuiltin</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.languageCall">
+<h3><span class="kind">field</span> CallTarget.languageCall</h3>
+<pre class="signature"><code>public bool languageCall</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.closureEnvironment">
+<h3><span class="kind">field</span> CallTarget.closureEnvironment</h3>
+<pre class="signature"><code>public bool closureEnvironment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.closureFunction">
+<h3><span class="kind">field</span> CallTarget.closureFunction</h3>
+<pre class="signature"><code>public string closureFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.closureStorage">
+<h3><span class="kind">field</span> CallTarget.closureStorage</h3>
+<pre class="signature"><code>public string closureStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.defaultCName">
+<h3><span class="kind">field</span> CallTarget.defaultCName</h3>
+<pre class="signature"><code>public string defaultCName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.ownerName">
+<h3><span class="kind">field</span> CallTarget.ownerName</h3>
+<pre class="signature"><code>public string ownerName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.classPrefix">
+<h3><span class="kind">field</span> CallTarget.classPrefix</h3>
+<pre class="signature"><code>public string classPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.selfType">
+<h3><span class="kind">field</span> CallTarget.selfType</h3>
+<pre class="signature"><code>public Node? selfType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.gpuCall">
+<h3><span class="kind">field</span> CallTarget.gpuCall</h3>
+<pre class="signature"><code>public GpuTypedCallPlan? gpuCall</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.CallTarget">
+<h3><span class="kind">constructor</span> CallTarget.CallTarget</h3>
+<pre class="signature"><code>public CallTarget(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTarget.resolved">
+<h3><span class="kind">method</span> CallTarget.resolved</h3>
+<pre class="signature"><code>public bool resolved()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallArgumentSlot">
+<h2><span class="kind">class</span> CallArgumentSlot</h2>
+<pre class="signature"><code>class CallArgumentSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallArgumentSlot.parameter">
+<h3><span class="kind">field</span> CallArgumentSlot.parameter</h3>
+<pre class="signature"><code>public Node parameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentSlot.expression">
+<h3><span class="kind">field</span> CallArgumentSlot.expression</h3>
+<pre class="signature"><code>public Node expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentSlot.sourceIndex">
+<h3><span class="kind">field</span> CallArgumentSlot.sourceIndex</h3>
+<pre class="signature"><code>public int sourceIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentSlot.parameterIndex">
+<h3><span class="kind">field</span> CallArgumentSlot.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentSlot.usesDefault">
+<h3><span class="kind">field</span> CallArgumentSlot.usesDefault</h3>
+<pre class="signature"><code>public bool usesDefault</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentSlot.CallArgumentSlot">
+<h3><span class="kind">constructor</span> CallArgumentSlot.CallArgumentSlot</h3>
+<pre class="signature"><code>public CallArgumentSlot(Node parameter, Node expression, int sourceIndex, int parameterIndex, bool usesDefault)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallArgumentPlan">
+<h2><span class="kind">class</span> CallArgumentPlan</h2>
+<pre class="signature"><code>class CallArgumentPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallArgumentPlan.target">
+<h3><span class="kind">field</span> CallArgumentPlan.target</h3>
+<pre class="signature"><code>public CallTarget target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentPlan.evaluations">
+<h3><span class="kind">field</span> CallArgumentPlan.evaluations</h3>
+<pre class="signature"><code>public Vector&lt;CallArgumentSlot&gt; evaluations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentPlan.resultCount">
+<h3><span class="kind">field</span> CallArgumentPlan.resultCount</h3>
+<pre class="signature"><code>public int resultCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallArgumentPlan.CallArgumentPlan">
+<h3><span class="kind">constructor</span> CallArgumentPlan.CallArgumentPlan</h3>
+<pre class="signature"><code>public CallArgumentPlan(CallTarget target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DefaultHelperPlan">
+<h2><span class="kind">class</span> DefaultHelperPlan</h2>
+<pre class="signature"><code>class DefaultHelperPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DefaultHelperPlan.target">
+<h3><span class="kind">field</span> DefaultHelperPlan.target</h3>
+<pre class="signature"><code>public CallTarget target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.symbol">
+<h3><span class="kind">field</span> DefaultHelperPlan.symbol</h3>
+<pre class="signature"><code>public string symbol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.parameters">
+<h3><span class="kind">field</span> DefaultHelperPlan.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.parameterIndex">
+<h3><span class="kind">field</span> DefaultHelperPlan.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.helperParameters">
+<h3><span class="kind">field</span> DefaultHelperPlan.helperParameters</h3>
+<pre class="signature"><code>public Vector&lt;IRParam&gt; helperParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.materialized">
+<h3><span class="kind">field</span> DefaultHelperPlan.materialized</h3>
+<pre class="signature"><code>public bool materialized</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DefaultHelperPlan.DefaultHelperPlan">
+<h3><span class="kind">constructor</span> DefaultHelperPlan.DefaultHelperPlan</h3>
+<pre class="signature"><code>public DefaultHelperPlan(CallTarget target, string symbol, Vector&lt;Node&gt; parameters, int parameterIndex, Vector&lt;IRParam&gt; helperParameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallTargetResolver">
+<h2><span class="kind">class</span> CallTargetResolver</h2>
+<pre class="signature"><code>class CallTargetResolver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallTargetResolver.analyzed">
+<h3><span class="kind">field</span> CallTargetResolver.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.hostedAbi">
+<h3><span class="kind">field</span> CallTargetResolver.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.declarations">
+<h3><span class="kind">field</span> CallTargetResolver.declarations</h3>
+<pre class="signature"><code>private DeclarationRegistry declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.expressionTypes">
+<h3><span class="kind">field</span> CallTargetResolver.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.callableValues">
+<h3><span class="kind">field</span> CallTargetResolver.callableValues</h3>
+<pre class="signature"><code>private CallableValueSemantics callableValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.cTypes">
+<h3><span class="kind">field</span> CallTargetResolver.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.context">
+<h3><span class="kind">field</span> CallTargetResolver.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.gpuProgram">
+<h3><span class="kind">field</span> CallTargetResolver.gpuProgram</h3>
+<pre class="signature"><code>private GpuProgram gpuProgram</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.nativeUniqueMethods">
+<h3><span class="kind">field</span> CallTargetResolver.nativeUniqueMethods</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; nativeUniqueMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.CallTargetResolver">
+<h3><span class="kind">constructor</span> CallTargetResolver.CallTargetResolver</h3>
+<pre class="signature"><code>public CallTargetResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, CallableValueSemantics callableValues, CTypeLowerer cTypes, LoweringContext context, GpuProgram gpuProgram)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.methodSymbol">
+<h3><span class="kind">method</span> CallTargetResolver.methodSymbol</h3>
+<pre class="signature"><code>private string methodSymbol(string owner, string name, string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.fail">
+<h3><span class="kind">method</span> CallTargetResolver.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.bodyType">
+<h3><span class="kind">method</span> CallTargetResolver.bodyType</h3>
+<pre class="signature"><code>private Node bodyType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.expressionType">
+<h3><span class="kind">method</span> CallTargetResolver.expressionType</h3>
+<pre class="signature"><code>public Node? expressionType(Node? expression, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolvedReceiverType">
+<h3><span class="kind">method</span> CallTargetResolver.resolvedReceiverType</h3>
+<pre class="signature"><code>private Node? resolvedReceiverType(Node receiver, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolvedParameter">
+<h3><span class="kind">method</span> CallTargetResolver.resolvedParameter</h3>
+<pre class="signature"><code>private Node resolvedParameter(Node source, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolvedParameters">
+<h3><span class="kind">method</span> CallTargetResolver.resolvedParameters</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; resolvedParameters(Vector&lt;Node&gt; sources, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.syntheticParameter">
+<h3><span class="kind">method</span> CallTargetResolver.syntheticParameter</h3>
+<pre class="signature"><code>private Node syntheticParameter(string name, Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.declarationSignature">
+<h3><span class="kind">method</span> CallTargetResolver.declarationSignature</h3>
+<pre class="signature"><code>private CallSignature declarationSignature(Node declaration, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.callableSignature">
+<h3><span class="kind">method</span> CallTargetResolver.callableSignature</h3>
+<pre class="signature"><code>private CallSignature callableSignature(Node callableType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.hostedSignature">
+<h3><span class="kind">method</span> CallTargetResolver.hostedSignature</h3>
+<pre class="signature"><code>private CallSignature hostedSignature(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.sourceHasToString">
+<h3><span class="kind">method</span> CallTargetResolver.sourceHasToString</h3>
+<pre class="signature"><code>private bool sourceHasToString(Node? sourceType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.richEnumVariant">
+<h3><span class="kind">method</span> CallTargetResolver.richEnumVariant</h3>
+<pre class="signature"><code>private Node? richEnumVariant(string enumName, string variantName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.methodOwner">
+<h3><span class="kind">method</span> CallTargetResolver.methodOwner</h3>
+<pre class="signature"><code>private string methodOwner(string receiverClass, Node method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.targetTypeMap">
+<h3><span class="kind">method</span> CallTargetResolver.targetTypeMap</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; targetTypeMap(Node call, Node? receiverType, Node? method, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.configureDefaultMethodTarget">
+<h3><span class="kind">method</span> CallTargetResolver.configureDefaultMethodTarget</h3>
+<pre class="signature"><code>private void configureDefaultMethodTarget(CallTarget target, string receiverClass, Node receiverType, Node method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.callableTarget">
+<h3><span class="kind">method</span> CallTargetResolver.callableTarget</h3>
+<pre class="signature"><code>private CallTarget callableTarget(Node call, Node callee, Node callableType, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.builtinSignature">
+<h3><span class="kind">method</span> CallTargetResolver.builtinSignature</h3>
+<pre class="signature"><code>private CallSignature builtinSignature(Node call, Node? receiverType, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.constructorTarget">
+<h3><span class="kind">method</span> CallTargetResolver.constructorTarget</h3>
+<pre class="signature"><code>private CallTarget constructorTarget(Node call, Node instance, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.methodTarget">
+<h3><span class="kind">method</span> CallTargetResolver.methodTarget</h3>
+<pre class="signature"><code>private CallTarget methodTarget(Node call, Node receiver, Node receiverType, Node method, Map&lt;string, Node&gt; variableTypes, bool receiverRequired)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.builtinTarget">
+<h3><span class="kind">method</span> CallTargetResolver.builtinTarget</h3>
+<pre class="signature"><code>private CallTarget builtinTarget(Node call, string symbol, Node? receiver, Node? receiverType, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolveNew">
+<h3><span class="kind">method</span> CallTargetResolver.resolveNew</h3>
+<pre class="signature"><code>private CallTarget resolveNew(Node call, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.gpuValueTarget">
+<h3><span class="kind">method</span> CallTargetResolver.gpuValueTarget</h3>
+<pre class="signature"><code>private CallTarget gpuValueTarget(Node call, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolveIdentifier">
+<h3><span class="kind">method</span> CallTargetResolver.resolveIdentifier</h3>
+<pre class="signature"><code>private CallTarget resolveIdentifier(Node call, Node callee, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolveSuper">
+<h3><span class="kind">method</span> CallTargetResolver.resolveSuper</h3>
+<pre class="signature"><code>private CallTarget resolveSuper(Node call, Node callee, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolveField">
+<h3><span class="kind">method</span> CallTargetResolver.resolveField</h3>
+<pre class="signature"><code>private CallTarget resolveField(Node call, Node callee, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.gpuCallBindsResources">
+<h3><span class="kind">method</span> CallTargetResolver.gpuCallBindsResources</h3>
+<pre class="signature"><code>public bool gpuCallBindsResources(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolve">
+<h3><span class="kind">method</span> CallTargetResolver.resolve</h3>
+<pre class="signature"><code>public CallTarget resolve(Node call, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.gpuHandleSymbol">
+<h3><span class="kind">method</span> CallTargetResolver.gpuHandleSymbol</h3>
+<pre class="signature"><code>public string gpuHandleSymbol(Node receiverType, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.gpuHandleReturn">
+<h3><span class="kind">method</span> CallTargetResolver.gpuHandleReturn</h3>
+<pre class="signature"><code>public Node? gpuHandleReturn(Node receiverType, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.resolveTarget">
+<h3><span class="kind">method</span> CallTargetResolver.resolveTarget</h3>
+<pre class="signature"><code>private CallTarget resolveTarget(Node call, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.defaultTarget">
+<h3><span class="kind">method</span> CallTargetResolver.defaultTarget</h3>
+<pre class="signature"><code>public CallTarget defaultTarget(Node call, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.defaultExpressionType">
+<h3><span class="kind">method</span> CallTargetResolver.defaultExpressionType</h3>
+<pre class="signature"><code>public Node? defaultExpressionType(Node expression, Map&lt;string, Node&gt; substitutions, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallTargetResolver.realtimeCallable">
+<h3><span class="kind">method</span> CallTargetResolver.realtimeCallable</h3>
+<pre class="signature"><code>public bool realtimeCallable(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallLowerer">
+<h2><span class="kind">class</span> CallLowerer</h2>
+<pre class="signature"><code>class CallLowerer implements IGpuArgumentHandles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallLowerer.targets">
+<h3><span class="kind">field</span> CallLowerer.targets</h3>
+<pre class="signature"><code>private CallTargetResolver targets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.cTypes">
+<h3><span class="kind">field</span> CallLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.context">
+<h3><span class="kind">field</span> CallLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.gpu">
+<h3><span class="kind">field</span> CallLowerer.gpu</h3>
+<pre class="signature"><code>private GpuLowerer gpu</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.managedLifetime">
+<h3><span class="kind">field</span> CallLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.pendingDefaultHelpers">
+<h3><span class="kind">field</span> CallLowerer.pendingDefaultHelpers</h3>
+<pre class="signature"><code>private Vector&lt;DefaultHelperPlan&gt; pendingDefaultHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.CallLowerer">
+<h3><span class="kind">constructor</span> CallLowerer.CallLowerer</h3>
+<pre class="signature"><code>public CallLowerer(CallTargetResolver targets, CTypeLowerer cTypes, LoweringContext context, GpuLowerer gpu, ManagedLifetimeLowerer managedLifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.fail">
+<h3><span class="kind">method</span> CallLowerer.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.passthroughParameter">
+<h3><span class="kind">method</span> CallLowerer.passthroughParameter</h3>
+<pre class="signature"><code>private Node passthroughParameter(int index, Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.planArguments">
+<h3><span class="kind">method</span> CallLowerer.planArguments</h3>
+<pre class="signature"><code>public CallArgumentPlan planArguments(CallTarget target, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.materializeArguments">
+<h3><span class="kind">method</span> CallLowerer.materializeArguments</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; materializeArguments(CallArgumentPlan plan, Vector&lt;IRNode&gt; loweredValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.beginDefaultTypeScope">
+<h3><span class="kind">method</span> CallLowerer.beginDefaultTypeScope</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; beginDefaultTypeScope(Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.endDefaultTypeScope">
+<h3><span class="kind">method</span> CallLowerer.endDefaultTypeScope</h3>
+<pre class="signature"><code>public void endDefaultTypeScope(Map&lt;string, Node&gt; saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.defaultHelperSymbol">
+<h3><span class="kind">method</span> CallLowerer.defaultHelperSymbol</h3>
+<pre class="signature"><code>public string defaultHelperSymbol(CallTarget target, int parameterIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.defaultHelperParameters">
+<h3><span class="kind">method</span> CallLowerer.defaultHelperParameters</h3>
+<pre class="signature"><code>private Vector&lt;IRParam&gt; defaultHelperParameters(CallTarget target, int parameterIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.ensureDefaultHelper">
+<h3><span class="kind">method</span> CallLowerer.ensureDefaultHelper</h3>
+<pre class="signature"><code>public string ensureDefaultHelper(CallTarget target, int parameterIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.takePendingDefaultHelpers">
+<h3><span class="kind">method</span> CallLowerer.takePendingDefaultHelpers</h3>
+<pre class="signature"><code>public Vector&lt;DefaultHelperPlan&gt; takePendingDefaultHelpers()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.materializeCallable">
+<h3><span class="kind">method</span> CallLowerer.materializeCallable</h3>
+<pre class="signature"><code>private IRNode materializeCallable(CallTarget target, IRNode callee, Vector&lt;IRNode&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.effectFree">
+<h3><span class="kind">method</span> CallLowerer.effectFree</h3>
+<pre class="signature"><code>private bool effectFree(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.indirectCallableCall">
+<h3><span class="kind">method</span> CallLowerer.indirectCallableCall</h3>
+<pre class="signature"><code>private IRNode indirectCallableCall(CallTarget target, IRNode callee, Vector&lt;IRNode&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.handle">
+<h3><span class="kind">method</span> CallLowerer.handle</h3>
+<pre class="signature"><code>public IRNode handle(Node receiverType, string method, IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.gpuPlainValue">
+<h3><span class="kind">method</span> CallLowerer.gpuPlainValue</h3>
+<pre class="signature"><code>class bool gpuPlainValue(IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.gpuPackedOperands">
+<h3><span class="kind">method</span> CallLowerer.gpuPackedOperands</h3>
+<pre class="signature"><code>private Vector&lt;IRNode&gt; gpuPackedOperands(GpuTypedCallPlan plan, Vector&lt;IRNode&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallLowerer.materializeDispatch">
+<h3><span class="kind">method</span> CallLowerer.materializeDispatch</h3>
+<pre class="signature"><code>public IRNode? materializeDispatch(CallTarget target, IRNode? callee, IRNode? receiver, Vector&lt;IRNode&gt; givenArguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

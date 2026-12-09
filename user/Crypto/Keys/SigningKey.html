@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SigningKey · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li class="current"><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+<ul>
+<li><a href="../../Crypto/Keys/Keys.html">Keys</a></li>
+<li><a href="../../Crypto/Keys/SigningKey.html">SigningKey</a></li>
+<li><a href="../../Crypto/Keys/TrustedKeys.html">TrustedKeys</a></li>
+</ul>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SigningKey</h1>
+<p class="crumbs"><a href="../../Crypto/Keys/index.html">Crypto.Keys</a></p>
+<pre class="import"><code>import Library.Crypto.Keys.SigningKey;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Ed25519 identities in OpenSSH's formats.</p>
+<p>A <code>PublicKey</code> names a party; a <code>SigningKey</code> proves it is that party. Both read and write OpenSSH's formats, so a machine's SSH host key can be its identity and a peer can be trusted by the line already in <code>known_hosts</code>. Signatures are deterministic Ed25519 (RFC 8032): the same key and message always give the same 64 bytes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Crypto.Keys.SigningKey;
+
+SigningKey key = SigningKey.generate();
+Bytes message = Bytes.fromString(&quot;deploy build 42&quot;);
+Bytes signature = key.sign(message);
+if (signature.length != SIGNING_KEY_SIGNATURE_BYTES) { return 1; }
+if (!key.publicKey().verify(message, signature)) { return 1; }
+if (key.publicKey().verify(Bytes.fromString(&quot;deploy build 43&quot;), signature)) { return 1; }
+
+string line = key.publicKey().toOpenSSH(&quot;build@ci&quot;);
+PublicKey? parsed = PublicKey.fromOpenSSH(line);
+if (parsed == null || parsed != key.publicKey()) { return 1; }
+if (!key.publicKey().fingerprint().startsWith(&quot;SHA256:&quot;)) { return 1; }
+
+SigningKey? restored = SigningKey.fromOpenSSH(key.toOpenSSH(&quot;build@ci&quot;));
+if (restored == null || restored.publicKey() != key.publicKey()) { return 1; }
+if (SigningKey.fromSeed(key.seed()).publicKey() != key.publicKey()) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#SigningKeySize"><code>SigningKeySize</code></a> <span class="kind">enum</span> The sizes, in bytes, of Ed25519 keys and signatures.</li>
+<li><a href="#SSHWire"><code>SSHWire</code></a> <span class="kind">class</span> The length-prefixed fields OpenSSH's key formats are built from.</li>
+<li><a href="#PublicKey"><code>PublicKey</code></a> <span class="kind">class</span> An Ed25519 public key: the 32 bytes that name a party.</li>
+<li><a href="#SigningKey"><code>SigningKey</code></a> <span class="kind">class</span> An Ed25519 private key, which signs as one <code>PublicKey</code>.</li>
+</ul>
+<section class="symbol" id="SigningKeySize">
+<h2><span class="kind">enum</span> SigningKeySize</h2>
+<pre class="signature"><code>enum SigningKeySize</code></pre>
+<p>The sizes, in bytes, of Ed25519 keys and signatures.</p>
+<section class="symbol" id="SigningKeySize.SIGNING_KEY_PUBLIC_BYTES">
+<h3><span class="kind">value</span> SigningKeySize.SIGNING_KEY_PUBLIC_BYTES</h3>
+<pre class="signature"><code>SIGNING_KEY_PUBLIC_BYTES = 32</code></pre>
+<p>A public key, and also a seed.</p>
+</section>
+<section class="symbol" id="SigningKeySize.SIGNING_KEY_SECRET_BYTES">
+<h3><span class="kind">value</span> SigningKeySize.SIGNING_KEY_SECRET_BYTES</h3>
+<pre class="signature"><code>SIGNING_KEY_SECRET_BYTES = 64</code></pre>
+<p>A secret key: the seed followed by the public key.</p>
+</section>
+<section class="symbol" id="SigningKeySize.SIGNING_KEY_SIGNATURE_BYTES">
+<h3><span class="kind">value</span> SigningKeySize.SIGNING_KEY_SIGNATURE_BYTES</h3>
+<pre class="signature"><code>SIGNING_KEY_SIGNATURE_BYTES = 64</code></pre>
+<p>A signature.</p>
+</section>
+</section>
+<section class="symbol" id="SSHWire">
+<h2><span class="kind">class</span> SSHWire</h2>
+<pre class="signature"><code>class SSHWire</code></pre>
+<p>The length-prefixed fields OpenSSH's key formats are built from.</p>
+<p>A field is a 32-bit big-endian length followed by that many bytes.</p>
+<section class="symbol" id="SSHWire.keyType">
+<h3><span class="kind">method</span> SSHWire.keyType</h3>
+<pre class="signature"><code>class string keyType()</code></pre>
+<p>The key type name OpenSSH gives Ed25519 keys.</p>
+<h4>Returns</h4>
+<p>&quot;ssh-ed25519&quot;</p>
+</section>
+<section class="symbol" id="SSHWire.putU32">
+<h3><span class="kind">method</span> SSHWire.putU32</h3>
+<pre class="signature"><code>class void putU32(Bytes out, int value)</code></pre>
+<p>Appends a 32-bit number, most significant byte first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>the buffer to append to</dd>
+<dt><code>value</code></dt><dd>the number; its low 32 bits are written</dd>
+</dl>
+</section>
+<section class="symbol" id="SSHWire.putField">
+<h3><span class="kind">method</span> SSHWire.putField</h3>
+<pre class="signature"><code>class void putField(Bytes out, Bytes value)</code></pre>
+<p>Appends <code>value</code> as a field: its length, then its bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>the buffer to append to</dd>
+<dt><code>value</code></dt><dd>the field's bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="SSHWire.putText">
+<h3><span class="kind">method</span> SSHWire.putText</h3>
+<pre class="signature"><code>class void putText(Bytes out, string text)</code></pre>
+<p>Appends a string's bytes as a field.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>the buffer to append to</dd>
+<dt><code>text</code></dt><dd>the field's text</dd>
+</dl>
+</section>
+<section class="symbol" id="SSHWire.u32">
+<h3><span class="kind">method</span> SSHWire.u32</h3>
+<pre class="signature"><code>class long long u32(Bytes data, int offset)</code></pre>
+<p>Reads the big-endian 32-bit number at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the buffer to read</dd>
+<dt><code>offset</code></dt><dd>where the number starts</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number, or -1 when <code>offset</code> is negative or fewer than four bytes remain</p>
+</section>
+<section class="symbol" id="SSHWire.field">
+<h3><span class="kind">method</span> SSHWire.field</h3>
+<pre class="signature"><code>class Bytes? field(Bytes data, int offset)</code></pre>
+<p>Reads the field that starts at <code>offset</code>.</p>
+<p>The next field starts at <code>offset + 4</code> plus the length of this one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the buffer to read</dd>
+<dt><code>offset</code></dt><dd>where the field's length starts</dd>
+</dl>
+<h4>Returns</h4>
+<p>a copy of the field's bytes, or null when the length or the bytes run past the end of <code>data</code></p>
+</section>
+</section>
+<section class="symbol" id="PublicKey">
+<h2><span class="kind">class</span> PublicKey</h2>
+<pre class="signature"><code>class PublicKey</code></pre>
+<p>An Ed25519 public key: the 32 bytes that name a party.</p>
+<p><code>==</code> and <code>!=</code> compare the key bytes.</p>
+<p class="see">See also: <a href="../../Crypto/Keys/SigningKey.html#SigningKey"><code>SigningKey</code></a></p>
+<section class="symbol" id="PublicKey.PublicKey">
+<h3><span class="kind">constructor</span> PublicKey.PublicKey</h3>
+<pre class="signature"><code>public PublicKey(Bytes key)</code></pre>
+<p>Wraps the 32 bytes of an Ed25519 public key.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key bytes; the key keeps its own copy</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;An Ed25519 public key is 32 bytes&quot; when <code>key</code> is null or not 32 bytes long</li>
+</ul>
+</section>
+<section class="symbol" id="PublicKey.bytes">
+<h3><span class="kind">method</span> PublicKey.bytes</h3>
+<pre class="signature"><code>public Bytes bytes()</code></pre>
+<p>The key's 32 bytes.</p>
+<h4>Returns</h4>
+<p>a new copy the caller owns</p>
+</section>
+<section class="symbol" id="PublicKey.equals">
+<h3><span class="kind">method</span> PublicKey.equals</h3>
+<pre class="signature"><code>public bool equals(PublicKey? other)</code></pre>
+<p>Whether <code>other</code> holds the same key bytes, the same test as <code>==</code>.</p>
+<h4>Returns</h4>
+<p>false when <code>other</code> is null or a different key</p>
+</section>
+<section class="symbol" id="PublicKey.toOpenSSH">
+<h3><span class="kind">method</span> PublicKey.toOpenSSH</h3>
+<pre class="signature"><code>public string toOpenSSH(string? comment = &quot;&quot;)</code></pre>
+<p>The key as an <code>authorized_keys</code> line: <code>ssh-ed25519</code>, the base64 of the key blob and the comment.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>comment</code></dt><dd>text after the key, such as <code>user@host</code>; null or &quot;&quot; omits it</dd>
+</dl>
+<h4>Returns</h4>
+<p>one line, without a line break</p>
+</section>
+<section class="symbol" id="PublicKey.fingerprint">
+<h3><span class="kind">method</span> PublicKey.fingerprint</h3>
+<pre class="signature"><code>public string fingerprint()</code></pre>
+<p>The fingerprint <code>ssh-keygen -l</code> prints for this key.</p>
+<h4>Returns</h4>
+<p>&quot;SHA256:&quot; followed by the unpadded base64 of the SHA-256 of the key blob</p>
+</section>
+<section class="symbol" id="PublicKey.fromOpenSSH">
+<h3><span class="kind">method</span> PublicKey.fromOpenSSH</h3>
+<pre class="signature"><code>class PublicKey? fromOpenSSH(string line)</code></pre>
+<p>Reads the key from an <code>authorized_keys</code> or <code>known_hosts</code> line.</p>
+<p>The key is the word after the first <code>ssh-ed25519</code> word, so options before the key type, a host name and a trailing comment are all skipped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>one line of OpenSSH key text</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key, or null when <code>line</code> is null, has no <code>ssh-ed25519</code> word followed by another word, or that word is not the base64 of an Ed25519 key blob</p>
+</section>
+<section class="symbol" id="PublicKey.verify">
+<h3><span class="kind">method</span> PublicKey.verify</h3>
+<pre class="signature"><code>public bool verify(Bytes message, Bytes signature)</code></pre>
+<p>Whether <code>signature</code> is this key's Ed25519 signature of <code>message</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the signed bytes</dd>
+<dt><code>signature</code></dt><dd>the 64-byte signature to check</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null argument, a signature that is not 64 bytes long or a signature that does not match</p>
+</section>
+</section>
+<section class="symbol" id="SigningKey">
+<h2><span class="kind">class</span> SigningKey</h2>
+<pre class="signature"><code>class SigningKey</code></pre>
+<p>An Ed25519 private key, which signs as one <code>PublicKey</code>.</p>
+<p>Make one with <code>generate</code>, <code>fromSeed</code> or <code>fromOpenSSH</code>. The key holds its 64-byte secret (the seed, then the public key) and overwrites it when the key is destroyed.</p>
+<p class="see">See also: <a href="../../Crypto/Keys/SigningKey.html#PublicKey"><code>PublicKey</code></a></p>
+<section class="symbol" id="SigningKey.fromSeed">
+<h3><span class="kind">method</span> SigningKey.fromSeed</h3>
+<pre class="signature"><code>class SigningKey fromSeed(Bytes seed)</code></pre>
+<p>Rebuilds the key that a 32-byte seed determines.</p>
+<p>The same seed always gives the same key. The caller still owns <code>seed</code> and should wipe it when done.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seed</code></dt><dd>the 32 secret bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;An Ed25519 seed is 32 bytes&quot; when <code>seed</code> is null or not 32 bytes long</li>
+</ul>
+</section>
+<section class="symbol" id="SigningKey.generate">
+<h3><span class="kind">method</span> SigningKey.generate</h3>
+<pre class="signature"><code>class SigningKey generate()</code></pre>
+<p>Makes a new key from 32 bytes of the operating system's random generator.</p>
+<h4>Returns</h4>
+<p>the new key</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;The system random generator failed&quot; when the system cannot supply random bytes</li>
+</ul>
+</section>
+<section class="symbol" id="SigningKey.fromOpenSSH">
+<h3><span class="kind">method</span> SigningKey.fromOpenSSH</h3>
+<pre class="signature"><code>class SigningKey? fromOpenSSH(string text)</code></pre>
+<p>Reads the key from an unencrypted OpenSSH private key file, such as an SSH host key.</p>
+<p>The text between the <code>-----BEGIN OPENSSH PRIVATE KEY-----</code> and <code>-----END OPENSSH PRIVATE KEY-----</code> lines is decoded; text around them is ignored.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the file's contents</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key, or null when <code>text</code> is null or holds no such block, the key is passphrase-protected, the file holds more than one key or a key that is not Ed25519, or the stored public key does not match the seed</p>
+</section>
+<section class="symbol" id="SigningKey.toOpenSSH">
+<h3><span class="kind">method</span> SigningKey.toOpenSSH</h3>
+<pre class="signature"><code>public string toOpenSSH(string comment = &quot;&quot;)</code></pre>
+<p>The key as an unencrypted OpenSSH private key file, which <code>ssh-keygen</code> and <code>fromOpenSSH</code> read back.</p>
+<p>The base64 body is wrapped at 70 characters between the BEGIN and END lines, and the text ends with a line break. Four random check bytes make the text differ on every call. The text holds the secret unencrypted: keep it as secret as the key, in a file of mode <code>0o600</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>comment</code></dt><dd>the comment stored with the key; null or &quot;&quot; stores none</dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's text</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;The system random generator failed&quot; when the system cannot supply the check bytes</li>
+</ul>
+</section>
+<section class="symbol" id="SigningKey.publicKey">
+<h3><span class="kind">method</span> SigningKey.publicKey</h3>
+<pre class="signature"><code>public PublicKey publicKey()</code></pre>
+<p>The identity this key signs as.</p>
+<h4>Returns</h4>
+<p>the same <code>PublicKey</code> object on every call</p>
+</section>
+<section class="symbol" id="SigningKey.seed">
+<h3><span class="kind">method</span> SigningKey.seed</h3>
+<pre class="signature"><code>public Bytes seed()</code></pre>
+<p>The 32 bytes that <code>fromSeed</code> rebuilds this key from.</p>
+<h4>Returns</h4>
+<p>a new copy the caller owns; it is the whole secret, so wipe it with <code>ConstantTime.wipeBytes</code> when done</p>
+</section>
+<section class="symbol" id="SigningKey.sign">
+<h3><span class="kind">method</span> SigningKey.sign</h3>
+<pre class="signature"><code>public Bytes sign(Bytes message)</code></pre>
+<p>Signs <code>message</code> with Ed25519.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the bytes to sign</dd>
+</dl>
+<h4>Returns</h4>
+<p>the 64-byte signature, a new <code>Bytes</code> the caller owns</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Nothing to sign&quot; when <code>message</code> is null</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

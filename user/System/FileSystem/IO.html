@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IO · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IO</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.IO;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Buffered file streams (<code>File</code>), whole-file helpers (<code>Path</code>), and the metadata types the exact handles share (<code>FileSnapshot</code>, <code>FileKind</code>).</p>
+<p><code>File</code> wraps a C library stream (<code>fopen</code>). It follows the path when it opens, reads and writes through the C library's buffer, and closes when it is released. Failures return false or an empty value and set <code>failed()</code>, which stays set. Use one <code>File</code> from one thread at a time. When a file must not be swapped between a check and a read, use <code>FileSystem.openFileExact</code> instead.</p>
+<p><code>DescriptorFlags</code> sets the descriptor flags the library's sockets and pipes rely on.</p>
+<ul class="contents">
+<li><a href="#DescriptorFlags"><code>DescriptorFlags</code></a> <span class="kind">class</span> The flags every library socket and pipe descriptor carries: close-on-exec, so no child process inherits it, and nonblocking I/O for deadline-driven waits.</li>
+<li><a href="#BoundedLineReadKind"><code>BoundedLineReadKind</code></a> <span class="kind">enum</span> What <code>File.readLineBounded</code> found.</li>
+<li><a href="#BoundedLineRead"><code>BoundedLineRead</code></a> <span class="kind">class</span> One line read with a length limit, as <code>File.readLineBounded</code> returns it.</li>
+<li><a href="#FileKind"><code>FileKind</code></a> <span class="kind">enum</span> What kind of entry a <code>FileSnapshot</code> describes.</li>
+<li><a href="#FileSnapshot"><code>FileSnapshot</code></a> <span class="kind">class</span> Metadata copied from one look at a file-system entry: its kind, size, identity, mode and times.</li>
+<li><a href="#FileSnapshotReadKind"><code>FileSnapshotReadKind</code></a> <span class="kind">enum</span> Whether <code>File.snapshot</code> could describe the stream.</li>
+<li><a href="#FileSnapshotRead"><code>FileSnapshotRead</code></a> <span class="kind">class</span> The metadata of an open <code>File</code>'s stream, or why there is none.</li>
+<li><a href="#File"><code>File</code></a> <span class="kind">class</span> A file opened through the C library's buffered streams.</li>
+<li><a href="#Path"><code>Path</code></a> <span class="kind">class</span> Whole-file reads and writes by path, with no detail about failures.</li>
+</ul>
+<section class="symbol" id="DescriptorFlags">
+<h2><span class="kind">class</span> DescriptorFlags</h2>
+<pre class="signature"><code>class DescriptorFlags</code></pre>
+<p>The flags every library socket and pipe descriptor carries: close-on-exec, so no child process inherits it, and nonblocking I/O for deadline-driven waits.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Every method returns false and changes nothing: the Windows provider has no descriptor flags to set.</p>
+<section class="symbol" id="DescriptorFlags.closeOnExec">
+<h3><span class="kind">method</span> DescriptorFlags.closeOnExec</h3>
+<pre class="signature"><code>class bool closeOnExec(int descriptor)</code></pre>
+<p>Marks a descriptor close-on-exec.</p>
+<h4>Returns</h4>
+<p>whether the flag is now set</p>
+</section>
+<section class="symbol" id="DescriptorFlags.nonblocking">
+<h3><span class="kind">method</span> DescriptorFlags.nonblocking</h3>
+<pre class="signature"><code>class bool nonblocking(int descriptor)</code></pre>
+<p>Puts a descriptor in nonblocking mode.</p>
+<h4>Returns</h4>
+<p>whether the flag is now set</p>
+</section>
+<section class="symbol" id="DescriptorFlags.configure">
+<h3><span class="kind">method</span> DescriptorFlags.configure</h3>
+<pre class="signature"><code>class bool configure(int descriptor, bool nonblocking)</code></pre>
+<p>Sets close-on-exec and, when asked, nonblocking mode.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nonblocking</code></dt><dd>whether to set nonblocking mode as well</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether every requested flag is set; nonblocking mode is not tried when close-on-exec fails</p>
+</section>
+</section>
+<section class="symbol" id="BoundedLineReadKind">
+<h2><span class="kind">enum</span> BoundedLineReadKind</h2>
+<pre class="signature"><code>enum BoundedLineReadKind</code></pre>
+<p>What <code>File.readLineBounded</code> found.</p>
+<section class="symbol" id="BoundedLineReadKind.FILE_LINE_READ_LINE">
+<h3><span class="kind">value</span> BoundedLineReadKind.FILE_LINE_READ_LINE</h3>
+<pre class="signature"><code>FILE_LINE_READ_LINE = 0</code></pre>
+<p>A line was read.</p>
+</section>
+<section class="symbol" id="BoundedLineReadKind.FILE_LINE_READ_END">
+<h3><span class="kind">value</span> BoundedLineReadKind.FILE_LINE_READ_END</h3>
+<pre class="signature"><code>FILE_LINE_READ_END = 1</code></pre>
+<p>No bytes were left.</p>
+</section>
+<section class="symbol" id="BoundedLineReadKind.FILE_LINE_READ_LIMIT_EXCEEDED">
+<h3><span class="kind">value</span> BoundedLineReadKind.FILE_LINE_READ_LIMIT_EXCEEDED</h3>
+<pre class="signature"><code>FILE_LINE_READ_LIMIT_EXCEEDED = 2</code></pre>
+<p>The line was longer than the limit; it was read through its newline and dropped.</p>
+</section>
+<section class="symbol" id="BoundedLineReadKind.FILE_LINE_READ_IO_FAILED">
+<h3><span class="kind">value</span> BoundedLineReadKind.FILE_LINE_READ_IO_FAILED</h3>
+<pre class="signature"><code>FILE_LINE_READ_IO_FAILED = 3</code></pre>
+<p>Reading failed, or the file was closed or had failed before.</p>
+</section>
+</section>
+<section class="symbol" id="BoundedLineRead">
+<h2><span class="kind">class</span> BoundedLineRead</h2>
+<pre class="signature"><code>class BoundedLineRead</code></pre>
+<p>One line read with a length limit, as <code>File.readLineBounded</code> returns it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;lines-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;input.txt&quot;);
+bool ok = Path.writeAll(path, &quot;short\nthis line is too long\nend&quot;);
+File input = File(path, &quot;rb&quot;);
+BoundedLineRead first = input.readLineBounded(8);
+BoundedLineRead second = input.readLineBounded(8);
+BoundedLineRead third = input.readLineBounded(8);
+BoundedLineRead fourth = input.readLineBounded(8);
+ok = ok &amp;&amp; first.hasLine() &amp;&amp; first.lineText() == &quot;short&quot; &amp;&amp; second.limitExceeded();
+ok = ok &amp;&amp; third.hasLine() &amp;&amp; third.lineText() == &quot;end&quot; &amp;&amp; fourth.atEnd();
+input.close();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="BoundedLineRead.Line">
+<h3><span class="kind">method</span> BoundedLineRead.Line</h3>
+<pre class="signature"><code>class BoundedLineRead Line(Bytes payload)</code></pre>
+<p>The result for a line read.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>payload</code></dt><dd>the line's bytes, without its ending</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BoundedLineRead.End">
+<h3><span class="kind">method</span> BoundedLineRead.End</h3>
+<pre class="signature"><code>class BoundedLineRead End()</code></pre>
+<p>The result when no bytes were left.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BoundedLineRead.LimitExceeded">
+<h3><span class="kind">method</span> BoundedLineRead.LimitExceeded</h3>
+<pre class="signature"><code>class BoundedLineRead LimitExceeded()</code></pre>
+<p>The result for a line longer than the limit.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BoundedLineRead.Failed">
+<h3><span class="kind">method</span> BoundedLineRead.Failed</h3>
+<pre class="signature"><code>class BoundedLineRead Failed()</code></pre>
+<p>The result for a failed read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="BoundedLineRead.kind">
+<h3><span class="kind">method</span> BoundedLineRead.kind</h3>
+<pre class="signature"><code>public BoundedLineReadKind kind()</code></pre>
+<p>Which of the four results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="BoundedLineRead.hasLine">
+<h3><span class="kind">method</span> BoundedLineRead.hasLine</h3>
+<pre class="signature"><code>public bool hasLine()</code></pre>
+<p>Whether a line was read.</p>
+<h4>Returns</h4>
+<p>true when <code>lineBytes</code> and <code>lineText</code> have a line to give</p>
+</section>
+<section class="symbol" id="BoundedLineRead.atEnd">
+<h3><span class="kind">method</span> BoundedLineRead.atEnd</h3>
+<pre class="signature"><code>public bool atEnd()</code></pre>
+<p>Whether the stream had no bytes left.</p>
+<h4>Returns</h4>
+<p>true at the end</p>
+</section>
+<section class="symbol" id="BoundedLineRead.limitExceeded">
+<h3><span class="kind">method</span> BoundedLineRead.limitExceeded</h3>
+<pre class="signature"><code>public bool limitExceeded()</code></pre>
+<p>Whether the line was longer than the limit.</p>
+<h4>Returns</h4>
+<p>true when the line was dropped</p>
+</section>
+<section class="symbol" id="BoundedLineRead.ioFailed">
+<h3><span class="kind">method</span> BoundedLineRead.ioFailed</h3>
+<pre class="signature"><code>public bool ioFailed()</code></pre>
+<p>Whether reading failed.</p>
+<h4>Returns</h4>
+<p>true on failure</p>
+</section>
+<section class="symbol" id="BoundedLineRead.lineBytes">
+<h3><span class="kind">method</span> BoundedLineRead.lineBytes</h3>
+<pre class="signature"><code>public Bytes lineBytes()</code></pre>
+<p>A copy of the line's bytes, without its ending.</p>
+<h4>Returns</h4>
+<p>the bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;bounded line has no bytes&quot; when no line was read</li>
+</ul>
+</section>
+<section class="symbol" id="BoundedLineRead.lineIsNulFreeUtf8">
+<h3><span class="kind">method</span> BoundedLineRead.lineIsNulFreeUtf8</h3>
+<pre class="signature"><code>public bool lineIsNulFreeUtf8()</code></pre>
+<p>Whether the line is valid UTF-8 with no NUL byte, so <code>lineText</code> accepts it.</p>
+<h4>Returns</h4>
+<p>false when no line was read</p>
+</section>
+<section class="symbol" id="BoundedLineRead.lineText">
+<h3><span class="kind">method</span> BoundedLineRead.lineText</h3>
+<pre class="signature"><code>public string lineText()</code></pre>
+<p>The line as text, without its ending.</p>
+<h4>Returns</h4>
+<p>the text</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;bounded line has no text&quot; when no line was read</li>
+<li>&quot;bounded line is not NUL-free UTF-8&quot; when the bytes are not valid UTF-8 or contain a NUL</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileKind">
+<h2><span class="kind">enum</span> FileKind</h2>
+<pre class="signature"><code>enum FileKind</code></pre>
+<p>What kind of entry a <code>FileSnapshot</code> describes.</p>
+<section class="symbol" id="FileKind.FILE_REGULAR">
+<h3><span class="kind">value</span> FileKind.FILE_REGULAR</h3>
+<pre class="signature"><code>FILE_REGULAR = 0</code></pre>
+<p>A regular file.</p>
+</section>
+<section class="symbol" id="FileKind.FILE_DIRECTORY">
+<h3><span class="kind">value</span> FileKind.FILE_DIRECTORY</h3>
+<pre class="signature"><code>FILE_DIRECTORY = 1</code></pre>
+<p>A directory.</p>
+</section>
+<section class="symbol" id="FileKind.FILE_SYMLINK">
+<h3><span class="kind">value</span> FileKind.FILE_SYMLINK</h3>
+<pre class="signature"><code>FILE_SYMLINK = 2</code></pre>
+<p>A symbolic link. On Windows also a junction, a mount point or another name-surrogate reparse point.</p>
+</section>
+<section class="symbol" id="FileKind.FILE_OTHER">
+<h3><span class="kind">value</span> FileKind.FILE_OTHER</h3>
+<pre class="signature"><code>FILE_OTHER = 3</code></pre>
+<p>Anything else: a device, socket, pipe or FIFO.</p>
+</section>
+</section>
+<section class="symbol" id="FileSnapshot">
+<h2><span class="kind">class</span> FileSnapshot</h2>
+<pre class="signature"><code>class FileSnapshot</code></pre>
+<p>Metadata copied from one look at a file-system entry: its kind, size, identity, mode and times.</p>
+<p>A snapshot never changes once made. <code>sameObject</code> compares identity, the device and inode. <code>sameVersion</code> also compares kind, size, mode and the modification and status-change times, so a file rewritten in place gets a new version.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> The device is the volume serial number and the inode the 64-bit file ID. The mode is made up from the attributes (<code>0666</code>, or <code>0444</code> when read-only, plus <code>0111</code> for a directory, and <code>0777</code> for a link), not read from the access control list, and a directory's size is 0.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;snapshot-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;data.txt&quot;);
+bool ok = FileSystem.writeText(path, &quot;one&quot;);
+File file = File(path, &quot;rb&quot;);
+FileSnapshotRead read = file.snapshot();
+FileSnapshot? named = FileSystem.inspect(path);
+ok = ok &amp;&amp; read.ok() &amp;&amp; named != null &amp;&amp; read.snapshot().sameObject(named) &amp;&amp; read.snapshot().sameVersion(named);
+ok = ok &amp;&amp; read.snapshot().kind() == FILE_REGULAR &amp;&amp; read.snapshot().size() == 3LL;
+file.close();
+ok = ok &amp;&amp; file.snapshot().kind() == FILE_SNAPSHOT_CLOSED;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.inspect"><code>FileSystem.inspect</code></a></p>
+<section class="symbol" id="FileSnapshot.FileSnapshot">
+<h3><span class="kind">constructor</span> FileSnapshot.FileSnapshot</h3>
+<pre class="signature"><code>public FileSnapshot(FileKind kind, long long size, unsigned long long device, unsigned long long inode, unsigned long long mode, unsigned long long modifiedSeconds, unsigned long long modifiedNanoseconds, unsigned long long changedSeconds, unsigned long long changedNanoseconds)</code></pre>
+<p>Builds a snapshot from its fields.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>size</code></dt><dd>the size in bytes</dd>
+<dt><code>device</code></dt><dd>the id of the file system that holds the entry (<code>st_dev</code>)</dd>
+<dt><code>inode</code></dt><dd>the entry's number on that file system (<code>st_ino</code>)</dd>
+<dt><code>mode</code></dt><dd>the type and permission bits (<code>st_mode</code>)</dd>
+<dt><code>modifiedSeconds</code></dt><dd>the modification time, in seconds since 1970</dd>
+<dt><code>modifiedNanoseconds</code></dt><dd>the nanoseconds within that second</dd>
+<dt><code>changedSeconds</code></dt><dd>the status-change time (<code>st_ctime</code>), in seconds since 1970</dd>
+<dt><code>changedNanoseconds</code></dt><dd>the nanoseconds within that second</dd>
+</dl>
+</section>
+<section class="symbol" id="FileSnapshot.fromFields">
+<h3><span class="kind">method</span> FileSnapshot.fromFields</h3>
+<pre class="signature"><code>class FileSnapshot fromFields(long long* fields)</code></pre>
+<p>Builds a snapshot from the array the providers fill.</p>
+<p>Package plumbing for the providers.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fields</code></dt><dd>nine values in constructor order, the kind first as a code: 0 regular, 1 directory, 2 symbolic link, anything else other</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot</p>
+</section>
+<section class="symbol" id="FileSnapshot.kind">
+<h3><span class="kind">method</span> FileSnapshot.kind</h3>
+<pre class="signature"><code>public FileKind kind()</code></pre>
+<p>What kind of entry this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileSnapshot.size">
+<h3><span class="kind">method</span> FileSnapshot.size</h3>
+<pre class="signature"><code>public long long size()</code></pre>
+<p>The entry's size.</p>
+<h4>Returns</h4>
+<p>the size in bytes; for a symbolic link, the length of its text</p>
+</section>
+<section class="symbol" id="FileSnapshot.device">
+<h3><span class="kind">method</span> FileSnapshot.device</h3>
+<pre class="signature"><code>public unsigned long long device()</code></pre>
+<p>The file system that holds the entry (<code>st_dev</code>; the volume serial number on Windows).</p>
+<p>Two entries on one device can be renamed into each other.</p>
+<h4>Returns</h4>
+<p>the device id</p>
+</section>
+<section class="symbol" id="FileSnapshot.inode">
+<h3><span class="kind">method</span> FileSnapshot.inode</h3>
+<pre class="signature"><code>public unsigned long long inode()</code></pre>
+<p>The entry's number on its device (<code>st_ino</code>; the file ID on Windows).</p>
+<h4>Returns</h4>
+<p>the inode number</p>
+</section>
+<section class="symbol" id="FileSnapshot.modifiedAfter">
+<h3><span class="kind">method</span> FileSnapshot.modifiedAfter</h3>
+<pre class="signature"><code>public bool modifiedAfter(FileSnapshot other)</code></pre>
+<p>Whether this entry was modified later than <code>other</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the snapshot to compare with; it must not be null</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when this modification time is strictly later</p>
+</section>
+<section class="symbol" id="FileSnapshot.sameObject">
+<h3><span class="kind">method</span> FileSnapshot.sameObject</h3>
+<pre class="signature"><code>public bool sameObject(FileSnapshot other)</code></pre>
+<p>Whether two snapshots describe the same object: the same device and inode.</p>
+<h4>Returns</h4>
+<p>false when <code>other</code> is null</p>
+</section>
+<section class="symbol" id="FileSnapshot.sameImmutableVersion">
+<h3><span class="kind">method</span> FileSnapshot.sameImmutableVersion</h3>
+<pre class="signature"><code>public bool sameImmutableVersion(FileSnapshot other)</code></pre>
+<p>Whether two snapshots agree on kind, size, mode and modification time, whatever object each describes.</p>
+<p>This is for content that never changes once written but may be replaced by an identical copy, such as a store whose files are deduplicated into hard links: the inode and change time move, the rest does not.</p>
+<h4>Returns</h4>
+<p>false when <code>other</code> is null</p>
+</section>
+<section class="symbol" id="FileSnapshot.sameVersion">
+<h3><span class="kind">method</span> FileSnapshot.sameVersion</h3>
+<pre class="signature"><code>public bool sameVersion(FileSnapshot other)</code></pre>
+<p>Whether two snapshots describe the same object in the same state.</p>
+<h4>Returns</h4>
+<p>true when <code>sameObject</code> holds and kind, size, mode, modification time and change time are all equal; false when <code>other</code> is null</p>
+</section>
+<section class="symbol" id="FileSnapshot.cacheToken">
+<h3><span class="kind">method</span> FileSnapshot.cacheToken</h3>
+<pre class="signature"><code>public Bytes cacheToken()</code></pre>
+<p>The snapshot as bytes, for use in a cache key.</p>
+<h4>Returns</h4>
+<p>73 bytes: a format byte (1), then the nine fields as little-endian 64-bit values in constructor order</p>
+</section>
+</section>
+<section class="symbol" id="FileSnapshotReadKind">
+<h2><span class="kind">enum</span> FileSnapshotReadKind</h2>
+<pre class="signature"><code>enum FileSnapshotReadKind</code></pre>
+<p>Whether <code>File.snapshot</code> could describe the stream.</p>
+<section class="symbol" id="FileSnapshotReadKind.FILE_SNAPSHOT_AVAILABLE">
+<h3><span class="kind">value</span> FileSnapshotReadKind.FILE_SNAPSHOT_AVAILABLE</h3>
+<pre class="signature"><code>FILE_SNAPSHOT_AVAILABLE = 0</code></pre>
+<p>The snapshot was read.</p>
+</section>
+<section class="symbol" id="FileSnapshotReadKind.FILE_SNAPSHOT_CLOSED">
+<h3><span class="kind">value</span> FileSnapshotReadKind.FILE_SNAPSHOT_CLOSED</h3>
+<pre class="signature"><code>FILE_SNAPSHOT_CLOSED = 1</code></pre>
+<p>The <code>File</code> is closed.</p>
+</section>
+<section class="symbol" id="FileSnapshotReadKind.FILE_SNAPSHOT_UNSUPPORTED">
+<h3><span class="kind">value</span> FileSnapshotReadKind.FILE_SNAPSHOT_UNSUPPORTED</h3>
+<pre class="signature"><code>FILE_SNAPSHOT_UNSUPPORTED = 2</code></pre>
+<p>The platform cannot describe the stream: on Windows, a file whose ID is wider than 64 bits (ReFS).</p>
+</section>
+<section class="symbol" id="FileSnapshotReadKind.FILE_SNAPSHOT_FAILED">
+<h3><span class="kind">value</span> FileSnapshotReadKind.FILE_SNAPSHOT_FAILED</h3>
+<pre class="signature"><code>FILE_SNAPSHOT_FAILED = 3</code></pre>
+<p>The system call failed; see <code>nativeCode</code>.</p>
+</section>
+</section>
+<section class="symbol" id="FileSnapshotRead">
+<h2><span class="kind">class</span> FileSnapshotRead</h2>
+<pre class="signature"><code>class FileSnapshotRead</code></pre>
+<p>The metadata of an open <code>File</code>'s stream, or why there is none.</p>
+<section class="symbol" id="FileSnapshotRead.Available">
+<h3><span class="kind">method</span> FileSnapshotRead.Available</h3>
+<pre class="signature"><code>class FileSnapshotRead Available(FileSnapshot snapshot)</code></pre>
+<p>Wraps a snapshot as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.Closed">
+<h3><span class="kind">method</span> FileSnapshotRead.Closed</h3>
+<pre class="signature"><code>class FileSnapshotRead Closed()</code></pre>
+<p>The result for a closed file.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.Unsupported">
+<h3><span class="kind">method</span> FileSnapshotRead.Unsupported</h3>
+<pre class="signature"><code>class FileSnapshotRead Unsupported()</code></pre>
+<p>The result for a stream the platform cannot describe.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.Failed">
+<h3><span class="kind">method</span> FileSnapshotRead.Failed</h3>
+<pre class="signature"><code>class FileSnapshotRead Failed(int nativeCode)</code></pre>
+<p>The result for a failed system call.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nativeCode</code></dt><dd>errno, or a Win32 error code on Windows</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.kind">
+<h3><span class="kind">method</span> FileSnapshotRead.kind</h3>
+<pre class="signature"><code>public FileSnapshotReadKind kind()</code></pre>
+<p>Which of the four results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.ok">
+<h3><span class="kind">method</span> FileSnapshotRead.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether a snapshot is available.</p>
+<h4>Returns</h4>
+<p>true when <code>snapshot</code> holds one</p>
+</section>
+<section class="symbol" id="FileSnapshotRead.snapshot">
+<h3><span class="kind">method</span> FileSnapshotRead.snapshot</h3>
+<pre class="signature"><code>public FileSnapshot snapshot()</code></pre>
+<p>The stream's metadata.</p>
+<h4>Returns</h4>
+<p>the snapshot</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file stream snapshot is unavailable&quot; unless <code>ok()</code></li>
+</ul>
+</section>
+<section class="symbol" id="FileSnapshotRead.nativeCode">
+<h3><span class="kind">method</span> FileSnapshotRead.nativeCode</h3>
+<pre class="signature"><code>public int nativeCode()</code></pre>
+<p>The system's code for a failed read.</p>
+<h4>Returns</h4>
+<p>errno (a Win32 error code on Windows) for <code>FILE_SNAPSHOT_FAILED</code>, otherwise 0</p>
+</section>
+</section>
+<section class="symbol" id="File">
+<h2><span class="kind">class</span> File</h2>
+<pre class="signature"><code>class File</code></pre>
+<p>A file opened through the C library's buffered streams.</p>
+<p>Reads and writes return false or empty values on failure and set <code>failed()</code>, which stays set. The file is closed by <code>close</code> or when the object is released.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;io-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;lines.txt&quot;);
+File output = File(path, &quot;wb&quot;);
+bool ok = output.writeLine(&quot;alpha&quot;) &amp;&amp; output.write(&quot;beta\r\n&quot;) &amp;&amp; output.close();
+File input = File(path, &quot;rb&quot;);
+ok = ok &amp;&amp; input.ok() &amp;&amp; input.readLine() == &quot;alpha&quot; &amp;&amp; input.readLine() == &quot;beta&quot;;
+ok = ok &amp;&amp; input.readLine() == &quot;&quot; &amp;&amp; input.eof() &amp;&amp; !input.failed() &amp;&amp; input.close();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/IO.html#Path"><code>Path</code></a></p>
+<section class="symbol" id="File.File">
+<h3><span class="kind">constructor</span> File.File</h3>
+<pre class="signature"><code>public File(string path, string mode = &quot;r&quot;)</code></pre>
+<p>Opens <code>path</code> with <code>fopen</code>; check <code>ok()</code> before using the file.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the file; null leaves the object closed and failed</dd>
+<dt><code>mode</code></dt><dd>an <code>fopen</code> mode such as &quot;r&quot;, &quot;w&quot;, &quot;a&quot; or &quot;r+&quot;, with &quot;b&quot; for binary; null leaves the object closed and failed</dd>
+</dl>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Without &quot;b&quot; in <code>mode</code> the C runtime opens the file in text mode, which turns &quot;\r\n&quot; into &quot;\n&quot; when reading and &quot;\n&quot; into &quot;\r\n&quot; when writing. Add &quot;b&quot; for exact bytes, as <code>Path.readAll</code> does.</p>
+</section>
+<section class="symbol" id="File.ok">
+<h3><span class="kind">method</span> File.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the file is open.</p>
+<h4>Returns</h4>
+<p>false when opening failed and after <code>close</code></p>
+</section>
+<section class="symbol" id="File.failed">
+<h3><span class="kind">method</span> File.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p>Whether opening, or any read, write, flush or close since, failed.</p>
+<h4>Returns</h4>
+<p>true once a failure happened; it is never cleared</p>
+</section>
+<section class="symbol" id="File.snapshot">
+<h3><span class="kind">method</span> File.snapshot</h3>
+<pre class="signature"><code>public FileSnapshotRead snapshot()</code></pre>
+<p>The metadata of the open stream, read from its descriptor and never from the path.</p>
+<h4>Returns</h4>
+<p>the snapshot, or why there is none (<code>FILE_SNAPSHOT_CLOSED</code> for a closed file)</p>
+</section>
+<section class="symbol" id="File.read">
+<h3><span class="kind">method</span> File.read</h3>
+<pre class="signature"><code>public string read()</code></pre>
+<p>The rest of the file as text.</p>
+<h4>Returns</h4>
+<p>the remaining bytes as a string; &quot;&quot; when closed. A NUL byte ends a string, so read binary data with <code>readBytes</code></p>
+</section>
+<section class="symbol" id="File.readLine">
+<h3><span class="kind">method</span> File.readLine</h3>
+<pre class="signature"><code>public string readLine()</code></pre>
+<p>The next line, without its ending.</p>
+<p>A &quot;\r\n&quot; ending loses both characters; a &quot;\r&quot; anywhere else is kept.</p>
+<h4>Returns</h4>
+<p>the line; &quot;&quot; at the end of the file and when closed, so check <code>eof()</code> to tell an empty line from the end</p>
+</section>
+<section class="symbol" id="File.readLineBounded">
+<h3><span class="kind">method</span> File.readLineBounded</h3>
+<pre class="signature"><code>public BoundedLineRead readLineBounded(int maximumBytes)</code></pre>
+<p>The next line, refusing one longer than a limit.</p>
+<p>The last line is returned whether or not it ends with a newline, and a &quot;\r\n&quot; ending loses both characters.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumBytes</code></dt><dd>the most bytes a line may hold, not counting its ending</dd>
+</dl>
+<h4>Returns</h4>
+<p>the line; <code>atEnd()</code> when no bytes are left; <code>limitExceeded()</code> for a longer line, which is consumed through its newline; <code>ioFailed()</code> when the file is closed, failed before, or the read fails</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;bounded line maximumBytes is negative&quot; for a negative limit</li>
+</ul>
+</section>
+<section class="symbol" id="File.readLines">
+<h3><span class="kind">method</span> File.readLines</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; readLines()</code></pre>
+<p>Every remaining line.</p>
+<h4>Returns</h4>
+<p>the lines without their endings, empty lines included, but no empty line after a final newline; reading stops at a failure, so check <code>failed()</code></p>
+</section>
+<section class="symbol" id="File.readBytes">
+<h3><span class="kind">method</span> File.readBytes</h3>
+<pre class="signature"><code>public Bytes readBytes()</code></pre>
+<p>The rest of the file as bytes.</p>
+<h4>Returns</h4>
+<p>the bytes read; empty when closed; on a read error, the bytes before it, with <code>failed()</code> set</p>
+</section>
+<section class="symbol" id="File.writeBytes">
+<h3><span class="kind">method</span> File.writeBytes</h3>
+<pre class="signature"><code>public bool writeBytes(Bytes b)</code></pre>
+<p>Writes bytes at the current position.</p>
+<h4>Returns</h4>
+<p>true when every byte was written (an empty buffer writes nothing); false when closed, <code>b</code> is null or a write falls short</p>
+</section>
+<section class="symbol" id="File.setHandle">
+<h3><span class="kind">method</span> File.setHandle</h3>
+<pre class="signature"><code>public void setHandle(FILE* h)</code></pre>
+<p>Makes the object read and write a C stream it does not own, after closing the file it had.</p>
+<p>The object never closes <code>h</code>; its owner does. The path becomes &quot;&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>h</code></dt><dd>the stream; NULL leaves the object closed and failed</dd>
+</dl>
+</section>
+<section class="symbol" id="File.write">
+<h3><span class="kind">method</span> File.write</h3>
+<pre class="signature"><code>public bool write(string text)</code></pre>
+<p>Writes text at the current position, without a newline.</p>
+<h4>Returns</h4>
+<p>false when closed, <code>text</code> is null or the write fails</p>
+</section>
+<section class="symbol" id="File.writeLine">
+<h3><span class="kind">method</span> File.writeLine</h3>
+<pre class="signature"><code>public bool writeLine(string text)</code></pre>
+<p>Writes text and then &quot;\n&quot;.</p>
+<h4>Returns</h4>
+<p>false when closed, <code>text</code> is null or a write fails</p>
+</section>
+<section class="symbol" id="File.close">
+<h3><span class="kind">method</span> File.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Closes the file; calling it again does nothing.</p>
+<h4>Returns</h4>
+<p>false when closing failed, which can report a write error from buffered data; true when the file was already closed. A stream given to <code>setHandle</code> is let go, not closed</p>
+</section>
+<section class="symbol" id="File.eof">
+<h3><span class="kind">method</span> File.eof</h3>
+<pre class="signature"><code>public bool eof()</code></pre>
+<p>Whether a read has run into the end of the file.</p>
+<h4>Returns</h4>
+<p>true when closed, or once a read reached the end; false before any read has tried to go past it</p>
+</section>
+<section class="symbol" id="File.flush">
+<h3><span class="kind">method</span> File.flush</h3>
+<pre class="signature"><code>public bool flush()</code></pre>
+<p>Hands buffered data to the operating system. It does not sync the disk.</p>
+<h4>Returns</h4>
+<p>false when closed or the flush fails</p>
+</section>
+</section>
+<section class="symbol" id="Path">
+<h2><span class="kind">class</span> Path</h2>
+<pre class="signature"><code>class Path</code></pre>
+<p>Whole-file reads and writes by path, with no detail about failures.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;path-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;settings.json&quot;);
+bool ok = Path.writeAll(path, &quot;{\&quot;retries\&quot;: 3}&quot;) &amp;&amp; Path.exists(path);
+JSONValue settings = Path.readJSON(path);
+ok = ok &amp;&amp; !settings.isError() &amp;&amp; settings.get(&quot;retries&quot;).asInt() == 3;
+ok = ok &amp;&amp; Path.readAll(PathTools.join(directory, &quot;missing&quot;)) == &quot;&quot;;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html"><code>FileSystem</code></a></p>
+<section class="symbol" id="Path.exists">
+<h3><span class="kind">method</span> Path.exists</h3>
+<pre class="signature"><code>class bool exists(string path)</code></pre>
+<p>Whether <code>stat</code> succeeds on the path, following symbolic links.</p>
+<h4>Returns</h4>
+<p>false for null, a dangling link, or a path that cannot be examined</p>
+</section>
+<section class="symbol" id="Path.readAll">
+<h3><span class="kind">method</span> Path.readAll</h3>
+<pre class="signature"><code>class string readAll(string path)</code></pre>
+<p>A whole file as text, read in binary mode.</p>
+<h4>Returns</h4>
+<p>the contents; &quot;&quot; when the file cannot be opened, read or closed, the same as for an empty file</p>
+</section>
+<section class="symbol" id="Path.readJSON">
+<h3><span class="kind">method</span> Path.readJSON</h3>
+<pre class="signature"><code>class JSONValue readJSON(string path)</code></pre>
+<p>Parses a whole file as JSON.</p>
+<h4>Returns</h4>
+<p>the parsed value; an error value (<code>isError()</code>) when the file cannot be read or is not valid JSON</p>
+</section>
+<section class="symbol" id="Path.writeAll">
+<h3><span class="kind">method</span> Path.writeAll</h3>
+<pre class="signature"><code>class bool writeAll(string path, string content)</code></pre>
+<p>Creates or truncates a file and writes text to it, in binary mode.</p>
+<p>The write is not atomic: a reader can see a partial file, and a failure can leave one behind.</p>
+<h4>Returns</h4>
+<p>false for a null argument or any failure</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.writeAtomic"><code>FileSystem.writeAtomic</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

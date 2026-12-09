@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MappedFile · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>MappedFile</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.MappedFile;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Read-only access to a whole file through memory, with bounds-checked readers for binary formats.</p>
+<p>On Unix <code>MappedFile.openReadOnly</code> maps the file (<code>mmap</code>, read-only and private), and on Windows it maps the file with <code>CreateFileMappingW</code> and <code>MapViewOfFile</code>, so the bytes are paged in as they are read, nothing is copied up front, and files of 2 GiB or more open normally. Every accessor checks its range and throws on a read outside the file, so a malformed file cannot make a reader touch memory beyond it. On Unix the mapping stays valid after the file is renamed or removed; if another process shortens the file while it is mapped, touching the lost pages ends the program with <code>SIGBUS</code>.</p>
+<p>The accessors copy out of the mapping and belong to the thread that owns the object. <code>BitReader.ofMapped</code> reads a range in place instead: it pins the range through <code>IMappedBytes</code>, and the mapping outlives <code>close</code> until every pinned range is unpinned. Pinning and unpinning may happen on any thread.</p>
+<ul class="contents">
+<li><a href="#MappedFile"><code>MappedFile</code></a> <span class="kind">class</span> A file opened read-only for random access, with little- and big-endian readers and copies into arrays.</li>
+</ul>
+<section class="symbol" id="MappedFile">
+<h2><span class="kind">class</span> MappedFile</h2>
+<pre class="signature"><code>class MappedFile implements IMappedBytes</code></pre>
+<p>A file opened read-only for random access, with little- and big-endian readers and copies into arrays.</p>
+<p>Offsets are in bytes from the start of the file. A reader throws &quot;MappedFile is closed&quot; after <code>close</code>, and &quot;MappedFile read out of bounds&quot; when the range does not lie within the file. The mapping is released by <code>close</code> or when the object is released, except that a range a reader has pinned stays mapped until it is unpinned.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.System.FileSystem;
+import Library.System.FileSystem.MappedFile;
+
+string directory = FileSystem.tempDir(&quot;mapped-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;header.bin&quot;);
+Bytes header = Bytes.fromString(&quot;BTRC&quot;);
+header.append(1);
+header.append(0);
+header.append(0);
+header.append(2);
+bool ok = FileSystem.writeBytes(path, header);
+MappedFile mapped = MappedFile.openReadOnly(path);
+ok = ok &amp;&amp; mapped.size() == 8LL &amp;&amp; mapped.matchesAscii(0LL, &quot;BTRC&quot;);
+ok = ok &amp;&amp; mapped.readU16LE(4LL) == 1 &amp;&amp; mapped.readU16BE(6LL) == 2;
+ok = ok &amp;&amp; mapped.findPair(0LL, mapped.size(), 0, 2) == 6LL &amp;&amp; mapped.sliceBytes(1LL, 2).toString() == &quot;TR&quot;;
+mapped.close();
+FileSystem.removeRecursive(directory);
+if (!ok || mapped.isOpen()) { return 1; }</code></pre>
+<section class="symbol" id="MappedFile.openReadOnly">
+<h3><span class="kind">method</span> MappedFile.openReadOnly</h3>
+<pre class="signature"><code>class MappedFile openReadOnly(string path)</code></pre>
+<p>Opens a regular file for reading through memory.</p>
+<p>An empty file opens with size 0 and nothing mapped.</p>
+<h4>Returns</h4>
+<p>the open file</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile.openReadOnly requires a non-empty path&quot; for a null or empty path</li>
+<li>&quot;MappedFile.openReadOnly failed to open file&quot; when the file cannot be opened or mapped, or is not a regular file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.isOpen">
+<h3><span class="kind">method</span> MappedFile.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the file is open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="MappedFile.size">
+<h3><span class="kind">method</span> MappedFile.size</h3>
+<pre class="signature"><code>public long long size()</code></pre>
+<p>The file's size when it was opened.</p>
+<h4>Returns</h4>
+<p>the size in bytes; 0 after <code>close</code></p>
+</section>
+<section class="symbol" id="MappedFile.close">
+<h3><span class="kind">method</span> MappedFile.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the file for its readers; calling it again does nothing. The mapping is released now, or when the last pinned range is unpinned.</p>
+</section>
+<section class="symbol" id="MappedFile.pinBytes">
+<h3><span class="kind">method</span> MappedFile.pinBytes</h3>
+<pre class="signature"><code>public const unsigned char* pinBytes(long long offset, long long length)</code></pre>
+<p>Pins <code>length</code> bytes at <code>offset</code> for a reader that reads them in place, as <code>BitReader.ofMapped</code> does. The range stays mapped, even after <code>close</code>, until the matching <code>unpinBytes</code>.</p>
+<h4>Returns</h4>
+<p>the address of the first byte; null for an empty file</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile is closed&quot; after <code>close</code></li>
+<li>&quot;MappedFile range &lt;offset&gt;+&lt;length&gt; is out of bounds (size=&lt;size&gt;)&quot; when the range does not lie within the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.unpinBytes">
+<h3><span class="kind">method</span> MappedFile.unpinBytes</h3>
+<pre class="signature"><code>public void unpinBytes()</code></pre>
+<p>Releases one range that <code>pinBytes</code> pinned. Unpinning the last range after <code>close</code> releases the mapping.</p>
+</section>
+<section class="symbol" id="MappedFile.byteAt">
+<h3><span class="kind">method</span> MappedFile.byteAt</h3>
+<pre class="signature"><code>public int byteAt(long long offset)</code></pre>
+<p>The byte at <code>offset</code>.</p>
+<h4>Returns</h4>
+<p>a value from 0 to 255</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; outside the file</li>
+<li>&quot;MappedFile is closed&quot; after <code>close</code></li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU16LE">
+<h3><span class="kind">method</span> MappedFile.readU16LE</h3>
+<pre class="signature"><code>public int readU16LE(long long offset)</code></pre>
+<p>An unsigned 16-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>a value from 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the two bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU16BE">
+<h3><span class="kind">method</span> MappedFile.readU16BE</h3>
+<pre class="signature"><code>public int readU16BE(long long offset)</code></pre>
+<p>An unsigned 16-bit big-endian value.</p>
+<h4>Returns</h4>
+<p>a value from 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the two bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU32LE">
+<h3><span class="kind">method</span> MappedFile.readU32LE</h3>
+<pre class="signature"><code>public unsigned int readU32LE(long long offset)</code></pre>
+<p>An unsigned 32-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the four bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU32BE">
+<h3><span class="kind">method</span> MappedFile.readU32BE</h3>
+<pre class="signature"><code>public unsigned int readU32BE(long long offset)</code></pre>
+<p>An unsigned 32-bit big-endian value.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the four bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readI32LE">
+<h3><span class="kind">method</span> MappedFile.readI32LE</h3>
+<pre class="signature"><code>public int readI32LE(long long offset)</code></pre>
+<p>A signed 32-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, two's complement</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the four bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readI32BE">
+<h3><span class="kind">method</span> MappedFile.readI32BE</h3>
+<pre class="signature"><code>public int readI32BE(long long offset)</code></pre>
+<p>A signed 32-bit big-endian value.</p>
+<h4>Returns</h4>
+<p>the value, two's complement</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the four bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU64LE">
+<h3><span class="kind">method</span> MappedFile.readU64LE</h3>
+<pre class="signature"><code>public unsigned long long readU64LE(long long offset)</code></pre>
+<p>An unsigned 64-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the eight bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readU64BE">
+<h3><span class="kind">method</span> MappedFile.readU64BE</h3>
+<pre class="signature"><code>public unsigned long long readU64BE(long long offset)</code></pre>
+<p>An unsigned 64-bit big-endian value.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the eight bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readI64LE">
+<h3><span class="kind">method</span> MappedFile.readI64LE</h3>
+<pre class="signature"><code>public long long readI64LE(long long offset)</code></pre>
+<p>A signed 64-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, two's complement</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the eight bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readF32LE">
+<h3><span class="kind">method</span> MappedFile.readF32LE</h3>
+<pre class="signature"><code>public float readF32LE(long long offset)</code></pre>
+<p>An IEEE 754 single-precision value stored little-endian.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the four bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.readF64LE">
+<h3><span class="kind">method</span> MappedFile.readF64LE</h3>
+<pre class="signature"><code>public double readF64LE(long long offset)</code></pre>
+<p>An IEEE 754 double-precision value stored little-endian.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when the eight bytes are not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.sliceBytes">
+<h3><span class="kind">method</span> MappedFile.sliceBytes</h3>
+<pre class="signature"><code>public Bytes sliceBytes(long long offset, int length)</code></pre>
+<p>A copy of <code>length</code> bytes starting at <code>offset</code>.</p>
+<h4>Returns</h4>
+<p>the bytes; empty for a length of 0</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile.sliceBytes length cannot be negative&quot; for a negative length</li>
+<li>&quot;MappedFile read out of bounds&quot; when the range is not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.copyToIntArray">
+<h3><span class="kind">method</span> MappedFile.copyToIntArray</h3>
+<pre class="signature"><code>public void copyToIntArray(long long offset, Array&lt;int&gt; dst, int count)</code></pre>
+<p>Copies <code>count</code> 32-bit values starting at <code>offset</code> into the first <code>count</code> slots of <code>dst</code>, in the host's byte order (little-endian on every btrc target).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>dst</code></dt><dd>the array to fill; it must hold at least <code>count</code> values</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile.copyToIntArray invalid target&quot; when <code>dst</code> is null, <code>count</code> is negative or <code>dst</code> is too short</li>
+<li>&quot;MappedFile read out of bounds&quot; when the range is not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.copyToLongArray">
+<h3><span class="kind">method</span> MappedFile.copyToLongArray</h3>
+<pre class="signature"><code>public void copyToLongArray(long long offset, Array&lt;long long&gt; dst, int count)</code></pre>
+<p>Copies <code>count</code> 64-bit values starting at <code>offset</code> into the first <code>count</code> slots of <code>dst</code>, in the host's byte order (little-endian on every btrc target).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>dst</code></dt><dd>the array to fill; it must hold at least <code>count</code> values</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile.copyToLongArray invalid target&quot; when <code>dst</code> is null, <code>count</code> is negative or <code>dst</code> is too short</li>
+<li>&quot;MappedFile read out of bounds&quot; when the range is not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.copyToFloatArray">
+<h3><span class="kind">method</span> MappedFile.copyToFloatArray</h3>
+<pre class="signature"><code>public void copyToFloatArray(long long offset, Array&lt;float&gt; dst, int count)</code></pre>
+<p>Copies <code>count</code> single-precision values starting at <code>offset</code> into the first <code>count</code> slots of <code>dst</code>, in the host's byte order (little-endian on every btrc target).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>dst</code></dt><dd>the array to fill; it must hold at least <code>count</code> values</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile.copyToFloatArray invalid target&quot; when <code>dst</code> is null, <code>count</code> is negative or <code>dst</code> is too short</li>
+<li>&quot;MappedFile read out of bounds&quot; when the range is not all in the file</li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.matchesAscii">
+<h3><span class="kind">method</span> MappedFile.matchesAscii</h3>
+<pre class="signature"><code>public bool matchesAscii(long long offset, string text)</code></pre>
+<p>Whether the bytes at <code>offset</code> equal <code>text</code>, as in a magic number check.</p>
+<h4>Returns</h4>
+<p>false when closed, <code>text</code> is null, or the text does not fit before the end of the file; true for an empty <code>text</code></p>
+</section>
+<section class="symbol" id="MappedFile.readAscii">
+<h3><span class="kind">method</span> MappedFile.readAscii</h3>
+<pre class="signature"><code>public string readAscii(long long offset, int maxLength)</code></pre>
+<p>A NUL-terminated or fixed-width text field.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxLength</code></dt><dd>the field's width; that many bytes must be in the file</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes before the first NUL, or all <code>maxLength</code> bytes when there is none; &quot;&quot; when <code>maxLength</code> is 0 or less</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile read out of bounds&quot; when fewer than <code>maxLength</code> bytes remain after <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="MappedFile.findPair">
+<h3><span class="kind">method</span> MappedFile.findPair</h3>
+<pre class="signature"><code>public long long findPair(long long start, long long end, int b0, int b1)</code></pre>
+<p>Finds the first place where byte <code>b0</code> is followed by byte <code>b1</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>start</code></dt><dd>where to begin; a negative value is treated as 0</dd>
+<dt><code>end</code></dt><dd>where the pair must have ended; a value past the end of the file is treated as its end</dd>
+<dt><code>b0</code></dt><dd>the first byte; only its low eight bits count</dd>
+<dt><code>b1</code></dt><dd>the second byte; only its low eight bits count</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset of <code>b0</code>, or -1 when there is no such pair</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;MappedFile is closed&quot; after <code>close</code></li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

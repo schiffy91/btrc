@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrustedKeys · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li class="current"><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+<ul>
+<li><a href="../../Crypto/Keys/Keys.html">Keys</a></li>
+<li><a href="../../Crypto/Keys/SigningKey.html">SigningKey</a></li>
+<li><a href="../../Crypto/Keys/TrustedKeys.html">TrustedKeys</a></li>
+</ul>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TrustedKeys</h1>
+<p class="crumbs"><a href="../../Crypto/Keys/index.html">Crypto.Keys</a></p>
+<pre class="import"><code>import Library.Crypto.Keys.TrustedKeys;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The public keys a program trusts, each with a label, kept in a file of OpenSSH key lines (<code>ssh-ed25519 &lt;base64&gt; label</code>).</p>
+<p>Lines from <code>authorized_keys</code> or <code>known_hosts</code> can be added as they are. Every change rewrites the whole file.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Keys.SigningKey;
+import Library.Crypto.Keys.TrustedKeys;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;trusted-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = f&quot;{directory}/trusted_keys&quot;;
+PublicKey laptop = SigningKey.generate().publicKey();
+PublicKey phone = SigningKey.generate().publicKey();
+
+TrustedKeys trusted = TrustedKeys(path);
+trusted.add(laptop, &quot;laptop&quot;);
+if (!trusted.addLine(phone.toOpenSSH(&quot;phone&quot;))) { return 1; }
+
+TrustedKeys reloaded = TrustedKeys(path);
+bool ok = reloaded.length == 2 &amp;&amp; reloaded.labelOf(phone) == &quot;phone&quot; &amp;&amp; reloaded.contains(laptop);
+ok = ok &amp;&amp; reloaded.remove(laptop) &amp;&amp; !reloaded.contains(laptop) &amp;&amp; !reloaded.remove(laptop);
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#TrustedKey"><code>TrustedKey</code></a> <span class="kind">class</span> One trusted public key and its label.</li>
+<li><a href="#TrustedKeysLine"><code>TrustedKeysLine</code></a> <span class="kind">class</span> One line in the key file, kept verbatim when it contains no recognized key.</li>
+<li><a href="#TrustedKeys"><code>TrustedKeys</code></a> <span class="kind">class</span> Persists trusted Ed25519 keys and labels in OpenSSH format. Updates preserve unrecognized lines.</li>
+</ul>
+<section class="symbol" id="TrustedKey">
+<h2><span class="kind">class</span> TrustedKey</h2>
+<pre class="signature"><code>class TrustedKey</code></pre>
+<p>One trusted public key and its label.</p>
+<section class="symbol" id="TrustedKey.key">
+<h3><span class="kind">field</span> TrustedKey.key</h3>
+<pre class="signature"><code>public PublicKey key</code></pre>
+<p>The trusted key.</p>
+</section>
+<section class="symbol" id="TrustedKey.label">
+<h3><span class="kind">field</span> TrustedKey.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p>A name for the key, such as the comment of its OpenSSH line; may be empty.</p>
+</section>
+<section class="symbol" id="TrustedKey.TrustedKey">
+<h3><span class="kind">constructor</span> TrustedKey.TrustedKey</h3>
+<pre class="signature"><code>public TrustedKey(PublicKey key, string label)</code></pre>
+<p>Pairs a key with its label.</p>
+</section>
+</section>
+<section class="symbol" id="TrustedKeysLine">
+<h2><span class="kind">class</span> TrustedKeysLine</h2>
+<pre class="signature"><code>class TrustedKeysLine</code></pre>
+<p>One line in the key file, kept verbatim when it contains no recognized key.</p>
+<section class="symbol" id="TrustedKeysLine.entry">
+<h3><span class="kind">field</span> TrustedKeysLine.entry</h3>
+<pre class="signature"><code>public TrustedKey? entry</code></pre>
+<p>The parsed key, if recognized.</p>
+</section>
+<section class="symbol" id="TrustedKeysLine.text">
+<h3><span class="kind">field</span> TrustedKeysLine.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>The original text of an unrecognized line.</p>
+</section>
+<section class="symbol" id="TrustedKeysLine.TrustedKeysLine">
+<h3><span class="kind">constructor</span> TrustedKeysLine.TrustedKeysLine</h3>
+<pre class="signature"><code>public TrustedKeysLine(TrustedKey? entry, string text)</code></pre>
+<p>Stores a parsed entry or its original line.</p>
+</section>
+</section>
+<section class="symbol" id="TrustedKeys">
+<h2><span class="kind">class</span> TrustedKeys</h2>
+<pre class="signature"><code>class TrustedKeys</code></pre>
+<p>Persists trusted Ed25519 keys and labels in OpenSSH format. Updates preserve unrecognized lines.</p>
+<section class="symbol" id="TrustedKeys.TrustedKeys">
+<h3><span class="kind">constructor</span> TrustedKeys.TrustedKeys</h3>
+<pre class="signature"><code>public TrustedKeys(string path)</code></pre>
+<p>Loads keys from <code>path</code>. A missing file starts an empty list.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>an empty path keeps the list in memory</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>if the file exists and cannot be read</li>
+</ul>
+</section>
+<section class="symbol" id="TrustedKeys.length">
+<h3><span class="kind">property</span> TrustedKeys.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of trusted keys.</p>
+</section>
+<section class="symbol" id="TrustedKeys.list">
+<h3><span class="kind">method</span> TrustedKeys.list</h3>
+<pre class="signature"><code>public Vector&lt;TrustedKey&gt; list()</code></pre>
+<p>Returns a new vector of the stored entries in file order.</p>
+</section>
+<section class="symbol" id="TrustedKeys.contains">
+<h3><span class="kind">method</span> TrustedKeys.contains</h3>
+<pre class="signature"><code>public bool contains(PublicKey key)</code></pre>
+<p>Whether the key is in the file.</p>
+</section>
+<section class="symbol" id="TrustedKeys.labelOf">
+<h3><span class="kind">method</span> TrustedKeys.labelOf</h3>
+<pre class="signature"><code>public string labelOf(PublicKey key)</code></pre>
+<p>The label a trusted key was given.</p>
+<h4>Returns</h4>
+<p>the label, or &quot;&quot; when the key is not trusted</p>
+</section>
+<section class="symbol" id="TrustedKeys.add">
+<h3><span class="kind">method</span> TrustedKeys.add</h3>
+<pre class="signature"><code>public void add(PublicKey key, string label)</code></pre>
+<p>Trusts <code>key</code>, or relabels it when it is already trusted, and saves.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to trust</dd>
+<dt><code>label</code></dt><dd>its name; line breaks become spaces and null is &quot;&quot;</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;No key to trust&quot; when <code>key</code> is null</li>
+<li>&quot;Cannot save the trusted keys to &lt;path&gt;&quot; when the file cannot be written or its mode cannot be set</li>
+</ul>
+</section>
+<section class="symbol" id="TrustedKeys.addLine">
+<h3><span class="kind">method</span> TrustedKeys.addLine</h3>
+<pre class="signature"><code>public bool addLine(string line)</code></pre>
+<p>Trusts the key in an OpenSSH key line, labelled as the line labels it, and saves.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>an <code>authorized_keys</code> or <code>known_hosts</code> line</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, saving nothing, when <code>line</code> is null or holds no Ed25519 key</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot save the trusted keys to &lt;path&gt;&quot; when the file cannot be written or its mode cannot be set</li>
+</ul>
+<p class="see">See also: <a href="../../Crypto/Keys/SigningKey.html#PublicKey.fromOpenSSH"><code>PublicKey.fromOpenSSH</code></a></p>
+</section>
+<section class="symbol" id="TrustedKeys.remove">
+<h3><span class="kind">method</span> TrustedKeys.remove</h3>
+<pre class="signature"><code>public bool remove(PublicKey key)</code></pre>
+<p>Stops trusting <code>key</code> and saves.</p>
+<h4>Returns</h4>
+<p>false, saving nothing, when the key was not trusted</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot save the trusted keys to &lt;path&gt;&quot; when the file cannot be written or its mode cannot be set</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

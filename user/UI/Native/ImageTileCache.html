@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageTileCache · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ImageTileCache</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ImageTileCache;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Allocates atlas slots, schedules image decoding and uploads completed tiles. The caller supplies images through IImageGridSource.</p>
+<ul class="contents">
+<li><a href="#ImageTileTier"><code>ImageTileTier</code></a> <span class="kind">enum</span> Selects the resolution and cache used for an image request.</li>
+<li><a href="#IImageGridSource"><code>IImageGridSource</code></a> <span class="kind">interface</span> Data source contract decoupling ImageGrid/ImageGallery from domain-specific catalogs or disk formats.</li>
+<li><a href="#ImageAtlasSlotCoords"><code>ImageAtlasSlotCoords</code></a> <span class="kind">class</span> Texture-array layer and pixel origin assigned to an atlas slot.</li>
+<li><a href="#ImageAtlasAllocator"><code>ImageAtlasAllocator</code></a> <span class="kind">class</span> Spatial-distance-weighted LRU slot allocator for paged GPU texture_2d_array atlases. Keeps visible and pinned items resident and evicts the farthest off-screen unpinned slot first.</li>
+<li><a href="#ImageMicroAtlas"><code>ImageMicroAtlas</code></a> <span class="kind">class</span> Permanent whole-collection micro-thumbnail atlas (default 32x32 RGBA8 cells in 4096x4096 layers). One 4096x4096 layer holds 16,384 items; 4 layers hold 65,536 items permanently in VRAM.</li>
+<li><a href="#ImageThumbnailAtlas"><code>ImageThumbnailAtlas</code></a> <span class="kind">class</span> Dynamic LRU grid thumbnail atlas (default 256x256 RGBA8 cells in 4096x4096 layers).</li>
+<li><a href="#ImagePreviewEntry"><code>ImagePreviewEntry</code></a> <span class="kind">class</span> Cached preview texture and the pin and usage information used for eviction.</li>
+<li><a href="#ImagePreviewCache"><code>ImagePreviewCache</code></a> <span class="kind">class</span> Bounded VRAM LRU cache for high-resolution viewer previews (&lt;= 2048 px) with active-item pinning.</li>
+<li><a href="#ImageTileRequest"><code>ImageTileRequest</code></a> <span class="kind">class</span> Tile decode request with its item, tier, requested size and viewport generation.</li>
+<li><a href="#ImageTileWork"><code>ImageTileWork</code></a> <span class="kind">class</span> Input and decoded images passed between a tile worker and the upload queue.</li>
+<li><a href="#ImageTileStreamer"><code>ImageTileStreamer</code></a> <span class="kind">class</span> 4-lane priority image streamer with scroll-generation cancellation and frame-budgeted GPU uploads.</li>
+</ul>
+<section class="symbol" id="ImageTileTier">
+<h2><span class="kind">enum</span> ImageTileTier</h2>
+<pre class="signature"><code>enum ImageTileTier</code></pre>
+<p>Selects the resolution and cache used for an image request.</p>
+<section class="symbol" id="ImageTileTier.IMAGE_TILE_MICRO">
+<h3><span class="kind">value</span> ImageTileTier.IMAGE_TILE_MICRO</h3>
+<pre class="signature"><code>IMAGE_TILE_MICRO = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageTileTier.IMAGE_TILE_THUMBNAIL">
+<h3><span class="kind">value</span> ImageTileTier.IMAGE_TILE_THUMBNAIL</h3>
+<pre class="signature"><code>IMAGE_TILE_THUMBNAIL = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageTileTier.IMAGE_TILE_PREVIEW">
+<h3><span class="kind">value</span> ImageTileTier.IMAGE_TILE_PREVIEW</h3>
+<pre class="signature"><code>IMAGE_TILE_PREVIEW = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGridSource">
+<h2><span class="kind">interface</span> IImageGridSource</h2>
+<pre class="signature"><code>interface IImageGridSource</code></pre>
+<p>Data source contract decoupling ImageGrid/ImageGallery from domain-specific catalogs or disk formats.</p>
+<section class="symbol" id="IImageGridSource.itemCount">
+<h3><span class="kind">method</span> IImageGridSource.itemCount</h3>
+<pre class="signature"><code>int itemCount()</code></pre>
+<p>Returns the number of source items available to the image grid.</p>
+</section>
+<section class="symbol" id="IImageGridSource.itemAspectRatio">
+<h3><span class="kind">method</span> IImageGridSource.itemAspectRatio</h3>
+<pre class="signature"><code>float itemAspectRatio(int index)</code></pre>
+<p>Returns the source image's width-to-height ratio for layout.</p>
+</section>
+<section class="symbol" id="IImageGridSource.itemHasKnownAspectRatio">
+<h3><span class="kind">method</span> IImageGridSource.itemHasKnownAspectRatio</h3>
+<pre class="signature"><code>bool itemHasKnownAspectRatio(int index)</code></pre>
+<p>True when the source already knows the item's real aspect ratio, so a decoded tile's (possibly rotated or cropped) aspect never overrides it.</p>
+</section>
+<section class="symbol" id="IImageGridSource.itemDimmed">
+<h3><span class="kind">method</span> IImageGridSource.itemDimmed</h3>
+<pre class="signature"><code>bool itemDimmed(int index)</code></pre>
+<p>Reports whether the source item should use the dimmed tile style.</p>
+</section>
+<section class="symbol" id="IImageGridSource.itemFlagged">
+<h3><span class="kind">method</span> IImageGridSource.itemFlagged</h3>
+<pre class="signature"><code>bool itemFlagged(int index)</code></pre>
+<p>Reports whether the source item should draw its flag marker.</p>
+</section>
+<section class="symbol" id="IImageGridSource.decodeItem">
+<h3><span class="kind">method</span> IImageGridSource.decodeItem</h3>
+<pre class="signature"><code>Image decodeItem(int index, int maxEdge)</code></pre>
+<p>Decodes an image for the requested item and size for the tile worker.</p>
+</section>
+<section class="symbol" id="IImageGridSource.onAspectRatioResolved">
+<h3><span class="kind">method</span> IImageGridSource.onAspectRatioResolved</h3>
+<pre class="signature"><code>void onAspectRatioResolved(int index, float aspectRatio)</code></pre>
+<p>Receives the measured aspect ratio after image decoding.</p>
+</section>
+</section>
+<section class="symbol" id="ImageAtlasSlotCoords">
+<h2><span class="kind">class</span> ImageAtlasSlotCoords</h2>
+<pre class="signature"><code>class ImageAtlasSlotCoords</code></pre>
+<p>Texture-array layer and pixel origin assigned to an atlas slot.</p>
+<section class="symbol" id="ImageAtlasSlotCoords.layer">
+<h3><span class="kind">field</span> ImageAtlasSlotCoords.layer</h3>
+<pre class="signature"><code>public int layer</code></pre>
+<p>Texture-array layer containing this atlas slot.</p>
+</section>
+<section class="symbol" id="ImageAtlasSlotCoords.pixelX">
+<h3><span class="kind">field</span> ImageAtlasSlotCoords.pixelX</h3>
+<pre class="signature"><code>public int pixelX</code></pre>
+<p>Horizontal pixel offset of the slot within its layer.</p>
+</section>
+<section class="symbol" id="ImageAtlasSlotCoords.pixelY">
+<h3><span class="kind">field</span> ImageAtlasSlotCoords.pixelY</h3>
+<pre class="signature"><code>public int pixelY</code></pre>
+<p>Vertical pixel offset of the slot within its layer.</p>
+</section>
+<section class="symbol" id="ImageAtlasSlotCoords.ImageAtlasSlotCoords">
+<h3><span class="kind">constructor</span> ImageAtlasSlotCoords.ImageAtlasSlotCoords</h3>
+<pre class="signature"><code>public ImageAtlasSlotCoords(int layer, int pixelX, int pixelY)</code></pre>
+<p>Locates a cell by texture layer and pixel origin.</p>
+</section>
+</section>
+<section class="symbol" id="ImageAtlasAllocator">
+<h2><span class="kind">class</span> ImageAtlasAllocator</h2>
+<pre class="signature"><code>class ImageAtlasAllocator</code></pre>
+<p>Spatial-distance-weighted LRU slot allocator for paged GPU texture_2d_array atlases. Keeps visible and pinned items resident and evicts the farthest off-screen unpinned slot first.</p>
+<h4>Example: Assign and release a thumbnail slot</h4>
+<pre class="example"><code>import Library.UI.Native.ImageTileCache;
+
+var slots = ImageAtlasAllocator(64, 16, 1);
+int first = slots.acquire(12, 12);
+if (first &lt; 0 || slots.lookupSlot(12) != first) { return 1; }
+slots.releaseItem(12);</code></pre>
+<section class="symbol" id="ImageAtlasAllocator.pageSize">
+<h3><span class="kind">field</span> ImageAtlasAllocator.pageSize</h3>
+<pre class="signature"><code>public int pageSize</code></pre>
+<p>Side length in pixels of one atlas layer.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.cellSize">
+<h3><span class="kind">field</span> ImageAtlasAllocator.cellSize</h3>
+<pre class="signature"><code>public int cellSize</code></pre>
+<p>Side length in pixels of one atlas cell.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.cellsPerRow">
+<h3><span class="kind">field</span> ImageAtlasAllocator.cellsPerRow</h3>
+<pre class="signature"><code>public int cellsPerRow</code></pre>
+<p>Number of cells that fit across one atlas page.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.cellsPerLayer">
+<h3><span class="kind">field</span> ImageAtlasAllocator.cellsPerLayer</h3>
+<pre class="signature"><code>public int cellsPerLayer</code></pre>
+<p>Number of cells available in one texture-array layer.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.layerCount">
+<h3><span class="kind">field</span> ImageAtlasAllocator.layerCount</h3>
+<pre class="signature"><code>public int layerCount</code></pre>
+<p>Number of layers in the atlas texture.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.totalSlots">
+<h3><span class="kind">field</span> ImageAtlasAllocator.totalSlots</h3>
+<pre class="signature"><code>public int totalSlots</code></pre>
+<p>Total number of cells the atlas can hold.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.usedCount">
+<h3><span class="kind">field</span> ImageAtlasAllocator.usedCount</h3>
+<pre class="signature"><code>public int usedCount</code></pre>
+<p>Number of atlas slots currently assigned to items.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.ImageAtlasAllocator">
+<h3><span class="kind">constructor</span> ImageAtlasAllocator.ImageAtlasAllocator</h3>
+<pre class="signature"><code>public ImageAtlasAllocator(int pageSize = 4096, int cellSize = 256, int layerCount = 4)</code></pre>
+<p>Partitions the requested texture-array pages into equal square cells and tracks slot assignments.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.lookupSlot">
+<h3><span class="kind">method</span> ImageAtlasAllocator.lookupSlot</h3>
+<pre class="signature"><code>public int lookupSlot(int itemIndex)</code></pre>
+<p>Returns the atlas slot assigned to an item, or -1 for an uncached item.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.touch">
+<h3><span class="kind">method</span> ImageAtlasAllocator.touch</h3>
+<pre class="signature"><code>public void touch(int itemIndex)</code></pre>
+<p>Marks an item's atlas slot as recently used for eviction decisions.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.setPinned">
+<h3><span class="kind">method</span> ImageAtlasAllocator.setPinned</h3>
+<pre class="signature"><code>public void setPinned(int itemIndex, bool pinned)</code></pre>
+<p>Changes whether the item's atlas slot can be evicted.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.releaseItem">
+<h3><span class="kind">method</span> ImageAtlasAllocator.releaseItem</h3>
+<pre class="signature"><code>public void releaseItem(int itemIndex)</code></pre>
+<p>Releases an item's claim on an atlas slot.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.clear">
+<h3><span class="kind">method</span> ImageAtlasAllocator.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Returns all atlas slots to the unassigned state.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.coordsOf">
+<h3><span class="kind">method</span> ImageAtlasAllocator.coordsOf</h3>
+<pre class="signature"><code>public ImageAtlasSlotCoords coordsOf(int slot)</code></pre>
+<p>Converts a slot number into its layer and pixel origin.</p>
+</section>
+<section class="symbol" id="ImageAtlasAllocator.acquire">
+<h3><span class="kind">method</span> ImageAtlasAllocator.acquire</h3>
+<pre class="signature"><code>public int acquire(int itemIndex, int viewportCenterIndex)</code></pre>
+<p>Acquire a slot for itemIndex. Evicts the farthest off-screen unpinned slot when full.</p>
+</section>
+</section>
+<section class="symbol" id="ImageMicroAtlas">
+<h2><span class="kind">class</span> ImageMicroAtlas</h2>
+<pre class="signature"><code>class ImageMicroAtlas</code></pre>
+<p>Permanent whole-collection micro-thumbnail atlas (default 32x32 RGBA8 cells in 4096x4096 layers). One 4096x4096 layer holds 16,384 items; 4 layers hold 65,536 items permanently in VRAM.</p>
+<section class="symbol" id="ImageMicroAtlas.pageSize">
+<h3><span class="kind">field</span> ImageMicroAtlas.pageSize</h3>
+<pre class="signature"><code>public int pageSize</code></pre>
+<p>Side length in pixels of one atlas layer.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.cellSize">
+<h3><span class="kind">field</span> ImageMicroAtlas.cellSize</h3>
+<pre class="signature"><code>public int cellSize</code></pre>
+<p>Side length in pixels of one atlas cell.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.cellsPerRow">
+<h3><span class="kind">field</span> ImageMicroAtlas.cellsPerRow</h3>
+<pre class="signature"><code>public int cellsPerRow</code></pre>
+<p>Number of cells that fit across one atlas page.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.cellsPerLayer">
+<h3><span class="kind">field</span> ImageMicroAtlas.cellsPerLayer</h3>
+<pre class="signature"><code>public int cellsPerLayer</code></pre>
+<p>Number of cells available in one texture-array layer.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.layerCount">
+<h3><span class="kind">field</span> ImageMicroAtlas.layerCount</h3>
+<pre class="signature"><code>public int layerCount</code></pre>
+<p>Number of layers in the atlas texture.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.totalSlots">
+<h3><span class="kind">field</span> ImageMicroAtlas.totalSlots</h3>
+<pre class="signature"><code>public int totalSlots</code></pre>
+<p>Total number of cells the atlas can hold.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.texture">
+<h3><span class="kind">field</span> ImageMicroAtlas.texture</h3>
+<pre class="signature"><code>public GPUTexture2DArray texture</code></pre>
+<p>GPU texture holding the cached image data.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.ImageMicroAtlas">
+<h3><span class="kind">constructor</span> ImageMicroAtlas.ImageMicroAtlas</h3>
+<pre class="signature"><code>public ImageMicroAtlas(GPUDevice device, int itemCapacity, int pageSize = 4096, int cellSize = 32)</code></pre>
+<p>Allocates a GPU atlas with capacity for the source items at the requested cell size.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.hasSlot">
+<h3><span class="kind">method</span> ImageMicroAtlas.hasSlot</h3>
+<pre class="signature"><code>public bool hasSlot(int slot)</code></pre>
+<p>Whether a cell has been uploaded, so the grid draws a placeholder and not an empty atlas cell.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.uploadedCount">
+<h3><span class="kind">method</span> ImageMicroAtlas.uploadedCount</h3>
+<pre class="signature"><code>public int uploadedCount()</code></pre>
+<p>Number of micro-atlas slots known to contain uploaded pixels.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.markSlotUploaded">
+<h3><span class="kind">method</span> ImageMicroAtlas.markSlotUploaded</h3>
+<pre class="signature"><code>public void markSlotUploaded(int slot)</code></pre>
+<p>Marks an existing slot as containing valid micro-thumbnail data.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.layerOf">
+<h3><span class="kind">method</span> ImageMicroAtlas.layerOf</h3>
+<pre class="signature"><code>public int layerOf(int slot)</code></pre>
+<p>Returns the texture-array layer for a micro-thumbnail slot.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.pixelXOf">
+<h3><span class="kind">method</span> ImageMicroAtlas.pixelXOf</h3>
+<pre class="signature"><code>public int pixelXOf(int slot)</code></pre>
+<p>Returns the slot's horizontal pixel origin within the texture layer.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.pixelYOf">
+<h3><span class="kind">method</span> ImageMicroAtlas.pixelYOf</h3>
+<pre class="signature"><code>public int pixelYOf(int slot)</code></pre>
+<p>Returns the slot's vertical pixel origin within the texture layer.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.uploadCell">
+<h3><span class="kind">method</span> ImageMicroAtlas.uploadCell</h3>
+<pre class="signature"><code>public void uploadCell(int slot, Image tile)</code></pre>
+<p>Copies the decoded micro-thumbnail into the specified atlas cell.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.uploadLayerBytes">
+<h3><span class="kind">method</span> ImageMicroAtlas.uploadLayerBytes</h3>
+<pre class="signature"><code>public void uploadLayerBytes(int layer, Array&lt;unsigned char&gt; rgbaBytes)</code></pre>
+<p>Uploads the packed pixel bytes for one atlas texture layer.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.saveCellPalette">
+<h3><span class="kind">method</span> ImageMicroAtlas.saveCellPalette</h3>
+<pre class="signature"><code>class void saveCellPalette(string atlasPath, int count, int cellSize, Array&lt;unsigned char&gt; cellData)</code></pre>
+<p>Persist packed micro-atlas header and raw RGBA8 cell data for warm startup.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.loadFromMappedFile">
+<h3><span class="kind">method</span> ImageMicroAtlas.loadFromMappedFile</h3>
+<pre class="signature"><code>public int loadFromMappedFile(string atlasPath)</code></pre>
+<p>Reads saved atlas data from a mapped file into the micro-thumbnail atlas.</p>
+</section>
+<section class="symbol" id="ImageMicroAtlas.close">
+<h3><span class="kind">method</span> ImageMicroAtlas.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the GPU texture backing the micro-thumbnail atlas.</p>
+</section>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas">
+<h2><span class="kind">class</span> ImageThumbnailAtlas</h2>
+<pre class="signature"><code>class ImageThumbnailAtlas</code></pre>
+<p>Dynamic LRU grid thumbnail atlas (default 256x256 RGBA8 cells in 4096x4096 layers).</p>
+<section class="symbol" id="ImageThumbnailAtlas.pageSize">
+<h3><span class="kind">field</span> ImageThumbnailAtlas.pageSize</h3>
+<pre class="signature"><code>public int pageSize</code></pre>
+<p>Side length in pixels of one atlas layer.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.cellSize">
+<h3><span class="kind">field</span> ImageThumbnailAtlas.cellSize</h3>
+<pre class="signature"><code>public int cellSize</code></pre>
+<p>Side length in pixels of one atlas cell.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.layerCount">
+<h3><span class="kind">field</span> ImageThumbnailAtlas.layerCount</h3>
+<pre class="signature"><code>public int layerCount</code></pre>
+<p>Number of layers in the atlas texture.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.texture">
+<h3><span class="kind">field</span> ImageThumbnailAtlas.texture</h3>
+<pre class="signature"><code>public GPUTexture2DArray texture</code></pre>
+<p>GPU texture holding the cached image data.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.allocator">
+<h3><span class="kind">field</span> ImageThumbnailAtlas.allocator</h3>
+<pre class="signature"><code>public ImageAtlasAllocator allocator</code></pre>
+<p>Tracks slot ownership and eviction for the thumbnail atlas.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.ImageThumbnailAtlas">
+<h3><span class="kind">constructor</span> ImageThumbnailAtlas.ImageThumbnailAtlas</h3>
+<pre class="signature"><code>public ImageThumbnailAtlas(GPUDevice device, int layerCount = 4, int pageSize = 4096, int cellSize = 256)</code></pre>
+<p>Allocates thumbnail texture layers and creates their slot allocator.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.lookupSlot">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.lookupSlot</h3>
+<pre class="signature"><code>public int lookupSlot(int itemIndex)</code></pre>
+<p>Returns the atlas slot assigned to an item, or -1 for an uncached item.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.touch">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.touch</h3>
+<pre class="signature"><code>public void touch(int itemIndex)</code></pre>
+<p>Marks an item's atlas slot as recently used for eviction decisions.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.setPinned">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.setPinned</h3>
+<pre class="signature"><code>public void setPinned(int itemIndex, bool pinned)</code></pre>
+<p>Changes whether the item's atlas slot can be evicted.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.releaseItem">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.releaseItem</h3>
+<pre class="signature"><code>public void releaseItem(int itemIndex)</code></pre>
+<p>Releases an item's claim on an atlas slot.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.clear">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Drops the thumbnail atlas's slot assignments.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.coordsOf">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.coordsOf</h3>
+<pre class="signature"><code>public ImageAtlasSlotCoords coordsOf(int slot)</code></pre>
+<p>Converts a slot number into its layer and pixel origin.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.uploadTile">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.uploadTile</h3>
+<pre class="signature"><code>public int uploadTile(int itemIndex, Image tile, int viewportCenterIndex)</code></pre>
+<p>Uploads a decoded thumbnail into the atlas slot assigned to an item.</p>
+</section>
+<section class="symbol" id="ImageThumbnailAtlas.close">
+<h3><span class="kind">method</span> ImageThumbnailAtlas.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the thumbnail atlas texture and clears its slot state.</p>
+</section>
+</section>
+<section class="symbol" id="ImagePreviewEntry">
+<h2><span class="kind">class</span> ImagePreviewEntry</h2>
+<pre class="signature"><code>class ImagePreviewEntry</code></pre>
+<p>Cached preview texture and the pin and usage information used for eviction.</p>
+<section class="symbol" id="ImagePreviewEntry.itemIndex">
+<h3><span class="kind">field</span> ImagePreviewEntry.itemIndex</h3>
+<pre class="signature"><code>public int itemIndex</code></pre>
+<p>Index of the item in the image source.</p>
+</section>
+<section class="symbol" id="ImagePreviewEntry.texture">
+<h3><span class="kind">field</span> ImagePreviewEntry.texture</h3>
+<pre class="signature"><code>public GPUTexture2D texture</code></pre>
+<p>GPU texture holding the cached image data.</p>
+</section>
+<section class="symbol" id="ImagePreviewEntry.lastUsedTick">
+<h3><span class="kind">field</span> ImagePreviewEntry.lastUsedTick</h3>
+<pre class="signature"><code>public unsigned long long lastUsedTick</code></pre>
+<p>Usage counter recorded when the preview was last touched.</p>
+</section>
+<section class="symbol" id="ImagePreviewEntry.pinned">
+<h3><span class="kind">field</span> ImagePreviewEntry.pinned</h3>
+<pre class="signature"><code>public bool pinned</code></pre>
+<p>Whether this preview is protected from normal cache eviction.</p>
+</section>
+<section class="symbol" id="ImagePreviewEntry.ImagePreviewEntry">
+<h3><span class="kind">constructor</span> ImagePreviewEntry.ImagePreviewEntry</h3>
+<pre class="signature"><code>public ImagePreviewEntry(int itemIndex, GPUTexture2D texture, unsigned long long tick, bool pinned)</code></pre>
+<p>Tracks one item's texture, its last use and whether eviction is allowed.</p>
+</section>
+</section>
+<section class="symbol" id="ImagePreviewCache">
+<h2><span class="kind">class</span> ImagePreviewCache</h2>
+<pre class="signature"><code>class ImagePreviewCache</code></pre>
+<p>Bounded VRAM LRU cache for high-resolution viewer previews (&lt;= 2048 px) with active-item pinning.</p>
+<section class="symbol" id="ImagePreviewCache.capacity">
+<h3><span class="kind">field</span> ImagePreviewCache.capacity</h3>
+<pre class="signature"><code>public int capacity</code></pre>
+<p>Maximum number of cached preview entries.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.ImagePreviewCache">
+<h3><span class="kind">constructor</span> ImagePreviewCache.ImagePreviewCache</h3>
+<pre class="signature"><code>public ImagePreviewCache(GPUDevice device, int capacity = 16)</code></pre>
+<p>Starts a bounded cache of device-owned preview textures.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.length">
+<h3><span class="kind">property</span> ImagePreviewCache.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>Number of image previews currently cached.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.activeItem">
+<h3><span class="kind">method</span> ImagePreviewCache.activeItem</h3>
+<pre class="signature"><code>public int activeItem()</code></pre>
+<p>Returns the source index currently treated as active by the preview cache.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.noteHover">
+<h3><span class="kind">method</span> ImagePreviewCache.noteHover</h3>
+<pre class="signature"><code>public void noteHover(int itemIndex)</code></pre>
+<p>Updates the cache's current hover candidate.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.noteMouseDown">
+<h3><span class="kind">method</span> ImagePreviewCache.noteMouseDown</h3>
+<pre class="signature"><code>public void noteMouseDown(int itemIndex)</code></pre>
+<p>Records a pressed item as a candidate for preview loading.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.hoverItem">
+<h3><span class="kind">method</span> ImagePreviewCache.hoverItem</h3>
+<pre class="signature"><code>public int hoverItem()</code></pre>
+<p>Returns the current hover candidate's source index.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.mouseDownItem">
+<h3><span class="kind">method</span> ImagePreviewCache.mouseDownItem</h3>
+<pre class="signature"><code>public int mouseDownItem()</code></pre>
+<p>Returns the source index of the item recorded at pointer press.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.setActiveItem">
+<h3><span class="kind">method</span> ImagePreviewCache.setActiveItem</h3>
+<pre class="signature"><code>public void setActiveItem(int itemIndex)</code></pre>
+<p>Updates the active viewer index used to prioritize and pin its preview.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.has">
+<h3><span class="kind">method</span> ImagePreviewCache.has</h3>
+<pre class="signature"><code>public bool has(int itemIndex)</code></pre>
+<p>Reports whether the preview cache contains the source item.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.getTexture">
+<h3><span class="kind">method</span> ImagePreviewCache.getTexture</h3>
+<pre class="signature"><code>public GPUTexture2D? getTexture(int itemIndex)</code></pre>
+<p>Returns the preview texture for the item when cached.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.evictItem">
+<h3><span class="kind">method</span> ImagePreviewCache.evictItem</h3>
+<pre class="signature"><code>public void evictItem(int itemIndex)</code></pre>
+<p>Removes the item's preview and releases its texture.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.uploadImage">
+<h3><span class="kind">method</span> ImagePreviewCache.uploadImage</h3>
+<pre class="signature"><code>public GPUTexture2D uploadImage(int itemIndex, Image img)</code></pre>
+<p>Uploads the decoded preview and updates the cache entry for its source index.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.clear">
+<h3><span class="kind">method</span> ImagePreviewCache.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Releases the textures held by all cached previews.</p>
+</section>
+<section class="symbol" id="ImagePreviewCache.close">
+<h3><span class="kind">method</span> ImagePreviewCache.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases all preview textures.</p>
+</section>
+</section>
+<section class="symbol" id="ImageTileRequest">
+<h2><span class="kind">class</span> ImageTileRequest</h2>
+<pre class="signature"><code>class ImageTileRequest</code></pre>
+<p>Tile decode request with its item, tier, requested size and viewport generation.</p>
+<section class="symbol" id="ImageTileRequest.itemIndex">
+<h3><span class="kind">field</span> ImageTileRequest.itemIndex</h3>
+<pre class="signature"><code>public int itemIndex</code></pre>
+<p>Index of the item in the image source.</p>
+</section>
+<section class="symbol" id="ImageTileRequest.lane">
+<h3><span class="kind">field</span> ImageTileRequest.lane</h3>
+<pre class="signature"><code>public int lane</code></pre>
+<p>Priority or resolution lane selected for this decode request.</p>
+</section>
+<section class="symbol" id="ImageTileRequest.targetSize">
+<h3><span class="kind">field</span> ImageTileRequest.targetSize</h3>
+<pre class="signature"><code>public int targetSize</code></pre>
+<p>Requested size of the decoded image.</p>
+</section>
+<section class="symbol" id="ImageTileRequest.generation">
+<h3><span class="kind">field</span> ImageTileRequest.generation</h3>
+<pre class="signature"><code>public unsigned long long generation</code></pre>
+<p>Generation used to discard events from a previous lifetime.</p>
+</section>
+<section class="symbol" id="ImageTileRequest.ImageTileRequest">
+<h3><span class="kind">constructor</span> ImageTileRequest.ImageTileRequest</h3>
+<pre class="signature"><code>public ImageTileRequest(int itemIndex, int lane, int targetSize, unsigned long long generation)</code></pre>
+<p>Records the source item, scheduling lane, target size and request generation.</p>
+</section>
+</section>
+<section class="symbol" id="ImageTileWork">
+<h2><span class="kind">class</span> ImageTileWork</h2>
+<pre class="signature"><code>class ImageTileWork extends BackgroundJobWork</code></pre>
+<p>Input and decoded images passed between a tile worker and the upload queue.</p>
+<section class="symbol" id="ImageTileWork.source">
+<h3><span class="kind">field</span> ImageTileWork.source</h3>
+<pre class="signature"><code>public IImageGridSource source</code></pre>
+<p>Image source that supplies the decoded pixels.</p>
+</section>
+<section class="symbol" id="ImageTileWork.itemIndex">
+<h3><span class="kind">field</span> ImageTileWork.itemIndex</h3>
+<pre class="signature"><code>public int itemIndex</code></pre>
+<p>Index of the item in the image source.</p>
+</section>
+<section class="symbol" id="ImageTileWork.lane">
+<h3><span class="kind">field</span> ImageTileWork.lane</h3>
+<pre class="signature"><code>public int lane</code></pre>
+<p>Priority or resolution lane selected for this decode request.</p>
+</section>
+<section class="symbol" id="ImageTileWork.targetSize">
+<h3><span class="kind">field</span> ImageTileWork.targetSize</h3>
+<pre class="signature"><code>public int targetSize</code></pre>
+<p>Requested size of the decoded image.</p>
+</section>
+<section class="symbol" id="ImageTileWork.microSize">
+<h3><span class="kind">field</span> ImageTileWork.microSize</h3>
+<pre class="signature"><code>public int microSize</code></pre>
+<p>Requested side length of a companion micro-thumbnail.</p>
+</section>
+<section class="symbol" id="ImageTileWork.generation">
+<h3><span class="kind">field</span> ImageTileWork.generation</h3>
+<pre class="signature"><code>public unsigned long long generation</code></pre>
+<p>Generation used to discard events from a previous lifetime.</p>
+</section>
+<section class="symbol" id="ImageTileWork.decoded">
+<h3><span class="kind">field</span> ImageTileWork.decoded</h3>
+<pre class="signature"><code>public Image? decoded</code></pre>
+<p>Decoded primary image ready for upload, when available.</p>
+</section>
+<section class="symbol" id="ImageTileWork.decodedMicro">
+<h3><span class="kind">field</span> ImageTileWork.decodedMicro</h3>
+<pre class="signature"><code>public Image? decodedMicro</code></pre>
+<p>Companion micro-thumbnail produced by the worker.</p>
+</section>
+<section class="symbol" id="ImageTileWork.decodedAspect">
+<h3><span class="kind">field</span> ImageTileWork.decodedAspect</h3>
+<pre class="signature"><code>public float decodedAspect</code></pre>
+<p>Image width-to-height ratio discovered during decoding.</p>
+</section>
+<section class="symbol" id="ImageTileWork.succeeded">
+<h3><span class="kind">field</span> ImageTileWork.succeeded</h3>
+<pre class="signature"><code>public bool succeeded</code></pre>
+<p>Whether the worker completed decoding successfully.</p>
+</section>
+<section class="symbol" id="ImageTileWork.ImageTileWork">
+<h3><span class="kind">constructor</span> ImageTileWork.ImageTileWork</h3>
+<pre class="signature"><code>public ImageTileWork(IImageGridSource source, int itemIndex, int lane, int targetSize, int microSize, unsigned long long generation)</code></pre>
+<p>Prepares a decode job for the requested source item and viewport generation.</p>
+</section>
+</section>
+<section class="symbol" id="ImageTileStreamer">
+<h2><span class="kind">class</span> ImageTileStreamer</h2>
+<pre class="signature"><code>class ImageTileStreamer</code></pre>
+<p>4-lane priority image streamer with scroll-generation cancellation and frame-budgeted GPU uploads.</p>
+<p>Lanes: 0 = Active viewer &amp; hover high-res previews (ImagePreviewCache) 1 = Visible viewport grid thumbnails (ImageThumbnailAtlas + ImageMicroAtlas) 2 = Viewport prefetch halo thumbnails 3 = Whole-collection micro-thumbnail backfill (ImageMicroAtlas)</p>
+<section class="symbol" id="ImageTileStreamer.totalSubmitted">
+<h3><span class="kind">field</span> ImageTileStreamer.totalSubmitted</h3>
+<pre class="signature"><code>public int totalSubmitted</code></pre>
+<p>Cumulative number of requests submitted to workers.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.totalUploaded">
+<h3><span class="kind">field</span> ImageTileStreamer.totalUploaded</h3>
+<pre class="signature"><code>public int totalUploaded</code></pre>
+<p>Cumulative number of successful uploads.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.totalDroppedStale">
+<h3><span class="kind">field</span> ImageTileStreamer.totalDroppedStale</h3>
+<pre class="signature"><code>public int totalDroppedStale</code></pre>
+<p>Cumulative count of decoded requests discarded after their generation expired.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.totalCancelledGenerations">
+<h3><span class="kind">field</span> ImageTileStreamer.totalCancelledGenerations</h3>
+<pre class="signature"><code>public int totalCancelledGenerations</code></pre>
+<p>Number of viewport generations retired by the streamer.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.aspectRatiosUpdated">
+<h3><span class="kind">field</span> ImageTileStreamer.aspectRatiosUpdated</h3>
+<pre class="signature"><code>public bool aspectRatiosUpdated</code></pre>
+<p>Tracks changes to source aspect ratios discovered during decode.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.ImageTileStreamer">
+<h3><span class="kind">constructor</span> ImageTileStreamer.ImageTileStreamer</h3>
+<pre class="signature"><code>public ImageTileStreamer(IImageGridSource source, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, int workerCount = 4, int maxInFlight = 24)</code></pre>
+<p>Connects background decode workers to the GPU atlases and preview cache with a bounded number of jobs in flight.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.requestKey">
+<h3><span class="kind">method</span> ImageTileStreamer.requestKey</h3>
+<pre class="signature"><code>class long long requestKey(int itemIndex, int lane)</code></pre>
+<p>Builds the deduplication key for a source index and decode lane.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.workerDecode">
+<h3><span class="kind">method</span> ImageTileStreamer.workerDecode</h3>
+<pre class="signature"><code>class BackgroundJobCompletionKind workerDecode(BackgroundJobWork rawWork, BackgroundJobCancellation cancel)</code></pre>
+<p>Runs the source decode on a worker and records output for the upload stage.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.scrollGeneration">
+<h3><span class="kind">method</span> ImageTileStreamer.scrollGeneration</h3>
+<pre class="signature"><code>public unsigned long long scrollGeneration()</code></pre>
+<p>Returns the current viewport generation associated with tile requests.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.beginViewportJump">
+<h3><span class="kind">method</span> ImageTileStreamer.beginViewportJump</h3>
+<pre class="signature"><code>public void beginViewportJump(int newCenterIndex)</code></pre>
+<p>Retires obsolete viewport requests and starts a new scroll generation.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.requestPreview">
+<h3><span class="kind">method</span> ImageTileStreamer.requestPreview</h3>
+<pre class="signature"><code>public void requestPreview(int itemIndex, int maxEdge = 2048)</code></pre>
+<p>Queues a preview decode for the selected item and maximum edge length.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.requestActivePreview">
+<h3><span class="kind">method</span> ImageTileStreamer.requestActivePreview</h3>
+<pre class="signature"><code>public void requestActivePreview(int itemIndex, int maxEdge = 2048)</code></pre>
+<p>Prioritizes the preview for the active viewer item.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.requestThumbnail">
+<h3><span class="kind">method</span> ImageTileStreamer.requestThumbnail</h3>
+<pre class="signature"><code>public void requestThumbnail(int itemIndex, bool isVisible)</code></pre>
+<p>Queues a thumbnail decode for a grid item.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.requestMicro">
+<h3><span class="kind">method</span> ImageTileStreamer.requestMicro</h3>
+<pre class="signature"><code>public void requestMicro(int itemIndex)</code></pre>
+<p>Queues the lowest-resolution tile for a grid item.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.pumpDispatch">
+<h3><span class="kind">method</span> ImageTileStreamer.pumpDispatch</h3>
+<pre class="signature"><code>public int pumpDispatch()</code></pre>
+<p>Dispatches eligible pending requests to available workers.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.drainUploads">
+<h3><span class="kind">method</span> ImageTileStreamer.drainUploads</h3>
+<pre class="signature"><code>public int drainUploads(float budgetMs = 1.5f, bool allowHoverPreviews = true)</code></pre>
+<p>Processes decoded tiles on the render thread within the supplied time budget.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>budgetMs</code></dt><dd>time budget in milliseconds for this upload pass</dd>
+<dt><code>allowHoverPreviews</code></dt><dd>whether previews requested by hover are eligible for upload</dd>
+</dl>
+</section>
+<section class="symbol" id="ImageTileStreamer.outstanding">
+<h3><span class="kind">method</span> ImageTileStreamer.outstanding</h3>
+<pre class="signature"><code>public int outstanding()</code></pre>
+<p>Number of tile jobs currently in flight.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.pendingUploadCount">
+<h3><span class="kind">method</span> ImageTileStreamer.pendingUploadCount</h3>
+<pre class="signature"><code>public int pendingUploadCount()</code></pre>
+<p>Number of completed tile jobs awaiting upload.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.microUploadedCount">
+<h3><span class="kind">method</span> ImageTileStreamer.microUploadedCount</h3>
+<pre class="signature"><code>public int microUploadedCount()</code></pre>
+<p>Number of micro-thumbnail uploads recorded by the tile pipeline.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.thumbUploadedCount">
+<h3><span class="kind">method</span> ImageTileStreamer.thumbUploadedCount</h3>
+<pre class="signature"><code>public int thumbUploadedCount()</code></pre>
+<p>Number of thumbnail uploads recorded by the tile pipeline.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.pendingCount">
+<h3><span class="kind">method</span> ImageTileStreamer.pendingCount</h3>
+<pre class="signature"><code>public int pendingCount()</code></pre>
+<p>Requests queued, decoding, or decoded and waiting to upload.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.resetQueues">
+<h3><span class="kind">method</span> ImageTileStreamer.resetQueues</h3>
+<pre class="signature"><code>public void resetQueues()</code></pre>
+<p>Clears pending requests and resets the streamer's scheduling state.</p>
+</section>
+<section class="symbol" id="ImageTileStreamer.close">
+<h3><span class="kind">method</span> ImageTileStreamer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Stops tile work and releases the streamer's resources.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

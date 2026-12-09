@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DaemonControl · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li class="current"><a href="../../System/Daemon/index.html">System.Daemon</a>
+<ul>
+<li><a href="../../System/Daemon/Daemon.html">Daemon</a></li>
+<li><a href="../../System/Daemon/DaemonControl.html">DaemonControl</a></li>
+<li><a href="../../System/Daemon/DaemonControlFiles.html">DaemonControlFiles</a></li>
+<li><a href="../../System/Daemon/DaemonControlProtocol.html">DaemonControlProtocol</a></li>
+</ul>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DaemonControl</h1>
+<p class="crumbs"><a href="../../System/Daemon/index.html">System.Daemon</a></p>
+<pre class="import"><code>import Library.System.Daemon.DaemonControl;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The control record a daemon supervisor writes, and the names of the files around it.</p>
+<p>Applications use <code>DaemonController</code>. This module, with <code>DaemonControlFiles</code> and <code>DaemonControlProtocol</code>, is the lower layer the controller is built from, exported for conformance tests and callers that speak the protocol themselves. A record is three lines, <code>btrc-daemon-v1</code>, a 32-digit lowercase hex token and the supervisor's process id, each ending in &quot;\n&quot;. The process id is informational: the controller never signals it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControl;
+
+DaemonControlRecord record = DaemonControlRecord.parse(&quot;btrc-daemon-v1\n0123456789abcdef0123456789abcdef\n77\n&quot;);
+if (!record.valid || record.supervisorPid != 77) { return 1; }
+if (DaemonControlRecord.parse(&quot;btrc-daemon-v1\nshort\n77\n&quot;).valid) { return 1; }
+string stop = DaemonControlPaths.stop(&quot;/state/sync.control&quot;, record.token);
+if (stop != &quot;/state/sync.control.0123456789abcdef0123456789abcdef.stop&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DaemonControlRecord"><code>DaemonControlRecord</code></a> <span class="kind">class</span> A parsed control record: the supervisor's token and process id.</li>
+<li><a href="#DaemonControlPaths"><code>DaemonControlPaths</code></a> <span class="kind">class</span> The rules for daemon names and the paths of the files beside a control record.</li>
+</ul>
+<section class="symbol" id="DaemonControlRecord">
+<h2><span class="kind">class</span> DaemonControlRecord</h2>
+<pre class="signature"><code>class DaemonControlRecord</code></pre>
+<p>A parsed control record: the supervisor's token and process id.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControl;
+
+if (DaemonControlRecord().valid) { return 1; }
+if (!DaemonControlRecord.validToken(&quot;0123456789abcdef0123456789abcdef&quot;)) { return 1; }
+if (DaemonControlRecord.validToken(&quot;0123456789ABCDEF0123456789ABCDEF&quot;)) { return 1; }
+if (DaemonControlRecord.parsePid(&quot;1&quot;) != -1 || DaemonControlRecord.parsePid(&quot;2147483648&quot;) != -1) { return 1; }</code></pre>
+<section class="symbol" id="DaemonControlRecord.valid">
+<h3><span class="kind">field</span> DaemonControlRecord.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p>Whether the record parsed; the other fields mean nothing when it did not.</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.token">
+<h3><span class="kind">field</span> DaemonControlRecord.token</h3>
+<pre class="signature"><code>public string token</code></pre>
+<p>The supervisor's capability token; &quot;&quot; in an invalid record.</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.supervisorPid">
+<h3><span class="kind">field</span> DaemonControlRecord.supervisorPid</h3>
+<pre class="signature"><code>public int supervisorPid</code></pre>
+<p>The supervisor's process id, for information only; -1 in an invalid record.</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.DaemonControlRecord">
+<h3><span class="kind">constructor</span> DaemonControlRecord.DaemonControlRecord</h3>
+<pre class="signature"><code>public DaemonControlRecord()</code></pre>
+<p>Makes an invalid record.</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.validToken">
+<h3><span class="kind">method</span> DaemonControlRecord.validToken</h3>
+<pre class="signature"><code>class bool validToken(string token)</code></pre>
+<p>Whether a string has the form of a capability token.</p>
+<h4>Returns</h4>
+<p>true for exactly 32 lowercase hexadecimal digits</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.parsePid">
+<h3><span class="kind">method</span> DaemonControlRecord.parsePid</h3>
+<pre class="signature"><code>class int parsePid(string text)</code></pre>
+<p>Reads a record's process id.</p>
+<h4>Returns</h4>
+<p>the id; -1 unless the text is decimal digits only, fits in an <code>int</code> and is above 1</p>
+</section>
+<section class="symbol" id="DaemonControlRecord.parse">
+<h3><span class="kind">method</span> DaemonControlRecord.parse</h3>
+<pre class="signature"><code>class DaemonControlRecord parse(string content)</code></pre>
+<p>Parses a control record's text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the file's text: <code>btrc-daemon-v1</code>, the token and the process id, each followed by &quot;\n&quot;, and nothing else</dd>
+</dl>
+<h4>Returns</h4>
+<p>the record; one whose <code>valid</code> is false for any other text</p>
+</section>
+</section>
+<section class="symbol" id="DaemonControlPaths">
+<h2><span class="kind">class</span> DaemonControlPaths</h2>
+<pre class="signature"><code>class DaemonControlPaths</code></pre>
+<p>The rules for daemon names and the paths of the files beside a control record.</p>
+<p>For a control record <code>&lt;control&gt;</code> and token <code>&lt;token&gt;</code>, the stop request is <code>&lt;control&gt;.&lt;token&gt;.stop</code>, a probe is <code>&lt;control&gt;.&lt;token&gt;.probe.&lt;challenge&gt;</code> and its answer is that name followed by <code>.ack</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControl;
+
+if (!DaemonControlPaths.validDaemonName(&quot;sync-agent.v2&quot;) || DaemonControlPaths.validDaemonName(&quot;a/b&quot;)) { return 1; }
+string probe = DaemonControlPaths.probe(&quot;/s/a.control&quot;, &quot;t&quot;, &quot;c&quot;);
+if (DaemonControlPaths.acknowledgement(probe) != &quot;/s/a.control.t.probe.c.ack&quot;) { return 1; }
+if (!DaemonControlPaths.absolute(DaemonControlPaths.defaultDirectory())) { return 1; }</code></pre>
+<section class="symbol" id="DaemonControlPaths.validDaemonName">
+<h3><span class="kind">method</span> DaemonControlPaths.validDaemonName</h3>
+<pre class="signature"><code>class bool validDaemonName(string name)</code></pre>
+<p>Whether a name can name a daemon, and so its files.</p>
+<h4>Returns</h4>
+<p>true for a non-empty name of ASCII letters, digits, &quot;-&quot;, &quot;_&quot; and &quot;.&quot;, other than &quot;.&quot; and &quot;..&quot;</p>
+</section>
+<section class="symbol" id="DaemonControlPaths.absolute">
+<h3><span class="kind">method</span> DaemonControlPaths.absolute</h3>
+<pre class="signature"><code>class bool absolute(string path)</code></pre>
+<p>Whether a path is absolute under the target's rules.</p>
+<h4>Returns</h4>
+<p>false for null and &quot;&quot;</p>
+</section>
+<section class="symbol" id="DaemonControlPaths.defaultDirectory">
+<h3><span class="kind">method</span> DaemonControlPaths.defaultDirectory</h3>
+<pre class="signature"><code>class string defaultDirectory()</code></pre>
+<p>The directory that holds control records and logs unless a spec names others.</p>
+<p>On Unix it is <code>$HOME/.btrc/daemons</code> when <code>HOME</code> is absolute, and otherwise <code>btrc-daemons-&lt;euid&gt;</code> in <code>$TMPDIR</code>, or in <code>/tmp</code> when that is not absolute. On Windows it is <code>btrc\daemons</code> in the user's application state directory from <code>ApplicationDirectories</code>. It creates nothing.</p>
+<h4>Returns</h4>
+<p>the path; &quot;&quot; on Windows when the state directory cannot be resolved</p>
+</section>
+<section class="symbol" id="DaemonControlPaths.stop">
+<h3><span class="kind">method</span> DaemonControlPaths.stop</h3>
+<pre class="signature"><code>class string stop(string controlFile, string token)</code></pre>
+<p>The path of a stop request.</p>
+<h4>Returns</h4>
+<p><code>&lt;controlFile&gt;.&lt;token&gt;.stop</code></p>
+</section>
+<section class="symbol" id="DaemonControlPaths.probePrefix">
+<h3><span class="kind">method</span> DaemonControlPaths.probePrefix</h3>
+<pre class="signature"><code>class string probePrefix(string controlFile, string token)</code></pre>
+<p>The prefix every probe of a supervisor shares.</p>
+<h4>Returns</h4>
+<p><code>&lt;controlFile&gt;.&lt;token&gt;.probe</code></p>
+</section>
+<section class="symbol" id="DaemonControlPaths.probe">
+<h3><span class="kind">method</span> DaemonControlPaths.probe</h3>
+<pre class="signature"><code>class string probe(string controlFile, string token, string challenge)</code></pre>
+<p>The path of one probe.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>challenge</code></dt><dd>a fresh random token naming this probe</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>&lt;controlFile&gt;.&lt;token&gt;.probe.&lt;challenge&gt;</code></p>
+</section>
+<section class="symbol" id="DaemonControlPaths.acknowledgement">
+<h3><span class="kind">method</span> DaemonControlPaths.acknowledgement</h3>
+<pre class="signature"><code>class string acknowledgement(string probe)</code></pre>
+<p>The path where the supervisor answers a probe.</p>
+<h4>Returns</h4>
+<p>the probe's path followed by <code>.ack</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

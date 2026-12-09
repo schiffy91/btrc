@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIBindings · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li class="current"><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+<ul>
+<li><a href="../../UI/Declarative/Declarative.html">Declarative</a></li>
+<li><a href="../../UI/Declarative/UI.html">UI</a></li>
+<li><a href="../../UI/Declarative/UIBindings.html">UIBindings</a></li>
+<li><a href="../../UI/Declarative/UINode.html">UINode</a></li>
+<li><a href="../../UI/Declarative/UITemplate.html">UITemplate</a></li>
+<li><a href="../../UI/Declarative/UIWindow.html">UIWindow</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UIBindings</h1>
+<p class="crumbs"><a href="../../UI/Declarative/index.html">UI.Declarative</a></p>
+<pre class="import"><code>import Library.UI.Declarative.UIBindings;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reactive SAM callback contracts, mount instrumentation and O(1) native control bindings.</p>
+<ul class="contents">
+<li><a href="#IStringProvider"><code>IStringProvider</code></a> <span class="kind">interface</span> Supplies reactive text evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IBoolProvider"><code>IBoolProvider</code></a> <span class="kind">interface</span> Supplies a reactive boolean condition evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IDoubleProvider"><code>IDoubleProvider</code></a> <span class="kind">interface</span> Supplies a reactive floating-point value evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IIntProvider"><code>IIntProvider</code></a> <span class="kind">interface</span> Supplies a reactive integer value evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IImageProvider"><code>IImageProvider</code></a> <span class="kind">interface</span> Supplies a reactive decoded <code>Image</code> evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IImageHandleProvider"><code>IImageHandleProvider</code></a> <span class="kind">interface</span> Supplies a reactive platform <code>IImageHandle</code> evaluated inside a <code>ReactiveScope</code>.</li>
+<li><a href="#IUIAction"><code>IUIAction</code></a> <span class="kind">interface</span> Handles a zero-argument declarative UI action on the UI thread.</li>
+<li><a href="#IDoubleHandler"><code>IDoubleHandler</code></a> <span class="kind">interface</span> Receives a floating-point value change from a declarative control.</li>
+<li><a href="#IStringHandler"><code>IStringHandler</code></a> <span class="kind">interface</span> Receives a string value change or commit from a declarative control.</li>
+<li><a href="#IIntHandler"><code>IIntHandler</code></a> <span class="kind">interface</span> Receives an integer selection index from a declarative control.</li>
+<li><a href="#IUIDisposable"><code>IUIDisposable</code></a> <span class="kind">interface</span> Unsubscribes reactive observers and releases native references during unmount.</li>
+<li><a href="#UIMountStats"><code>UIMountStats</code></a> <span class="kind">class</span> Counters proving a declarative window mounts once and patches controls in O(1).</li>
+<li><a href="#UIMountRegistry"><code>UIMountRegistry</code></a> <span class="kind">class</span> Flat registry of mounted native controls for inspection and lookup by ID.</li>
+<li><a href="#UIPendingArrange"><code>UIPendingArrange</code></a> <span class="kind">class</span> Deferred logical size arrangement flushed after a mounted view attaches to its parent.</li>
+<li><a href="#UIMountContext"><code>UIMountContext</code></a> <span class="kind">class</span> Owns callback scopes and reactive binding lifetimes for a mounted declarative subtree.</li>
+<li><a href="#UILabelTextEffect"><code>UILabelTextEffect</code></a> <span class="kind">class</span> Reactive binding that patches an <code>ILabel</code>'s text in O(1) when tracked <code>@state</code> changes.</li>
+<li><a href="#UIButtonTitleEffect"><code>UIButtonTitleEffect</code></a> <span class="kind">class</span> Reactive binding that patches an <code>IButton</code>'s title in O(1) when tracked <code>@state</code> changes.</li>
+<li><a href="#UIVisibleEffect"><code>UIVisibleEffect</code></a> <span class="kind">class</span> Reactive binding that toggles <code>IView.setVisible</code> in O(1) without rebuilding controls.</li>
+<li><a href="#UIProgressRunningEffect"><code>UIProgressRunningEffect</code></a> <span class="kind">class</span> Reactive binding that patches <code>IProgressIndicator.setRunning</code> in O(1).</li>
+<li><a href="#UIControlEnabledEffect"><code>UIControlEnabledEffect</code></a> <span class="kind">class</span> Reactive binding that patches an <code>IButton</code>, <code>ISlider</code>, <code>ITextField</code> or <code>ISelect</code> enabled state in O(1).</li>
+<li><a href="#UIImageViewEffect"><code>UIImageViewEffect</code></a> <span class="kind">class</span> Reactive binding that patches <code>IImageView</code> pixels or image handles in O(1).</li>
+<li><a href="#UIButtonActionAdapter"><code>UIButtonActionAdapter</code></a> <span class="kind">class</span> Bridges <code>IButtonAction</code> activations onto a declarative <code>IUIAction</code>.</li>
+<li><a href="#UISliderBinding"><code>UISliderBinding</code></a> <span class="kind">class</span> Two-way binding between an <code>ISlider</code> and a <code>StateCell&lt;double&gt;</code> with a re-entrancy guard.</li>
+<li><a href="#UITextFieldBinding"><code>UITextFieldBinding</code></a> <span class="kind">class</span> Two-way binding between an <code>ITextField</code> and a <code>StateCell&lt;string&gt;</code> with a re-entrancy guard.</li>
+<li><a href="#UISelectBinding"><code>UISelectBinding</code></a> <span class="kind">class</span> Two-way binding between an <code>ISelect</code> control and a <code>StateCell&lt;int&gt;</code> selection index.</li>
+</ul>
+<section class="symbol" id="IStringProvider">
+<h2><span class="kind">interface</span> IStringProvider</h2>
+<pre class="signature"><code>interface IStringProvider</code></pre>
+<p>Supplies reactive text evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IStringProvider.get">
+<h3><span class="kind">method</span> IStringProvider.get</h3>
+<pre class="signature"><code>string get()</code></pre>
+<p>Evaluates and returns the current string value.</p>
+</section>
+</section>
+<section class="symbol" id="IBoolProvider">
+<h2><span class="kind">interface</span> IBoolProvider</h2>
+<pre class="signature"><code>interface IBoolProvider</code></pre>
+<p>Supplies a reactive boolean condition evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IBoolProvider.get">
+<h3><span class="kind">method</span> IBoolProvider.get</h3>
+<pre class="signature"><code>bool get()</code></pre>
+<p>Evaluates and returns the current boolean value.</p>
+</section>
+</section>
+<section class="symbol" id="IDoubleProvider">
+<h2><span class="kind">interface</span> IDoubleProvider</h2>
+<pre class="signature"><code>interface IDoubleProvider</code></pre>
+<p>Supplies a reactive floating-point value evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IDoubleProvider.get">
+<h3><span class="kind">method</span> IDoubleProvider.get</h3>
+<pre class="signature"><code>double get()</code></pre>
+<p>Evaluates and returns the current floating-point value.</p>
+</section>
+</section>
+<section class="symbol" id="IIntProvider">
+<h2><span class="kind">interface</span> IIntProvider</h2>
+<pre class="signature"><code>interface IIntProvider</code></pre>
+<p>Supplies a reactive integer value evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IIntProvider.get">
+<h3><span class="kind">method</span> IIntProvider.get</h3>
+<pre class="signature"><code>int get()</code></pre>
+<p>Evaluates and returns the current integer value.</p>
+</section>
+</section>
+<section class="symbol" id="IImageProvider">
+<h2><span class="kind">interface</span> IImageProvider</h2>
+<pre class="signature"><code>interface IImageProvider</code></pre>
+<p>Supplies a reactive decoded <code>Image</code> evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IImageProvider.get">
+<h3><span class="kind">method</span> IImageProvider.get</h3>
+<pre class="signature"><code>Image? get()</code></pre>
+<p>Evaluates and returns the current image, or null to clear.</p>
+</section>
+</section>
+<section class="symbol" id="IImageHandleProvider">
+<h2><span class="kind">interface</span> IImageHandleProvider</h2>
+<pre class="signature"><code>interface IImageHandleProvider</code></pre>
+<p>Supplies a reactive platform <code>IImageHandle</code> evaluated inside a <code>ReactiveScope</code>.</p>
+<section class="symbol" id="IImageHandleProvider.get">
+<h3><span class="kind">method</span> IImageHandleProvider.get</h3>
+<pre class="signature"><code>IImageHandle? get()</code></pre>
+<p>Evaluates and returns the current image handle, or null to clear.</p>
+</section>
+</section>
+<section class="symbol" id="IUIAction">
+<h2><span class="kind">interface</span> IUIAction</h2>
+<pre class="signature"><code>interface IUIAction</code></pre>
+<p>Handles a zero-argument declarative UI action on the UI thread.</p>
+<section class="symbol" id="IUIAction.invoke">
+<h3><span class="kind">method</span> IUIAction.invoke</h3>
+<pre class="signature"><code>@ui void invoke()</code></pre>
+<p>Invokes the UI action callback.</p>
+</section>
+</section>
+<section class="symbol" id="IDoubleHandler">
+<h2><span class="kind">interface</span> IDoubleHandler</h2>
+<pre class="signature"><code>interface IDoubleHandler</code></pre>
+<p>Receives a floating-point value change from a declarative control.</p>
+<section class="symbol" id="IDoubleHandler.accept">
+<h3><span class="kind">method</span> IDoubleHandler.accept</h3>
+<pre class="signature"><code>@ui void accept(double value)</code></pre>
+<p>Handles the updated floating-point value on the UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="IStringHandler">
+<h2><span class="kind">interface</span> IStringHandler</h2>
+<pre class="signature"><code>interface IStringHandler</code></pre>
+<p>Receives a string value change or commit from a declarative control.</p>
+<section class="symbol" id="IStringHandler.accept">
+<h3><span class="kind">method</span> IStringHandler.accept</h3>
+<pre class="signature"><code>@ui void accept(string value)</code></pre>
+<p>Handles the updated string value on the UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="IIntHandler">
+<h2><span class="kind">interface</span> IIntHandler</h2>
+<pre class="signature"><code>interface IIntHandler</code></pre>
+<p>Receives an integer selection index from a declarative control.</p>
+<section class="symbol" id="IIntHandler.accept">
+<h3><span class="kind">method</span> IIntHandler.accept</h3>
+<pre class="signature"><code>@ui void accept(int value)</code></pre>
+<p>Handles the updated integer index on the UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="IUIDisposable">
+<h2><span class="kind">interface</span> IUIDisposable</h2>
+<pre class="signature"><code>interface IUIDisposable</code></pre>
+<p>Unsubscribes reactive observers and releases native references during unmount.</p>
+<section class="symbol" id="IUIDisposable.dispose">
+<h3><span class="kind">method</span> IUIDisposable.dispose</h3>
+<pre class="signature"><code>void dispose()</code></pre>
+<p>Tears down the binding so no future state change touches a closed control.</p>
+</section>
+</section>
+<section class="symbol" id="UIMountStats">
+<h2><span class="kind">class</span> UIMountStats</h2>
+<pre class="signature"><code>class UIMountStats</code></pre>
+<p>Counters proving a declarative window mounts once and patches controls in O(1).</p>
+<h4>Example: Inspect mount and patch counters</h4>
+<pre class="example"><code>import Library.UI.Declarative.UIBindings;
+
+var stats = UIMountStats();
+stats.recordMount();
+stats.recordPatch();
+if (stats.mountCount() != 1 || stats.patchCount() != 1) { return 1; }</code></pre>
+<section class="symbol" id="UIMountStats.UIMountStats">
+<h3><span class="kind">constructor</span> UIMountStats.UIMountStats</h3>
+<pre class="signature"><code>public UIMountStats()</code></pre>
+<p>Creates a zero-initialized counter set.</p>
+</section>
+<section class="symbol" id="UIMountStats.recordMount">
+<h3><span class="kind">method</span> UIMountStats.recordMount</h3>
+<pre class="signature"><code>public void recordMount()</code></pre>
+<p>Records one full window tree mount.</p>
+</section>
+<section class="symbol" id="UIMountStats.recordPatch">
+<h3><span class="kind">method</span> UIMountStats.recordPatch</h3>
+<pre class="signature"><code>public void recordPatch()</code></pre>
+<p>Records one O(1) reactive control patch.</p>
+</section>
+<section class="symbol" id="UIMountStats.recordNativeControl">
+<h3><span class="kind">method</span> UIMountStats.recordNativeControl</h3>
+<pre class="signature"><code>public void recordNativeControl()</code></pre>
+<p>Records creation of one native <code>Library.UI.Native</code> view.</p>
+</section>
+<section class="symbol" id="UIMountStats.recordForEachCreated">
+<h3><span class="kind">method</span> UIMountStats.recordForEachCreated</h3>
+<pre class="signature"><code>public void recordForEachCreated()</code></pre>
+<p>Records creation of a keyed <code>UI.forEach</code> item view.</p>
+</section>
+<section class="symbol" id="UIMountStats.recordForEachRecycled">
+<h3><span class="kind">method</span> UIMountStats.recordForEachRecycled</h3>
+<pre class="signature"><code>public void recordForEachRecycled()</code></pre>
+<p>Records reuse of an existing keyed <code>UI.forEach</code> item view without rebuilding.</p>
+</section>
+<section class="symbol" id="UIMountStats.mountCount">
+<h3><span class="kind">method</span> UIMountStats.mountCount</h3>
+<pre class="signature"><code>public int mountCount()</code></pre>
+<p>Number of times the declarative window tree has been mounted.</p>
+</section>
+<section class="symbol" id="UIMountStats.patchCount">
+<h3><span class="kind">method</span> UIMountStats.patchCount</h3>
+<pre class="signature"><code>public int patchCount()</code></pre>
+<p>Number of O(1) reactive native setter updates applied since mount.</p>
+</section>
+<section class="symbol" id="UIMountStats.nativeControlCount">
+<h3><span class="kind">method</span> UIMountStats.nativeControlCount</h3>
+<pre class="signature"><code>public int nativeControlCount()</code></pre>
+<p>Total native views allocated during mount and dynamic list inserts.</p>
+</section>
+<section class="symbol" id="UIMountStats.forEachCreatedCount">
+<h3><span class="kind">method</span> UIMountStats.forEachCreatedCount</h3>
+<pre class="signature"><code>public int forEachCreatedCount()</code></pre>
+<p>Number of <code>UI.forEach</code> item subtrees newly mounted.</p>
+</section>
+<section class="symbol" id="UIMountStats.forEachRecycledCount">
+<h3><span class="kind">method</span> UIMountStats.forEachRecycledCount</h3>
+<pre class="signature"><code>public int forEachRecycledCount()</code></pre>
+<p>Number of <code>UI.forEach</code> item subtrees reused across list updates.</p>
+</section>
+</section>
+<section class="symbol" id="UIMountRegistry">
+<h2><span class="kind">class</span> UIMountRegistry</h2>
+<pre class="signature"><code>class UIMountRegistry</code></pre>
+<p>Flat registry of mounted native controls for inspection and lookup by ID.</p>
+<section class="symbol" id="UIMountRegistry.UIMountRegistry">
+<h3><span class="kind">constructor</span> UIMountRegistry.UIMountRegistry</h3>
+<pre class="signature"><code>public UIMountRegistry()</code></pre>
+<p>Creates an empty mounted-control registry.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerLabel">
+<h3><span class="kind">method</span> UIMountRegistry.registerLabel</h3>
+<pre class="signature"><code>public void registerLabel(ILabel label)</code></pre>
+<p>Records a mounted native label.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerSlider">
+<h3><span class="kind">method</span> UIMountRegistry.registerSlider</h3>
+<pre class="signature"><code>public void registerSlider(ISlider slider)</code></pre>
+<p>Records a mounted native slider.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerButton">
+<h3><span class="kind">method</span> UIMountRegistry.registerButton</h3>
+<pre class="signature"><code>public void registerButton(IButton button)</code></pre>
+<p>Records a mounted native button.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerTextField">
+<h3><span class="kind">method</span> UIMountRegistry.registerTextField</h3>
+<pre class="signature"><code>public void registerTextField(ITextField field)</code></pre>
+<p>Records a mounted native text field.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerProgressIndicator">
+<h3><span class="kind">method</span> UIMountRegistry.registerProgressIndicator</h3>
+<pre class="signature"><code>public void registerProgressIndicator(IProgressIndicator indicator)</code></pre>
+<p>Records a mounted native progress indicator.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerSelect">
+<h3><span class="kind">method</span> UIMountRegistry.registerSelect</h3>
+<pre class="signature"><code>public void registerSelect(ISelect select)</code></pre>
+<p>Records a mounted native selection control.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerImageView">
+<h3><span class="kind">method</span> UIMountRegistry.registerImageView</h3>
+<pre class="signature"><code>public void registerImageView(IImageView imageView)</code></pre>
+<p>Records a mounted native image view.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.registerViewId">
+<h3><span class="kind">method</span> UIMountRegistry.registerViewId</h3>
+<pre class="signature"><code>public void registerViewId(string id, IView view)</code></pre>
+<p>Registers a mounted view under an explicit string identifier.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.labels">
+<h3><span class="kind">method</span> UIMountRegistry.labels</h3>
+<pre class="signature"><code>public Vector&lt;ILabel&gt; labels()</code></pre>
+<p>Mounted native labels in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.sliders">
+<h3><span class="kind">method</span> UIMountRegistry.sliders</h3>
+<pre class="signature"><code>public Vector&lt;ISlider&gt; sliders()</code></pre>
+<p>Mounted native sliders in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.buttons">
+<h3><span class="kind">method</span> UIMountRegistry.buttons</h3>
+<pre class="signature"><code>public Vector&lt;IButton&gt; buttons()</code></pre>
+<p>Mounted native buttons in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.textFields">
+<h3><span class="kind">method</span> UIMountRegistry.textFields</h3>
+<pre class="signature"><code>public Vector&lt;ITextField&gt; textFields()</code></pre>
+<p>Mounted native text fields in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.progressIndicators">
+<h3><span class="kind">method</span> UIMountRegistry.progressIndicators</h3>
+<pre class="signature"><code>public Vector&lt;IProgressIndicator&gt; progressIndicators()</code></pre>
+<p>Mounted native progress indicators in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.selects">
+<h3><span class="kind">method</span> UIMountRegistry.selects</h3>
+<pre class="signature"><code>public Vector&lt;ISelect&gt; selects()</code></pre>
+<p>Mounted native selection controls in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.imageViews">
+<h3><span class="kind">method</span> UIMountRegistry.imageViews</h3>
+<pre class="signature"><code>public Vector&lt;IImageView&gt; imageViews()</code></pre>
+<p>Mounted native image views in mount order.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.viewById">
+<h3><span class="kind">method</span> UIMountRegistry.viewById</h3>
+<pre class="signature"><code>public IView? viewById(string id)</code></pre>
+<p>Looks up a mounted native view by its <code>.id(...)</code> name, or null when absent.</p>
+</section>
+<section class="symbol" id="UIMountRegistry.clear">
+<h3><span class="kind">method</span> UIMountRegistry.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Releases all retained references to mounted controls.</p>
+</section>
+</section>
+<section class="symbol" id="UIPendingArrange">
+<h2><span class="kind">class</span> UIPendingArrange</h2>
+<pre class="signature"><code>class UIPendingArrange</code></pre>
+<p>Deferred logical size arrangement flushed after a mounted view attaches to its parent.</p>
+<section class="symbol" id="UIPendingArrange.view">
+<h3><span class="kind">field</span> UIPendingArrange.view</h3>
+<pre class="signature"><code>public IView view</code></pre>
+<p>Mounted native view awaiting attachment before <code>arrange</code>.</p>
+</section>
+<section class="symbol" id="UIPendingArrange.width">
+<h3><span class="kind">field</span> UIPendingArrange.width</h3>
+<pre class="signature"><code>public double width</code></pre>
+<p>Requested logical width.</p>
+</section>
+<section class="symbol" id="UIPendingArrange.height">
+<h3><span class="kind">field</span> UIPendingArrange.height</h3>
+<pre class="signature"><code>public double height</code></pre>
+<p>Requested logical height.</p>
+</section>
+<section class="symbol" id="UIPendingArrange.UIPendingArrange">
+<h3><span class="kind">constructor</span> UIPendingArrange.UIPendingArrange</h3>
+<pre class="signature"><code>public UIPendingArrange(IView view, double width, double height)</code></pre>
+<p>Records a pending logical size arrangement for <code>view</code>.</p>
+</section>
+</section>
+<section class="symbol" id="UIMountContext">
+<h2><span class="kind">class</span> UIMountContext</h2>
+<pre class="signature"><code>class UIMountContext implements IUIDisposable</code></pre>
+<p>Owns callback scopes and reactive binding lifetimes for a mounted declarative subtree.</p>
+<section class="symbol" id="UIMountContext.UIMountContext">
+<h3><span class="kind">constructor</span> UIMountContext.UIMountContext</h3>
+<pre class="signature"><code>public UIMountContext()</code></pre>
+<p>Creates a root mount context with fresh statistics, registry and callback scope.</p>
+</section>
+<section class="symbol" id="UIMountContext.createChild">
+<h3><span class="kind">method</span> UIMountContext.createChild</h3>
+<pre class="signature"><code>class UIMountContext createChild(UIMountStats stats, UIMountRegistry registry)</code></pre>
+<p>Creates a child mount context sharing stats and registry with an independent callback scope.</p>
+</section>
+<section class="symbol" id="UIMountContext.scope">
+<h3><span class="kind">method</span> UIMountContext.scope</h3>
+<pre class="signature"><code>public CallbackScope scope()</code></pre>
+<p>Callback scope owning native control event registrations in this subtree.</p>
+</section>
+<section class="symbol" id="UIMountContext.stats">
+<h3><span class="kind">method</span> UIMountContext.stats</h3>
+<pre class="signature"><code>public UIMountStats stats()</code></pre>
+<p>Shared mount and patch instrumentation counters.</p>
+</section>
+<section class="symbol" id="UIMountContext.registry">
+<h3><span class="kind">method</span> UIMountContext.registry</h3>
+<pre class="signature"><code>public UIMountRegistry registry()</code></pre>
+<p>Shared registry of mounted native controls.</p>
+</section>
+<section class="symbol" id="UIMountContext.track">
+<h3><span class="kind">method</span> UIMountContext.track</h3>
+<pre class="signature"><code>public void track(IUIDisposable disposable)</code></pre>
+<p>Registers a reactive binding or sub-scope to tear down when this context disposes.</p>
+</section>
+<section class="symbol" id="UIMountContext.deferArrange">
+<h3><span class="kind">method</span> UIMountContext.deferArrange</h3>
+<pre class="signature"><code>public void deferArrange(IView view, double width, double height)</code></pre>
+<p>Schedules a logical size arrangement to run once the view tree is attached to its parent.</p>
+</section>
+<section class="symbol" id="UIMountContext.flushPendingArranges">
+<h3><span class="kind">method</span> UIMountContext.flushPendingArranges</h3>
+<pre class="signature"><code>public void flushPendingArranges()</code></pre>
+<p>Applies all deferred logical size arrangements and clears the queue.</p>
+</section>
+<section class="symbol" id="UIMountContext.childContext">
+<h3><span class="kind">method</span> UIMountContext.childContext</h3>
+<pre class="signature"><code>public UIMountContext childContext()</code></pre>
+<p>Creates a disposable child context for keyed dynamic items such as <code>UI.forEach</code>.</p>
+</section>
+<section class="symbol" id="UIMountContext.isDisposed">
+<h3><span class="kind">method</span> UIMountContext.isDisposed</h3>
+<pre class="signature"><code>public bool isDisposed()</code></pre>
+<p>Reports whether this context has already been disposed.</p>
+</section>
+<section class="symbol" id="UIMountContext.dispose">
+<h3><span class="kind">method</span> UIMountContext.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disposes every tracked reactive binding and cancels the native callback scope.</p>
+</section>
+</section>
+<section class="symbol" id="UILabelTextEffect">
+<h2><span class="kind">class</span> UILabelTextEffect</h2>
+<pre class="signature"><code>class UILabelTextEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that patches an <code>ILabel</code>'s text in O(1) when tracked <code>@state</code> changes.</p>
+<section class="symbol" id="UILabelTextEffect.UILabelTextEffect">
+<h3><span class="kind">constructor</span> UILabelTextEffect.UILabelTextEffect</h3>
+<pre class="signature"><code>public UILabelTextEffect(ILabel label, IStringProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive text binding for <code>label</code> driven by <code>provider</code>.</p>
+</section>
+<section class="symbol" id="UILabelTextEffect.evaluateInitial">
+<h3><span class="kind">method</span> UILabelTextEffect.evaluateInitial</h3>
+<pre class="signature"><code>public string evaluateInitial()</code></pre>
+<p>Evaluates the provider once inside <code>ReactiveScope</code> to capture dependencies and return initial text.</p>
+</section>
+<section class="symbol" id="UILabelTextEffect.onStateChanged">
+<h3><span class="kind">method</span> UILabelTextEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates the provider and patches <code>ILabel.setText</code> in O(1).</p>
+</section>
+<section class="symbol" id="UILabelTextEffect.dispose">
+<h3><span class="kind">method</span> UILabelTextEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIButtonTitleEffect">
+<h2><span class="kind">class</span> UIButtonTitleEffect</h2>
+<pre class="signature"><code>class UIButtonTitleEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that patches an <code>IButton</code>'s title in O(1) when tracked <code>@state</code> changes.</p>
+<section class="symbol" id="UIButtonTitleEffect.UIButtonTitleEffect">
+<h3><span class="kind">constructor</span> UIButtonTitleEffect.UIButtonTitleEffect</h3>
+<pre class="signature"><code>public UIButtonTitleEffect(IButton button, IStringProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive title binding for <code>button</code> driven by <code>provider</code>.</p>
+</section>
+<section class="symbol" id="UIButtonTitleEffect.evaluateInitial">
+<h3><span class="kind">method</span> UIButtonTitleEffect.evaluateInitial</h3>
+<pre class="signature"><code>public string evaluateInitial()</code></pre>
+<p>Evaluates the initial title and registers reactive dependencies.</p>
+</section>
+<section class="symbol" id="UIButtonTitleEffect.onStateChanged">
+<h3><span class="kind">method</span> UIButtonTitleEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates the provider and patches <code>IButton.setTitle</code> in O(1).</p>
+</section>
+<section class="symbol" id="UIButtonTitleEffect.dispose">
+<h3><span class="kind">method</span> UIButtonTitleEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIVisibleEffect">
+<h2><span class="kind">class</span> UIVisibleEffect</h2>
+<pre class="signature"><code>class UIVisibleEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that toggles <code>IView.setVisible</code> in O(1) without rebuilding controls.</p>
+<section class="symbol" id="UIVisibleEffect.UIVisibleEffect">
+<h3><span class="kind">constructor</span> UIVisibleEffect.UIVisibleEffect</h3>
+<pre class="signature"><code>public UIVisibleEffect(IView view, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive visibility binding for <code>view</code> driven by <code>provider</code>.</p>
+</section>
+<section class="symbol" id="UIVisibleEffect.applyInitial">
+<h3><span class="kind">method</span> UIVisibleEffect.applyInitial</h3>
+<pre class="signature"><code>public void applyInitial()</code></pre>
+<p>Evaluates and applies initial visibility while tracking reactive dependencies.</p>
+</section>
+<section class="symbol" id="UIVisibleEffect.onStateChanged">
+<h3><span class="kind">method</span> UIVisibleEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates visibility and patches <code>IView.setVisible</code> in O(1).</p>
+</section>
+<section class="symbol" id="UIVisibleEffect.dispose">
+<h3><span class="kind">method</span> UIVisibleEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIProgressRunningEffect">
+<h2><span class="kind">class</span> UIProgressRunningEffect</h2>
+<pre class="signature"><code>class UIProgressRunningEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that patches <code>IProgressIndicator.setRunning</code> in O(1).</p>
+<section class="symbol" id="UIProgressRunningEffect.UIProgressRunningEffect">
+<h3><span class="kind">constructor</span> UIProgressRunningEffect.UIProgressRunningEffect</h3>
+<pre class="signature"><code>public UIProgressRunningEffect(IProgressIndicator indicator, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive running-state binding for <code>indicator</code> driven by <code>provider</code>.</p>
+</section>
+<section class="symbol" id="UIProgressRunningEffect.applyInitial">
+<h3><span class="kind">method</span> UIProgressRunningEffect.applyInitial</h3>
+<pre class="signature"><code>public void applyInitial()</code></pre>
+<p>Evaluates and applies initial running state while tracking reactive dependencies.</p>
+</section>
+<section class="symbol" id="UIProgressRunningEffect.onStateChanged">
+<h3><span class="kind">method</span> UIProgressRunningEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates running state and patches <code>IProgressIndicator.setRunning</code> in O(1).</p>
+</section>
+<section class="symbol" id="UIProgressRunningEffect.dispose">
+<h3><span class="kind">method</span> UIProgressRunningEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIControlEnabledEffect">
+<h2><span class="kind">class</span> UIControlEnabledEffect</h2>
+<pre class="signature"><code>class UIControlEnabledEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that patches an <code>IButton</code>, <code>ISlider</code>, <code>ITextField</code> or <code>ISelect</code> enabled state in O(1).</p>
+<section class="symbol" id="UIControlEnabledEffect.forButton">
+<h3><span class="kind">method</span> UIControlEnabledEffect.forButton</h3>
+<pre class="signature"><code>class UIControlEnabledEffect forButton(IButton button, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive enabled binding for a native button.</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.forSlider">
+<h3><span class="kind">method</span> UIControlEnabledEffect.forSlider</h3>
+<pre class="signature"><code>class UIControlEnabledEffect forSlider(ISlider slider, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive enabled binding for a native slider.</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.forTextField">
+<h3><span class="kind">method</span> UIControlEnabledEffect.forTextField</h3>
+<pre class="signature"><code>class UIControlEnabledEffect forTextField(ITextField field, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive enabled binding for a native text field.</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.forSelect">
+<h3><span class="kind">method</span> UIControlEnabledEffect.forSelect</h3>
+<pre class="signature"><code>class UIControlEnabledEffect forSelect(ISelect select, IBoolProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive enabled binding for a native selection control.</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.applyInitial">
+<h3><span class="kind">method</span> UIControlEnabledEffect.applyInitial</h3>
+<pre class="signature"><code>public void applyInitial()</code></pre>
+<p>Evaluates and applies initial enabled state while tracking reactive dependencies.</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.onStateChanged">
+<h3><span class="kind">method</span> UIControlEnabledEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates enabled state and patches the bound native control in O(1).</p>
+</section>
+<section class="symbol" id="UIControlEnabledEffect.dispose">
+<h3><span class="kind">method</span> UIControlEnabledEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIImageViewEffect">
+<h2><span class="kind">class</span> UIImageViewEffect</h2>
+<pre class="signature"><code>class UIImageViewEffect implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Reactive binding that patches <code>IImageView</code> pixels or image handles in O(1).</p>
+<section class="symbol" id="UIImageViewEffect.forImage">
+<h3><span class="kind">method</span> UIImageViewEffect.forImage</h3>
+<pre class="signature"><code>class UIImageViewEffect forImage(IImageView imageView, IImageProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive pixel-image binding for <code>imageView</code>.</p>
+</section>
+<section class="symbol" id="UIImageViewEffect.forHandle">
+<h3><span class="kind">method</span> UIImageViewEffect.forHandle</h3>
+<pre class="signature"><code>class UIImageViewEffect forHandle(IImageView imageView, IImageHandleProvider provider, UIMountStats stats)</code></pre>
+<p>Creates a reactive image-handle binding for <code>imageView</code>.</p>
+</section>
+<section class="symbol" id="UIImageViewEffect.applyInitial">
+<h3><span class="kind">method</span> UIImageViewEffect.applyInitial</h3>
+<pre class="signature"><code>public void applyInitial()</code></pre>
+<p>Evaluates and publishes the initial image while tracking reactive dependencies.</p>
+</section>
+<section class="symbol" id="UIImageViewEffect.onStateChanged">
+<h3><span class="kind">method</span> UIImageViewEffect.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Re-evaluates the image source and patches <code>IImageView</code> in O(1).</p>
+</section>
+<section class="symbol" id="UIImageViewEffect.dispose">
+<h3><span class="kind">method</span> UIImageViewEffect.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Disables future updates and releases native references.</p>
+</section>
+</section>
+<section class="symbol" id="UIButtonActionAdapter">
+<h2><span class="kind">class</span> UIButtonActionAdapter</h2>
+<pre class="signature"><code>class UIButtonActionAdapter implements IButtonAction</code></pre>
+<p>Bridges <code>IButtonAction</code> activations onto a declarative <code>IUIAction</code>.</p>
+<section class="symbol" id="UIButtonActionAdapter.UIButtonActionAdapter">
+<h3><span class="kind">constructor</span> UIButtonActionAdapter.UIButtonActionAdapter</h3>
+<pre class="signature"><code>public UIButtonActionAdapter(IUIAction action)</code></pre>
+<p>Creates an adapter invoking <code>action</code> on native button activation.</p>
+</section>
+<section class="symbol" id="UIButtonActionAdapter.invoke">
+<h3><span class="kind">method</span> UIButtonActionAdapter.invoke</h3>
+<pre class="signature"><code>@ui public void invoke()</code></pre>
+<p>Forwards button activation on the UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="UISliderBinding">
+<h2><span class="kind">class</span> UISliderBinding</h2>
+<pre class="signature"><code>class UISliderBinding implements IReactiveObserver, ISliderControlEventHandler, IUIDisposable</code></pre>
+<p>Two-way binding between an <code>ISlider</code> and a <code>StateCell&lt;double&gt;</code> with a re-entrancy guard.</p>
+<section class="symbol" id="UISliderBinding.UISliderBinding">
+<h3><span class="kind">constructor</span> UISliderBinding.UISliderBinding</h3>
+<pre class="signature"><code>public UISliderBinding(ISlider slider, StateCell&lt;double&gt;? cell, IDoubleHandler? onChange, UIMountStats stats)</code></pre>
+<p>Creates a two-way slider binding and subscribes to <code>cell</code> when provided.</p>
+</section>
+<section class="symbol" id="UISliderBinding.onStateChanged">
+<h3><span class="kind">method</span> UISliderBinding.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Propagates programmatic <code>@state</code> updates into <code>ISlider.setValue</code> in O(1).</p>
+</section>
+<section class="symbol" id="UISliderBinding.sliderEvent">
+<h3><span class="kind">method</span> UISliderBinding.sliderEvent</h3>
+<pre class="signature"><code>@ui public void sliderEvent(SliderControlEvent event)</code></pre>
+<p>Propagates user slider drags and commits into the bound <code>StateCell&lt;double&gt;</code>.</p>
+</section>
+<section class="symbol" id="UISliderBinding.dispose">
+<h3><span class="kind">method</span> UISliderBinding.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Unsubscribes from the bound <code>StateCell&lt;double&gt;</code> and releases references.</p>
+</section>
+</section>
+<section class="symbol" id="UITextFieldBinding">
+<h2><span class="kind">class</span> UITextFieldBinding</h2>
+<pre class="signature"><code>class UITextFieldBinding implements IReactiveObserver, ITextControlEventHandler, IUIDisposable</code></pre>
+<p>Two-way binding between an <code>ITextField</code> and a <code>StateCell&lt;string&gt;</code> with a re-entrancy guard.</p>
+<section class="symbol" id="UITextFieldBinding.UITextFieldBinding">
+<h3><span class="kind">constructor</span> UITextFieldBinding.UITextFieldBinding</h3>
+<pre class="signature"><code>public UITextFieldBinding(ITextField field, StateCell&lt;string&gt;? cell, IStringHandler? onChange, IStringHandler? onCommit, UIMountStats stats)</code></pre>
+<p>Creates a two-way text-field binding and subscribes to <code>cell</code> when provided.</p>
+</section>
+<section class="symbol" id="UITextFieldBinding.onStateChanged">
+<h3><span class="kind">method</span> UITextFieldBinding.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Propagates programmatic <code>@state</code> updates into <code>ITextField.setText</code> in O(1).</p>
+</section>
+<section class="symbol" id="UITextFieldBinding.textEvent">
+<h3><span class="kind">method</span> UITextFieldBinding.textEvent</h3>
+<pre class="signature"><code>@ui public void textEvent(TextControlEvent event)</code></pre>
+<p>Propagates user text drafts and commits into the bound <code>StateCell&lt;string&gt;</code>.</p>
+</section>
+<section class="symbol" id="UITextFieldBinding.dispose">
+<h3><span class="kind">method</span> UITextFieldBinding.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Unsubscribes from the bound <code>StateCell&lt;string&gt;</code> and releases references.</p>
+</section>
+</section>
+<section class="symbol" id="UISelectBinding">
+<h2><span class="kind">class</span> UISelectBinding</h2>
+<pre class="signature"><code>class UISelectBinding implements IReactiveObserver, ISelectionControlEventHandler, IUIDisposable</code></pre>
+<p>Two-way binding between an <code>ISelect</code> control and a <code>StateCell&lt;int&gt;</code> selection index.</p>
+<section class="symbol" id="UISelectBinding.UISelectBinding">
+<h3><span class="kind">constructor</span> UISelectBinding.UISelectBinding</h3>
+<pre class="signature"><code>public UISelectBinding(ISelect select, StateCell&lt;int&gt;? cell, IIntHandler? onChange, Vector&lt;string&gt; keys, UIMountStats stats)</code></pre>
+<p>Creates a two-way selection binding backed by indexed keys <code>keys</code>.</p>
+</section>
+<section class="symbol" id="UISelectBinding.onStateChanged">
+<h3><span class="kind">method</span> UISelectBinding.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Propagates programmatic <code>@state</code> index updates into <code>ISelect.setSelectedIndex</code> in O(1).</p>
+</section>
+<section class="symbol" id="UISelectBinding.selectionEvent">
+<h3><span class="kind">method</span> UISelectBinding.selectionEvent</h3>
+<pre class="signature"><code>@ui public void selectionEvent(SelectionControlEvent event)</code></pre>
+<p>Propagates user option choices into the bound <code>StateCell&lt;int&gt;</code>.</p>
+</section>
+<section class="symbol" id="UISelectBinding.dispose">
+<h3><span class="kind">method</span> UISelectBinding.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Unsubscribes from the bound <code>StateCell&lt;int&gt;</code> and releases references.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

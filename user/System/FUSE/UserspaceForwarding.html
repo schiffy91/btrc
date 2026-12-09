@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UserspaceForwarding · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li class="current"><a href="../../System/FUSE/index.html">System.FUSE</a>
+<ul>
+<li><a href="../../System/FUSE/FUSE.html">FUSE</a></li>
+<li><a href="../../System/FUSE/IUserspaceFileSystem.html">IUserspaceFileSystem</a></li>
+<li><a href="../../System/FUSE/Userspace.html">Userspace</a></li>
+<li><a href="../../System/FUSE/UserspaceForwarding.html">UserspaceForwarding</a></li>
+<li><a href="../../System/FUSE/UserspaceMemory.html">UserspaceMemory</a></li>
+<li><a href="../../System/FUSE/UserspaceRequest.html">UserspaceRequest</a></li>
+</ul>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UserspaceForwarding</h1>
+<p class="crumbs"><a href="../../System/FUSE/index.html">System.FUSE</a></p>
+<pre class="import"><code>import Library.System.FUSE.UserspaceForwarding;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge unsupported" title="macOS: unsupported">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A userspace file system that passes every operation on to a real directory.</p>
+<p>What a program sees through the mount is what the directory holds, and every change lands there. The file system underneath does the work, so its rules for names, permissions, renames and links apply unchanged. With passthrough agreed (<code>UserspaceOptions.passthrough</code>), an open file is handed to the kernel, and its reads, writes and mappings never come back here.</p>
+<p>It is the base for a file system that changes a few answers: implement the interfaces, hold one of these, and pass on what is left alone.</p>
+<p>A node is held as an <code>O_PATH</code> descriptor, which names the file without opening it, so renames underneath do not confuse it. What such a descriptor cannot do itself (opening the file, changing its permissions or times, linking it, extended attributes) goes through its <code>/proc/self/fd</code> name. A file is known by its device and inode number, so its names all lead to one node. Nothing is synchronized: use it from the thread that serves the mount.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> Does not build: the binding to <code>Linux/Backing.h</code>, which holds nodes as <code>O_PATH</code> descriptors and reaches them through <code>/proc/self/fd</code>, is declared only for Linux.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Does not build: the binding to <code>Linux/Backing.h</code> is declared only for Linux, and Windows has no <code>Userspace</code> provider to mount it with.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the binding to <code>Linux/Backing.h</code> is declared only for Linux, and iOS has no <code>Userspace</code> provider to mount it with.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> Does not build: the binding to <code>Linux/Backing.h</code> is declared only for Linux, and Android has no <code>Userspace</code> provider to mount it with.</p>
+<ul class="contents">
+<li><a href="#UserspaceForwardedNode"><code>UserspaceForwardedNode</code></a> <span class="kind">class</span> One node of a <code>UserspaceForwarding</code>: the descriptor that names its file, and how many lookups of it the kernel holds.</li>
+<li><a href="#UserspaceForwarding"><code>UserspaceForwarding</code></a> <span class="kind">class</span> A file system that forwards every operation to a real directory, Linux only.</li>
+</ul>
+<section class="symbol" id="UserspaceForwardedNode">
+<h2><span class="kind">class</span> UserspaceForwardedNode</h2>
+<pre class="signature"><code>class UserspaceForwardedNode</code></pre>
+<p>One node of a <code>UserspaceForwarding</code>: the descriptor that names its file, and how many lookups of it the kernel holds.</p>
+<p>It is public so the file system's maps can hold it; <code>UserspaceForwarding.descriptor</code> is how a program reaches a node's descriptor.</p>
+<section class="symbol" id="UserspaceForwardedNode.descriptor">
+<h3><span class="kind">field</span> UserspaceForwardedNode.descriptor</h3>
+<pre class="signature"><code>public int descriptor</code></pre>
+<p>An <code>O_PATH</code> descriptor that names the file; it cannot be read or written.</p>
+</section>
+<section class="symbol" id="UserspaceForwardedNode.key">
+<h3><span class="kind">field</span> UserspaceForwardedNode.key</h3>
+<pre class="signature"><code>public long key</code></pre>
+<p>The inode number, including every bit reported by the file system.</p>
+</section>
+<section class="symbol" id="UserspaceForwardedNode.device">
+<h3><span class="kind">field</span> UserspaceForwardedNode.device</h3>
+<pre class="signature"><code>public unsigned long device</code></pre>
+<p>The device that owns this inode.</p>
+</section>
+<section class="symbol" id="UserspaceForwardedNode.lookups">
+<h3><span class="kind">field</span> UserspaceForwardedNode.lookups</h3>
+<pre class="signature"><code>public long lookups</code></pre>
+<p>How many lookups of the node the kernel holds; at 0 the descriptor is closed.</p>
+</section>
+<section class="symbol" id="UserspaceForwardedNode.UserspaceForwardedNode">
+<h3><span class="kind">constructor</span> UserspaceForwardedNode.UserspaceForwardedNode</h3>
+<pre class="signature"><code>public UserspaceForwardedNode(int descriptor, long key, unsigned long device = 0UL)</code></pre>
+<p>Holds the descriptor of a file seen for the first time, with one lookup.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceForwarding">
+<h2><span class="kind">class</span> UserspaceForwarding</h2>
+<pre class="signature"><code>class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUserspaceLinker, IUserspaceAttributeStore, IUserspaceSeeker</code></pre>
+<p>A file system that forwards every operation to a real directory, Linux only.</p>
+<p>It implements every interface a file system can: <code>IUserspaceFileSystem</code>, <code>IUserspaceWriter</code>, <code>IUserspaceLinker</code>, <code>IUserspaceAttributeStore</code> and <code>IUserspaceSeeker</code>. Open files are answered as passed through, with the handle being the file's own descriptor. When this process runs as root, whatever it creates is given to the caller's user and group. Every node the kernel remembers costs one descriptor.</p>
+<p>A program serves a copy of a directory like this (it needs Linux and <code>CAP_SYS_ADMIN</code>):</p>
+<pre><code>import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceForwarding;
+
+void serveCopy(string source, string directory) {
+	UserspaceForwarding files = UserspaceForwarding(source);
+	files.nameMilliseconds = 60000L;
+	UserspaceOptions options = UserspaceOptions();
+	options.name = &quot;copy&quot;;
+	options.passthrough = true;
+	UserspaceMount mount = Userspace.mount(files, directory, options);
+	mount.serve();
+}</code></pre>
+<section class="symbol" id="UserspaceForwarding.nameMilliseconds">
+<h3><span class="kind">field</span> UserspaceForwarding.nameMilliseconds</h3>
+<pre class="signature"><code>public long nameMilliseconds</code></pre>
+<p>How long the kernel may remember a name, in milliseconds: one second unless changed. A directory nothing else changes can make it long.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.attributesMilliseconds">
+<h3><span class="kind">field</span> UserspaceForwarding.attributesMilliseconds</h3>
+<pre class="signature"><code>public long attributesMilliseconds</code></pre>
+<p>How long the kernel may remember a node's attributes, in milliseconds: one second unless changed.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.attributeStore">
+<h3><span class="kind">field</span> UserspaceForwarding.attributeStore</h3>
+<pre class="signature"><code>public bool attributeStore</code></pre>
+<p>Whether extended attributes are passed on.</p>
+<p>Off, every extended attribute request fails with <code>ENOSYS</code>, so the kernel stops asking, which saves a request on most opens.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.UserspaceForwarding">
+<h3><span class="kind">constructor</span> UserspaceForwarding.UserspaceForwarding</h3>
+<pre class="signature"><code>public UserspaceForwarding(string directory)</code></pre>
+<p>Forwards to <code>directory</code>, which becomes the root node.</p>
+<p>Every node the kernel remembers holds a descriptor, so this also raises the process's soft limit on open files to its hard limit.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>directory</code></dt><dd>the real directory</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot forward to &lt;directory&gt;: &lt;reason&gt;&quot; when it cannot be opened as a directory</li>
+<li>&quot;Cannot inspect &lt;directory&gt;&quot; when <code>fstat</code> fails on it</li>
+</ul>
+</section>
+<section class="symbol" id="UserspaceForwarding.redirect">
+<h3><span class="kind">method</span> UserspaceForwarding.redirect</h3>
+<pre class="signature"><code>public bool redirect(string stand, string directory)</code></pre>
+<p>Shows the folder <code>directory</code> wherever the folder <code>stand</code> would be seen in the forwarded directory: one folder in place of another, without a mount.</p>
+<p><code>stand</code> is remembered by its device and inode number, not by its name, so it can be renamed or moved and still leads to <code>directory</code>, which is opened again at each lookup. An empty <code>directory</code> makes the folder unavailable: it is listed by name, and entering it fails with &quot;no such device or address&quot; (<code>ENXIO</code>) rather than looking empty or gone. A second call for the same folder replaces what it shows.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stand</code></dt><dd>a real path to the folder to show something else in place of; a symbolic link there is not followed</dd>
+<dt><code>directory</code></dt><dd>the folder to show, or &quot;&quot; to make <code>stand</code> unavailable</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when <code>stand</code> is not a folder that can be opened and inspected</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.drop">
+<h3><span class="kind">method</span> UserspaceForwarding.drop</h3>
+<pre class="signature"><code>public int drop(string stand)</code></pre>
+<p>Lets go of every node held on the device of the folder shown in place of <code>stand</code>, so that device can be unmounted.</p>
+<p>What the kernel still remembers there turns stale (<code>ESTALE</code>), and directory listings open there are closed. Files that are open stay open with whoever has them. Nothing is let go when the shown folder has not been entered yet, or when it is on the forwarded directory's own device.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stand</code></dt><dd>the folder given to <code>redirect</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>how many nodes were let go; 0 also when <code>stand</code> cannot be opened</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.descriptor">
+<h3><span class="kind">method</span> UserspaceForwarding.descriptor</h3>
+<pre class="signature"><code>public int descriptor(long node)</code></pre>
+<p>The <code>O_PATH</code> descriptor that names a node's file.</p>
+<p>It cannot be read or written; use it with the <code>*at</code> calls or open its <code>/proc/self/fd</code> name. It stays the file system's: do not close it.</p>
+<h4>Returns</h4>
+<p>the descriptor, or -1 for a node the file system does not hold</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.nodeCount">
+<h3><span class="kind">method</span> UserspaceForwarding.nodeCount</h3>
+<pre class="signature"><code>public int nodeCount()</code></pre>
+<p>How many nodes the file system holds.</p>
+<h4>Returns</h4>
+<p>at least 1, the root, until <code>shutdown</code></p>
+</section>
+<section class="symbol" id="UserspaceForwarding.capacity">
+<h3><span class="kind">method</span> UserspaceForwarding.capacity</h3>
+<pre class="signature"><code>public long capacity()</code></pre>
+<p>How many descriptors this process may hold at once, which bounds the nodes and open files together.</p>
+<h4>Returns</h4>
+<p>the soft open-file limit as the constructor left it, or 0 when it could not be read</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.shutdown">
+<h3><span class="kind">method</span> UserspaceForwarding.shutdown</h3>
+<pre class="signature"><code>public void shutdown()</code></pre>
+<p>Closes the descriptors of every node and every open directory listing.</p>
+<p>Afterwards a request that names a node fails, mostly with <code>ESTALE</code>, the root included. The descriptors of open files, which <code>open</code> and <code>create</code> handed out, stay open until each file's close arrives. The destructor calls it.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.lookup">
+<h3><span class="kind">method</span> UserspaceForwarding.lookup</h3>
+<pre class="signature"><code>public void lookup(UserspaceEntryReply reply, long parent, string name)</code></pre>
+<p>Looks <code>name</code> up in the real directory, without following a symbolic link.</p>
+<p>A missing name is answered missing, not to be remembered. A folder given to <code>redirect</code> answers with the folder shown in its place, or fails with <code>ENXIO</code> when that cannot be opened. Other failures pass on the system's errno.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.forget">
+<h3><span class="kind">method</span> UserspaceForwarding.forget</h3>
+<pre class="signature"><code>public void forget(long node, long count)</code></pre>
+<p>Gives back lookups; a node with none left has its descriptor closed. The root is never let go.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.attributes">
+<h3><span class="kind">method</span> UserspaceForwarding.attributes</h3>
+<pre class="signature"><code>public void attributes(UserspaceAttributesReply reply, long node, long handle)</code></pre>
+<p>Reports what <code>fstat</code> says of the real file, to be remembered for <code>attributesMilliseconds</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.open">
+<h3><span class="kind">method</span> UserspaceForwarding.open</h3>
+<pre class="signature"><code>public void open(UserspaceOpenReply reply, long node, int flags)</code></pre>
+<p>Opens the real file with the caller's flags and answers with it passed through, its descriptor as the handle.</p>
+<p>Where the kernel does not take files directly, reads and writes come here and use that descriptor.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.read">
+<h3><span class="kind">method</span> UserspaceForwarding.read</h3>
+<pre class="signature"><code>public void read(UserspaceDataReply reply, long node, long handle, long offset, int size)</code></pre>
+<p>Reads from the open file's descriptor with <code>pread</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.close">
+<h3><span class="kind">method</span> UserspaceForwarding.close</h3>
+<pre class="signature"><code>public void close(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes the open file's descriptor.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.openDirectory">
+<h3><span class="kind">method</span> UserspaceForwarding.openDirectory</h3>
+<pre class="signature"><code>public void openDirectory(UserspaceOpenReply reply, long node)</code></pre>
+<p>Opens the real directory for listing; the handle is the new descriptor.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.list">
+<h3><span class="kind">method</span> UserspaceForwarding.list</h3>
+<pre class="signature"><code>public void list(UserspaceListReply reply, long node, long handle, long offset)</code></pre>
+<p>Lists the real directory from <code>offset</code> on, &quot;.&quot; and &quot;..&quot; included, in the order and with the offsets the system gives.</p>
+<p>When entries are asked for, a name removed since the directory was read is left out, and an unavailable folder given to <code>redirect</code> is listed by name alone.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.closeDirectory">
+<h3><span class="kind">method</span> UserspaceForwarding.closeDirectory</h3>
+<pre class="signature"><code>public void closeDirectory(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Closes a directory listing's descriptor.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.statistics">
+<h3><span class="kind">method</span> UserspaceForwarding.statistics</h3>
+<pre class="signature"><code>public void statistics(UserspaceStatisticsReply reply, long node)</code></pre>
+<p>Reports what <code>fstatvfs</code> says of the file system under the node, or under the forwarded directory for a node it does not hold.</p>
+<p>Fails with <code>EIO</code> when <code>fstatvfs</code> fails.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.create">
+<h3><span class="kind">method</span> UserspaceForwarding.create</h3>
+<pre class="signature"><code>public void create(UserspaceCreateReply reply, long parent, string name, int permissions, int flags)</code></pre>
+<p>Creates and opens the real file with the caller's flags and permissions, and answers with it passed through, as <code>open</code> does.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.write">
+<h3><span class="kind">method</span> UserspaceForwarding.write</h3>
+<pre class="signature"><code>public void write(UserspaceWriteReply reply, long node, long handle, long offset, Bytes data)</code></pre>
+<p>Writes to the open file's descriptor with <code>pwrite</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.change">
+<h3><span class="kind">method</span> UserspaceForwarding.change</h3>
+<pre class="signature"><code>public void change(UserspaceAttributesReply reply, long node, long handle, UserspaceChanges changes)</code></pre>
+<p>Changes the real file's permissions, owner, size and times as <code>changes</code> says, then answers with its new attributes.</p>
+<p>The changes are made in that order and stop at the first that fails, whose errno is the answer; those made before it stay made. A size change without an open file opens the file for writing to truncate it.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.makeDirectory">
+<h3><span class="kind">method</span> UserspaceForwarding.makeDirectory</h3>
+<pre class="signature"><code>public void makeDirectory(UserspaceEntryReply reply, long parent, string name, int permissions)</code></pre>
+<p>Makes the real directory.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.remove">
+<h3><span class="kind">method</span> UserspaceForwarding.remove</h3>
+<pre class="signature"><code>public void remove(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes the real name with <code>unlinkat</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.removeDirectory">
+<h3><span class="kind">method</span> UserspaceForwarding.removeDirectory</h3>
+<pre class="signature"><code>public void removeDirectory(UserspaceDoneReply reply, long parent, string name)</code></pre>
+<p>Removes the real directory with <code>unlinkat</code> and <code>AT_REMOVEDIR</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.rename">
+<h3><span class="kind">method</span> UserspaceForwarding.rename</h3>
+<pre class="signature"><code>public void rename(UserspaceDoneReply reply, long parent, string name, long newParent, string newName, bool exclusive, bool exchange)</code></pre>
+<p>Renames the real name with <code>renameat2</code>, so <code>exclusive</code> and <code>exchange</code> are the system's <code>RENAME_NOREPLACE</code> and <code>RENAME_EXCHANGE</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.flush">
+<h3><span class="kind">method</span> UserspaceForwarding.flush</h3>
+<pre class="signature"><code>public void flush(UserspaceDoneReply reply, long node, long handle)</code></pre>
+<p>Answers at once: writes have already gone to the real file.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.synchronize">
+<h3><span class="kind">method</span> UserspaceForwarding.synchronize</h3>
+<pre class="signature"><code>public void synchronize(UserspaceDoneReply reply, long node, long handle, bool dataOnly)</code></pre>
+<p>Saves the open file with <code>fsync</code>, or <code>fdatasync</code> when <code>dataOnly</code>.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.allocate">
+<h3><span class="kind">method</span> UserspaceForwarding.allocate</h3>
+<pre class="signature"><code>public void allocate(UserspaceDoneReply reply, long node, long handle, int mode, long offset, long length)</code></pre>
+<p>Calls <code>fallocate</code> on the open file with the caller's mode.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.readLink">
+<h3><span class="kind">method</span> UserspaceForwarding.readLink</h3>
+<pre class="signature"><code>public void readLink(UserspaceDataReply reply, long node)</code></pre>
+<p>Reads the real symbolic link's target, at most 4096 bytes of it.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.symbolicLink">
+<h3><span class="kind">method</span> UserspaceForwarding.symbolicLink</h3>
+<pre class="signature"><code>public void symbolicLink(UserspaceEntryReply reply, long parent, string name, string target)</code></pre>
+<p>Makes the real symbolic link.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.link">
+<h3><span class="kind">method</span> UserspaceForwarding.link</h3>
+<pre class="signature"><code>public void link(UserspaceEntryReply reply, long node, long newParent, string newName)</code></pre>
+<p>Makes another real name for the node's file: a hard link.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.attribute">
+<h3><span class="kind">method</span> UserspaceForwarding.attribute</h3>
+<pre class="signature"><code>public void attribute(UserspaceDataReply reply, UserspaceSizeReply sized, long node, string name, int size)</code></pre>
+<p>Reads one of the real file's extended attributes.</p>
+<p>Fails with <code>ENOSYS</code> when <code>attributeStore</code> is off.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.attributeNames">
+<h3><span class="kind">method</span> UserspaceForwarding.attributeNames</h3>
+<pre class="signature"><code>public void attributeNames(UserspaceDataReply reply, UserspaceSizeReply sized, long node, int size)</code></pre>
+<p>Lists the real file's extended attribute names.</p>
+<p>Fails with <code>ENOSYS</code> when <code>attributeStore</code> is off.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.setAttribute">
+<h3><span class="kind">method</span> UserspaceForwarding.setAttribute</h3>
+<pre class="signature"><code>public void setAttribute(UserspaceDoneReply reply, long node, string name, Bytes value, int flags)</code></pre>
+<p>Sets one of the real file's extended attributes.</p>
+<p>Fails with <code>ENOSYS</code> when <code>attributeStore</code> is off.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.removeAttribute">
+<h3><span class="kind">method</span> UserspaceForwarding.removeAttribute</h3>
+<pre class="signature"><code>public void removeAttribute(UserspaceDoneReply reply, long node, string name)</code></pre>
+<p>Removes one of the real file's extended attributes.</p>
+<p>Fails with <code>ENOSYS</code> when <code>attributeStore</code> is off.</p>
+</section>
+<section class="symbol" id="UserspaceForwarding.seek">
+<h3><span class="kind">method</span> UserspaceForwarding.seek</h3>
+<pre class="signature"><code>public void seek(UserspaceOffsetReply reply, long node, long handle, long offset, bool toHole)</code></pre>
+<p>Finds the next data or hole in the open file with <code>lseek</code>.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

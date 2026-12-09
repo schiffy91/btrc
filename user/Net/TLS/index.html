@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Net.TLS · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li class="current"><a href="../../Net/TLS/index.html">Net.TLS</a>
+<ul>
+<li><a href="../../Net/TLS/ClientStream.html">ClientStream</a></li>
+<li><a href="../../Net/TLS/TLS.html">TLS</a></li>
+<li><a href="../../Net/TLS/TLS13Keys.html">TLS13Keys</a></li>
+<li><a href="../../Net/TLS/TLS13Records.html">TLS13Records</a></li>
+<li><a href="../../Net/TLS/TLSStream.html">TLSStream</a></li>
+</ul>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Net.TLS</h1>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge partial" title="Web: partial">Web</span></p>
+<p>A TLS 1.3 and 1.2 client written in btrc over <code>Library.Crypto</code>, with its own X.509 verification, and the TLS 1.3 key schedule and record layer it is built on.</p>
+<p><code>TLSClientStream</code> runs a client session over any connected <code>ITLSByteStream</code>: a socket, or a SOCKS or HTTP <code>CONNECT</code> tunnel through one. It links no TLS library. <code>Library.Net.HTTP</code> uses it as its Linux HTTPS transport. Certificate, host name and handshake-signature checks cannot be turned off. The client reads its trust anchors from the Linux certificate files, so it builds only for Linux; the other systems' HTTPS transports in <code>Library.Net.HTTP</code> use the system's own TLS.</p>
+<p><code>TLS13Keys</code> and <code>TLS13Records</code> are pure computation, so they build and behave the same on every target. The package does not depend on <code>Library.Net.HTTP</code>.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../Net/TLS/ClientStream.html">ClientStream</a></td><td>The TLS client: a verified TLS 1.3 or 1.2 session over a connected byte stream.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../Net/TLS/TLS.html">TLS</a></td><td>The TLS client, its byte-stream contract and the TLS 1.3 key and record primitives, imported as one group.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../Net/TLS/TLS13Keys.html">TLS13Keys</a></td><td>The TLS 1.3 key derivation step HKDF-Expand-Label (RFC 8446, section 7.1).</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../Net/TLS/TLS13Records.html">TLS13Records</a></td><td>TLS 1.3 record protection (RFC 8446, sections 5.2 to 5.5 and 7.2): one direction of a connection's encrypted records under one traffic secret.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../Net/TLS/TLSStream.html">TLSStream</a></td><td>The connected byte stream underneath a TLS client session.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>ClientStream</code></td><td><code>Linux.ClientStreamProvider</code></td><td><code>Apple.ClientStreamProvider</code></td><td><code>Windows.ClientStreamProvider</code></td><td><code>Apple.ClientStreamProvider</code></td><td><code>Android.ClientStreamProvider</code></td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>Linux.TrustFiles</code></td><td><code>Linux/TrustFiles.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.PeerIdentity</code></td><td><code>Linux/PeerIdentity.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Apple.ClientStreamProvider</code></td><td><code>Apple/TrustStore.h</code></td><td>c</td><td>macOS, iOS</td></tr>
+<tr><td><code>Android.ClientStreamProvider</code></td><td><code>Android/TrustStore.h</code></td><td>c</td><td>Android</td></tr>
+<tr><td><code>Windows.ClientStreamProvider</code></td><td><code>Windows/TrustStore.h</code></td><td>c</td><td>Windows</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../Net/TLS/ClientStream.html"><code>Net.TLS.ClientStream</code></a> <strong>unsupported</strong> WebAssembly browser builds have no native OS trust-store provider in this package.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

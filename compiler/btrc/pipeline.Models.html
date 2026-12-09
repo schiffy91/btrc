@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipeline.Models · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>pipeline.Models</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Cross-stage application models and persistence boundaries for the compiler pipeline.</p>
+<ul class="contents">
+<li><a href="#BtrccResolvedCompilation"><code>BtrccResolvedCompilation</code></a> <span class="kind">class</span> Holds freshly resolved source, package graph, and content identities for one compile.</li>
+<li><a href="#BtrccModuleUnitPayload"><code>BtrccModuleUnitPayload</code></a> <span class="kind">class</span> One stored module unit carrying its fact record and emitted C text separately.</li>
+<li><a href="#IBtrccArtifactCache"><code>IBtrccArtifactCache</code></a> <span class="kind">interface</span> Cache boundary for whole-program compilation outputs and verified module units.</li>
+<li><a href="#IBtrccPackageArchive"><code>IBtrccPackageArchive</code></a> <span class="kind">interface</span> Persistence boundary for publishing and authenticating precompiled package archives.</li>
+<li><a href="#IBtrccStdlibArchive"><code>IBtrccStdlibArchive</code></a> <span class="kind">interface</span> Persistence boundary for publishing and authenticating precompiled stdlib archives.</li>
+<li><a href="#BtrccStdlibBuild"><code>BtrccStdlibBuild</code></a> <span class="kind">class</span> Captures a resolved <code>--build-stdlib</code> request between resolution and publication.</li>
+<li><a href="#BtrccPackageBuild"><code>BtrccPackageBuild</code></a> <span class="kind">class</span> Captures a resolved <code>--build-package</code> request between resolution and publication.</li>
+<li><a href="#BtrccOptions"><code>BtrccOptions</code></a> <span class="kind">class</span> Parsed command-line and pipeline options for a single compiler invocation.</li>
+<li><a href="#BtrccCompilationResult"><code>BtrccCompilationResult</code></a> <span class="kind">class</span> Output, diagnostics, link plan, and split-unit metadata produced by compilation.</li>
+</ul>
+<section class="symbol" id="BtrccResolvedCompilation">
+<h2><span class="kind">class</span> BtrccResolvedCompilation</h2>
+<pre class="signature"><code>class BtrccResolvedCompilation</code></pre>
+<p>Holds freshly resolved source, package graph, and content identities for one compile.</p>
+<p>The application may reuse emitted artifacts only after fresh resolution.</p>
+<section class="symbol" id="BtrccResolvedCompilation.source">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.source</h3>
+<pre class="signature"><code>public FeResolvedSource source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.packages">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.packages</h3>
+<pre class="signature"><code>public FeResolvedPackages packages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.sourcePath">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.sourcePath</h3>
+<pre class="signature"><code>public string sourcePath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.contentIdentity">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.contentIdentity</h3>
+<pre class="signature"><code>public string contentIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.nativeIdentity">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.nativeIdentity</h3>
+<pre class="signature"><code>public string nativeIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.inputPaths">
+<h3><span class="kind">field</span> BtrccResolvedCompilation.inputPaths</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; inputPaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccResolvedCompilation.BtrccResolvedCompilation">
+<h3><span class="kind">constructor</span> BtrccResolvedCompilation.BtrccResolvedCompilation</h3>
+<pre class="signature"><code>public BtrccResolvedCompilation(FeResolvedSource source, FeResolvedPackages packages, string sourcePath, string contentIdentity, string nativeIdentity, Vector&lt;string&gt; inputPaths)</code></pre>
+<p>Creates a resolved compilation record from frontend outputs and cache identities.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccModuleUnitPayload">
+<h2><span class="kind">class</span> BtrccModuleUnitPayload</h2>
+<pre class="signature"><code>class BtrccModuleUnitPayload</code></pre>
+<p>One stored module unit carrying its fact record and emitted C text separately.</p>
+<section class="symbol" id="BtrccModuleUnitPayload.record">
+<h3><span class="kind">field</span> BtrccModuleUnitPayload.record</h3>
+<pre class="signature"><code>public string record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccModuleUnitPayload.text">
+<h3><span class="kind">field</span> BtrccModuleUnitPayload.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccModuleUnitPayload.interfaceHeader">
+<h3><span class="kind">field</span> BtrccModuleUnitPayload.interfaceHeader</h3>
+<pre class="signature"><code>public string interfaceHeader</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccModuleUnitPayload.linkPlanFragment">
+<h3><span class="kind">field</span> BtrccModuleUnitPayload.linkPlanFragment</h3>
+<pre class="signature"><code>public string linkPlanFragment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccModuleUnitPayload.BtrccModuleUnitPayload">
+<h3><span class="kind">constructor</span> BtrccModuleUnitPayload.BtrccModuleUnitPayload</h3>
+<pre class="signature"><code>public BtrccModuleUnitPayload(string record, string text, string interfaceHeader = &quot;&quot;, string linkPlanFragment = &quot;&quot;)</code></pre>
+<p>Creates a module-unit cache payload from its record, C text, and optional fragments.</p>
+</section>
+</section>
+<section class="symbol" id="IBtrccArtifactCache">
+<h2><span class="kind">interface</span> IBtrccArtifactCache</h2>
+<pre class="signature"><code>interface IBtrccArtifactCache</code></pre>
+<p>Cache boundary for whole-program compilation outputs and verified module units.</p>
+<section class="symbol" id="IBtrccArtifactCache.load">
+<h3><span class="kind">method</span> IBtrccArtifactCache.load</h3>
+<pre class="signature"><code>BtrccCompilationResult? load(string identity)</code></pre>
+<p>Loads a cached compilation result for <code>identity</code>, or returns null on miss.</p>
+</section>
+<section class="symbol" id="IBtrccArtifactCache.store">
+<h3><span class="kind">method</span> IBtrccArtifactCache.store</h3>
+<pre class="signature"><code>void store(string identity, BtrccCompilationResult result)</code></pre>
+<p>Stores a compilation result under <code>identity</code>.</p>
+</section>
+<section class="symbol" id="IBtrccArtifactCache.loadModuleUnit">
+<h3><span class="kind">method</span> IBtrccArtifactCache.loadModuleUnit</h3>
+<pre class="signature"><code>BtrccModuleUnitPayload? loadModuleUnit(string identity)</code></pre>
+<p>Loads a verified module-unit payload for <code>identity</code>, or returns null on miss.</p>
+</section>
+<section class="symbol" id="IBtrccArtifactCache.storeModuleUnit">
+<h3><span class="kind">method</span> IBtrccArtifactCache.storeModuleUnit</h3>
+<pre class="signature"><code>void storeModuleUnit(string identity, BtrccModuleUnitPayload payload)</code></pre>
+<p>Stores a module-unit payload under <code>identity</code>.</p>
+</section>
+</section>
+<section class="symbol" id="IBtrccPackageArchive">
+<h2><span class="kind">interface</span> IBtrccPackageArchive</h2>
+<pre class="signature"><code>interface IBtrccPackageArchive</code></pre>
+<p>Persistence boundary for publishing and authenticating precompiled package archives.</p>
+<p>Mirrors <code>PackageArchivePort</code> in <code>application/pipeline.py</code>. Manifests and metadata are JSON objects; failures throw their message.</p>
+<section class="symbol" id="IBtrccPackageArchive.publish">
+<h3><span class="kind">method</span> IBtrccPackageArchive.publish</h3>
+<pre class="signature"><code>JSONValue publish(string outDir, string packageName, string packageRoot, Map&lt;string, string&gt; sourceEntries, string header, string implementation, string linkPlanJson, JSONValue metadata, string target)</code></pre>
+<p>Publishes one package archive generation and returns its authenticated manifest.</p>
+</section>
+<section class="symbol" id="IBtrccPackageArchive.load">
+<h3><span class="kind">method</span> IBtrccPackageArchive.load</h3>
+<pre class="signature"><code>JSONValue load(string archiveDir, string target)</code></pre>
+<p>Loads and authenticates the package archive in <code>archiveDir</code> for <code>target</code>.</p>
+</section>
+</section>
+<section class="symbol" id="IBtrccStdlibArchive">
+<h2><span class="kind">interface</span> IBtrccStdlibArchive</h2>
+<pre class="signature"><code>interface IBtrccStdlibArchive</code></pre>
+<p>Persistence boundary for publishing and authenticating precompiled stdlib archives.</p>
+<p>Mirrors <code>StdlibArchivePort</code> in <code>application/pipeline.py</code>. Manifests and metadata are JSON objects; failures throw their message.</p>
+<section class="symbol" id="IBtrccStdlibArchive.headerName">
+<h3><span class="kind">method</span> IBtrccStdlibArchive.headerName</h3>
+<pre class="signature"><code>string headerName()</code></pre>
+<p>Returns the public header filename generated for a stdlib archive.</p>
+</section>
+<section class="symbol" id="IBtrccStdlibArchive.publish">
+<h3><span class="kind">method</span> IBtrccStdlibArchive.publish</h3>
+<pre class="signature"><code>JSONValue publish(string outDir, string stdlibSource, string header, string implementation, JSONValue metadata, string target)</code></pre>
+<p>Publishes one stdlib archive generation and returns its authenticated manifest.</p>
+</section>
+<section class="symbol" id="IBtrccStdlibArchive.load">
+<h3><span class="kind">method</span> IBtrccStdlibArchive.load</h3>
+<pre class="signature"><code>JSONValue load(string stdlibDir, string stdlibSource, string target)</code></pre>
+<p>Loads and authenticates the stdlib archive in <code>stdlibDir</code> for <code>stdlibSource</code> and <code>target</code>.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccStdlibBuild">
+<h2><span class="kind">class</span> BtrccStdlibBuild</h2>
+<pre class="signature"><code>class BtrccStdlibBuild</code></pre>
+<p>Captures a resolved <code>--build-stdlib</code> request between resolution and publication.</p>
+<section class="symbol" id="BtrccStdlibBuild.outDir">
+<h3><span class="kind">field</span> BtrccStdlibBuild.outDir</h3>
+<pre class="signature"><code>public string outDir</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccStdlibBuild.stdlibSource">
+<h3><span class="kind">field</span> BtrccStdlibBuild.stdlibSource</h3>
+<pre class="signature"><code>public string stdlibSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccStdlibBuild.target">
+<h3><span class="kind">field</span> BtrccStdlibBuild.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccStdlibBuild.BtrccStdlibBuild">
+<h3><span class="kind">constructor</span> BtrccStdlibBuild.BtrccStdlibBuild</h3>
+<pre class="signature"><code>public BtrccStdlibBuild(string outDir, string stdlibSource, string target)</code></pre>
+<p>Creates a stdlib archive build descriptor for <code>outDir</code>, <code>stdlibSource</code>, and <code>target</code>.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccPackageBuild">
+<h2><span class="kind">class</span> BtrccPackageBuild</h2>
+<pre class="signature"><code>class BtrccPackageBuild</code></pre>
+<p>Captures a resolved <code>--build-package</code> request between resolution and publication.</p>
+<section class="symbol" id="BtrccPackageBuild.outDir">
+<h3><span class="kind">field</span> BtrccPackageBuild.outDir</h3>
+<pre class="signature"><code>public string outDir</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPackageBuild.packageName">
+<h3><span class="kind">field</span> BtrccPackageBuild.packageName</h3>
+<pre class="signature"><code>public string packageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPackageBuild.packageRoot">
+<h3><span class="kind">field</span> BtrccPackageBuild.packageRoot</h3>
+<pre class="signature"><code>public string packageRoot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPackageBuild.manifestPath">
+<h3><span class="kind">field</span> BtrccPackageBuild.manifestPath</h3>
+<pre class="signature"><code>public string manifestPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPackageBuild.exports">
+<h3><span class="kind">field</span> BtrccPackageBuild.exports</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; exports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPackageBuild.BtrccPackageBuild">
+<h3><span class="kind">constructor</span> BtrccPackageBuild.BtrccPackageBuild</h3>
+<pre class="signature"><code>public BtrccPackageBuild(string outDir, string packageName, string packageRoot, string manifestPath, Vector&lt;string&gt; exports)</code></pre>
+<p>Creates a package archive build descriptor from resolved manifest metadata.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccOptions">
+<h2><span class="kind">class</span> BtrccOptions</h2>
+<pre class="signature"><code>class BtrccOptions</code></pre>
+<p>Parsed command-line and pipeline options for a single compiler invocation.</p>
+<section class="symbol" id="BtrccOptions.valid">
+<h3><span class="kind">field</span> BtrccOptions.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.includeStdlib">
+<h3><span class="kind">field</span> BtrccOptions.includeStdlib</h3>
+<pre class="signature"><code>public bool includeStdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.strictImports">
+<h3><span class="kind">field</span> BtrccOptions.strictImports</h3>
+<pre class="signature"><code>public bool strictImports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.stdlibStrict">
+<h3><span class="kind">field</span> BtrccOptions.stdlibStrict</h3>
+<pre class="signature"><code>public bool stdlibStrict</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.reportUiEscapes">
+<h3><span class="kind">field</span> BtrccOptions.reportUiEscapes</h3>
+<pre class="signature"><code>public bool reportUiEscapes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.warnUnmarkedBlocking">
+<h3><span class="kind">field</span> BtrccOptions.warnUnmarkedBlocking</h3>
+<pre class="signature"><code>public bool warnUnmarkedBlocking</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.errorUnmarkedBlocking">
+<h3><span class="kind">field</span> BtrccOptions.errorUnmarkedBlocking</h3>
+<pre class="signature"><code>public bool errorUnmarkedBlocking</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.warnNullable">
+<h3><span class="kind">field</span> BtrccOptions.warnNullable</h3>
+<pre class="signature"><code>public bool warnNullable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.verifyOpt">
+<h3><span class="kind">field</span> BtrccOptions.verifyOpt</h3>
+<pre class="signature"><code>public bool verifyOpt</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.runDce">
+<h3><span class="kind">field</span> BtrccOptions.runDce</h3>
+<pre class="signature"><code>public bool runDce</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.showHelp">
+<h3><span class="kind">field</span> BtrccOptions.showHelp</h3>
+<pre class="signature"><code>public bool showHelp</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.showStdlibDirectory">
+<h3><span class="kind">field</span> BtrccOptions.showStdlibDirectory</h3>
+<pre class="signature"><code>public bool showStdlibDirectory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.target">
+<h3><span class="kind">field</span> BtrccOptions.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.targetGiven">
+<h3><span class="kind">field</span> BtrccOptions.targetGiven</h3>
+<pre class="signature"><code>public bool targetGiven</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.linkPlanPath">
+<h3><span class="kind">field</span> BtrccOptions.linkPlanPath</h3>
+<pre class="signature"><code>public string linkPlanPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.unitsPrefix">
+<h3><span class="kind">field</span> BtrccOptions.unitsPrefix</h3>
+<pre class="signature"><code>public string unitsPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.moduleUnits">
+<h3><span class="kind">field</span> BtrccOptions.moduleUnits</h3>
+<pre class="signature"><code>public bool moduleUnits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.moduleJobs">
+<h3><span class="kind">field</span> BtrccOptions.moduleJobs</h3>
+<pre class="signature"><code>public int moduleJobs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.outputPath">
+<h3><span class="kind">field</span> BtrccOptions.outputPath</h3>
+<pre class="signature"><code>public string outputPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.debug">
+<h3><span class="kind">field</span> BtrccOptions.debug</h3>
+<pre class="signature"><code>public bool debug</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.irDump">
+<h3><span class="kind">field</span> BtrccOptions.irDump</h3>
+<pre class="signature"><code>public string irDump</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.gpuUnchecked">
+<h3><span class="kind">field</span> BtrccOptions.gpuUnchecked</h3>
+<pre class="signature"><code>public bool gpuUnchecked</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.gpuTarget">
+<h3><span class="kind">field</span> BtrccOptions.gpuTarget</h3>
+<pre class="signature"><code>public string gpuTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.gpuMetallib">
+<h3><span class="kind">field</span> BtrccOptions.gpuMetallib</h3>
+<pre class="signature"><code>public bool gpuMetallib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.useCache">
+<h3><span class="kind">field</span> BtrccOptions.useCache</h3>
+<pre class="signature"><code>public bool useCache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.buildStdlibGiven">
+<h3><span class="kind">field</span> BtrccOptions.buildStdlibGiven</h3>
+<pre class="signature"><code>public bool buildStdlibGiven</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.buildStdlib">
+<h3><span class="kind">field</span> BtrccOptions.buildStdlib</h3>
+<pre class="signature"><code>public string buildStdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.stdlibArchiveGiven">
+<h3><span class="kind">field</span> BtrccOptions.stdlibArchiveGiven</h3>
+<pre class="signature"><code>public bool stdlibArchiveGiven</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.stdlibArchive">
+<h3><span class="kind">field</span> BtrccOptions.stdlibArchive</h3>
+<pre class="signature"><code>public string stdlibArchive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.buildPackageGiven">
+<h3><span class="kind">field</span> BtrccOptions.buildPackageGiven</h3>
+<pre class="signature"><code>public bool buildPackageGiven</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.buildPackage">
+<h3><span class="kind">field</span> BtrccOptions.buildPackage</h3>
+<pre class="signature"><code>public string buildPackage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.packageArchives">
+<h3><span class="kind">field</span> BtrccOptions.packageArchives</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; packageArchives</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.inputIndex">
+<h3><span class="kind">field</span> BtrccOptions.inputIndex</h3>
+<pre class="signature"><code>public int inputIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.diagnostic">
+<h3><span class="kind">field</span> BtrccOptions.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccOptions.BtrccOptions">
+<h3><span class="kind">constructor</span> BtrccOptions.BtrccOptions</h3>
+<pre class="signature"><code>public BtrccOptions()</code></pre>
+<p>Initializes options with strict imports, stdlib inclusion, and DCE enabled.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccCompilationResult">
+<h2><span class="kind">class</span> BtrccCompilationResult</h2>
+<pre class="signature"><code>class BtrccCompilationResult</code></pre>
+<p>Output, diagnostics, link plan, and split-unit metadata produced by compilation.</p>
+<section class="symbol" id="BtrccCompilationResult.success">
+<h3><span class="kind">field</span> BtrccCompilationResult.success</h3>
+<pre class="signature"><code>public bool success</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.output">
+<h3><span class="kind">field</span> BtrccCompilationResult.output</h3>
+<pre class="signature"><code>public string output</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.diagnostic">
+<h3><span class="kind">field</span> BtrccCompilationResult.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.linkPlan">
+<h3><span class="kind">field</span> BtrccCompilationResult.linkPlan</h3>
+<pre class="signature"><code>public string linkPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.units">
+<h3><span class="kind">field</span> BtrccCompilationResult.units</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; units</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.unitPaths">
+<h3><span class="kind">field</span> BtrccCompilationResult.unitPaths</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unitPaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.unitKeys">
+<h3><span class="kind">field</span> BtrccCompilationResult.unitKeys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unitKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.moduleUnitsLowered">
+<h3><span class="kind">field</span> BtrccCompilationResult.moduleUnitsLowered</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; moduleUnitsLowered</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.moduleUnitsReused">
+<h3><span class="kind">field</span> BtrccCompilationResult.moduleUnitsReused</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; moduleUnitsReused</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.inputPaths">
+<h3><span class="kind">field</span> BtrccCompilationResult.inputPaths</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; inputPaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCompilationResult.BtrccCompilationResult">
+<h3><span class="kind">constructor</span> BtrccCompilationResult.BtrccCompilationResult</h3>
+<pre class="signature"><code>public BtrccCompilationResult(bool success, string output, string diagnostic, string linkPlan)</code></pre>
+<p>Creates a compilation result with primary output, diagnostic text, and link plan.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

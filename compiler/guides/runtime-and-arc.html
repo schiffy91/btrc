@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime and ARC · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li class="current"><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="runtime-and-arc">Runtime and ARC</h1>
+<p>The runtime is a set of C helpers that generated programs include as needed. This page covers how helpers reach a program, how reference counting and the cycle collector work, and how <code>throw</code> is lowered.</p>
+<h2 id="runtime-assets">Runtime assets</h2>
+<p>The helpers are written ahead of time as C in <code>src/runtime/core/</code>:</p>
+<table>
+<thead><tr><th>File</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>core.c</code></td><td>Allocation, checked division and hashing helpers</td></tr>
+<tr><td><code>strings.c</code></td><td>String operations and the managed-string registry</td></tr>
+<tr><td><code>cycles.c</code></td><td>Reference counting and the cycle collector</td></tr>
+<tr><td><code>threads.c</code>, <code>mutex.c</code></td><td><code>spawn</code>, <code>Thread&lt;T&gt;</code>, <code>Mutex&lt;T&gt;</code></td></tr>
+<tr><td><code>process.c</code></td><td>Process helpers</td></tr>
+<tr><td><code>trycatch.c</code></td><td>Exception support</td></tr>
+<tr><td><code>errors.c</code></td><td>The error-return exception runtime, for compiles run with <code>BTRC_ERROR_RETURN=1</code></td></tr>
+<tr><td><code>gpu.c</code></td><td>The GPU compute helper</td></tr>
+<tr><td><code>btrc_rt.h</code></td><td>The single header a <code>--freestanding</code> build retargets</td></tr>
+</tbody>
+</table>
+<p><code>manifest.toml</code> in the same directory is the one description of them: each helper's name, category, asset, order, dependencies and realtime effect, and the libc calls a freestanding build must supply. The generator turns it into a catalog for each compiler.</p>
+<p>A helper reaches a program in three steps. IR generation refers to helpers by catalog row and never writes helper source. The optimizer drops helpers that nothing reaches and adds the dependencies of those that remain. The emitter copies the selected helpers' text into the output in manifest order. A program that uses no runtime symbol gets no runtime text.</p>
+<h2 id="reference-counting">Reference counting</h2>
+<p>Every class instance begins with a header:</p>
+<pre><code>typedef struct __btrc_arc_header {
+    __btrc_arc_count rc;        /* all owned references */
+    __btrc_arc_count edge_rc;   /* references held by managed slots */
+    _Atomic(void*) live_witness;
+    const __btrc_arc_type* type;
+    __btrc_arc_incoming* incoming;
+    void* deferred_next;
+    unsigned char suppress_hook;
+    _Atomic unsigned char in_suspects;
+    _Atomic unsigned short pin_lock;
+    _Atomic int state;
+} __btrc_arc_header;</code></pre>
+<p>The header is 48 bytes. <code>type</code> points to an immutable descriptor of the object's concrete class, so destruction and cycle visiting are correct even when the release site knows only a base type.</p>
+<p>Two counters carry the model. <code>rc</code> counts every owned reference. <code>edge_rc</code> counts the references held by fields and collection slots, which the collector can see. Their difference is the number of roots outside the object graph: locals, arguments and thread captures.</p>
+<table>
+<thead><tr><th>Operation</th><th><code>rc</code></th><th><code>edge_rc</code></th></tr></thead>
+<tbody>
+<tr><td>Construct</td><td>1</td><td>0</td></tr>
+<tr><td>Retain or release a local, argument or thread root</td><td>±1</td><td>unchanged</td></tr>
+<tr><td>Store into a field or collection slot</td><td>+1</td><td>+1</td></tr>
+<tr><td>Erase from a field or collection slot</td><td>−1</td><td>−1</td></tr>
+<tr><td>Move a slot, or return an owned value</td><td>unchanged</td><td>unchanged</td></tr>
+</tbody>
+</table>
+<p>IR generation emits these operations as structured IR at ownership boundaries. Replacing a slot retains the new value before publishing it, then releases the old one. Returning a fresh value or an owned local transfers its reference; returning a parameter, <code>self</code> or a field retains first. Code that handles only primitives contains no counting.</p>
+<p>The analyzer's ownership owners (<code>analyzer/ownership.py</code>, <code>analyzer/ownership/</code>) decide which values are managed, and the lowering owners (<code>ir/lowering/ownership.py</code>, <code>ir/lowering/ownership/</code>) emit the operations.</p>
+<p>Tuples, C structs, fixed arrays and rich-enum payloads are shallow: a class reference inside one is borrowed and not counted.</p>
+<h3 id="strings">Strings</h3>
+<p>A <code>string</code> is a <code>char*</code> at every C boundary. Literals and strings from C are borrowed, and retain and release do nothing to them. A string that btrc allocates is registered in a process-wide side table with a count, so no metadata sits in front of the characters. The registry is sharded so threads can retain and release different strings in parallel (string lifetime).</p>
+<h2 id="the-cycle-collector">The cycle collector</h2>
+<p>Counting alone never frees a cycle. The collector uses the two counters to find cycles cheaply and trial deletion to confirm them.</p>
+<ul>
+<li>If <code>rc &gt; edge_rc</code>, something outside the object graph holds the object, and it cannot be cycle garbage. A queued candidate in that state is dropped without looking at the graph.</li>
+<li>If <code>rc == edge_rc</code>, the object is held only by other managed objects. The collector takes a snapshot of the subgraph reachable from it, counts for each object the incoming edges that originate inside the snapshot, and marks as live every object with a reference from outside. Liveness spreads along outgoing edges. Whatever remains unmarked is a dead cycle and is detached and destroyed.</li>
+</ul>
+<p>A class whose fields cannot reach a managed object has no visit function. It is never a candidate, and it takes lock-free paths for retain and release.</p>
+<p>The collector is safe across threads. Mutators record themselves in striped gates so that a snapshot sees a stable graph without one global lock, slot updates take a striped lock, and destructors run with no lock held, from a per-thread deferred queue. The runtime uses C11 <code>stdatomic.h</code> directly, so a freestanding build needs no platform lock header. ARC runtime invariants states the lock order and the invariants tests assert.</p>
+<p>The compilers install cycle boundaries, the points in a program where pending candidates are processed.</p>
+<h2 id="errors">Errors</h2>
+<p>This section describes the design in error-return exceptions until the implementation lands. The tree today lowers <code>throw</code> to <code>longjmp</code>, registers every managed local in a thread-local cleanup stack, and keeps the safety planner for that in <code>ir/optimization/setjmp/</code>. The source syntax is the same before and after. The new lowering is in progress behind the <code>BTRC_ERROR_RETURN=1</code> environment switch, with its runtime in <code>errors.c</code>; until it is complete, a compile under that switch refuses <code>try</code>.</p>
+<p>An error is a string. Each thread has one pending flag and one message buffer of 1,024 bytes.</p>
+<p><code>throw</code> calls <code>__btrc_error_raise</code>, which copies the message, sets the flag, and returns. The throwing function then returns a zero value of its return type. Every call that can leave the flag set is followed by a check:</p>
+<pre><code>int middle(int n) {
+    Token* held = Token_new((n + 10));
+    int r = risky(n);
+    if (__btrc_tls.error_pending) goto __btrc_unwind_1;
+    /* ... normal exit ... */
+__btrc_unwind_1: ;
+    /* release held */
+    return 0;
+}</code></pre>
+<p>The stages split the work:</p>
+<ul>
+<li>IR generation lowers <code>throw</code>, <code>try</code>, <code>catch</code> and <code>finally</code>, gives every managed local a slot that is null or owned at every point, and emits the release code for each scope statically. It places a check after every call that is not known to be clean. Its output is correct without further analysis.</li>
+<li>The optimizer builds the may-throw facts over the call graph, solves them, and deletes checks, labels and unwind code that no error can reach. A function that cannot throw contains no check and touches no thread-local state.</li>
+</ul>
+<p>Module units and archives record the constraints, and the facts are solved again on every build, because a missing check would let a caller continue with a zero value.</p>
+<p><code>catch (string e)</code> copies the message and clears the flag before user code runs. An error raised while another is pending is dropped. An error that reaches the end of <code>main</code> prints <code>Unhandled exception: &lt;message&gt;</code> and exits with status 1.</p>
+<p>Three behaviors are fixed by this design:</p>
+<ul>
+<li>An error that escapes a destructor is fatal. The runtime prints <code>Unhandled exception: &lt;message&gt;</code> and exits at the destructor hook. Releases therefore never raise.</li>
+<li>Retaining an object that is being destroyed is fatal, except inside the destructor's own body, where it raises an ordinary error.</li>
+<li>No generated code transfers control across a foreign frame. A btrc function whose address is passed to C gets a thunk that stops an error at the boundary, a thread reports its error at <code>join</code>, and native adapters handle an error according to their binding. <code>setjmp</code> and <code>longjmp</code> appear in generated C only where user source names them.</li>
+</ul>
+<p><code>@realtime</code> functions contain no raise and no check.</p>
+<p><code>errors.c</code> replaces <code>trycatch.c</code>. The <code>setjmp</code> planner, <code>__btrc_launder</code> and the dynamic cleanup stack are deleted with it.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

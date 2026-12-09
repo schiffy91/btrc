@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontend.native.C · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>frontend.native.C</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#CNativeImporter"><code>CNativeImporter</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="CNativeImporter">
+<h2><span class="kind">class</span> CNativeImporter</h2>
+<pre class="signature"><code>class CNativeImporter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CNativeImporter.state">
+<h3><span class="kind">field</span> CNativeImporter.state</h3>
+<pre class="signature"><code>private NativeBindingState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.types">
+<h3><span class="kind">field</span> CNativeImporter.types</h3>
+<pre class="signature"><code>private NativeTypeImporter types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.callbackImporter">
+<h3><span class="kind">field</span> CNativeImporter.callbackImporter</h3>
+<pre class="signature"><code>private NativeCallbackImporter callbackImporter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.com">
+<h3><span class="kind">field</span> CNativeImporter.com</h3>
+<pre class="signature"><code>private ComNativeImporter com</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.objc">
+<h3><span class="kind">field</span> CNativeImporter.objc</h3>
+<pre class="signature"><code>private ObjcNativeImporter objc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.CNativeImporter">
+<h3><span class="kind">constructor</span> CNativeImporter.CNativeImporter</h3>
+<pre class="signature"><code>public CNativeImporter(NativeBindingState state, NativeTypeImporter types, NativeCallbackImporter callbackImporter, ComNativeImporter com, ObjcNativeImporter objc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.prepareRecordFields">
+<h3><span class="kind">method</span> CNativeImporter.prepareRecordFields</h3>
+<pre class="signature"><code>public void prepareRecordFields(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.recordContainsResources">
+<h3><span class="kind">method</span> CNativeImporter.recordContainsResources</h3>
+<pre class="signature"><code>private bool recordContainsResources(NativeNode input, Vector&lt;string&gt; active = [])</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.prepareStringViews">
+<h3><span class="kind">method</span> CNativeImporter.prepareStringViews</h3>
+<pre class="signature"><code>public void prepareStringViews(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectRealtimeCallbacks">
+<h3><span class="kind">method</span> CNativeImporter.projectRealtimeCallbacks</h3>
+<pre class="signature"><code>public void projectRealtimeCallbacks(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.tableFunctionType">
+<h3><span class="kind">method</span> CNativeImporter.tableFunctionType</h3>
+<pre class="signature"><code>private NativeNode tableFunctionType(NativeNode fieldType, string what)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.tableContextArgument">
+<h3><span class="kind">method</span> CNativeImporter.tableContextArgument</h3>
+<pre class="signature"><code>private void tableContextArgument(NativeNode native, string what)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.tableRecordPointer">
+<h3><span class="kind">method</span> CNativeImporter.tableRecordPointer</h3>
+<pre class="signature"><code>private void tableRecordPointer(NativeNode native, string identity, string what)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.tableTextPointer">
+<h3><span class="kind">method</span> CNativeImporter.tableTextPointer</h3>
+<pre class="signature"><code>private void tableTextPointer(NativeNode native, string what)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectCallbackTables">
+<h3><span class="kind">method</span> CNativeImporter.projectCallbackTables</h3>
+<pre class="signature"><code>public void projectCallbackTables(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.dispatchContext">
+<h3><span class="kind">method</span> CNativeImporter.dispatchContext</h3>
+<pre class="signature"><code>private void dispatchContext(string resourceName, FeNativeDispatchTable dispatch, NativeNode record, NativeNode signature, string what)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectDispatchTables">
+<h3><span class="kind">method</span> CNativeImporter.projectDispatchTables</h3>
+<pre class="signature"><code>public void projectDispatchTables(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.prepareUnmanagedHandles">
+<h3><span class="kind">method</span> CNativeImporter.prepareUnmanagedHandles</h3>
+<pre class="signature"><code>public void prepareUnmanagedHandles(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.prepareResources">
+<h3><span class="kind">method</span> CNativeImporter.prepareResources</h3>
+<pre class="signature"><code>public void prepareResources(FeNativeBinding binding, NativeNode header)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.prepareResourceConversions">
+<h3><span class="kind">method</span> CNativeImporter.prepareResourceConversions</h3>
+<pre class="signature"><code>public void prepareResourceConversions(FeNativeBinding binding, NativeNode header)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectResourcePosition">
+<h3><span class="kind">method</span> CNativeImporter.projectResourcePosition</h3>
+<pre class="signature"><code>private string projectResourcePosition(string key, NativeNode native, bool result = false, bool consume = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.validateCopyQualifiers">
+<h3><span class="kind">method</span> CNativeImporter.validateCopyQualifiers</h3>
+<pre class="signature"><code>private void validateCopyQualifiers(NativeNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectCopiedResult">
+<h3><span class="kind">method</span> CNativeImporter.projectCopiedResult</h3>
+<pre class="signature"><code>private FeNativeCopiedResult? projectCopiedResult(NativeNode declaration, Vector&lt;string&gt; parameterNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectOutputOffset">
+<h3><span class="kind">method</span> CNativeImporter.projectOutputOffset</h3>
+<pre class="signature"><code>private FeNativeOutputOffset? projectOutputOffset(NativeNode declaration, Vector&lt;string&gt; parameterNames, int ownedIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectOwnedOutput">
+<h3><span class="kind">method</span> CNativeImporter.projectOwnedOutput</h3>
+<pre class="signature"><code>private FeNativeOwnedOutput? projectOwnedOutput(NativeNode declaration, Vector&lt;string&gt; parameterNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectCopiedInput">
+<h3><span class="kind">method</span> CNativeImporter.projectCopiedInput</h3>
+<pre class="signature"><code>private FeNativeCopiedInput? projectCopiedInput(NativeNode declaration, Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectInitializer">
+<h3><span class="kind">method</span> CNativeImporter.projectInitializer</h3>
+<pre class="signature"><code>private FeNativeOwnedOutput projectInitializer(NativeNode declaration, Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.variadicIntegerType">
+<h3><span class="kind">method</span> CNativeImporter.variadicIntegerType</h3>
+<pre class="signature"><code>private string variadicIntegerType(NativeNode native)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectVariadic">
+<h3><span class="kind">method</span> CNativeImporter.projectVariadic</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; projectVariadic(NativeNode declaration, Vector&lt;string&gt; parameterNames, FeNativeCallContract contract)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.transparentUnionMember">
+<h3><span class="kind">method</span> CNativeImporter.transparentUnionMember</h3>
+<pre class="signature"><code>private NativeNode? transparentUnionMember(NativeNode native)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.importResourceOutput">
+<h3><span class="kind">method</span> CNativeImporter.importResourceOutput</h3>
+<pre class="signature"><code>private void importResourceOutput(NativeNode declaration, Node imported, FeNativeCallContract contract)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.importDeclaration">
+<h3><span class="kind">method</span> CNativeImporter.importDeclaration</h3>
+<pre class="signature"><code>public void importDeclaration(NativeNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.selectedDeclaration">
+<h3><span class="kind">method</span> CNativeImporter.selectedDeclaration</h3>
+<pre class="signature"><code>private FeNativeImportedDeclaration selectedDeclaration(string module, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.recordInput">
+<h3><span class="kind">method</span> CNativeImporter.recordInput</h3>
+<pre class="signature"><code>private FeNativeRecordInput recordInput(FeNativeBinding binding, string name, Map&lt;string, FeNativeRecordInput&gt; projections, Map&lt;string, string&gt; objectFields, Map&lt;string, FeNativeCallbackProjection&gt; callbackFields, Vector&lt;string&gt; active)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.snapshotUnqualified">
+<h3><span class="kind">method</span> CNativeImporter.snapshotUnqualified</h3>
+<pre class="signature"><code>private NativeNode snapshotUnqualified(NativeNode native)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.snapshotPath">
+<h3><span class="kind">method</span> CNativeImporter.snapshotPath</h3>
+<pre class="signature"><code>private FeNativeRecordPath snapshotPath(string owner, string path, string kind = &quot;scalar&quot;, bool guarded = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectRecordSnapshots">
+<h3><span class="kind">method</span> CNativeImporter.projectRecordSnapshots</h3>
+<pre class="signature"><code>public void projectRecordSnapshots(FeNativeBinding binding)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectRecordInputs">
+<h3><span class="kind">method</span> CNativeImporter.projectRecordInputs</h3>
+<pre class="signature"><code>public void projectRecordInputs(Vector&lt;FeNativeBinding&gt; bindings)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.projectRecordOutputs">
+<h3><span class="kind">method</span> CNativeImporter.projectRecordOutputs</h3>
+<pre class="signature"><code>private void projectRecordOutputs(FeNativeBinding binding, Map&lt;string, FeNativeRecordInput&gt; projections, Map&lt;string, FeNativeRecordOutput&gt; outputs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CNativeImporter.validateRecordCallbacks">
+<h3><span class="kind">method</span> CNativeImporter.validateRecordCallbacks</h3>
+<pre class="signature"><code>public void validateRecordCallbacks()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

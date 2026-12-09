@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBHost · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBHost</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBHost;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>This machine as a USB host.</p>
+<p><code>USBHostDevice</code> opens a device the kernel has enumerated and runs control, bulk and interrupt transfers on it, taking an interface from its kernel driver while it does. <code>USBIPAttachment</code> hands an imported USB/IP device to the kernel's virtual host controller, which then presents it like any plugged-in device, so a <code>USBVirtualDevice</code> can stand in for hardware in front of real drivers.</p>
+<p>The Linux provider finds devices in sysfs (<code>/sys/bus/usb/devices</code>), opens them through usbfs (<code>/dev/bus/usb</code>) and drives <code>vhci_hcd</code> through its sysfs attributes. Opening a device needs read and write access to its usbfs node; attaching needs root and the <code>vhci-hcd</code> module. Every transfer blocks the calling thread until it completes or its timeout passes.</p>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> IOUSBHost opens devices and interfaces allowed by IOKit. The system has no USB/IP virtual host controller.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Apps have no general USB host interface. ExternalAccessory reaches accessories in the MFi program. USB/IP over a stream remains available.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> WinUSB opens device interfaces registered by a WinUSB driver. An app cannot claim an interface owned by a different function driver.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> UsbManager opens devices with user permission on hardware that supports USB host mode. Android has no public USB/IP controller.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers do not expose native OS USB host device handles.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBHost;
+
+if (!USBHost.supported() || !USBHost.present(0x1209, 0x0001)) { return 0; }
+USBHostDevice device = USBHostDevice.open(0x1209, 0x0001);
+Bytes descriptor = Bytes();
+int length = device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE &lt;&lt; 8, 0, 18), descriptor, 1000);
+device.close();
+if (length != 18 || descriptor.get(1) != USB_DESCRIPTOR_DEVICE) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#USBHostStatus"><code>USBHostStatus</code></a> <span class="kind">enum</span> Status returned before a device transfer reaches the kernel.</li>
+<li><a href="#USBHost"><code>USBHost</code></a> <span class="kind">class</span> Questions about this machine's USB host side.</li>
+<li><a href="#USBHostDevice"><code>USBHostDevice</code></a> <span class="kind">class</span> An open device the kernel enumerated, with transfers run on it directly.</li>
+<li><a href="#USBIPAttachment"><code>USBIPAttachment</code></a> <span class="kind">class</span> A USB/IP device attached to the kernel's virtual host controller.</li>
+</ul>
+<section class="symbol" id="USBHostStatus">
+<h2><span class="kind">enum</span> USBHostStatus</h2>
+<pre class="signature"><code>enum USBHostStatus</code></pre>
+<p>Status returned before a device transfer reaches the kernel.</p>
+<section class="symbol" id="USBHostStatus.USB_HOST_CLOSED">
+<h3><span class="kind">value</span> USBHostStatus.USB_HOST_CLOSED</h3>
+<pre class="signature"><code>USB_HOST_CLOSED = -9</code></pre>
+<p>The device handle is closed (EBADF).</p>
+</section>
+<section class="symbol" id="USBHostStatus.USB_HOST_INVALID">
+<h3><span class="kind">value</span> USBHostStatus.USB_HOST_INVALID</h3>
+<pre class="signature"><code>USB_HOST_INVALID = -22</code></pre>
+<p>A transfer argument is invalid (EINVAL).</p>
+</section>
+</section>
+<section class="symbol" id="USBHost">
+<h2><span class="kind">class</span> USBHost</h2>
+<pre class="signature"><code>class USBHost</code></pre>
+<p>Questions about this machine's USB host side.</p>
+<section class="symbol" id="USBHost.supported">
+<h3><span class="kind">method</span> USBHost.supported</h3>
+<pre class="signature"><code>class bool supported()</code></pre>
+<p>Whether this target can open USB host devices.</p>
+<h4>Returns</h4>
+<p>true when a host provider is available</p>
+</section>
+<section class="symbol" id="USBHost.present">
+<h3><span class="kind">method</span> USBHost.present</h3>
+<pre class="signature"><code>class bool present(int vendor, int product)</code></pre>
+<p>Whether a device with this identity is on the bus.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>vendor</code></dt><dd><code>idVendor</code></dd>
+<dt><code>product</code></dt><dd><code>idProduct</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the kernel lists such a device; always false where <code>supported()</code> is false</p>
+</section>
+</section>
+<section class="symbol" id="USBHostDevice">
+<h2><span class="kind">class</span> USBHostDevice</h2>
+<pre class="signature"><code>class USBHostDevice</code></pre>
+<p>An open device the kernel enumerated, with transfers run on it directly.</p>
+<p>The object owns its native device handle: <code>close</code>, or the destructor, closes it. Transfers carry at most 4096 bytes each and block until they complete or their timeout passes; a timeout of 0 waits without limit. Failures come back as negative errno values, such as -110 for a timeout or -32 for a stall.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Apps cannot open arbitrary USB devices.</p>
+<h4>Example: Taking an interface and reading a report</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.USB.USBHost;
+
+USBHostDevice device = USBHostDevice.open(0x1209, 0x0001);
+if (!device.claim(0)) { return 1; }
+Bytes report = Bytes();
+int length = device.transferIn(1, 64, report, 100);
+device.unclaim(0);
+device.close();
+if (length &lt; 0) { return 1; }</code></pre>
+<section class="symbol" id="USBHostDevice.open">
+<h3><span class="kind">method</span> USBHostDevice.open</h3>
+<pre class="signature"><code>class USBHostDevice open(int vendor, int product)</code></pre>
+<p>Opens the first device with this identity, in the provider's enumeration order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>vendor</code></dt><dd><code>idVendor</code></dd>
+<dt><code>product</code></dt><dd><code>idProduct</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the open device</p>
+<h4>Throws</h4>
+<ul>
+<li>when no such device is on the bus, or when the OS refuses access to it</li>
+</ul>
+</section>
+<section class="symbol" id="USBHostDevice.isOpen">
+<h3><span class="kind">method</span> USBHostDevice.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the device is still open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="USBHostDevice.location">
+<h3><span class="kind">method</span> USBHostDevice.location</h3>
+<pre class="signature"><code>public string location()</code></pre>
+<p>Where the device is on the bus.</p>
+<h4>Returns</h4>
+<p>its provider location, such as &quot;3-1&quot; on Linux or a Windows device-interface path</p>
+</section>
+<section class="symbol" id="USBHostDevice.claim">
+<h3><span class="kind">method</span> USBHostDevice.claim</h3>
+<pre class="signature"><code>public bool claim(int number)</code></pre>
+<p>Claims an interface for endpoint transfers. Linux and Android can detach a kernel driver. WinUSB can access interfaces assigned to it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>number</code></dt><dd>the interface number</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when another program holds the interface, when the request fails, or when the device is closed</p>
+</section>
+<section class="symbol" id="USBHostDevice.unclaim">
+<h3><span class="kind">method</span> USBHostDevice.unclaim</h3>
+<pre class="signature"><code>public bool unclaim(int number)</code></pre>
+<p>Gives an interface back and asks the kernel to bind a driver to it again.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>number</code></dt><dd>the interface number</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the interface was released</p>
+</section>
+<section class="symbol" id="USBHostDevice.controlIn">
+<h3><span class="kind">method</span> USBHostDevice.controlIn</h3>
+<pre class="signature"><code>public int controlIn(USBSetup setup, Bytes reply, int timeoutMilliseconds)</code></pre>
+<p>Runs a device-to-host control transfer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request; <code>setup.length</code> is the most bytes to read, at most 4096</dd>
+<dt><code>reply</code></dt><dd>the bytes to append the reply to</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>bytes read or a negative errno, including USB_HOST_CLOSED and USB_HOST_INVALID</p>
+</section>
+<section class="symbol" id="USBHostDevice.controlOut">
+<h3><span class="kind">method</span> USBHostDevice.controlOut</h3>
+<pre class="signature"><code>public int controlOut(USBSetup setup, Bytes data, int timeoutMilliseconds)</code></pre>
+<p>Runs a host-to-device control transfer carrying <code>data</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request</dd>
+<dt><code>data</code></dt><dd>what to send, at most 4096 bytes</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length sent, or a negative errno; -1 when the device is closed, an argument is null or <code>data</code> is over 4096 bytes</p>
+</section>
+<section class="symbol" id="USBHostDevice.transferIn">
+<h3><span class="kind">method</span> USBHostDevice.transferIn</h3>
+<pre class="signature"><code>public int transferIn(int endpoint, int capacity, Bytes packet, int timeoutMilliseconds)</code></pre>
+<p>Reads one packet from a bulk or interrupt IN endpoint.</p>
+<p>Claim the endpoint's interface first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint number; the direction bit is added</dd>
+<dt><code>capacity</code></dt><dd>the most bytes to read, 0 to 4096</dd>
+<dt><code>packet</code></dt><dd>the bytes to append the packet to</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>the packet's length, or a negative errno; -1 when the device is closed, <code>packet</code> is null or <code>capacity</code> is out of range</p>
+</section>
+<section class="symbol" id="USBHostDevice.transferOut">
+<h3><span class="kind">method</span> USBHostDevice.transferOut</h3>
+<pre class="signature"><code>public int transferOut(int endpoint, Bytes packet, int timeoutMilliseconds)</code></pre>
+<p>Writes one packet to a bulk or interrupt OUT endpoint.</p>
+<p>Claim the endpoint's interface first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint number</dd>
+<dt><code>packet</code></dt><dd>what to send, at most 4096 bytes</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length sent, or a negative errno; -1 when the device is closed, <code>packet</code> is null or over 4096 bytes</p>
+</section>
+<section class="symbol" id="USBHostDevice.close">
+<h3><span class="kind">method</span> USBHostDevice.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the device; a second call does nothing.</p>
+<p>Closing does not ask a kernel driver to bind to the interfaces this handle claimed; call <code>unclaim</code> first for that.</p>
+</section>
+</section>
+<section class="symbol" id="USBIPAttachment">
+<h2><span class="kind">class</span> USBIPAttachment</h2>
+<pre class="signature"><code>class USBIPAttachment</code></pre>
+<p>A USB/IP device attached to the kernel's virtual host controller.</p>
+<p>The kernel then enumerates the device and binds its drivers as it would for hardware. Destroying the object does not detach the device: it stays until <code>detach</code>, or until the kernel drops the connection. <code>detachDevice</code> clears one an earlier process left behind.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> <code>attach</code> throws: macOS has no USB/IP host controller.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> <code>attach</code> throws: iOS and iPadOS have no USB/IP host controller.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> <code>attach</code> throws: Windows has no Linux <code>vhci_hcd</code> USB/IP host controller.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> <code>attach</code> throws: Android has no public USB/IP host controller.</p>
+<h4>Example: Attaching an imported device</h4>
+<pre class="example"><code>import Library.Hardware.USB.USBHost;
+import Library.Hardware.USB.USBIP;
+import Library.Net.Sockets;
+
+USBIPHost host = USBIPHost(TCPStream.connectHost(&quot;127.0.0.1&quot;, 3240, 3000), 3000);
+USBIPDevice device = host.importDevice(&quot;1-1&quot;);
+USBIPAttachment attachment = USBIPAttachment.attach(host, device);
+print(f&quot;attached on vhci_hcd port {attachment.port()}&quot;);
+if (!attachment.detach()) { return 1; }</code></pre>
+<section class="symbol" id="USBIPAttachment.attach">
+<h3><span class="kind">method</span> USBIPAttachment.attach</h3>
+<pre class="signature"><code>class USBIPAttachment attach(USBIPHost host, USBIPDevice device)</code></pre>
+<p>Hands an imported device to the kernel on a free high-speed port of <code>vhci_hcd</code>.</p>
+<p>The kernel keeps its own reference to the host's socket and runs every transfer from then on; the host must not use the stream again.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>the host that imported the device</dd>
+<dt><code>device</code></dt><dd>what <code>USBIPHost.importDevice</code> returned</dd>
+</dl>
+<h4>Returns</h4>
+<p>the attachment</p>
+<h4>Throws</h4>
+<ul>
+<li>when either is null, when <code>vhci_hcd</code> is not loaded, when it has no free port, or when it refuses the device, which it does unless the process is root</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPAttachment.port">
+<h3><span class="kind">method</span> USBIPAttachment.port</h3>
+<pre class="signature"><code>public int port()</code></pre>
+<p>The port of the virtual host controller the device is on.</p>
+<h4>Returns</h4>
+<p>the port number in <code>vhci_hcd</code>'s status table</p>
+</section>
+<section class="symbol" id="USBIPAttachment.attached">
+<h3><span class="kind">method</span> USBIPAttachment.attached</h3>
+<pre class="signature"><code>public bool attached()</code></pre>
+<p>Whether the port still holds a device.</p>
+<h4>Returns</h4>
+<p>false once the port is free</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>vhci_hcd</code> is not loaded</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPAttachment.detach">
+<h3><span class="kind">method</span> USBIPAttachment.detach</h3>
+<pre class="signature"><code>public bool detach()</code></pre>
+<p>Detaches the device; the kernel sees it unplugged.</p>
+<h4>Returns</h4>
+<p>whether <code>vhci_hcd</code> took the request; it needs root</p>
+</section>
+<section class="symbol" id="USBIPAttachment.detachDevice">
+<h3><span class="kind">method</span> USBIPAttachment.detachDevice</h3>
+<pre class="signature"><code>class int detachDevice(long long deviceId)</code></pre>
+<p>Detaches every port that holds a device with this USB/IP device id, such as one an earlier process left behind.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deviceId</code></dt><dd>the <code>USBIPDevice.deviceId</code> it was attached with</dd>
+</dl>
+<h4>Returns</h4>
+<p>how many ports were detached; 0 when <code>vhci_hcd</code> is not loaded</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

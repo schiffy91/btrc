@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontend.Resolver · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>frontend.Resolver</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#FeDependencyGraphBuilder"><code>FeDependencyGraphBuilder</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDirectiveScanner"><code>FeDirectiveScanner</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeLexFailure"><code>FeLexFailure</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalEnvironment"><code>FeConditionalEnvironment</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalAtom"><code>FeConditionalAtom</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalItem"><code>FeConditionalItem</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalOrigin"><code>FeConditionalOrigin</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalFrame"><code>FeConditionalFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalNode"><code>FeConditionalNode</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalValue"><code>FeConditionalValue</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalExpression"><code>FeConditionalExpression</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalParser"><code>FeConditionalParser</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalEntry"><code>FeConditionalEntry</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeSourceConditionals"><code>FeSourceConditionals</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalWalk"><code>FeConditionalWalk</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeImportResolver"><code>FeImportResolver</code></a> <span class="kind">class</span> </li>
+<li><a href="#FePendingSource"><code>FePendingSource</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeResolutionFrame"><code>FeResolutionFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeFrontendResolver"><code>FeFrontendResolver</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="FeDependencyGraphBuilder">
+<h2><span class="kind">class</span> FeDependencyGraphBuilder</h2>
+<pre class="signature"><code>class FeDependencyGraphBuilder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDependencyGraphBuilder.sourcePaths">
+<h3><span class="kind">field</span> FeDependencyGraphBuilder.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.outgoing">
+<h3><span class="kind">field</span> FeDependencyGraphBuilder.outgoing</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;FeDependencyEdge&gt;&gt; outgoing</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.includeParents">
+<h3><span class="kind">field</span> FeDependencyGraphBuilder.includeParents</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; includeParents</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.FeDependencyGraphBuilder">
+<h3><span class="kind">constructor</span> FeDependencyGraphBuilder.FeDependencyGraphBuilder</h3>
+<pre class="signature"><code>public FeDependencyGraphBuilder(FeSourcePathPolicy sourcePaths)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.ensureIdentity">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.ensureIdentity</h3>
+<pre class="signature"><code>private void ensureIdentity(string sourceIdentity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.containsEdge">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.containsEdge</h3>
+<pre class="signature"><code>private bool containsEdge(Vector&lt;FeDependencyEdge&gt; edges, string target, int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.containsPath">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.containsPath</h3>
+<pre class="signature"><code>private bool containsPath(Vector&lt;string&gt; paths, string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.add">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.add</h3>
+<pre class="signature"><code>private void add(string source, string target, int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.ensureSource">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.ensureSource</h3>
+<pre class="signature"><code>public void ensureSource(string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.addImport">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.addImport</h3>
+<pre class="signature"><code>public void addImport(string source, string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.addInclude">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.addInclude</h3>
+<pre class="signature"><code>public void addInclude(string source, string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraphBuilder.build">
+<h3><span class="kind">method</span> FeDependencyGraphBuilder.build</h3>
+<pre class="signature"><code>public FeDependencyGraph build()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDirectiveScanner">
+<h2><span class="kind">class</span> FeDirectiveScanner</h2>
+<pre class="signature"><code>class FeDirectiveScanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDirectiveScanner.grammar">
+<h3><span class="kind">field</span> FeDirectiveScanner.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.cache">
+<h3><span class="kind">field</span> FeDirectiveScanner.cache</h3>
+<pre class="signature"><code>private FeDirectiveCache? cache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.FeDirectiveScanner">
+<h3><span class="kind">constructor</span> FeDirectiveScanner.FeDirectiveScanner</h3>
+<pre class="signature"><code>public FeDirectiveScanner(GrammarInfo grammar, FeDirectiveCache? cache = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.scan">
+<h3><span class="kind">method</span> FeDirectiveScanner.scan</h3>
+<pre class="signature"><code>public Vector&lt;FeDirective&gt; scan(string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.restore">
+<h3><span class="kind">method</span> FeDirectiveScanner.restore</h3>
+<pre class="signature"><code>private Vector&lt;FeDirective&gt;? restore(string source, Vector&lt;FeDirectiveRange&gt; ranges)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.cIncludeBtrcPath">
+<h3><span class="kind">method</span> FeDirectiveScanner.cIncludeBtrcPath</h3>
+<pre class="signature"><code>private string cIncludeBtrcPath(string tokenValue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.moduleTokenEnd">
+<h3><span class="kind">method</span> FeDirectiveScanner.moduleTokenEnd</h3>
+<pre class="signature"><code>private int moduleTokenEnd(Vector&lt;Token&gt; tokens, int start)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.importTokenEnd">
+<h3><span class="kind">method</span> FeDirectiveScanner.importTokenEnd</h3>
+<pre class="signature"><code>private int importTokenEnd(Vector&lt;Token&gt; tokens, int start)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.canonicalImportSpec">
+<h3><span class="kind">method</span> FeDirectiveScanner.canonicalImportSpec</h3>
+<pre class="signature"><code>private string canonicalImportSpec(Vector&lt;Token&gt; tokens, int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveScanner.scanSource">
+<h3><span class="kind">method</span> FeDirectiveScanner.scanSource</h3>
+<pre class="signature"><code>private Vector&lt;FeDirective&gt;? scanSource(string source, bool speculative)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeLexFailure">
+<h2><span class="kind">class</span> FeLexFailure</h2>
+<pre class="signature"><code>class FeLexFailure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeLexFailure.message">
+<h3><span class="kind">field</span> FeLexFailure.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLexFailure.line">
+<h3><span class="kind">field</span> FeLexFailure.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLexFailure.col">
+<h3><span class="kind">field</span> FeLexFailure.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLexFailure.FeLexFailure">
+<h3><span class="kind">constructor</span> FeLexFailure.FeLexFailure</h3>
+<pre class="signature"><code>public FeLexFailure(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalEnvironment">
+<h2><span class="kind">class</span> FeConditionalEnvironment</h2>
+<pre class="signature"><code>class FeConditionalEnvironment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalEnvironment.operatingSystem">
+<h3><span class="kind">field</span> FeConditionalEnvironment.operatingSystem</h3>
+<pre class="signature"><code>private string operatingSystem</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.architecture">
+<h3><span class="kind">field</span> FeConditionalEnvironment.architecture</h3>
+<pre class="signature"><code>private string architecture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.environment">
+<h3><span class="kind">field</span> FeConditionalEnvironment.environment</h3>
+<pre class="signature"><code>private string environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.macroRules">
+<h3><span class="kind">field</span> FeConditionalEnvironment.macroRules</h3>
+<pre class="signature"><code>private SourceMacroRules macroRules</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.data">
+<h3><span class="kind">field</span> FeConditionalEnvironment.data</h3>
+<pre class="signature"><code>private GeneratedHostedAbiData data</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.packageDefines">
+<h3><span class="kind">field</span> FeConditionalEnvironment.packageDefines</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; packageDefines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.selectedValues">
+<h3><span class="kind">field</span> FeConditionalEnvironment.selectedValues</h3>
+<pre class="signature"><code>private Map&lt;string, long long&gt;? selectedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.targetNames">
+<h3><span class="kind">field</span> FeConditionalEnvironment.targetNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? targetNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.FeConditionalEnvironment">
+<h3><span class="kind">constructor</span> FeConditionalEnvironment.FeConditionalEnvironment</h3>
+<pre class="signature"><code>public FeConditionalEnvironment(string operatingSystem, string architecture, string environment, SourceMacroRules macroRules, GeneratedHostedAbiData data, Map&lt;string, string&gt; packageDefines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.macroRulesFor">
+<h3><span class="kind">method</span> FeConditionalEnvironment.macroRulesFor</h3>
+<pre class="signature"><code>class SourceMacroRules macroRulesFor(TokenVocabulary vocabulary, Map&lt;string, bool&gt; hostedNames, GeneratedHostedAbiData data)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.forPackages">
+<h3><span class="kind">method</span> FeConditionalEnvironment.forPackages</h3>
+<pre class="signature"><code>class FeConditionalEnvironment forPackages(FeResolvedPackages packages, SourceMacroRules macroRules, GeneratedHostedAbiData data)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.hostedOwnedNames">
+<h3><span class="kind">method</span> FeConditionalEnvironment.hostedOwnedNames</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; hostedOwnedNames(GeneratedHostedAbiData data)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.standard">
+<h3><span class="kind">method</span> FeConditionalEnvironment.standard</h3>
+<pre class="signature"><code>class FeConditionalEnvironment standard(GrammarInfo grammar, FeResolvedPackages? packages)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.compareNames">
+<h3><span class="kind">method</span> FeConditionalEnvironment.compareNames</h3>
+<pre class="signature"><code>class int compareNames(Vector&lt;string&gt; left, Vector&lt;string&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.declarationBefore">
+<h3><span class="kind">method</span> FeConditionalEnvironment.declarationBefore</h3>
+<pre class="signature"><code>class bool declarationBefore(FeNativeDeclaration left, FeNativeDeclaration right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.sortedDeclarations">
+<h3><span class="kind">method</span> FeConditionalEnvironment.sortedDeclarations</h3>
+<pre class="signature"><code>class Vector&lt;FeNativeDeclaration&gt; sortedDeclarations(Vector&lt;FeNativeDeclaration&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.everyTarget">
+<h3><span class="kind">method</span> FeConditionalEnvironment.everyTarget</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalEnvironment&gt; everyTarget()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.rules">
+<h3><span class="kind">method</span> FeConditionalEnvironment.rules</h3>
+<pre class="signature"><code>public SourceMacroRules rules()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.hasTarget">
+<h3><span class="kind">method</span> FeConditionalEnvironment.hasTarget</h3>
+<pre class="signature"><code>public bool hasTarget()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.label">
+<h3><span class="kind">method</span> FeConditionalEnvironment.label</h3>
+<pre class="signature"><code>public string label()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.rowSelects">
+<h3><span class="kind">method</span> FeConditionalEnvironment.rowSelects</h3>
+<pre class="signature"><code>private bool rowSelects(Vector&lt;string&gt; values, string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.selected">
+<h3><span class="kind">method</span> FeConditionalEnvironment.selected</h3>
+<pre class="signature"><code>private Map&lt;string, long long&gt; selected()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.targetValue">
+<h3><span class="kind">method</span> FeConditionalEnvironment.targetValue</h3>
+<pre class="signature"><code>public unsigned long long targetValue(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.selects">
+<h3><span class="kind">method</span> FeConditionalEnvironment.selects</h3>
+<pre class="signature"><code>public bool selects(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.targetMacroName">
+<h3><span class="kind">method</span> FeConditionalEnvironment.targetMacroName</h3>
+<pre class="signature"><code>private bool targetMacroName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.foreignName">
+<h3><span class="kind">method</span> FeConditionalEnvironment.foreignName</h3>
+<pre class="signature"><code>private bool foreignName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.classify">
+<h3><span class="kind">method</span> FeConditionalEnvironment.classify</h3>
+<pre class="signature"><code>public string classify(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.reservedMessage">
+<h3><span class="kind">method</span> FeConditionalEnvironment.reservedMessage</h3>
+<pre class="signature"><code>class string reservedMessage(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEnvironment.foreignMessage">
+<h3><span class="kind">method</span> FeConditionalEnvironment.foreignMessage</h3>
+<pre class="signature"><code>public string foreignMessage(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalAtom">
+<h2><span class="kind">class</span> FeConditionalAtom</h2>
+<pre class="signature"><code>class FeConditionalAtom</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalAtom.kind">
+<h3><span class="kind">field</span> FeConditionalAtom.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.text">
+<h3><span class="kind">field</span> FeConditionalAtom.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.line">
+<h3><span class="kind">field</span> FeConditionalAtom.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.col">
+<h3><span class="kind">field</span> FeConditionalAtom.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.value">
+<h3><span class="kind">field</span> FeConditionalAtom.value</h3>
+<pre class="signature"><code>public unsigned long long value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.isUnsigned">
+<h3><span class="kind">field</span> FeConditionalAtom.isUnsigned</h3>
+<pre class="signature"><code>public bool isUnsigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.tests">
+<h3><span class="kind">field</span> FeConditionalAtom.tests</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalTest&gt; tests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalAtom.FeConditionalAtom">
+<h3><span class="kind">constructor</span> FeConditionalAtom.FeConditionalAtom</h3>
+<pre class="signature"><code>public FeConditionalAtom(string kind, string text, int line, int col, unsigned long long value, bool isUnsigned, Vector&lt;FeConditionalTest&gt; tests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalItem">
+<h2><span class="kind">class</span> FeConditionalItem</h2>
+<pre class="signature"><code>class FeConditionalItem</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalItem.token">
+<h3><span class="kind">field</span> FeConditionalItem.token</h3>
+<pre class="signature"><code>public Token? token</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalItem.atom">
+<h3><span class="kind">field</span> FeConditionalItem.atom</h3>
+<pre class="signature"><code>public FeConditionalAtom? atom</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalItem.origin">
+<h3><span class="kind">field</span> FeConditionalItem.origin</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalTest&gt; origin</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalItem.FeConditionalItem">
+<h3><span class="kind">constructor</span> FeConditionalItem.FeConditionalItem</h3>
+<pre class="signature"><code>public FeConditionalItem(Token? token, FeConditionalAtom? atom, Vector&lt;FeConditionalTest&gt; origin)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalOrigin">
+<h2><span class="kind">class</span> FeConditionalOrigin</h2>
+<pre class="signature"><code>class FeConditionalOrigin</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalOrigin.record">
+<h3><span class="kind">field</span> FeConditionalOrigin.record</h3>
+<pre class="signature"><code>public FeConditionalTest record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalOrigin.parent">
+<h3><span class="kind">field</span> FeConditionalOrigin.parent</h3>
+<pre class="signature"><code>public FeConditionalOrigin? parent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalOrigin.FeConditionalOrigin">
+<h3><span class="kind">constructor</span> FeConditionalOrigin.FeConditionalOrigin</h3>
+<pre class="signature"><code>public FeConditionalOrigin(FeConditionalTest record, FeConditionalOrigin? parent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalOrigin.records">
+<h3><span class="kind">method</span> FeConditionalOrigin.records</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalTest&gt; records()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalFrame">
+<h2><span class="kind">class</span> FeConditionalFrame</h2>
+<pre class="signature"><code>class FeConditionalFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalFrame.name">
+<h3><span class="kind">field</span> FeConditionalFrame.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFrame.tokens">
+<h3><span class="kind">field</span> FeConditionalFrame.tokens</h3>
+<pre class="signature"><code>public Vector&lt;Token&gt; tokens</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFrame.index">
+<h3><span class="kind">field</span> FeConditionalFrame.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFrame.origin">
+<h3><span class="kind">field</span> FeConditionalFrame.origin</h3>
+<pre class="signature"><code>public FeConditionalOrigin origin</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFrame.FeConditionalFrame">
+<h3><span class="kind">constructor</span> FeConditionalFrame.FeConditionalFrame</h3>
+<pre class="signature"><code>public FeConditionalFrame(string name, Vector&lt;Token&gt; tokens, FeConditionalOrigin origin)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalNode">
+<h2><span class="kind">class</span> FeConditionalNode</h2>
+<pre class="signature"><code>class FeConditionalNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalNode.kind">
+<h3><span class="kind">field</span> FeConditionalNode.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalNode.atom">
+<h3><span class="kind">field</span> FeConditionalNode.atom</h3>
+<pre class="signature"><code>public FeConditionalAtom atom</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalNode.operands">
+<h3><span class="kind">field</span> FeConditionalNode.operands</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalNode&gt; operands</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalNode.FeConditionalNode">
+<h3><span class="kind">constructor</span> FeConditionalNode.FeConditionalNode</h3>
+<pre class="signature"><code>public FeConditionalNode(string kind, FeConditionalAtom atom, Vector&lt;FeConditionalNode&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalValue">
+<h2><span class="kind">class</span> FeConditionalValue</h2>
+<pre class="signature"><code>class FeConditionalValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalValue.bits">
+<h3><span class="kind">field</span> FeConditionalValue.bits</h3>
+<pre class="signature"><code>public unsigned long long bits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalValue.isUnsigned">
+<h3><span class="kind">field</span> FeConditionalValue.isUnsigned</h3>
+<pre class="signature"><code>public bool isUnsigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalValue.FeConditionalValue">
+<h3><span class="kind">constructor</span> FeConditionalValue.FeConditionalValue</h3>
+<pre class="signature"><code>public FeConditionalValue(unsigned long long bits, bool isUnsigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalExpression">
+<h2><span class="kind">class</span> FeConditionalExpression</h2>
+<pre class="signature"><code>class FeConditionalExpression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalExpression.environment">
+<h3><span class="kind">field</span> FeConditionalExpression.environment</h3>
+<pre class="signature"><code>private FeConditionalEnvironment environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.path">
+<h3><span class="kind">field</span> FeConditionalExpression.path</h3>
+<pre class="signature"><code>private string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.macros">
+<h3><span class="kind">field</span> FeConditionalExpression.macros</h3>
+<pre class="signature"><code>private Map&lt;string, SourceMacroDefinition&gt; macros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.grammar">
+<h3><span class="kind">field</span> FeConditionalExpression.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.lines">
+<h3><span class="kind">field</span> FeConditionalExpression.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.budget">
+<h3><span class="kind">field</span> FeConditionalExpression.budget</h3>
+<pre class="signature"><code>private int budget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.failure">
+<h3><span class="kind">field</span> FeConditionalExpression.failure</h3>
+<pre class="signature"><code>public FeConditionalFailure? failure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.FeConditionalExpression">
+<h3><span class="kind">constructor</span> FeConditionalExpression.FeConditionalExpression</h3>
+<pre class="signature"><code>public FeConditionalExpression(FeConditionalEnvironment environment, string path, Map&lt;string, SourceMacroDefinition&gt; macros, GrammarInfo grammar, Vector&lt;string&gt; lines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.lineText">
+<h3><span class="kind">method</span> FeConditionalExpression.lineText</h3>
+<pre class="signature"><code>public string lineText(int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.fail">
+<h3><span class="kind">method</span> FeConditionalExpression.fail</h3>
+<pre class="signature"><code>public void fail(string message, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.failed">
+<h3><span class="kind">method</span> FeConditionalExpression.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.signBit">
+<h3><span class="kind">method</span> FeConditionalExpression.signBit</h3>
+<pre class="signature"><code>class unsigned long long signBit()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.intmaxMax">
+<h3><span class="kind">method</span> FeConditionalExpression.intmaxMax</h3>
+<pre class="signature"><code>class unsigned long long intmaxMax()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.negative">
+<h3><span class="kind">method</span> FeConditionalExpression.negative</h3>
+<pre class="signature"><code>class bool negative(unsigned long long bits, bool isUnsigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.spelled">
+<h3><span class="kind">method</span> FeConditionalExpression.spelled</h3>
+<pre class="signature"><code>class string spelled(unsigned long long bits, bool isUnsigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.preScan">
+<h3><span class="kind">method</span> FeConditionalExpression.preScan</h3>
+<pre class="signature"><code>class int preScan(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.preScanSpelling">
+<h3><span class="kind">method</span> FeConditionalExpression.preScanSpelling</h3>
+<pre class="signature"><code>class string preScanSpelling(string text, int offset)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.lex">
+<h3><span class="kind">method</span> FeConditionalExpression.lex</h3>
+<pre class="signature"><code>public Vector&lt;Token&gt; lex(string text, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.payloadTokens">
+<h3><span class="kind">method</span> FeConditionalExpression.payloadTokens</h3>
+<pre class="signature"><code>public Vector&lt;Token&gt; payloadTokens(string text, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.keywordSpelling">
+<h3><span class="kind">method</span> FeConditionalExpression.keywordSpelling</h3>
+<pre class="signature"><code>private bool keywordSpelling(string value, string keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.nameToken">
+<h3><span class="kind">method</span> FeConditionalExpression.nameToken</h3>
+<pre class="signature"><code>public bool nameToken(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.booleanToken">
+<h3><span class="kind">method</span> FeConditionalExpression.booleanToken</h3>
+<pre class="signature"><code>public bool booleanToken(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.test">
+<h3><span class="kind">method</span> FeConditionalExpression.test</h3>
+<pre class="signature"><code>private FeConditionalTest test(string name, int line, int col, bool local)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.number">
+<h3><span class="kind">method</span> FeConditionalExpression.number</h3>
+<pre class="signature"><code>private FeConditionalAtom number(string text, int line, int col, unsigned long long value, bool isUnsigned, Vector&lt;FeConditionalTest&gt; tests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.definedValue">
+<h3><span class="kind">method</span> FeConditionalExpression.definedValue</h3>
+<pre class="signature"><code>public FeConditionalAtom? definedValue(string name, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.resolveDefined">
+<h3><span class="kind">method</span> FeConditionalExpression.resolveDefined</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalItem&gt; resolveDefined(Vector&lt;Token&gt; tokens)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.expansionLimit">
+<h3><span class="kind">method</span> FeConditionalExpression.expansionLimit</h3>
+<pre class="signature"><code>class int expansionLimit()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.failLimit">
+<h3><span class="kind">method</span> FeConditionalExpression.failLimit</h3>
+<pre class="signature"><code>private void failLimit(int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.expand">
+<h3><span class="kind">method</span> FeConditionalExpression.expand</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalItem&gt; expand(Vector&lt;FeConditionalItem&gt; items)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.spend">
+<h3><span class="kind">method</span> FeConditionalExpression.spend</h3>
+<pre class="signature"><code>private void spend(int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.splitNumber">
+<h3><span class="kind">method</span> FeConditionalExpression.splitNumber</h3>
+<pre class="signature"><code>public bool splitNumber(Token token, Token? following)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.widePrefix">
+<h3><span class="kind">method</span> FeConditionalExpression.widePrefix</h3>
+<pre class="signature"><code>private bool widePrefix(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.replacementTokens">
+<h3><span class="kind">method</span> FeConditionalExpression.replacementTokens</h3>
+<pre class="signature"><code>private Vector&lt;Token&gt; replacementTokens(string name, Token anchor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.enter">
+<h3><span class="kind">method</span> FeConditionalExpression.enter</h3>
+<pre class="signature"><code>private void enter(string name, Token anchor, FeConditionalOrigin? parent, Map&lt;string, bool&gt; active, Vector&lt;FeConditionalFrame&gt; stack)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.expansion">
+<h3><span class="kind">method</span> FeConditionalExpression.expansion</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalItem&gt; expansion(string name, Token anchor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.punctuation">
+<h3><span class="kind">method</span> FeConditionalExpression.punctuation</h3>
+<pre class="signature"><code>private bool punctuation(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.characterValue">
+<h3><span class="kind">method</span> FeConditionalExpression.characterValue</h3>
+<pre class="signature"><code>private int characterValue(string raw)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.classify">
+<h3><span class="kind">method</span> FeConditionalExpression.classify</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalAtom&gt; classify(Vector&lt;FeConditionalItem&gt; expanded)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.parse">
+<h3><span class="kind">method</span> FeConditionalExpression.parse</h3>
+<pre class="signature"><code>public FeConditionalNode? parse(Vector&lt;FeConditionalAtom&gt; atoms)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.evaluate">
+<h3><span class="kind">method</span> FeConditionalExpression.evaluate</h3>
+<pre class="signature"><code>public bool evaluate(Vector&lt;Token&gt; tokens, Vector&lt;FeConditionalTest&gt; tests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.comparison">
+<h3><span class="kind">method</span> FeConditionalExpression.comparison</h3>
+<pre class="signature"><code>private bool comparison(string operator)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.staticUnsigned">
+<h3><span class="kind">method</span> FeConditionalExpression.staticUnsigned</h3>
+<pre class="signature"><code>private bool staticUnsigned(FeConditionalNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.record">
+<h3><span class="kind">method</span> FeConditionalExpression.record</h3>
+<pre class="signature"><code>private void record(FeConditionalAtom atom, Vector&lt;FeConditionalTest&gt; tests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.convert">
+<h3><span class="kind">method</span> FeConditionalExpression.convert</h3>
+<pre class="signature"><code>private void convert(unsigned long long bits, bool isUnsigned, string operator, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.overflow">
+<h3><span class="kind">method</span> FeConditionalExpression.overflow</h3>
+<pre class="signature"><code>private FeConditionalValue overflow(FeConditionalAtom atom)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.magnitude">
+<h3><span class="kind">method</span> FeConditionalExpression.magnitude</h3>
+<pre class="signature"><code>private unsigned long long magnitude(unsigned long long bits)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.signedLess">
+<h3><span class="kind">method</span> FeConditionalExpression.signedLess</h3>
+<pre class="signature"><code>private bool signedLess(unsigned long long left, unsigned long long right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalExpression.value">
+<h3><span class="kind">method</span> FeConditionalExpression.value</h3>
+<pre class="signature"><code>private FeConditionalValue value(FeConditionalNode node, bool evaluated, Vector&lt;FeConditionalTest&gt; tests)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalParser">
+<h2><span class="kind">class</span> FeConditionalParser</h2>
+<pre class="signature"><code>class FeConditionalParser</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalParser.owner">
+<h3><span class="kind">field</span> FeConditionalParser.owner</h3>
+<pre class="signature"><code>private FeConditionalExpression owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.atoms">
+<h3><span class="kind">field</span> FeConditionalParser.atoms</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalAtom&gt; atoms</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.index">
+<h3><span class="kind">field</span> FeConditionalParser.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.FeConditionalParser">
+<h3><span class="kind">constructor</span> FeConditionalParser.FeConditionalParser</h3>
+<pre class="signature"><code>public FeConditionalParser(FeConditionalExpression owner, Vector&lt;FeConditionalAtom&gt; atoms)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.peek">
+<h3><span class="kind">method</span> FeConditionalParser.peek</h3>
+<pre class="signature"><code>private FeConditionalAtom? peek()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.isOp">
+<h3><span class="kind">method</span> FeConditionalParser.isOp</h3>
+<pre class="signature"><code>private bool isOp(FeConditionalAtom? atom, string spelling)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.precedence">
+<h3><span class="kind">method</span> FeConditionalParser.precedence</h3>
+<pre class="signature"><code>private int precedence(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.expression">
+<h3><span class="kind">method</span> FeConditionalParser.expression</h3>
+<pre class="signature"><code>public FeConditionalNode? expression()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.binary">
+<h3><span class="kind">method</span> FeConditionalParser.binary</h3>
+<pre class="signature"><code>private FeConditionalNode? binary(int minimum)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.unaryOperator">
+<h3><span class="kind">method</span> FeConditionalParser.unaryOperator</h3>
+<pre class="signature"><code>private bool unaryOperator(FeConditionalAtom? atom)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.unary">
+<h3><span class="kind">method</span> FeConditionalParser.unary</h3>
+<pre class="signature"><code>private FeConditionalNode? unary()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalParser.primary">
+<h3><span class="kind">method</span> FeConditionalParser.primary</h3>
+<pre class="signature"><code>private FeConditionalNode? primary()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalEntry">
+<h2><span class="kind">class</span> FeConditionalEntry</h2>
+<pre class="signature"><code>class FeConditionalEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalEntry.token">
+<h3><span class="kind">field</span> FeConditionalEntry.token</h3>
+<pre class="signature"><code>public Token token</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEntry.name">
+<h3><span class="kind">field</span> FeConditionalEntry.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEntry.state">
+<h3><span class="kind">field</span> FeConditionalEntry.state</h3>
+<pre class="signature"><code>public string state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEntry.elseSeen">
+<h3><span class="kind">field</span> FeConditionalEntry.elseSeen</h3>
+<pre class="signature"><code>public bool elseSeen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalEntry.FeConditionalEntry">
+<h3><span class="kind">constructor</span> FeConditionalEntry.FeConditionalEntry</h3>
+<pre class="signature"><code>public FeConditionalEntry(Token token, string name, string state)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeSourceConditionals">
+<h2><span class="kind">class</span> FeSourceConditionals</h2>
+<pre class="signature"><code>class FeSourceConditionals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeSourceConditionals.environmentValue">
+<h3><span class="kind">field</span> FeSourceConditionals.environmentValue</h3>
+<pre class="signature"><code>private FeConditionalEnvironment environmentValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.grammar">
+<h3><span class="kind">field</span> FeSourceConditionals.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.FeSourceConditionals">
+<h3><span class="kind">constructor</span> FeSourceConditionals.FeSourceConditionals</h3>
+<pre class="signature"><code>public FeSourceConditionals(FeConditionalEnvironment environment, GrammarInfo grammar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.environment">
+<h3><span class="kind">method</span> FeSourceConditionals.environment</h3>
+<pre class="signature"><code>public FeConditionalEnvironment environment()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.directiveSpace">
+<h3><span class="kind">method</span> FeSourceConditionals.directiveSpace</h3>
+<pre class="signature"><code>class bool directiveSpace(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.candidate">
+<h3><span class="kind">method</span> FeSourceConditionals.candidate</h3>
+<pre class="signature"><code>class bool candidate(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.unclosedComment">
+<h3><span class="kind">method</span> FeSourceConditionals.unclosedComment</h3>
+<pre class="signature"><code>class int unclosedComment(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.directiveWhitespace">
+<h3><span class="kind">method</span> FeSourceConditionals.directiveWhitespace</h3>
+<pre class="signature"><code>class int directiveWhitespace(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceConditionals.condition">
+<h3><span class="kind">method</span> FeSourceConditionals.condition</h3>
+<pre class="signature"><code>public FeConditionedSource condition(string text, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalWalk">
+<h2><span class="kind">class</span> FeConditionalWalk</h2>
+<pre class="signature"><code>class FeConditionalWalk</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalWalk.environment">
+<h3><span class="kind">field</span> FeConditionalWalk.environment</h3>
+<pre class="signature"><code>private FeConditionalEnvironment environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.grammar">
+<h3><span class="kind">field</span> FeConditionalWalk.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.path">
+<h3><span class="kind">field</span> FeConditionalWalk.path</h3>
+<pre class="signature"><code>private string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.text">
+<h3><span class="kind">field</span> FeConditionalWalk.text</h3>
+<pre class="signature"><code>private string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.lines">
+<h3><span class="kind">field</span> FeConditionalWalk.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.macros">
+<h3><span class="kind">field</span> FeConditionalWalk.macros</h3>
+<pre class="signature"><code>private Map&lt;string, SourceMacroDefinition&gt; macros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.tests">
+<h3><span class="kind">field</span> FeConditionalWalk.tests</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalTest&gt; tests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.expression">
+<h3><span class="kind">field</span> FeConditionalWalk.expression</h3>
+<pre class="signature"><code>private FeConditionalExpression expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.FeConditionalWalk">
+<h3><span class="kind">constructor</span> FeConditionalWalk.FeConditionalWalk</h3>
+<pre class="signature"><code>public FeConditionalWalk(FeConditionalEnvironment environment, GrammarInfo grammar, string path, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.fail">
+<h3><span class="kind">method</span> FeConditionalWalk.fail</h3>
+<pre class="signature"><code>private void fail(string message, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.failed">
+<h3><span class="kind">method</span> FeConditionalWalk.failed</h3>
+<pre class="signature"><code>private bool failed()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.nameStart">
+<h3><span class="kind">method</span> FeConditionalWalk.nameStart</h3>
+<pre class="signature"><code>class int nameStart(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.nameEnd">
+<h3><span class="kind">method</span> FeConditionalWalk.nameEnd</h3>
+<pre class="signature"><code>class int nameEnd(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.directiveName">
+<h3><span class="kind">method</span> FeConditionalWalk.directiveName</h3>
+<pre class="signature"><code>class string directiveName(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.spliceOffset">
+<h3><span class="kind">method</span> FeConditionalWalk.spliceOffset</h3>
+<pre class="signature"><code>class int spliceOffset(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.trailingSplice">
+<h3><span class="kind">method</span> FeConditionalWalk.trailingSplice</h3>
+<pre class="signature"><code>class int trailingSplice(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.conditionalName">
+<h3><span class="kind">method</span> FeConditionalWalk.conditionalName</h3>
+<pre class="signature"><code>class bool conditionalName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.trigraphOffset">
+<h3><span class="kind">method</span> FeConditionalWalk.trigraphOffset</h3>
+<pre class="signature"><code>class int trigraphOffset(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.shapeError">
+<h3><span class="kind">method</span> FeConditionalWalk.shapeError</h3>
+<pre class="signature"><code>private void shapeError(string message, Token token, int offset)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.checkPrecedingSplice">
+<h3><span class="kind">method</span> FeConditionalWalk.checkPrecedingSplice</h3>
+<pre class="signature"><code>private void checkPrecedingSplice(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.checkConditionalShape">
+<h3><span class="kind">method</span> FeConditionalWalk.checkConditionalShape</h3>
+<pre class="signature"><code>private void checkConditionalShape(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.checkDeadDirectiveShape">
+<h3><span class="kind">method</span> FeConditionalWalk.checkDeadDirectiveShape</h3>
+<pre class="signature"><code>private void checkDeadDirectiveShape(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.checkShapes">
+<h3><span class="kind">method</span> FeConditionalWalk.checkShapes</h3>
+<pre class="signature"><code>private void checkShapes(Vector&lt;Token&gt; tokens)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.live">
+<h3><span class="kind">method</span> FeConditionalWalk.live</h3>
+<pre class="signature"><code>private bool live(Vector&lt;FeConditionalEntry&gt; stack, int count)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.payload">
+<h3><span class="kind">method</span> FeConditionalWalk.payload</h3>
+<pre class="signature"><code>private string payload(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.payloadCol">
+<h3><span class="kind">method</span> FeConditionalWalk.payloadCol</h3>
+<pre class="signature"><code>private int payloadCol(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.structuralTokens">
+<h3><span class="kind">method</span> FeConditionalWalk.structuralTokens</h3>
+<pre class="signature"><code>private Vector&lt;Token&gt; structuralTokens(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.ifdef">
+<h3><span class="kind">method</span> FeConditionalWalk.ifdef</h3>
+<pre class="signature"><code>private bool ifdef(Token token, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.evaluate">
+<h3><span class="kind">method</span> FeConditionalWalk.evaluate</h3>
+<pre class="signature"><code>private bool evaluate(Token token, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.noOperands">
+<h3><span class="kind">method</span> FeConditionalWalk.noOperands</h3>
+<pre class="signature"><code>private void noOperands(Token token, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.define">
+<h3><span class="kind">method</span> FeConditionalWalk.define</h3>
+<pre class="signature"><code>private void define(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.requireTarget">
+<h3><span class="kind">method</span> FeConditionalWalk.requireTarget</h3>
+<pre class="signature"><code>private void requireTarget(Token token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.result">
+<h3><span class="kind">method</span> FeConditionalWalk.result</h3>
+<pre class="signature"><code>private FeConditionedSource result(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalWalk.run">
+<h3><span class="kind">method</span> FeConditionalWalk.run</h3>
+<pre class="signature"><code>public FeConditionedSource run()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeImportResolver">
+<h2><span class="kind">class</span> FeImportResolver</h2>
+<pre class="signature"><code>class FeImportResolver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeImportResolver.stdlib">
+<h3><span class="kind">field</span> FeImportResolver.stdlib</h3>
+<pre class="signature"><code>private FeStdlibRepository stdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.stdlibSnapshot">
+<h3><span class="kind">field</span> FeImportResolver.stdlibSnapshot</h3>
+<pre class="signature"><code>private FeStdlibRootSnapshot stdlibSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.sourceDirectories">
+<h3><span class="kind">field</span> FeImportResolver.sourceDirectories</h3>
+<pre class="signature"><code>private FeSourceDirectoryScanner sourceDirectories</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.sourcePaths">
+<h3><span class="kind">field</span> FeImportResolver.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.packages">
+<h3><span class="kind">field</span> FeImportResolver.packages</h3>
+<pre class="signature"><code>private FeResolvedPackages? packages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.FeImportResolver">
+<h3><span class="kind">constructor</span> FeImportResolver.FeImportResolver</h3>
+<pre class="signature"><code>public FeImportResolver(FeStdlibRepository stdlib, FeStdlibRootSnapshot stdlibSnapshot, FeSourceDirectoryScanner sourceDirectories, FeResolvedPackages? packages = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.resolveIncludePath">
+<h3><span class="kind">method</span> FeImportResolver.resolveIncludePath</h3>
+<pre class="signature"><code>public string resolveIncludePath(string includePath, string sourceDir)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.compilableSuffixes">
+<h3><span class="kind">method</span> FeImportResolver.compilableSuffixes</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; compilableSuffixes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.collectTree">
+<h3><span class="kind">method</span> FeImportResolver.collectTree</h3>
+<pre class="signature"><code>private void collectTree(string root, Vector&lt;string&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.sortPaths">
+<h3><span class="kind">method</span> FeImportResolver.sortPaths</h3>
+<pre class="signature"><code>private void sortPaths(Vector&lt;string&gt; paths)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.collectDirectory">
+<h3><span class="kind">method</span> FeImportResolver.collectDirectory</h3>
+<pre class="signature"><code>private void collectDirectory(string root, Vector&lt;string&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.resolveRelative">
+<h3><span class="kind">method</span> FeImportResolver.resolveRelative</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; resolveRelative(string spec, string sourceDir, bool exitOnError = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.validIdentifier">
+<h3><span class="kind">method</span> FeImportResolver.validIdentifier</h3>
+<pre class="signature"><code>private bool validIdentifier(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.packageImportSpec">
+<h3><span class="kind">method</span> FeImportResolver.packageImportSpec</h3>
+<pre class="signature"><code>private bool packageImportSpec(string spec)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.stdlibModuleNames">
+<h3><span class="kind">method</span> FeImportResolver.stdlibModuleNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; stdlibModuleNames(string rest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.rejectInvalidSpec">
+<h3><span class="kind">method</span> FeImportResolver.rejectInvalidSpec</h3>
+<pre class="signature"><code>private void rejectInvalidSpec(string spec)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.resolveSpec">
+<h3><span class="kind">method</span> FeImportResolver.resolveSpec</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; resolveSpec(string spec, string sourceDir, bool exitOnError = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.cTrigraphSuffix">
+<h3><span class="kind">method</span> FeImportResolver.cTrigraphSuffix</h3>
+<pre class="signature"><code>private bool cTrigraphSuffix(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeImportResolver.renderCInclude">
+<h3><span class="kind">method</span> FeImportResolver.renderCInclude</h3>
+<pre class="signature"><code>public string renderCInclude(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FePendingSource">
+<h2><span class="kind">class</span> FePendingSource</h2>
+<pre class="signature"><code>class FePendingSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FePendingSource.path">
+<h3><span class="kind">field</span> FePendingSource.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FePendingSource.line">
+<h3><span class="kind">field</span> FePendingSource.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FePendingSource.viaInclude">
+<h3><span class="kind">field</span> FePendingSource.viaInclude</h3>
+<pre class="signature"><code>public bool viaInclude</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FePendingSource.FePendingSource">
+<h3><span class="kind">constructor</span> FePendingSource.FePendingSource</h3>
+<pre class="signature"><code>public FePendingSource(string path, int line, bool viaInclude)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeResolutionFrame">
+<h2><span class="kind">class</span> FeResolutionFrame</h2>
+<pre class="signature"><code>class FeResolutionFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeResolutionFrame.absPath">
+<h3><span class="kind">field</span> FeResolutionFrame.absPath</h3>
+<pre class="signature"><code>public string absPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.sourceDir">
+<h3><span class="kind">field</span> FeResolutionFrame.sourceDir</h3>
+<pre class="signature"><code>public string sourceDir</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.lines">
+<h3><span class="kind">field</span> FeResolutionFrame.lines</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.directives">
+<h3><span class="kind">field</span> FeResolutionFrame.directives</h3>
+<pre class="signature"><code>public Vector&lt;FeDirective&gt; directives</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.byStart">
+<h3><span class="kind">field</span> FeResolutionFrame.byStart</h3>
+<pre class="signature"><code>public Map&lt;int, int&gt; byStart</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.covered">
+<h3><span class="kind">field</span> FeResolutionFrame.covered</h3>
+<pre class="signature"><code>public Map&lt;int, bool&gt; covered</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.cursor">
+<h3><span class="kind">field</span> FeResolutionFrame.cursor</h3>
+<pre class="signature"><code>private int cursor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.pending">
+<h3><span class="kind">field</span> FeResolutionFrame.pending</h3>
+<pre class="signature"><code>private Vector&lt;FePendingSource&gt; pending</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.pendingCursor">
+<h3><span class="kind">field</span> FeResolutionFrame.pendingCursor</h3>
+<pre class="signature"><code>private int pendingCursor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.FeResolutionFrame">
+<h3><span class="kind">constructor</span> FeResolutionFrame.FeResolutionFrame</h3>
+<pre class="signature"><code>public FeResolutionFrame(string absPath, string sourceDir, Vector&lt;string&gt; lines, Vector&lt;FeDirective&gt; directives, Map&lt;int, int&gt; byStart, Map&lt;int, bool&gt; covered)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.hasPending">
+<h3><span class="kind">method</span> FeResolutionFrame.hasPending</h3>
+<pre class="signature"><code>public bool hasPending()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.takePending">
+<h3><span class="kind">method</span> FeResolutionFrame.takePending</h3>
+<pre class="signature"><code>public FePendingSource takePending()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.queue">
+<h3><span class="kind">method</span> FeResolutionFrame.queue</h3>
+<pre class="signature"><code>public void queue(FePendingSource dependency, bool first)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.exhausted">
+<h3><span class="kind">method</span> FeResolutionFrame.exhausted</h3>
+<pre class="signature"><code>public bool exhausted()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.takeLineNumber">
+<h3><span class="kind">method</span> FeResolutionFrame.takeLineNumber</h3>
+<pre class="signature"><code>public int takeLineNumber()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolutionFrame.lineAt">
+<h3><span class="kind">method</span> FeResolutionFrame.lineAt</h3>
+<pre class="signature"><code>public string lineAt(int lineNumber)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeFrontendResolver">
+<h2><span class="kind">class</span> FeFrontendResolver</h2>
+<pre class="signature"><code>class FeFrontendResolver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeFrontendResolver.importPolicy">
+<h3><span class="kind">field</span> FeFrontendResolver.importPolicy</h3>
+<pre class="signature"><code>private FePackageImportPolicy importPolicy</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.directiveScanner">
+<h3><span class="kind">field</span> FeFrontendResolver.directiveScanner</h3>
+<pre class="signature"><code>private FeDirectiveScanner directiveScanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.sourceDirectories">
+<h3><span class="kind">field</span> FeFrontendResolver.sourceDirectories</h3>
+<pre class="signature"><code>private FeSourceDirectoryScanner sourceDirectories</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.stdlib">
+<h3><span class="kind">field</span> FeFrontendResolver.stdlib</h3>
+<pre class="signature"><code>private FeStdlibRepository stdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.stdlibSnapshot">
+<h3><span class="kind">field</span> FeFrontendResolver.stdlibSnapshot</h3>
+<pre class="signature"><code>private FeStdlibRootSnapshot stdlibSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.importResolver">
+<h3><span class="kind">field</span> FeFrontendResolver.importResolver</h3>
+<pre class="signature"><code>private FeImportResolver importResolver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.includeStdlib">
+<h3><span class="kind">field</span> FeFrontendResolver.includeStdlib</h3>
+<pre class="signature"><code>private bool includeStdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.strictImports">
+<h3><span class="kind">field</span> FeFrontendResolver.strictImports</h3>
+<pre class="signature"><code>private bool strictImports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.included">
+<h3><span class="kind">field</span> FeFrontendResolver.included</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; included</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.dependencies">
+<h3><span class="kind">field</span> FeFrontendResolver.dependencies</h3>
+<pre class="signature"><code>private FeDependencyGraphBuilder dependencies</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.sourcePaths">
+<h3><span class="kind">field</span> FeFrontendResolver.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.packages">
+<h3><span class="kind">field</span> FeFrontendResolver.packages</h3>
+<pre class="signature"><code>private FeResolvedPackages? packages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.grammar">
+<h3><span class="kind">field</span> FeFrontendResolver.grammar</h3>
+<pre class="signature"><code>private GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.environment">
+<h3><span class="kind">field</span> FeFrontendResolver.environment</h3>
+<pre class="signature"><code>private FeConditionalEnvironment? environment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.conditionalsValue">
+<h3><span class="kind">field</span> FeFrontendResolver.conditionalsValue</h3>
+<pre class="signature"><code>private FeSourceConditionals? conditionalsValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.conditionalTests">
+<h3><span class="kind">field</span> FeFrontendResolver.conditionalTests</h3>
+<pre class="signature"><code>private Vector&lt;FeConditionalTest&gt; conditionalTests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.FeFrontendResolver">
+<h3><span class="kind">constructor</span> FeFrontendResolver.FeFrontendResolver</h3>
+<pre class="signature"><code>public FeFrontendResolver(GrammarInfo grammar, FeStdlibRepository stdlib, bool includeStdlib, bool strictImports, FeResolvedPackages? packages = null, FeDirectiveCache? directiveCache = null, FeConditionalEnvironment? environment = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.beginSource">
+<h3><span class="kind">method</span> FeFrontendResolver.beginSource</h3>
+<pre class="signature"><code>private bool beginSource(string absPath)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.conditionals">
+<h3><span class="kind">method</span> FeFrontendResolver.conditionals</h3>
+<pre class="signature"><code>public FeSourceConditionals conditionals()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.conditioned">
+<h3><span class="kind">method</span> FeFrontendResolver.conditioned</h3>
+<pre class="signature"><code>private string conditioned(string source, string absPath, bool record = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.openFrame">
+<h3><span class="kind">method</span> FeFrontendResolver.openFrame</h3>
+<pre class="signature"><code>private FeResolutionFrame openFrame(string rawSource, string absPath)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.splice">
+<h3><span class="kind">method</span> FeFrontendResolver.splice</h3>
+<pre class="signature"><code>private void splice(FeResolutionFrame frame, FeDirective directive, int lineNumber)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.enter">
+<h3><span class="kind">method</span> FeFrontendResolver.enter</h3>
+<pre class="signature"><code>private void enter(FeResolutionFrame frame, FePendingSource dependency, Vector&lt;FeLine&gt; out, Vector&lt;FeResolutionFrame&gt; stack)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.resolveGraph">
+<h3><span class="kind">method</span> FeFrontendResolver.resolveGraph</h3>
+<pre class="signature"><code>private void resolveGraph(string source, string sourcePath, Vector&lt;FeLine&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.resolve">
+<h3><span class="kind">method</span> FeFrontendResolver.resolve</h3>
+<pre class="signature"><code>public FeResolvedSource resolve(string source, string sourcePath)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.wordCharacter">
+<h3><span class="kind">method</span> FeFrontendResolver.wordCharacter</h3>
+<pre class="signature"><code>private bool wordCharacter(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.skipWhitespace">
+<h3><span class="kind">method</span> FeFrontendResolver.skipWhitespace</h3>
+<pre class="signature"><code>private int skipWhitespace(string line, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.matchGenerics">
+<h3><span class="kind">method</span> FeFrontendResolver.matchGenerics</h3>
+<pre class="signature"><code>private int matchGenerics(string line, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.declarationName">
+<h3><span class="kind">method</span> FeFrontendResolver.declarationName</h3>
+<pre class="signature"><code>private string declarationName(string line, string keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.definedTypeNames">
+<h3><span class="kind">method</span> FeFrontendResolver.definedTypeNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; definedTypeNames(string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.namesIntersect">
+<h3><span class="kind">method</span> FeFrontendResolver.namesIntersect</h3>
+<pre class="signature"><code>private bool namesIntersect(Map&lt;string, bool&gt; left, Map&lt;string, bool&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.sourceWithoutImports">
+<h3><span class="kind">method</span> FeFrontendResolver.sourceWithoutImports</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; sourceWithoutImports(string content, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.isStdlibPath">
+<h3><span class="kind">method</span> FeFrontendResolver.isStdlibPath</h3>
+<pre class="signature"><code>private bool isStdlibPath(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.collectUserFilesAndNames">
+<h3><span class="kind">method</span> FeFrontendResolver.collectUserFilesAndNames</h3>
+<pre class="signature"><code>private void collectUserFilesAndNames(string source, string sourcePath, Vector&lt;string&gt; userFiles, Map&lt;string, bool&gt; userNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.preludeClosureShadowed">
+<h3><span class="kind">method</span> FeFrontendResolver.preludeClosureShadowed</h3>
+<pre class="signature"><code>private bool preludeClosureShadowed(string preludePath, Map&lt;string, bool&gt; userNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.resolvePrelude">
+<h3><span class="kind">method</span> FeFrontendResolver.resolvePrelude</h3>
+<pre class="signature"><code>private void resolvePrelude(string source, string sourcePath, Vector&lt;FeLine&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.sourceAtSnapshot">
+<h3><span class="kind">method</span> FeFrontendResolver.sourceAtSnapshot</h3>
+<pre class="signature"><code>public string sourceAtSnapshot(string userSource, FeStdlibRootSnapshot snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeFrontendResolver.composeRelaxed">
+<h3><span class="kind">method</span> FeFrontendResolver.composeRelaxed</h3>
+<pre class="signature"><code>private void composeRelaxed(string source, string path, Map&lt;string, bool&gt; userNames, Vector&lt;string&gt; lines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

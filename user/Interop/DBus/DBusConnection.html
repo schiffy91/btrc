@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBusConnection · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li class="current"><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+<ul>
+<li><a href="../../Interop/DBus/DBus.html">DBus</a></li>
+<li><a href="../../Interop/DBus/DBusAddress.html">DBusAddress</a></li>
+<li><a href="../../Interop/DBus/DBusConnection.html">DBusConnection</a></li>
+<li><a href="../../Interop/DBus/DBusMessage.html">DBusMessage</a></li>
+</ul>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DBusConnection</h1>
+<p class="crumbs"><a href="../../Interop/DBus/index.html">Interop.DBus</a></p>
+<pre class="import"><code>import Library.Interop.DBus.DBusConnection;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge unsupported" title="macOS: unsupported">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A client connection to a D-Bus message bus, written against the protocol itself: it speaks to the bus daemon's socket and links no D-Bus library.</p>
+<p><code>session</code> and <code>system</code> find the bus, authenticate as this process's user and say Hello. On a local socket the client offers <code>EXTERNAL</code> with its effective user id, which the bus checks against the socket's credentials, then negotiates Unix descriptor passing; it falls back to <code>DBUS_COOKIE_SHA1</code> with the user's private keyring, then <code>ANONYMOUS</code>, when the bus offers them. After that the connection is pulled, never called back: <code>readWrite</code> reads what arrived, <code>popMessage</code> hands messages over one at a time, and <code>call</code> waits for the reply to one request while everything else that arrives waits its turn in the queue. There is no server side, peer-to-peer listener or object tree.</p>
+<p>A peer is not trusted. A message is parsed whole before any of it is queued; a malformed message, one over 128 MiB, more than 16 descriptors with one message, or descriptors on a connection that did not negotiate them close the connection. Reading pauses while more than <code>maximumBacklogBytes</code> or <code>maximumBacklogDescriptors</code> wait unpopped. A failed or timed-out write closes the connection too, since a half-written message cannot be taken back. A closed connection stays closed: every operation reports failure, and what was already queued can still be popped.</p>
+<p>Authenticating, each write and each call to the bus block for up to <code>defaultTimeout</code> (25 seconds) apiece, and so does connecting over TCP; connecting to a local socket waits only while the server's backlog is full. A connection does no locking: use it from one thread at a time.</p>
+<p>Calling a method on the session bus, on Linux:</p>
+<pre><code>import Library.Interop.DBus.DBusConnection;
+import Library.Interop.DBus.DBusMessage;
+
+DBusConnection? opened = DBusConnection.session();
+if (opened == null) { throw &quot;No D-Bus session bus&quot;; }
+DBusConnection bus = opened;
+DBusMessage request = DBusMessage.methodCall(DBusConnection.busName(), DBusConnection.busPath(), DBusConnection.busName(), &quot;GetNameOwner&quot;);
+request.writer().appendString(&quot;org.freedesktop.Notifications&quot;);
+DBusMessage? reply = bus.call(request, 2000);
+if (reply == null) { throw f&quot;GetNameOwner failed: {bus.lastError()}&quot;; }</code></pre>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> No provider: the one transport (<code>Linux/DBusTransportProvider.btrc</code>) is written against Linux socket calls (<code>SOCK_CLOEXEC</code> and <code>SOCK_NONBLOCK</code> socket flags, <code>MSG_CMSG_CLOEXEC</code> descriptor passing, abstract socket names), and no macOS provider exists. <code>DBusAddress</code> and <code>DBusMessage</code> work.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> No provider: the one transport is written against Linux Unix-domain sockets and their credentials, and no Windows provider exists. <code>DBusAddress</code> and <code>DBusMessage</code> work.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> No provider: the Linux transport is selected only for Linux, and iOS runs no D-Bus bus. <code>DBusAddress</code> and <code>DBusMessage</code> work.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> No provider: the Linux transport is selected only for Linux, and Android runs no D-Bus bus for apps. <code>DBusAddress</code> and <code>DBusMessage</code> work.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers have no D-Bus session or system message bus.</p>
+<ul class="contents">
+<li><a href="#DBusConnection"><code>DBusConnection</code></a> <span class="kind">class</span> One registered connection to a message bus.</li>
+</ul>
+<section class="symbol" id="DBusConnection">
+<h2><span class="kind">class</span> DBusConnection</h2>
+<pre class="signature"><code>class DBusConnection</code></pre>
+<p>One registered connection to a message bus.</p>
+<p>The socket closes on <code>close</code> or when the connection is released; messages already queued stay readable.</p>
+<p class="see">See also: <a href="../../Interop/DBus/DBusMessage.html"><code>DBusMessage</code></a></p>
+<section class="symbol" id="DBusConnection.busName">
+<h3><span class="kind">method</span> DBusConnection.busName</h3>
+<pre class="signature"><code>class string busName()</code></pre>
+<p>The bus daemon's own name, the destination of calls to the bus.</p>
+<h4>Returns</h4>
+<p>&quot;org.freedesktop.DBus&quot;</p>
+</section>
+<section class="symbol" id="DBusConnection.busPath">
+<h3><span class="kind">method</span> DBusConnection.busPath</h3>
+<pre class="signature"><code>class string busPath()</code></pre>
+<p>The bus daemon's object path.</p>
+<h4>Returns</h4>
+<p>&quot;/org/freedesktop/DBus&quot;</p>
+</section>
+<section class="symbol" id="DBusConnection.defaultTimeout">
+<h3><span class="kind">method</span> DBusConnection.defaultTimeout</h3>
+<pre class="signature"><code>class int defaultTimeout()</code></pre>
+<p>How long, in milliseconds, a call to the bus itself, or a call given a negative timeout, waits for its reply.</p>
+<p>Each authentication exchange and each write has the same limit. Host-name lookup for a TCP address follows the system resolver's own policy.</p>
+<h4>Returns</h4>
+<p>25000</p>
+</section>
+<section class="symbol" id="DBusConnection.maximumBacklogBytes">
+<h3><span class="kind">method</span> DBusConnection.maximumBacklogBytes</h3>
+<pre class="signature"><code>class long long maximumBacklogBytes()</code></pre>
+<p>The wire bytes unpopped messages may hold before reading pauses until some are popped, so a peer cannot grow the queue without bound.</p>
+<h4>Returns</h4>
+<p>66060288 (63 MiB)</p>
+</section>
+<section class="symbol" id="DBusConnection.maximumMessageDescriptors">
+<h3><span class="kind">method</span> DBusConnection.maximumMessageDescriptors</h3>
+<pre class="signature"><code>class int maximumMessageDescriptors()</code></pre>
+<p>The most Unix descriptors one received message may carry; more close the connection.</p>
+<p>This matches libdbus's Linux default. The kernel installs descriptors when they are received.</p>
+<h4>Returns</h4>
+<p>16</p>
+</section>
+<section class="symbol" id="DBusConnection.maximumBacklogDescriptors">
+<h3><span class="kind">method</span> DBusConnection.maximumBacklogDescriptors</h3>
+<pre class="signature"><code>class int maximumBacklogDescriptors()</code></pre>
+<p>The descriptors unpopped messages may hold before reading pauses.</p>
+<h4>Returns</h4>
+<p>4096</p>
+</section>
+<section class="symbol" id="DBusConnection.doNotQueue">
+<h3><span class="kind">method</span> DBusConnection.doNotQueue</h3>
+<pre class="signature"><code>class unsigned int doNotQueue()</code></pre>
+<p><code>RequestName</code>'s flag that fails at once when another connection owns the name, instead of waiting in its queue.</p>
+<h4>Returns</h4>
+<p>4</p>
+</section>
+<section class="symbol" id="DBusConnection.session">
+<h3><span class="kind">method</span> DBusConnection.session</h3>
+<pre class="signature"><code>class DBusConnection? session()</code></pre>
+<p>Connects to the user's session bus.</p>
+<p>It tries <code>DBUS_SESSION_BUS_ADDRESS</code> when that is set; otherwise <code>$XDG_RUNTIME_DIR/bus</code> when that is a socket the user owns in a directory the user owns, and then the address an X11 session saved in <code>~/.dbus/session-bus/&lt;machine-id&gt;-&lt;display&gt;</code> (only when <code>DISPLAY</code> is set and the process is not setuid or setgid). It never starts a bus. Blocks while connecting and authenticating.</p>
+<h4>Returns</h4>
+<p>the registered connection, or null when there is no session bus to reach</p>
+</section>
+<section class="symbol" id="DBusConnection.system">
+<h3><span class="kind">method</span> DBusConnection.system</h3>
+<pre class="signature"><code>class DBusConnection? system()</code></pre>
+<p>Connects to the system bus at <code>DBUS_SYSTEM_BUS_ADDRESS</code>, or at <code>/var/run/dbus/system_bus_socket</code> when that is unset.</p>
+<p>Blocks while connecting and authenticating.</p>
+<h4>Returns</h4>
+<p>the registered connection, or null when the bus cannot be reached</p>
+</section>
+<section class="symbol" id="DBusConnection.open">
+<h3><span class="kind">method</span> DBusConnection.open</h3>
+<pre class="signature"><code>class DBusConnection? open(string addresses)</code></pre>
+<p>Connects to the first address in a list that answers.</p>
+<p>Addresses are tried in order: a Unix socket (path, abstract or <code>runtime=yes</code>), <code>tcp</code> and <code>nonce-tcp</code> through the system resolver, <code>unixexec</code> (the program is run directly, with no shell, and talks on its standard input and output), and <code>autolaunch:</code>, which reads the address an X11 session saved. An explicit <code>guid</code> must match the bus that answers.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>addresses</code></dt><dd>an address list such as &quot;unix:path=/run/dbus/system_bus_socket&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the registered connection, or null when no address answered, authenticated and said Hello</p>
+</section>
+<section class="symbol" id="DBusConnection.openNamed">
+<h3><span class="kind">method</span> DBusConnection.openNamed</h3>
+<pre class="signature"><code>class DBusConnection? openNamed(string addresses)</code></pre>
+<p>Connects like <code>open</code>, skipping <code>autolaunch:</code> entries.</p>
+<p>An address recovered by session discovery uses this, so it cannot ask for discovery again.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>addresses</code></dt><dd>an address list</dd>
+</dl>
+<h4>Returns</h4>
+<p>the registered connection, or null</p>
+</section>
+<section class="symbol" id="DBusConnection.connectAddress">
+<h3><span class="kind">method</span> DBusConnection.connectAddress</h3>
+<pre class="signature"><code>class DBusConnection? connectAddress(DBusAddress address)</code></pre>
+<p>Connects to one parsed address, authenticates and says Hello.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>address</code></dt><dd>the address to use</dd>
+</dl>
+<h4>Returns</h4>
+<p>the registered connection, or null on any failure</p>
+</section>
+<section class="symbol" id="DBusConnection.isConnected">
+<h3><span class="kind">method</span> DBusConnection.isConnected</h3>
+<pre class="signature"><code>public bool isConnected()</code></pre>
+<p>Whether the socket is still open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code> or after a failure closed it</p>
+</section>
+<section class="symbol" id="DBusConnection.uniqueName">
+<h3><span class="kind">method</span> DBusConnection.uniqueName</h3>
+<pre class="signature"><code>public string uniqueName()</code></pre>
+<p>The name the bus gave this connection at Hello.</p>
+<h4>Returns</h4>
+<p>a unique name such as &quot;:1.42&quot;</p>
+</section>
+<section class="symbol" id="DBusConnection.descriptor">
+<h3><span class="kind">method</span> DBusConnection.descriptor</h3>
+<pre class="signature"><code>public int descriptor()</code></pre>
+<p>The socket, for a caller that waits on several things at once.</p>
+<p>It is the connection's: wait on it for reading, then call <code>readWrite</code>; never read it or close it directly.</p>
+<h4>Returns</h4>
+<p>the descriptor, or -1 when closed</p>
+</section>
+<section class="symbol" id="DBusConnection.lastError">
+<h3><span class="kind">method</span> DBusConnection.lastError</h3>
+<pre class="signature"><code>public string lastError()</code></pre>
+<p>Why the last <code>call</code> or <code>exchange</code> returned null.</p>
+<h4>Returns</h4>
+<p>the error's name: &quot;org.freedesktop.DBus.Error.NoReply&quot; on a timeout, &quot;org.freedesktop.DBus.Error.Disconnected&quot; when the connection closed or the request could not be sent, &quot;org.freedesktop.DBus.Error.LimitsExceeded&quot; when the queue filled, or the name of the error the peer answered with; &quot;&quot; after a call that succeeded</p>
+</section>
+<section class="symbol" id="DBusConnection.readWrite">
+<h3><span class="kind">method</span> DBusConnection.readWrite</h3>
+<pre class="signature"><code>public bool readWrite(int timeoutMilliseconds)</code></pre>
+<p>Waits for the bus to send something and reads it into the queue.</p>
+<p>It does not wait while messages are already queued, and it reads at most 64 messages per call.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; negative waits without limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>true while the connection is open; false once it is closed</p>
+</section>
+<section class="symbol" id="DBusConnection.popMessage">
+<h3><span class="kind">method</span> DBusConnection.popMessage</h3>
+<pre class="signature"><code>public DBusMessage? popMessage()</code></pre>
+<p>Takes the oldest queued message.</p>
+<h4>Returns</h4>
+<p>the message, or null when none waits</p>
+</section>
+<section class="symbol" id="DBusConnection.send">
+<h3><span class="kind">method</span> DBusConnection.send</h3>
+<pre class="signature"><code>public bool send(DBusMessage message)</code></pre>
+<p>Sends a message, giving it the connection's next serial.</p>
+<p>Blocks until the whole message is written or <code>defaultTimeout</code> passes; a write that fails or times out closes the connection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>a built message</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when it was written; false when the connection is closed, the peer declined Unix descriptor passing for an attached handle, the write failed (which closes it), <code>message</code> is null, or <code>DBusMessage.marshal</code> refuses it</p>
+</section>
+<section class="symbol" id="DBusConnection.exchange">
+<h3><span class="kind">method</span> DBusConnection.exchange</h3>
+<pre class="signature"><code>public DBusMessage? exchange(DBusMessage request, int timeoutMilliseconds)</code></pre>
+<p>Sends a call and waits for what answers it, the reply or the error reply.</p>
+<p>Other messages that arrive meanwhile stay queued, in order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>request</code></dt><dd>a built method call</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; negative waits <code>defaultTimeout</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the answer; null when none came in time, the connection closed or the queue filled, and <code>lastError</code> then says which</p>
+</section>
+<section class="symbol" id="DBusConnection.call">
+<h3><span class="kind">method</span> DBusConnection.call</h3>
+<pre class="signature"><code>public DBusMessage? call(DBusMessage request, int timeoutMilliseconds)</code></pre>
+<p>Sends a call and waits for its successful reply.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>request</code></dt><dd>a built method call</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; negative waits <code>defaultTimeout</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply; null on an error reply as well as when <code>exchange</code> returns null, and <code>lastError</code> then names the error</p>
+</section>
+<section class="symbol" id="DBusConnection.requestName">
+<h3><span class="kind">method</span> DBusConnection.requestName</h3>
+<pre class="signature"><code>public int requestName(string name, unsigned int flags)</code></pre>
+<p>Asks the bus for a well-known name.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the name, such as &quot;org.example.Service&quot;</dd>
+<dt><code>flags</code></dt><dd><code>RequestName</code> flags, such as <code>doNotQueue()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the bus's answer: 1 this connection is now the owner, 2 it waits in the queue, 3 another owns it, 4 it owned the name already; 0 when the request itself failed, which <code>lastError</code> names</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus string must be UTF-8&quot; when <code>name</code> is null or not UTF-8</li>
+</ul>
+</section>
+<section class="symbol" id="DBusConnection.ownName">
+<h3><span class="kind">method</span> DBusConnection.ownName</h3>
+<pre class="signature"><code>public bool ownName(string name)</code></pre>
+<p>Takes a well-known name, or fails at once when another connection owns it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when this connection owns the name now</p>
+</section>
+<section class="symbol" id="DBusConnection.addMatch">
+<h3><span class="kind">method</span> DBusConnection.addMatch</h3>
+<pre class="signature"><code>public bool addMatch(string rule)</code></pre>
+<p>Asks the bus to deliver the messages a match rule selects.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rule</code></dt><dd>a match rule, such as &quot;type='signal',interface='org.example.Thing'&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the bus accepted the rule</p>
+</section>
+<section class="symbol" id="DBusConnection.close">
+<h3><span class="kind">method</span> DBusConnection.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the socket; later calls do nothing.</p>
+<p>Descriptors of a message only partly received are closed too. Queued messages keep their own descriptors and can still be popped.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

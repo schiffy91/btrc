@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li class="current"><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="getting-started">Getting started</h1>
+<p>btrc compiles a <code>.btrc</code> source file to one C11 file, and a C compiler turns that file into a native program. This page builds the compiler, compiles a first program and points at the rest of the guide.</p>
+<h2 id="build-the-compiler">Build the compiler</h2>
+<p>The repository's Nix shell supplies Python, a C compiler and the other tools. Without Nix you need Python 3.14 or later and a C11 compiler.</p>
+<pre><code>nix develop
+make NIX= build        # writes bin/btrcpy</code></pre>
+<p><code>bin/btrcpy</code> is the reference compiler, written in Python. <code>make btrcc</code> builds <code>bin/btrcc</code>, the compiler written in btrc itself. They accept the same language and the same arguments, and the test corpus runs through both. Inside the shell, <code>btrc-format</code> and <code>btrc-lsp</code> are also on the path.</p>
+<h2 id="a-first-program">A first program</h2>
+<p>Save this as <code>words.btrc</code>:</p>
+<pre><code>class Counter {
+    private Map&lt;string, int&gt; counts = {};
+
+    public void add(string word) {
+        self.counts.put(word, self.counts.getOrDefault(word, 0) + 1);
+    }
+
+    public int of(string word) { return self.counts.getOrDefault(word, 0); }
+}
+
+int main() {
+    Counter counter = Counter();
+    for word in Strings.split(&quot;the quick fox jumps over the lazy dog&quot;, &quot; &quot;) {
+        counter.add(word);
+    }
+    print(f&quot;the: {counter.of(&quot;the&quot;)}, fox: {counter.of(&quot;fox&quot;)}, cat: {counter.of(&quot;cat&quot;)}&quot;);
+    return 0;
+}</code></pre>
+<p>Compile it, build the C and run the result:</p>
+<pre><code>./bin/btrcpy words.btrc -o words.c
+cc -std=c11 words.c -o words -lm -lpthread
+./words</code></pre>
+<pre><code>the: 2, fox: 1, cat: 0</code></pre>
+<p>The program never calls <code>free</code> and has no header file or import line. <code>Counter</code> and its map are reference counted and released when <code>main</code> returns. <code>Map</code>, <code>Strings</code> and the other everyday types come from the Core prelude, which every file imports without saying so.</p>
+<h2 id="what-the-compiler-writes">What the compiler writes</h2>
+<p><code>words.c</code> is self-contained: it holds the program, the parts of the standard library the program uses and the runtime helpers they need. Any C11 compiler can build it. The repository tests the generated C with GCC and Clang.</p>
+<p>A program that uses a package with native code (a window, a socket, a C library of your own) also needs a link plan, which <a href="../guides/packages-and-interop.html">Packages and interop</a> covers.</p>
+<p>The compiler can stop after any stage and print what it has:</p>
+<table>
+<thead><tr><th>Flag</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td><code>--emit-tokens</code></td><td>The token stream</td></tr>
+<tr><td><code>--emit-ast</code></td><td>The parsed AST</td></tr>
+<tr><td><code>--emit-ir</code></td><td>The IR before optimization</td></tr>
+<tr><td><code>--emit-optimized-ir</code></td><td>The IR after optimization</td></tr>
+<tr><td>(none)</td><td>The C file</td></tr>
+</tbody>
+</table>
+<p><code>--debug</code> adds <code>#line</code> directives so a C debugger shows btrc source lines. <code>--target OS-ARCH</code> compiles for another platform, for example <code>--target linux-x86_64</code>. <code>./bin/btrcpy --help</code> lists every option.</p>
+<h2 id="imports">Imports</h2>
+<p>A file imports the standard-library modules it uses, apart from the prelude:</p>
+<pre><code>import Library.Core.Math.Random;
+import Library.System.Platform;
+
+int main() {
+    Random rng = Random();
+    rng.seed(7);
+    int roll = rng.randint(1, 6);
+    print(roll &gt;= 1 &amp;&amp; roll &lt;= 6 ? &quot;rolled&quot; : &quot;out of range&quot;);
+    print(Platform.isWindows() ? &quot;windows&quot; : &quot;unix&quot;);
+    return 0;
+}</code></pre>
+<p>An import path is the module's path under <code>src/stdlib</code>. Your own files are imported by relative path (<code>import ./Model.btrc;</code>), and packages by name. <a href="../guides/language.html#imports">The language guide</a> has the forms, and <code>src/stdlib/README.md</code> lists what the library holds.</p>
+<h2 id="formatting-and-the-editor">Formatting and the editor</h2>
+<p><code>btrc-format check words.btrc</code> reports whether a file follows the standard style, and <code>btrc-format write words.btrc</code> rewrites it. The style is described in the formatter guide.</p>
+<p><code>make extension</code> packages the VS Code extension as a <code>.vsix</code>. It provides syntax highlighting, the language server (completion, hover, navigation, signature help) and the debugger adapter.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><a href="../guides/language.html">The language</a>: types, classes, generics, collections, errors.</li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a>: reference counting, ownership keywords, threads and realtime code.</li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a>: functions that run on the GPU.</li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a>: <code>btrc.toml</code>, dependencies and binding C libraries.</li>
+<li><a href="../guides/cookbook.html">Cookbook</a>: short programs for common tasks.</li>
+</ul>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

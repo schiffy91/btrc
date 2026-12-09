@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Element · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li class="current"><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+<ul>
+<li><a href="../../UI/Canvas/Canvas.html">Canvas</a></li>
+<li><a href="../../UI/Canvas/Element.html">Element</a></li>
+<li><a href="../../UI/Canvas/Render.html">Render</a></li>
+<li><a href="../../UI/Canvas/Semantics.html">Semantics</a></li>
+<li><a href="../../UI/Canvas/Text.html">Text</a></li>
+<li><a href="../../UI/Canvas/TextRaster.html">TextRaster</a></li>
+<li><a href="../../UI/Canvas/Typography.html">Typography</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Element</h1>
+<p class="crumbs"><a href="../../UI/Canvas/index.html">UI.Canvas</a></p>
+<pre class="import"><code>import Library.UI.Canvas.Element;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Element trees, styles, virtual grids, range controls and the input events they produce.</p>
+<ul class="contents">
+<li><a href="#UIElementKind"><code>UIElementKind</code></a> <span class="kind">enum</span> Identifies the layout or control an element represents in a declarative tree.</li>
+<li><a href="#UIEventKind"><code>UIEventKind</code></a> <span class="kind">enum</span> Selects the payload carried by a canvas input or viewport event.</li>
+<li><a href="#UIRangeAxis"><code>UIRangeAxis</code></a> <span class="kind">enum</span> Axis along which pointer movement changes a semantic range.</li>
+<li><a href="#UIRangeAdjustment"><code>UIRangeAdjustment</code></a> <span class="kind">enum</span> Relative adjustment requested by the keyboard, wheel or accessibility client.</li>
+<li><a href="#UISemanticRange"><code>UISemanticRange</code></a> <span class="kind">class</span> Accessible numeric range with limits, a current value and increments for relative input.</li>
+<li><a href="#UIColor"><code>UIColor</code></a> <span class="kind">class</span> An eight-bit red, green, blue and alpha color used by canvas styles.</li>
+<li><a href="#UIStyleErrorCode"><code>UIStyleErrorCode</code></a> <span class="kind">enum</span> Identifies why a style declaration or CSS class failed validation.</li>
+<li><a href="#UIVirtualGridErrorCode"><code>UIVirtualGridErrorCode</code></a> <span class="kind">enum</span> Identifies an invalid virtual-grid dimension or data window.</li>
+<li><a href="#UIStyleError"><code>UIStyleError</code></a> <span class="kind">class</span> Validation result carrying the offending style property and a readable diagnostic.</li>
+<li><a href="#UIStyleDeclarations"><code>UIStyleDeclarations</code></a> <span class="kind">class</span> Parsed declarations in source order, each a supported property with a checked value; a failed parse carries its first error and none.</li>
+<li><a href="#UIStyle"><code>UIStyle</code></a> <span class="kind">class</span> Parses the subset of CSS accepted by the canvas layout and rasterizer.</li>
+<li><a href="#UIStyleSheet"><code>UIStyleSheet</code></a> <span class="kind">class</span> Named and element-kind rules that participate in canvas style resolution.</li>
+<li><a href="#UIVirtualGridError"><code>UIVirtualGridError</code></a> <span class="kind">class</span> Describes a rejected virtual-grid descriptor. Read the code before presenting its message.</li>
+<li><a href="#UIVirtualGrid"><code>UIVirtualGrid</code></a> <span class="kind">class</span> Describes the full data extent and the first item represented in a window of grid children.</li>
+<li><a href="#UISelectOption"><code>UISelectOption</code></a> <span class="kind">class</span> A selectable value with its displayed label and enabled state.</li>
+<li><a href="#UISelect"><code>UISelect</code></a> <span class="kind">class</span> Ordered choices and the value currently selected by a canvas select control.</li>
+<li><a href="#UIViewportMetrics"><code>UIViewportMetrics</code></a> <span class="kind">class</span> Content viewport dimensions and current scroll offsets.</li>
+<li><a href="#UIScrollDelta"><code>UIScrollDelta</code></a> <span class="kind">class</span> Relative movement requested along the viewport axes.</li>
+<li><a href="#UIPointerSample"><code>UIPointerSample</code></a> <span class="kind">class</span> Position along a range control and the extent used to convert it to a value.</li>
+<li><a href="#UIVirtualGridViewport"><code>UIVirtualGridViewport</code></a> <span class="kind">class</span> Visible data interval computed from a virtual grid's row geometry and scroll position.</li>
+<li><a href="#UIEvent"><code>UIEvent</code></a> <span class="kind">class</span> Input or layout notification addressed to an element by ID.</li>
+<li><a href="#UIImageRegion"><code>UIImageRegion</code></a> <span class="kind">class</span> Normalized, immutable source rectangle. It changes sampling only, never layout, hit testing or the source image's revision/cache identity.</li>
+<li><a href="#UIElement"><code>UIElement</code></a> <span class="kind">class</span> A node in a declarative canvas tree. Create a control or container, configure it and pass the root to UIRenderer.</li>
+</ul>
+<section class="symbol" id="UIElementKind">
+<h2><span class="kind">enum</span> UIElementKind</h2>
+<pre class="signature"><code>enum UIElementKind</code></pre>
+<p>Identifies the layout or control an element represents in a declarative tree.</p>
+<section class="symbol" id="UIElementKind.UI_COLUMN">
+<h3><span class="kind">value</span> UIElementKind.UI_COLUMN</h3>
+<pre class="signature"><code>UI_COLUMN = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_GRID">
+<h3><span class="kind">value</span> UIElementKind.UI_GRID</h3>
+<pre class="signature"><code>UI_GRID = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_TEXT">
+<h3><span class="kind">value</span> UIElementKind.UI_TEXT</h3>
+<pre class="signature"><code>UI_TEXT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_IMAGE">
+<h3><span class="kind">value</span> UIElementKind.UI_IMAGE</h3>
+<pre class="signature"><code>UI_IMAGE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_BUTTON">
+<h3><span class="kind">value</span> UIElementKind.UI_BUTTON</h3>
+<pre class="signature"><code>UI_BUTTON = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_VIRTUAL_GRID">
+<h3><span class="kind">value</span> UIElementKind.UI_VIRTUAL_GRID</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_TEXT_INPUT">
+<h3><span class="kind">value</span> UIElementKind.UI_TEXT_INPUT</h3>
+<pre class="signature"><code>UI_TEXT_INPUT = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_SELECT">
+<h3><span class="kind">value</span> UIElementKind.UI_SELECT</h3>
+<pre class="signature"><code>UI_SELECT = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIElementKind.UI_ROW">
+<h3><span class="kind">value</span> UIElementKind.UI_ROW</h3>
+<pre class="signature"><code>UI_ROW = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UIEventKind">
+<h2><span class="kind">enum</span> UIEventKind</h2>
+<pre class="signature"><code>enum UIEventKind</code></pre>
+<p>Selects the payload carried by a canvas input or viewport event.</p>
+<section class="symbol" id="UIEventKind.UI_CLICKED">
+<h3><span class="kind">value</span> UIEventKind.UI_CLICKED</h3>
+<pre class="signature"><code>UI_CLICKED = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_HOVER_ENTERED">
+<h3><span class="kind">value</span> UIEventKind.UI_HOVER_ENTERED</h3>
+<pre class="signature"><code>UI_HOVER_ENTERED = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_HOVER_LEFT">
+<h3><span class="kind">value</span> UIEventKind.UI_HOVER_LEFT</h3>
+<pre class="signature"><code>UI_HOVER_LEFT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_SCROLLED">
+<h3><span class="kind">value</span> UIEventKind.UI_SCROLLED</h3>
+<pre class="signature"><code>UI_SCROLLED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_VIEWPORT_CHANGED">
+<h3><span class="kind">value</span> UIEventKind.UI_VIEWPORT_CHANGED</h3>
+<pre class="signature"><code>UI_VIEWPORT_CHANGED = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_VALUE_CHANGED">
+<h3><span class="kind">value</span> UIEventKind.UI_VALUE_CHANGED</h3>
+<pre class="signature"><code>UI_VALUE_CHANGED = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_POINTER_PRESSED">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_POINTER_PRESSED</h3>
+<pre class="signature"><code>UI_RANGE_POINTER_PRESSED = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_POINTER_MOVED">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_POINTER_MOVED</h3>
+<pre class="signature"><code>UI_RANGE_POINTER_MOVED = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_POINTER_RELEASED">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_POINTER_RELEASED</h3>
+<pre class="signature"><code>UI_RANGE_POINTER_RELEASED = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_POINTER_CANCELLED">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_POINTER_CANCELLED</h3>
+<pre class="signature"><code>UI_RANGE_POINTER_CANCELLED = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_WHEEL">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_WHEEL</h3>
+<pre class="signature"><code>UI_RANGE_WHEEL = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_RANGE_ADJUSTED">
+<h3><span class="kind">value</span> UIEventKind.UI_RANGE_ADJUSTED</h3>
+<pre class="signature"><code>UI_RANGE_ADJUSTED = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_SELECTION_CHANGED">
+<h3><span class="kind">value</span> UIEventKind.UI_SELECTION_CHANGED</h3>
+<pre class="signature"><code>UI_SELECTION_CHANGED = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_NAVIGATE_BACK">
+<h3><span class="kind">value</span> UIEventKind.UI_NAVIGATE_BACK</h3>
+<pre class="signature"><code>UI_NAVIGATE_BACK = 13</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIEventKind.UI_NAVIGATE_FORWARD">
+<h3><span class="kind">value</span> UIEventKind.UI_NAVIGATE_FORWARD</h3>
+<pre class="signature"><code>UI_NAVIGATE_FORWARD = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UIRangeAxis">
+<h2><span class="kind">enum</span> UIRangeAxis</h2>
+<pre class="signature"><code>enum UIRangeAxis</code></pre>
+<p>Axis along which pointer movement changes a semantic range.</p>
+<section class="symbol" id="UIRangeAxis.UI_RANGE_HORIZONTAL">
+<h3><span class="kind">value</span> UIRangeAxis.UI_RANGE_HORIZONTAL</h3>
+<pre class="signature"><code>UI_RANGE_HORIZONTAL = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAxis.UI_RANGE_VERTICAL">
+<h3><span class="kind">value</span> UIRangeAxis.UI_RANGE_VERTICAL</h3>
+<pre class="signature"><code>UI_RANGE_VERTICAL = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UIRangeAdjustment">
+<h2><span class="kind">enum</span> UIRangeAdjustment</h2>
+<pre class="signature"><code>enum UIRangeAdjustment</code></pre>
+<p>Relative adjustment requested by the keyboard, wheel or accessibility client.</p>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_NONE">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_NONE</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_SMALL_DECREMENT">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_SMALL_DECREMENT</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_SMALL_DECREMENT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_SMALL_INCREMENT">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_SMALL_INCREMENT</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_SMALL_INCREMENT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_LARGE_DECREMENT">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_LARGE_DECREMENT</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_LARGE_DECREMENT = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_LARGE_INCREMENT">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_LARGE_INCREMENT</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_LARGE_INCREMENT = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_MINIMUM">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_MINIMUM</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_MINIMUM = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIRangeAdjustment.UI_RANGE_ADJUST_MAXIMUM">
+<h3><span class="kind">value</span> UIRangeAdjustment.UI_RANGE_ADJUST_MAXIMUM</h3>
+<pre class="signature"><code>UI_RANGE_ADJUST_MAXIMUM = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UISemanticRange">
+<h2><span class="kind">class</span> UISemanticRange</h2>
+<pre class="signature"><code>class UISemanticRange</code></pre>
+<p>Accessible numeric range with limits, a current value and increments for relative input.</p>
+<section class="symbol" id="UISemanticRange.horizontal">
+<h3><span class="kind">method</span> UISemanticRange.horizontal</h3>
+<pre class="signature"><code>class UISemanticRange horizontal(string label, long long minimum, long long maximum, long long value, long long smallStep = 1LL, long long largeStep = 10LL)</code></pre>
+<p>Creates an accessible range adjusted along the horizontal axis.</p>
+</section>
+<section class="symbol" id="UISemanticRange.vertical">
+<h3><span class="kind">method</span> UISemanticRange.vertical</h3>
+<pre class="signature"><code>class UISemanticRange vertical(string label, long long minimum, long long maximum, long long value, long long smallStep = 1LL, long long largeStep = 10LL)</code></pre>
+<p>Creates an accessible range adjusted along the vertical axis.</p>
+</section>
+<section class="symbol" id="UISemanticRange.axis">
+<h3><span class="kind">method</span> UISemanticRange.axis</h3>
+<pre class="signature"><code>public UIRangeAxis axis()</code></pre>
+<p>Axis used to convert pointer travel into a range adjustment.</p>
+</section>
+<section class="symbol" id="UISemanticRange.label">
+<h3><span class="kind">method</span> UISemanticRange.label</h3>
+<pre class="signature"><code>public string label()</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="UISemanticRange.minimum">
+<h3><span class="kind">method</span> UISemanticRange.minimum</h3>
+<pre class="signature"><code>public long long minimum()</code></pre>
+<p>Lowest allowed value.</p>
+</section>
+<section class="symbol" id="UISemanticRange.maximum">
+<h3><span class="kind">method</span> UISemanticRange.maximum</h3>
+<pre class="signature"><code>public long long maximum()</code></pre>
+<p>Highest allowed value.</p>
+</section>
+<section class="symbol" id="UISemanticRange.value">
+<h3><span class="kind">method</span> UISemanticRange.value</h3>
+<pre class="signature"><code>public long long value()</code></pre>
+<p>Current integer value exposed for accessibility and relative input.</p>
+</section>
+<section class="symbol" id="UISemanticRange.smallStep">
+<h3><span class="kind">method</span> UISemanticRange.smallStep</h3>
+<pre class="signature"><code>public long long smallStep()</code></pre>
+<p>Increment used for a single relative adjustment.</p>
+</section>
+<section class="symbol" id="UISemanticRange.largeStep">
+<h3><span class="kind">method</span> UISemanticRange.largeStep</h3>
+<pre class="signature"><code>public long long largeStep()</code></pre>
+<p>Increment used for a page-sized adjustment.</p>
+</section>
+<section class="symbol" id="UISemanticRange.valid">
+<h3><span class="kind">method</span> UISemanticRange.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Checks the limits, value and increments of the range descriptor.</p>
+</section>
+<section class="symbol" id="UISemanticRange.adjustedValue">
+<h3><span class="kind">method</span> UISemanticRange.adjustedValue</h3>
+<pre class="signature"><code>public long long adjustedValue(UIRangeAdjustment adjustment)</code></pre>
+<p>Computes the value produced by a relative adjustment within the range limits.</p>
+</section>
+</section>
+<section class="symbol" id="UIColor">
+<h2><span class="kind">class</span> UIColor</h2>
+<pre class="signature"><code>class UIColor</code></pre>
+<p>An eight-bit red, green, blue and alpha color used by canvas styles.</p>
+<section class="symbol" id="UIColor.red">
+<h3><span class="kind">field</span> UIColor.red</h3>
+<pre class="signature"><code>public int red</code></pre>
+<p>Red channel of the color.</p>
+</section>
+<section class="symbol" id="UIColor.green">
+<h3><span class="kind">field</span> UIColor.green</h3>
+<pre class="signature"><code>public int green</code></pre>
+<p>Green channel of the color.</p>
+</section>
+<section class="symbol" id="UIColor.blue">
+<h3><span class="kind">field</span> UIColor.blue</h3>
+<pre class="signature"><code>public int blue</code></pre>
+<p>Blue channel of the color.</p>
+</section>
+<section class="symbol" id="UIColor.alpha">
+<h3><span class="kind">field</span> UIColor.alpha</h3>
+<pre class="signature"><code>public int alpha</code></pre>
+<p>Opacity channel of the color.</p>
+</section>
+<section class="symbol" id="UIColor.UIColor">
+<h3><span class="kind">constructor</span> UIColor.UIColor</h3>
+<pre class="signature"><code>public UIColor(int red, int green, int blue, int alpha = 255)</code></pre>
+<p>Creates an RGB color with the supplied alpha. Omitting alpha selects full opacity.</p>
+</section>
+<section class="symbol" id="UIColor.validHex">
+<h3><span class="kind">method</span> UIColor.validHex</h3>
+<pre class="signature"><code>class bool validHex(string value)</code></pre>
+<p>&quot;#RRGGBB&quot; or &quot;#RRGGBBAA&quot;; any other text is not a colour.</p>
+</section>
+<section class="symbol" id="UIColor.hex">
+<h3><span class="kind">method</span> UIColor.hex</h3>
+<pre class="signature"><code>class UIColor hex(string value)</code></pre>
+<p>Creates a color from a hexadecimal CSS color string.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>hexadecimal CSS color beginning with # and containing six RGB or eight RGBA digits</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the prefix, number of digits or any hexadecimal digit is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="UIColor.hexDigit">
+<h3><span class="kind">method</span> UIColor.hexDigit</h3>
+<pre class="signature"><code>class int hexDigit(char value)</code></pre>
+<p>A hexadecimal digit's value, or -1 for any other character.</p>
+</section>
+<section class="symbol" id="UIColor.hexPair">
+<h3><span class="kind">method</span> UIColor.hexPair</h3>
+<pre class="signature"><code>class int hexPair(string value, int offset)</code></pre>
+<p>Decodes two hexadecimal digits into one color channel.</p>
+</section>
+<section class="symbol" id="UIColor.fromRgba">
+<h3><span class="kind">method</span> UIColor.fromRgba</h3>
+<pre class="signature"><code>class UIColor fromRgba(RGBA value)</code></pre>
+<p>Converts an RGBA pixel color into a canvas color.</p>
+</section>
+<section class="symbol" id="UIColor.rgba">
+<h3><span class="kind">method</span> UIColor.rgba</h3>
+<pre class="signature"><code>public RGBA rgba()</code></pre>
+<p>Returns this canvas color as an RGBA pixel.</p>
+</section>
+<section class="symbol" id="UIColor.hexByte">
+<h3><span class="kind">method</span> UIColor.hexByte</h3>
+<pre class="signature"><code>class string hexByte(int value)</code></pre>
+<p>Formats one color channel as two hexadecimal digits.</p>
+</section>
+<section class="symbol" id="UIColor.css">
+<h3><span class="kind">method</span> UIColor.css</h3>
+<pre class="signature"><code>public string css()</code></pre>
+<p>Always &quot;#rrggbbaa&quot;, accepted by every colour style property.</p>
+</section>
+<section class="symbol" id="UIColor.withAlpha">
+<h3><span class="kind">method</span> UIColor.withAlpha</h3>
+<pre class="signature"><code>public UIColor withAlpha(int alpha)</code></pre>
+<p>Returns a color with the same RGB components and the supplied alpha.</p>
+</section>
+<section class="symbol" id="UIColor.equals">
+<h3><span class="kind">method</span> UIColor.equals</h3>
+<pre class="signature"><code>public bool equals(UIColor? other)</code></pre>
+<p>Compares the stored components for equality.</p>
+</section>
+</section>
+<section class="symbol" id="UIStyleErrorCode">
+<h2><span class="kind">enum</span> UIStyleErrorCode</h2>
+<pre class="signature"><code>enum UIStyleErrorCode</code></pre>
+<p>Identifies why a style declaration or CSS class failed validation.</p>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_VALID">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_VALID</h3>
+<pre class="signature"><code>UI_STYLE_VALID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_INVALID_DECLARATION">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_INVALID_DECLARATION</h3>
+<pre class="signature"><code>UI_STYLE_INVALID_DECLARATION = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_UNSUPPORTED_PROPERTY">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_UNSUPPORTED_PROPERTY</h3>
+<pre class="signature"><code>UI_STYLE_UNSUPPORTED_PROPERTY = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_INVALID_VALUE">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_INVALID_VALUE</h3>
+<pre class="signature"><code>UI_STYLE_INVALID_VALUE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_INVALID_SELECTOR">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_INVALID_SELECTOR</h3>
+<pre class="signature"><code>UI_STYLE_INVALID_SELECTOR = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_DUPLICATE_RULE">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_DUPLICATE_RULE</h3>
+<pre class="signature"><code>UI_STYLE_DUPLICATE_RULE = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIStyleErrorCode.UI_STYLE_LIMIT_EXCEEDED">
+<h3><span class="kind">value</span> UIStyleErrorCode.UI_STYLE_LIMIT_EXCEEDED</h3>
+<pre class="signature"><code>UI_STYLE_LIMIT_EXCEEDED = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UIVirtualGridErrorCode">
+<h2><span class="kind">enum</span> UIVirtualGridErrorCode</h2>
+<pre class="signature"><code>enum UIVirtualGridErrorCode</code></pre>
+<p>Identifies an invalid virtual-grid dimension or data window.</p>
+<section class="symbol" id="UIVirtualGridErrorCode.UI_VIRTUAL_GRID_VALID">
+<h3><span class="kind">value</span> UIVirtualGridErrorCode.UI_VIRTUAL_GRID_VALID</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID_VALID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_TOTAL_COUNT">
+<h3><span class="kind">value</span> UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_TOTAL_COUNT</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID_INVALID_TOTAL_COUNT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_COLUMNS">
+<h3><span class="kind">value</span> UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_COLUMNS</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID_INVALID_COLUMNS = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_ROW_HEIGHT">
+<h3><span class="kind">value</span> UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_ROW_HEIGHT</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID_INVALID_ROW_HEIGHT = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_FIRST_INDEX">
+<h3><span class="kind">value</span> UIVirtualGridErrorCode.UI_VIRTUAL_GRID_INVALID_FIRST_INDEX</h3>
+<pre class="signature"><code>UI_VIRTUAL_GRID_INVALID_FIRST_INDEX = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UIStyleError">
+<h2><span class="kind">class</span> UIStyleError</h2>
+<pre class="signature"><code>class UIStyleError</code></pre>
+<p>Validation result carrying the offending style property and a readable diagnostic.</p>
+<section class="symbol" id="UIStyleError.UIStyleError">
+<h3><span class="kind">constructor</span> UIStyleError.UIStyleError</h3>
+<pre class="signature"><code>public UIStyleError(UIStyleErrorCode code, string property, string message)</code></pre>
+<p>Records a machine-readable style error, the affected property and its diagnostic.</p>
+</section>
+<section class="symbol" id="UIStyleError.valid">
+<h3><span class="kind">method</span> UIStyleError.valid</h3>
+<pre class="signature"><code>class UIStyleError valid()</code></pre>
+<p>Creates the successful style-validation result.</p>
+</section>
+<section class="symbol" id="UIStyleError.code">
+<h3><span class="kind">method</span> UIStyleError.code</h3>
+<pre class="signature"><code>public UIStyleErrorCode code()</code></pre>
+<p>Machine-readable code for this result.</p>
+</section>
+<section class="symbol" id="UIStyleError.property">
+<h3><span class="kind">method</span> UIStyleError.property</h3>
+<pre class="signature"><code>public string property()</code></pre>
+<p>Name of the CSS property that failed validation.</p>
+</section>
+<section class="symbol" id="UIStyleError.message">
+<h3><span class="kind">method</span> UIStyleError.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>Readable diagnostic supplied with the result.</p>
+</section>
+<section class="symbol" id="UIStyleError.ok">
+<h3><span class="kind">method</span> UIStyleError.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Reports whether validation or construction succeeded.</p>
+</section>
+</section>
+<section class="symbol" id="UIStyleDeclarations">
+<h2><span class="kind">class</span> UIStyleDeclarations</h2>
+<pre class="signature"><code>class UIStyleDeclarations</code></pre>
+<p>Parsed declarations in source order, each a supported property with a checked value; a failed parse carries its first error and none.</p>
+<section class="symbol" id="UIStyleDeclarations.UIStyleDeclarations">
+<h3><span class="kind">constructor</span> UIStyleDeclarations.UIStyleDeclarations</h3>
+<pre class="signature"><code>public UIStyleDeclarations()</code></pre>
+<p>Starts an empty list of parsed style declarations.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.failed">
+<h3><span class="kind">method</span> UIStyleDeclarations.failed</h3>
+<pre class="signature"><code>class UIStyleDeclarations failed(UIStyleError issue)</code></pre>
+<p>Constructs a result that carries the supplied error.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.add">
+<h3><span class="kind">method</span> UIStyleDeclarations.add</h3>
+<pre class="signature"><code>public void add(string property, string value)</code></pre>
+<p>Appends a parsed property and its value, preserving declaration order.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.ok">
+<h3><span class="kind">method</span> UIStyleDeclarations.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Reports whether validation or construction succeeded.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.issue">
+<h3><span class="kind">method</span> UIStyleDeclarations.issue</h3>
+<pre class="signature"><code>public UIStyleError issue()</code></pre>
+<p>Returns the recorded validation result and diagnostic.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.length">
+<h3><span class="kind">property</span> UIStyleDeclarations.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>Number of parsed property declarations.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.propertyAt">
+<h3><span class="kind">method</span> UIStyleDeclarations.propertyAt</h3>
+<pre class="signature"><code>public string propertyAt(int index)</code></pre>
+<p>Returns the property name at the supplied declaration index.</p>
+</section>
+<section class="symbol" id="UIStyleDeclarations.valueAt">
+<h3><span class="kind">method</span> UIStyleDeclarations.valueAt</h3>
+<pre class="signature"><code>public string valueAt(int index)</code></pre>
+<p>Returns the property value at the supplied declaration index.</p>
+</section>
+</section>
+<section class="symbol" id="UIStyle">
+<h2><span class="kind">class</span> UIStyle</h2>
+<pre class="signature"><code>class UIStyle</code></pre>
+<p>Parses the subset of CSS accepted by the canvas layout and rasterizer.</p>
+<section class="symbol" id="UIStyle.decimal">
+<h3><span class="kind">method</span> UIStyle.decimal</h3>
+<pre class="signature"><code>class bool decimal(string value, bool allowZero)</code></pre>
+<p>Checks whether text spells a decimal value accepted by canvas styles.</p>
+</section>
+<section class="symbol" id="UIStyle.pixels">
+<h3><span class="kind">method</span> UIStyle.pixels</h3>
+<pre class="signature"><code>class bool pixels(string value, bool allowZero)</code></pre>
+<p>Checks for a valid CSS pixel length.</p>
+</section>
+<section class="symbol" id="UIStyle.color">
+<h3><span class="kind">method</span> UIStyle.color</h3>
+<pre class="signature"><code>class bool color(string value)</code></pre>
+<p>Checks whether the text is an accepted CSS color.</p>
+</section>
+<section class="symbol" id="UIStyle.gradientColors">
+<h3><span class="kind">method</span> UIStyle.gradientColors</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; gradientColors(string value)</code></pre>
+<p>Extracts the supported color stops of a linear gradient.</p>
+</section>
+<section class="symbol" id="UIStyle.parse">
+<h3><span class="kind">method</span> UIStyle.parse</h3>
+<pre class="signature"><code>class UIStyleDeclarations parse(string css)</code></pre>
+<p>The one declaration parser: every supported property and its value check. validate() reports its error; UIResolvedStyle.apply() consumes its declarations.</p>
+</section>
+<section class="symbol" id="UIStyle.validate">
+<h3><span class="kind">method</span> UIStyle.validate</h3>
+<pre class="signature"><code>class UIStyleError validate(string css)</code></pre>
+<p>Checks the declarations in a CSS string and returns the first issue.</p>
+</section>
+<section class="symbol" id="UIStyle.checkValue">
+<h3><span class="kind">method</span> UIStyle.checkValue</h3>
+<pre class="signature"><code>class UIStyleError checkValue(string property, string value)</code></pre>
+<p>Checks one property's value against the canvas style grammar.</p>
+</section>
+<section class="symbol" id="UIStyle.validateClassName">
+<h3><span class="kind">method</span> UIStyle.validateClassName</h3>
+<pre class="signature"><code>class UIStyleError validateClassName(string value)</code></pre>
+<p>Checks whether the proposed name is a valid canvas CSS class.</p>
+</section>
+</section>
+<section class="symbol" id="UIStyleSheet">
+<h2><span class="kind">class</span> UIStyleSheet</h2>
+<pre class="signature"><code>class UIStyleSheet</code></pre>
+<p>Named and element-kind rules that participate in canvas style resolution.</p>
+<section class="symbol" id="UIStyleSheet.UIStyleSheet">
+<h3><span class="kind">constructor</span> UIStyleSheet.UIStyleSheet</h3>
+<pre class="signature"><code>public UIStyleSheet()</code></pre>
+<p>Starts an empty stylesheet for class and element-kind rules.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.copy">
+<h3><span class="kind">method</span> UIStyleSheet.copy</h3>
+<pre class="signature"><code>public UIStyleSheet copy()</code></pre>
+<p>An independent copy, so an app can take a base sheet and override it.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.kindCount">
+<h3><span class="kind">method</span> UIStyleSheet.kindCount</h3>
+<pre class="signature"><code>class int kindCount()</code></pre>
+<p>One kind rule per UIElementKind; UI_ROW is the last kind.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.revision">
+<h3><span class="kind">method</span> UIStyleSheet.revision</h3>
+<pre class="signature"><code>public long long revision()</code></pre>
+<p>Revision used by the renderer to invalidate cached rules.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.kindRule">
+<h3><span class="kind">method</span> UIStyleSheet.kindRule</h3>
+<pre class="signature"><code>public UIStyleSheet kindRule(UIElementKind kind, string css)</code></pre>
+<p>A rule for every element of one kind, applied after the kind defaults and before class rules.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.kindCssFor">
+<h3><span class="kind">method</span> UIStyleSheet.kindCssFor</h3>
+<pre class="signature"><code>public string kindCssFor(UIElementKind kind)</code></pre>
+<p>Returns the declarations associated with an element kind.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.extend">
+<h3><span class="kind">method</span> UIStyleSheet.extend</h3>
+<pre class="signature"><code>public UIStyleSheet extend(string className, string css)</code></pre>
+<p>Merge <code>css</code> into a class rule: existing declarations stay, the new ones follow and win per property. Creates the rule when absent.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.rule">
+<h3><span class="kind">method</span> UIStyleSheet.rule</h3>
+<pre class="signature"><code>public UIStyleSheet rule(string className, string css)</code></pre>
+<p>Adds a named class rule to the stylesheet and records invalid or duplicate declarations.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.ok">
+<h3><span class="kind">method</span> UIStyleSheet.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Reports whether validation or construction succeeded.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.issue">
+<h3><span class="kind">method</span> UIStyleSheet.issue</h3>
+<pre class="signature"><code>public UIStyleError issue()</code></pre>
+<p>Returns the recorded validation result and diagnostic.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.ruleCount">
+<h3><span class="kind">method</span> UIStyleSheet.ruleCount</h3>
+<pre class="signature"><code>public int ruleCount()</code></pre>
+<p>Number of named class rules in the sheet.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.classNameAt">
+<h3><span class="kind">method</span> UIStyleSheet.classNameAt</h3>
+<pre class="signature"><code>public string classNameAt(int index)</code></pre>
+<p>Name of the class rule at this index.</p>
+</section>
+<section class="symbol" id="UIStyleSheet.cssFor">
+<h3><span class="kind">method</span> UIStyleSheet.cssFor</h3>
+<pre class="signature"><code>public string cssFor(string className)</code></pre>
+<p>Returns the declarations associated with a CSS class.</p>
+</section>
+</section>
+<section class="symbol" id="UIVirtualGridError">
+<h2><span class="kind">class</span> UIVirtualGridError</h2>
+<pre class="signature"><code>class UIVirtualGridError</code></pre>
+<p>Describes a rejected virtual-grid descriptor. Read the code before presenting its message.</p>
+<section class="symbol" id="UIVirtualGridError.UIVirtualGridError">
+<h3><span class="kind">constructor</span> UIVirtualGridError.UIVirtualGridError</h3>
+<pre class="signature"><code>public UIVirtualGridError(UIVirtualGridErrorCode code, string message)</code></pre>
+<p>Records the result code and explanatory message for a virtual-grid descriptor.</p>
+</section>
+<section class="symbol" id="UIVirtualGridError.code">
+<h3><span class="kind">method</span> UIVirtualGridError.code</h3>
+<pre class="signature"><code>public UIVirtualGridErrorCode code()</code></pre>
+<p>Machine-readable code for this result.</p>
+</section>
+<section class="symbol" id="UIVirtualGridError.message">
+<h3><span class="kind">method</span> UIVirtualGridError.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>Readable diagnostic supplied with the result.</p>
+</section>
+<section class="symbol" id="UIVirtualGridError.ok">
+<h3><span class="kind">method</span> UIVirtualGridError.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Reports whether validation or construction succeeded.</p>
+</section>
+</section>
+<section class="symbol" id="UIVirtualGrid">
+<h2><span class="kind">class</span> UIVirtualGrid</h2>
+<pre class="signature"><code>class UIVirtualGrid</code></pre>
+<p>Describes the full data extent and the first item represented in a window of grid children.</p>
+<section class="symbol" id="UIVirtualGrid.UIVirtualGrid">
+<h3><span class="kind">constructor</span> UIVirtualGrid.UIVirtualGrid</h3>
+<pre class="signature"><code>public UIVirtualGrid(int totalCount, int columns, int rowHeight, int firstDataIndex)</code></pre>
+<p>Defines the total item count and row geometry and identifies the first child in the materialized window.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.totalCount">
+<h3><span class="kind">method</span> UIVirtualGrid.totalCount</h3>
+<pre class="signature"><code>public int totalCount()</code></pre>
+<p>Number of data items represented by the full virtual grid.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.columns">
+<h3><span class="kind">method</span> UIVirtualGrid.columns</h3>
+<pre class="signature"><code>public int columns()</code></pre>
+<p>Number of cells across one grid row.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.rowHeight">
+<h3><span class="kind">method</span> UIVirtualGrid.rowHeight</h3>
+<pre class="signature"><code>public int rowHeight()</code></pre>
+<p>Height allocated to a row.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.firstDataIndex">
+<h3><span class="kind">method</span> UIVirtualGrid.firstDataIndex</h3>
+<pre class="signature"><code>public int firstDataIndex()</code></pre>
+<p>Source index represented by the first materialized grid child.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.issue">
+<h3><span class="kind">method</span> UIVirtualGrid.issue</h3>
+<pre class="signature"><code>public UIVirtualGridError issue()</code></pre>
+<p>Returns the recorded validation result and diagnostic.</p>
+</section>
+<section class="symbol" id="UIVirtualGrid.ok">
+<h3><span class="kind">method</span> UIVirtualGrid.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Reports whether validation or construction succeeded.</p>
+</section>
+</section>
+<section class="symbol" id="UISelectOption">
+<h2><span class="kind">class</span> UISelectOption</h2>
+<pre class="signature"><code>class UISelectOption</code></pre>
+<p>A selectable value with its displayed label and enabled state.</p>
+<section class="symbol" id="UISelectOption.UISelectOption">
+<h3><span class="kind">constructor</span> UISelectOption.UISelectOption</h3>
+<pre class="signature"><code>public UISelectOption(string value, string label, bool enabled = true)</code></pre>
+<p>Defines a stable option value and its visible label. Options are enabled by default.</p>
+</section>
+<section class="symbol" id="UISelectOption.value">
+<h3><span class="kind">method</span> UISelectOption.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>Stable value used when selecting this option.</p>
+</section>
+<section class="symbol" id="UISelectOption.label">
+<h3><span class="kind">method</span> UISelectOption.label</h3>
+<pre class="signature"><code>public string label()</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="UISelectOption.enabled">
+<h3><span class="kind">method</span> UISelectOption.enabled</h3>
+<pre class="signature"><code>public bool enabled()</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+<section class="symbol" id="UISelectOption.valid">
+<h3><span class="kind">method</span> UISelectOption.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Checks that the option has a nonempty, bounded UTF-8 label and value.</p>
+</section>
+</section>
+<section class="symbol" id="UISelect">
+<h2><span class="kind">class</span> UISelect</h2>
+<pre class="signature"><code>class UISelect</code></pre>
+<p>Ordered choices and the value currently selected by a canvas select control.</p>
+<h4>Example: Find a selected option by stable value</h4>
+<pre class="example"><code>import Library.UI.Canvas.Element;
+
+var options = UISelect([UISelectOption(&quot;a&quot;, &quot;Alpha&quot;), UISelectOption(&quot;b&quot;, &quot;Beta&quot;)], &quot;b&quot;);
+if (!options.valid() || options.selectedIndex() != 1) { return 1; }</code></pre>
+<section class="symbol" id="UISelect.UISelect">
+<h3><span class="kind">constructor</span> UISelect.UISelect</h3>
+<pre class="signature"><code>public UISelect(Vector&lt;UISelectOption&gt; options, string selectedValue)</code></pre>
+<p>Creates an ordered option model with an initial selected value.</p>
+</section>
+<section class="symbol" id="UISelect.optionCount">
+<h3><span class="kind">method</span> UISelect.optionCount</h3>
+<pre class="signature"><code>public int optionCount()</code></pre>
+<p>Number of choices in the selector model.</p>
+</section>
+<section class="symbol" id="UISelect.optionAt">
+<h3><span class="kind">method</span> UISelect.optionAt</h3>
+<pre class="signature"><code>public UISelectOption optionAt(int index)</code></pre>
+<p>Returns the option at the supplied model index.</p>
+</section>
+<section class="symbol" id="UISelect.selectedValue">
+<h3><span class="kind">method</span> UISelect.selectedValue</h3>
+<pre class="signature"><code>public string selectedValue()</code></pre>
+<p>Stable value associated with the current selection.</p>
+</section>
+<section class="symbol" id="UISelect.indexOfValue">
+<h3><span class="kind">method</span> UISelect.indexOfValue</h3>
+<pre class="signature"><code>public int indexOfValue(string value)</code></pre>
+<p>Finds the model index for a stable value, or returns -1 when absent.</p>
+</section>
+<section class="symbol" id="UISelect.selectedIndex">
+<h3><span class="kind">method</span> UISelect.selectedIndex</h3>
+<pre class="signature"><code>public int selectedIndex()</code></pre>
+<p>Index of the current choice, or -1 when none is selected.</p>
+</section>
+<section class="symbol" id="UISelect.selectedLabel">
+<h3><span class="kind">method</span> UISelect.selectedLabel</h3>
+<pre class="signature"><code>public string selectedLabel()</code></pre>
+<p>Visible label of the selected option.</p>
+</section>
+<section class="symbol" id="UISelect.metadataBytes">
+<h3><span class="kind">method</span> UISelect.metadataBytes</h3>
+<pre class="signature"><code>public long long metadataBytes()</code></pre>
+<p>Counts the metadata bytes retained by the selector model.</p>
+</section>
+<section class="symbol" id="UISelect.valid">
+<h3><span class="kind">method</span> UISelect.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Checks option validity, unique values and consistency of the selected value.</p>
+</section>
+</section>
+<section class="symbol" id="UIViewportMetrics">
+<h2><span class="kind">class</span> UIViewportMetrics</h2>
+<pre class="signature"><code>class UIViewportMetrics</code></pre>
+<p>Content viewport dimensions and current scroll offsets.</p>
+<section class="symbol" id="UIViewportMetrics.UIViewportMetrics">
+<h3><span class="kind">constructor</span> UIViewportMetrics.UIViewportMetrics</h3>
+<pre class="signature"><code>public UIViewportMetrics(int width, int height, int scrollX, int scrollY)</code></pre>
+<p>Captures the viewport size and both scroll offsets.</p>
+</section>
+<section class="symbol" id="UIViewportMetrics.width">
+<h3><span class="kind">method</span> UIViewportMetrics.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="UIViewportMetrics.height">
+<h3><span class="kind">method</span> UIViewportMetrics.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="UIViewportMetrics.scrollX">
+<h3><span class="kind">method</span> UIViewportMetrics.scrollX</h3>
+<pre class="signature"><code>public int scrollX()</code></pre>
+<p>Horizontal offset into the scrollable content.</p>
+</section>
+<section class="symbol" id="UIViewportMetrics.scrollY">
+<h3><span class="kind">method</span> UIViewportMetrics.scrollY</h3>
+<pre class="signature"><code>public int scrollY()</code></pre>
+<p>Vertical scroll offset into the content.</p>
+</section>
+</section>
+<section class="symbol" id="UIScrollDelta">
+<h2><span class="kind">class</span> UIScrollDelta</h2>
+<pre class="signature"><code>class UIScrollDelta</code></pre>
+<p>Relative movement requested along the viewport axes.</p>
+<section class="symbol" id="UIScrollDelta.UIScrollDelta">
+<h3><span class="kind">constructor</span> UIScrollDelta.UIScrollDelta</h3>
+<pre class="signature"><code>public UIScrollDelta(int x, int y)</code></pre>
+<p>Records a relative horizontal and vertical scroll amount.</p>
+</section>
+<section class="symbol" id="UIScrollDelta.x">
+<h3><span class="kind">method</span> UIScrollDelta.x</h3>
+<pre class="signature"><code>public int x()</code></pre>
+<p>Horizontal component of the relative scroll movement.</p>
+</section>
+<section class="symbol" id="UIScrollDelta.y">
+<h3><span class="kind">method</span> UIScrollDelta.y</h3>
+<pre class="signature"><code>public int y()</code></pre>
+<p>Vertical component of the relative scroll movement.</p>
+</section>
+</section>
+<section class="symbol" id="UIPointerSample">
+<h2><span class="kind">class</span> UIPointerSample</h2>
+<pre class="signature"><code>class UIPointerSample</code></pre>
+<p>Position along a range control and the extent used to convert it to a value.</p>
+<section class="symbol" id="UIPointerSample.UIPointerSample">
+<h3><span class="kind">constructor</span> UIPointerSample.UIPointerSample</h3>
+<pre class="signature"><code>public UIPointerSample(int coordinate, int extent)</code></pre>
+<p>Records the pointer coordinate along an axis and the control's extent on that axis.</p>
+</section>
+<section class="symbol" id="UIPointerSample.coordinate">
+<h3><span class="kind">method</span> UIPointerSample.coordinate</h3>
+<pre class="signature"><code>public int coordinate()</code></pre>
+<p>Pointer position along the control's adjustment axis.</p>
+</section>
+<section class="symbol" id="UIPointerSample.extent">
+<h3><span class="kind">method</span> UIPointerSample.extent</h3>
+<pre class="signature"><code>public int extent()</code></pre>
+<p>Extent of the control along the adjustment axis.</p>
+</section>
+</section>
+<section class="symbol" id="UIVirtualGridViewport">
+<h2><span class="kind">class</span> UIVirtualGridViewport</h2>
+<pre class="signature"><code>class UIVirtualGridViewport</code></pre>
+<p>Visible data interval computed from a virtual grid's row geometry and scroll position.</p>
+<section class="symbol" id="UIVirtualGridViewport.UIVirtualGridViewport">
+<h3><span class="kind">constructor</span> UIVirtualGridViewport.UIVirtualGridViewport</h3>
+<pre class="signature"><code>public UIVirtualGridViewport(string gridId, int totalCount, int columns, int rowHeight, int rowPitch, int contentOffsetY, int contentLocalScrollY, int firstVisibleDataIndex, int visibleDataCount)</code></pre>
+<p>Records the full grid dimensions and the visible data interval for a scroll position.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.gridId">
+<h3><span class="kind">method</span> UIVirtualGridViewport.gridId</h3>
+<pre class="signature"><code>public string gridId()</code></pre>
+<p>Identity of the canvas grid that produced the viewport.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.totalCount">
+<h3><span class="kind">method</span> UIVirtualGridViewport.totalCount</h3>
+<pre class="signature"><code>public int totalCount()</code></pre>
+<p>Number of data items represented by the full virtual grid.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.columns">
+<h3><span class="kind">method</span> UIVirtualGridViewport.columns</h3>
+<pre class="signature"><code>public int columns()</code></pre>
+<p>Number of cells across one grid row.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.rowHeight">
+<h3><span class="kind">method</span> UIVirtualGridViewport.rowHeight</h3>
+<pre class="signature"><code>public int rowHeight()</code></pre>
+<p>Height allocated to a row.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.rowPitch">
+<h3><span class="kind">method</span> UIVirtualGridViewport.rowPitch</h3>
+<pre class="signature"><code>public int rowPitch()</code></pre>
+<p>Distance between successive row origins, including spacing.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.contentOffsetY">
+<h3><span class="kind">method</span> UIVirtualGridViewport.contentOffsetY</h3>
+<pre class="signature"><code>public int contentOffsetY()</code></pre>
+<p>Vertical offset of the grid content in the containing layout.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.contentLocalScrollY">
+<h3><span class="kind">method</span> UIVirtualGridViewport.contentLocalScrollY</h3>
+<pre class="signature"><code>public int contentLocalScrollY()</code></pre>
+<p>Vertical scroll offset relative to the grid's own content.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.firstVisibleDataIndex">
+<h3><span class="kind">method</span> UIVirtualGridViewport.firstVisibleDataIndex</h3>
+<pre class="signature"><code>public int firstVisibleDataIndex()</code></pre>
+<p>Source index of the first visible item.</p>
+</section>
+<section class="symbol" id="UIVirtualGridViewport.visibleDataCount">
+<h3><span class="kind">method</span> UIVirtualGridViewport.visibleDataCount</h3>
+<pre class="signature"><code>public int visibleDataCount()</code></pre>
+<p>Number of items in the visible data interval.</p>
+</section>
+</section>
+<section class="symbol" id="UIEvent">
+<h2><span class="kind">class</span> UIEvent</h2>
+<pre class="signature"><code>class UIEvent</code></pre>
+<p>Input or layout notification addressed to an element by ID.</p>
+<section class="symbol" id="UIEvent.clicked">
+<h3><span class="kind">method</span> UIEvent.clicked</h3>
+<pre class="signature"><code>class UIEvent clicked(string elementId)</code></pre>
+<p>Creates an activation event addressed to an element ID.</p>
+</section>
+<section class="symbol" id="UIEvent.navigate">
+<h3><span class="kind">method</span> UIEvent.navigate</h3>
+<pre class="signature"><code>class UIEvent navigate(bool forward)</code></pre>
+<p>Creates forward or backward focus-navigation input.</p>
+</section>
+<section class="symbol" id="UIEvent.hoverEntered">
+<h3><span class="kind">method</span> UIEvent.hoverEntered</h3>
+<pre class="signature"><code>class UIEvent hoverEntered(string elementId)</code></pre>
+<p>Creates an event for a pointer entering an element.</p>
+</section>
+<section class="symbol" id="UIEvent.hoverLeft">
+<h3><span class="kind">method</span> UIEvent.hoverLeft</h3>
+<pre class="signature"><code>class UIEvent hoverLeft(string elementId)</code></pre>
+<p>Creates an event for a pointer leaving an element.</p>
+</section>
+<section class="symbol" id="UIEvent.scrolled">
+<h3><span class="kind">method</span> UIEvent.scrolled</h3>
+<pre class="signature"><code>class UIEvent scrolled(string elementId, UIViewportMetrics resultingViewport, UIScrollDelta delta, UIVirtualGridViewport? virtualGridViewport = null)</code></pre>
+<p>Records a scroll delta and the resulting viewport.</p>
+</section>
+<section class="symbol" id="UIEvent.viewportChanged">
+<h3><span class="kind">method</span> UIEvent.viewportChanged</h3>
+<pre class="signature"><code>class UIEvent viewportChanged(string elementId, UIViewportMetrics metrics, UIVirtualGridViewport? virtualGridViewport = null)</code></pre>
+<p>Creates a notification with the updated viewport and optional visible grid interval.</p>
+</section>
+<section class="symbol" id="UIEvent.valueChanged">
+<h3><span class="kind">method</span> UIEvent.valueChanged</h3>
+<pre class="signature"><code>class UIEvent valueChanged(string elementId, string value)</code></pre>
+<p>Creates a text-value change notification for the identified input.</p>
+</section>
+<section class="symbol" id="UIEvent.selectionChanged">
+<h3><span class="kind">method</span> UIEvent.selectionChanged</h3>
+<pre class="signature"><code>class UIEvent selectionChanged(string elementId, string value)</code></pre>
+<p>Creates a selector notification containing the accepted stable value.</p>
+</section>
+<section class="symbol" id="UIEvent.rangePointerPressed">
+<h3><span class="kind">method</span> UIEvent.rangePointerPressed</h3>
+<pre class="signature"><code>class UIEvent rangePointerPressed(string elementId, UIPointerSample pointer)</code></pre>
+<p>Starts a pointer adjustment for the identified range.</p>
+</section>
+<section class="symbol" id="UIEvent.rangePointerMoved">
+<h3><span class="kind">method</span> UIEvent.rangePointerMoved</h3>
+<pre class="signature"><code>class UIEvent rangePointerMoved(string elementId, UIPointerSample pointer)</code></pre>
+<p>Records pointer travel during a range adjustment.</p>
+</section>
+<section class="symbol" id="UIEvent.rangePointerReleased">
+<h3><span class="kind">method</span> UIEvent.rangePointerReleased</h3>
+<pre class="signature"><code>class UIEvent rangePointerReleased(string elementId, UIPointerSample pointer)</code></pre>
+<p>Ends a range adjustment with the final pointer sample.</p>
+</section>
+<section class="symbol" id="UIEvent.rangePointerCancelled">
+<h3><span class="kind">method</span> UIEvent.rangePointerCancelled</h3>
+<pre class="signature"><code>class UIEvent rangePointerCancelled(string elementId, UIPointerSample pointer)</code></pre>
+<p>Cancels an in-progress range pointer adjustment.</p>
+</section>
+<section class="symbol" id="UIEvent.rangeWheel">
+<h3><span class="kind">method</span> UIEvent.rangeWheel</h3>
+<pre class="signature"><code>class UIEvent rangeWheel(string elementId, UIScrollDelta delta, UIRangeAdjustment adjustment, long long resultingValue)</code></pre>
+<p>Records relative wheel input and the resulting range value.</p>
+</section>
+<section class="symbol" id="UIEvent.rangeAdjusted">
+<h3><span class="kind">method</span> UIEvent.rangeAdjusted</h3>
+<pre class="signature"><code>class UIEvent rangeAdjusted(string elementId, UIRangeAdjustment adjustment, long long resultingValue)</code></pre>
+<p>Records the relative adjustment and the resulting numeric value.</p>
+</section>
+<section class="symbol" id="UIEvent.kind">
+<h3><span class="kind">method</span> UIEvent.kind</h3>
+<pre class="signature"><code>public UIEventKind kind()</code></pre>
+<p>Discriminator identifying which form of this record is active.</p>
+</section>
+<section class="symbol" id="UIEvent.elementId">
+<h3><span class="kind">method</span> UIEvent.elementId</h3>
+<pre class="signature"><code>public string elementId()</code></pre>
+<p>ID of the element targeted by the event.</p>
+</section>
+<section class="symbol" id="UIEvent.viewport">
+<h3><span class="kind">method</span> UIEvent.viewport</h3>
+<pre class="signature"><code>public UIViewportMetrics viewport()</code></pre>
+<p>Dimensions and scrolling position used for layout.</p>
+</section>
+<section class="symbol" id="UIEvent.scroll">
+<h3><span class="kind">method</span> UIEvent.scroll</h3>
+<pre class="signature"><code>public UIScrollDelta scroll()</code></pre>
+<p>Scroll delta carried by this event.</p>
+</section>
+<section class="symbol" id="UIEvent.virtualGridViewport">
+<h3><span class="kind">method</span> UIEvent.virtualGridViewport</h3>
+<pre class="signature"><code>public UIVirtualGridViewport? virtualGridViewport()</code></pre>
+<p>Visible virtual-grid interval, when the event affects a virtual grid.</p>
+</section>
+<section class="symbol" id="UIEvent.value">
+<h3><span class="kind">method</span> UIEvent.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>String value carried by a text or selection event.</p>
+</section>
+<section class="symbol" id="UIEvent.pointer">
+<h3><span class="kind">method</span> UIEvent.pointer</h3>
+<pre class="signature"><code>public UIPointerSample? pointer()</code></pre>
+<p>Pointer coordinate and extent for a range event, when present.</p>
+</section>
+<section class="symbol" id="UIEvent.rangeAdjustment">
+<h3><span class="kind">method</span> UIEvent.rangeAdjustment</h3>
+<pre class="signature"><code>public UIRangeAdjustment rangeAdjustment()</code></pre>
+<p>Relative range operation requested by this event.</p>
+</section>
+<section class="symbol" id="UIEvent.rangeValue">
+<h3><span class="kind">method</span> UIEvent.rangeValue</h3>
+<pre class="signature"><code>public long long rangeValue()</code></pre>
+<p>Resulting numeric value recorded for a range event.</p>
+</section>
+</section>
+<section class="symbol" id="UIImageRegion">
+<h2><span class="kind">class</span> UIImageRegion</h2>
+<pre class="signature"><code>class UIImageRegion</code></pre>
+<p>Normalized, immutable source rectangle. It changes sampling only, never layout, hit testing or the source image's revision/cache identity.</p>
+<section class="symbol" id="UIImageRegion.UIImageRegion">
+<h3><span class="kind">constructor</span> UIImageRegion.UIImageRegion</h3>
+<pre class="signature"><code>public UIImageRegion(double left, double top, double width, double height)</code></pre>
+<p>Specifies the origin and extent of a rectangular region within an image.</p>
+</section>
+<section class="symbol" id="UIImageRegion.left">
+<h3><span class="kind">method</span> UIImageRegion.left</h3>
+<pre class="signature"><code>public double left()</code></pre>
+<p>Horizontal offset as a fraction of the source image width.</p>
+</section>
+<section class="symbol" id="UIImageRegion.top">
+<h3><span class="kind">method</span> UIImageRegion.top</h3>
+<pre class="signature"><code>public double top()</code></pre>
+<p>Vertical offset as a fraction of the source image height.</p>
+</section>
+<section class="symbol" id="UIImageRegion.width">
+<h3><span class="kind">method</span> UIImageRegion.width</h3>
+<pre class="signature"><code>public double width()</code></pre>
+<p>Width as a fraction of the source image width.</p>
+</section>
+<section class="symbol" id="UIImageRegion.height">
+<h3><span class="kind">method</span> UIImageRegion.height</h3>
+<pre class="signature"><code>public double height()</code></pre>
+<p>Height as a fraction of the source image height.</p>
+</section>
+</section>
+<section class="symbol" id="UIElement">
+<h2><span class="kind">class</span> UIElement</h2>
+<pre class="signature"><code>class UIElement</code></pre>
+<p>A node in a declarative canvas tree. Create a control or container, configure it and pass the root to UIRenderer.</p>
+<h4>Example: Build a labeled form</h4>
+<pre class="example"><code>import Library.UI.Canvas.Element;
+
+var root = UIElement.column(&quot;form&quot;).child(UIElement.text(&quot;caption&quot;, &quot;Name&quot;)).child(UIElement.textInput(&quot;name&quot;, &quot;&quot;));
+if (root.childCount() != 2) { return 1; }</code></pre>
+<section class="symbol" id="UIElement.column">
+<h3><span class="kind">method</span> UIElement.column</h3>
+<pre class="signature"><code>class UIElement column(string id)</code></pre>
+<p>Creates a container whose children flow vertically.</p>
+</section>
+<section class="symbol" id="UIElement.row">
+<h3><span class="kind">method</span> UIElement.row</h3>
+<pre class="signature"><code>class UIElement row(string id)</code></pre>
+<p>Children flow left to right. A child with an explicit <code>width</code> keeps it; the others share what remains equally. Height is the tallest child.</p>
+</section>
+<section class="symbol" id="UIElement.grid">
+<h3><span class="kind">method</span> UIElement.grid</h3>
+<pre class="signature"><code>class UIElement grid(string id)</code></pre>
+<p>Creates a grid container with the given element ID.</p>
+</section>
+<section class="symbol" id="UIElement.virtualGrid">
+<h3><span class="kind">method</span> UIElement.virtualGrid</h3>
+<pre class="signature"><code>class UIElement virtualGrid(string id, UIVirtualGrid descriptor)</code></pre>
+<p>Creates a grid backed by a window of the descriptor's full data set.</p>
+</section>
+<section class="symbol" id="UIElement.text">
+<h3><span class="kind">method</span> UIElement.text</h3>
+<pre class="signature"><code>class UIElement text(string id, string text)</code></pre>
+<p>Creates a text element with the supplied content.</p>
+</section>
+<section class="symbol" id="UIElement.image">
+<h3><span class="kind">method</span> UIElement.image</h3>
+<pre class="signature"><code>class UIElement image(string id, Image image, string alt)</code></pre>
+<p>Creates an image element with pixels and alternative text.</p>
+</section>
+<section class="symbol" id="UIElement.button">
+<h3><span class="kind">method</span> UIElement.button</h3>
+<pre class="signature"><code>class UIElement button(string id, string label)</code></pre>
+<p>Creates a focusable action with a displayed label.</p>
+</section>
+<section class="symbol" id="UIElement.textInput">
+<h3><span class="kind">method</span> UIElement.textInput</h3>
+<pre class="signature"><code>class UIElement textInput(string id, string value, string placeholder = &quot;&quot;, int maxBytes = 4096)</code></pre>
+<p>Creates a single-line editor with an initial value, placeholder and byte limit.</p>
+</section>
+<section class="symbol" id="UIElement.select">
+<h3><span class="kind">method</span> UIElement.select</h3>
+<pre class="signature"><code>class UIElement select(string id, UISelect descriptor)</code></pre>
+<p>Creates a selector from its ordered option descriptor.</p>
+</section>
+<section class="symbol" id="UIElement.className">
+<h3><span class="kind">method</span> UIElement.className</h3>
+<pre class="signature"><code>public UIElement className(string value)</code></pre>
+<p>Adds a stylesheet class to this element.</p>
+</section>
+<section class="symbol" id="UIElement.style">
+<h3><span class="kind">method</span> UIElement.style</h3>
+<pre class="signature"><code>public UIElement style(string css)</code></pre>
+<p>Applies inline style declarations and records any validation error.</p>
+</section>
+<section class="symbol" id="UIElement.imageRevision">
+<h3><span class="kind">method</span> UIElement.imageRevision</h3>
+<pre class="signature"><code>public UIElement imageRevision(unsigned long long revision)</code></pre>
+<p>Increment when mutating/replacing pixels under the same stable ID.</p>
+</section>
+<section class="symbol" id="UIElement.leadingIcon">
+<h3><span class="kind">method</span> UIElement.leadingIcon</h3>
+<pre class="signature"><code>public UIElement leadingIcon(Image image, int width, int height, int gap = 8)</code></pre>
+<p>Decorative pixels belong to the text field's one focus/hit target. Dimensions are logical pixels; the image may have a Retina backing.</p>
+</section>
+<section class="symbol" id="UIElement.leadingIconWidth">
+<h3><span class="kind">method</span> UIElement.leadingIconWidth</h3>
+<pre class="signature"><code>public int leadingIconWidth()</code></pre>
+<p>Displayed width reserved for the leading icon.</p>
+</section>
+<section class="symbol" id="UIElement.leadingIconHeight">
+<h3><span class="kind">method</span> UIElement.leadingIconHeight</h3>
+<pre class="signature"><code>public int leadingIconHeight()</code></pre>
+<p>Displayed height reserved for the leading icon.</p>
+</section>
+<section class="symbol" id="UIElement.leadingIconInset">
+<h3><span class="kind">method</span> UIElement.leadingIconInset</h3>
+<pre class="signature"><code>public int leadingIconInset()</code></pre>
+<p>Horizontal space reserved for the leading icon and its gap.</p>
+</section>
+<section class="symbol" id="UIElement.imageRegion">
+<h3><span class="kind">method</span> UIElement.imageRegion</h3>
+<pre class="signature"><code>public UIElement imageRegion(UIImageRegion? region)</code></pre>
+<p>Selects the source rectangle displayed by an image element.</p>
+</section>
+<section class="symbol" id="UIElement.semanticRange">
+<h3><span class="kind">method</span> UIElement.semanticRange</h3>
+<pre class="signature"><code>public UIElement semanticRange(UISemanticRange descriptor)</code></pre>
+<p>Attaches a numeric range that can be adjusted by input and accessibility actions.</p>
+</section>
+<section class="symbol" id="UIElement.enabled">
+<h3><span class="kind">method</span> UIElement.enabled</h3>
+<pre class="signature"><code>public UIElement enabled(bool value)</code></pre>
+<p>Sets whether the element may accept interactions and returns the element.</p>
+</section>
+<section class="symbol" id="UIElement.selected">
+<h3><span class="kind">method</span> UIElement.selected</h3>
+<pre class="signature"><code>public UIElement selected(bool value)</code></pre>
+<p>Updates the element's selection state and returns the element.</p>
+</section>
+<section class="symbol" id="UIElement.focusable">
+<h3><span class="kind">method</span> UIElement.focusable</h3>
+<pre class="signature"><code>public UIElement focusable(bool value)</code></pre>
+<p>Overrides whether focus navigation can land on this element.</p>
+</section>
+<section class="symbol" id="UIElement.semantics">
+<h3><span class="kind">method</span> UIElement.semantics</h3>
+<pre class="signature"><code>public UIElement semantics(UISemantics descriptor)</code></pre>
+<p>Attaches an accessible description to the element.</p>
+</section>
+<section class="symbol" id="UIElement.child">
+<h3><span class="kind">method</span> UIElement.child</h3>
+<pre class="signature"><code>public UIElement child(UIElement value)</code></pre>
+<p>Appends a child to this element and returns the parent.</p>
+</section>
+<section class="symbol" id="UIElement.replaceChild">
+<h3><span class="kind">method</span> UIElement.replaceChild</h3>
+<pre class="signature"><code>public UIElement replaceChild(int index, UIElement value)</code></pre>
+<p>Same bounds contract as childAt. Copy before replacing a child of a published immutable tree; untouched children can then stay shared.</p>
+</section>
+<section class="symbol" id="UIElement.copy">
+<h3><span class="kind">method</span> UIElement.copy</h3>
+<pre class="signature"><code>public UIElement copy()</code></pre>
+<p>Independent element/child list; child elements and descriptors remain shared. Useful for publishing a new container around retained children.</p>
+</section>
+<section class="symbol" id="UIElement.floating">
+<h3><span class="kind">method</span> UIElement.floating</h3>
+<pre class="signature"><code>public UIElement floating(int x, int y)</code></pre>
+<p>Out of flow, relative to the parent's outer origin. Painted after its flowing siblings, in declaration order; overflow clips at the viewport.</p>
+</section>
+<section class="symbol" id="UIElement.isFloating">
+<h3><span class="kind">method</span> UIElement.isFloating</h3>
+<pre class="signature"><code>public bool isFloating()</code></pre>
+<p>Reports whether the element is positioned outside normal child flow.</p>
+</section>
+<section class="symbol" id="UIElement.pinnedTop">
+<h3><span class="kind">method</span> UIElement.pinnedTop</h3>
+<pre class="signature"><code>public UIElement pinnedTop()</code></pre>
+<p>A leading root child stays above scrolling content, including its children.</p>
+</section>
+<section class="symbol" id="UIElement.isPinnedTop">
+<h3><span class="kind">method</span> UIElement.isPinnedTop</h3>
+<pre class="signature"><code>public bool isPinnedTop()</code></pre>
+<p>Reports whether the element stays pinned to the top while scrolling.</p>
+</section>
+<section class="symbol" id="UIElement.floatingX">
+<h3><span class="kind">method</span> UIElement.floatingX</h3>
+<pre class="signature"><code>public int floatingX()</code></pre>
+<p>Horizontal offset used for floating placement.</p>
+</section>
+<section class="symbol" id="UIElement.floatingY">
+<h3><span class="kind">method</span> UIElement.floatingY</h3>
+<pre class="signature"><code>public int floatingY()</code></pre>
+<p>Vertical offset used for floating placement.</p>
+</section>
+<section class="symbol" id="UIElement.kind">
+<h3><span class="kind">method</span> UIElement.kind</h3>
+<pre class="signature"><code>public UIElementKind kind()</code></pre>
+<p>Discriminator identifying which form of this record is active.</p>
+</section>
+<section class="symbol" id="UIElement.id">
+<h3><span class="kind">method</span> UIElement.id</h3>
+<pre class="signature"><code>public string id()</code></pre>
+<p>Identifier used to distinguish this item from others in the model.</p>
+</section>
+<section class="symbol" id="UIElement.cssClass">
+<h3><span class="kind">method</span> UIElement.cssClass</h3>
+<pre class="signature"><code>public string cssClass()</code></pre>
+<p>Stylesheet class assigned to the element.</p>
+</section>
+<section class="symbol" id="UIElement.inlineStyle">
+<h3><span class="kind">method</span> UIElement.inlineStyle</h3>
+<pre class="signature"><code>public string inlineStyle()</code></pre>
+<p>Inline CSS declarations attached to the element.</p>
+</section>
+<section class="symbol" id="UIElement.contentText">
+<h3><span class="kind">method</span> UIElement.contentText</h3>
+<pre class="signature"><code>public string contentText()</code></pre>
+<p>Text payload carried by the element.</p>
+</section>
+<section class="symbol" id="UIElement.contentImage">
+<h3><span class="kind">method</span> UIElement.contentImage</h3>
+<pre class="signature"><code>public Image? contentImage()</code></pre>
+<p>Image payload, when present.</p>
+</section>
+<section class="symbol" id="UIElement.contentImageRevision">
+<h3><span class="kind">method</span> UIElement.contentImageRevision</h3>
+<pre class="signature"><code>public unsigned long long contentImageRevision()</code></pre>
+<p>Image revision used to invalidate retained measurements and cached painting.</p>
+</section>
+<section class="symbol" id="UIElement.contentImageRegion">
+<h3><span class="kind">method</span> UIElement.contentImageRegion</h3>
+<pre class="signature"><code>public UIImageRegion? contentImageRegion()</code></pre>
+<p>Optional source rectangle used to draw the image.</p>
+</section>
+<section class="symbol" id="UIElement.imageAlt">
+<h3><span class="kind">method</span> UIElement.imageAlt</h3>
+<pre class="signature"><code>public string imageAlt()</code></pre>
+<p>Alternative text attached to the image.</p>
+</section>
+<section class="symbol" id="UIElement.styleError">
+<h3><span class="kind">method</span> UIElement.styleError</h3>
+<pre class="signature"><code>public UIStyleError styleError()</code></pre>
+<p>Validation issue recorded while assigning the element's style.</p>
+</section>
+<section class="symbol" id="UIElement.virtualGridDescriptor">
+<h3><span class="kind">method</span> UIElement.virtualGridDescriptor</h3>
+<pre class="signature"><code>public UIVirtualGrid? virtualGridDescriptor()</code></pre>
+<p>Virtual-grid data window, when the element represents a virtual grid.</p>
+</section>
+<section class="symbol" id="UIElement.selectDescriptor">
+<h3><span class="kind">method</span> UIElement.selectDescriptor</h3>
+<pre class="signature"><code>public UISelect? selectDescriptor()</code></pre>
+<p>Options and selected value for a select element.</p>
+</section>
+<section class="symbol" id="UIElement.placeholderText">
+<h3><span class="kind">method</span> UIElement.placeholderText</h3>
+<pre class="signature"><code>public string placeholderText()</code></pre>
+<p>Placeholder shown when the text editor is empty.</p>
+</section>
+<section class="symbol" id="UIElement.textInputMaxBytes">
+<h3><span class="kind">method</span> UIElement.textInputMaxBytes</h3>
+<pre class="signature"><code>public int textInputMaxBytes()</code></pre>
+<p>Maximum UTF-8 byte length accepted by the editor.</p>
+</section>
+<section class="symbol" id="UIElement.semanticRangeDescriptor">
+<h3><span class="kind">method</span> UIElement.semanticRangeDescriptor</h3>
+<pre class="signature"><code>public UISemanticRange? semanticRangeDescriptor()</code></pre>
+<p>Numeric range attached for keyboard and accessibility adjustment, when present.</p>
+</section>
+<section class="symbol" id="UIElement.semanticDescriptor">
+<h3><span class="kind">method</span> UIElement.semanticDescriptor</h3>
+<pre class="signature"><code>public UISemantics semanticDescriptor()</code></pre>
+<p>Accessible description attached directly to the element.</p>
+</section>
+<section class="symbol" id="UIElement.isEnabled">
+<h3><span class="kind">method</span> UIElement.isEnabled</h3>
+<pre class="signature"><code>public bool isEnabled()</code></pre>
+<p>Reports whether the control's model permits interaction.</p>
+</section>
+<section class="symbol" id="UIElement.isSelected">
+<h3><span class="kind">method</span> UIElement.isSelected</h3>
+<pre class="signature"><code>public bool isSelected()</code></pre>
+<p>Reports whether the control is selected.</p>
+</section>
+<section class="symbol" id="UIElement.hasFocusableOverride">
+<h3><span class="kind">method</span> UIElement.hasFocusableOverride</h3>
+<pre class="signature"><code>public bool hasFocusableOverride()</code></pre>
+<p>Reports whether focusability was explicitly set.</p>
+</section>
+<section class="symbol" id="UIElement.focusableOverride">
+<h3><span class="kind">method</span> UIElement.focusableOverride</h3>
+<pre class="signature"><code>public bool focusableOverride()</code></pre>
+<p>Returns the explicitly requested focusability.</p>
+</section>
+<section class="symbol" id="UIElement.effectiveSemanticRole">
+<h3><span class="kind">method</span> UIElement.effectiveSemanticRole</h3>
+<pre class="signature"><code>public UISemanticRole effectiveSemanticRole()</code></pre>
+<p>Returns the accessible role after applying control defaults.</p>
+</section>
+<section class="symbol" id="UIElement.isFocusable">
+<h3><span class="kind">method</span> UIElement.isFocusable</h3>
+<pre class="signature"><code>public bool isFocusable()</code></pre>
+<p>Reports whether this element participates in focus navigation.</p>
+</section>
+<section class="symbol" id="UIElement.childCount">
+<h3><span class="kind">method</span> UIElement.childCount</h3>
+<pre class="signature"><code>public int childCount()</code></pre>
+<p>Number of attached children.</p>
+</section>
+<section class="symbol" id="UIElement.childAt">
+<h3><span class="kind">method</span> UIElement.childAt</h3>
+<pre class="signature"><code>public UIElement childAt(int index)</code></pre>
+<p>Returns the child at the given index.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

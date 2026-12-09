@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.optimization.Optimizer · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.optimization.Optimizer</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#IROptimizer"><code>IROptimizer</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTypeDeclarationGroup"><code>IRTypeDeclarationGroup</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRTypeDeclarationRef"><code>IRTypeDeclarationRef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTypeDeclarationPlanner"><code>IRTypeDeclarationPlanner</code></a> <span class="kind">class</span> </li>
+<li><a href="#Stage5TranslationValidator"><code>Stage5TranslationValidator</code></a> <span class="kind">class</span> Opt-in Stage 5 translation validator enabled by <code>--verify-opt</code>.</li>
+</ul>
+<section class="symbol" id="IROptimizer">
+<h2><span class="kind">class</span> IROptimizer</h2>
+<pre class="signature"><code>class IROptimizer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IROptimizer.runtimeHelpers">
+<h3><span class="kind">field</span> IROptimizer.runtimeHelpers</h3>
+<pre class="signature"><code>private RuntimeHelperCatalog runtimeHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.errorEffects">
+<h3><span class="kind">field</span> IROptimizer.errorEffects</h3>
+<pre class="signature"><code>private ErrorEffectAnalysis errorEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.preserveErrorGuards">
+<h3><span class="kind">field</span> IROptimizer.preserveErrorGuards</h3>
+<pre class="signature"><code>private bool preserveErrorGuards</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.moduleUnit">
+<h3><span class="kind">field</span> IROptimizer.moduleUnit</h3>
+<pre class="signature"><code>private bool moduleUnit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.droppedInvalid">
+<h3><span class="kind">field</span> IROptimizer.droppedInvalid</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; droppedInvalid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.droppedInvalidExports">
+<h3><span class="kind">method</span> IROptimizer.droppedInvalidExports</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; droppedInvalidExports()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.invalidDiagnostic">
+<h3><span class="kind">method</span> IROptimizer.invalidDiagnostic</h3>
+<pre class="signature"><code>private string invalidDiagnostic(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.IROptimizer">
+<h3><span class="kind">constructor</span> IROptimizer.IROptimizer</h3>
+<pre class="signature"><code>public IROptimizer(RuntimeHelperCatalog runtimeHelpers, ErrorEffectAnalysis errorEffects, bool preserveErrorGuards = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.unitErrorSolution">
+<h3><span class="kind">field</span> IROptimizer.unitErrorSolution</h3>
+<pre class="signature"><code>public ErrorEffectSolution? unitErrorSolution</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.forArchive">
+<h3><span class="kind">field</span> IROptimizer.forArchive</h3>
+<pre class="signature"><code>public bool forArchive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.applyErrorEffects">
+<h3><span class="kind">method</span> IROptimizer.applyErrorEffects</h3>
+<pre class="signature"><code>private void applyErrorEffects(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.optimize">
+<h3><span class="kind">method</span> IROptimizer.optimize</h3>
+<pre class="signature"><code>public void optimize(IRModule module, bool eliminateDeadCode)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.unneededInstances">
+<h3><span class="kind">field</span> IROptimizer.unneededInstances</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unneededInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.optimizeModuleUnit">
+<h3><span class="kind">method</span> IROptimizer.optimizeModuleUnit</h3>
+<pre class="signature"><code>public void optimizeModuleUnit(IRModule module, bool eliminateDeadCode, bool programCyclableRelease, Map&lt;string, bool&gt; unneededInstances)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.unavailableHostedReferences">
+<h3><span class="kind">method</span> IROptimizer.unavailableHostedReferences</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unavailableHostedReferences(IRModule module, Map&lt;string, bool&gt; unavailable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.unavailableHostedDiagnostic">
+<h3><span class="kind">method</span> IROptimizer.unavailableHostedDiagnostic</h3>
+<pre class="signature"><code>class string unavailableHostedDiagnostic(Vector&lt;string&gt; references, string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.takeHostedReferences">
+<h3><span class="kind">method</span> IROptimizer.takeHostedReferences</h3>
+<pre class="signature"><code>private void takeHostedReferences(string owner, Map&lt;string, bool&gt; named, Map&lt;string, bool&gt; referenced, Map&lt;string, bool&gt; declared, Map&lt;string, bool&gt; found)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.hostedTypeNames">
+<h3><span class="kind">method</span> IROptimizer.hostedTypeNames</h3>
+<pre class="signature"><code>private void hostedTypeNames(string text, Map&lt;string, bool&gt; unavailable, Map&lt;string, bool&gt; clean, Map&lt;string, bool&gt; referenced)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectHostedNames">
+<h3><span class="kind">method</span> IROptimizer.collectHostedNames</h3>
+<pre class="signature"><code>private void collectHostedNames(IRNode? root, Map&lt;string, bool&gt; unavailable, Map&lt;string, bool&gt; clean, Map&lt;string, bool&gt; named, Map&lt;string, bool&gt; referenced, Map&lt;string, bool&gt; declared)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.deleteUnneededProgramBoundaries">
+<h3><span class="kind">method</span> IROptimizer.deleteUnneededProgramBoundaries</h3>
+<pre class="signature"><code>private void deleteUnneededProgramBoundaries(IRModule module, bool programReleasesCyclableValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.deleteProgramDrains">
+<h3><span class="kind">method</span> IROptimizer.deleteProgramDrains</h3>
+<pre class="signature"><code>private void deleteProgramDrains(CycleReturnBoundaryLowerer boundaries, IRNode block)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateUnreachable">
+<h3><span class="kind">method</span> IROptimizer.eliminateUnreachable</h3>
+<pre class="signature"><code>private void eliminateUnreachable(IRModule module, bool gpuEntries = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateDeadDeclarations">
+<h3><span class="kind">method</span> IROptimizer.eliminateDeadDeclarations</h3>
+<pre class="signature"><code>private void eliminateDeadDeclarations(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.pruneGpuEntries">
+<h3><span class="kind">method</span> IROptimizer.pruneGpuEntries</h3>
+<pre class="signature"><code>private void pruneGpuEntries(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.pruneUnusedGpuIncludes">
+<h3><span class="kind">method</span> IROptimizer.pruneUnusedGpuIncludes</h3>
+<pre class="signature"><code>private void pruneUnusedGpuIncludes(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.spellsGpuDriver">
+<h3><span class="kind">method</span> IROptimizer.spellsGpuDriver</h3>
+<pre class="signature"><code>class bool spellsGpuDriver(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.treeSpellsGpuDriver">
+<h3><span class="kind">method</span> IROptimizer.treeSpellsGpuDriver</h3>
+<pre class="signature"><code>private bool treeSpellsGpuDriver(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.literalSpellsGpuDriver">
+<h3><span class="kind">method</span> IROptimizer.literalSpellsGpuDriver</h3>
+<pre class="signature"><code>private bool literalSpellsGpuDriver(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.fieldsSpellGpuDriver">
+<h3><span class="kind">method</span> IROptimizer.fieldsSpellGpuDriver</h3>
+<pre class="signature"><code>private bool fieldsSpellGpuDriver(Vector&lt;IRStructField&gt; fields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.parametersSpellGpuDriver">
+<h3><span class="kind">method</span> IROptimizer.parametersSpellGpuDriver</h3>
+<pre class="signature"><code>private bool parametersSpellGpuDriver(string returnType, Vector&lt;IRParam&gt; params)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.namesGpuDriverRecords">
+<h3><span class="kind">method</span> IROptimizer.namesGpuDriverRecords</h3>
+<pre class="signature"><code>private bool namesGpuDriverRecords(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renumberedGpuModule">
+<h3><span class="kind">method</span> IROptimizer.renumberedGpuModule</h3>
+<pre class="signature"><code>class IRGpuModule renumberedGpuModule(IRGpuModule gpu, Vector&lt;IRGpuEntry&gt; entries)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.isUnitLocalAdapter">
+<h3><span class="kind">method</span> IROptimizer.isUnitLocalAdapter</h3>
+<pre class="signature"><code>class bool isUnitLocalAdapter(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.prunePostArchive">
+<h3><span class="kind">method</span> IROptimizer.prunePostArchive</h3>
+<pre class="signature"><code>public void prunePostArchive(IRModule module, bool moduleUnit, Map&lt;string, bool&gt; archiveHelpers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateDeadExterns">
+<h3><span class="kind">method</span> IROptimizer.eliminateDeadExterns</h3>
+<pre class="signature"><code>private void eliminateDeadExterns(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.globalInitializerHasEffects">
+<h3><span class="kind">method</span> IROptimizer.globalInitializerHasEffects</h3>
+<pre class="signature"><code>private bool globalInitializerHasEffects(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectGlobalRefs">
+<h3><span class="kind">method</span> IROptimizer.collectGlobalRefs</h3>
+<pre class="signature"><code>private void collectGlobalRefs(IRNode? root, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.enqueueGlobalFunctionRefs">
+<h3><span class="kind">method</span> IROptimizer.enqueueGlobalFunctionRefs</h3>
+<pre class="signature"><code>private void enqueueGlobalFunctionRefs(Map&lt;string, bool&gt; references, Map&lt;string, bool&gt; live, Vector&lt;string&gt; worklist)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateDeadGlobals">
+<h3><span class="kind">method</span> IROptimizer.eliminateDeadGlobals</h3>
+<pre class="signature"><code>private void eliminateDeadGlobals(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.isIdentChar">
+<h3><span class="kind">method</span> IROptimizer.isIdentChar</h3>
+<pre class="signature"><code>private bool isIdentChar(char c)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.indexOfFrom">
+<h3><span class="kind">method</span> IROptimizer.indexOfFrom</h3>
+<pre class="signature"><code>private int indexOfFrom(string hay, string needle, int startAt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.scanTextForNames">
+<h3><span class="kind">method</span> IROptimizer.scanTextForNames</h3>
+<pre class="signature"><code>private void scanTextForNames(string text, Vector&lt;string&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.scanTextForKnownNames">
+<h3><span class="kind">method</span> IROptimizer.scanTextForKnownNames</h3>
+<pre class="signature"><code>private void scanTextForKnownNames(string text, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectFuncRefs">
+<h3><span class="kind">method</span> IROptimizer.collectFuncRefs</h3>
+<pre class="signature"><code>private void collectFuncRefs(IRNode? root, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateDeadFunctions">
+<h3><span class="kind">method</span> IROptimizer.eliminateDeadFunctions</h3>
+<pre class="signature"><code>private void eliminateDeadFunctions(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.keepDemanded">
+<h3><span class="kind">method</span> IROptimizer.keepDemanded</h3>
+<pre class="signature"><code>private void keepDemanded(IRModule m, Map&lt;string, bool&gt; candidates)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.refuseDeferredDiagnostics">
+<h3><span class="kind">method</span> IROptimizer.refuseDeferredDiagnostics</h3>
+<pre class="signature"><code>private void refuseDeferredDiagnostics(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectStructRefsFn">
+<h3><span class="kind">method</span> IROptimizer.collectStructRefsFn</h3>
+<pre class="signature"><code>private void collectStructRefsFn(IRFunction fn, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectStructRefsNode">
+<h3><span class="kind">method</span> IROptimizer.collectStructRefsNode</h3>
+<pre class="signature"><code>private void collectStructRefsNode(IRNode? root, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectEnumValueRefs">
+<h3><span class="kind">method</span> IROptimizer.collectEnumValueRefs</h3>
+<pre class="signature"><code>private void collectEnumValueRefs(IRNode? root, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.provideDeclarationName">
+<h3><span class="kind">method</span> IROptimizer.provideDeclarationName</h3>
+<pre class="signature"><code>private void provideDeclarationName(Map&lt;string, Vector&lt;string&gt;&gt; providers, string name, string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.keepProviders">
+<h3><span class="kind">method</span> IROptimizer.keepProviders</h3>
+<pre class="signature"><code>private void keepProviders(Map&lt;string, bool&gt; names, Map&lt;string, Vector&lt;string&gt;&gt; providers, Map&lt;string, bool&gt; keepSet, Vector&lt;string&gt; worklist)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectFieldRefs">
+<h3><span class="kind">method</span> IROptimizer.collectFieldRefs</h3>
+<pre class="signature"><code>private void collectFieldRefs(Vector&lt;IRStructField&gt; fields, Map&lt;string, bool&gt; typeNames, Map&lt;string, bool&gt; valueNames, Map&lt;string, bool&gt; types, Map&lt;string, bool&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectDeclarationRefs">
+<h3><span class="kind">method</span> IROptimizer.collectDeclarationRefs</h3>
+<pre class="signature"><code>private void collectDeclarationRefs(IRModule m, string key, Map&lt;string, bool&gt; typeNames, Map&lt;string, bool&gt; valueNames, Map&lt;string, bool&gt; types, Map&lt;string, bool&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.extractAtomicPayloads">
+<h3><span class="kind">method</span> IROptimizer.extractAtomicPayloads</h3>
+<pre class="signature"><code>private void extractAtomicPayloads(string text, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectAtomicPayloads">
+<h3><span class="kind">method</span> IROptimizer.collectAtomicPayloads</h3>
+<pre class="signature"><code>private void collectAtomicPayloads(IRModule m, Map&lt;string, bool&gt; keepSet, Map&lt;string, bool&gt; payloads)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.atomicMacroName">
+<h3><span class="kind">method</span> IROptimizer.atomicMacroName</h3>
+<pre class="signature"><code>private string atomicMacroName(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.atomicProofNeeded">
+<h3><span class="kind">method</span> IROptimizer.atomicProofNeeded</h3>
+<pre class="signature"><code>private bool atomicProofNeeded(IREnumDef definition, Map&lt;string, bool&gt; payloads)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.eliminateDeadTypeDeclarations">
+<h3><span class="kind">method</span> IROptimizer.eliminateDeadTypeDeclarations</h3>
+<pre class="signature"><code>private void eliminateDeadTypeDeclarations(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.adapterMember">
+<h3><span class="kind">method</span> IROptimizer.adapterMember</h3>
+<pre class="signature"><code>private bool adapterMember(string name, string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renameSymbols">
+<h3><span class="kind">method</span> IROptimizer.renameSymbols</h3>
+<pre class="signature"><code>private void renameSymbols(IRNode? root, Map&lt;string, string&gt; renamed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renameModuleSymbols">
+<h3><span class="kind">method</span> IROptimizer.renameModuleSymbols</h3>
+<pre class="signature"><code>private void renameModuleSymbols(IRModule module, Map&lt;string, string&gt; renamed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renumberAdapters">
+<h3><span class="kind">method</span> IROptimizer.renumberAdapters</h3>
+<pre class="signature"><code>private void renumberAdapters(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectAdapterUses">
+<h3><span class="kind">method</span> IROptimizer.collectAdapterUses</h3>
+<pre class="signature"><code>private void collectAdapterUses(IRNode? root, Map&lt;string, bool&gt; members, Map&lt;string, int&gt; firstUse)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.temporaryNumber">
+<h3><span class="kind">method</span> IROptimizer.temporaryNumber</h3>
+<pre class="signature"><code>private int temporaryNumber(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renumberedName">
+<h3><span class="kind">method</span> IROptimizer.renumberedName</h3>
+<pre class="signature"><code>private bool renumberedName(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectTemporaryNames">
+<h3><span class="kind">method</span> IROptimizer.collectTemporaryNames</h3>
+<pre class="signature"><code>private void collectTemporaryNames(IRNode? root, Map&lt;string, bool&gt; generated, Map&lt;string, int&gt; temporaries, Vector&lt;string&gt; order, Map&lt;string, bool&gt; occupied)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renameTemporaries">
+<h3><span class="kind">method</span> IROptimizer.renameTemporaries</h3>
+<pre class="signature"><code>private void renameTemporaries(IRNode? root, Map&lt;string, string&gt; renamed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.sortTemporaries">
+<h3><span class="kind">method</span> IROptimizer.sortTemporaries</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; sortTemporaries(Vector&lt;string&gt; order, Map&lt;string, int&gt; temporaries)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renumberBody">
+<h3><span class="kind">method</span> IROptimizer.renumberBody</h3>
+<pre class="signature"><code>private void renumberBody(Vector&lt;IRParam&gt; params, IRNode? body, Map&lt;string, bool&gt; generated, IRFunction? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.renumberTemporaries">
+<h3><span class="kind">method</span> IROptimizer.renumberTemporaries</h3>
+<pre class="signature"><code>private void renumberTemporaries(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.orderPrototypes">
+<h3><span class="kind">method</span> IROptimizer.orderPrototypes</h3>
+<pre class="signature"><code>private void orderPrototypes(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.collectParameterUses">
+<h3><span class="kind">method</span> IROptimizer.collectParameterUses</h3>
+<pre class="signature"><code>private void collectParameterUses(IRNode? root, Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; references, Map&lt;string, bool&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IROptimizer.normalizeUnusedParameters">
+<h3><span class="kind">method</span> IROptimizer.normalizeUnusedParameters</h3>
+<pre class="signature"><code>private void normalizeUnusedParameters(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTypeDeclarationGroup">
+<h2><span class="kind">enum</span> IRTypeDeclarationGroup</h2>
+<pre class="signature"><code>enum IRTypeDeclarationGroup</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTypeDeclarationGroup.IR_TYPE_DECLARATION_ENUM">
+<h3><span class="kind">value</span> IRTypeDeclarationGroup.IR_TYPE_DECLARATION_ENUM</h3>
+<pre class="signature"><code>IR_TYPE_DECLARATION_ENUM = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationGroup.IR_TYPE_DECLARATION_FUNCTION_POINTER">
+<h3><span class="kind">value</span> IRTypeDeclarationGroup.IR_TYPE_DECLARATION_FUNCTION_POINTER</h3>
+<pre class="signature"><code>IR_TYPE_DECLARATION_FUNCTION_POINTER = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationGroup.IR_TYPE_DECLARATION_TYPEDEF">
+<h3><span class="kind">value</span> IRTypeDeclarationGroup.IR_TYPE_DECLARATION_TYPEDEF</h3>
+<pre class="signature"><code>IR_TYPE_DECLARATION_TYPEDEF = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationGroup.IR_TYPE_DECLARATION_TAGGED_UNION">
+<h3><span class="kind">value</span> IRTypeDeclarationGroup.IR_TYPE_DECLARATION_TAGGED_UNION</h3>
+<pre class="signature"><code>IR_TYPE_DECLARATION_TAGGED_UNION = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationGroup.IR_TYPE_DECLARATION_STRUCT">
+<h3><span class="kind">value</span> IRTypeDeclarationGroup.IR_TYPE_DECLARATION_STRUCT</h3>
+<pre class="signature"><code>IR_TYPE_DECLARATION_STRUCT = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTypeDeclarationRef">
+<h2><span class="kind">class</span> IRTypeDeclarationRef</h2>
+<pre class="signature"><code>class IRTypeDeclarationRef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTypeDeclarationRef.group">
+<h3><span class="kind">field</span> IRTypeDeclarationRef.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationRef.index">
+<h3><span class="kind">field</span> IRTypeDeclarationRef.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationRef.IRTypeDeclarationRef">
+<h3><span class="kind">constructor</span> IRTypeDeclarationRef.IRTypeDeclarationRef</h3>
+<pre class="signature"><code>public IRTypeDeclarationRef(int group, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner">
+<h2><span class="kind">class</span> IRTypeDeclarationPlanner</h2>
+<pre class="signature"><code>class IRTypeDeclarationPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTypeDeclarationPlanner.plan">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.plan</h3>
+<pre class="signature"><code>class Vector&lt;IRTypeDeclarationRef&gt; plan(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.declarationName">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.declarationName</h3>
+<pre class="signature"><code>class string declarationName(IRModule module, IRTypeDeclarationRef declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.isAggregate">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.isAggregate</h3>
+<pre class="signature"><code>class bool isAggregate(IRTypeDeclarationRef declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.provide">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.provide</h3>
+<pre class="signature"><code>class void provide(Map&lt;string, int&gt; providers, string name, int index, string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.typeProviders">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.typeProviders</h3>
+<pre class="signature"><code>class Map&lt;string, int&gt; typeProviders(IRModule module, Vector&lt;IRTypeDeclarationRef&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.enumValueProviders">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.enumValueProviders</h3>
+<pre class="signature"><code>class Map&lt;string, int&gt; enumValueProviders(IRModule module, Vector&lt;IRTypeDeclarationRef&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.typeReferences">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.typeReferences</h3>
+<pre class="signature"><code>class Vector&lt;int&gt; typeReferences(string text, Map&lt;string, int&gt; providers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.isIdentifierChar">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.isIdentifierChar</h3>
+<pre class="signature"><code>class bool isIdentifierChar(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.expressionTypes">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.expressionTypes</h3>
+<pre class="signature"><code>class void expressionTypes(IRNode? root, Vector&lt;string&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.fieldTypes">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.fieldTypes</h3>
+<pre class="signature"><code>class void fieldTypes(Vector&lt;IRStructField&gt; fields, Vector&lt;string&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.declarationTypes">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.declarationTypes</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; declarationTypes(IRModule module, IRTypeDeclarationRef declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.aliasCompleteTargets">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.aliasCompleteTargets</h3>
+<pre class="signature"><code>class Vector&lt;Vector&lt;int&gt;&gt; aliasCompleteTargets(IRModule module, Vector&lt;IRTypeDeclarationRef&gt; declarations, Map&lt;string, int&gt; providers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.resolveAliasTargets">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.resolveAliasTargets</h3>
+<pre class="signature"><code>class Vector&lt;int&gt; resolveAliasTargets(IRModule module, int index, Vector&lt;IRTypeDeclarationRef&gt; declarations, Map&lt;string, int&gt; providers, Vector&lt;Vector&lt;int&gt;&gt; memo, Vector&lt;int&gt; state)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.enumValueReferences">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.enumValueReferences</h3>
+<pre class="signature"><code>class void enumValueReferences(IRNode? root, Map&lt;string, int&gt; valueProviders, Vector&lt;string&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.typeDependencies">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.typeDependencies</h3>
+<pre class="signature"><code>class Vector&lt;int&gt; typeDependencies(IRModule module, int declarationIndex, Vector&lt;IRTypeDeclarationRef&gt; declarations, Map&lt;string, int&gt; providers, Map&lt;string, int&gt; valueProviders, Vector&lt;Vector&lt;int&gt;&gt; aliasTargets)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypeDeclarationPlanner.stableOrder">
+<h3><span class="kind">method</span> IRTypeDeclarationPlanner.stableOrder</h3>
+<pre class="signature"><code>class Vector&lt;IRTypeDeclarationRef&gt; stableOrder(IRModule module, Vector&lt;IRTypeDeclarationRef&gt; declarations, Vector&lt;Vector&lt;int&gt;&gt; dependencies)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Stage5TranslationValidator">
+<h2><span class="kind">class</span> Stage5TranslationValidator</h2>
+<pre class="signature"><code>class Stage5TranslationValidator</code></pre>
+<p>Opt-in Stage 5 translation validator enabled by <code>--verify-opt</code>.</p>
+<p>Mirrors <code>Stage5TranslationValidator</code> in <code>src/compiler/python/ir/optimization/optimizer.py</code>.</p>
+<section class="symbol" id="Stage5TranslationValidator.definedBefore">
+<h3><span class="kind">field</span> Stage5TranslationValidator.definedBefore</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; definedBefore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.entriesBefore">
+<h3><span class="kind">field</span> Stage5TranslationValidator.entriesBefore</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; entriesBefore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.retainsBefore">
+<h3><span class="kind">field</span> Stage5TranslationValidator.retainsBefore</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; retainsBefore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.Stage5TranslationValidator">
+<h3><span class="kind">constructor</span> Stage5TranslationValidator.Stage5TranslationValidator</h3>
+<pre class="signature"><code>public Stage5TranslationValidator()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.isRetainHelper">
+<h3><span class="kind">method</span> Stage5TranslationValidator.isRetainHelper</h3>
+<pre class="signature"><code>private class bool isRetainHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.countRetains">
+<h3><span class="kind">method</span> Stage5TranslationValidator.countRetains</h3>
+<pre class="signature"><code>private class int countRetains(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.firstDeletedReference">
+<h3><span class="kind">method</span> Stage5TranslationValidator.firstDeletedReference</h3>
+<pre class="signature"><code>private class string firstDeletedReference(IRNode? root, Map&lt;string, bool&gt; deleted)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.captureBefore">
+<h3><span class="kind">method</span> Stage5TranslationValidator.captureBefore</h3>
+<pre class="signature"><code>public void captureBefore(IRModule module)</code></pre>
+<p>Snapshots pre-optimization definitions, entry points, and retain counts.</p>
+</section>
+<section class="symbol" id="Stage5TranslationValidator.verifyAfter">
+<h3><span class="kind">method</span> Stage5TranslationValidator.verifyAfter</h3>
+<pre class="signature"><code>public string verifyAfter(IRModule module, ErrorEffectAnalysis postAnalysis, bool forArchive)</code></pre>
+<p>Verifies post-optimization invariants and returns <code>&quot;&quot;</code> on success or a diagnostic message.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

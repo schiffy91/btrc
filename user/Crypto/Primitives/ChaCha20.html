@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChaCha20 · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ChaCha20</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.ChaCha20;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The ChaCha20 stream cipher (RFC 8439), HChaCha20, and the ChaCha20-Poly1305 authenticated cipher built from them.</p>
+<p>ChaCha20 here takes a 32-byte key, a 12-byte nonce and a 32-bit block counter. HChaCha20 (<code>ChaCha20.subkey</code>) turns a key and 16 nonce bytes into a subkey, the X in XChaCha20. The cipher uses only additions, rotations and exclusive-ors of whole words, so nothing depends on the key or the data being enciphered. <code>ChaCha20Poly1305</code> is the AEAD of RFC 8439 section 2.8.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.ChaCha20;
+
+// RFC 8439 section 2.8.2.
+Bytes? key = Bytes.fromHex(&quot;808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f&quot;);
+Bytes? nonce = Bytes.fromHex(&quot;070000004041424344454647&quot;);
+Bytes? associated = Bytes.fromHex(&quot;50515253c0c1c2c3c4c5c6c7&quot;);
+if (key == null || nonce == null || associated == null) { return 1; }
+Bytes message = Bytes.fromString(&quot;Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.&quot;);
+Bytes? sealed = ChaCha20Poly1305.sealBytes(message, associated, nonce, key);
+if (sealed == null || sealed.length != message.length + 16) { return 1; }
+if (sealed.slice(sealed.length - 16, sealed.length).toHex() != &quot;1ae10b594f09e26a7e902ecbd0600691&quot;) { return 1; }
+Bytes? opened = ChaCha20Poly1305.openBytes(sealed, associated, nonce, key);
+if (opened == null || opened != message) { return 1; }
+if (ChaCha20Poly1305.openBytes(sealed, Bytes(), nonce, key) != null) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ChaCha20"><code>ChaCha20</code></a> <span class="kind">class</span> The ChaCha20 block function, stream cipher and HChaCha20, on raw buffers.</li>
+<li><a href="#ChaCha20Poly1305"><code>ChaCha20Poly1305</code></a> <span class="kind">class</span> ChaCha20-Poly1305 authenticated encryption (RFC 8439 section 2.8) with a 32-byte key, a 12-byte nonce and a 16-byte tag.</li>
+</ul>
+<section class="symbol" id="ChaCha20">
+<h2><span class="kind">class</span> ChaCha20</h2>
+<pre class="signature"><code>class ChaCha20</code></pre>
+<p>The ChaCha20 block function, stream cipher and HChaCha20, on raw buffers.</p>
+<p>Every member is static and keeps no state between calls.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.ChaCha20;
+
+// RFC 8439 section 2.3.2: key 00..1f, block counter 1.
+unsigned char key[32];
+unsigned char nonce[12] = {0, 0, 0, 9, 0, 0, 0, 0x4a, 0, 0, 0, 0};
+unsigned char block[64];
+for (int index = 0; index &lt; 32; index++) { key[index] = (unsigned char)index; }
+ChaCha20.keystream(block, 64, nonce, 1U, key);
+if (Bytes.fromRaw((char*)block, 8).toHex() != &quot;10f1e7e4d13b5915&quot;) { return 1; }</code></pre>
+<section class="symbol" id="ChaCha20.load">
+<h3><span class="kind">method</span> ChaCha20.load</h3>
+<pre class="signature"><code>class unsigned int load(unsigned char* bytes)</code></pre>
+<p>Reads a 32-bit little-endian word.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the 4 bytes to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the word</p>
+</section>
+<section class="symbol" id="ChaCha20.store">
+<h3><span class="kind">method</span> ChaCha20.store</h3>
+<pre class="signature"><code>class void store(unsigned char* bytes, unsigned int word)</code></pre>
+<p>Writes a 32-bit word as 4 little-endian bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>receives 4 bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.rotateLeft">
+<h3><span class="kind">method</span> ChaCha20.rotateLeft</h3>
+<pre class="signature"><code>class unsigned int rotateLeft(unsigned int value, int count)</code></pre>
+<p>Rotates a 32-bit word left.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>1 to 31; 0 would shift by 32, which C leaves undefined</dd>
+</dl>
+<h4>Returns</h4>
+<p>the rotated word</p>
+</section>
+<section class="symbol" id="ChaCha20.quarterRound">
+<h3><span class="kind">method</span> ChaCha20.quarterRound</h3>
+<pre class="signature"><code>class void quarterRound(unsigned int* x, int a, int b, int c, int d)</code></pre>
+<p>Applies the ChaCha quarter round to four words of a state, in place.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the 16-word state</dd>
+<dt><code>a</code></dt><dd>the index of the first word</dd>
+<dt><code>b</code></dt><dd>the index of the second word</dd>
+<dt><code>c</code></dt><dd>the index of the third word</dd>
+<dt><code>d</code></dt><dd>the index of the fourth word</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.permute">
+<h3><span class="kind">method</span> ChaCha20.permute</h3>
+<pre class="signature"><code>class void permute(unsigned int* x)</code></pre>
+<p>Applies the 20 ChaCha rounds to a 16-word state, in place, without the final addition of the input.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the 16-word state</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.setKey">
+<h3><span class="kind">method</span> ChaCha20.setKey</h3>
+<pre class="signature"><code>class void setKey(unsigned int* x, unsigned char* key)</code></pre>
+<p>Writes the constant &quot;expand 32-byte k&quot; and a 32-byte key into the first 12 words of a state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the 16-word state</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.xorKeystream">
+<h3><span class="kind">method</span> ChaCha20.xorKeystream</h3>
+<pre class="signature"><code>class void xorKeystream(unsigned char* out, unsigned char* input, int length, unsigned char* nonce, unsigned int counter, unsigned char* key)</code></pre>
+<p>Exclusive-ors <code>length</code> bytes with the keystream that starts at block <code>counter</code>; encryption and decryption are the same call.</p>
+<p>The working state and keystream block are wiped before the call returns.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives <code>length</code> bytes; it may be <code>input</code></dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce, never used before with this key</dd>
+<dt><code>counter</code></dt><dd>the first 64-byte block; the 32-bit counter wraps after block 2^32 - 1</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.keystream">
+<h3><span class="kind">method</span> ChaCha20.keystream</h3>
+<pre class="signature"><code>class void keystream(unsigned char* out, int length, unsigned char* nonce, unsigned int counter, unsigned char* key)</code></pre>
+<p>Writes <code>length</code> bytes of keystream, starting at block <code>counter</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives <code>length</code> bytes</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce</dd>
+<dt><code>counter</code></dt><dd>the first 64-byte block</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20.subkey">
+<h3><span class="kind">method</span> ChaCha20.subkey</h3>
+<pre class="signature"><code>class void subkey(unsigned char* out, unsigned char* nonce, unsigned char* key)</code></pre>
+<p>HChaCha20: derives a 32-byte subkey from a 32-byte key and 16 nonce bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives the 32-byte subkey</dd>
+<dt><code>nonce</code></dt><dd>16 bytes</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ChaCha20Poly1305">
+<h2><span class="kind">class</span> ChaCha20Poly1305</h2>
+<pre class="signature"><code>class ChaCha20Poly1305</code></pre>
+<p>ChaCha20-Poly1305 authenticated encryption (RFC 8439 section 2.8) with a 32-byte key, a 12-byte nonce and a 16-byte tag.</p>
+<p>Each nonce must be unique for its key. On the raw-buffer methods the ciphertext and plaintext may be the same buffer; the detached tag needs its own storage. Every member is static and keeps no state between calls.</p>
+<p class="see">See also: <a href="../../Crypto/Primitives/ChaCha20.html#ChaCha20"><code>ChaCha20</code></a>, <a href="../../Crypto/Primitives/Poly1305.html"><code>Poly1305</code></a></p>
+<section class="symbol" id="ChaCha20Poly1305.authenticate">
+<h3><span class="kind">method</span> ChaCha20Poly1305.authenticate</h3>
+<pre class="signature"><code>class void authenticate(unsigned char* tag, unsigned char* ciphertext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key)</code></pre>
+<p>Computes the 16-byte tag over the associated data and the ciphertext.</p>
+<p>The Poly1305 key is the first 32 bytes of keystream block 0, wiped once the authenticator holds it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tag</code></dt><dd>receives 16 bytes</dd>
+<dt><code>associated</code></dt><dd>data that is authenticated but not encrypted</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+</section>
+<section class="symbol" id="ChaCha20Poly1305.seal">
+<h3><span class="kind">method</span> ChaCha20Poly1305.seal</h3>
+<pre class="signature"><code>class bool seal(unsigned char* ciphertext, unsigned char* tag, unsigned char* plaintext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key)</code></pre>
+<p>Encrypts <code>length</code> bytes and writes the detached 16-byte tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ciphertext</code></dt><dd>receives <code>length</code> bytes; it may be <code>plaintext</code></dd>
+<dt><code>tag</code></dt><dd>receives 16 bytes, in storage of its own</dd>
+<dt><code>associated</code></dt><dd>data that is authenticated but not encrypted; null when <code>associatedLength</code> is 0</dd>
+<dt><code>nonce</code></dt><dd>12 bytes, never used before with this key</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, writing nothing, when a length is negative or a buffer that the call needs is null</p>
+</section>
+<section class="symbol" id="ChaCha20Poly1305.open">
+<h3><span class="kind">method</span> ChaCha20Poly1305.open</h3>
+<pre class="signature"><code>class bool open(unsigned char* plaintext, unsigned char* ciphertext, int length, unsigned char* tag, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key)</code></pre>
+<p>Checks the tag and decrypts only when it matches.</p>
+<p>The tag is compared in constant time before anything is decrypted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>plaintext</code></dt><dd>receives <code>length</code> bytes; it may be <code>ciphertext</code></dd>
+<dt><code>tag</code></dt><dd>the 16-byte tag <code>seal</code> wrote</dd>
+<dt><code>associated</code></dt><dd>the associated data the message was sealed with</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce the message was sealed with</dd>
+<dt><code>key</code></dt><dd>the 32-byte key</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the tag matches and the plaintext is written; false, leaving <code>plaintext</code> untouched, when it does not or an argument is invalid as for <code>seal</code></p>
+</section>
+<section class="symbol" id="ChaCha20Poly1305.sealBytes">
+<h3><span class="kind">method</span> ChaCha20Poly1305.sealBytes</h3>
+<pre class="signature"><code>class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key)</code></pre>
+<p>Encrypts the plaintext and appends its 16-byte authentication tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nonce</code></dt><dd>a fresh 12-byte nonce for this key</dd>
+<dt><code>key</code></dt><dd>a 32-byte key</dd>
+<dt><code>associated</code></dt><dd>additional authenticated data, possibly empty</dd>
+</dl>
+<h4>Returns</h4>
+<p>null for a null argument, an invalid key or nonce size, or a result too large for Bytes</p>
+</section>
+<section class="symbol" id="ChaCha20Poly1305.openBytes">
+<h3><span class="kind">method</span> ChaCha20Poly1305.openBytes</h3>
+<pre class="signature"><code>class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key)</code></pre>
+<p>Authenticates the ciphertext with the supplied associated data before returning the plaintext.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the 32-byte key used to seal the message</dd>
+</dl>
+<h4>Returns</h4>
+<p>null for invalid inputs or a tag mismatch</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

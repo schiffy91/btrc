@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimizers · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Optimizers</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.Optimizers;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>AdamW and momentum SGD record parameter updates into a caller-owned GPU command batch.</p>
+<ul class="contents">
+<li><a href="#IOptimizer"><code>IOptimizer</code></a> <span class="kind">interface</span> Parameter update policy that applies accumulated gradients and can clear them for the next training step.</li>
+<li><a href="#OptimizerWeights"><code>OptimizerWeights</code></a> <span class="kind">class</span> The float tensor a step updates for a parameter, and the rounding back into a 16-bit working copy.</li>
+<li><a href="#AdamW"><code>AdamW</code></a> <span class="kind">class</span> Adam with decoupled weight decay: w -= learningRate * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w).</li>
+<li><a href="#SGD"><code>SGD</code></a> <span class="kind">class</span> Stochastic gradient descent with momentum: velocity = momentum * velocity + g; w -= learningRate * velocity.</li>
+</ul>
+<section class="symbol" id="IOptimizer">
+<h2><span class="kind">interface</span> IOptimizer</h2>
+<pre class="signature"><code>interface IOptimizer</code></pre>
+<p>Parameter update policy that applies accumulated gradients and can clear them for the next training step.</p>
+<section class="symbol" id="IOptimizer.step">
+<h3><span class="kind">method</span> IOptimizer.step</h3>
+<pre class="signature"><code>void step(GPUCommandBatch batch)</code></pre>
+<p>Applies one update to the optimizer's tracked parameters.</p>
+</section>
+<section class="symbol" id="IOptimizer.zeroGradients">
+<h3><span class="kind">method</span> IOptimizer.zeroGradients</h3>
+<pre class="signature"><code>void zeroGradients(GPUCommandBatch batch)</code></pre>
+<p>Clears accumulated gradients on every tracked parameter.</p>
+</section>
+</section>
+<section class="symbol" id="OptimizerWeights">
+<h2><span class="kind">class</span> OptimizerWeights</h2>
+<pre class="signature"><code>class OptimizerWeights</code></pre>
+<p>The float tensor a step updates for a parameter, and the rounding back into a 16-bit working copy.</p>
+<section class="symbol" id="OptimizerWeights.of">
+<h3><span class="kind">method</span> OptimizerWeights.of</h3>
+<pre class="signature"><code>class Tensor of(Parameter parameter, string optimizer)</code></pre>
+<p>Uses the float master weights when present. Throws if a reduced-precision parameter has no float master.</p>
+</section>
+<section class="symbol" id="OptimizerWeights.writeBack">
+<h3><span class="kind">method</span> OptimizerWeights.writeBack</h3>
+<pre class="signature"><code>class void writeBack(GPUCommandBatch batch, Parameter parameter)</code></pre>
+<p>Records conversion of updated float master weights into the parameter's forward-pass storage type.</p>
+</section>
+</section>
+<section class="symbol" id="AdamW">
+<h2><span class="kind">class</span> AdamW</h2>
+<pre class="signature"><code>class AdamW implements IOptimizer</code></pre>
+<p>Adam with decoupled weight decay: w -= learningRate * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w).</p>
+<h4>Example: Record and submit an optimizer step</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+import Library.ML.Tape;
+import Library.ML.Optimizers;
+
+var device = GPUDevice.openForCompute();
+var weight = Parameter(&quot;weight&quot;, Tensor.zeros(device, [4], TENSOR_FLOAT));
+Vector&lt;Parameter&gt; parameters = [weight];
+var adam = AdamW(parameters, 0.001f);
+var batch = GPUCommandBatch.begin(device);
+adam.step(batch);
+adam.zeroGradients(batch);
+batch.submitAndWait();</code></pre>
+<section class="symbol" id="AdamW.AdamW">
+<h3><span class="kind">constructor</span> AdamW.AdamW</h3>
+<pre class="signature"><code>public AdamW(Vector&lt;Parameter&gt; parameters, float learningRate = 1e-3f, float beta1 = 0.9f, float beta2 = 0.999f, float epsilon = 1e-8f, float weightDecay = 0.01f)</code></pre>
+<p>Tracks a copy of the parameter list and allocates two float moment tensors per parameter.</p>
+</section>
+<section class="symbol" id="AdamW.setLearningRate">
+<h3><span class="kind">method</span> AdamW.setLearningRate</h3>
+<pre class="signature"><code>public void setLearningRate(float learningRate)</code></pre>
+<p>Replaces the learning rate used for subsequent updates.</p>
+</section>
+<section class="symbol" id="AdamW.stepCount">
+<h3><span class="kind">method</span> AdamW.stepCount</h3>
+<pre class="signature"><code>public int stepCount()</code></pre>
+<p>Returns the number of optimizer steps recorded so far.</p>
+</section>
+<section class="symbol" id="AdamW.step">
+<h3><span class="kind">method</span> AdamW.step</h3>
+<pre class="signature"><code>@blocking(compute) public void step(GPUCommandBatch batch)</code></pre>
+<p>Updates first and second moments and applies bias correction and decoupled weight decay.</p>
+</section>
+<section class="symbol" id="AdamW.zeroGradients">
+<h3><span class="kind">method</span> AdamW.zeroGradients</h3>
+<pre class="signature"><code>public void zeroGradients(GPUCommandBatch batch)</code></pre>
+<p>Clears accumulated gradients on every tracked parameter.</p>
+</section>
+</section>
+<section class="symbol" id="SGD">
+<h2><span class="kind">class</span> SGD</h2>
+<pre class="signature"><code>class SGD implements IOptimizer</code></pre>
+<p>Stochastic gradient descent with momentum: velocity = momentum * velocity + g; w -= learningRate * velocity.</p>
+<section class="symbol" id="SGD.SGD">
+<h3><span class="kind">constructor</span> SGD.SGD</h3>
+<pre class="signature"><code>public SGD(Vector&lt;Parameter&gt; parameters, float learningRate, float momentum = 0.0f)</code></pre>
+<p>Configures the parameter list, learning rate and momentum for stochastic gradient descent.</p>
+</section>
+<section class="symbol" id="SGD.step">
+<h3><span class="kind">method</span> SGD.step</h3>
+<pre class="signature"><code>@blocking(compute) public void step(GPUCommandBatch batch)</code></pre>
+<p>Applies one stochastic gradient update to the tracked weights.</p>
+</section>
+<section class="symbol" id="SGD.zeroGradients">
+<h3><span class="kind">method</span> SGD.zeroGradients</h3>
+<pre class="signature"><code>public void zeroGradients(GPUCommandBatch batch)</code></pre>
+<p>Clears accumulated gradients on every tracked parameter.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

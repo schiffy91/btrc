@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.gpu.Spirv · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.gpu.Spirv</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#SpirvOp"><code>SpirvOp</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvDecoration"><code>SpirvDecoration</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvBuiltIn"><code>SpirvBuiltIn</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvStorage"><code>SpirvStorage</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvExecution"><code>SpirvExecution</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvCapability"><code>SpirvCapability</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvOperand"><code>SpirvOperand</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SpirvRegion"><code>SpirvRegion</code></a> <span class="kind">enum</span> </li>
+<li><a href="#GpuSpirvEmitter"><code>GpuSpirvEmitter</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="SpirvOp">
+<h2><span class="kind">enum</span> SpirvOp</h2>
+<pre class="signature"><code>enum SpirvOp</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvOp.SPIRV_OP_NAME">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_NAME</h3>
+<pre class="signature"><code>SPIRV_OP_NAME = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_EXT_INST_IMPORT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_EXT_INST_IMPORT</h3>
+<pre class="signature"><code>SPIRV_OP_EXT_INST_IMPORT = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_EXT_INST">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_EXT_INST</h3>
+<pre class="signature"><code>SPIRV_OP_EXT_INST = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_MEMORY_MODEL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_MEMORY_MODEL</h3>
+<pre class="signature"><code>SPIRV_OP_MEMORY_MODEL = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ENTRY_POINT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ENTRY_POINT</h3>
+<pre class="signature"><code>SPIRV_OP_ENTRY_POINT = 15</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_EXECUTION_MODE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_EXECUTION_MODE</h3>
+<pre class="signature"><code>SPIRV_OP_EXECUTION_MODE = 16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CAPABILITY">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CAPABILITY</h3>
+<pre class="signature"><code>SPIRV_OP_CAPABILITY = 17</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_VOID">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_VOID</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_VOID = 19</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_BOOL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_BOOL</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_BOOL = 20</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_INT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_INT</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_INT = 21</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_FLOAT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_FLOAT</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_FLOAT = 22</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_VECTOR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_VECTOR</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_VECTOR = 23</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_MATRIX">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_MATRIX</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_MATRIX = 24</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_IMAGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_IMAGE</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_IMAGE = 25</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_SAMPLER">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_SAMPLER</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_SAMPLER = 26</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_SAMPLED_IMAGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_SAMPLED_IMAGE</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_SAMPLED_IMAGE = 27</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_ARRAY">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_ARRAY</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_ARRAY = 28</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_RUNTIME_ARRAY">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_RUNTIME_ARRAY</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_RUNTIME_ARRAY = 29</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_STRUCT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_STRUCT</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_STRUCT = 30</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_POINTER">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_POINTER</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_POINTER = 32</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TYPE_FUNCTION">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TYPE_FUNCTION</h3>
+<pre class="signature"><code>SPIRV_OP_TYPE_FUNCTION = 33</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONSTANT_TRUE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONSTANT_TRUE</h3>
+<pre class="signature"><code>SPIRV_OP_CONSTANT_TRUE = 41</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONSTANT_FALSE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONSTANT_FALSE</h3>
+<pre class="signature"><code>SPIRV_OP_CONSTANT_FALSE = 42</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONSTANT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONSTANT</h3>
+<pre class="signature"><code>SPIRV_OP_CONSTANT = 43</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SPEC_CONSTANT_FALSE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SPEC_CONSTANT_FALSE</h3>
+<pre class="signature"><code>SPIRV_OP_SPEC_CONSTANT_FALSE = 49</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SPEC_CONSTANT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SPEC_CONSTANT</h3>
+<pre class="signature"><code>SPIRV_OP_SPEC_CONSTANT = 50</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONSTANT_COMPOSITE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONSTANT_COMPOSITE</h3>
+<pre class="signature"><code>SPIRV_OP_CONSTANT_COMPOSITE = 44</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_FUNCTION">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_FUNCTION</h3>
+<pre class="signature"><code>SPIRV_OP_FUNCTION = 54</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_FUNCTION_PARAMETER">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_FUNCTION_PARAMETER</h3>
+<pre class="signature"><code>SPIRV_OP_FUNCTION_PARAMETER = 55</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_FUNCTION_END">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_FUNCTION_END</h3>
+<pre class="signature"><code>SPIRV_OP_FUNCTION_END = 56</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_FUNCTION_CALL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_FUNCTION_CALL</h3>
+<pre class="signature"><code>SPIRV_OP_FUNCTION_CALL = 57</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_VARIABLE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_VARIABLE</h3>
+<pre class="signature"><code>SPIRV_OP_VARIABLE = 59</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOAD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOAD</h3>
+<pre class="signature"><code>SPIRV_OP_LOAD = 61</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_STORE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_STORE</h3>
+<pre class="signature"><code>SPIRV_OP_STORE = 62</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ACCESS_CHAIN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ACCESS_CHAIN</h3>
+<pre class="signature"><code>SPIRV_OP_ACCESS_CHAIN = 65</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_DECORATE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_DECORATE</h3>
+<pre class="signature"><code>SPIRV_OP_DECORATE = 71</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_MEMBER_DECORATE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_MEMBER_DECORATE</h3>
+<pre class="signature"><code>SPIRV_OP_MEMBER_DECORATE = 72</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_VECTOR_SHUFFLE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_VECTOR_SHUFFLE</h3>
+<pre class="signature"><code>SPIRV_OP_VECTOR_SHUFFLE = 79</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_COMPOSITE_CONSTRUCT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_COMPOSITE_CONSTRUCT</h3>
+<pre class="signature"><code>SPIRV_OP_COMPOSITE_CONSTRUCT = 80</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_COMPOSITE_EXTRACT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_COMPOSITE_EXTRACT</h3>
+<pre class="signature"><code>SPIRV_OP_COMPOSITE_EXTRACT = 81</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_COMPOSITE_INSERT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_COMPOSITE_INSERT</h3>
+<pre class="signature"><code>SPIRV_OP_COMPOSITE_INSERT = 82</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_TRANSPOSE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_TRANSPOSE</h3>
+<pre class="signature"><code>SPIRV_OP_TRANSPOSE = 84</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SAMPLED_IMAGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SAMPLED_IMAGE</h3>
+<pre class="signature"><code>SPIRV_OP_SAMPLED_IMAGE = 86</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_SAMPLE_IMPLICIT_LOD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_SAMPLE_IMPLICIT_LOD</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_SAMPLE_IMPLICIT_LOD = 87</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_SAMPLE_EXPLICIT_LOD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_SAMPLE_EXPLICIT_LOD</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_SAMPLE_EXPLICIT_LOD = 88</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_FETCH">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_FETCH</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_FETCH = 95</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_READ">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_READ</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_READ = 98</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_WRITE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_WRITE</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_WRITE = 99</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE = 100</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_QUERY_SIZE_LOD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_QUERY_SIZE_LOD</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_QUERY_SIZE_LOD = 103</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IMAGE_QUERY_SIZE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IMAGE_QUERY_SIZE</h3>
+<pre class="signature"><code>SPIRV_OP_IMAGE_QUERY_SIZE = 104</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONVERT_F_TO_U">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONVERT_F_TO_U</h3>
+<pre class="signature"><code>SPIRV_OP_CONVERT_F_TO_U = 109</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONVERT_F_TO_S">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONVERT_F_TO_S</h3>
+<pre class="signature"><code>SPIRV_OP_CONVERT_F_TO_S = 110</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONVERT_S_TO_F">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONVERT_S_TO_F</h3>
+<pre class="signature"><code>SPIRV_OP_CONVERT_S_TO_F = 111</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONVERT_U_TO_F">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONVERT_U_TO_F</h3>
+<pre class="signature"><code>SPIRV_OP_CONVERT_U_TO_F = 112</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_CONVERT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_CONVERT</h3>
+<pre class="signature"><code>SPIRV_OP_U_CONVERT = 113</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_CONVERT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_CONVERT</h3>
+<pre class="signature"><code>SPIRV_OP_S_CONVERT = 114</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_CONVERT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_CONVERT</h3>
+<pre class="signature"><code>SPIRV_OP_F_CONVERT = 115</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BITCAST">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BITCAST</h3>
+<pre class="signature"><code>SPIRV_OP_BITCAST = 124</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_NEGATE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_NEGATE</h3>
+<pre class="signature"><code>SPIRV_OP_S_NEGATE = 126</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_NEGATE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_NEGATE</h3>
+<pre class="signature"><code>SPIRV_OP_F_NEGATE = 127</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_I_ADD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_I_ADD</h3>
+<pre class="signature"><code>SPIRV_OP_I_ADD = 128</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ADD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ADD</h3>
+<pre class="signature"><code>SPIRV_OP_F_ADD = 129</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_I_SUB">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_I_SUB</h3>
+<pre class="signature"><code>SPIRV_OP_I_SUB = 130</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_SUB">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_SUB</h3>
+<pre class="signature"><code>SPIRV_OP_F_SUB = 131</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_I_MUL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_I_MUL</h3>
+<pre class="signature"><code>SPIRV_OP_I_MUL = 132</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_MUL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_MUL</h3>
+<pre class="signature"><code>SPIRV_OP_F_MUL = 133</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_DIV">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_DIV</h3>
+<pre class="signature"><code>SPIRV_OP_U_DIV = 134</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_DIV">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_DIV</h3>
+<pre class="signature"><code>SPIRV_OP_S_DIV = 135</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_DIV">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_DIV</h3>
+<pre class="signature"><code>SPIRV_OP_F_DIV = 136</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_MOD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_MOD</h3>
+<pre class="signature"><code>SPIRV_OP_U_MOD = 137</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_REM">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_REM</h3>
+<pre class="signature"><code>SPIRV_OP_S_REM = 138</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_REM">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_REM</h3>
+<pre class="signature"><code>SPIRV_OP_F_REM = 140</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_MATRIX_TIMES_SCALAR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_MATRIX_TIMES_SCALAR</h3>
+<pre class="signature"><code>SPIRV_OP_MATRIX_TIMES_SCALAR = 143</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_VECTOR_TIMES_MATRIX">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_VECTOR_TIMES_MATRIX</h3>
+<pre class="signature"><code>SPIRV_OP_VECTOR_TIMES_MATRIX = 144</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_MATRIX_TIMES_VECTOR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_MATRIX_TIMES_VECTOR</h3>
+<pre class="signature"><code>SPIRV_OP_MATRIX_TIMES_VECTOR = 145</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_MATRIX_TIMES_MATRIX">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_MATRIX_TIMES_MATRIX</h3>
+<pre class="signature"><code>SPIRV_OP_MATRIX_TIMES_MATRIX = 146</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_DOT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_DOT</h3>
+<pre class="signature"><code>SPIRV_OP_DOT = 148</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ANY">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ANY</h3>
+<pre class="signature"><code>SPIRV_OP_ANY = 154</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ALL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ALL</h3>
+<pre class="signature"><code>SPIRV_OP_ALL = 155</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IS_NAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IS_NAN</h3>
+<pre class="signature"><code>SPIRV_OP_IS_NAN = 156</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_IS_INF">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_IS_INF</h3>
+<pre class="signature"><code>SPIRV_OP_IS_INF = 157</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOGICAL_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOGICAL_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_LOGICAL_EQUAL = 164</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOGICAL_NOT_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOGICAL_NOT_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_LOGICAL_NOT_EQUAL = 165</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOGICAL_OR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOGICAL_OR</h3>
+<pre class="signature"><code>SPIRV_OP_LOGICAL_OR = 166</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOGICAL_AND">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOGICAL_AND</h3>
+<pre class="signature"><code>SPIRV_OP_LOGICAL_AND = 167</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOGICAL_NOT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOGICAL_NOT</h3>
+<pre class="signature"><code>SPIRV_OP_LOGICAL_NOT = 168</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SELECT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SELECT</h3>
+<pre class="signature"><code>SPIRV_OP_SELECT = 169</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_I_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_I_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_I_EQUAL = 170</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_I_NOT_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_I_NOT_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_I_NOT_EQUAL = 171</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_GREATER_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_GREATER_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_U_GREATER_THAN = 172</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_GREATER_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_GREATER_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_S_GREATER_THAN = 173</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_GREATER_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_GREATER_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_U_GREATER_THAN_EQUAL = 174</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_GREATER_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_GREATER_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_S_GREATER_THAN_EQUAL = 175</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_LESS_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_LESS_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_U_LESS_THAN = 176</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_LESS_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_LESS_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_S_LESS_THAN = 177</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_U_LESS_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_U_LESS_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_U_LESS_THAN_EQUAL = 178</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_S_LESS_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_S_LESS_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_S_LESS_THAN_EQUAL = 179</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ORD_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ORD_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_F_ORD_EQUAL = 180</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_UNORD_NOT_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_UNORD_NOT_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_F_UNORD_NOT_EQUAL = 183</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ORD_LESS_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ORD_LESS_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_F_ORD_LESS_THAN = 184</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ORD_GREATER_THAN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ORD_GREATER_THAN</h3>
+<pre class="signature"><code>SPIRV_OP_F_ORD_GREATER_THAN = 186</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ORD_LESS_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ORD_LESS_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_F_ORD_LESS_THAN_EQUAL = 188</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_F_ORD_GREATER_THAN_EQUAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_F_ORD_GREATER_THAN_EQUAL</h3>
+<pre class="signature"><code>SPIRV_OP_F_ORD_GREATER_THAN_EQUAL = 190</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SHIFT_RIGHT_LOGICAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SHIFT_RIGHT_LOGICAL</h3>
+<pre class="signature"><code>SPIRV_OP_SHIFT_RIGHT_LOGICAL = 194</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SHIFT_RIGHT_ARITHMETIC">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SHIFT_RIGHT_ARITHMETIC</h3>
+<pre class="signature"><code>SPIRV_OP_SHIFT_RIGHT_ARITHMETIC = 195</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SHIFT_LEFT_LOGICAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SHIFT_LEFT_LOGICAL</h3>
+<pre class="signature"><code>SPIRV_OP_SHIFT_LEFT_LOGICAL = 196</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BITWISE_OR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BITWISE_OR</h3>
+<pre class="signature"><code>SPIRV_OP_BITWISE_OR = 197</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BITWISE_XOR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BITWISE_XOR</h3>
+<pre class="signature"><code>SPIRV_OP_BITWISE_XOR = 198</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BITWISE_AND">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BITWISE_AND</h3>
+<pre class="signature"><code>SPIRV_OP_BITWISE_AND = 199</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_NOT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_NOT</h3>
+<pre class="signature"><code>SPIRV_OP_NOT = 200</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BIT_REVERSE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BIT_REVERSE</h3>
+<pre class="signature"><code>SPIRV_OP_BIT_REVERSE = 204</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BIT_COUNT">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BIT_COUNT</h3>
+<pre class="signature"><code>SPIRV_OP_BIT_COUNT = 205</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_CONTROL_BARRIER">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_CONTROL_BARRIER</h3>
+<pre class="signature"><code>SPIRV_OP_CONTROL_BARRIER = 224</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_LOAD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_LOAD</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_LOAD = 227</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_STORE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_STORE</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_STORE = 228</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_EXCHANGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_EXCHANGE</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_EXCHANGE = 229</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_I_ADD">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_I_ADD</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_I_ADD = 234</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_I_SUB">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_I_SUB</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_I_SUB = 235</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_S_MIN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_S_MIN</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_S_MIN = 236</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_U_MIN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_U_MIN</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_U_MIN = 237</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_S_MAX">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_S_MAX</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_S_MAX = 238</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_U_MAX">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_U_MAX</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_U_MAX = 239</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_AND">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_AND</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_AND = 240</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_OR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_OR</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_OR = 241</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_ATOMIC_XOR">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_ATOMIC_XOR</h3>
+<pre class="signature"><code>SPIRV_OP_ATOMIC_XOR = 242</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LOOP_MERGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LOOP_MERGE</h3>
+<pre class="signature"><code>SPIRV_OP_LOOP_MERGE = 246</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SELECTION_MERGE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SELECTION_MERGE</h3>
+<pre class="signature"><code>SPIRV_OP_SELECTION_MERGE = 247</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_LABEL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_LABEL</h3>
+<pre class="signature"><code>SPIRV_OP_LABEL = 248</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BRANCH">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BRANCH</h3>
+<pre class="signature"><code>SPIRV_OP_BRANCH = 249</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_BRANCH_CONDITIONAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_BRANCH_CONDITIONAL</h3>
+<pre class="signature"><code>SPIRV_OP_BRANCH_CONDITIONAL = 250</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_SWITCH">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_SWITCH</h3>
+<pre class="signature"><code>SPIRV_OP_SWITCH = 251</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_KILL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_KILL</h3>
+<pre class="signature"><code>SPIRV_OP_KILL = 252</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_RETURN">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_RETURN</h3>
+<pre class="signature"><code>SPIRV_OP_RETURN = 253</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_RETURN_VALUE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_RETURN_VALUE</h3>
+<pre class="signature"><code>SPIRV_OP_RETURN_VALUE = 254</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_UNREACHABLE">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_UNREACHABLE</h3>
+<pre class="signature"><code>SPIRV_OP_UNREACHABLE = 255</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOp.SPIRV_OP_COPY_LOGICAL">
+<h3><span class="kind">value</span> SpirvOp.SPIRV_OP_COPY_LOGICAL</h3>
+<pre class="signature"><code>SPIRV_OP_COPY_LOGICAL = 400</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvDecoration">
+<h2><span class="kind">enum</span> SpirvDecoration</h2>
+<pre class="signature"><code>enum SpirvDecoration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_SPEC_ID">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_SPEC_ID</h3>
+<pre class="signature"><code>SPIRV_DECORATION_SPEC_ID = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_BLOCK">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_BLOCK</h3>
+<pre class="signature"><code>SPIRV_DECORATION_BLOCK = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_COL_MAJOR">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_COL_MAJOR</h3>
+<pre class="signature"><code>SPIRV_DECORATION_COL_MAJOR = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_ARRAY_STRIDE">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_ARRAY_STRIDE</h3>
+<pre class="signature"><code>SPIRV_DECORATION_ARRAY_STRIDE = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_MATRIX_STRIDE">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_MATRIX_STRIDE</h3>
+<pre class="signature"><code>SPIRV_DECORATION_MATRIX_STRIDE = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_BUILT_IN">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_BUILT_IN</h3>
+<pre class="signature"><code>SPIRV_DECORATION_BUILT_IN = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_FLAT">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_FLAT</h3>
+<pre class="signature"><code>SPIRV_DECORATION_FLAT = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_NON_WRITABLE">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_NON_WRITABLE</h3>
+<pre class="signature"><code>SPIRV_DECORATION_NON_WRITABLE = 24</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_NON_READABLE">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_NON_READABLE</h3>
+<pre class="signature"><code>SPIRV_DECORATION_NON_READABLE = 25</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_LOCATION">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_LOCATION</h3>
+<pre class="signature"><code>SPIRV_DECORATION_LOCATION = 30</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_BINDING">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_BINDING</h3>
+<pre class="signature"><code>SPIRV_DECORATION_BINDING = 33</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_DESCRIPTOR_SET">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_DESCRIPTOR_SET</h3>
+<pre class="signature"><code>SPIRV_DECORATION_DESCRIPTOR_SET = 34</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_OFFSET">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_OFFSET</h3>
+<pre class="signature"><code>SPIRV_DECORATION_OFFSET = 35</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvDecoration.SPIRV_DECORATION_NO_CONTRACTION">
+<h3><span class="kind">value</span> SpirvDecoration.SPIRV_DECORATION_NO_CONTRACTION</h3>
+<pre class="signature"><code>SPIRV_DECORATION_NO_CONTRACTION = 42</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvBuiltIn">
+<h2><span class="kind">enum</span> SpirvBuiltIn</h2>
+<pre class="signature"><code>enum SpirvBuiltIn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_POSITION">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_POSITION</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_POSITION = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_FRAG_COORD">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_FRAG_COORD</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_FRAG_COORD = 15</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_WORKGROUP_ID">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_WORKGROUP_ID</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_WORKGROUP_ID = 26</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_LOCAL_INVOCATION_ID">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_LOCAL_INVOCATION_ID</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_LOCAL_INVOCATION_ID = 27</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_GLOBAL_INVOCATION_ID">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_GLOBAL_INVOCATION_ID</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_GLOBAL_INVOCATION_ID = 28</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_VERTEX_INDEX">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_VERTEX_INDEX</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_VERTEX_INDEX = 42</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvBuiltIn.SPIRV_BUILT_IN_INSTANCE_INDEX">
+<h3><span class="kind">value</span> SpirvBuiltIn.SPIRV_BUILT_IN_INSTANCE_INDEX</h3>
+<pre class="signature"><code>SPIRV_BUILT_IN_INSTANCE_INDEX = 43</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvStorage">
+<h2><span class="kind">enum</span> SpirvStorage</h2>
+<pre class="signature"><code>enum SpirvStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_UNIFORM_CONSTANT">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_UNIFORM_CONSTANT</h3>
+<pre class="signature"><code>SPIRV_STORAGE_UNIFORM_CONSTANT = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_INPUT">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_INPUT</h3>
+<pre class="signature"><code>SPIRV_STORAGE_INPUT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_OUTPUT">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_OUTPUT</h3>
+<pre class="signature"><code>SPIRV_STORAGE_OUTPUT = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_WORKGROUP">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_WORKGROUP</h3>
+<pre class="signature"><code>SPIRV_STORAGE_WORKGROUP = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_FUNCTION">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_FUNCTION</h3>
+<pre class="signature"><code>SPIRV_STORAGE_FUNCTION = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvStorage.SPIRV_STORAGE_STORAGE_BUFFER">
+<h3><span class="kind">value</span> SpirvStorage.SPIRV_STORAGE_STORAGE_BUFFER</h3>
+<pre class="signature"><code>SPIRV_STORAGE_STORAGE_BUFFER = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvExecution">
+<h2><span class="kind">enum</span> SpirvExecution</h2>
+<pre class="signature"><code>enum SpirvExecution</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvExecution.SPIRV_MODEL_VERTEX">
+<h3><span class="kind">value</span> SpirvExecution.SPIRV_MODEL_VERTEX</h3>
+<pre class="signature"><code>SPIRV_MODEL_VERTEX = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvExecution.SPIRV_MODEL_FRAGMENT">
+<h3><span class="kind">value</span> SpirvExecution.SPIRV_MODEL_FRAGMENT</h3>
+<pre class="signature"><code>SPIRV_MODEL_FRAGMENT = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvExecution.SPIRV_MODEL_COMPUTE">
+<h3><span class="kind">value</span> SpirvExecution.SPIRV_MODEL_COMPUTE</h3>
+<pre class="signature"><code>SPIRV_MODEL_COMPUTE = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvExecution.SPIRV_MODE_ORIGIN_UPPER_LEFT">
+<h3><span class="kind">value</span> SpirvExecution.SPIRV_MODE_ORIGIN_UPPER_LEFT</h3>
+<pre class="signature"><code>SPIRV_MODE_ORIGIN_UPPER_LEFT = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvExecution.SPIRV_MODE_LOCAL_SIZE">
+<h3><span class="kind">value</span> SpirvExecution.SPIRV_MODE_LOCAL_SIZE</h3>
+<pre class="signature"><code>SPIRV_MODE_LOCAL_SIZE = 17</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvCapability">
+<h2><span class="kind">enum</span> SpirvCapability</h2>
+<pre class="signature"><code>enum SpirvCapability</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_SHADER">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_SHADER</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_SHADER = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_FLOAT16">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_FLOAT16</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_FLOAT16 = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_INT64">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_INT64</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_INT64 = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_INT16">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_INT16</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_INT16 = 22</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_INT8">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_INT8</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_INT8 = 39</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_STORAGE_IMAGE_EXTENDED_FORMATS">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_STORAGE_IMAGE_EXTENDED_FORMATS</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_STORAGE_IMAGE_EXTENDED_FORMATS = 49</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_IMAGE_QUERY">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_IMAGE_QUERY</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_IMAGE_QUERY = 50</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT = 56</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_STORAGE_BUFFER_16BIT_ACCESS">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_STORAGE_BUFFER_16BIT_ACCESS</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_STORAGE_BUFFER_16BIT_ACCESS = 4433</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvCapability.SPIRV_CAPABILITY_STORAGE_BUFFER_8BIT_ACCESS">
+<h3><span class="kind">value</span> SpirvCapability.SPIRV_CAPABILITY_STORAGE_BUFFER_8BIT_ACCESS</h3>
+<pre class="signature"><code>SPIRV_CAPABILITY_STORAGE_BUFFER_8BIT_ACCESS = 4448</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvOperand">
+<h2><span class="kind">enum</span> SpirvOperand</h2>
+<pre class="signature"><code>enum SpirvOperand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvOperand.SPIRV_DIM_2D">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_DIM_2D</h3>
+<pre class="signature"><code>SPIRV_DIM_2D = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_DIM_3D">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_DIM_3D</h3>
+<pre class="signature"><code>SPIRV_DIM_3D = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_IMAGE_OPERAND_LOD">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_IMAGE_OPERAND_LOD</h3>
+<pre class="signature"><code>SPIRV_IMAGE_OPERAND_LOD = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_SCOPE_DEVICE">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_SCOPE_DEVICE</h3>
+<pre class="signature"><code>SPIRV_SCOPE_DEVICE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_SCOPE_WORKGROUP">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_SCOPE_WORKGROUP</h3>
+<pre class="signature"><code>SPIRV_SCOPE_WORKGROUP = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_SEMANTICS_NONE">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_SEMANTICS_NONE</h3>
+<pre class="signature"><code>SPIRV_SEMANTICS_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvOperand.SPIRV_SEMANTICS_WORKGROUP_BARRIER">
+<h3><span class="kind">value</span> SpirvOperand.SPIRV_SEMANTICS_WORKGROUP_BARRIER</h3>
+<pre class="signature"><code>SPIRV_SEMANTICS_WORKGROUP_BARRIER = 264</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SpirvRegion">
+<h2><span class="kind">enum</span> SpirvRegion</h2>
+<pre class="signature"><code>enum SpirvRegion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SpirvRegion.SPIRV_REGION_IF">
+<h3><span class="kind">value</span> SpirvRegion.SPIRV_REGION_IF</h3>
+<pre class="signature"><code>SPIRV_REGION_IF = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvRegion.SPIRV_REGION_LOOP">
+<h3><span class="kind">value</span> SpirvRegion.SPIRV_REGION_LOOP</h3>
+<pre class="signature"><code>SPIRV_REGION_LOOP = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SpirvRegion.SPIRV_REGION_SWITCH">
+<h3><span class="kind">value</span> SpirvRegion.SPIRV_REGION_SWITCH</h3>
+<pre class="signature"><code>SPIRV_REGION_SWITCH = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuSpirvEmitter">
+<h2><span class="kind">class</span> GpuSpirvEmitter</h2>
+<pre class="signature"><code>class GpuSpirvEmitter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuSpirvEmitter.module">
+<h3><span class="kind">field</span> GpuSpirvEmitter.module</h3>
+<pre class="signature"><code>private IRGpuModule module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.entry">
+<h3><span class="kind">field</span> GpuSpirvEmitter.entry</h3>
+<pre class="signature"><code>private IRGpuEntry entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.nextId">
+<h3><span class="kind">field</span> GpuSpirvEmitter.nextId</h3>
+<pre class="signature"><code>private unsigned int nextId</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.glsl">
+<h3><span class="kind">field</span> GpuSpirvEmitter.glsl</h3>
+<pre class="signature"><code>private unsigned int glsl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.capabilities">
+<h3><span class="kind">field</span> GpuSpirvEmitter.capabilities</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; capabilities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.capabilityOrder">
+<h3><span class="kind">field</span> GpuSpirvEmitter.capabilityOrder</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; capabilityOrder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.names">
+<h3><span class="kind">field</span> GpuSpirvEmitter.names</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.decorations">
+<h3><span class="kind">field</span> GpuSpirvEmitter.decorations</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; decorations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.globals">
+<h3><span class="kind">field</span> GpuSpirvEmitter.globals</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; globals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.functions">
+<h3><span class="kind">field</span> GpuSpirvEmitter.functions</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.interfaceVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.interfaceVariables</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; interfaceVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.ids">
+<h3><span class="kind">field</span> GpuSpirvEmitter.ids</h3>
+<pre class="signature"><code>private Map&lt;string, unsigned int&gt; ids</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.specializations">
+<h3><span class="kind">field</span> GpuSpirvEmitter.specializations</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; specializations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.structs">
+<h3><span class="kind">field</span> GpuSpirvEmitter.structs</h3>
+<pre class="signature"><code>private Map&lt;string, IRGpuStruct&gt; structs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.uniformVariable">
+<h3><span class="kind">field</span> GpuSpirvEmitter.uniformVariable</h3>
+<pre class="signature"><code>private unsigned int uniformVariable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.uniformStruct">
+<h3><span class="kind">field</span> GpuSpirvEmitter.uniformStruct</h3>
+<pre class="signature"><code>private string uniformStruct</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.resourceVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.resourceVariables</h3>
+<pre class="signature"><code>private Map&lt;int, unsigned int&gt; resourceVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.resources">
+<h3><span class="kind">field</span> GpuSpirvEmitter.resources</h3>
+<pre class="signature"><code>private Map&lt;int, IRGpuResource&gt; resources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sharedVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.sharedVariables</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; sharedVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.inputVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.inputVariables</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; inputVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.outputVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.outputVariables</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; outputVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.builtInVariables">
+<h3><span class="kind">field</span> GpuSpirvEmitter.builtInVariables</h3>
+<pre class="signature"><code>private Map&lt;string, unsigned int&gt; builtInVariables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.functionIds">
+<h3><span class="kind">field</span> GpuSpirvEmitter.functionIds</h3>
+<pre class="signature"><code>private Map&lt;int, unsigned int&gt; functionIds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.entryFunctionId">
+<h3><span class="kind">field</span> GpuSpirvEmitter.entryFunctionId</h3>
+<pre class="signature"><code>private unsigned int entryFunctionId</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.current">
+<h3><span class="kind">field</span> GpuSpirvEmitter.current</h3>
+<pre class="signature"><code>private IRGpuFunction current</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.isEntry">
+<h3><span class="kind">field</span> GpuSpirvEmitter.isEntry</h3>
+<pre class="signature"><code>private bool isEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.body">
+<h3><span class="kind">field</span> GpuSpirvEmitter.body</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.values">
+<h3><span class="kind">field</span> GpuSpirvEmitter.values</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.valueTypes">
+<h3><span class="kind">field</span> GpuSpirvEmitter.valueTypes</h3>
+<pre class="signature"><code>private Vector&lt;IRGpuType&gt; valueTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.valueStorage">
+<h3><span class="kind">field</span> GpuSpirvEmitter.valueStorage</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; valueStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.labels">
+<h3><span class="kind">field</span> GpuSpirvEmitter.labels</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.locals">
+<h3><span class="kind">field</span> GpuSpirvEmitter.locals</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; locals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.parameters">
+<h3><span class="kind">field</span> GpuSpirvEmitter.parameters</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.terminated">
+<h3><span class="kind">field</span> GpuSpirvEmitter.terminated</h3>
+<pre class="signature"><code>private bool terminated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.regionKinds">
+<h3><span class="kind">field</span> GpuSpirvEmitter.regionKinds</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; regionKinds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.regionMerges">
+<h3><span class="kind">field</span> GpuSpirvEmitter.regionMerges</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; regionMerges</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.regionOthers">
+<h3><span class="kind">field</span> GpuSpirvEmitter.regionOthers</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; regionOthers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.regionHeaders">
+<h3><span class="kind">field</span> GpuSpirvEmitter.regionHeaders</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; regionHeaders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.regionReach">
+<h3><span class="kind">field</span> GpuSpirvEmitter.regionReach</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; regionReach</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.template">
+<h3><span class="kind">field</span> GpuSpirvEmitter.template</h3>
+<pre class="signature"><code>private string template</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.cursor">
+<h3><span class="kind">field</span> GpuSpirvEmitter.cursor</h3>
+<pre class="signature"><code>private int cursor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.voidType">
+<h3><span class="kind">field</span> GpuSpirvEmitter.voidType</h3>
+<pre class="signature"><code>private IRGpuType voidType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.glslNames">
+<h3><span class="kind">field</span> GpuSpirvEmitter.glslNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; glslNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.glslNumbers">
+<h3><span class="kind">field</span> GpuSpirvEmitter.glslNumbers</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; glslNumbers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.coreNames">
+<h3><span class="kind">field</span> GpuSpirvEmitter.coreNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; coreNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.coreNumbers">
+<h3><span class="kind">field</span> GpuSpirvEmitter.coreNumbers</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; coreNumbers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.builtinSpellings">
+<h3><span class="kind">field</span> GpuSpirvEmitter.builtinSpellings</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; builtinSpellings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.bfloat16ToFloat">
+<h3><span class="kind">field</span> GpuSpirvEmitter.bfloat16ToFloat</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; bfloat16ToFloat</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.bfloat16FromFloat">
+<h3><span class="kind">field</span> GpuSpirvEmitter.bfloat16FromFloat</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; bfloat16FromFloat</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.imageFormats">
+<h3><span class="kind">field</span> GpuSpirvEmitter.imageFormats</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; imageFormats</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.baseImageFormats">
+<h3><span class="kind">field</span> GpuSpirvEmitter.baseImageFormats</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; baseImageFormats</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.GpuSpirvEmitter">
+<h3><span class="kind">constructor</span> GpuSpirvEmitter.GpuSpirvEmitter</h3>
+<pre class="signature"><code>public GpuSpirvEmitter()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emit">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emit</h3>
+<pre class="signature"><code>public Vector&lt;unsigned int&gt; emit(IRGpuModule module, IRGpuEntry entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.assemble">
+<h3><span class="kind">method</span> GpuSpirvEmitter.assemble</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; assemble()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.executionModel">
+<h3><span class="kind">method</span> GpuSpirvEmitter.executionModel</h3>
+<pre class="signature"><code>private int executionModel()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.fail">
+<h3><span class="kind">method</span> GpuSpirvEmitter.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.newId">
+<h3><span class="kind">method</span> GpuSpirvEmitter.newId</h3>
+<pre class="signature"><code>private unsigned int newId()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.require">
+<h3><span class="kind">method</span> GpuSpirvEmitter.require</h3>
+<pre class="signature"><code>private void require(int capability)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.appendWords">
+<h3><span class="kind">method</span> GpuSpirvEmitter.appendWords</h3>
+<pre class="signature"><code>private void appendWords(Vector&lt;unsigned int&gt; words, Vector&lt;unsigned int&gt; more)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.instruction">
+<h3><span class="kind">method</span> GpuSpirvEmitter.instruction</h3>
+<pre class="signature"><code>private void instruction(Vector&lt;unsigned int&gt; words, int opcode, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.stringWords">
+<h3><span class="kind">method</span> GpuSpirvEmitter.stringWords</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; stringWords(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.name">
+<h3><span class="kind">method</span> GpuSpirvEmitter.name</h3>
+<pre class="signature"><code>private void name(unsigned int target, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.decorate">
+<h3><span class="kind">method</span> GpuSpirvEmitter.decorate</h3>
+<pre class="signature"><code>private void decorate(unsigned int target, int decoration, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.decorateMember">
+<h3><span class="kind">method</span> GpuSpirvEmitter.decorateMember</h3>
+<pre class="signature"><code>private void decorateMember(unsigned int target, int member, int decoration, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.scalarName">
+<h3><span class="kind">method</span> GpuSpirvEmitter.scalarName</h3>
+<pre class="signature"><code>private string scalarName(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.typeKey">
+<h3><span class="kind">method</span> GpuSpirvEmitter.typeKey</h3>
+<pre class="signature"><code>private string typeKey(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.scalarOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.scalarOf</h3>
+<pre class="signature"><code>private IRGpuType scalarOf(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.vectorOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.vectorOf</h3>
+<pre class="signature"><code>private IRGpuType vectorOf(int scalar, int rows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.arrayOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.arrayOf</h3>
+<pre class="signature"><code>private IRGpuType arrayOf(IRGpuType element, int length)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.structOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.structOf</h3>
+<pre class="signature"><code>private IRGpuType structOf(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.withScalar">
+<h3><span class="kind">method</span> GpuSpirvEmitter.withScalar</h3>
+<pre class="signature"><code>private IRGpuType withScalar(IRGpuType type, int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.element">
+<h3><span class="kind">method</span> GpuSpirvEmitter.element</h3>
+<pre class="signature"><code>private IRGpuType element(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.findStruct">
+<h3><span class="kind">method</span> GpuSpirvEmitter.findStruct</h3>
+<pre class="signature"><code>private IRGpuStruct findStruct(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.isFloat">
+<h3><span class="kind">method</span> GpuSpirvEmitter.isFloat</h3>
+<pre class="signature"><code>private bool isFloat(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.isSigned">
+<h3><span class="kind">method</span> GpuSpirvEmitter.isSigned</h3>
+<pre class="signature"><code>private bool isSigned(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.isBool">
+<h3><span class="kind">method</span> GpuSpirvEmitter.isBool</h3>
+<pre class="signature"><code>private bool isBool(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.width">
+<h3><span class="kind">method</span> GpuSpirvEmitter.width</h3>
+<pre class="signature"><code>private int width(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sizeOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sizeOf</h3>
+<pre class="signature"><code>private int sizeOf(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sameRepresentation">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sameRepresentation</h3>
+<pre class="signature"><code>private bool sameRepresentation(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.containsBool">
+<h3><span class="kind">method</span> GpuSpirvEmitter.containsBool</h3>
+<pre class="signature"><code>private bool containsBool(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.matrixStride">
+<h3><span class="kind">method</span> GpuSpirvEmitter.matrixStride</h3>
+<pre class="signature"><code>private int matrixStride(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declare">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declare</h3>
+<pre class="signature"><code>private unsigned int declare(string key, int opcode, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.voidTypeId">
+<h3><span class="kind">method</span> GpuSpirvEmitter.voidTypeId</h3>
+<pre class="signature"><code>private unsigned int voidTypeId()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.boolType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.boolType</h3>
+<pre class="signature"><code>private unsigned int boolType()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.intType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.intType</h3>
+<pre class="signature"><code>private unsigned int intType(int width, bool isSigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.floatType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.floatType</h3>
+<pre class="signature"><code>private unsigned int floatType(int width)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.scalarType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.scalarType</h3>
+<pre class="signature"><code>private unsigned int scalarType(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.plainType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.plainType</h3>
+<pre class="signature"><code>private unsigned int plainType(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.layoutType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.layoutType</h3>
+<pre class="signature"><code>private unsigned int layoutType(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.decorateMatrixMember">
+<h3><span class="kind">method</span> GpuSpirvEmitter.decorateMatrixMember</h3>
+<pre class="signature"><code>private void decorateMatrixMember(unsigned int structId, int member, IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.pointerType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.pointerType</h3>
+<pre class="signature"><code>private unsigned int pointerType(int storage, unsigned int pointee)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.boolVectorType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.boolVectorType</h3>
+<pre class="signature"><code>private unsigned int boolVectorType(int rows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.functionType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.functionType</h3>
+<pre class="signature"><code>private unsigned int functionType(unsigned int returnType, Vector&lt;unsigned int&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.wordKey">
+<h3><span class="kind">method</span> GpuSpirvEmitter.wordKey</h3>
+<pre class="signature"><code>private string wordKey(unsigned int word)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantWords">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantWords</h3>
+<pre class="signature"><code>private unsigned int constantWords(unsigned int typeId, unsigned int low, unsigned int high, bool wide)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantU32">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantU32</h3>
+<pre class="signature"><code>private unsigned int constantU32(unsigned int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantI32">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantI32</h3>
+<pre class="signature"><code>private unsigned int constantI32(int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantBool">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantBool</h3>
+<pre class="signature"><code>private unsigned int constantBool(bool value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantBits">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantBits</h3>
+<pre class="signature"><code>private unsigned int constantBits(int scalar, unsigned long long bits)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantSmall">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantSmall</h3>
+<pre class="signature"><code>private unsigned int constantSmall(int scalar, int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constantSplat">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constantSplat</h3>
+<pre class="signature"><code>private unsigned int constantSplat(IRGpuType type, unsigned int bits)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.constant">
+<h3><span class="kind">method</span> GpuSpirvEmitter.constant</h3>
+<pre class="signature"><code>private unsigned int constant(IRGpuType type, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.parseInteger">
+<h3><span class="kind">method</span> GpuSpirvEmitter.parseInteger</h3>
+<pre class="signature"><code>private unsigned long long parseInteger(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.hexDigit">
+<h3><span class="kind">method</span> GpuSpirvEmitter.hexDigit</h3>
+<pre class="signature"><code>private int hexDigit(char character)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.parseFloat">
+<h3><span class="kind">method</span> GpuSpirvEmitter.parseFloat</h3>
+<pre class="signature"><code>private unsigned int parseFloat(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.parseDecimal">
+<h3><span class="kind">method</span> GpuSpirvEmitter.parseDecimal</h3>
+<pre class="signature"><code>private unsigned int parseDecimal(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.shiftRightRounding">
+<h3><span class="kind">method</span> GpuSpirvEmitter.shiftRightRounding</h3>
+<pre class="signature"><code>private unsigned long long shiftRightRounding(unsigned long long value, int count)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.floatBits">
+<h3><span class="kind">method</span> GpuSpirvEmitter.floatBits</h3>
+<pre class="signature"><code>private unsigned int floatBits(bool negative, unsigned long long mantissa, int exponent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.descriptorSet">
+<h3><span class="kind">method</span> GpuSpirvEmitter.descriptorSet</h3>
+<pre class="signature"><code>private unsigned int descriptorSet()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.variable">
+<h3><span class="kind">method</span> GpuSpirvEmitter.variable</h3>
+<pre class="signature"><code>private unsigned int variable(unsigned int pointee, int storage, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.bind">
+<h3><span class="kind">method</span> GpuSpirvEmitter.bind</h3>
+<pre class="signature"><code>private void bind(unsigned int variable, int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareBindings">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareBindings</h3>
+<pre class="signature"><code>private void declareBindings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareUniformBlock">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareUniformBlock</h3>
+<pre class="signature"><code>private void declareUniformBlock(string structName, int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareBuffer">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareBuffer</h3>
+<pre class="signature"><code>private void declareBuffer(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.samplerType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.samplerType</h3>
+<pre class="signature"><code>private unsigned int samplerType()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.imageFormat">
+<h3><span class="kind">method</span> GpuSpirvEmitter.imageFormat</h3>
+<pre class="signature"><code>private int imageFormat(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sampleScalar">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sampleScalar</h3>
+<pre class="signature"><code>private int sampleScalar(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.imageType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.imageType</h3>
+<pre class="signature"><code>private unsigned int imageType(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sampledImageType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sampledImageType</h3>
+<pre class="signature"><code>private unsigned int sampledImageType(unsigned int image)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareTexture">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareTexture</h3>
+<pre class="signature"><code>private void declareTexture(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareShared">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareShared</h3>
+<pre class="signature"><code>private void declareShared()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.declareStageInterface">
+<h3><span class="kind">method</span> GpuSpirvEmitter.declareStageInterface</h3>
+<pre class="signature"><code>private void declareStageInterface()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.stageVariable">
+<h3><span class="kind">method</span> GpuSpirvEmitter.stageVariable</h3>
+<pre class="signature"><code>private unsigned int stageVariable(IRGpuInterfaceField field, int storage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.builtInVariable">
+<h3><span class="kind">method</span> GpuSpirvEmitter.builtInVariable</h3>
+<pre class="signature"><code>private unsigned int builtInVariable(string name, IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitFunction">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitFunction</h3>
+<pre class="signature"><code>private void emitFunction(int index, bool isEntry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.put">
+<h3><span class="kind">method</span> GpuSpirvEmitter.put</h3>
+<pre class="signature"><code>private void put(int opcode, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.value">
+<h3><span class="kind">method</span> GpuSpirvEmitter.value</h3>
+<pre class="signature"><code>private unsigned int value(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.typeOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.typeOf</h3>
+<pre class="signature"><code>private IRGpuType typeOf(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.storageOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.storageOf</h3>
+<pre class="signature"><code>private int storageOf(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.define">
+<h3><span class="kind">method</span> GpuSpirvEmitter.define</h3>
+<pre class="signature"><code>private void define(IRGpuInstruction instruction, unsigned int result, IRGpuType type, int storage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.resultType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.resultType</h3>
+<pre class="signature"><code>private IRGpuType resultType(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.typed">
+<h3><span class="kind">method</span> GpuSpirvEmitter.typed</h3>
+<pre class="signature"><code>private unsigned int typed(int opcode, unsigned int typeId, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.exact">
+<h3><span class="kind">method</span> GpuSpirvEmitter.exact</h3>
+<pre class="signature"><code>private unsigned int exact(unsigned int result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.label">
+<h3><span class="kind">method</span> GpuSpirvEmitter.label</h3>
+<pre class="signature"><code>private unsigned int label(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.beginBlock">
+<h3><span class="kind">method</span> GpuSpirvEmitter.beginBlock</h3>
+<pre class="signature"><code>private void beginBlock(unsigned int label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.branch">
+<h3><span class="kind">method</span> GpuSpirvEmitter.branch</h3>
+<pre class="signature"><code>private void branch(unsigned int label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitInstruction">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitInstruction</h3>
+<pre class="signature"><code>private void emitInstruction(int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.swizzleIndex">
+<h3><span class="kind">method</span> GpuSpirvEmitter.swizzleIndex</h3>
+<pre class="signature"><code>private int swizzleIndex(char letter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.operandIds">
+<h3><span class="kind">method</span> GpuSpirvEmitter.operandIds</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; operandIds(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.stageInput">
+<h3><span class="kind">method</span> GpuSpirvEmitter.stageInput</h3>
+<pre class="signature"><code>private unsigned int stageInput(int parameter, int field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitParam">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitParam</h3>
+<pre class="signature"><code>private void emitParam(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitReference">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitReference</h3>
+<pre class="signature"><code>private void emitReference(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.resource">
+<h3><span class="kind">method</span> GpuSpirvEmitter.resource</h3>
+<pre class="signature"><code>private IRGpuResource resource(int slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.storedType">
+<h3><span class="kind">method</span> GpuSpirvEmitter.storedType</h3>
+<pre class="signature"><code>private unsigned int storedType(IRGpuType type, int storage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.defineChain">
+<h3><span class="kind">method</span> GpuSpirvEmitter.defineChain</h3>
+<pre class="signature"><code>private void defineChain(IRGpuInstruction instruction, IRGpuType type, int storage, Vector&lt;unsigned int&gt; chain)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitLoad">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitLoad</h3>
+<pre class="signature"><code>private void emitLoad(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitStore">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitStore</h3>
+<pre class="signature"><code>private void emitStore(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.fromLayout">
+<h3><span class="kind">method</span> GpuSpirvEmitter.fromLayout</h3>
+<pre class="signature"><code>private unsigned int fromLayout(IRGpuType type, unsigned int loaded)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.toLayout">
+<h3><span class="kind">method</span> GpuSpirvEmitter.toLayout</h3>
+<pre class="signature"><code>private unsigned int toLayout(IRGpuType type, unsigned int plain)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.columnwise">
+<h3><span class="kind">method</span> GpuSpirvEmitter.columnwise</h3>
+<pre class="signature"><code>private unsigned int columnwise(int opcode, IRGpuType type, unsigned int left, unsigned int right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitUnary">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitUnary</h3>
+<pre class="signature"><code>private void emitUnary(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.binaryOpcode">
+<h3><span class="kind">method</span> GpuSpirvEmitter.binaryOpcode</h3>
+<pre class="signature"><code>private int binaryOpcode(int op, int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitBinary">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitBinary</h3>
+<pre class="signature"><code>private void emitBinary(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.comparisonOpcode">
+<h3><span class="kind">method</span> GpuSpirvEmitter.comparisonOpcode</h3>
+<pre class="signature"><code>private int comparisonOpcode(int op, int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitComparison">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitComparison</h3>
+<pre class="signature"><code>private void emitComparison(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitMatrixProduct">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitMatrixProduct</h3>
+<pre class="signature"><code>private void emitMatrixProduct(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.convert">
+<h3><span class="kind">method</span> GpuSpirvEmitter.convert</h3>
+<pre class="signature"><code>private unsigned int convert(unsigned int converted, IRGpuType source, IRGpuType target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.stepValue">
+<h3><span class="kind">method</span> GpuSpirvEmitter.stepValue</h3>
+<pre class="signature"><code>private unsigned int stepValue(Vector&lt;string&gt; names, Vector&lt;unsigned int&gt; stepIds, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.bfloat16Steps">
+<h3><span class="kind">method</span> GpuSpirvEmitter.bfloat16Steps</h3>
+<pre class="signature"><code>private unsigned int bfloat16Steps(Vector&lt;string&gt; steps, unsigned int input)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitCall">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitCall</h3>
+<pre class="signature"><code>private void emitCall(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.operandClass">
+<h3><span class="kind">method</span> GpuSpirvEmitter.operandClass</h3>
+<pre class="signature"><code>private string operandClass(IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.builtinSpelling">
+<h3><span class="kind">method</span> GpuSpirvEmitter.builtinSpelling</h3>
+<pre class="signature"><code>private string builtinSpelling(string name, string operandClass)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitBuiltin">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitBuiltin</h3>
+<pre class="signature"><code>private void emitBuiltin(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.templateStop">
+<h3><span class="kind">method</span> GpuSpirvEmitter.templateStop</h3>
+<pre class="signature"><code>private bool templateStop(char character, bool atParenthesis)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.templateNode">
+<h3><span class="kind">method</span> GpuSpirvEmitter.templateNode</h3>
+<pre class="signature"><code>private unsigned int templateNode(IRGpuType type, Vector&lt;unsigned int&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.templateApply">
+<h3><span class="kind">method</span> GpuSpirvEmitter.templateApply</h3>
+<pre class="signature"><code>private unsigned int templateApply(string name, IRGpuType type, Vector&lt;unsigned int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.loadBinding">
+<h3><span class="kind">method</span> GpuSpirvEmitter.loadBinding</h3>
+<pre class="signature"><code>private unsigned int loadBinding(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.imageOf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.imageOf</h3>
+<pre class="signature"><code>private unsigned int imageOf(IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.coordinate">
+<h3><span class="kind">method</span> GpuSpirvEmitter.coordinate</h3>
+<pre class="signature"><code>private unsigned int coordinate(IRGpuInstruction instruction, int first, int count)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sampleCoordinate">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sampleCoordinate</h3>
+<pre class="signature"><code>private unsigned int sampleCoordinate(IRGpuInstruction instruction, IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.sampledImage">
+<h3><span class="kind">method</span> GpuSpirvEmitter.sampledImage</h3>
+<pre class="signature"><code>private unsigned int sampledImage(IRGpuInstruction instruction, IRGpuResource resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitTexture">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitTexture</h3>
+<pre class="signature"><code>private void emitTexture(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.atomicOpcode">
+<h3><span class="kind">method</span> GpuSpirvEmitter.atomicOpcode</h3>
+<pre class="signature"><code>private int atomicOpcode(string name, bool isSigned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitAtomic">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitAtomic</h3>
+<pre class="signature"><code>private void emitAtomic(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.openRegion">
+<h3><span class="kind">method</span> GpuSpirvEmitter.openRegion</h3>
+<pre class="signature"><code>private void openRegion(int kind, unsigned int merge, unsigned int other, unsigned int header, int reach)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.closeRegion">
+<h3><span class="kind">method</span> GpuSpirvEmitter.closeRegion</h3>
+<pre class="signature"><code>private void closeRegion(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.innermost">
+<h3><span class="kind">method</span> GpuSpirvEmitter.innermost</h3>
+<pre class="signature"><code>private int innermost(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitIf">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitIf</h3>
+<pre class="signature"><code>private void emitIf(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitLoop">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitLoop</h3>
+<pre class="signature"><code>private void emitLoop(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitSwitch">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitSwitch</h3>
+<pre class="signature"><code>private void emitSwitch(IRGpuInstruction instruction, int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.switchTargets">
+<h3><span class="kind">method</span> GpuSpirvEmitter.switchTargets</h3>
+<pre class="signature"><code>private Vector&lt;unsigned int&gt; switchTargets(int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.emitReturn">
+<h3><span class="kind">method</span> GpuSpirvEmitter.emitReturn</h3>
+<pre class="signature"><code>private void emitReturn(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuSpirvEmitter.storeOutputs">
+<h3><span class="kind">method</span> GpuSpirvEmitter.storeOutputs</h3>
+<pre class="signature"><code>private void storeOutputs(int number)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

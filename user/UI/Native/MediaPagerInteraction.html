@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaPagerInteraction · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>MediaPagerInteraction</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.MediaPagerInteraction;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Tracks viewer gesture input and computes fitted, zoomed and transitional photo geometry.</p>
+<ul class="contents">
+<li><a href="#PagerAxis"><code>PagerAxis</code></a> <span class="kind">enum</span> Gesture axis used to distinguish paging from dragging a photo toward dismissal.</li>
+<li><a href="#PagerEvent"><code>PagerEvent</code></a> <span class="kind">enum class</span> Reports a change of active source index or completion of viewer dismissal after an interaction step.</li>
+<li><a href="#PagerSample"><code>PagerSample</code></a> <span class="kind">class</span> Timed sample of paging and pull displacement for velocity estimation.</li>
+<li><a href="#PagerGeometry"><code>PagerGeometry</code></a> <span class="kind">class</span> Fitted photo and stage dimensions with the available pan range.</li>
+<li><a href="#MediaPagerInteraction"><code>MediaPagerInteraction</code></a> <span class="kind">class</span> Tracks zoom, pan, paging and dismissal gestures for a gallery viewer.</li>
+</ul>
+<section class="symbol" id="PagerAxis">
+<h2><span class="kind">enum</span> PagerAxis</h2>
+<pre class="signature"><code>enum PagerAxis</code></pre>
+<p>Gesture axis used to distinguish paging from dragging a photo toward dismissal.</p>
+<section class="symbol" id="PagerAxis.PAGER_AXIS_NONE">
+<h3><span class="kind">value</span> PagerAxis.PAGER_AXIS_NONE</h3>
+<pre class="signature"><code>PAGER_AXIS_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PagerAxis.PAGER_AXIS_HORIZONTAL">
+<h3><span class="kind">value</span> PagerAxis.PAGER_AXIS_HORIZONTAL</h3>
+<pre class="signature"><code>PAGER_AXIS_HORIZONTAL = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PagerAxis.PAGER_AXIS_VERTICAL">
+<h3><span class="kind">value</span> PagerAxis.PAGER_AXIS_VERTICAL</h3>
+<pre class="signature"><code>PAGER_AXIS_VERTICAL = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="PagerEvent">
+<h2><span class="kind">enum class</span> PagerEvent</h2>
+<pre class="signature"><code>enum class PagerEvent</code></pre>
+<p>Reports a change of active source index or completion of viewer dismissal after an interaction step.</p>
+<section class="symbol" id="PagerEvent.None">
+<h3><span class="kind">variant</span> PagerEvent.None</h3>
+<pre class="signature"><code>None</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PagerEvent.IndexChanged">
+<h3><span class="kind">variant</span> PagerEvent.IndexChanged</h3>
+<pre class="signature"><code>IndexChanged(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PagerEvent.Dismissed">
+<h3><span class="kind">variant</span> PagerEvent.Dismissed</h3>
+<pre class="signature"><code>Dismissed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="PagerSample">
+<h2><span class="kind">class</span> PagerSample</h2>
+<pre class="signature"><code>class PagerSample</code></pre>
+<p>Timed sample of paging and pull displacement for velocity estimation.</p>
+<section class="symbol" id="PagerSample.timeMs">
+<h3><span class="kind">field</span> PagerSample.timeMs</h3>
+<pre class="signature"><code>public double timeMs</code></pre>
+<p>Timestamp of the gesture sample in milliseconds.</p>
+</section>
+<section class="symbol" id="PagerSample.page">
+<h3><span class="kind">field</span> PagerSample.page</h3>
+<pre class="signature"><code>public double page</code></pre>
+<p>Horizontal page displacement used by the pager.</p>
+</section>
+<section class="symbol" id="PagerSample.pull">
+<h3><span class="kind">field</span> PagerSample.pull</h3>
+<pre class="signature"><code>public double pull</code></pre>
+<p>Vertical displacement toward dismissal.</p>
+</section>
+<section class="symbol" id="PagerSample.PagerSample">
+<h3><span class="kind">constructor</span> PagerSample.PagerSample</h3>
+<pre class="signature"><code>public PagerSample(double timeMs, double page, double pull)</code></pre>
+<p>Records horizontal paging and dismiss displacement at a timestamp in milliseconds.</p>
+</section>
+</section>
+<section class="symbol" id="PagerGeometry">
+<h2><span class="kind">class</span> PagerGeometry</h2>
+<pre class="signature"><code>class PagerGeometry</code></pre>
+<p>Fitted photo and stage dimensions with the available pan range.</p>
+<section class="symbol" id="PagerGeometry.stageW">
+<h3><span class="kind">field</span> PagerGeometry.stageW</h3>
+<pre class="signature"><code>public double stageW</code></pre>
+<p>Viewport width used to fit the photo.</p>
+</section>
+<section class="symbol" id="PagerGeometry.stageH">
+<h3><span class="kind">field</span> PagerGeometry.stageH</h3>
+<pre class="signature"><code>public double stageH</code></pre>
+<p>Viewport height used to fit the photo.</p>
+</section>
+<section class="symbol" id="PagerGeometry.width">
+<h3><span class="kind">field</span> PagerGeometry.width</h3>
+<pre class="signature"><code>public double width</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="PagerGeometry.height">
+<h3><span class="kind">field</span> PagerGeometry.height</h3>
+<pre class="signature"><code>public double height</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="PagerGeometry.limitX">
+<h3><span class="kind">field</span> PagerGeometry.limitX</h3>
+<pre class="signature"><code>public double limitX</code></pre>
+<p>Maximum horizontal panning displacement.</p>
+</section>
+<section class="symbol" id="PagerGeometry.limitY">
+<h3><span class="kind">field</span> PagerGeometry.limitY</h3>
+<pre class="signature"><code>public double limitY</code></pre>
+<p>Maximum vertical panning displacement.</p>
+</section>
+<section class="symbol" id="PagerGeometry.PagerGeometry">
+<h3><span class="kind">constructor</span> PagerGeometry.PagerGeometry</h3>
+<pre class="signature"><code>public PagerGeometry(double stageW, double stageH, double width, double height, double limitX, double limitY)</code></pre>
+<p>Records viewport and fitted-image dimensions together with panning limits.</p>
+</section>
+</section>
+<section class="symbol" id="MediaPagerInteraction">
+<h2><span class="kind">class</span> MediaPagerInteraction</h2>
+<pre class="signature"><code>class MediaPagerInteraction</code></pre>
+<p>Tracks zoom, pan, paging and dismissal gestures for a gallery viewer.</p>
+<h4>Example: Fit a landscape photo to a viewer</h4>
+<pre class="example"><code>import Library.UI.Native.MediaPagerInteraction;
+
+var pager = MediaPagerInteraction();
+pager.open(0, 4, 1.5);
+var fitted = pager.geometry(900.0, 600.0);
+if (fitted.width &lt;= 0.0 || fitted.height &lt;= 0.0) { return 1; }</code></pre>
+<section class="symbol" id="MediaPagerInteraction.minZoom">
+<h3><span class="kind">field</span> MediaPagerInteraction.minZoom</h3>
+<pre class="signature"><code>public double minZoom</code></pre>
+<p>Tunable physics constants.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.maxZoom">
+<h3><span class="kind">field</span> MediaPagerInteraction.maxZoom</h3>
+<pre class="signature"><code>public double maxZoom</code></pre>
+<p>Largest permitted viewer zoom factor.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.dismissZoomThreshold">
+<h3><span class="kind">field</span> MediaPagerInteraction.dismissZoomThreshold</h3>
+<pre class="signature"><code>public double dismissZoomThreshold</code></pre>
+<p>Zoom threshold used when deciding whether a pull can dismiss the viewer.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.dismissPullFraction">
+<h3><span class="kind">field</span> MediaPagerInteraction.dismissPullFraction</h3>
+<pre class="signature"><code>public double dismissPullFraction</code></pre>
+<p>Fraction of the stage height required to dismiss with a pull.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pageSnapFraction">
+<h3><span class="kind">field</span> MediaPagerInteraction.pageSnapFraction</h3>
+<pre class="signature"><code>public double pageSnapFraction</code></pre>
+<p>Fraction of a page displacement required to snap to an adjacent item.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.settleDurationMs">
+<h3><span class="kind">field</span> MediaPagerInteraction.settleDurationMs</h3>
+<pre class="signature"><code>public double settleDurationMs</code></pre>
+<p>Duration in milliseconds of the settling animation.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.velocityWindowMs">
+<h3><span class="kind">field</span> MediaPagerInteraction.velocityWindowMs</h3>
+<pre class="signature"><code>public double velocityWindowMs</code></pre>
+<p>Time window in milliseconds used to estimate recent gesture velocity.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.velocityProjectionMs">
+<h3><span class="kind">field</span> MediaPagerInteraction.velocityProjectionMs</h3>
+<pre class="signature"><code>public double velocityProjectionMs</code></pre>
+<p>Interval in milliseconds over which recent velocity is projected.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.maxProjectionDtMs">
+<h3><span class="kind">field</span> MediaPagerInteraction.maxProjectionDtMs</h3>
+<pre class="signature"><code>public double maxProjectionDtMs</code></pre>
+<p>Largest interval in milliseconds accepted when projecting a sample.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.deadzonePx">
+<h3><span class="kind">field</span> MediaPagerInteraction.deadzonePx</h3>
+<pre class="signature"><code>public double deadzonePx</code></pre>
+<p>Movement threshold in pixels before the pager chooses an interaction axis.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pageZoomLimit">
+<h3><span class="kind">field</span> MediaPagerInteraction.pageZoomLimit</h3>
+<pre class="signature"><code>public double pageZoomLimit</code></pre>
+<p>Swiping to the next photo only works at or below this zoom; above it a flick only pans.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.rubberBandFraction">
+<h3><span class="kind">field</span> MediaPagerInteraction.rubberBandFraction</h3>
+<pre class="signature"><code>public double rubberBandFraction</code></pre>
+<p>Overscroll past a zoomed photo's edge: resistance grows with distance (fraction of the stage).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.zoom">
+<h3><span class="kind">field</span> MediaPagerInteraction.zoom</h3>
+<pre class="signature"><code>public double zoom</code></pre>
+<p>Live transform state (pixels relative to stage center).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.x">
+<h3><span class="kind">field</span> MediaPagerInteraction.x</h3>
+<pre class="signature"><code>public double x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.y">
+<h3><span class="kind">field</span> MediaPagerInteraction.y</h3>
+<pre class="signature"><code>public double y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.page">
+<h3><span class="kind">field</span> MediaPagerInteraction.page</h3>
+<pre class="signature"><code>public double page</code></pre>
+<p>Horizontal page displacement used by the pager.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pull">
+<h3><span class="kind">field</span> MediaPagerInteraction.pull</h3>
+<pre class="signature"><code>public double pull</code></pre>
+<p>Vertical displacement toward dismissal.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.fade">
+<h3><span class="kind">field</span> MediaPagerInteraction.fade</h3>
+<pre class="signature"><code>public double fade</code></pre>
+<p>Current opacity factor used during viewer transitions.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.shade">
+<h3><span class="kind">field</span> MediaPagerInteraction.shade</h3>
+<pre class="signature"><code>public double shade</code></pre>
+<p>Opacity of the backdrop behind the active photo.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.index">
+<h3><span class="kind">field</span> MediaPagerInteraction.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p>Index of the item in the current ordering.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.itemCount">
+<h3><span class="kind">field</span> MediaPagerInteraction.itemCount</h3>
+<pre class="signature"><code>public int itemCount</code></pre>
+<p>Number of items in the current source or display order.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.ratio">
+<h3><span class="kind">field</span> MediaPagerInteraction.ratio</h3>
+<pre class="signature"><code>public double ratio</code></pre>
+<p>Width-to-height ratio of the active photo.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.closing">
+<h3><span class="kind">field</span> MediaPagerInteraction.closing</h3>
+<pre class="signature"><code>public bool closing</code></pre>
+<p>Whether the viewer is currently transitioning toward dismissal.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.animating">
+<h3><span class="kind">field</span> MediaPagerInteraction.animating</h3>
+<pre class="signature"><code>public bool animating</code></pre>
+<p>Whether the pager has an animation in progress.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.MediaPagerInteraction">
+<h3><span class="kind">constructor</span> MediaPagerInteraction.MediaPagerInteraction</h3>
+<pre class="signature"><code>public MediaPagerInteraction()</code></pre>
+<p>Initializes gesture and animation state for a fitted-image viewer.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.clampDouble">
+<h3><span class="kind">method</span> MediaPagerInteraction.clampDouble</h3>
+<pre class="signature"><code>class double clampDouble(double v, double lo, double hi)</code></pre>
+<p>Limits the supplied value to the inclusive lower and upper bounds.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.isGestureActive">
+<h3><span class="kind">method</span> MediaPagerInteraction.isGestureActive</h3>
+<pre class="signature"><code>public bool isGestureActive()</code></pre>
+<p>Reports whether a pointer or gesture sequence is in progress.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.isDismissPending">
+<h3><span class="kind">method</span> MediaPagerInteraction.isDismissPending</h3>
+<pre class="signature"><code>public bool isDismissPending()</code></pre>
+<p>Reports whether the pager is moving toward dismissal.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.needsFrame">
+<h3><span class="kind">method</span> MediaPagerInteraction.needsFrame</h3>
+<pre class="signature"><code>public bool needsFrame()</code></pre>
+<p>Reports whether the current interaction or animation needs another frame.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.open">
+<h3><span class="kind">method</span> MediaPagerInteraction.open</h3>
+<pre class="signature"><code>public void open(int itemIndex, int count, double aspectRatio)</code></pre>
+<p>Opens the viewer on the supplied item and initializes its fitted geometry.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.resetToFitted">
+<h3><span class="kind">method</span> MediaPagerInteraction.resetToFitted</h3>
+<pre class="signature"><code>public void resetToFitted()</code></pre>
+<p>Restores the image to the fitted scale and clears pan offsets.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.setItemCount">
+<h3><span class="kind">method</span> MediaPagerInteraction.setItemCount</h3>
+<pre class="signature"><code>public void setItemCount(int count)</code></pre>
+<p>Updates the number of available items and bounds the current position.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.setAspectRatio">
+<h3><span class="kind">method</span> MediaPagerInteraction.setAspectRatio</h3>
+<pre class="signature"><code>public void setAspectRatio(double aspectRatio, double stageW = 0.0, double stageH = 0.0)</code></pre>
+<p>Updates the active image's width-to-height ratio.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.setDismissTargetRect">
+<h3><span class="kind">method</span> MediaPagerInteraction.setDismissTargetRect</h3>
+<pre class="signature"><code>public void setDismissTargetRect(double x, double y, double width, double height)</code></pre>
+<p>Sets the on-screen rectangle toward which the photo animates on dismissal.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.geometry">
+<h3><span class="kind">method</span> MediaPagerInteraction.geometry</h3>
+<pre class="signature"><code>public PagerGeometry geometry(double stageW, double stageH, double zoomOverride = -1.0)</code></pre>
+<p>Calculates the fitted photo dimensions and panning limits for the stage.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.updateShade">
+<h3><span class="kind">method</span> MediaPagerInteraction.updateShade</h3>
+<pre class="signature"><code>public void updateShade(double stageH)</code></pre>
+<p>Updates backdrop opacity from the current pull and dismissal state.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.onResize">
+<h3><span class="kind">method</span> MediaPagerInteraction.onResize</h3>
+<pre class="signature"><code>public void onResize(double stageW, double stageH)</code></pre>
+<p>Recomputes pager geometry for a changed viewport.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pansWithoutPaging">
+<h3><span class="kind">method</span> MediaPagerInteraction.pansWithoutPaging</h3>
+<pre class="signature"><code>public bool pansWithoutPaging()</code></pre>
+<p>Zoomed past pageZoomLimit (or a single item), a drag pans and never pages or dismisses.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.beginDismiss">
+<h3><span class="kind">method</span> MediaPagerInteraction.beginDismiss</h3>
+<pre class="signature"><code>public void beginDismiss(double stageW, double stageH, double nowMs)</code></pre>
+<p>Animate dismiss from the current live (cursor-shrunken) rect into the home grid tile.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pointerDown">
+<h3><span class="kind">method</span> MediaPagerInteraction.pointerDown</h3>
+<pre class="signature"><code>public void pointerDown(double stageX, double stageY, double stageW, double stageH, double nowMs)</code></pre>
+<p>Desktop click-and-drag &amp; mobile touch-and-drag handlers (coordinates in stage pixels).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pointerMove">
+<h3><span class="kind">method</span> MediaPagerInteraction.pointerMove</h3>
+<pre class="signature"><code>public void pointerMove(double stageX, double stageY, double stageW, double stageH, double nowMs)</code></pre>
+<p>Updates drag displacement and velocity history during a pager gesture.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.pointerUp">
+<h3><span class="kind">method</span> MediaPagerInteraction.pointerUp</h3>
+<pre class="signature"><code>public bool pointerUp(double stageW, double stageH, double nowMs, bool cancelled = false)</code></pre>
+<p>Returns true if this release was a tap/click (caller handles double-click zoom reset or dismiss).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.scroll">
+<h3><span class="kind">method</span> MediaPagerInteraction.scroll</h3>
+<pre class="signature"><code>public bool scroll(AppScrollEvent ev, double scale, double stageW, double stageH, double nowMs)</code></pre>
+<p>Two-finger trackpad swipe handler (horizontal swipe paginates, downward swipe minimizes).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.ownsTouches">
+<h3><span class="kind">method</span> MediaPagerInteraction.ownsTouches</h3>
+<pre class="signature"><code>public bool ownsTouches()</code></pre>
+<p>Whether the viewer owns a multi-contact gesture, including its last remaining finger.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.touches">
+<h3><span class="kind">method</span> MediaPagerInteraction.touches</h3>
+<pre class="signature"><code>public bool touches(AppTouchEvent event, double scale, double stageW, double stageH, double pointerX, double pointerY, double nowMs)</code></pre>
+<p>Applies the scale and centroid displacement of one contact or compositor frame. Direct contacts use view coordinates. An indirect gesture starts at the pointer.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.magnify">
+<h3><span class="kind">method</span> MediaPagerInteraction.magnify</h3>
+<pre class="signature"><code>public bool magnify(AppMagnifyEvent ev, double scale, double stageW, double stageH, double nowMs)</code></pre>
+<p>Pinch-to-zoom handler (zooms around cursor; pinching out below dismissZoomThreshold dismisses).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.animateToFitted">
+<h3><span class="kind">method</span> MediaPagerInteraction.animateToFitted</h3>
+<pre class="signature"><code>public void animateToFitted(double nowMs)</code></pre>
+<p>Smooth animated reset back to 1.0x fitted view (e.g. double-click when zoomed in).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.animateToZoomAt">
+<h3><span class="kind">method</span> MediaPagerInteraction.animateToZoomAt</h3>
+<pre class="signature"><code>public void animateToZoomAt(double targetZoom, double stageX, double stageY, double stageW, double stageH, double nowMs)</code></pre>
+<p>Smooth animated zoom anchored at stage pixel (stageX, stageY), clamped within photo bounds.</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.stepAnimated">
+<h3><span class="kind">method</span> MediaPagerInteraction.stepAnimated</h3>
+<pre class="signature"><code>public void stepAnimated(int delta, double stageW, double nowMs)</code></pre>
+<p>Smooth animated pagination step (e.g. single click next/prev).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.stepImmediate">
+<h3><span class="kind">method</span> MediaPagerInteraction.stepImmediate</h3>
+<pre class="signature"><code>public int stepImmediate(int delta)</code></pre>
+<p>Instant keyboard pagination step (supports hold-to-repeat cleanly).</p>
+</section>
+<section class="symbol" id="MediaPagerInteraction.tick">
+<h3><span class="kind">method</span> MediaPagerInteraction.tick</h3>
+<pre class="signature"><code>public PagerEvent tick(double nowMs, double stageW, double stageH)</code></pre>
+<p>Advance cubic ease-out settle animations; returns committed index change or dismiss event.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

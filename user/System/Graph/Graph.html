@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li class="current"><a href="../../System/Graph/index.html">System.Graph</a>
+<ul>
+<li><a href="../../System/Graph/Graph.html">Graph</a></li>
+</ul>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Graph</h1>
+<p class="crumbs"><a href="../../System/Graph/index.html">System.Graph</a></p>
+<pre class="import"><code>import Library.System.Graph;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Dependency graphs of named steps, read from JSON and put in run order.</p>
+<p>The module keeps the graph mechanics generic: parsing a graph file, reading targets and <code>--arg key=value</code> pairs from a command line, listing the nodes and ordering them so every node comes after the nodes it depends on. A runner keeps its own readiness checks and runs each node itself.</p>
+<p>A graph file is one JSON object:</p>
+<pre><code>{
+  &quot;name&quot;: &quot;release&quot;,
+  &quot;workspaceRoot&quot;: &quot;..&quot;,
+  &quot;default&quot;: [&quot;package&quot;],
+  &quot;required&quot;: [&quot;test&quot;],
+  &quot;nodes&quot;: [
+    {&quot;id&quot;: &quot;build&quot;, &quot;spec&quot;: &quot;steps/build.json&quot;, &quot;args&quot;: {&quot;jobs&quot;: 8}},
+    {&quot;id&quot;: &quot;test&quot;, &quot;spec&quot;: &quot;steps/test.json&quot;, &quot;after&quot;: [&quot;build&quot;]},
+    {&quot;id&quot;: &quot;package&quot;, &quot;spec&quot;: &quot;steps/package.json&quot;, &quot;after&quot;: [&quot;test&quot;]},
+    {&quot;id&quot;: &quot;sign&quot;, &quot;spec&quot;: &quot;steps/sign.json&quot;, &quot;disabled&quot;: &quot;no signing key on CI&quot;}
+  ]
+}</code></pre>
+<p>Every field but <code>nodes</code> and each node's <code>id</code> and <code>spec</code> may be left out. Relative paths are resolved against the directory of the graph file.</p>
+<p>A node can be switched off without being removed: its <code>disabled</code> field holds the reason, which is the only thing that marks it. A disabled node keeps its place in the graph and in <code>required</code>; the runner is expected to skip it and say why. A node that still runs may not depend on one that does not.</p>
+<p>Errors in a graph are data errors, so they throw catchable messages rather than ending the process.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+import Library.System.Graph;
+
+string text = &quot;{\&quot;nodes\&quot;: [{\&quot;id\&quot;: \&quot;fetch\&quot;, \&quot;spec\&quot;: \&quot;fetch.json\&quot;}, {\&quot;id\&quot;: \&quot;build\&quot;, \&quot;spec\&quot;: \&quot;build.json\&quot;, \&quot;after\&quot;: [\&quot;fetch\&quot;]}, {\&quot;id\&quot;: \&quot;docs\&quot;, \&quot;spec\&quot;: \&quot;docs.json\&quot;, \&quot;disabled\&quot;: \&quot;no doc tools\&quot;}]}&quot;;
+ExecutionGraph graph = GraphParser.parse(text, &quot;/work/graph.json&quot;);
+GraphTraversal traversal = GraphTraversal(graph);
+Vector&lt;string&gt; order = traversal.order([&quot;build&quot;]);
+if (!traversal.ok() || order.join(&quot;,&quot;) != &quot;fetch,build&quot;) { return 1; }
+if (graph.resolvedSpecPath(graph.node(&quot;build&quot;)) != &quot;/work/build.json&quot;) { return 1; }
+if (graph.enabledTargets(graph.defaultTargets()).join(&quot;,&quot;) != &quot;fetch,build&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#GraphNode"><code>GraphNode</code></a> <span class="kind">class</span> One step of a graph: its id, the file that describes it, what it waits for and its arguments.</li>
+<li><a href="#ExecutionGraph"><code>ExecutionGraph</code></a> <span class="kind">class</span> A parsed graph: its nodes in file order, its default and required targets, and where its relative paths start.</li>
+<li><a href="#GraphCLI"><code>GraphCLI</code></a> <span class="kind">class</span> Reads a graph runner's targets and <code>--arg key=value</code> pairs from its command line.</li>
+<li><a href="#GraphReport"><code>GraphReport</code></a> <span class="kind">class</span> Prints a graph for people to read.</li>
+<li><a href="#GraphTraversal"><code>GraphTraversal</code></a> <span class="kind">class</span> Orders nodes so that each comes after every node it depends on.</li>
+<li><a href="#GraphValidation"><code>GraphValidation</code></a> <span class="kind">class</span> Checks a graph for the mistakes a hand-written graph file can hold.</li>
+<li><a href="#GraphParser"><code>GraphParser</code></a> <span class="kind">class</span> Reads a graph from JSON text or a file and validates it.</li>
+</ul>
+<section class="symbol" id="GraphNode">
+<h2><span class="kind">class</span> GraphNode</h2>
+<pre class="signature"><code>class GraphNode</code></pre>
+<p>One step of a graph: its id, the file that describes it, what it waits for and its arguments.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Graph;
+
+GraphNode node = GraphNode();
+node.id = &quot;lint&quot;;
+node.specPath = &quot;lint.json&quot;;
+if (!node.enabled()) { return 1; }
+node.disabled = &quot;linter not installed&quot;;
+if (node.enabled()) { return 1; }</code></pre>
+<section class="symbol" id="GraphNode.id">
+<h3><span class="kind">field</span> GraphNode.id</h3>
+<pre class="signature"><code>public string id</code></pre>
+<p>The node's name, unique in its graph.</p>
+</section>
+<section class="symbol" id="GraphNode.specPath">
+<h3><span class="kind">field</span> GraphNode.specPath</h3>
+<pre class="signature"><code>public string specPath</code></pre>
+<p>The path of the file that describes the step (the JSON <code>spec</code>), as written; <code>ExecutionGraph.resolvedSpecPath</code> resolves it.</p>
+</section>
+<section class="symbol" id="GraphNode.after">
+<h3><span class="kind">field</span> GraphNode.after</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; after</code></pre>
+<p>The ids of the nodes that must run before this one (the JSON <code>after</code>).</p>
+</section>
+<section class="symbol" id="GraphNode.args">
+<h3><span class="kind">field</span> GraphNode.args</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; args</code></pre>
+<p>The step's arguments (the JSON <code>args</code>). A JSON string is kept as decoded text and any other value as its compact JSON text, so 8 is &quot;8&quot;.</p>
+</section>
+<section class="symbol" id="GraphNode.disabled">
+<h3><span class="kind">field</span> GraphNode.disabled</h3>
+<pre class="signature"><code>public string disabled</code></pre>
+<p>Why the node is not run, or empty for a node that is.</p>
+</section>
+<section class="symbol" id="GraphNode.GraphNode">
+<h3><span class="kind">constructor</span> GraphNode.GraphNode</h3>
+<pre class="signature"><code>public GraphNode()</code></pre>
+<p>Makes a node with every field empty.</p>
+</section>
+<section class="symbol" id="GraphNode.enabled">
+<h3><span class="kind">method</span> GraphNode.enabled</h3>
+<pre class="signature"><code>public bool enabled()</code></pre>
+<p>Whether the node is run.</p>
+<h4>Returns</h4>
+<p>false when <code>disabled</code> holds a reason</p>
+</section>
+</section>
+<section class="symbol" id="ExecutionGraph">
+<h2><span class="kind">class</span> ExecutionGraph</h2>
+<pre class="signature"><code>class ExecutionGraph</code></pre>
+<p>A parsed graph: its nodes in file order, its default and required targets, and where its relative paths start.</p>
+<p><code>GraphParser</code> builds one from JSON and validates it. A graph built by hand is not checked until <code>validationError</code> or <code>valid</code> is called.</p>
+<h4>Example: Building a graph by hand</h4>
+<pre class="example"><code>import Library.System.Graph;
+
+ExecutionGraph graph = ExecutionGraph();
+graph.baseDir = &quot;/work&quot;;
+GraphNode build = GraphNode();
+build.id = &quot;build&quot;;
+build.specPath = &quot;build.json&quot;;
+GraphNode test = GraphNode();
+test.id = &quot;test&quot;;
+test.specPath = &quot;/specs/test.json&quot;;
+test.after.push(&quot;build&quot;);
+graph.nodes.push(build);
+graph.nodes.push(test);
+if (!graph.valid() || graph.hasNode(&quot;deploy&quot;)) { return 1; }
+if (graph.resolvedSpecPath(test) != &quot;/specs/test.json&quot;) { return 1; }
+if (graph.resolvedSpecPath(build) != &quot;/work/build.json&quot;) { return 1; }</code></pre>
+<section class="symbol" id="ExecutionGraph.name">
+<h3><span class="kind">field</span> ExecutionGraph.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The graph's name (the JSON <code>name</code>), &quot;graph&quot; when the file gives none.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.path">
+<h3><span class="kind">field</span> ExecutionGraph.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The path the graph was read from, as given to the parser; &quot;&quot; for a graph built by hand.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.baseDir">
+<h3><span class="kind">field</span> ExecutionGraph.baseDir</h3>
+<pre class="signature"><code>public string baseDir</code></pre>
+<p>The directory relative paths are resolved against: the graph file's directory, or &quot;.&quot; by default.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.workspaceRoot">
+<h3><span class="kind">field</span> ExecutionGraph.workspaceRoot</h3>
+<pre class="signature"><code>public string workspaceRoot</code></pre>
+<p>The workspace root as written (the JSON <code>workspaceRoot</code>), &quot;.&quot; by default; <code>resolvedWorkspaceRoot</code> resolves it.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.defaults">
+<h3><span class="kind">field</span> ExecutionGraph.defaults</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; defaults</code></pre>
+<p>The targets to run when none are named (the JSON <code>default</code>).</p>
+</section>
+<section class="symbol" id="ExecutionGraph.required">
+<h3><span class="kind">field</span> ExecutionGraph.required</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; required</code></pre>
+<p>The targets a runner must not skip (the JSON <code>required</code>). The module only checks that they exist.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.nodes">
+<h3><span class="kind">field</span> ExecutionGraph.nodes</h3>
+<pre class="signature"><code>public Vector&lt;GraphNode&gt; nodes</code></pre>
+<p>The nodes, in file order.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.ExecutionGraph">
+<h3><span class="kind">constructor</span> ExecutionGraph.ExecutionGraph</h3>
+<pre class="signature"><code>public ExecutionGraph()</code></pre>
+<p>Makes an empty graph named &quot;graph&quot; whose paths resolve against &quot;.&quot;.</p>
+</section>
+<section class="symbol" id="ExecutionGraph.resolvePath">
+<h3><span class="kind">method</span> ExecutionGraph.resolvePath</h3>
+<pre class="signature"><code>public string resolvePath(string base, string value)</code></pre>
+<p>Resolves a path against a base directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>base</code></dt><dd>the directory a relative <code>value</code> is joined onto</dd>
+<dt><code>value</code></dt><dd>the path to resolve</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>value</code> itself when it starts with &quot;/&quot;, otherwise <code>base</code> and <code>value</code> joined</p>
+</section>
+<section class="symbol" id="ExecutionGraph.resolvedWorkspaceRoot">
+<h3><span class="kind">method</span> ExecutionGraph.resolvedWorkspaceRoot</h3>
+<pre class="signature"><code>public string resolvedWorkspaceRoot()</code></pre>
+<p>The workspace root, resolved against <code>baseDir</code>.</p>
+<h4>Returns</h4>
+<p>the resolved path</p>
+</section>
+<section class="symbol" id="ExecutionGraph.resolvedSpecPath">
+<h3><span class="kind">method</span> ExecutionGraph.resolvedSpecPath</h3>
+<pre class="signature"><code>public string resolvedSpecPath(GraphNode node)</code></pre>
+<p>A node's spec file, resolved against <code>baseDir</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>node</code></dt><dd>a node of this graph</dd>
+</dl>
+<h4>Returns</h4>
+<p>the resolved path</p>
+</section>
+<section class="symbol" id="ExecutionGraph.node">
+<h3><span class="kind">method</span> ExecutionGraph.node</h3>
+<pre class="signature"><code>public GraphNode node(string id)</code></pre>
+<p>Looks up a node by id.</p>
+<p>An unknown id is a data error (the graph came from user JSON), so this throws a catchable message instead of ending the process. Check first with <code>hasNode</code>, or validate the graph.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>id</code></dt><dd>the node's id</dd>
+</dl>
+<h4>Returns</h4>
+<p>the first node with that id</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Unknown graph node: &lt;id&gt;&quot; when no node has the id</li>
+</ul>
+</section>
+<section class="symbol" id="ExecutionGraph.hasNode">
+<h3><span class="kind">method</span> ExecutionGraph.hasNode</h3>
+<pre class="signature"><code>public bool hasNode(string id)</code></pre>
+<p>Whether a node has the id.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>id</code></dt><dd>the id to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for an unknown or null id</p>
+</section>
+<section class="symbol" id="ExecutionGraph.defaultTargets">
+<h3><span class="kind">method</span> ExecutionGraph.defaultTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; defaultTargets()</code></pre>
+<p>The targets to run when the command line names none.</p>
+<h4>Returns</h4>
+<p><code>defaults</code> when it is not empty, otherwise every node's id in file order</p>
+</section>
+<section class="symbol" id="ExecutionGraph.enabledTargets">
+<h3><span class="kind">method</span> ExecutionGraph.enabledTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; enabledTargets(Vector&lt;string&gt; targets)</code></pre>
+<p>The targets that are still run, in the order given.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>targets</code></dt><dd>node ids, such as <code>defaultTargets()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the ids of enabled nodes; an id that names no node is kept, so a later traversal reports it</p>
+</section>
+<section class="symbol" id="ExecutionGraph.validationError">
+<h3><span class="kind">method</span> ExecutionGraph.validationError</h3>
+<pre class="signature"><code>public string validationError()</code></pre>
+<p>The first problem with the graph.</p>
+<h4>Returns</h4>
+<p>the message <code>GraphValidation.error</code> gives, or &quot;&quot; for a valid graph</p>
+<p class="see">See also: <a href="../../System/Graph/Graph.html#GraphValidation.error"><code>GraphValidation.error</code></a></p>
+</section>
+<section class="symbol" id="ExecutionGraph.valid">
+<h3><span class="kind">method</span> ExecutionGraph.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Whether the graph has no problem <code>validationError</code> would report.</p>
+<h4>Returns</h4>
+<p>true for a valid graph</p>
+</section>
+</section>
+<section class="symbol" id="GraphCLI">
+<h2><span class="kind">class</span> GraphCLI</h2>
+<pre class="signature"><code>class GraphCLI</code></pre>
+<p>Reads a graph runner's targets and <code>--arg key=value</code> pairs from its command line.</p>
+<p>Both methods parse with <code>CLICommandLine</code>, where an option written as <code>--name value</code> takes the next word as its value when that word does not start with &quot;-&quot;. A boolean flag placed before a target therefore swallows it; write such a flag as <code>--name=true</code> or after the targets.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.System.CLI;
+import Library.System.Graph;
+
+CLIArgs args = CLIArgs.from([&quot;run&quot;, &quot;build&quot;, &quot;test&quot;, &quot;--arg&quot;, &quot;mode=fast&quot;, &quot;--arg=jobs=4&quot;]);
+Map&lt;string, string&gt; values = GraphCLI.args(args, 1);
+Vector&lt;string&gt; targets = GraphCLI.targets(args, 1);
+if (values.get(&quot;mode&quot;) != &quot;fast&quot; || values.get(&quot;jobs&quot;) != &quot;4&quot;) { return 1; }
+if (targets.join(&quot; &quot;) != &quot;build test&quot;) { return 1; }</code></pre>
+<section class="symbol" id="GraphCLI.args">
+<h3><span class="kind">method</span> GraphCLI.args</h3>
+<pre class="signature"><code>class Map&lt;string, string&gt; args(CLIArgs args, int startIndex)</code></pre>
+<p>The <code>--arg key=value</code> pairs of a command line.</p>
+<p>A key given twice keeps its last value. The value may contain &quot;=&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>args</code></dt><dd>the program's arguments</dd>
+<dt><code>startIndex</code></dt><dd>the index of the first argument to read, after any subcommand</dd>
+</dl>
+<h4>Returns</h4>
+<p>the pairs, empty when there is no <code>--arg</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Expected --arg key=value, got: &lt;value&gt;&quot; when a pair has no &quot;=&quot; or an empty key</li>
+</ul>
+</section>
+<section class="symbol" id="GraphCLI.targets">
+<h3><span class="kind">method</span> GraphCLI.targets</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; targets(CLIArgs args, int startIndex)</code></pre>
+<p>The operands of a command line: the words that are not options or option values, and everything after &quot;--&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>args</code></dt><dd>the program's arguments</dd>
+<dt><code>startIndex</code></dt><dd>the index of the first argument to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the targets in order, empty when none are named</p>
+</section>
+</section>
+<section class="symbol" id="GraphReport">
+<h2><span class="kind">class</span> GraphReport</h2>
+<pre class="signature"><code>class GraphReport</code></pre>
+<p>Prints a graph for people to read.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Graph;
+
+ExecutionGraph graph = GraphParser.parse(&quot;{\&quot;nodes\&quot;: [{\&quot;id\&quot;: \&quot;a\&quot;, \&quot;spec\&quot;: \&quot;a.json\&quot;}]}&quot;, &quot;/work/graph.json&quot;);
+GraphReport.list(graph);</code></pre>
+<section class="symbol" id="GraphReport.list">
+<h3><span class="kind">method</span> GraphReport.list</h3>
+<pre class="signature"><code>class void list(ExecutionGraph graph)</code></pre>
+<p>Writes one line per node to standard output, in file order.</p>
+<p>Each line is <code>&lt;id&gt; &lt;- &lt;after, comma-separated, or &quot;root&quot;&gt; :: &lt;resolved spec path&gt;</code>, followed by <code> [disabled: &lt;reason&gt;]</code> for a disabled node, such as <code>test &lt;- build :: /work/test.json</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>graph</code></dt><dd>the graph to list</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="GraphTraversal">
+<h2><span class="kind">class</span> GraphTraversal</h2>
+<pre class="signature"><code>class GraphTraversal</code></pre>
+<p>Orders nodes so that each comes after every node it depends on.</p>
+<p>A traversal is a depth-first walk with an explicit stack, so a long chain of dependencies cannot overflow the C call stack, and it takes time in proportion to the nodes and dependencies it reaches. It works on the graph as it is when <code>order</code> or <code>visit</code> is called. Disabled nodes are ordered like any other; <code>ExecutionGraph.enabledTargets</code> filters targets.</p>
+<h4>Example: Finding a cycle</h4>
+<pre class="example"><code>import Library.System.Graph;
+
+ExecutionGraph graph = ExecutionGraph();
+GraphNode first = GraphNode();
+first.id = &quot;first&quot;;
+first.specPath = &quot;first.json&quot;;
+first.after.push(&quot;second&quot;);
+GraphNode second = GraphNode();
+second.id = &quot;second&quot;;
+second.specPath = &quot;second.json&quot;;
+second.after.push(&quot;first&quot;);
+graph.nodes.push(first);
+graph.nodes.push(second);
+GraphTraversal traversal = GraphTraversal(graph);
+traversal.order([]);
+if (traversal.ok() || traversal.error != &quot;Cycle in graph at first&quot;) { return 1; }</code></pre>
+<section class="symbol" id="GraphTraversal.graph">
+<h3><span class="kind">field</span> GraphTraversal.graph</h3>
+<pre class="signature"><code>public ExecutionGraph graph</code></pre>
+<p>The graph being walked.</p>
+</section>
+<section class="symbol" id="GraphTraversal.done">
+<h3><span class="kind">field</span> GraphTraversal.done</h3>
+<pre class="signature"><code>public Set&lt;string&gt; done</code></pre>
+<p>The ids already placed in <code>ordered</code>.</p>
+</section>
+<section class="symbol" id="GraphTraversal.visiting">
+<h3><span class="kind">field</span> GraphTraversal.visiting</h3>
+<pre class="signature"><code>public Set&lt;string&gt; visiting</code></pre>
+<p>The ids on the path being walked now.</p>
+</section>
+<section class="symbol" id="GraphTraversal.ordered">
+<h3><span class="kind">field</span> GraphTraversal.ordered</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; ordered</code></pre>
+<p>The ids in run order: each after the nodes it depends on.</p>
+</section>
+<section class="symbol" id="GraphTraversal.error">
+<h3><span class="kind">field</span> GraphTraversal.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>The first problem in the last traversal call, or &quot;&quot; when it succeeded.</p>
+</section>
+<section class="symbol" id="GraphTraversal.GraphTraversal">
+<h3><span class="kind">constructor</span> GraphTraversal.GraphTraversal</h3>
+<pre class="signature"><code>public GraphTraversal(ExecutionGraph graph)</code></pre>
+<p>Starts an empty traversal of a graph.</p>
+</section>
+<section class="symbol" id="GraphTraversal.visit">
+<h3><span class="kind">method</span> GraphTraversal.visit</h3>
+<pre class="signature"><code>public int visit(string id)</code></pre>
+<p>Adds a node and the nodes it depends on to <code>ordered</code>, continuing the traversal.</p>
+<p>Several calls build one order. A failed visit keeps the dependencies already placed in <code>ordered</code>. Fix the graph and call <code>visit</code> again to retry, or call <code>order</code> to start over.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>id</code></dt><dd>the node to add</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 when the node is placed; 1 with <code>error</code> set to &quot;Unknown graph node: &lt;id&gt;&quot; or &quot;Cycle in graph at &lt;id&gt;&quot;</p>
+</section>
+<section class="symbol" id="GraphTraversal.order">
+<h3><span class="kind">method</span> GraphTraversal.order</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; order(Vector&lt;string&gt; targets)</code></pre>
+<p>Starts over and orders the targets and everything they depend on.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>targets</code></dt><dd>the node ids to run; empty means <code>ExecutionGraph.defaultTargets</code></dd>
+</dl>
+<h4>Returns</h4>
+<p><code>ordered</code>: every node reached, each after its dependencies. It stops at the first unknown id or cycle and returns the order so far, so check <code>ok</code> before using it.</p>
+</section>
+<section class="symbol" id="GraphTraversal.ok">
+<h3><span class="kind">method</span> GraphTraversal.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the traversal has found no problem.</p>
+<h4>Returns</h4>
+<p>false once <code>error</code> is set</p>
+</section>
+</section>
+<section class="symbol" id="GraphValidation">
+<h2><span class="kind">class</span> GraphValidation</h2>
+<pre class="signature"><code>class GraphValidation</code></pre>
+<p>Checks a graph for the mistakes a hand-written graph file can hold.</p>
+<h4>Example: A node that depends on a disabled one</h4>
+<pre class="example"><code>import Library.System.Graph;
+
+ExecutionGraph graph = ExecutionGraph();
+GraphNode sign = GraphNode();
+sign.id = &quot;sign&quot;;
+sign.specPath = &quot;sign.json&quot;;
+sign.disabled = &quot;no key&quot;;
+GraphNode upload = GraphNode();
+upload.id = &quot;upload&quot;;
+upload.specPath = &quot;upload.json&quot;;
+upload.after.push(&quot;sign&quot;);
+graph.nodes.push(sign);
+graph.nodes.push(upload);
+if (GraphValidation.error(graph) != &quot;Graph node upload depends on disabled node: sign&quot;) { return 1; }</code></pre>
+<section class="symbol" id="GraphValidation.nodeIds">
+<h3><span class="kind">method</span> GraphValidation.nodeIds</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; nodeIds(ExecutionGraph graph)</code></pre>
+<p>Every node's id, in file order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>graph</code></dt><dd>the graph to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the ids, duplicates included</p>
+</section>
+<section class="symbol" id="GraphValidation.error">
+<h3><span class="kind">method</span> GraphValidation.error</h3>
+<pre class="signature"><code>class string error(ExecutionGraph graph)</code></pre>
+<p>The first problem with a graph, checked in this order: no nodes; a node without an id or a spec; a duplicate id; a dependency on a missing node; an enabled node that depends on a disabled one; a default or required target that names no node; a cycle.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>graph</code></dt><dd>the graph to check</dd>
+</dl>
+<h4>Returns</h4>
+<p>the problem as a sentence, such as &quot;Duplicate graph node id: build&quot;, or &quot;&quot; for a valid graph</p>
+</section>
+</section>
+<section class="symbol" id="GraphParser">
+<h2><span class="kind">class</span> GraphParser</h2>
+<pre class="signature"><code>class GraphParser</code></pre>
+<p>Reads a graph from JSON text or a file and validates it.</p>
+<h4>Example: Reading a graph file</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.Graph;
+
+string directory = FileSystem.tempDir(&quot;graph-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = f&quot;{directory}/graph.json&quot;;
+FileSystem.writeText(path, &quot;{\&quot;name\&quot;: \&quot;demo\&quot;, \&quot;nodes\&quot;: [{\&quot;id\&quot;: \&quot;a\&quot;, \&quot;spec\&quot;: \&quot;a.json\&quot;, \&quot;args\&quot;: {\&quot;jobs\&quot;: 4}}]}&quot;);
+ExecutionGraph graph = GraphParser.readFile(path);
+bool ok = graph.name == &quot;demo&quot; &amp;&amp; graph.baseDir == directory &amp;&amp; graph.node(&quot;a&quot;).args.get(&quot;jobs&quot;) == &quot;4&quot;;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="GraphParser.stringField">
+<h3><span class="kind">method</span> GraphParser.stringField</h3>
+<pre class="signature"><code>class string stringField(JSONValue object, string key, string fallback)</code></pre>
+<p>Reads an optional string field of a JSON object.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>object</code></dt><dd>the object to read</dd>
+<dt><code>key</code></dt><dd>the field</dd>
+<dt><code>fallback</code></dt><dd>what to return when the field is absent or null</dd>
+</dl>
+<h4>Returns</h4>
+<p>the field's text, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Graph field &lt;key&gt; must be a string&quot; when the field holds another type</li>
+</ul>
+</section>
+<section class="symbol" id="GraphParser.stringArray">
+<h3><span class="kind">method</span> GraphParser.stringArray</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; stringArray(JSONValue object, string key)</code></pre>
+<p>Reads an optional array-of-strings field of a JSON object.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>object</code></dt><dd>the object to read</dd>
+<dt><code>key</code></dt><dd>the field</dd>
+</dl>
+<h4>Returns</h4>
+<p>the strings in order, empty when the field is absent or null</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Graph field &lt;key&gt; must be an array of strings&quot; when the field is not an array or holds something other than strings</li>
+</ul>
+</section>
+<section class="symbol" id="GraphParser.args">
+<h3><span class="kind">method</span> GraphParser.args</h3>
+<pre class="signature"><code>class Map&lt;string, string&gt; args(JSONValue object)</code></pre>
+<p>Reads a node's <code>args</code> object as text values.</p>
+<p>Values are template text: a string is used as decoded, and any other JSON value as its compact JSON text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>object</code></dt><dd>the node's JSON object</dd>
+</dl>
+<h4>Returns</h4>
+<p>the arguments, empty when <code>args</code> is absent or null</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Graph field args must be an object&quot; when <code>args</code> is another type</li>
+</ul>
+</section>
+<section class="symbol" id="GraphParser.node">
+<h3><span class="kind">method</span> GraphParser.node</h3>
+<pre class="signature"><code>class GraphNode node(JSONValue object)</code></pre>
+<p>Reads one node from its JSON object.</p>
+<p>The <code>disabled</code> reason is trimmed of surrounding white space.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>object</code></dt><dd>the node's JSON object</dd>
+</dl>
+<h4>Returns</h4>
+<p>the node</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Graph node must be an object&quot; when <code>object</code> is not one</li>
+<li>&quot;Graph node &lt;id&gt; is disabled without a reason&quot; when <code>disabled</code> is present but empty or only white space</li>
+<li>&quot;Graph node is missing id&quot; when <code>id</code> is absent or empty</li>
+<li>&quot;Graph node &lt;id&gt; is missing spec&quot; when <code>spec</code> is absent or empty</li>
+<li>a field-type message from <code>stringField</code>, <code>stringArray</code> or <code>args</code></li>
+</ul>
+</section>
+<section class="symbol" id="GraphParser.parse">
+<h3><span class="kind">method</span> GraphParser.parse</h3>
+<pre class="signature"><code>class ExecutionGraph parse(string text, string path)</code></pre>
+<p>Parses a graph from JSON text and validates it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the JSON</dd>
+<dt><code>path</code></dt><dd>where the text came from: it is kept as <code>path</code>, and its directory becomes <code>baseDir</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the valid graph</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Graph file is not valid JSON: &lt;path&gt;&quot; when the text does not parse</li>
+<li>&quot;Graph file must hold a JSON object: &lt;path&gt;&quot; when the document is not an object</li>
+<li>&quot;Graph field nodes must be an array&quot; when <code>nodes</code> is another type</li>
+<li>a message from <code>node</code> for a malformed node, or the <code>GraphValidation.error</code> message for an invalid graph (one without nodes included)</li>
+</ul>
+</section>
+<section class="symbol" id="GraphParser.readFile">
+<h3><span class="kind">method</span> GraphParser.readFile</h3>
+<pre class="signature"><code>class ExecutionGraph readFile(string path)</code></pre>
+<p>Reads a graph file and parses it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the file</dd>
+</dl>
+<h4>Returns</h4>
+<p>the valid graph</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot open graph file: &lt;path&gt;&quot; when <code>path</code> is null or not a regular file</li>
+<li>&quot;Graph file is not valid JSON: &lt;path&gt;&quot; when the file cannot be read, as well as when it holds no JSON</li>
+<li>every message <code>parse</code> throws</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

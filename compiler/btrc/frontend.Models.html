@@ -1,0 +1,3059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontend.Models · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>frontend.Models</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#FeNativeReadResult"><code>FeNativeReadResult</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeHeaderRead"><code>FeNativeHeaderRead</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeHeaderBatch"><code>FeNativeHeaderBatch</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeHeaderReader"><code>FeNativeHeaderReader</code></a> <span class="kind">typedef</span> </li>
+<li><a href="#FeSourceText"><code>FeSourceText</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeLine"><code>FeLine</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDependencyKind"><code>FeDependencyKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#FeDependencyEdge"><code>FeDependencyEdge</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDependencyGraph"><code>FeDependencyGraph</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeCompilationGroups"><code>FeCompilationGroups</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeStdlibRootSnapshot"><code>FeStdlibRootSnapshot</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRecordInputField"><code>FeNativeRecordInputField</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRecordInput"><code>FeNativeRecordInput</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallbackTable"><code>FeNativeCallbackTable</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeDispatchTable"><code>FeNativeDispatchTable</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeResourceBinding"><code>FeNativeResourceBinding</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRealtimeCallbackBinding"><code>FeNativeRealtimeCallbackBinding</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallbackBinding"><code>FeNativeCallbackBinding</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRecordOutput"><code>FeNativeRecordOutput</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeStringView"><code>FeNativeStringView</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRealtimeOperation"><code>FeNativeRealtimeOperation</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRealtimeRegistration"><code>FeNativeRealtimeRegistration</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallbackProjection"><code>FeNativeCallbackProjection</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCopiedResult"><code>FeNativeCopiedResult</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeOutputOffset"><code>FeNativeOutputOffset</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeResourceOutputBinding"><code>FeNativeResourceOutputBinding</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeSizedResourceOutput"><code>FeNativeSizedResourceOutput</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeOwnedOutput"><code>FeNativeOwnedOutput</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeInitializer"><code>FeNativeInitializer</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCxxProjection"><code>FeNativeCxxProjection</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCopiedInput"><code>FeNativeCopiedInput</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRecordPath"><code>FeNativeRecordPath</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeRecordSnapshot"><code>FeNativeRecordSnapshot</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallbackTableMethod"><code>FeNativeCallbackTableMethod</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallbackTableProjection"><code>FeNativeCallbackTableProjection</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeDispatchMethod"><code>FeNativeDispatchMethod</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeComSinkMethod"><code>FeNativeComSinkMethod</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeComSink"><code>FeNativeComSink</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeComInterface"><code>FeNativeComInterface</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeJavaMember"><code>FeNativeJavaMember</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeJavaNative"><code>FeNativeJavaNative</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeJavaNatives"><code>FeNativeJavaNatives</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeCallContract"><code>FeNativeCallContract</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeNativeImportedDeclaration"><code>FeNativeImportedDeclaration</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalTest"><code>FeConditionalTest</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionalFailure"><code>FeConditionalFailure</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeConditionedSource"><code>FeConditionedSource</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeResolvedSource"><code>FeResolvedSource</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDiagnosticSources"><code>FeDiagnosticSources</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDirectiveRange"><code>FeDirectiveRange</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeDirectiveCache"><code>FeDirectiveCache</code></a> <span class="kind">interface</span> </li>
+<li><a href="#FeDirective"><code>FeDirective</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeVisibilityDiagnostic"><code>FeVisibilityDiagnostic</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeStdlibSymbolIndexResult"><code>FeStdlibSymbolIndexResult</code></a> <span class="kind">class</span> </li>
+<li><a href="#FeVisibilityCheckResult"><code>FeVisibilityCheckResult</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="FeNativeReadResult">
+<h2><span class="kind">class</span> FeNativeReadResult</h2>
+<pre class="signature"><code>class FeNativeReadResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeReadResult.value">
+<h3><span class="kind">field</span> FeNativeReadResult.value</h3>
+<pre class="signature"><code>public string? value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeReadResult.error">
+<h3><span class="kind">field</span> FeNativeReadResult.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeReadResult.FeNativeReadResult">
+<h3><span class="kind">constructor</span> FeNativeReadResult.FeNativeReadResult</h3>
+<pre class="signature"><code>public FeNativeReadResult(string? value, string error = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeReadResult.isOk">
+<h3><span class="kind">method</span> FeNativeReadResult.isOk</h3>
+<pre class="signature"><code>public bool isOk()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeHeaderRead">
+<h2><span class="kind">class</span> FeNativeHeaderRead</h2>
+<pre class="signature"><code>class FeNativeHeaderRead</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeHeaderRead.executable">
+<h3><span class="kind">field</span> FeNativeHeaderRead.executable</h3>
+<pre class="signature"><code>private string executable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.arguments">
+<h3><span class="kind">field</span> FeNativeHeaderRead.arguments</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; arguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.inputData">
+<h3><span class="kind">field</span> FeNativeHeaderRead.inputData</h3>
+<pre class="signature"><code>private string inputData</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.outcome">
+<h3><span class="kind">field</span> FeNativeHeaderRead.outcome</h3>
+<pre class="signature"><code>private FeNativeReadResult outcome</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.captureStderr">
+<h3><span class="kind">field</span> FeNativeHeaderRead.captureStderr</h3>
+<pre class="signature"><code>public bool captureStderr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.cacheDirectory">
+<h3><span class="kind">field</span> FeNativeHeaderRead.cacheDirectory</h3>
+<pre class="signature"><code>public string cacheDirectory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.cachedResponse">
+<h3><span class="kind">field</span> FeNativeHeaderRead.cachedResponse</h3>
+<pre class="signature"><code>public string cachedResponse</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.maxStdoutBytes">
+<h3><span class="kind">field</span> FeNativeHeaderRead.maxStdoutBytes</h3>
+<pre class="signature"><code>public int maxStdoutBytes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.timeoutMilliseconds">
+<h3><span class="kind">field</span> FeNativeHeaderRead.timeoutMilliseconds</h3>
+<pre class="signature"><code>public int timeoutMilliseconds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.FeNativeHeaderRead">
+<h3><span class="kind">constructor</span> FeNativeHeaderRead.FeNativeHeaderRead</h3>
+<pre class="signature"><code>public FeNativeHeaderRead(string executable, Vector&lt;string&gt; arguments, string inputData = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.command">
+<h3><span class="kind">method</span> FeNativeHeaderRead.command</h3>
+<pre class="signature"><code>public string command()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.argv">
+<h3><span class="kind">method</span> FeNativeHeaderRead.argv</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; argv()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.input">
+<h3><span class="kind">method</span> FeNativeHeaderRead.input</h3>
+<pre class="signature"><code>public string input()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.complete">
+<h3><span class="kind">method</span> FeNativeHeaderRead.complete</h3>
+<pre class="signature"><code>public void complete(FeNativeReadResult outcome)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderRead.result">
+<h3><span class="kind">method</span> FeNativeHeaderRead.result</h3>
+<pre class="signature"><code>public FeNativeReadResult result()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeHeaderBatch">
+<h2><span class="kind">class</span> FeNativeHeaderBatch</h2>
+<pre class="signature"><code>class FeNativeHeaderBatch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeHeaderBatch.reads">
+<h3><span class="kind">field</span> FeNativeHeaderBatch.reads</h3>
+<pre class="signature"><code>private Vector&lt;FeNativeHeaderRead&gt; reads</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderBatch.allowance">
+<h3><span class="kind">field</span> FeNativeHeaderBatch.allowance</h3>
+<pre class="signature"><code>private long allowance</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderBatch.append">
+<h3><span class="kind">method</span> FeNativeHeaderBatch.append</h3>
+<pre class="signature"><code>public bool append(FeNativeHeaderRead request)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderBatch.size">
+<h3><span class="kind">method</span> FeNativeHeaderBatch.size</h3>
+<pre class="signature"><code>public int size()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeHeaderBatch.get">
+<h3><span class="kind">method</span> FeNativeHeaderBatch.get</h3>
+<pre class="signature"><code>public FeNativeHeaderRead get(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeHeaderReader">
+<h2><span class="kind">typedef</span> FeNativeHeaderReader</h2>
+<pre class="signature"><code>typedef CFunction&lt;void, FeNativeHeaderBatch&gt; FeNativeHeaderReader</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText">
+<h2><span class="kind">class</span> FeSourceText</h2>
+<pre class="signature"><code>class FeSourceText</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeSourceText.content">
+<h3><span class="kind">field</span> FeSourceText.content</h3>
+<pre class="signature"><code>private string content</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText.FeSourceText">
+<h3><span class="kind">constructor</span> FeSourceText.FeSourceText</h3>
+<pre class="signature"><code>public FeSourceText(string content)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText.lines">
+<h3><span class="kind">method</span> FeSourceText.lines</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lines()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText.lineCount">
+<h3><span class="kind">method</span> FeSourceText.lineCount</h3>
+<pre class="signature"><code>public int lineCount()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText.startsWithAt">
+<h3><span class="kind">method</span> FeSourceText.startsWithAt</h3>
+<pre class="signature"><code>public bool startsWithAt(int position, string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeSourceText.joinLines">
+<h3><span class="kind">method</span> FeSourceText.joinLines</h3>
+<pre class="signature"><code>class string joinLines(Vector&lt;string&gt; lines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeLine">
+<h2><span class="kind">class</span> FeLine</h2>
+<pre class="signature"><code>class FeLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeLine.text">
+<h3><span class="kind">field</span> FeLine.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLine.sourceFile">
+<h3><span class="kind">field</span> FeLine.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLine.lineNumber">
+<h3><span class="kind">field</span> FeLine.lineNumber</h3>
+<pre class="signature"><code>public int lineNumber</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeLine.FeLine">
+<h3><span class="kind">constructor</span> FeLine.FeLine</h3>
+<pre class="signature"><code>public FeLine(string text, string sourceFile, int lineNumber)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDependencyKind">
+<h2><span class="kind">enum</span> FeDependencyKind</h2>
+<pre class="signature"><code>enum FeDependencyKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDependencyKind.FE_DEPENDENCY_IMPORT">
+<h3><span class="kind">value</span> FeDependencyKind.FE_DEPENDENCY_IMPORT</h3>
+<pre class="signature"><code>FE_DEPENDENCY_IMPORT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyKind.FE_DEPENDENCY_INCLUDE">
+<h3><span class="kind">value</span> FeDependencyKind.FE_DEPENDENCY_INCLUDE</h3>
+<pre class="signature"><code>FE_DEPENDENCY_INCLUDE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDependencyEdge">
+<h2><span class="kind">class</span> FeDependencyEdge</h2>
+<pre class="signature"><code>class FeDependencyEdge</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDependencyEdge.target">
+<h3><span class="kind">field</span> FeDependencyEdge.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyEdge.kind">
+<h3><span class="kind">field</span> FeDependencyEdge.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyEdge.FeDependencyEdge">
+<h3><span class="kind">constructor</span> FeDependencyEdge.FeDependencyEdge</h3>
+<pre class="signature"><code>public FeDependencyEdge(string target, int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDependencyGraph">
+<h2><span class="kind">class</span> FeDependencyGraph</h2>
+<pre class="signature"><code>class FeDependencyGraph</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDependencyGraph.outgoing">
+<h3><span class="kind">field</span> FeDependencyGraph.outgoing</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;FeDependencyEdge&gt;&gt; outgoing</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.includeParents">
+<h3><span class="kind">field</span> FeDependencyGraph.includeParents</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; includeParents</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.FeDependencyGraph">
+<h3><span class="kind">constructor</span> FeDependencyGraph.FeDependencyGraph</h3>
+<pre class="signature"><code>public FeDependencyGraph(Map&lt;string, Vector&lt;FeDependencyEdge&gt;&gt; outgoing, Map&lt;string, Vector&lt;string&gt;&gt; includeParents)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.sourceIdentities">
+<h3><span class="kind">method</span> FeDependencyGraph.sourceIdentities</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; sourceIdentities()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.outgoingFrom">
+<h3><span class="kind">method</span> FeDependencyGraph.outgoingFrom</h3>
+<pre class="signature"><code>public Vector&lt;FeDependencyEdge&gt; outgoingFrom(string sourceIdentity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.includeParentsOf">
+<h3><span class="kind">method</span> FeDependencyGraph.includeParentsOf</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; includeParentsOf(string sourceIdentity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDependencyGraph.compilationGroups">
+<h3><span class="kind">method</span> FeDependencyGraph.compilationGroups</h3>
+<pre class="signature"><code>public FeCompilationGroups compilationGroups(string rootIdentity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeCompilationGroups">
+<h2><span class="kind">class</span> FeCompilationGroups</h2>
+<pre class="signature"><code>class FeCompilationGroups</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeCompilationGroups.groups">
+<h3><span class="kind">field</span> FeCompilationGroups.groups</h3>
+<pre class="signature"><code>private Vector&lt;Vector&lt;string&gt;&gt; groups</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeCompilationGroups.membership">
+<h3><span class="kind">field</span> FeCompilationGroups.membership</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; membership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeCompilationGroups.FeCompilationGroups">
+<h3><span class="kind">constructor</span> FeCompilationGroups.FeCompilationGroups</h3>
+<pre class="signature"><code>public FeCompilationGroups(Vector&lt;Vector&lt;string&gt;&gt; groups)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeCompilationGroups.names">
+<h3><span class="kind">method</span> FeCompilationGroups.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeCompilationGroups.groupOfIdentity">
+<h3><span class="kind">method</span> FeCompilationGroups.groupOfIdentity</h3>
+<pre class="signature"><code>public string groupOfIdentity(string identity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot">
+<h2><span class="kind">class</span> FeStdlibRootSnapshot</h2>
+<pre class="signature"><code>class FeStdlibRootSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeStdlibRootSnapshot.paths">
+<h3><span class="kind">field</span> FeStdlibRootSnapshot.paths</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; paths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.sources">
+<h3><span class="kind">field</span> FeStdlibRootSnapshot.sources</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; sources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.relativePaths">
+<h3><span class="kind">field</span> FeStdlibRootSnapshot.relativePaths</h3>
+<pre class="signature"><code>private Vector&lt;string&gt;? relativePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.FeStdlibRootSnapshot">
+<h3><span class="kind">constructor</span> FeStdlibRootSnapshot.FeStdlibRootSnapshot</h3>
+<pre class="signature"><code>public FeStdlibRootSnapshot(Vector&lt;string&gt; paths, Vector&lt;string&gt; sources, Vector&lt;string&gt;? relativePaths = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.count">
+<h3><span class="kind">method</span> FeStdlibRootSnapshot.count</h3>
+<pre class="signature"><code>public int count()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.pathAt">
+<h3><span class="kind">method</span> FeStdlibRootSnapshot.pathAt</h3>
+<pre class="signature"><code>public string pathAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.sourceAt">
+<h3><span class="kind">method</span> FeStdlibRootSnapshot.sourceAt</h3>
+<pre class="signature"><code>public string sourceAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.relativeAt">
+<h3><span class="kind">method</span> FeStdlibRootSnapshot.relativeAt</h3>
+<pre class="signature"><code>public string relativeAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibRootSnapshot.sameContents">
+<h3><span class="kind">method</span> FeStdlibRootSnapshot.sameContents</h3>
+<pre class="signature"><code>public bool sameContents(FeStdlibRootSnapshot other)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRecordInputField">
+<h2><span class="kind">class</span> FeNativeRecordInputField</h2>
+<pre class="signature"><code>class FeNativeRecordInputField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRecordInputField.callback">
+<h3><span class="kind">field</span> FeNativeRecordInputField.callback</h3>
+<pre class="signature"><code>public bool callback</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.byValue">
+<h3><span class="kind">field</span> FeNativeRecordInputField.byValue</h3>
+<pre class="signature"><code>public bool byValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.resourceType">
+<h3><span class="kind">field</span> FeNativeRecordInputField.resourceType</h3>
+<pre class="signature"><code>public string resourceType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.name">
+<h3><span class="kind">field</span> FeNativeRecordInputField.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.valueType">
+<h3><span class="kind">field</span> FeNativeRecordInputField.valueType</h3>
+<pre class="signature"><code>public Node valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.record">
+<h3><span class="kind">field</span> FeNativeRecordInputField.record</h3>
+<pre class="signature"><code>public string record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.prefix">
+<h3><span class="kind">field</span> FeNativeRecordInputField.prefix</h3>
+<pre class="signature"><code>public string prefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.objectType">
+<h3><span class="kind">field</span> FeNativeRecordInputField.objectType</h3>
+<pre class="signature"><code>public string objectType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.FeNativeRecordInputField">
+<h3><span class="kind">constructor</span> FeNativeRecordInputField.FeNativeRecordInputField</h3>
+<pre class="signature"><code>public FeNativeRecordInputField(string name, Node valueType, string record = &quot;&quot;, string prefix = &quot;&quot;, string objectType = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInputField.managed">
+<h3><span class="kind">method</span> FeNativeRecordInputField.managed</h3>
+<pre class="signature"><code>public bool managed()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRecordInput">
+<h2><span class="kind">class</span> FeNativeRecordInput</h2>
+<pre class="signature"><code>class FeNativeRecordInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRecordInput.name">
+<h3><span class="kind">field</span> FeNativeRecordInput.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.nativeSpelling">
+<h3><span class="kind">field</span> FeNativeRecordInput.nativeSpelling</h3>
+<pre class="signature"><code>public string nativeSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.fields">
+<h3><span class="kind">field</span> FeNativeRecordInput.fields</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRecordInputField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.byValue">
+<h3><span class="kind">field</span> FeNativeRecordInput.byValue</h3>
+<pre class="signature"><code>public bool byValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.FeNativeRecordInput">
+<h3><span class="kind">constructor</span> FeNativeRecordInput.FeNativeRecordInput</h3>
+<pre class="signature"><code>public FeNativeRecordInput(string name, string nativeSpelling, bool byValue = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.inputName">
+<h3><span class="kind">method</span> FeNativeRecordInput.inputName</h3>
+<pre class="signature"><code>public string inputName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordInput.identity">
+<h3><span class="kind">method</span> FeNativeRecordInput.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallbackTable">
+<h2><span class="kind">class</span> FeNativeCallbackTable</h2>
+<pre class="signature"><code>class FeNativeCallbackTable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallbackTable.name">
+<h3><span class="kind">field</span> FeNativeCallbackTable.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.interfaceName">
+<h3><span class="kind">field</span> FeNativeCallbackTable.interfaceName</h3>
+<pre class="signature"><code>public string interfaceName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.context">
+<h3><span class="kind">field</span> FeNativeCallbackTable.context</h3>
+<pre class="signature"><code>public string context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.contextIndex">
+<h3><span class="kind">field</span> FeNativeCallbackTable.contextIndex</h3>
+<pre class="signature"><code>public int contextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.methodNames">
+<h3><span class="kind">field</span> FeNativeCallbackTable.methodNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methodNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.methodFields">
+<h3><span class="kind">field</span> FeNativeCallbackTable.methodFields</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methodFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.label">
+<h3><span class="kind">field</span> FeNativeCallbackTable.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.reopen">
+<h3><span class="kind">field</span> FeNativeCallbackTable.reopen</h3>
+<pre class="signature"><code>public string reopen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.releaseField">
+<h3><span class="kind">field</span> FeNativeCallbackTable.releaseField</h3>
+<pre class="signature"><code>public string releaseField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.FeNativeCallbackTable">
+<h3><span class="kind">constructor</span> FeNativeCallbackTable.FeNativeCallbackTable</h3>
+<pre class="signature"><code>public FeNativeCallbackTable(string name, string interfaceName, string context, int contextIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTable.identity">
+<h3><span class="kind">method</span> FeNativeCallbackTable.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeDispatchTable">
+<h2><span class="kind">class</span> FeNativeDispatchTable</h2>
+<pre class="signature"><code>class FeNativeDispatchTable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeDispatchTable.table">
+<h3><span class="kind">field</span> FeNativeDispatchTable.table</h3>
+<pre class="signature"><code>public string table</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.contextIndex">
+<h3><span class="kind">field</span> FeNativeDispatchTable.contextIndex</h3>
+<pre class="signature"><code>public int contextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.methodNames">
+<h3><span class="kind">field</span> FeNativeDispatchTable.methodNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methodNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.methodSlots">
+<h3><span class="kind">field</span> FeNativeDispatchTable.methodSlots</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methodSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.context">
+<h3><span class="kind">field</span> FeNativeDispatchTable.context</h3>
+<pre class="signature"><code>public string context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.releaseSlot">
+<h3><span class="kind">field</span> FeNativeDispatchTable.releaseSlot</h3>
+<pre class="signature"><code>public string releaseSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.FeNativeDispatchTable">
+<h3><span class="kind">constructor</span> FeNativeDispatchTable.FeNativeDispatchTable</h3>
+<pre class="signature"><code>public FeNativeDispatchTable(string table, int contextIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchTable.identity">
+<h3><span class="kind">method</span> FeNativeDispatchTable.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeResourceBinding">
+<h2><span class="kind">class</span> FeNativeResourceBinding</h2>
+<pre class="signature"><code>class FeNativeResourceBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeResourceBinding.table">
+<h3><span class="kind">field</span> FeNativeResourceBinding.table</h3>
+<pre class="signature"><code>public FeNativeCallbackTable? table</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.dispatch">
+<h3><span class="kind">field</span> FeNativeResourceBinding.dispatch</h3>
+<pre class="signature"><code>public FeNativeDispatchTable? dispatch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.alias">
+<h3><span class="kind">field</span> FeNativeResourceBinding.alias</h3>
+<pre class="signature"><code>public string alias</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.constructor">
+<h3><span class="kind">field</span> FeNativeResourceBinding.constructor</h3>
+<pre class="signature"><code>public string constructor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.owner">
+<h3><span class="kind">field</span> FeNativeResourceBinding.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.methods">
+<h3><span class="kind">field</span> FeNativeResourceBinding.methods</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.iid">
+<h3><span class="kind">field</span> FeNativeResourceBinding.iid</h3>
+<pre class="signature"><code>public string iid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.base">
+<h3><span class="kind">field</span> FeNativeResourceBinding.base</h3>
+<pre class="signature"><code>public string base</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.releaseExecutor">
+<h3><span class="kind">field</span> FeNativeResourceBinding.releaseExecutor</h3>
+<pre class="signature"><code>public string releaseExecutor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.storage">
+<h3><span class="kind">field</span> FeNativeResourceBinding.storage</h3>
+<pre class="signature"><code>public string storage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.name">
+<h3><span class="kind">field</span> FeNativeResourceBinding.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.ownership">
+<h3><span class="kind">field</span> FeNativeResourceBinding.ownership</h3>
+<pre class="signature"><code>public string ownership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.retainFunction">
+<h3><span class="kind">field</span> FeNativeResourceBinding.retainFunction</h3>
+<pre class="signature"><code>public string retainFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.releaseFunction">
+<h3><span class="kind">field</span> FeNativeResourceBinding.releaseFunction</h3>
+<pre class="signature"><code>public string releaseFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.releaseConsumption">
+<h3><span class="kind">field</span> FeNativeResourceBinding.releaseConsumption</h3>
+<pre class="signature"><code>public string releaseConsumption</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.cleanupStatus">
+<h3><span class="kind">field</span> FeNativeResourceBinding.cleanupStatus</h3>
+<pre class="signature"><code>public string cleanupStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.typeQuery">
+<h3><span class="kind">field</span> FeNativeResourceBinding.typeQuery</h3>
+<pre class="signature"><code>public string typeQuery</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.typeTag">
+<h3><span class="kind">field</span> FeNativeResourceBinding.typeTag</h3>
+<pre class="signature"><code>public string typeTag</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.FeNativeResourceBinding">
+<h3><span class="kind">constructor</span> FeNativeResourceBinding.FeNativeResourceBinding</h3>
+<pre class="signature"><code>public FeNativeResourceBinding(string name, string ownership, string retainFunction, string releaseFunction, string releaseConsumption = &quot;&quot;, string cleanupStatus = &quot;&quot;, string typeQuery = &quot;&quot;, string typeTag = &quot;&quot;, string storage = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceBinding.identity">
+<h3><span class="kind">method</span> FeNativeResourceBinding.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding">
+<h2><span class="kind">class</span> FeNativeRealtimeCallbackBinding</h2>
+<pre class="signature"><code>class FeNativeRealtimeCallbackBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.name">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.record">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.record</h3>
+<pre class="signature"><code>public string record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.size">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.size</h3>
+<pre class="signature"><code>public string size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.owner">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.invocation">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.invocation</h3>
+<pre class="signature"><code>public string invocation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.operations">
+<h3><span class="kind">field</span> FeNativeRealtimeCallbackBinding.operations</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; operations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeCallbackBinding.FeNativeRealtimeCallbackBinding">
+<h3><span class="kind">constructor</span> FeNativeRealtimeCallbackBinding.FeNativeRealtimeCallbackBinding</h3>
+<pre class="signature"><code>public FeNativeRealtimeCallbackBinding(string name, string record, string size, string owner, string invocation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding">
+<h2><span class="kind">class</span> FeNativeCallbackBinding</h2>
+<pre class="signature"><code>class FeNativeCallbackBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallbackBinding.realtime">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.realtime</h3>
+<pre class="signature"><code>public FeNativeRealtimeCallbackBinding? realtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.scope">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.scope</h3>
+<pre class="signature"><code>public string scope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.registrationStatus">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.registrationStatus</h3>
+<pre class="signature"><code>public string registrationStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.unregisterStatus">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.unregisterStatus</h3>
+<pre class="signature"><code>public string unregisterStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.capturedHandles">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.capturedHandles</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; capturedHandles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.actionParameter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.actionParameter</h3>
+<pre class="signature"><code>public string actionParameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.terminal">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.terminal</h3>
+<pre class="signature"><code>public string terminal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.superclass">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.superclass</h3>
+<pre class="signature"><code>public string superclass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.overrides">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.overrides</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; overrides</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.executor">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.executor</h3>
+<pre class="signature"><code>public string executor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.field">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.ownedArguments">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.ownedArguments</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; ownedArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.methods">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.methods</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.methodNames">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.methodNames</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; methodNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.superBefore">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.superBefore</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; superBefore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.superAfter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.superAfter</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; superAfter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.superRefusedResult">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.superRefusedResult</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; superRefusedResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.superBeforeArguments">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.superBeforeArguments</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; superBeforeArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.slotGetter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.slotGetter</h3>
+<pre class="signature"><code>public string slotGetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.actionSetter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.actionSetter</h3>
+<pre class="signature"><code>public string actionSetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.actionGetter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.actionGetter</h3>
+<pre class="signature"><code>public string actionGetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.parameter">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.parameter</h3>
+<pre class="signature"><code>public string parameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.contexts">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.contexts</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; contexts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.contextIndices">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.contextIndices</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; contextIndices</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.interfaceName">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.interfaceName</h3>
+<pre class="signature"><code>public string interfaceName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.lifetime">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.lifetime</h3>
+<pre class="signature"><code>public string lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.unregister">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.unregister</h3>
+<pre class="signature"><code>public string unregister</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.activationFailure">
+<h3><span class="kind">field</span> FeNativeCallbackBinding.activationFailure</h3>
+<pre class="signature"><code>public string activationFailure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackBinding.FeNativeCallbackBinding">
+<h3><span class="kind">constructor</span> FeNativeCallbackBinding.FeNativeCallbackBinding</h3>
+<pre class="signature"><code>public FeNativeCallbackBinding(string parameter, Vector&lt;string&gt; contexts, Vector&lt;int&gt; contextIndices, string interfaceName, string lifetime = &quot;call&quot;, string unregister = &quot;&quot;, string activationFailure = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRecordOutput">
+<h2><span class="kind">class</span> FeNativeRecordOutput</h2>
+<pre class="signature"><code>class FeNativeRecordOutput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRecordOutput.parameterIndex">
+<h3><span class="kind">field</span> FeNativeRecordOutput.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordOutput.record">
+<h3><span class="kind">field</span> FeNativeRecordOutput.record</h3>
+<pre class="signature"><code>public FeNativeRecordInput record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordOutput.nullFields">
+<h3><span class="kind">field</span> FeNativeRecordOutput.nullFields</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nullFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordOutput.FeNativeRecordOutput">
+<h3><span class="kind">constructor</span> FeNativeRecordOutput.FeNativeRecordOutput</h3>
+<pre class="signature"><code>public FeNativeRecordOutput(int parameterIndex, FeNativeRecordInput record, Vector&lt;string&gt; nullFields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordOutput.outputName">
+<h3><span class="kind">method</span> FeNativeRecordOutput.outputName</h3>
+<pre class="signature"><code>public string outputName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordOutput.identity">
+<h3><span class="kind">method</span> FeNativeRecordOutput.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeStringView">
+<h2><span class="kind">class</span> FeNativeStringView</h2>
+<pre class="signature"><code>class FeNativeStringView</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeStringView.name">
+<h3><span class="kind">field</span> FeNativeStringView.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.data">
+<h3><span class="kind">field</span> FeNativeStringView.data</h3>
+<pre class="signature"><code>public string data</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.length">
+<h3><span class="kind">field</span> FeNativeStringView.length</h3>
+<pre class="signature"><code>public string length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.nullMaximum">
+<h3><span class="kind">field</span> FeNativeStringView.nullMaximum</h3>
+<pre class="signature"><code>public bool nullMaximum</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.nativeSpelling">
+<h3><span class="kind">field</span> FeNativeStringView.nativeSpelling</h3>
+<pre class="signature"><code>public string nativeSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.lengthSpelling">
+<h3><span class="kind">field</span> FeNativeStringView.lengthSpelling</h3>
+<pre class="signature"><code>public string lengthSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.FeNativeStringView">
+<h3><span class="kind">constructor</span> FeNativeStringView.FeNativeStringView</h3>
+<pre class="signature"><code>public FeNativeStringView(string name, string data, string length, bool nullMaximum)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeStringView.identity">
+<h3><span class="kind">method</span> FeNativeStringView.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation">
+<h2><span class="kind">class</span> FeNativeRealtimeOperation</h2>
+<pre class="signature"><code>class FeNativeRealtimeOperation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRealtimeOperation.name">
+<h3><span class="kind">field</span> FeNativeRealtimeOperation.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation.nativeFunction">
+<h3><span class="kind">field</span> FeNativeRealtimeOperation.nativeFunction</h3>
+<pre class="signature"><code>public string nativeFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation.ownerIndex">
+<h3><span class="kind">field</span> FeNativeRealtimeOperation.ownerIndex</h3>
+<pre class="signature"><code>public int ownerIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation.parameters">
+<h3><span class="kind">field</span> FeNativeRealtimeOperation.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation.returnType">
+<h3><span class="kind">field</span> FeNativeRealtimeOperation.returnType</h3>
+<pre class="signature"><code>public Node returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeOperation.FeNativeRealtimeOperation">
+<h3><span class="kind">constructor</span> FeNativeRealtimeOperation.FeNativeRealtimeOperation</h3>
+<pre class="signature"><code>public FeNativeRealtimeOperation(string name, string nativeFunction, int ownerIndex, Node returnType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration">
+<h2><span class="kind">class</span> FeNativeRealtimeRegistration</h2>
+<pre class="signature"><code>class FeNativeRealtimeRegistration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRealtimeRegistration.name">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.invocation">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.invocation</h3>
+<pre class="signature"><code>public string invocation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.resource">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.nativeFunction">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.nativeFunction</h3>
+<pre class="signature"><code>public string nativeFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.ownerIndex">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.ownerIndex</h3>
+<pre class="signature"><code>public int ownerIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.sizeIndex">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.sizeIndex</h3>
+<pre class="signature"><code>public int sizeIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.nativeParameters">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.nativeParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.operations">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.operations</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRealtimeOperation&gt; operations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.statusType">
+<h3><span class="kind">field</span> FeNativeRealtimeRegistration.statusType</h3>
+<pre class="signature"><code>public Node statusType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRealtimeRegistration.FeNativeRealtimeRegistration">
+<h3><span class="kind">constructor</span> FeNativeRealtimeRegistration.FeNativeRealtimeRegistration</h3>
+<pre class="signature"><code>public FeNativeRealtimeRegistration(string name, string invocation, string resource, string nativeFunction, int ownerIndex, int sizeIndex, Node statusType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection">
+<h2><span class="kind">class</span> FeNativeCallbackProjection</h2>
+<pre class="signature"><code>class FeNativeCallbackProjection</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallbackProjection.realtime">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.realtime</h3>
+<pre class="signature"><code>public FeNativeRealtimeRegistration? realtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.field">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.record">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.record</h3>
+<pre class="signature"><code>public string record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.contextFields">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.contextFields</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; contextFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.callbackContextIndices">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.callbackContextIndices</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; callbackContextIndices</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.stringArguments">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.stringArguments</h3>
+<pre class="signature"><code>public Map&lt;int, FeNativeStringView&gt; stringArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.ownedArguments">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.ownedArguments</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; ownedArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.oneShot">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.oneShot</h3>
+<pre class="signature"><code>public bool oneShot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.methodName">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.methodName</h3>
+<pre class="signature"><code>public string methodName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.superAfter">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.superAfter</h3>
+<pre class="signature"><code>public string superAfter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.superRefusedResult">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.superRefusedResult</h3>
+<pre class="signature"><code>public bool superRefusedResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.superBeforeArguments">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.superBeforeArguments</h3>
+<pre class="signature"><code>public bool superBeforeArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.scopedSuper">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.scopedSuper</h3>
+<pre class="signature"><code>public bool scopedSuper</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.nativeMethod">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.nativeMethod</h3>
+<pre class="signature"><code>public NativeNode? nativeMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.slotGetter">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.slotGetter</h3>
+<pre class="signature"><code>public NativeNode? slotGetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.actionSetter">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.actionSetter</h3>
+<pre class="signature"><code>public NativeNode? actionSetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.actionGetter">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.actionGetter</h3>
+<pre class="signature"><code>public NativeNode? actionGetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.delegateProtocol">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.delegateProtocol</h3>
+<pre class="signature"><code>public string delegateProtocol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.delegateMethods">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.delegateMethods</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeCallbackProjection&gt; delegateMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.instantiatedScope">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.instantiatedScope</h3>
+<pre class="signature"><code>public string instantiatedScope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.factoryInterface">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.factoryInterface</h3>
+<pre class="signature"><code>public string factoryInterface</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.terminalIndex">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.terminalIndex</h3>
+<pre class="signature"><code>public int terminalIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.superclass">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.superclass</h3>
+<pre class="signature"><code>public string superclass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.initializer">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.initializer</h3>
+<pre class="signature"><code>public NativeNode? initializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.initializerParameters">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.initializerParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; initializerParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.classMethods">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.classMethods</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeCallbackProjection&gt; classMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.mainExecutor">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.mainExecutor</h3>
+<pre class="signature"><code>public bool mainExecutor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.registrationContexts">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.registrationContexts</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; registrationContexts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.contextSpelling">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.contextSpelling</h3>
+<pre class="signature"><code>public string contextSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.registrationStatus">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.registrationStatus</h3>
+<pre class="signature"><code>public string registrationStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.unregisterStatus">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.unregisterStatus</h3>
+<pre class="signature"><code>public string unregisterStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.unregisterArguments">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.unregisterArguments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unregisterArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.registrationResult">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.registrationResult</h3>
+<pre class="signature"><code>public Node? registrationResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.unregisterResult">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.unregisterResult</h3>
+<pre class="signature"><code>public Node? unregisterResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.controlActionIndex">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.controlActionIndex</h3>
+<pre class="signature"><code>public int controlActionIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.capturedPositions">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.capturedPositions</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; capturedPositions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.unregister">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.unregister</h3>
+<pre class="signature"><code>public NativeNode? unregister</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.activationFailure">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.activationFailure</h3>
+<pre class="signature"><code>public string activationFailure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.nativeParameters">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.nativeParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.nativeReturn">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.nativeReturn</h3>
+<pre class="signature"><code>public string nativeReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.interfaceName">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.interfaceName</h3>
+<pre class="signature"><code>public string interfaceName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.parameterIndex">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.contextIndex">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.contextIndex</h3>
+<pre class="signature"><code>public int contextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.callbackContextIndex">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.callbackContextIndex</h3>
+<pre class="signature"><code>public int callbackContextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.parameters">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.returnType">
+<h3><span class="kind">field</span> FeNativeCallbackProjection.returnType</h3>
+<pre class="signature"><code>public Node returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.FeNativeCallbackProjection">
+<h3><span class="kind">constructor</span> FeNativeCallbackProjection.FeNativeCallbackProjection</h3>
+<pre class="signature"><code>public FeNativeCallbackProjection(string interfaceName, int parameterIndex, int contextIndex, int callbackContextIndex, Node returnType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackProjection.isContext">
+<h3><span class="kind">method</span> FeNativeCallbackProjection.isContext</h3>
+<pre class="signature"><code>public bool isContext(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCopiedResult">
+<h2><span class="kind">class</span> FeNativeCopiedResult</h2>
+<pre class="signature"><code>class FeNativeCopiedResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCopiedResult.kind">
+<h3><span class="kind">field</span> FeNativeCopiedResult.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedResult.ownerIndex">
+<h3><span class="kind">field</span> FeNativeCopiedResult.ownerIndex</h3>
+<pre class="signature"><code>public int ownerIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedResult.lengthFunction">
+<h3><span class="kind">field</span> FeNativeCopiedResult.lengthFunction</h3>
+<pre class="signature"><code>public string lengthFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedResult.lengthArguments">
+<h3><span class="kind">field</span> FeNativeCopiedResult.lengthArguments</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; lengthArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedResult.FeNativeCopiedResult">
+<h3><span class="kind">constructor</span> FeNativeCopiedResult.FeNativeCopiedResult</h3>
+<pre class="signature"><code>public FeNativeCopiedResult(string kind, int ownerIndex, string lengthFunction, Vector&lt;int&gt; lengthArguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeOutputOffset">
+<h2><span class="kind">class</span> FeNativeOutputOffset</h2>
+<pre class="signature"><code>class FeNativeOutputOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeOutputOffset.parameterIndex">
+<h3><span class="kind">field</span> FeNativeOutputOffset.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOutputOffset.inputIndex">
+<h3><span class="kind">field</span> FeNativeOutputOffset.inputIndex</h3>
+<pre class="signature"><code>public int inputIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOutputOffset.lengthIndex">
+<h3><span class="kind">field</span> FeNativeOutputOffset.lengthIndex</h3>
+<pre class="signature"><code>public int lengthIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOutputOffset.field">
+<h3><span class="kind">field</span> FeNativeOutputOffset.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOutputOffset.FeNativeOutputOffset">
+<h3><span class="kind">constructor</span> FeNativeOutputOffset.FeNativeOutputOffset</h3>
+<pre class="signature"><code>public FeNativeOutputOffset(int parameterIndex, int inputIndex, int lengthIndex, string field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeResourceOutputBinding">
+<h2><span class="kind">class</span> FeNativeResourceOutputBinding</h2>
+<pre class="signature"><code>class FeNativeResourceOutputBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeResourceOutputBinding.resource">
+<h3><span class="kind">field</span> FeNativeResourceOutputBinding.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceOutputBinding.sizeParameter">
+<h3><span class="kind">field</span> FeNativeResourceOutputBinding.sizeParameter</h3>
+<pre class="signature"><code>public string sizeParameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceOutputBinding.alias">
+<h3><span class="kind">field</span> FeNativeResourceOutputBinding.alias</h3>
+<pre class="signature"><code>public string alias</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeResourceOutputBinding.FeNativeResourceOutputBinding">
+<h3><span class="kind">constructor</span> FeNativeResourceOutputBinding.FeNativeResourceOutputBinding</h3>
+<pre class="signature"><code>public FeNativeResourceOutputBinding(string resource, string sizeParameter, string alias)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeSizedResourceOutput">
+<h2><span class="kind">class</span> FeNativeSizedResourceOutput</h2>
+<pre class="signature"><code>class FeNativeSizedResourceOutput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeSizedResourceOutput.sizeIndex">
+<h3><span class="kind">field</span> FeNativeSizedResourceOutput.sizeIndex</h3>
+<pre class="signature"><code>public int sizeIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeSizedResourceOutput.sizeType">
+<h3><span class="kind">field</span> FeNativeSizedResourceOutput.sizeType</h3>
+<pre class="signature"><code>public Node sizeType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeSizedResourceOutput.nativeFunction">
+<h3><span class="kind">field</span> FeNativeSizedResourceOutput.nativeFunction</h3>
+<pre class="signature"><code>public string nativeFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeSizedResourceOutput.FeNativeSizedResourceOutput">
+<h3><span class="kind">constructor</span> FeNativeSizedResourceOutput.FeNativeSizedResourceOutput</h3>
+<pre class="signature"><code>public FeNativeSizedResourceOutput(int sizeIndex, Node sizeType, string nativeFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput">
+<h2><span class="kind">class</span> FeNativeOwnedOutput</h2>
+<pre class="signature"><code>class FeNativeOwnedOutput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeOwnedOutput.initializer">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.initializer</h3>
+<pre class="signature"><code>public FeNativeInitializer? initializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.sizedResource">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.sizedResource</h3>
+<pre class="signature"><code>public FeNativeSizedResourceOutput? sizedResource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.offset">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.offset</h3>
+<pre class="signature"><code>public FeNativeOutputOffset? offset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.parameterIndex">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.resultName">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.resultName</h3>
+<pre class="signature"><code>public string resultName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.resource">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.statusType">
+<h3><span class="kind">field</span> FeNativeOwnedOutput.statusType</h3>
+<pre class="signature"><code>public Node statusType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.FeNativeOwnedOutput">
+<h3><span class="kind">constructor</span> FeNativeOwnedOutput.FeNativeOwnedOutput</h3>
+<pre class="signature"><code>public FeNativeOwnedOutput(int parameterIndex, string resultName, string resource, Node statusType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeOwnedOutput.hides">
+<h3><span class="kind">method</span> FeNativeOwnedOutput.hides</h3>
+<pre class="signature"><code>public bool hides(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeInitializer">
+<h2><span class="kind">class</span> FeNativeInitializer</h2>
+<pre class="signature"><code>class FeNativeInitializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeInitializer.success">
+<h3><span class="kind">field</span> FeNativeInitializer.success</h3>
+<pre class="signature"><code>public string success</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeInitializer.copiedInput">
+<h3><span class="kind">field</span> FeNativeInitializer.copiedInput</h3>
+<pre class="signature"><code>public int copiedInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeInitializer.length">
+<h3><span class="kind">field</span> FeNativeInitializer.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeInitializer.FeNativeInitializer">
+<h3><span class="kind">constructor</span> FeNativeInitializer.FeNativeInitializer</h3>
+<pre class="signature"><code>public FeNativeInitializer(string success, int copiedInput, int length)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCxxProjection">
+<h2><span class="kind">class</span> FeNativeCxxProjection</h2>
+<pre class="signature"><code>class FeNativeCxxProjection</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCxxProjection.method">
+<h3><span class="kind">field</span> FeNativeCxxProjection.method</h3>
+<pre class="signature"><code>public NativeNode method</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.receiver">
+<h3><span class="kind">field</span> FeNativeCxxProjection.receiver</h3>
+<pre class="signature"><code>public string receiver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.rootOwner">
+<h3><span class="kind">field</span> FeNativeCxxProjection.rootOwner</h3>
+<pre class="signature"><code>public string rootOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.resultRecord">
+<h3><span class="kind">field</span> FeNativeCxxProjection.resultRecord</h3>
+<pre class="signature"><code>public FeNativeRecordInput? resultRecord</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.factoryResult">
+<h3><span class="kind">field</span> FeNativeCxxProjection.factoryResult</h3>
+<pre class="signature"><code>public string factoryResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.success">
+<h3><span class="kind">field</span> FeNativeCxxProjection.success</h3>
+<pre class="signature"><code>public string success</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.statusField">
+<h3><span class="kind">field</span> FeNativeCxxProjection.statusField</h3>
+<pre class="signature"><code>public string statusField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.FeNativeCxxProjection">
+<h3><span class="kind">constructor</span> FeNativeCxxProjection.FeNativeCxxProjection</h3>
+<pre class="signature"><code>public FeNativeCxxProjection(NativeNode method, string receiver, string rootOwner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCxxProjection.identity">
+<h3><span class="kind">method</span> FeNativeCxxProjection.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCopiedInput">
+<h2><span class="kind">class</span> FeNativeCopiedInput</h2>
+<pre class="signature"><code>class FeNativeCopiedInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCopiedInput.ownerIndex">
+<h3><span class="kind">field</span> FeNativeCopiedInput.ownerIndex</h3>
+<pre class="signature"><code>public int ownerIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedInput.inputIndex">
+<h3><span class="kind">field</span> FeNativeCopiedInput.inputIndex</h3>
+<pre class="signature"><code>public int inputIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedInput.lengthIndex">
+<h3><span class="kind">field</span> FeNativeCopiedInput.lengthIndex</h3>
+<pre class="signature"><code>public int lengthIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedInput.resource">
+<h3><span class="kind">field</span> FeNativeCopiedInput.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCopiedInput.FeNativeCopiedInput">
+<h3><span class="kind">constructor</span> FeNativeCopiedInput.FeNativeCopiedInput</h3>
+<pre class="signature"><code>public FeNativeCopiedInput(int ownerIndex, int inputIndex, int lengthIndex, string resource)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRecordPath">
+<h2><span class="kind">class</span> FeNativeRecordPath</h2>
+<pre class="signature"><code>class FeNativeRecordPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRecordPath.enumIdentity">
+<h3><span class="kind">field</span> FeNativeRecordPath.enumIdentity</h3>
+<pre class="signature"><code>public string enumIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordPath.fields">
+<h3><span class="kind">field</span> FeNativeRecordPath.fields</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordPath.pointers">
+<h3><span class="kind">field</span> FeNativeRecordPath.pointers</h3>
+<pre class="signature"><code>public Vector&lt;bool&gt; pointers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordPath.valueType">
+<h3><span class="kind">field</span> FeNativeRecordPath.valueType</h3>
+<pre class="signature"><code>public Node valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordPath.identity">
+<h3><span class="kind">method</span> FeNativeRecordPath.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot">
+<h2><span class="kind">class</span> FeNativeRecordSnapshot</h2>
+<pre class="signature"><code>class FeNativeRecordSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeRecordSnapshot.guardPath">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.guardPath</h3>
+<pre class="signature"><code>public FeNativeRecordPath? guardPath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.guardConstant">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.guardConstant</h3>
+<pre class="signature"><code>public string guardConstant</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.strings">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.strings</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeRecordPath&gt; strings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.byteSpan">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.byteSpan</h3>
+<pre class="signature"><code>public bool byteSpan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.resultName">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.resultName</h3>
+<pre class="signature"><code>public string resultName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.fields">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.fields</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRecordInputField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.paths">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.paths</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRecordPath&gt; paths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.byteField">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.byteField</h3>
+<pre class="signature"><code>public string byteField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.bytePaths">
+<h3><span class="kind">field</span> FeNativeRecordSnapshot.bytePaths</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRecordPath&gt; bytePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeRecordSnapshot.identity">
+<h3><span class="kind">method</span> FeNativeRecordSnapshot.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod">
+<h2><span class="kind">class</span> FeNativeCallbackTableMethod</h2>
+<pre class="signature"><code>class FeNativeCallbackTableMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallbackTableMethod.name">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.field">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.parameters">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.returnType">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.returnType</h3>
+<pre class="signature"><code>public Node returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.nativeParameters">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.nativeParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.nativeReturn">
+<h3><span class="kind">field</span> FeNativeCallbackTableMethod.nativeReturn</h3>
+<pre class="signature"><code>public string nativeReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableMethod.FeNativeCallbackTableMethod">
+<h3><span class="kind">constructor</span> FeNativeCallbackTableMethod.FeNativeCallbackTableMethod</h3>
+<pre class="signature"><code>public FeNativeCallbackTableMethod(string name, string field, Node returnType, string nativeReturn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection">
+<h2><span class="kind">class</span> FeNativeCallbackTableProjection</h2>
+<pre class="signature"><code>class FeNativeCallbackTableProjection</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallbackTableProjection.resource">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.interfaceName">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.interfaceName</h3>
+<pre class="signature"><code>public string interfaceName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.nativeType">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.nativeType</h3>
+<pre class="signature"><code>public string nativeType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.context">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.context</h3>
+<pre class="signature"><code>public string context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.contextIndex">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.contextIndex</h3>
+<pre class="signature"><code>public int contextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.methods">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.methods</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeCallbackTableMethod&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.label">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.reopen">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.reopen</h3>
+<pre class="signature"><code>public string reopen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.releaseField">
+<h3><span class="kind">field</span> FeNativeCallbackTableProjection.releaseField</h3>
+<pre class="signature"><code>public string releaseField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.FeNativeCallbackTableProjection">
+<h3><span class="kind">constructor</span> FeNativeCallbackTableProjection.FeNativeCallbackTableProjection</h3>
+<pre class="signature"><code>public FeNativeCallbackTableProjection(string resource, string interfaceName, string nativeType, string context, int contextIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallbackTableProjection.identity">
+<h3><span class="kind">method</span> FeNativeCallbackTableProjection.identity</h3>
+<pre class="signature"><code>public string identity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod">
+<h2><span class="kind">class</span> FeNativeDispatchMethod</h2>
+<pre class="signature"><code>class FeNativeDispatchMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeDispatchMethod.name">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.slot">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.slot</h3>
+<pre class="signature"><code>public string slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.names">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.parameters">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.returnType">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.returnType</h3>
+<pre class="signature"><code>public Node returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.nativeParameters">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.nativeParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.nativeReturn">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.nativeReturn</h3>
+<pre class="signature"><code>public string nativeReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.tableType">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.tableType</h3>
+<pre class="signature"><code>public string tableType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.resources">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.resources</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; resources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.outputPosition">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.outputPosition</h3>
+<pre class="signature"><code>public int outputPosition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.outputResource">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.outputResource</h3>
+<pre class="signature"><code>public string outputResource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.outputSpelling">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.outputSpelling</h3>
+<pre class="signature"><code>public string outputSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.status">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.status</h3>
+<pre class="signature"><code>public string status</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.resultClass">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.resultClass</h3>
+<pre class="signature"><code>public string resultClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.outputFree">
+<h3><span class="kind">field</span> FeNativeDispatchMethod.outputFree</h3>
+<pre class="signature"><code>public string outputFree</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeDispatchMethod.FeNativeDispatchMethod">
+<h3><span class="kind">constructor</span> FeNativeDispatchMethod.FeNativeDispatchMethod</h3>
+<pre class="signature"><code>public FeNativeDispatchMethod(string name, string slot, Node returnType, string nativeReturn, string tableType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeComSinkMethod">
+<h2><span class="kind">class</span> FeNativeComSinkMethod</h2>
+<pre class="signature"><code>class FeNativeComSinkMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeComSinkMethod.name">
+<h3><span class="kind">field</span> FeNativeComSinkMethod.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSinkMethod.slot">
+<h3><span class="kind">field</span> FeNativeComSinkMethod.slot</h3>
+<pre class="signature"><code>public string slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSinkMethod.nativeParameters">
+<h3><span class="kind">field</span> FeNativeComSinkMethod.nativeParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSinkMethod.nativeReturn">
+<h3><span class="kind">field</span> FeNativeComSinkMethod.nativeReturn</h3>
+<pre class="signature"><code>public string nativeReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSinkMethod.FeNativeComSinkMethod">
+<h3><span class="kind">constructor</span> FeNativeComSinkMethod.FeNativeComSinkMethod</h3>
+<pre class="signature"><code>public FeNativeComSinkMethod(string name, string slot, string nativeReturn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeComSink">
+<h2><span class="kind">class</span> FeNativeComSink</h2>
+<pre class="signature"><code>class FeNativeComSink</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeComSink.resource">
+<h3><span class="kind">field</span> FeNativeComSink.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.handler">
+<h3><span class="kind">field</span> FeNativeComSink.handler</h3>
+<pre class="signature"><code>public string handler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.nativeType">
+<h3><span class="kind">field</span> FeNativeComSink.nativeType</h3>
+<pre class="signature"><code>public string nativeType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.tableType">
+<h3><span class="kind">field</span> FeNativeComSink.tableType</h3>
+<pre class="signature"><code>public string tableType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.tableRecord">
+<h3><span class="kind">field</span> FeNativeComSink.tableRecord</h3>
+<pre class="signature"><code>public string tableRecord</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.queryParameters">
+<h3><span class="kind">field</span> FeNativeComSink.queryParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; queryParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.countParameter">
+<h3><span class="kind">field</span> FeNativeComSink.countParameter</h3>
+<pre class="signature"><code>public string countParameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.countType">
+<h3><span class="kind">field</span> FeNativeComSink.countType</h3>
+<pre class="signature"><code>public string countType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.statusType">
+<h3><span class="kind">field</span> FeNativeComSink.statusType</h3>
+<pre class="signature"><code>public string statusType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.iids">
+<h3><span class="kind">field</span> FeNativeComSink.iids</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; iids</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.methods">
+<h3><span class="kind">field</span> FeNativeComSink.methods</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeComSinkMethod&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.source">
+<h3><span class="kind">field</span> FeNativeComSink.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.sourceType">
+<h3><span class="kind">field</span> FeNativeComSink.sourceType</h3>
+<pre class="signature"><code>public string sourceType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.sourceTable">
+<h3><span class="kind">field</span> FeNativeComSink.sourceTable</h3>
+<pre class="signature"><code>public string sourceTable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.registerMethod">
+<h3><span class="kind">field</span> FeNativeComSink.registerMethod</h3>
+<pre class="signature"><code>public string registerMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.registerSlot">
+<h3><span class="kind">field</span> FeNativeComSink.registerSlot</h3>
+<pre class="signature"><code>public string registerSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.registerStatus">
+<h3><span class="kind">field</span> FeNativeComSink.registerStatus</h3>
+<pre class="signature"><code>public string registerStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.sinkPosition">
+<h3><span class="kind">field</span> FeNativeComSink.sinkPosition</h3>
+<pre class="signature"><code>public int sinkPosition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.sinkSpelling">
+<h3><span class="kind">field</span> FeNativeComSink.sinkSpelling</h3>
+<pre class="signature"><code>public string sinkSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.cookieType">
+<h3><span class="kind">field</span> FeNativeComSink.cookieType</h3>
+<pre class="signature"><code>public string cookieType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.unregisterMethod">
+<h3><span class="kind">field</span> FeNativeComSink.unregisterMethod</h3>
+<pre class="signature"><code>public string unregisterMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.unregisterSlot">
+<h3><span class="kind">field</span> FeNativeComSink.unregisterSlot</h3>
+<pre class="signature"><code>public string unregisterSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.unregisterStatus">
+<h3><span class="kind">field</span> FeNativeComSink.unregisterStatus</h3>
+<pre class="signature"><code>public string unregisterStatus</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.activationFailure">
+<h3><span class="kind">field</span> FeNativeComSink.activationFailure</h3>
+<pre class="signature"><code>public string activationFailure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComSink.FeNativeComSink">
+<h3><span class="kind">constructor</span> FeNativeComSink.FeNativeComSink</h3>
+<pre class="signature"><code>public FeNativeComSink(string resource, string handler)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeComInterface">
+<h2><span class="kind">class</span> FeNativeComInterface</h2>
+<pre class="signature"><code>class FeNativeComInterface</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeComInterface.resource">
+<h3><span class="kind">field</span> FeNativeComInterface.resource</h3>
+<pre class="signature"><code>public string resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.nativeType">
+<h3><span class="kind">field</span> FeNativeComInterface.nativeType</h3>
+<pre class="signature"><code>public string nativeType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.tableType">
+<h3><span class="kind">field</span> FeNativeComInterface.tableType</h3>
+<pre class="signature"><code>public string tableType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.statusType">
+<h3><span class="kind">field</span> FeNativeComInterface.statusType</h3>
+<pre class="signature"><code>public string statusType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.iidType">
+<h3><span class="kind">field</span> FeNativeComInterface.iidType</h3>
+<pre class="signature"><code>public string iidType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.iid">
+<h3><span class="kind">field</span> FeNativeComInterface.iid</h3>
+<pre class="signature"><code>public string iid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.unknownIid">
+<h3><span class="kind">field</span> FeNativeComInterface.unknownIid</h3>
+<pre class="signature"><code>public string unknownIid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeComInterface.FeNativeComInterface">
+<h3><span class="kind">constructor</span> FeNativeComInterface.FeNativeComInterface</h3>
+<pre class="signature"><code>public FeNativeComInterface(string resource, string nativeType, string tableType, string statusType, string iidType, string iid, string unknownIid)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeJavaMember">
+<h2><span class="kind">class</span> FeNativeJavaMember</h2>
+<pre class="signature"><code>class FeNativeJavaMember</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeJavaMember.kind">
+<h3><span class="kind">field</span> FeNativeJavaMember.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.owner">
+<h3><span class="kind">field</span> FeNativeJavaMember.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.binaryName">
+<h3><span class="kind">field</span> FeNativeJavaMember.binaryName</h3>
+<pre class="signature"><code>public string binaryName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.memberName">
+<h3><span class="kind">field</span> FeNativeJavaMember.memberName</h3>
+<pre class="signature"><code>public string memberName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.descriptor">
+<h3><span class="kind">field</span> FeNativeJavaMember.descriptor</h3>
+<pre class="signature"><code>public string descriptor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.identity">
+<h3><span class="kind">field</span> FeNativeJavaMember.identity</h3>
+<pre class="signature"><code>public string identity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.staticMember">
+<h3><span class="kind">field</span> FeNativeJavaMember.staticMember</h3>
+<pre class="signature"><code>public bool staticMember</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.parameters">
+<h3><span class="kind">field</span> FeNativeJavaMember.parameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.result">
+<h3><span class="kind">field</span> FeNativeJavaMember.result</h3>
+<pre class="signature"><code>public string result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.executor">
+<h3><span class="kind">field</span> FeNativeJavaMember.executor</h3>
+<pre class="signature"><code>public string executor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.FeNativeJavaMember">
+<h3><span class="kind">constructor</span> FeNativeJavaMember.FeNativeJavaMember</h3>
+<pre class="signature"><code>public FeNativeJavaMember(string kind, string owner, string binaryName, string memberName, string descriptor, string identity, bool staticMember, Vector&lt;string&gt; parameters, string result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaMember.key">
+<h3><span class="kind">method</span> FeNativeJavaMember.key</h3>
+<pre class="signature"><code>public string key()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeJavaNative">
+<h2><span class="kind">class</span> FeNativeJavaNative</h2>
+<pre class="signature"><code>class FeNativeJavaNative</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeJavaNative.name">
+<h3><span class="kind">field</span> FeNativeJavaNative.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.descriptor">
+<h3><span class="kind">field</span> FeNativeJavaNative.descriptor</h3>
+<pre class="signature"><code>public string descriptor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.identity">
+<h3><span class="kind">field</span> FeNativeJavaNative.identity</h3>
+<pre class="signature"><code>public string identity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.staticMember">
+<h3><span class="kind">field</span> FeNativeJavaNative.staticMember</h3>
+<pre class="signature"><code>public bool staticMember</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.parameters">
+<h3><span class="kind">field</span> FeNativeJavaNative.parameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.result">
+<h3><span class="kind">field</span> FeNativeJavaNative.result</h3>
+<pre class="signature"><code>public string result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.writable">
+<h3><span class="kind">field</span> FeNativeJavaNative.writable</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; writable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.FeNativeJavaNative">
+<h3><span class="kind">constructor</span> FeNativeJavaNative.FeNativeJavaNative</h3>
+<pre class="signature"><code>public FeNativeJavaNative(string name, string descriptor, string identity, bool staticMember, Vector&lt;string&gt; parameters, string result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNative.key">
+<h3><span class="kind">method</span> FeNativeJavaNative.key</h3>
+<pre class="signature"><code>public string key()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeJavaNatives">
+<h2><span class="kind">class</span> FeNativeJavaNatives</h2>
+<pre class="signature"><code>class FeNativeJavaNatives</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeJavaNatives.owner">
+<h3><span class="kind">field</span> FeNativeJavaNatives.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.binaryName">
+<h3><span class="kind">field</span> FeNativeJavaNatives.binaryName</h3>
+<pre class="signature"><code>public string binaryName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.className">
+<h3><span class="kind">field</span> FeNativeJavaNatives.className</h3>
+<pre class="signature"><code>public string className</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.handler">
+<h3><span class="kind">field</span> FeNativeJavaNatives.handler</h3>
+<pre class="signature"><code>public string handler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.failure">
+<h3><span class="kind">field</span> FeNativeJavaNatives.failure</h3>
+<pre class="signature"><code>public string failure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.executor">
+<h3><span class="kind">field</span> FeNativeJavaNatives.executor</h3>
+<pre class="signature"><code>public string executor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.methods">
+<h3><span class="kind">field</span> FeNativeJavaNatives.methods</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeJavaNative&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.FeNativeJavaNatives">
+<h3><span class="kind">constructor</span> FeNativeJavaNatives.FeNativeJavaNatives</h3>
+<pre class="signature"><code>public FeNativeJavaNatives(string owner, string binaryName, string className, string handler, string failure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeJavaNatives.key">
+<h3><span class="kind">method</span> FeNativeJavaNatives.key</h3>
+<pre class="signature"><code>public string key()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeCallContract">
+<h2><span class="kind">class</span> FeNativeCallContract</h2>
+<pre class="signature"><code>class FeNativeCallContract</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeCallContract.errorOutputs">
+<h3><span class="kind">field</span> FeNativeCallContract.errorOutputs</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; errorOutputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.javaMember">
+<h3><span class="kind">field</span> FeNativeCallContract.javaMember</h3>
+<pre class="signature"><code>public FeNativeJavaMember? javaMember</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.javaNatives">
+<h3><span class="kind">field</span> FeNativeCallContract.javaNatives</h3>
+<pre class="signature"><code>public FeNativeJavaNatives? javaNatives</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.callbackTable">
+<h3><span class="kind">field</span> FeNativeCallContract.callbackTable</h3>
+<pre class="signature"><code>public FeNativeCallbackTableProjection? callbackTable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.dispatchMethod">
+<h3><span class="kind">field</span> FeNativeCallContract.dispatchMethod</h3>
+<pre class="signature"><code>public FeNativeDispatchMethod? dispatchMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.comInterface">
+<h3><span class="kind">field</span> FeNativeCallContract.comInterface</h3>
+<pre class="signature"><code>public FeNativeComInterface? comInterface</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.comSink">
+<h3><span class="kind">field</span> FeNativeCallContract.comSink</h3>
+<pre class="signature"><code>public FeNativeComSink? comSink</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.cxxMethod">
+<h3><span class="kind">field</span> FeNativeCallContract.cxxMethod</h3>
+<pre class="signature"><code>public FeNativeCxxProjection? cxxMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.copiedInput">
+<h3><span class="kind">field</span> FeNativeCallContract.copiedInput</h3>
+<pre class="signature"><code>public FeNativeCopiedInput? copiedInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.recordSnapshot">
+<h3><span class="kind">field</span> FeNativeCallContract.recordSnapshot</h3>
+<pre class="signature"><code>public FeNativeRecordSnapshot? recordSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.copiedResult">
+<h3><span class="kind">field</span> FeNativeCallContract.copiedResult</h3>
+<pre class="signature"><code>public FeNativeCopiedResult? copiedResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.boundParameter">
+<h3><span class="kind">field</span> FeNativeCallContract.boundParameter</h3>
+<pre class="signature"><code>public int boundParameter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.boundConstant">
+<h3><span class="kind">field</span> FeNativeCallContract.boundConstant</h3>
+<pre class="signature"><code>public string boundConstant</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.variadicArguments">
+<h3><span class="kind">field</span> FeNativeCallContract.variadicArguments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; variadicArguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.transparentParameters">
+<h3><span class="kind">field</span> FeNativeCallContract.transparentParameters</h3>
+<pre class="signature"><code>public Vector&lt;bool&gt; transparentParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.ownedOutput">
+<h3><span class="kind">field</span> FeNativeCallContract.ownedOutput</h3>
+<pre class="signature"><code>public FeNativeOwnedOutput? ownedOutput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.recordOutput">
+<h3><span class="kind">field</span> FeNativeCallContract.recordOutput</h3>
+<pre class="signature"><code>public FeNativeRecordOutput? recordOutput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.executor">
+<h3><span class="kind">field</span> FeNativeCallContract.executor</h3>
+<pre class="signature"><code>public string executor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.objectiveCMethod">
+<h3><span class="kind">field</span> FeNativeCallContract.objectiveCMethod</h3>
+<pre class="signature"><code>public NativeNode? objectiveCMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.callbacks">
+<h3><span class="kind">field</span> FeNativeCallContract.callbacks</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeCallbackProjection&gt; callbacks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.resourceParameters">
+<h3><span class="kind">field</span> FeNativeCallContract.resourceParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; resourceParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.resourceResult">
+<h3><span class="kind">field</span> FeNativeCallContract.resourceResult</h3>
+<pre class="signature"><code>public string resourceResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.borrowedResultOwner">
+<h3><span class="kind">field</span> FeNativeCallContract.borrowedResultOwner</h3>
+<pre class="signature"><code>public int borrowedResultOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.nonnullParameters">
+<h3><span class="kind">field</span> FeNativeCallContract.nonnullParameters</h3>
+<pre class="signature"><code>public Vector&lt;bool&gt; nonnullParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.readOnlyBorrows">
+<h3><span class="kind">field</span> FeNativeCallContract.readOnlyBorrows</h3>
+<pre class="signature"><code>public Vector&lt;bool&gt; readOnlyBorrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.nonnullReturn">
+<h3><span class="kind">field</span> FeNativeCallContract.nonnullReturn</h3>
+<pre class="signature"><code>public bool nonnullReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.realtimeSafe">
+<h3><span class="kind">field</span> FeNativeCallContract.realtimeSafe</h3>
+<pre class="signature"><code>public bool realtimeSafe</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.recordInputs">
+<h3><span class="kind">field</span> FeNativeCallContract.recordInputs</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeRecordInput?&gt; recordInputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.recordTypes">
+<h3><span class="kind">field</span> FeNativeCallContract.recordTypes</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeRecordInput&gt; recordTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.FeNativeCallContract">
+<h3><span class="kind">constructor</span> FeNativeCallContract.FeNativeCallContract</h3>
+<pre class="signature"><code>public FeNativeCallContract()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.returnsOwned">
+<h3><span class="kind">method</span> FeNativeCallContract.returnsOwned</h3>
+<pre class="signature"><code>public bool returnsOwned()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeCallContract.adapterSymbol">
+<h3><span class="kind">method</span> FeNativeCallContract.adapterSymbol</h3>
+<pre class="signature"><code>public string adapterSymbol(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration">
+<h2><span class="kind">class</span> FeNativeImportedDeclaration</h2>
+<pre class="signature"><code>class FeNativeImportedDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeNativeImportedDeclaration.objectiveCProtocol">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.objectiveCProtocol</h3>
+<pre class="signature"><code>public bool objectiveCProtocol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.unmanagedRelease">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.unmanagedRelease</h3>
+<pre class="signature"><code>public string unmanagedRelease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.invocation">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.invocation</h3>
+<pre class="signature"><code>public string invocation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.resourceQueryType">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.resourceQueryType</h3>
+<pre class="signature"><code>public string resourceQueryType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.resourceDiscriminatorType">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.resourceDiscriminatorType</h3>
+<pre class="signature"><code>public string resourceDiscriminatorType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.privateFields">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.privateFields</h3>
+<pre class="signature"><code>public bool privateFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.resource">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.resource</h3>
+<pre class="signature"><code>public FeNativeResourceBinding? resource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.declaration">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.declaration</h3>
+<pre class="signature"><code>public Node declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.module">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.module</h3>
+<pre class="signature"><code>public string module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.header">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.header</h3>
+<pre class="signature"><code>public string header</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.headers">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.headers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; headers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.typeSpelling">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.typeSpelling</h3>
+<pre class="signature"><code>public string typeSpelling</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.readOnly">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.readOnly</h3>
+<pre class="signature"><code>public bool readOnly</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.valueOnly">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.valueOnly</h3>
+<pre class="signature"><code>public bool valueOnly</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.callContract">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.callContract</h3>
+<pre class="signature"><code>public FeNativeCallContract? callContract</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.fieldContracts">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.fieldContracts</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeCallContract&gt; fieldContracts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.coalesced">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.coalesced</h3>
+<pre class="signature"><code>public bool coalesced</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.generatedInput">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.generatedInput</h3>
+<pre class="signature"><code>public bool generatedInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.language">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.language</h3>
+<pre class="signature"><code>public string language</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.methods">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.methods</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeCallContract&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.nativeAncestors">
+<h3><span class="kind">field</span> FeNativeImportedDeclaration.nativeAncestors</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; nativeAncestors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeNativeImportedDeclaration.FeNativeImportedDeclaration">
+<h3><span class="kind">constructor</span> FeNativeImportedDeclaration.FeNativeImportedDeclaration</h3>
+<pre class="signature"><code>public FeNativeImportedDeclaration(Node declaration, string module, string header, string typeSpelling = &quot;&quot;, bool readOnly = false, FeNativeCallContract? callContract = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalTest">
+<h2><span class="kind">class</span> FeConditionalTest</h2>
+<pre class="signature"><code>class FeConditionalTest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalTest.path">
+<h3><span class="kind">field</span> FeConditionalTest.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.name">
+<h3><span class="kind">field</span> FeConditionalTest.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.line">
+<h3><span class="kind">field</span> FeConditionalTest.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.col">
+<h3><span class="kind">field</span> FeConditionalTest.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.local">
+<h3><span class="kind">field</span> FeConditionalTest.local</h3>
+<pre class="signature"><code>public bool local</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.lineText">
+<h3><span class="kind">field</span> FeConditionalTest.lineText</h3>
+<pre class="signature"><code>public string lineText</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.recorded">
+<h3><span class="kind">field</span> FeConditionalTest.recorded</h3>
+<pre class="signature"><code>public bool recorded</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalTest.FeConditionalTest">
+<h3><span class="kind">constructor</span> FeConditionalTest.FeConditionalTest</h3>
+<pre class="signature"><code>public FeConditionalTest(string path, string name, int line, int col, bool local, string lineText)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionalFailure">
+<h2><span class="kind">class</span> FeConditionalFailure</h2>
+<pre class="signature"><code>class FeConditionalFailure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionalFailure.message">
+<h3><span class="kind">field</span> FeConditionalFailure.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.file">
+<h3><span class="kind">field</span> FeConditionalFailure.file</h3>
+<pre class="signature"><code>public string file</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.line">
+<h3><span class="kind">field</span> FeConditionalFailure.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.col">
+<h3><span class="kind">field</span> FeConditionalFailure.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.lineText">
+<h3><span class="kind">field</span> FeConditionalFailure.lineText</h3>
+<pre class="signature"><code>public string lineText</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.FeConditionalFailure">
+<h3><span class="kind">constructor</span> FeConditionalFailure.FeConditionalFailure</h3>
+<pre class="signature"><code>public FeConditionalFailure(string message, string file, int line, int col, string lineText)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionalFailure.render">
+<h3><span class="kind">method</span> FeConditionalFailure.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeConditionedSource">
+<h2><span class="kind">class</span> FeConditionedSource</h2>
+<pre class="signature"><code>class FeConditionedSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeConditionedSource.text">
+<h3><span class="kind">field</span> FeConditionedSource.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionedSource.tests">
+<h3><span class="kind">field</span> FeConditionedSource.tests</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalTest&gt; tests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionedSource.failure">
+<h3><span class="kind">field</span> FeConditionedSource.failure</h3>
+<pre class="signature"><code>public FeConditionalFailure? failure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeConditionedSource.FeConditionedSource">
+<h3><span class="kind">constructor</span> FeConditionedSource.FeConditionedSource</h3>
+<pre class="signature"><code>public FeConditionedSource(string text, Vector&lt;FeConditionalTest&gt; tests, FeConditionalFailure? failure = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeResolvedSource">
+<h2><span class="kind">class</span> FeResolvedSource</h2>
+<pre class="signature"><code>class FeResolvedSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeResolvedSource.nativeDeclarations">
+<h3><span class="kind">field</span> FeResolvedSource.nativeDeclarations</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeImportedDeclaration&gt; nativeDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.conditionalTests">
+<h3><span class="kind">field</span> FeResolvedSource.conditionalTests</h3>
+<pre class="signature"><code>public Vector&lt;FeConditionalTest&gt; conditionalTests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.userSource">
+<h3><span class="kind">field</span> FeResolvedSource.userSource</h3>
+<pre class="signature"><code>public string userSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.source">
+<h3><span class="kind">field</span> FeResolvedSource.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.stdlibSource">
+<h3><span class="kind">field</span> FeResolvedSource.stdlibSource</h3>
+<pre class="signature"><code>public string stdlibSource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.userLines">
+<h3><span class="kind">field</span> FeResolvedSource.userLines</h3>
+<pre class="signature"><code>public Vector&lt;FeLine&gt; userLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.dependencies">
+<h3><span class="kind">field</span> FeResolvedSource.dependencies</h3>
+<pre class="signature"><code>public FeDependencyGraph dependencies</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.strictImports">
+<h3><span class="kind">field</span> FeResolvedSource.strictImports</h3>
+<pre class="signature"><code>public bool strictImports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.preludeDisabled">
+<h3><span class="kind">field</span> FeResolvedSource.preludeDisabled</h3>
+<pre class="signature"><code>public bool preludeDisabled</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.stdlibLineCount">
+<h3><span class="kind">field</span> FeResolvedSource.stdlibLineCount</h3>
+<pre class="signature"><code>public int stdlibLineCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.rootSourcePath">
+<h3><span class="kind">field</span> FeResolvedSource.rootSourcePath</h3>
+<pre class="signature"><code>public string rootSourcePath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.stdlibSnapshot">
+<h3><span class="kind">field</span> FeResolvedSource.stdlibSnapshot</h3>
+<pre class="signature"><code>public FeStdlibRootSnapshot stdlibSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.FeResolvedSource">
+<h3><span class="kind">constructor</span> FeResolvedSource.FeResolvedSource</h3>
+<pre class="signature"><code>public FeResolvedSource(string userSource, string source, string stdlibSource, Vector&lt;FeLine&gt; userLines, FeDependencyGraph dependencies, bool strictImports, int stdlibLineCount, string rootSourcePath, FeStdlibRootSnapshot stdlibSnapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeResolvedSource.userLineForCombined">
+<h3><span class="kind">method</span> FeResolvedSource.userLineForCombined</h3>
+<pre class="signature"><code>public FeLine? userLineForCombined(int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDiagnosticSources">
+<h2><span class="kind">class</span> FeDiagnosticSources</h2>
+<pre class="signature"><code>class FeDiagnosticSources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDiagnosticSources.resolved">
+<h3><span class="kind">field</span> FeDiagnosticSources.resolved</h3>
+<pre class="signature"><code>class FeResolvedSource? resolved</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDiagnosticSources.rootDisplay">
+<h3><span class="kind">field</span> FeDiagnosticSources.rootDisplay</h3>
+<pre class="signature"><code>class string rootDisplay</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDiagnosticSources.configure">
+<h3><span class="kind">method</span> FeDiagnosticSources.configure</h3>
+<pre class="signature"><code>class void configure(FeResolvedSource resolved, string rootDisplay)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDiagnosticSources.render">
+<h3><span class="kind">method</span> FeDiagnosticSources.render</h3>
+<pre class="signature"><code>class string render(string message, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDiagnosticSources.fail">
+<h3><span class="kind">method</span> FeDiagnosticSources.fail</h3>
+<pre class="signature"><code>class void fail(string message, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDirectiveRange">
+<h2><span class="kind">class</span> FeDirectiveRange</h2>
+<pre class="signature"><code>class FeDirectiveRange</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDirectiveRange.start">
+<h3><span class="kind">field</span> FeDirectiveRange.start</h3>
+<pre class="signature"><code>public int start</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveRange.end">
+<h3><span class="kind">field</span> FeDirectiveRange.end</h3>
+<pre class="signature"><code>public int end</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveRange.FeDirectiveRange">
+<h3><span class="kind">constructor</span> FeDirectiveRange.FeDirectiveRange</h3>
+<pre class="signature"><code>public FeDirectiveRange(int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDirectiveCache">
+<h2><span class="kind">interface</span> FeDirectiveCache</h2>
+<pre class="signature"><code>interface FeDirectiveCache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDirectiveCache.load">
+<h3><span class="kind">method</span> FeDirectiveCache.load</h3>
+<pre class="signature"><code>Vector&lt;FeDirectiveRange&gt;? load(string source, string grammar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirectiveCache.store">
+<h3><span class="kind">method</span> FeDirectiveCache.store</h3>
+<pre class="signature"><code>void store(string source, string grammar, Vector&lt;FeDirectiveRange&gt; ranges)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeDirective">
+<h2><span class="kind">class</span> FeDirective</h2>
+<pre class="signature"><code>class FeDirective</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeDirective.kind">
+<h3><span class="kind">field</span> FeDirective.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirective.payload">
+<h3><span class="kind">field</span> FeDirective.payload</h3>
+<pre class="signature"><code>public string payload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirective.start">
+<h3><span class="kind">field</span> FeDirective.start</h3>
+<pre class="signature"><code>public int start</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirective.end">
+<h3><span class="kind">field</span> FeDirective.end</h3>
+<pre class="signature"><code>public int end</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeDirective.FeDirective">
+<h3><span class="kind">constructor</span> FeDirective.FeDirective</h3>
+<pre class="signature"><code>public FeDirective(string kind, string payload, int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic">
+<h2><span class="kind">class</span> FeVisibilityDiagnostic</h2>
+<pre class="signature"><code>class FeVisibilityDiagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeVisibilityDiagnostic.message">
+<h3><span class="kind">field</span> FeVisibilityDiagnostic.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.sourceFile">
+<h3><span class="kind">field</span> FeVisibilityDiagnostic.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.line">
+<h3><span class="kind">field</span> FeVisibilityDiagnostic.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.col">
+<h3><span class="kind">field</span> FeVisibilityDiagnostic.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.sourceLine">
+<h3><span class="kind">field</span> FeVisibilityDiagnostic.sourceLine</h3>
+<pre class="signature"><code>public string sourceLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.FeVisibilityDiagnostic">
+<h3><span class="kind">constructor</span> FeVisibilityDiagnostic.FeVisibilityDiagnostic</h3>
+<pre class="signature"><code>public FeVisibilityDiagnostic(string message, string sourceFile, int line, int col, string sourceLine)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityDiagnostic.render">
+<h3><span class="kind">method</span> FeVisibilityDiagnostic.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeStdlibSymbolIndexResult">
+<h2><span class="kind">class</span> FeStdlibSymbolIndexResult</h2>
+<pre class="signature"><code>class FeStdlibSymbolIndexResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeStdlibSymbolIndexResult.success">
+<h3><span class="kind">field</span> FeStdlibSymbolIndexResult.success</h3>
+<pre class="signature"><code>public bool success</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibSymbolIndexResult.diagnostic">
+<h3><span class="kind">field</span> FeStdlibSymbolIndexResult.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeStdlibSymbolIndexResult.FeStdlibSymbolIndexResult">
+<h3><span class="kind">constructor</span> FeStdlibSymbolIndexResult.FeStdlibSymbolIndexResult</h3>
+<pre class="signature"><code>public FeStdlibSymbolIndexResult(bool success, string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FeVisibilityCheckResult">
+<h2><span class="kind">class</span> FeVisibilityCheckResult</h2>
+<pre class="signature"><code>class FeVisibilityCheckResult</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FeVisibilityCheckResult.success">
+<h3><span class="kind">field</span> FeVisibilityCheckResult.success</h3>
+<pre class="signature"><code>public bool success</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityCheckResult.diagnostic">
+<h3><span class="kind">field</span> FeVisibilityCheckResult.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityCheckResult.diagnostics">
+<h3><span class="kind">field</span> FeVisibilityCheckResult.diagnostics</h3>
+<pre class="signature"><code>public Vector&lt;FeVisibilityDiagnostic&gt; diagnostics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityCheckResult.visibleTypeParameters">
+<h3><span class="kind">field</span> FeVisibilityCheckResult.visibleTypeParameters</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; visibleTypeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FeVisibilityCheckResult.FeVisibilityCheckResult">
+<h3><span class="kind">constructor</span> FeVisibilityCheckResult.FeVisibilityCheckResult</h3>
+<pre class="signature"><code>public FeVisibilityCheckResult(bool success, string diagnostic, Vector&lt;FeVisibilityDiagnostic&gt; diagnostics)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

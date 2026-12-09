@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.ownership.Calls · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.ownership.Calls</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#OwnershipBoundary"><code>OwnershipBoundary</code></a> <span class="kind">class</span> </li>
+<li><a href="#OwnershipCallOperand"><code>OwnershipCallOperand</code></a> <span class="kind">class</span> </li>
+<li><a href="#OwnershipCallPlan"><code>OwnershipCallPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallOwnershipLowerer"><code>CallOwnershipLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="OwnershipBoundary">
+<h2><span class="kind">class</span> OwnershipBoundary</h2>
+<pre class="signature"><code>class OwnershipBoundary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="OwnershipBoundary.declarations">
+<h3><span class="kind">field</span> OwnershipBoundary.declarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.prefix">
+<h3><span class="kind">field</span> OwnershipBoundary.prefix</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; prefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.handoffs">
+<h3><span class="kind">field</span> OwnershipBoundary.handoffs</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; handoffs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.suffix">
+<h3><span class="kind">field</span> OwnershipBoundary.suffix</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; suffix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.resultOwned">
+<h3><span class="kind">field</span> OwnershipBoundary.resultOwned</h3>
+<pre class="signature"><code>public bool resultOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.overrideKeys">
+<h3><span class="kind">field</span> OwnershipBoundary.overrideKeys</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; overrideKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.overrideHadValues">
+<h3><span class="kind">field</span> OwnershipBoundary.overrideHadValues</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; overrideHadValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.overridePreviousValues">
+<h3><span class="kind">field</span> OwnershipBoundary.overridePreviousValues</h3>
+<pre class="signature"><code>private Vector&lt;ExpressionOverride&gt; overridePreviousValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.context">
+<h3><span class="kind">field</span> OwnershipBoundary.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.managedValues">
+<h3><span class="kind">field</span> OwnershipBoundary.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.lifetime">
+<h3><span class="kind">field</span> OwnershipBoundary.lifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.operandPlanner">
+<h3><span class="kind">field</span> OwnershipBoundary.operandPlanner</h3>
+<pre class="signature"><code>private OwnershipOperandPlanner operandPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.semantics">
+<h3><span class="kind">field</span> OwnershipBoundary.semantics</h3>
+<pre class="signature"><code>private OwnershipSemantics semantics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.analyzed">
+<h3><span class="kind">field</span> OwnershipBoundary.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.cTypes">
+<h3><span class="kind">field</span> OwnershipBoundary.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.variableTypes">
+<h3><span class="kind">field</span> OwnershipBoundary.variableTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt;? variableTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.OwnershipBoundary">
+<h3><span class="kind">constructor</span> OwnershipBoundary.OwnershipBoundary</h3>
+<pre class="signature"><code>public OwnershipBoundary(Analyzed analyzed, LoweringContext context, ManagedValueSemantics managedValues, ManagedLifetimeLowerer lifetime, OwnershipOperandPlanner operandPlanner, OwnershipSemantics semantics, CTypeLowerer cTypes, Map&lt;string, Node&gt;? variableTypes = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.rememberOverride">
+<h3><span class="kind">method</span> OwnershipBoundary.rememberOverride</h3>
+<pre class="signature"><code>public void rememberOverride(Node expression, IRNode value, Node? effectiveType = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.registerCleanup">
+<h3><span class="kind">method</span> OwnershipBoundary.registerCleanup</h3>
+<pre class="signature"><code>public void registerCleanup(IRNode declaration, string name, string runtimeType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.operandStorageType">
+<h3><span class="kind">method</span> OwnershipBoundary.operandStorageType</h3>
+<pre class="signature"><code>private Node operandStorageType(Node expression, Node effectiveType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.addLoweredOperand">
+<h3><span class="kind">method</span> OwnershipBoundary.addLoweredOperand</h3>
+<pre class="signature"><code>public void addLoweredOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.addLoweredCallOperand">
+<h3><span class="kind">method</span> OwnershipBoundary.addLoweredCallOperand</h3>
+<pre class="signature"><code>public void addLoweredCallOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue, bool transferred, bool preserveStorage = true)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.stageValue">
+<h3><span class="kind">method</span> OwnershipBoundary.stageValue</h3>
+<pre class="signature"><code>public IRNode stageValue(Node resolvedType, string storageCType, IRNode lowered, bool owned, bool keepValue, bool transferred)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.appendReleaseAndClear">
+<h3><span class="kind">method</span> OwnershipBoundary.appendReleaseAndClear</h3>
+<pre class="signature"><code>public void appendReleaseAndClear(IRNode value, Node resolvedType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.restore">
+<h3><span class="kind">method</span> OwnershipBoundary.restore</h3>
+<pre class="signature"><code>public void restore()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.finish">
+<h3><span class="kind">method</span> OwnershipBoundary.finish</h3>
+<pre class="signature"><code>public IRNode finish(IRNode expression, Node? resolvedResultType, bool promoteResult, bool opaqueResult = false, Node? opaqueResultSite = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipBoundary.appendSuffix">
+<h3><span class="kind">method</span> OwnershipBoundary.appendSuffix</h3>
+<pre class="signature"><code>private void appendSuffix(Vector&lt;IRNode&gt; sequence)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="OwnershipCallOperand">
+<h2><span class="kind">class</span> OwnershipCallOperand</h2>
+<pre class="signature"><code>class OwnershipCallOperand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="OwnershipCallOperand.expression">
+<h3><span class="kind">field</span> OwnershipCallOperand.expression</h3>
+<pre class="signature"><code>public Node expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.typeExpr">
+<h3><span class="kind">field</span> OwnershipCallOperand.typeExpr</h3>
+<pre class="signature"><code>public Node? typeExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.targetType">
+<h3><span class="kind">field</span> OwnershipCallOperand.targetType</h3>
+<pre class="signature"><code>public Node? targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.owned">
+<h3><span class="kind">field</span> OwnershipCallOperand.owned</h3>
+<pre class="signature"><code>public bool owned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.keepValue">
+<h3><span class="kind">field</span> OwnershipCallOperand.keepValue</h3>
+<pre class="signature"><code>public bool keepValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.transferred">
+<h3><span class="kind">field</span> OwnershipCallOperand.transferred</h3>
+<pre class="signature"><code>public bool transferred</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.needsConversion">
+<h3><span class="kind">field</span> OwnershipCallOperand.needsConversion</h3>
+<pre class="signature"><code>public bool needsConversion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.defaultArgument">
+<h3><span class="kind">field</span> OwnershipCallOperand.defaultArgument</h3>
+<pre class="signature"><code>public bool defaultArgument</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.parameterIndex">
+<h3><span class="kind">field</span> OwnershipCallOperand.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.flowEntry">
+<h3><span class="kind">field</span> OwnershipCallOperand.flowEntry</h3>
+<pre class="signature"><code>public CallableFlowSnapshot flowEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallOperand.OwnershipCallOperand">
+<h3><span class="kind">constructor</span> OwnershipCallOperand.OwnershipCallOperand</h3>
+<pre class="signature"><code>public OwnershipCallOperand(Node expression, Node? typeExpr, Node? targetType, bool owned, bool keepValue, bool transferred, bool needsConversion, bool defaultArgument, int parameterIndex, CallableFlowSnapshot flowEntry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="OwnershipCallPlan">
+<h2><span class="kind">class</span> OwnershipCallPlan</h2>
+<pre class="signature"><code>class OwnershipCallPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="OwnershipCallPlan.call">
+<h3><span class="kind">field</span> OwnershipCallPlan.call</h3>
+<pre class="signature"><code>public Node call</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.target">
+<h3><span class="kind">field</span> OwnershipCallPlan.target</h3>
+<pre class="signature"><code>public CallTarget target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.parameters">
+<h3><span class="kind">field</span> OwnershipCallPlan.parameters</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.operands">
+<h3><span class="kind">field</span> OwnershipCallPlan.operands</h3>
+<pre class="signature"><code>public Vector&lt;OwnershipCallOperand&gt; operands</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.declaration">
+<h3><span class="kind">field</span> OwnershipCallPlan.declaration</h3>
+<pre class="signature"><code>public Node? declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.resultType">
+<h3><span class="kind">field</span> OwnershipCallPlan.resultType</h3>
+<pre class="signature"><code>public Node? resultType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.receiver">
+<h3><span class="kind">field</span> OwnershipCallPlan.receiver</h3>
+<pre class="signature"><code>public Node? receiver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.receiverType">
+<h3><span class="kind">field</span> OwnershipCallPlan.receiverType</h3>
+<pre class="signature"><code>public Node? receiverType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.receiverOwned">
+<h3><span class="kind">field</span> OwnershipCallPlan.receiverOwned</h3>
+<pre class="signature"><code>public bool receiverOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.receiverPinned">
+<h3><span class="kind">field</span> OwnershipCallPlan.receiverPinned</h3>
+<pre class="signature"><code>public bool receiverPinned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.forceOrder">
+<h3><span class="kind">field</span> OwnershipCallPlan.forceOrder</h3>
+<pre class="signature"><code>public bool forceOrder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.resultOwned">
+<h3><span class="kind">field</span> OwnershipCallPlan.resultOwned</h3>
+<pre class="signature"><code>public bool resultOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.OwnershipCallPlan">
+<h3><span class="kind">constructor</span> OwnershipCallPlan.OwnershipCallPlan</h3>
+<pre class="signature"><code>public OwnershipCallPlan(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="OwnershipCallPlan.requiresBoundary">
+<h3><span class="kind">method</span> OwnershipCallPlan.requiresBoundary</h3>
+<pre class="signature"><code>public bool requiresBoundary()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallOwnershipLowerer">
+<h2><span class="kind">class</span> CallOwnershipLowerer</h2>
+<pre class="signature"><code>class CallOwnershipLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallOwnershipLowerer.analyzed">
+<h3><span class="kind">field</span> CallOwnershipLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.managedValues">
+<h3><span class="kind">field</span> CallOwnershipLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.semantics">
+<h3><span class="kind">field</span> CallOwnershipLowerer.semantics</h3>
+<pre class="signature"><code>private OwnershipSemantics semantics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.operandPlanner">
+<h3><span class="kind">field</span> CallOwnershipLowerer.operandPlanner</h3>
+<pre class="signature"><code>private OwnershipOperandPlanner operandPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.callableValues">
+<h3><span class="kind">field</span> CallOwnershipLowerer.callableValues</h3>
+<pre class="signature"><code>private CallableValueSemantics callableValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.context">
+<h3><span class="kind">field</span> CallOwnershipLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.lifetime">
+<h3><span class="kind">field</span> CallOwnershipLowerer.lifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.cTypes">
+<h3><span class="kind">field</span> CallOwnershipLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.targets">
+<h3><span class="kind">field</span> CallOwnershipLowerer.targets</h3>
+<pre class="signature"><code>private CallTargetResolver targets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.CallOwnershipLowerer">
+<h3><span class="kind">constructor</span> CallOwnershipLowerer.CallOwnershipLowerer</h3>
+<pre class="signature"><code>public CallOwnershipLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, OwnershipSemantics semantics, OwnershipOperandPlanner operandPlanner, CallableValueSemantics callableValues, LoweringContext context, ManagedLifetimeLowerer lifetime, CTypeLowerer cTypes, CallTargetResolver targets)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.boundary">
+<h3><span class="kind">method</span> CallOwnershipLowerer.boundary</h3>
+<pre class="signature"><code>public OwnershipBoundary boundary(Map&lt;string, Node&gt;? variableTypes = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.callableContext">
+<h3><span class="kind">method</span> CallOwnershipLowerer.callableContext</h3>
+<pre class="signature"><code>private CallableBoundaryContext callableContext(OwnershipOperandEnvironment environment, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.namedParameterIndex">
+<h3><span class="kind">method</span> CallOwnershipLowerer.namedParameterIndex</h3>
+<pre class="signature"><code>private int namedParameterIndex(Vector&lt;Node&gt; parameters, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.planOperands">
+<h3><span class="kind">method</span> CallOwnershipLowerer.planOperands</h3>
+<pre class="signature"><code>private Vector&lt;OwnershipCallOperand&gt; planOperands(Node call, CallTarget target, OwnershipOperandEnvironment environment, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.canPinBorrowedOperand">
+<h3><span class="kind">method</span> CallOwnershipLowerer.canPinBorrowedOperand</h3>
+<pre class="signature"><code>public bool canPinBorrowedOperand(OwnershipCallOperand operand, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.operandsHaveEffect">
+<h3><span class="kind">method</span> CallOwnershipLowerer.operandsHaveEffect</h3>
+<pre class="signature"><code>public bool operandsHaveEffect(Vector&lt;OwnershipCallOperand&gt; operands, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.requiresOrder">
+<h3><span class="kind">method</span> CallOwnershipLowerer.requiresOrder</h3>
+<pre class="signature"><code>public bool requiresOrder(Node? receiver, Vector&lt;OwnershipCallOperand&gt; operands, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.plan">
+<h3><span class="kind">method</span> CallOwnershipLowerer.plan</h3>
+<pre class="signature"><code>public OwnershipCallPlan plan(Node call, OwnershipOperandEnvironment environment, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.boundDefaultOperand">
+<h3><span class="kind">method</span> CallOwnershipLowerer.boundDefaultOperand</h3>
+<pre class="signature"><code>public OwnershipCallOperand? boundDefaultOperand(Vector&lt;OwnershipCallOperand&gt; operands, int parameterIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallOwnershipLowerer.evaluatedDefaultValue">
+<h3><span class="kind">method</span> CallOwnershipLowerer.evaluatedDefaultValue</h3>
+<pre class="signature"><code>public IRNode evaluatedDefaultValue(Node expression, string dependency)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

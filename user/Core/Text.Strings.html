@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text.Strings · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Text.Strings</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Text.Strings;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>String helpers that the built-in string methods do not provide, and <code>UTF8</code>, the one owner of the UTF-8 scalar rules.</p>
+<p>Prefer the built-in methods where they exist: <code>.length</code>, <code>==</code> and <code>!=</code>, <code>.contains()</code>, <code>.startsWith()</code>, <code>.endsWith()</code>, <code>.indexOf()</code>, <code>.lastIndexOf()</code>, <code>.find()</code>, <code>.count()</code>, <code>.charAt()</code>, <code>.substring()</code>, <code>.trim()</code>, <code>.lstrip()</code>, <code>.rstrip()</code>, <code>.toUpper()</code>, <code>.toLower()</code>, <code>.capitalize()</code>, <code>.title()</code>, <code>.swapCase()</code>, <code>.replace()</code>, <code>.repeat()</code>, <code>.reverse()</code>, <code>.padLeft()</code>, <code>.padRight()</code>, <code>.center()</code>, <code>.zfill()</code>, <code>.removePrefix()</code>, <code>.removeSuffix()</code>, <code>.isEmpty()</code>, <code>.isBlank()</code>, <code>.isDigit()</code>, <code>.isAlpha()</code>, <code>.isAlnum()</code>, <code>.isUpper()</code>, <code>.isLower()</code>, <code>.split()</code>, <code>.toInt()</code>, <code>.toFloat()</code>, <code>.toDouble()</code>, <code>.toLong()</code> and <code>.toBool()</code>. The static <code>repeat</code> and <code>replace</code> methods throw if the result exceeds the maximum string length.</p>
+<p>Every <code>Strings</code> operation works on bytes, not on Unicode text. Lengths, indices, offsets and slices count bytes, and a string ends at its first NUL byte, so use <code>Bytes</code> for binary data. Whitespace is the ASCII set: space, <code>\t</code>, <code>\n</code>, <code>\v</code>, <code>\f</code> and <code>\r</code>. Character tests are ASCII only. A null string behaves as &quot;&quot;, and a null replacement deletes the matched text.</p>
+<p><code>UTF8</code> holds the rules for walking UTF-8 by scalar value: decoding, validation, boundaries and word navigation. For user-perceived characters use <code>Grapheme</code>; for wrap points use <code>LineBreak</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Text.Strings;
+
+var fields = Strings.split(&quot;a,,b&quot;, &quot;,&quot;);
+if (fields.length != 3 || fields.get(1) != &quot;&quot;) { return 1; }
+if (Strings.toInt(&quot; -12ab &quot;) != -12) { return 1; }
+if (Strings.rfind(&quot;a/b/c&quot;, &quot;/&quot;) != 3) { return 1; }
+if (!Strings.lessThan(&quot;apple&quot;, &quot;banana&quot;)) { return 1; }
+if (Strings.fromInt(42) != &quot;42&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Strings"><code>Strings</code></a> <span class="kind">class</span> Byte-based string utilities: splitting, searching from the end, ordering, saturating integer parsing and number formatting.</li>
+<li><a href="#UTF8"><code>UTF8</code></a> <span class="kind">class</span> The UTF-8 scalar rules of RFC 3629: decoding, validation, boundaries and word navigation over a byte range.</li>
+</ul>
+<section class="symbol" id="Strings">
+<h2><span class="kind">class</span> Strings</h2>
+<pre class="signature"><code>class Strings</code></pre>
+<p>Byte-based string utilities: splitting, searching from the end, ordering, saturating integer parsing and number formatting.</p>
+<p>Every member is static. Offsets and lengths are in bytes, and a null string argument behaves as &quot;&quot;.</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8"><code>UTF8</code></a></p>
+<section class="symbol" id="Strings.checkedLength">
+<h3><span class="kind">method</span> Strings.checkedLength</h3>
+<pre class="signature"><code>class int checkedLength(string? s)</code></pre>
+<p>Returns the byte length of a NUL-terminated string. A null string has length zero.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the string exceeds 2147483647 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Strings.copy">
+<h3><span class="kind">method</span> Strings.copy</h3>
+<pre class="signature"><code>class string copy(string? s)</code></pre>
+<p>A new string with the same bytes as <code>s</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the string to copy; null copies as &quot;&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>an independent copy that the caller owns</p>
+</section>
+<section class="symbol" id="Strings.repeat">
+<h3><span class="kind">method</span> Strings.repeat</h3>
+<pre class="signature"><code>class string repeat(string? s, int count)</code></pre>
+<p>Repeats the text <code>count</code> times. Null text or a nonpositive count gives an empty string.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the result exceeds 2147483647 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Strings.join">
+<h3><span class="kind">method</span> Strings.join</h3>
+<pre class="signature"><code>class string join(Vector&lt;string&gt;? items, string? sep)</code></pre>
+<p>Joins strings with a separator between each pair; the same as <code>items.join(sep)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>items</code></dt><dd>the strings to join; null joins to &quot;&quot;</dd>
+<dt><code>sep</code></dt><dd>the separator; null joins with nothing between the items</dd>
+</dl>
+<h4>Returns</h4>
+<p>the joined text, or &quot;&quot; for no items</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when the result would be longer than 2147483647 bytes</li>
+</ul>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.join"><code>Vector.join</code></a></p>
+</section>
+<section class="symbol" id="Strings.replace">
+<h3><span class="kind">method</span> Strings.replace</h3>
+<pre class="signature"><code>class string replace(string? s, string? old, string? replacement)</code></pre>
+<p>Replaces non-overlapping matches from left to right. A null replacement deletes each match.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the result exceeds 2147483647 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Strings.split">
+<h3><span class="kind">method</span> Strings.split</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; split(string s, string delim)</code></pre>
+<p>Splits a string at every occurrence of a delimiter.</p>
+<p>Pieces keep empty text between adjacent delimiters and at either end, so <code>split(&quot;a,,b&quot;, &quot;,&quot;)</code> is <code>[&quot;a&quot;, &quot;&quot;, &quot;b&quot;]</code> and <code>split(&quot;&quot;, &quot;,&quot;)</code> is <code>[&quot;&quot;]</code>. The scan is linear in the length of <code>s</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to split</dd>
+<dt><code>delim</code></dt><dd>the separator, matched as literal bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the pieces in order; empty when <code>s</code> or <code>delim</code> is null or <code>delim</code> is &quot;&quot;</p>
+</section>
+<section class="symbol" id="Strings.isDigit">
+<h3><span class="kind">method</span> Strings.isDigit</h3>
+<pre class="signature"><code>class bool isDigit(char c)</code></pre>
+<p>Whether a byte is an ASCII digit, <code>0</code> through <code>9</code>.</p>
+<h4>Returns</h4>
+<p>false for every other byte, including non-ASCII digits</p>
+</section>
+<section class="symbol" id="Strings.isAlpha">
+<h3><span class="kind">method</span> Strings.isAlpha</h3>
+<pre class="signature"><code>class bool isAlpha(char c)</code></pre>
+<p>Whether a byte is an ASCII letter, <code>a</code> through <code>z</code> or <code>A</code> through <code>Z</code>.</p>
+<h4>Returns</h4>
+<p>false for every other byte, including the bytes of non-ASCII letters</p>
+</section>
+<section class="symbol" id="Strings.isAlnum">
+<h3><span class="kind">method</span> Strings.isAlnum</h3>
+<pre class="signature"><code>class bool isAlnum(char c)</code></pre>
+<p>Whether a byte is an ASCII letter or digit.</p>
+<h4>Returns</h4>
+<p>true when <code>isAlpha(c)</code> or <code>isDigit(c)</code> is true</p>
+</section>
+<section class="symbol" id="Strings.isSpace">
+<h3><span class="kind">method</span> Strings.isSpace</h3>
+<pre class="signature"><code>class bool isSpace(char c)</code></pre>
+<p>Whether a byte is ASCII whitespace: space, <code>\t</code>, <code>\n</code>, <code>\v</code>, <code>\f</code> or <code>\r</code>.</p>
+<p>This is the same set the built-in <code>trim</code> and <code>isBlank</code> use.</p>
+<h4>Returns</h4>
+<p>false for every other byte</p>
+</section>
+<section class="symbol" id="Strings.toInt">
+<h3><span class="kind">method</span> Strings.toInt</h3>
+<pre class="signature"><code>class int toInt(string s)</code></pre>
+<p>Parses a decimal integer from the start of a string, stopping at the first byte that is not a digit.</p>
+<p>Surrounding whitespace is trimmed first, then an optional <code>+</code> or <code>-</code> sign is read, then consecutive ASCII digits. Anything after the digits is ignored: <code>&quot;12ab&quot;</code> gives 12, <code>&quot;-7&quot;</code> gives -7, and <code>&quot;abc&quot;</code> and <code>&quot;&quot;</code> give 0. A value outside the 32-bit range saturates at -2147483648 or 2147483647 instead of overflowing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to parse; null gives 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the parsed value, or 0 when no digit follows the sign</p>
+</section>
+<section class="symbol" id="Strings.count">
+<h3><span class="kind">method</span> Strings.count</h3>
+<pre class="signature"><code>class int count(string s, string sub)</code></pre>
+<p>Counts the non-overlapping occurrences of <code>sub</code> in <code>s</code>; the same as the built-in <code>s.count(sub)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to search</dd>
+<dt><code>sub</code></dt><dd>the text to count</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number of matches; 0 when either string is null or <code>sub</code> is &quot;&quot;</p>
+</section>
+<section class="symbol" id="Strings.find">
+<h3><span class="kind">method</span> Strings.find</h3>
+<pre class="signature"><code>class int find(string s, string sub, int start)</code></pre>
+<p>The byte offset of the first occurrence of <code>sub</code> at or after <code>start</code>; the same as the built-in <code>s.find(sub, start)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to search</dd>
+<dt><code>sub</code></dt><dd>the text to find; &quot;&quot; is found at <code>start</code></dd>
+<dt><code>start</code></dt><dd>the byte offset to search from; a negative value searches from 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset of the match, or -1 when there is none, when <code>start</code> is past the end, or when either string is null</p>
+</section>
+<section class="symbol" id="Strings.rfind">
+<h3><span class="kind">method</span> Strings.rfind</h3>
+<pre class="signature"><code>class int rfind(string s, string sub)</code></pre>
+<p>The byte offset of the last occurrence of <code>sub</code> in <code>s</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to search</dd>
+<dt><code>sub</code></dt><dd>the text to find</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset of the last match; the length of <code>s</code> when <code>sub</code> is &quot;&quot;; -1 when there is no match or either string is null</p>
+</section>
+<section class="symbol" id="Strings.compare">
+<h3><span class="kind">method</span> Strings.compare</h3>
+<pre class="signature"><code>class int compare(string left, string right)</code></pre>
+<p>Orders two strings byte by byte, comparing bytes as unsigned values.</p>
+<p>This is not locale or Unicode collation: uppercase ASCII sorts before lowercase, and a string sorts before any longer string it is a prefix of. A null string sorts before every non-null string, and two nulls are equal.</p>
+<h4>Returns</h4>
+<p>-1 when <code>left</code> sorts first, 1 when <code>right</code> does, and 0 when they are equal</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#Strings.lessThan"><code>lessThan</code></a></p>
+</section>
+<section class="symbol" id="Strings.lessThan">
+<h3><span class="kind">method</span> Strings.lessThan</h3>
+<pre class="signature"><code>class bool lessThan(string left, string right)</code></pre>
+<p>Whether <code>left</code> sorts before <code>right</code> in byte order.</p>
+<p>Suitable as the comparison for sorting strings.</p>
+<h4>Returns</h4>
+<p>true when <code>compare(left, right)</code> is negative</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#Strings.compare"><code>compare</code></a></p>
+</section>
+<section class="symbol" id="Strings.fromInt">
+<h3><span class="kind">method</span> Strings.fromInt</h3>
+<pre class="signature"><code>class string fromInt(int n)</code></pre>
+<p>Formats an integer in decimal.</p>
+<h4>Returns</h4>
+<p>the digits, with a leading <code>-</code> for a negative value</p>
+</section>
+<section class="symbol" id="Strings.fromFloat">
+<h3><span class="kind">method</span> Strings.fromFloat</h3>
+<pre class="signature"><code>class string fromFloat(float f)</code></pre>
+<p>Formats a float with C's <code>%g</code> conversion: six significant digits, in exponent form for very large or small values.</p>
+<p>Trailing zeros are dropped, so 2.5 gives <code>2.5</code> and 1.0 gives <code>1</code>. The decimal point follows the C locale of the process.</p>
+<h4>Returns</h4>
+<p>the formatted number, such as <code>3.14159</code> or <code>1e+20</code></p>
+</section>
+</section>
+<section class="symbol" id="UTF8">
+<h2><span class="kind">class</span> UTF8</h2>
+<pre class="signature"><code>class UTF8</code></pre>
+<p>The UTF-8 scalar rules of RFC 3629: decoding, validation, boundaries and word navigation over a byte range.</p>
+<p>A well-formed scalar is one to four bytes with no overlong form, no surrogate (U+D800 to U+DFFF) and nothing above U+10FFFF. Any other byte decodes as U+FFFD and counts as a one-byte scalar, so decoding and boundary walks always make progress and agree with each other.</p>
+<p>Every member takes the data and its length in bytes, and offsets are byte offsets into <code>data[0, length)</code>. Passing the length lets binary buffers with embedded NUL bytes use the same rules. U+0000 is well-formed, so a caller that forbids NUL checks for it itself. Every member is static.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Text.Strings;
+
+string text = &quot;h\xc3\xa9!&quot;;
+int length = text.length;
+if (length != 4 || !UTF8.valid(text, length)) { return 1; }
+if (UTF8.width(text, length, 1) != 2) { return 1; }
+if (UTF8.next(text, length, 1) != 3 || UTF8.previous(text, length, 3) != 1) { return 1; }
+if (UTF8.valid(&quot;\xff&quot;, 1)) { return 1; }</code></pre>
+<section class="symbol" id="UTF8.continuation">
+<h3><span class="kind">method</span> UTF8.continuation</h3>
+<pre class="signature"><code>class bool continuation(int value)</code></pre>
+<p>Whether a byte value is a UTF-8 continuation byte, 0x80 through 0xBF.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the byte as an unsigned value, 0 to 255</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for a continuation byte</p>
+</section>
+<section class="symbol" id="UTF8.width">
+<h3><span class="kind">method</span> UTF8.width</h3>
+<pre class="signature"><code>class int width(string? data, int length, int offset)</code></pre>
+<p>The number of bytes in the well-formed scalar that starts at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to read</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>the byte offset of the scalar's first byte</dd>
+</dl>
+<h4>Returns</h4>
+<p>1 to 4; or 0 when the bytes there are an invalid lead byte, a stray continuation byte, an overlong form, a surrogate, a value above U+10FFFF or a truncated sequence, when <code>offset</code> is outside <code>[0, length)</code>, or when <code>data</code> is null</p>
+</section>
+<section class="symbol" id="UTF8.decode">
+<h3><span class="kind">method</span> UTF8.decode</h3>
+<pre class="signature"><code>class int decode(string? data, int length, int* offset)</code></pre>
+<p>Decodes the scalar at <code>*offset</code> and advances <code>*offset</code> past it.</p>
+<p>A malformed byte decodes as U+FFFD and advances one byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to read</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>points at the byte offset to read; it is updated to the offset after the scalar, or to <code>length</code> when it was out of range</dd>
+</dl>
+<h4>Returns</h4>
+<p>the code point; -1 when <code>*offset</code> is outside <code>[0, length)</code> or <code>data</code> is null</p>
+</section>
+<section class="symbol" id="UTF8.valid">
+<h3><span class="kind">method</span> UTF8.valid</h3>
+<pre class="signature"><code>class bool valid(string? data, int length)</code></pre>
+<p>Whether <code>data[0, length)</code> is well-formed UTF-8 throughout.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to check</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to check; 0 checks nothing and is valid</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when any scalar is malformed, when <code>data</code> is null, or when <code>length</code> is negative</p>
+</section>
+<section class="symbol" id="UTF8.next">
+<h3><span class="kind">method</span> UTF8.next</h3>
+<pre class="signature"><code>class int next(string data, int length, int offset)</code></pre>
+<p>The scalar boundary after the scalar that starts at <code>offset</code>.</p>
+<p>A malformed byte is its own one-byte scalar, so the result is always past <code>offset</code> until the end is reached.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to walk</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>a byte offset in the data</dd>
+</dl>
+<h4>Returns</h4>
+<p>the next boundary, clamped to <code>[0, length]</code></p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8.previous"><code>previous</code></a></p>
+</section>
+<section class="symbol" id="UTF8.previous">
+<h3><span class="kind">method</span> UTF8.previous</h3>
+<pre class="signature"><code>class int previous(string data, int length, int offset)</code></pre>
+<p>The scalar boundary before <code>offset</code>, the exact inverse of <code>next</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to walk</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>a byte offset in the data; values past <code>length</code> are treated as <code>length</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the start of the well-formed scalar that ends at <code>offset</code>, or <code>offset - 1</code> when the byte before it is malformed; 0 at the start or when <code>data</code> is null</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8.next"><code>next</code></a></p>
+</section>
+<section class="symbol" id="UTF8.wordScalar">
+<h3><span class="kind">method</span> UTF8.wordScalar</h3>
+<pre class="signature"><code>class bool wordScalar(string data, int length, int offset)</code></pre>
+<p>Whether the byte at <code>offset</code> starts a word scalar for keyboard navigation: an ASCII letter, digit or <code>_</code>, or any non-ASCII byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to read</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>the byte offset to test</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for ASCII punctuation, whitespace and control bytes, and when <code>offset</code> is outside <code>[0, length)</code> or <code>data</code> is null</p>
+</section>
+<section class="symbol" id="UTF8.previousWord">
+<h3><span class="kind">method</span> UTF8.previousWord</h3>
+<pre class="signature"><code>class int previousWord(string data, int length, int offset)</code></pre>
+<p>The start of the word at or before <code>offset</code>, as a word-left caret move finds it.</p>
+<p>Separators immediately before <code>offset</code> are skipped first, then the word scalars before them.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to walk</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>the caret's byte offset; values past <code>length</code> are treated as <code>length</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte offset of the word's start, or 0</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8.wordScalar"><code>wordScalar</code></a></p>
+</section>
+<section class="symbol" id="UTF8.nextWord">
+<h3><span class="kind">method</span> UTF8.nextWord</h3>
+<pre class="signature"><code>class int nextWord(string data, int length, int offset)</code></pre>
+<p>The end of the word at or after <code>offset</code>, as a word-right caret move finds it.</p>
+<p>Separators at <code>offset</code> are skipped first, then the word scalars after them.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to walk</dd>
+<dt><code>length</code></dt><dd>how many bytes of <code>data</code> to consider</dd>
+<dt><code>offset</code></dt><dd>the caret's byte offset; a negative value is treated as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte offset just past the word, or <code>length</code></p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8.wordScalar"><code>wordScalar</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

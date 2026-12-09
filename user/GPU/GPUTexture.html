@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUTexture · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUTexture</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUTexture;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Texture formats, sampling capabilities and transfers between host images and GPU textures.</p>
+<ul class="contents">
+<li><a href="#GPUTextureFormat"><code>GPUTextureFormat</code></a> <span class="kind">enum</span> Texel formats. The first seven keep their historical order, so existing switches and stored values stay valid.</li>
+<li><a href="#GPU_TEXTURE_USE_SAMPLED"><code>GPU_TEXTURE_USE_SAMPLED</code></a> <span class="kind">variable</span> What a texture may be used for, summed. Every texture is also a copy destination, so the upload methods always work.</li>
+<li><a href="#GPU_TEXTURE_USE_STORAGE"><code>GPU_TEXTURE_USE_STORAGE</code></a> <span class="kind">variable</span> Allows a shader to bind the texture for storage accesses.</li>
+<li><a href="#GPU_TEXTURE_USE_RENDER_TARGET"><code>GPU_TEXTURE_USE_RENDER_TARGET</code></a> <span class="kind">variable</span> Allows the texture to serve as a render attachment.</li>
+<li><a href="#GPU_TEXTURE_USE_COPY_SOURCE"><code>GPU_TEXTURE_USE_COPY_SOURCE</code></a> <span class="kind">variable</span> Allows a command batch to copy texels from this texture.</li>
+<li><a href="#GPUTextureFormats"><code>GPUTextureFormats</code></a> <span class="kind">class</span> Converts between public and native texel formats and handles byte and floating-point encodings.</li>
+<li><a href="#GPUTextureStorage"><code>GPUTextureStorage</code></a> <span class="kind">class</span> One driver texture, its default sampler and every host transfer, shared by GPUTexture2D, GPUTexture2DArray and GPUTexture3D. Internal to Library.GPU. A transfer covers whole 2D slices: <code>layer</code> is an array layer or, for a 3D texture, the first slice of <code>layers</code> consecutive ones.</li>
+<li><a href="#GPUTexture2D"><code>GPUTexture2D</code></a> <span class="kind">class</span> A 2D texture, optionally with mip levels or multisampled.</li>
+<li><a href="#GPUTexture2DArray"><code>GPUTexture2DArray</code></a> <span class="kind">class</span> A 2D texture with <code>layers</code> array layers. Every upload and readback names its layer.</li>
+<li><a href="#GPUTexture3D"><code>GPUTexture3D</code></a> <span class="kind">class</span> A volume of <code>depth</code> slices. Uploads and readbacks cover the whole volume, slice-major.</li>
+</ul>
+<section class="symbol" id="GPUTextureFormat">
+<h2><span class="kind">enum</span> GPUTextureFormat</h2>
+<pre class="signature"><code>enum GPUTextureFormat</code></pre>
+<p>Texel formats. The first seven keep their historical order, so existing switches and stored values stay valid.</p>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RGBA8_UNORM">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RGBA8_UNORM</h3>
+<pre class="signature"><code>GPU_FORMAT_RGBA8_UNORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_BGRA8_UNORM">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_BGRA8_UNORM</h3>
+<pre class="signature"><code>GPU_FORMAT_BGRA8_UNORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R8_UNORM">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R8_UNORM</h3>
+<pre class="signature"><code>GPU_FORMAT_R8_UNORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R16_UINT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R16_UINT</h3>
+<pre class="signature"><code>GPU_FORMAT_R16_UINT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RGBA16_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RGBA16_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_RGBA16_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RGBA32_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RGBA32_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_RGBA32_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RGB10A2_UNORM">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RGB10A2_UNORM</h3>
+<pre class="signature"><code>GPU_FORMAT_RGB10A2_UNORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RG8_UNORM">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RG8_UNORM</h3>
+<pre class="signature"><code>GPU_FORMAT_RG8_UNORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RGBA8_UNORM_SRGB">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RGBA8_UNORM_SRGB</h3>
+<pre class="signature"><code>GPU_FORMAT_RGBA8_UNORM_SRGB</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_BGRA8_UNORM_SRGB">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_BGRA8_UNORM_SRGB</h3>
+<pre class="signature"><code>GPU_FORMAT_BGRA8_UNORM_SRGB</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R16_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R16_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_R16_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RG16_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RG16_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_RG16_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R32_UINT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R32_UINT</h3>
+<pre class="signature"><code>GPU_FORMAT_R32_UINT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R32_SINT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R32_SINT</h3>
+<pre class="signature"><code>GPU_FORMAT_R32_SINT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_R32_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_R32_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_R32_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_RG32_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_RG32_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_RG32_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_DEPTH32_FLOAT">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_DEPTH32_FLOAT</h3>
+<pre class="signature"><code>GPU_FORMAT_DEPTH32_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTextureFormat.GPU_FORMAT_DEPTH32_FLOAT_STENCIL8">
+<h3><span class="kind">value</span> GPUTextureFormat.GPU_FORMAT_DEPTH32_FLOAT_STENCIL8</h3>
+<pre class="signature"><code>GPU_FORMAT_DEPTH32_FLOAT_STENCIL8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPU_TEXTURE_USE_SAMPLED">
+<h2><span class="kind">variable</span> GPU_TEXTURE_USE_SAMPLED</h2>
+<pre class="signature"><code>const int GPU_TEXTURE_USE_SAMPLED</code></pre>
+<p>What a texture may be used for, summed. Every texture is also a copy destination, so the upload methods always work.</p>
+</section>
+<section class="symbol" id="GPU_TEXTURE_USE_STORAGE">
+<h2><span class="kind">variable</span> GPU_TEXTURE_USE_STORAGE</h2>
+<pre class="signature"><code>const int GPU_TEXTURE_USE_STORAGE</code></pre>
+<p>Allows a shader to bind the texture for storage accesses.</p>
+</section>
+<section class="symbol" id="GPU_TEXTURE_USE_RENDER_TARGET">
+<h2><span class="kind">variable</span> GPU_TEXTURE_USE_RENDER_TARGET</h2>
+<pre class="signature"><code>const int GPU_TEXTURE_USE_RENDER_TARGET</code></pre>
+<p>Allows the texture to serve as a render attachment.</p>
+</section>
+<section class="symbol" id="GPU_TEXTURE_USE_COPY_SOURCE">
+<h2><span class="kind">variable</span> GPU_TEXTURE_USE_COPY_SOURCE</h2>
+<pre class="signature"><code>const int GPU_TEXTURE_USE_COPY_SOURCE</code></pre>
+<p>Allows a command batch to copy texels from this texture.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats">
+<h2><span class="kind">class</span> GPUTextureFormats</h2>
+<pre class="signature"><code>class GPUTextureFormats</code></pre>
+<p>Converts between public and native texel formats and handles byte and floating-point encodings.</p>
+<h4>Example: Measure an RGBA8 texel</h4>
+<pre class="example"><code>import Library.GPU.GPUTexture;
+
+if (GPUTextureFormats.bytesPerPixel(GPU_FORMAT_RGBA8_UNORM) != 4) { return 1; }</code></pre>
+<section class="symbol" id="GPUTextureFormats.driverFormat">
+<h3><span class="kind">method</span> GPUTextureFormats.driverFormat</h3>
+<pre class="signature"><code>class uint32_t driverFormat(GPUTextureFormat format)</code></pre>
+<p>The driver's format: GPUTextureFormat keeps its historical order, so it converts by name.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.fromDriverFormat">
+<h3><span class="kind">method</span> GPUTextureFormats.fromDriverFormat</h3>
+<pre class="signature"><code>class GPUTextureFormat fromDriverFormat(uint32_t format)</code></pre>
+<p>The inverse of driverFormat; throws on a format Library.GPU does not name.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.bytesPerPixel">
+<h3><span class="kind">method</span> GPUTextureFormats.bytesPerPixel</h3>
+<pre class="signature"><code>class int bytesPerPixel(GPUTextureFormat format)</code></pre>
+<p>Returns the packed byte size of one texel.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.isFilterable">
+<h3><span class="kind">method</span> GPUTextureFormats.isFilterable</h3>
+<pre class="signature"><code>class bool isFilterable(GPUTextureFormat format)</code></pre>
+<p>Whether a sampler may filter the format linearly everywhere.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.floatComponents">
+<h3><span class="kind">method</span> GPUTextureFormats.floatComponents</h3>
+<pre class="signature"><code>class int floatComponents(GPUTextureFormat format)</code></pre>
+<p>Floats per texel of a float format; zero for the others.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.isHalf">
+<h3><span class="kind">method</span> GPUTextureFormats.isHalf</h3>
+<pre class="signature"><code>class bool isHalf(GPUTextureFormat format)</code></pre>
+<p>Reports whether this texel format stores half-precision components.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.isEightBitColor">
+<h3><span class="kind">method</span> GPUTextureFormats.isEightBitColor</h3>
+<pre class="signature"><code>class bool isEightBitColor(GPUTextureFormat format)</code></pre>
+<p>The four-byte RGBA layouts an Image converts to and from.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.isBGRA">
+<h3><span class="kind">method</span> GPUTextureFormats.isBGRA</h3>
+<pre class="signature"><code>class bool isBGRA(GPUTextureFormat format)</code></pre>
+<p>Reports whether the blue channel precedes red in the stored bytes.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.floatToHalf">
+<h3><span class="kind">method</span> GPUTextureFormats.floatToHalf</h3>
+<pre class="signature"><code>class unsigned short floatToHalf(float value)</code></pre>
+<p>IEEE-754 binary32 to binary16, rounding to nearest even.</p>
+</section>
+<section class="symbol" id="GPUTextureFormats.halfToFloat">
+<h3><span class="kind">method</span> GPUTextureFormats.halfToFloat</h3>
+<pre class="signature"><code>class float halfToFloat(unsigned short halfBits)</code></pre>
+<p>IEEE-754 binary16 to binary32, exactly.</p>
+</section>
+</section>
+<section class="symbol" id="GPUTextureStorage">
+<h2><span class="kind">class</span> GPUTextureStorage</h2>
+<pre class="signature"><code>class GPUTextureStorage</code></pre>
+<p>One driver texture, its default sampler and every host transfer, shared by GPUTexture2D, GPUTexture2DArray and GPUTexture3D. Internal to Library.GPU. A transfer covers whole 2D slices: <code>layer</code> is an array layer or, for a 3D texture, the first slice of <code>layers</code> consecutive ones.</p>
+<section class="symbol" id="GPUTextureStorage.dimension">
+<h3><span class="kind">field</span> GPUTextureStorage.dimension</h3>
+<pre class="signature"><code>public uint32_t dimension</code></pre>
+<p>Native texture dimension used in the driver descriptor.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.format">
+<h3><span class="kind">field</span> GPUTextureStorage.format</h3>
+<pre class="signature"><code>public GPUTextureFormat format</code></pre>
+<p>Texel format shared by every slice.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.width">
+<h3><span class="kind">field</span> GPUTextureStorage.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>Width of the base image in texels.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.height">
+<h3><span class="kind">field</span> GPUTextureStorage.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>Height of the base image in texels.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.depthOrLayers">
+<h3><span class="kind">field</span> GPUTextureStorage.depthOrLayers</h3>
+<pre class="signature"><code>public int depthOrLayers</code></pre>
+<p>Depth for a volume or layer count for an array.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.mipLevels">
+<h3><span class="kind">field</span> GPUTextureStorage.mipLevels</h3>
+<pre class="signature"><code>public int mipLevels</code></pre>
+<p>Total number of mip levels.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.sampleCount">
+<h3><span class="kind">field</span> GPUTextureStorage.sampleCount</h3>
+<pre class="signature"><code>public int sampleCount</code></pre>
+<p>Number of samples per texel.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.usage">
+<h3><span class="kind">field</span> GPUTextureStorage.usage</h3>
+<pre class="signature"><code>public int usage</code></pre>
+<p>Bit mask of permitted shader, render and copy operations.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.create">
+<h3><span class="kind">method</span> GPUTextureStorage.create</h3>
+<pre class="signature"><code>class GPUTextureStorage create(GPUDevice device, uint32_t dimension, int width, int height, int depthOrLayers, GPUTextureFormat format, int usage, bool linearFilter, int mipLevels, int sampleCount)</code></pre>
+<p>Allocates native texture storage using the given extents, format, mip levels, sample count and usage.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.borrow">
+<h3><span class="kind">method</span> GPUTextureStorage.borrow</h3>
+<pre class="signature"><code>class GPUTextureStorage borrow(GPUDevice device, BtrcGpuTexture* texture)</code></pre>
+<p>A texture someone else owns, such as a surface's frame: never destroyed here, and without a default sampler.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.isOpen">
+<h3><span class="kind">method</span> GPUTextureStorage.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.requireOpen">
+<h3><span class="kind">method</span> GPUTextureStorage.requireOpen</h3>
+<pre class="signature"><code>public void requireOpen()</code></pre>
+<p>Throws if the native texture has been released.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.device">
+<h3><span class="kind">method</span> GPUTextureStorage.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.driverTexture">
+<h3><span class="kind">method</span> GPUTextureStorage.driverTexture</h3>
+<pre class="signature"><code>public BtrcGpuTexture* driverTexture()</code></pre>
+<p>Borrows the native texture handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.driverSampler">
+<h3><span class="kind">method</span> GPUTextureStorage.driverSampler</h3>
+<pre class="signature"><code>public BtrcGpuSampler* driverSampler()</code></pre>
+<p>Borrows the native sampler associated with this resource.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.requireSlices">
+<h3><span class="kind">method</span> GPUTextureStorage.requireSlices</h3>
+<pre class="signature"><code>public void requireSlices(int layer, int layers)</code></pre>
+<p>Validates the slice interval against the layer count or volume depth.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.uploadRows">
+<h3><span class="kind">method</span> GPUTextureStorage.uploadRows</h3>
+<pre class="signature"><code>public void uploadRows(unsigned char* source, int x, int y, int layer, int width, int height, int slices, unsigned long long sourceBytesPerRow, unsigned long long sourceBytesPerSlice)</code></pre>
+<p>Copies <code>height</code> rows of <code>rowBytes</code> bytes, <code>sourceBytesPerRow</code> apart, per slice into the region, one block per row. <code>source</code> covers (slices - 1) * sourceBytesPerSlice plus the rows of one slice.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.readSlices">
+<h3><span class="kind">method</span> GPUTextureStorage.readSlices</h3>
+<pre class="signature"><code>public GPUStagingBuffer readSlices(int layer, int slices, long timeoutMilliseconds)</code></pre>
+<p>Copies whole slices back into a READBACK staging buffer of tightly packed rows and returns it, filled. Blocks.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.sliceBytes">
+<h3><span class="kind">method</span> GPUTextureStorage.sliceBytes</h3>
+<pre class="signature"><code>public unsigned long long sliceBytes()</code></pre>
+<p>Calculates the byte count for one tightly packed texture slice.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.uploadArrayBytes">
+<h3><span class="kind">method</span> GPUTextureStorage.uploadArrayBytes</h3>
+<pre class="signature"><code>public void uploadArrayBytes(Array&lt;unsigned char&gt; data, int x, int y, int layer, int width, int height, int slices, int bytesPerRow)</code></pre>
+<p>uploadBytes and uploadRegionBytes: Array bytes, rows <code>bytesPerRow</code> apart.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.uploadImageRows">
+<h3><span class="kind">method</span> GPUTextureStorage.uploadImageRows</h3>
+<pre class="signature"><code>public void uploadImageRows(Image image, int x, int y, int layer)</code></pre>
+<p>An RGBA Image into a region of an eight-bit color texture.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.uploadFloatSlices">
+<h3><span class="kind">method</span> GPUTextureStorage.uploadFloatSlices</h3>
+<pre class="signature"><code>public void uploadFloatSlices(Array&lt;float&gt; data, int layer, int slices)</code></pre>
+<p>Floats, <code>components</code> per texel, into whole slices of a float texture; half formats are converted with round-to-nearest-even.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.readbackByteSlices">
+<h3><span class="kind">method</span> GPUTextureStorage.readbackByteSlices</h3>
+<pre class="signature"><code>public Array&lt;unsigned char&gt; readbackByteSlices(int layer, int slices, long timeoutMilliseconds)</code></pre>
+<p>Copies packed texel bytes for the requested slices into a host array.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.readbackFloatSlices">
+<h3><span class="kind">method</span> GPUTextureStorage.readbackFloatSlices</h3>
+<pre class="signature"><code>public Array&lt;float&gt; readbackFloatSlices(int layer, int slices, long timeoutMilliseconds)</code></pre>
+<p>Reads texels and decodes their components into single-precision host values.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.readbackImageSlice">
+<h3><span class="kind">method</span> GPUTextureStorage.readbackImageSlice</h3>
+<pre class="signature"><code>public Image readbackImageSlice(int layer, long timeoutMilliseconds)</code></pre>
+<p>Reads an 8-bit color slice into a host image, accounting for the stored channel order.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.generateMipmaps">
+<h3><span class="kind">method</span> GPUTextureStorage.generateMipmaps</h3>
+<pre class="signature"><code>public void generateMipmaps(GPUCommandBatch batch)</code></pre>
+<p>Records generation of the remaining mip levels in the supplied command batch.</p>
+</section>
+<section class="symbol" id="GPUTextureStorage.close">
+<h3><span class="kind">method</span> GPUTextureStorage.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Idempotent; safe while submitted work still uses the texture.</p>
+</section>
+</section>
+<section class="symbol" id="GPUTexture2D">
+<h2><span class="kind">class</span> GPUTexture2D</h2>
+<pre class="signature"><code>class GPUTexture2D</code></pre>
+<p>A 2D texture, optionally with mip levels or multisampled.</p>
+<h4>Example: Allocate texture storage</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+var device = GPUDevice.openForCompute();
+var image = GPUTexture2D.create(device, 2, 4, GPU_FORMAT_RGBA8_UNORM);
+if (image.width() != 2 || image.height() != 4) { return 1; }
+image.close();</code></pre>
+<section class="symbol" id="GPUTexture2D.create">
+<h3><span class="kind">method</span> GPUTexture2D.create</h3>
+<pre class="signature"><code>class GPUTexture2D create(GPUDevice device, int width, int height, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true, int mipLevels = 1, int sampleCount = 1)</code></pre>
+<p>Allocates a two-dimensional texture with the requested usage, sampling and mipmap configuration.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.fromImage">
+<h3><span class="kind">method</span> GPUTexture2D.fromImage</h3>
+<pre class="signature"><code>class GPUTexture2D fromImage(GPUDevice device, Image image, bool linearFilter = true)</code></pre>
+<p>An RGBA8 texture holding the image's pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.driverBorrow">
+<h3><span class="kind">method</span> GPUTexture2D.driverBorrow</h3>
+<pre class="signature"><code>class GPUTexture2D driverBorrow(GPUDevice device, BtrcGpuTexture* texture)</code></pre>
+<p>For GPUSurfaceRenderer: a surface frame or another texture the caller owns. Closing it releases nothing.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.device">
+<h3><span class="kind">method</span> GPUTexture2D.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.isOpen">
+<h3><span class="kind">method</span> GPUTexture2D.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.width">
+<h3><span class="kind">method</span> GPUTexture2D.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Returns the horizontal extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.height">
+<h3><span class="kind">method</span> GPUTexture2D.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Returns the vertical extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.mipLevels">
+<h3><span class="kind">method</span> GPUTexture2D.mipLevels</h3>
+<pre class="signature"><code>public int mipLevels()</code></pre>
+<p>Returns the number of mipmap levels allocated.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.sampleCount">
+<h3><span class="kind">method</span> GPUTexture2D.sampleCount</h3>
+<pre class="signature"><code>public int sampleCount()</code></pre>
+<p>Returns the number of samples stored per pixel.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.format">
+<h3><span class="kind">method</span> GPUTexture2D.format</h3>
+<pre class="signature"><code>public GPUTextureFormat format()</code></pre>
+<p>Returns the storage format used to interpret each texel.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.driverUsage">
+<h3><span class="kind">method</span> GPUTexture2D.driverUsage</h3>
+<pre class="signature"><code>public int driverUsage()</code></pre>
+<p>For Library.GPU: the usage the texture was created with.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.uploadBytes">
+<h3><span class="kind">method</span> GPUTexture2D.uploadBytes</h3>
+<pre class="signature"><code>public void uploadBytes(Array&lt;unsigned char&gt; data, int bytesPerRow)</code></pre>
+<p><code>bytesPerRow</code> apart, the whole texture.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.uploadRegionBytes">
+<h3><span class="kind">method</span> GPUTexture2D.uploadRegionBytes</h3>
+<pre class="signature"><code>public void uploadRegionBytes(Array&lt;unsigned char&gt; data, int dstX, int dstY, int width, int height, int srcBytesPerRow)</code></pre>
+<p>Copies host rows into a rectangular destination region. Coordinates are measured in texels.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.uploadImage">
+<h3><span class="kind">method</span> GPUTexture2D.uploadImage</h3>
+<pre class="signature"><code>public void uploadImage(Image image)</code></pre>
+<p>The image must have the texture's size.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.uploadImageRegion">
+<h3><span class="kind">method</span> GPUTexture2D.uploadImageRegion</h3>
+<pre class="signature"><code>public void uploadImageRegion(Image image, int dstX, int dstY)</code></pre>
+<p>Copies an image into a texture at the specified destination origin.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.uploadFloats">
+<h3><span class="kind">method</span> GPUTexture2D.uploadFloats</h3>
+<pre class="signature"><code>public void uploadFloats(Array&lt;float&gt; data)</code></pre>
+<p>Converts floating-point component data to the texture format and uploads it.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.generateMipmaps">
+<h3><span class="kind">method</span> GPUTexture2D.generateMipmaps</h3>
+<pre class="signature"><code>public void generateMipmaps(GPUCommandBatch batch)</code></pre>
+<p>Fills every level below the first from it, recorded into the batch.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.readbackBytes">
+<h3><span class="kind">method</span> GPUTexture2D.readbackBytes</h3>
+<pre class="signature"><code>public Array&lt;unsigned char&gt; readbackBytes(long timeoutMilliseconds = 30000)</code></pre>
+<p>Tightly packed rows. Needs GPU_TEXTURE_USE_COPY_SOURCE.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.readbackFloats">
+<h3><span class="kind">method</span> GPUTexture2D.readbackFloats</h3>
+<pre class="signature"><code>public Array&lt;float&gt; readbackFloats(long timeoutMilliseconds = 30000)</code></pre>
+<p>Reads texels into a new array of single-precision components.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.readbackImage">
+<h3><span class="kind">method</span> GPUTexture2D.readbackImage</h3>
+<pre class="signature"><code>public Image readbackImage(long timeoutMilliseconds = 30000)</code></pre>
+<p>Copies an 8-bit color slice to a new host image.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.driverTexture">
+<h3><span class="kind">method</span> GPUTexture2D.driverTexture</h3>
+<pre class="signature"><code>public BtrcGpuTexture* driverTexture()</code></pre>
+<p>Borrows the native texture handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.driverSampler">
+<h3><span class="kind">method</span> GPUTexture2D.driverSampler</h3>
+<pre class="signature"><code>public BtrcGpuSampler* driverSampler()</code></pre>
+<p>The default sampler: clamped, linear or nearest as created.</p>
+</section>
+<section class="symbol" id="GPUTexture2D.close">
+<h3><span class="kind">method</span> GPUTexture2D.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases this resource and its device reference. Callers must finish using borrowed handles first.</p>
+</section>
+</section>
+<section class="symbol" id="GPUTexture2DArray">
+<h2><span class="kind">class</span> GPUTexture2DArray</h2>
+<pre class="signature"><code>class GPUTexture2DArray</code></pre>
+<p>A 2D texture with <code>layers</code> array layers. Every upload and readback names its layer.</p>
+<h4>Example: Allocate texture storage</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+var device = GPUDevice.openForCompute();
+var image = GPUTexture2DArray.create(device, 2, 4, 3, GPU_FORMAT_RGBA8_UNORM);
+if (image.layers() != 3) { return 1; }
+image.close();</code></pre>
+<section class="symbol" id="GPUTexture2DArray.create">
+<h3><span class="kind">method</span> GPUTexture2DArray.create</h3>
+<pre class="signature"><code>class GPUTexture2DArray create(GPUDevice device, int width, int height, int layers, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true)</code></pre>
+<p>Allocates a single-mip array of equally sized two-dimensional textures.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.device">
+<h3><span class="kind">method</span> GPUTexture2DArray.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.isOpen">
+<h3><span class="kind">method</span> GPUTexture2DArray.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.width">
+<h3><span class="kind">method</span> GPUTexture2DArray.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Returns the horizontal extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.height">
+<h3><span class="kind">method</span> GPUTexture2DArray.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Returns the vertical extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.layers">
+<h3><span class="kind">method</span> GPUTexture2DArray.layers</h3>
+<pre class="signature"><code>public int layers()</code></pre>
+<p>Returns the number of independently addressable two-dimensional array layers.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.mipLevels">
+<h3><span class="kind">method</span> GPUTexture2DArray.mipLevels</h3>
+<pre class="signature"><code>public int mipLevels()</code></pre>
+<p>Returns the number of mipmap levels allocated.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.sampleCount">
+<h3><span class="kind">method</span> GPUTexture2DArray.sampleCount</h3>
+<pre class="signature"><code>public int sampleCount()</code></pre>
+<p>Returns the number of samples stored per pixel.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.format">
+<h3><span class="kind">method</span> GPUTexture2DArray.format</h3>
+<pre class="signature"><code>public GPUTextureFormat format()</code></pre>
+<p>Returns the storage format used to interpret each texel.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.driverUsage">
+<h3><span class="kind">method</span> GPUTexture2DArray.driverUsage</h3>
+<pre class="signature"><code>public int driverUsage()</code></pre>
+<p>Returns the usage flags passed to the native texture allocation.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.uploadBytes">
+<h3><span class="kind">method</span> GPUTexture2DArray.uploadBytes</h3>
+<pre class="signature"><code>public void uploadBytes(Array&lt;unsigned char&gt; data, int bytesPerRow, int layer = 0)</code></pre>
+<p>Copies packed host rows into the base mip level using the supplied source row stride.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.uploadRegionBytes">
+<h3><span class="kind">method</span> GPUTexture2DArray.uploadRegionBytes</h3>
+<pre class="signature"><code>public void uploadRegionBytes(Array&lt;unsigned char&gt; data, int dstX, int dstY, int width, int height, int srcBytesPerRow, int layer = 0)</code></pre>
+<p>Copies host rows into a rectangular destination region. Coordinates are measured in texels.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.uploadImage">
+<h3><span class="kind">method</span> GPUTexture2DArray.uploadImage</h3>
+<pre class="signature"><code>public void uploadImage(Image image, int layer = 0)</code></pre>
+<p>Converts and uploads one host image to the chosen slice.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.uploadImageRegion">
+<h3><span class="kind">method</span> GPUTexture2DArray.uploadImageRegion</h3>
+<pre class="signature"><code>public void uploadImageRegion(Image image, int dstX, int dstY, int layer = 0)</code></pre>
+<p>Copies an image into a texture at the specified destination origin.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.uploadFloats">
+<h3><span class="kind">method</span> GPUTexture2DArray.uploadFloats</h3>
+<pre class="signature"><code>public void uploadFloats(Array&lt;float&gt; data, int layer = 0)</code></pre>
+<p>Converts floating-point component data to the texture format and uploads it.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.generateMipmaps">
+<h3><span class="kind">method</span> GPUTexture2DArray.generateMipmaps</h3>
+<pre class="signature"><code>public void generateMipmaps(GPUCommandBatch batch)</code></pre>
+<p>Records generation of the remaining mip levels in the supplied command batch.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.readbackBytes">
+<h3><span class="kind">method</span> GPUTexture2DArray.readbackBytes</h3>
+<pre class="signature"><code>public Array&lt;unsigned char&gt; readbackBytes(long timeoutMilliseconds = 30000, int layer = 0)</code></pre>
+<p>Copies packed texel bytes to a new host array, waiting up to the specified timeout.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.readbackFloats">
+<h3><span class="kind">method</span> GPUTexture2DArray.readbackFloats</h3>
+<pre class="signature"><code>public Array&lt;float&gt; readbackFloats(long timeoutMilliseconds = 30000, int layer = 0)</code></pre>
+<p>Reads texels into a new array of single-precision components.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.readbackImage">
+<h3><span class="kind">method</span> GPUTexture2DArray.readbackImage</h3>
+<pre class="signature"><code>public Image readbackImage(long timeoutMilliseconds = 30000, int layer = 0)</code></pre>
+<p>Copies an 8-bit color slice to a new host image.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.driverTexture">
+<h3><span class="kind">method</span> GPUTexture2DArray.driverTexture</h3>
+<pre class="signature"><code>public BtrcGpuTexture* driverTexture()</code></pre>
+<p>Borrows the native texture handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.driverSampler">
+<h3><span class="kind">method</span> GPUTexture2DArray.driverSampler</h3>
+<pre class="signature"><code>public BtrcGpuSampler* driverSampler()</code></pre>
+<p>Borrows the native sampler associated with this resource.</p>
+</section>
+<section class="symbol" id="GPUTexture2DArray.close">
+<h3><span class="kind">method</span> GPUTexture2DArray.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases this resource and its device reference. Callers must finish using borrowed handles first.</p>
+</section>
+</section>
+<section class="symbol" id="GPUTexture3D">
+<h2><span class="kind">class</span> GPUTexture3D</h2>
+<pre class="signature"><code>class GPUTexture3D</code></pre>
+<p>A volume of <code>depth</code> slices. Uploads and readbacks cover the whole volume, slice-major.</p>
+<h4>Example: Allocate texture storage</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+var device = GPUDevice.openForCompute();
+var image = GPUTexture3D.create(device, 2, 4, 3, GPU_FORMAT_RGBA8_UNORM);
+if (image.depth() != 3) { return 1; }
+image.close();</code></pre>
+<section class="symbol" id="GPUTexture3D.create">
+<h3><span class="kind">method</span> GPUTexture3D.create</h3>
+<pre class="signature"><code>class GPUTexture3D create(GPUDevice device, int width, int height, int depth, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true)</code></pre>
+<p>Allocates a single-mip volume texture with the given width, height and depth.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.device">
+<h3><span class="kind">method</span> GPUTexture3D.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.isOpen">
+<h3><span class="kind">method</span> GPUTexture3D.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.width">
+<h3><span class="kind">method</span> GPUTexture3D.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Returns the horizontal extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.height">
+<h3><span class="kind">method</span> GPUTexture3D.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Returns the vertical extent in pixels.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.depth">
+<h3><span class="kind">method</span> GPUTexture3D.depth</h3>
+<pre class="signature"><code>public int depth()</code></pre>
+<p>Returns the number of texels along the volume's third dimension.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.mipLevels">
+<h3><span class="kind">method</span> GPUTexture3D.mipLevels</h3>
+<pre class="signature"><code>public int mipLevels()</code></pre>
+<p>Returns the number of mipmap levels allocated.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.sampleCount">
+<h3><span class="kind">method</span> GPUTexture3D.sampleCount</h3>
+<pre class="signature"><code>public int sampleCount()</code></pre>
+<p>Returns the number of samples stored per pixel.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.format">
+<h3><span class="kind">method</span> GPUTexture3D.format</h3>
+<pre class="signature"><code>public GPUTextureFormat format()</code></pre>
+<p>Returns the storage format used to interpret each texel.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.driverUsage">
+<h3><span class="kind">method</span> GPUTexture3D.driverUsage</h3>
+<pre class="signature"><code>public int driverUsage()</code></pre>
+<p>Returns the usage flags passed to the native texture allocation.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.uploadBytes">
+<h3><span class="kind">method</span> GPUTexture3D.uploadBytes</h3>
+<pre class="signature"><code>public void uploadBytes(Array&lt;unsigned char&gt; data, int bytesPerRow)</code></pre>
+<p><code>bytesPerRow</code> apart; slice after slice.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.uploadFloats">
+<h3><span class="kind">method</span> GPUTexture3D.uploadFloats</h3>
+<pre class="signature"><code>public void uploadFloats(Array&lt;float&gt; data)</code></pre>
+<p>Converts floating-point component data to the texture format and uploads it.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.generateMipmaps">
+<h3><span class="kind">method</span> GPUTexture3D.generateMipmaps</h3>
+<pre class="signature"><code>public void generateMipmaps(GPUCommandBatch batch)</code></pre>
+<p>Records generation of the remaining mip levels in the supplied command batch.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.readbackBytes">
+<h3><span class="kind">method</span> GPUTexture3D.readbackBytes</h3>
+<pre class="signature"><code>public Array&lt;unsigned char&gt; readbackBytes(long timeoutMilliseconds = 30000)</code></pre>
+<p>Copies packed texel bytes to a new host array, waiting up to the specified timeout.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.readbackFloats">
+<h3><span class="kind">method</span> GPUTexture3D.readbackFloats</h3>
+<pre class="signature"><code>public Array&lt;float&gt; readbackFloats(long timeoutMilliseconds = 30000)</code></pre>
+<p>Reads texels into a new array of single-precision components.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.driverTexture">
+<h3><span class="kind">method</span> GPUTexture3D.driverTexture</h3>
+<pre class="signature"><code>public BtrcGpuTexture* driverTexture()</code></pre>
+<p>Borrows the native texture handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.driverSampler">
+<h3><span class="kind">method</span> GPUTexture3D.driverSampler</h3>
+<pre class="signature"><code>public BtrcGpuSampler* driverSampler()</code></pre>
+<p>Borrows the native sampler associated with this resource.</p>
+</section>
+<section class="symbol" id="GPUTexture3D.close">
+<h3><span class="kind">method</span> GPUTexture3D.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases this resource and its device reference. Callers must finish using borrowed handles first.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

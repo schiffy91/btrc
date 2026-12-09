@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tape · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Tape</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.Tape;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reverse-mode differentiation for device tensors. A tape records forward operations, runs their reverse rules and accumulates parameter gradients.</p>
+<ul class="contents">
+<li><a href="#Parameter"><code>Parameter</code></a> <span class="kind">class</span> A trainable tensor: its value, its accumulated gradient and, for mixed precision, the float master copy the optimizer updates.</li>
+<li><a href="#ICheckpointBlock"><code>ICheckpointBlock</code></a> <span class="kind">interface</span> A forward computation the tape can rerun during backpropagation to reduce saved activations.</li>
+<li><a href="#TAPE_ADD"><code>TAPE_ADD</code></a> <span class="kind">variable</span> Selects the reverse rule for broadcast addition in a recorded tape node.</li>
+<li><a href="#TAPE_SUBTRACT"><code>TAPE_SUBTRACT</code></a> <span class="kind">variable</span> Selects the reverse rule for broadcast subtraction in a recorded tape node.</li>
+<li><a href="#TAPE_MULTIPLY"><code>TAPE_MULTIPLY</code></a> <span class="kind">variable</span> Selects the reverse rule for broadcast multiplication in a recorded tape node.</li>
+<li><a href="#TAPE_DIVIDE"><code>TAPE_DIVIDE</code></a> <span class="kind">variable</span> Selects the reverse rule for broadcast division in a recorded tape node.</li>
+<li><a href="#TAPE_SCALE"><code>TAPE_SCALE</code></a> <span class="kind">variable</span> Selects the reverse rule for scalar multiplication in a recorded tape node.</li>
+<li><a href="#TAPE_MATMUL"><code>TAPE_MATMUL</code></a> <span class="kind">variable</span> Selects the reverse rule for matrix multiplication in a recorded tape node.</li>
+<li><a href="#TAPE_RESHAPE"><code>TAPE_RESHAPE</code></a> <span class="kind">variable</span> Selects the reverse rule for reshaping a view in a recorded tape node.</li>
+<li><a href="#TAPE_TRANSPOSE"><code>TAPE_TRANSPOSE</code></a> <span class="kind">variable</span> Selects the reverse rule for exchanging axes in a recorded tape node.</li>
+<li><a href="#TAPE_CONCATENATE"><code>TAPE_CONCATENATE</code></a> <span class="kind">variable</span> Selects the reverse rule for concatenating tensors in a recorded tape node.</li>
+<li><a href="#TAPE_SUM"><code>TAPE_SUM</code></a> <span class="kind">variable</span> Selects the reverse rule for a reduction along one axis in a recorded tape node.</li>
+<li><a href="#TAPE_SILU"><code>TAPE_SILU</code></a> <span class="kind">variable</span> Selects the reverse rule for SiLU activation in a recorded tape node.</li>
+<li><a href="#TAPE_GELU"><code>TAPE_GELU</code></a> <span class="kind">variable</span> Selects the reverse rule for GELU activation in a recorded tape node.</li>
+<li><a href="#TAPE_SOFTMAX"><code>TAPE_SOFTMAX</code></a> <span class="kind">variable</span> Selects the reverse rule for row-wise softmax in a recorded tape node.</li>
+<li><a href="#TAPE_RMS_NORM"><code>TAPE_RMS_NORM</code></a> <span class="kind">variable</span> Selects the reverse rule for root-mean-square normalization in a recorded tape node.</li>
+<li><a href="#TAPE_LAYER_NORM"><code>TAPE_LAYER_NORM</code></a> <span class="kind">variable</span> Selects the reverse rule for layer normalization in a recorded tape node.</li>
+<li><a href="#TAPE_ROPE"><code>TAPE_ROPE</code></a> <span class="kind">variable</span> Selects the reverse rule for rotary position encoding in a recorded tape node.</li>
+<li><a href="#TAPE_EMBEDDING"><code>TAPE_EMBEDDING</code></a> <span class="kind">variable</span> Selects the reverse rule for embedding-table lookup in a recorded tape node.</li>
+<li><a href="#TAPE_ATTENTION"><code>TAPE_ATTENTION</code></a> <span class="kind">variable</span> Selects the reverse rule for scaled dot-product attention in a recorded tape node.</li>
+<li><a href="#TAPE_CROSS_ENTROPY"><code>TAPE_CROSS_ENTROPY</code></a> <span class="kind">variable</span> Selects the reverse rule for cross-entropy loss in a recorded tape node.</li>
+<li><a href="#TAPE_CHECKPOINT"><code>TAPE_CHECKPOINT</code></a> <span class="kind">variable</span> Selects the reverse rule for replaying a checkpoint block in a recorded tape node.</li>
+<li><a href="#TapeNode"><code>TapeNode</code></a> <span class="kind">class</span> One recorded operation. <code>inputs</code> are the forward operands as stored; <code>saved</code> holds what the backward rule needs beyond them.</li>
+<li><a href="#TapeKernels"><code>TapeKernels</code></a> <span class="kind">class</span> The launches the tape's rules share, each recorded into a batch. Every tensor here is float.</li>
+<li><a href="#Tape"><code>Tape</code></a> <span class="kind">class</span> Records differentiable GPU tensor operations and accumulates gradients in reverse topological order.</li>
+</ul>
+<section class="symbol" id="Parameter">
+<h2><span class="kind">class</span> Parameter</h2>
+<pre class="signature"><code>class Parameter</code></pre>
+<p>A trainable tensor: its value, its accumulated gradient and, for mixed precision, the float master copy the optimizer updates.</p>
+<section class="symbol" id="Parameter.Parameter">
+<h3><span class="kind">constructor</span> Parameter.Parameter</h3>
+<pre class="signature"><code>public Parameter(string name, Tensor value, bool keepFloatMaster = false)</code></pre>
+<p>Allocates a float gradient for a contiguous floating-point tensor starting at offset zero. Mixed-precision training can also retain float master weights.</p>
+</section>
+<section class="symbol" id="Parameter.name">
+<h3><span class="kind">method</span> Parameter.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the parameter's stable name.</p>
+</section>
+<section class="symbol" id="Parameter.value">
+<h3><span class="kind">method</span> Parameter.value</h3>
+<pre class="signature"><code>public Tensor value()</code></pre>
+<p>Returns the tensor used in the forward pass.</p>
+</section>
+<section class="symbol" id="Parameter.gradient">
+<h3><span class="kind">method</span> Parameter.gradient</h3>
+<pre class="signature"><code>public Tensor gradient()</code></pre>
+<p>Returns the gradient tensor accumulated during backpropagation.</p>
+</section>
+<section class="symbol" id="Parameter.master">
+<h3><span class="kind">method</span> Parameter.master</h3>
+<pre class="signature"><code>public Tensor? master()</code></pre>
+<p>Returns the float master tensor used for mixed precision, or null when none was allocated.</p>
+</section>
+<section class="symbol" id="Parameter.zeroGradient">
+<h3><span class="kind">method</span> Parameter.zeroGradient</h3>
+<pre class="signature"><code>public void zeroGradient(GPUCommandBatch batch)</code></pre>
+<p>Clears the parameter's accumulated gradient before another training step.</p>
+</section>
+</section>
+<section class="symbol" id="ICheckpointBlock">
+<h2><span class="kind">interface</span> ICheckpointBlock</h2>
+<pre class="signature"><code>interface ICheckpointBlock</code></pre>
+<p>A forward computation the tape can rerun during backpropagation to reduce saved activations.</p>
+<section class="symbol" id="ICheckpointBlock.forward">
+<h3><span class="kind">method</span> ICheckpointBlock.forward</h3>
+<pre class="signature"><code>Tensor forward(Tape tape, Tensor input)</code></pre>
+<p>Computes the block's output from the supplied inputs on the given tape.</p>
+</section>
+</section>
+<section class="symbol" id="TAPE_ADD">
+<h2><span class="kind">variable</span> TAPE_ADD</h2>
+<pre class="signature"><code>const int TAPE_ADD</code></pre>
+<p>Selects the reverse rule for broadcast addition in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_SUBTRACT">
+<h2><span class="kind">variable</span> TAPE_SUBTRACT</h2>
+<pre class="signature"><code>const int TAPE_SUBTRACT</code></pre>
+<p>Selects the reverse rule for broadcast subtraction in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_MULTIPLY">
+<h2><span class="kind">variable</span> TAPE_MULTIPLY</h2>
+<pre class="signature"><code>const int TAPE_MULTIPLY</code></pre>
+<p>Selects the reverse rule for broadcast multiplication in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_DIVIDE">
+<h2><span class="kind">variable</span> TAPE_DIVIDE</h2>
+<pre class="signature"><code>const int TAPE_DIVIDE</code></pre>
+<p>Selects the reverse rule for broadcast division in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_SCALE">
+<h2><span class="kind">variable</span> TAPE_SCALE</h2>
+<pre class="signature"><code>const int TAPE_SCALE</code></pre>
+<p>Selects the reverse rule for scalar multiplication in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_MATMUL">
+<h2><span class="kind">variable</span> TAPE_MATMUL</h2>
+<pre class="signature"><code>const int TAPE_MATMUL</code></pre>
+<p>Selects the reverse rule for matrix multiplication in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_RESHAPE">
+<h2><span class="kind">variable</span> TAPE_RESHAPE</h2>
+<pre class="signature"><code>const int TAPE_RESHAPE</code></pre>
+<p>Selects the reverse rule for reshaping a view in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_TRANSPOSE">
+<h2><span class="kind">variable</span> TAPE_TRANSPOSE</h2>
+<pre class="signature"><code>const int TAPE_TRANSPOSE</code></pre>
+<p>Selects the reverse rule for exchanging axes in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_CONCATENATE">
+<h2><span class="kind">variable</span> TAPE_CONCATENATE</h2>
+<pre class="signature"><code>const int TAPE_CONCATENATE</code></pre>
+<p>Selects the reverse rule for concatenating tensors in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_SUM">
+<h2><span class="kind">variable</span> TAPE_SUM</h2>
+<pre class="signature"><code>const int TAPE_SUM</code></pre>
+<p>Selects the reverse rule for a reduction along one axis in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_SILU">
+<h2><span class="kind">variable</span> TAPE_SILU</h2>
+<pre class="signature"><code>const int TAPE_SILU</code></pre>
+<p>Selects the reverse rule for SiLU activation in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_GELU">
+<h2><span class="kind">variable</span> TAPE_GELU</h2>
+<pre class="signature"><code>const int TAPE_GELU</code></pre>
+<p>Selects the reverse rule for GELU activation in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_SOFTMAX">
+<h2><span class="kind">variable</span> TAPE_SOFTMAX</h2>
+<pre class="signature"><code>const int TAPE_SOFTMAX</code></pre>
+<p>Selects the reverse rule for row-wise softmax in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_RMS_NORM">
+<h2><span class="kind">variable</span> TAPE_RMS_NORM</h2>
+<pre class="signature"><code>const int TAPE_RMS_NORM</code></pre>
+<p>Selects the reverse rule for root-mean-square normalization in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_LAYER_NORM">
+<h2><span class="kind">variable</span> TAPE_LAYER_NORM</h2>
+<pre class="signature"><code>const int TAPE_LAYER_NORM</code></pre>
+<p>Selects the reverse rule for layer normalization in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_ROPE">
+<h2><span class="kind">variable</span> TAPE_ROPE</h2>
+<pre class="signature"><code>const int TAPE_ROPE</code></pre>
+<p>Selects the reverse rule for rotary position encoding in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_EMBEDDING">
+<h2><span class="kind">variable</span> TAPE_EMBEDDING</h2>
+<pre class="signature"><code>const int TAPE_EMBEDDING</code></pre>
+<p>Selects the reverse rule for embedding-table lookup in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_ATTENTION">
+<h2><span class="kind">variable</span> TAPE_ATTENTION</h2>
+<pre class="signature"><code>const int TAPE_ATTENTION</code></pre>
+<p>Selects the reverse rule for scaled dot-product attention in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_CROSS_ENTROPY">
+<h2><span class="kind">variable</span> TAPE_CROSS_ENTROPY</h2>
+<pre class="signature"><code>const int TAPE_CROSS_ENTROPY</code></pre>
+<p>Selects the reverse rule for cross-entropy loss in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TAPE_CHECKPOINT">
+<h2><span class="kind">variable</span> TAPE_CHECKPOINT</h2>
+<pre class="signature"><code>const int TAPE_CHECKPOINT</code></pre>
+<p>Selects the reverse rule for replaying a checkpoint block in a recorded tape node.</p>
+</section>
+<section class="symbol" id="TapeNode">
+<h2><span class="kind">class</span> TapeNode</h2>
+<pre class="signature"><code>class TapeNode</code></pre>
+<p>One recorded operation. <code>inputs</code> are the forward operands as stored; <code>saved</code> holds what the backward rule needs beyond them.</p>
+<section class="symbol" id="TapeNode.operation">
+<h3><span class="kind">field</span> TapeNode.operation</h3>
+<pre class="signature"><code>public int operation</code></pre>
+<p>Operation tag used to dispatch the reverse rule.</p>
+</section>
+<section class="symbol" id="TapeNode.inputs">
+<h3><span class="kind">field</span> TapeNode.inputs</h3>
+<pre class="signature"><code>public Vector&lt;Tensor&gt; inputs</code></pre>
+<p>Input tensors in the order expected by the recorded operation.</p>
+</section>
+<section class="symbol" id="TapeNode.output">
+<h3><span class="kind">field</span> TapeNode.output</h3>
+<pre class="signature"><code>public Tensor output</code></pre>
+<p>Tensor produced by the forward operation.</p>
+</section>
+<section class="symbol" id="TapeNode.saved">
+<h3><span class="kind">field</span> TapeNode.saved</h3>
+<pre class="signature"><code>public Vector&lt;Tensor&gt; saved</code></pre>
+<p>Additional tensors needed when computing this node's gradient.</p>
+</section>
+<section class="symbol" id="TapeNode.axis">
+<h3><span class="kind">field</span> TapeNode.axis</h3>
+<pre class="signature"><code>public int axis</code></pre>
+<p>Primary dimension selected by an axis-dependent operation.</p>
+</section>
+<section class="symbol" id="TapeNode.secondAxis">
+<h3><span class="kind">field</span> TapeNode.secondAxis</h3>
+<pre class="signature"><code>public int secondAxis</code></pre>
+<p>Second dimension recorded for operations such as transpose.</p>
+</section>
+<section class="symbol" id="TapeNode.flag">
+<h3><span class="kind">field</span> TapeNode.flag</h3>
+<pre class="signature"><code>public bool flag</code></pre>
+<p>Boolean option saved by the forward operation for its reverse rule.</p>
+</section>
+<section class="symbol" id="TapeNode.scalar">
+<h3><span class="kind">field</span> TapeNode.scalar</h3>
+<pre class="signature"><code>public float scalar</code></pre>
+<p>First numeric argument retained for the reverse operation.</p>
+</section>
+<section class="symbol" id="TapeNode.secondScalar">
+<h3><span class="kind">field</span> TapeNode.secondScalar</h3>
+<pre class="signature"><code>public float secondScalar</code></pre>
+<p>Second numeric argument retained for the reverse operation.</p>
+</section>
+<section class="symbol" id="TapeNode.block">
+<h3><span class="kind">field</span> TapeNode.block</h3>
+<pre class="signature"><code>public ICheckpointBlock? block</code></pre>
+<p>Forward function retained by an activation-checkpoint node.</p>
+</section>
+<section class="symbol" id="TapeNode.TapeNode">
+<h3><span class="kind">constructor</span> TapeNode.TapeNode</h3>
+<pre class="signature"><code>public TapeNode(int operation, Vector&lt;Tensor&gt; inputs, Tensor output)</code></pre>
+<p>Creates the record linking a forward output to its ordered inputs and differentiation rule.</p>
+</section>
+</section>
+<section class="symbol" id="TapeKernels">
+<h2><span class="kind">class</span> TapeKernels</h2>
+<pre class="signature"><code>class TapeKernels</code></pre>
+<p>The launches the tape's rules share, each recorded into a batch. Every tensor here is float.</p>
+<section class="symbol" id="TapeKernels.count">
+<h3><span class="kind">method</span> TapeKernels.count</h3>
+<pre class="signature"><code>class int count(Tensor tensor, string operation)</code></pre>
+<p>Converts a tensor's flat element count into a checked compute-dispatch length.</p>
+</section>
+<section class="symbol" id="TapeKernels.fill">
+<h3><span class="kind">method</span> TapeKernels.fill</h3>
+<pre class="signature"><code>class void fill(GPUCommandBatch batch, Tensor target, float value)</code></pre>
+<p>Records a compute dispatch that fills a tensor with one scalar value.</p>
+</section>
+<section class="symbol" id="TapeKernels.zeros">
+<h3><span class="kind">method</span> TapeKernels.zeros</h3>
+<pre class="signature"><code>class Tensor zeros(GPUDevice device, Vector&lt;int&gt; shape)</code></pre>
+<p>Allocates a float tensor initialized to zero with the requested shape.</p>
+</section>
+<section class="symbol" id="TapeKernels.binary">
+<h3><span class="kind">method</span> TapeKernels.binary</h3>
+<pre class="signature"><code>class Tensor binary(GPUCommandBatch batch, int operation, Tensor left, Tensor right, string label)</code></pre>
+<p>left op right with broadcasting, into a new tensor.</p>
+</section>
+<section class="symbol" id="TapeKernels.expand">
+<h3><span class="kind">method</span> TapeKernels.expand</h3>
+<pre class="signature"><code>class Tensor expand(GPUCommandBatch batch, Tensor source, Vector&lt;int&gt; shape)</code></pre>
+<p><code>source</code> broadcast to <code>shape</code>, into a new tensor.</p>
+</section>
+<section class="symbol" id="TapeKernels.scaled">
+<h3><span class="kind">method</span> TapeKernels.scaled</h3>
+<pre class="signature"><code>class Tensor scaled(GPUCommandBatch batch, Tensor input, float scale)</code></pre>
+<p>Records an elementwise multiplication by a scalar and returns the result tensor.</p>
+</section>
+<section class="symbol" id="TapeKernels.sum">
+<h3><span class="kind">method</span> TapeKernels.sum</h3>
+<pre class="signature"><code>class Tensor sum(GPUCommandBatch batch, Tensor input, int axis, bool keepDimension, float scale)</code></pre>
+<p>The sum over <code>axis</code> of a contiguous input, times <code>scale</code>.</p>
+</section>
+<section class="symbol" id="TapeKernels.reduceTo">
+<h3><span class="kind">method</span> TapeKernels.reduceTo</h3>
+<pre class="signature"><code>class Tensor reduceTo(GPUCommandBatch batch, Tensor gradient, Vector&lt;int&gt; shape)</code></pre>
+<p>A gradient of the broadcast shape summed down to <code>shape</code>.</p>
+</section>
+<section class="symbol" id="TapeKernels.accumulate">
+<h3><span class="kind">method</span> TapeKernels.accumulate</h3>
+<pre class="signature"><code>class void accumulate(GPUCommandBatch batch, Tensor target, Tensor source)</code></pre>
+<p>target += source, both contiguous float of one shape.</p>
+</section>
+<section class="symbol" id="TapeKernels.bits">
+<h3><span class="kind">method</span> TapeKernels.bits</h3>
+<pre class="signature"><code>class GPUBuffer&lt;uint&gt; bits(GPUDevice device, long elementCount)</code></pre>
+<p>A zeroed fixed-point accumulator of two words per element.</p>
+</section>
+<section class="symbol" id="TapeKernels.folded">
+<h3><span class="kind">method</span> TapeKernels.folded</h3>
+<pre class="signature"><code>class Tensor folded(GPUCommandBatch batch, GPUDevice device, GPUBuffer&lt;uint&gt; bits, Vector&lt;int&gt; shape)</code></pre>
+<p>A float tensor of <code>shape</code> holding the accumulator's values.</p>
+</section>
+<section class="symbol" id="TapeKernels.matmul">
+<h3><span class="kind">method</span> TapeKernels.matmul</h3>
+<pre class="signature"><code>class Tensor matmul(GPUCommandBatch batch, Tensor a, Tensor b, bool transposeA, bool transposeB)</code></pre>
+<p>c = op(a) op(b) for contiguous [m, k] x [k, n] operands, batched over the first axis of rank-3 operands; a rank-2 b is shared by every batch.</p>
+</section>
+</section>
+<section class="symbol" id="Tape">
+<h2><span class="kind">class</span> Tape</h2>
+<pre class="signature"><code>class Tape</code></pre>
+<p>Records differentiable GPU tensor operations and accumulates gradients in reverse topological order.</p>
+<h4>Example: Differentiate a scaled parameter</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+import Library.ML.Tape;
+
+var device = GPUDevice.openForCompute();
+var weight = Parameter(&quot;weight&quot;, Tensor.zeros(device, [1], TENSOR_FLOAT));
+var tape = Tape(device);
+var loss = tape.sum(tape.scale(tape.parameter(weight), 2.0f), 0);
+tape.backward(loss);
+tape.flush();
+if (weight.gradient().toFloats()[0] != 2.0f) { return 1; }
+tape.close();</code></pre>
+<section class="symbol" id="Tape.Tape">
+<h3><span class="kind">constructor</span> Tape.Tape</h3>
+<pre class="signature"><code>public Tape(GPUDevice device, TensorType computeType = TENSOR_FLOAT)</code></pre>
+<p>Starts recording operations on one GPU device using the chosen forward compute type.</p>
+</section>
+<section class="symbol" id="Tape.device">
+<h3><span class="kind">method</span> Tape.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this tape's work.</p>
+</section>
+<section class="symbol" id="Tape.parameter">
+<h3><span class="kind">method</span> Tape.parameter</h3>
+<pre class="signature"><code>public Tensor parameter(Parameter parameter)</code></pre>
+<p>The tracked value of a Parameter: gradients reaching it are added into the parameter's gradient by <code>backward</code>.</p>
+</section>
+<section class="symbol" id="Tape.constant">
+<h3><span class="kind">method</span> Tape.constant</h3>
+<pre class="signature"><code>public Tensor constant(Tensor value)</code></pre>
+<p>A tracked value no gradient is kept for.</p>
+</section>
+<section class="symbol" id="Tape.add">
+<h3><span class="kind">method</span> Tape.add</h3>
+<pre class="signature"><code>public Tensor add(Tensor a, Tensor b)</code></pre>
+<p>Records elementwise addition with broadcasting and returns its result.</p>
+</section>
+<section class="symbol" id="Tape.subtract">
+<h3><span class="kind">method</span> Tape.subtract</h3>
+<pre class="signature"><code>public Tensor subtract(Tensor a, Tensor b)</code></pre>
+<p>Records elementwise subtraction with broadcasting and returns its result.</p>
+</section>
+<section class="symbol" id="Tape.multiply">
+<h3><span class="kind">method</span> Tape.multiply</h3>
+<pre class="signature"><code>public Tensor multiply(Tensor a, Tensor b)</code></pre>
+<p>Records elementwise multiplication with broadcasting and returns its result.</p>
+</section>
+<section class="symbol" id="Tape.divide">
+<h3><span class="kind">method</span> Tape.divide</h3>
+<pre class="signature"><code>public Tensor divide(Tensor a, Tensor b)</code></pre>
+<p>Records elementwise division with broadcasting and returns its result.</p>
+</section>
+<section class="symbol" id="Tape.scale">
+<h3><span class="kind">method</span> Tape.scale</h3>
+<pre class="signature"><code>public Tensor scale(Tensor a, float factor)</code></pre>
+<p>Records multiplication of every input value by a scalar.</p>
+</section>
+<section class="symbol" id="Tape.matmul">
+<h3><span class="kind">method</span> Tape.matmul</h3>
+<pre class="signature"><code>public Tensor matmul(Tensor a, Tensor b)</code></pre>
+<p>[m, k] x [k, n], [b, m, k] x [b, k, n], or [b, m, k] x [k, n] through Library.GPU.Blas.</p>
+</section>
+<section class="symbol" id="Tape.reshape">
+<h3><span class="kind">method</span> Tape.reshape</h3>
+<pre class="signature"><code>public Tensor reshape(Tensor a, Vector&lt;int&gt; shape)</code></pre>
+<p>A view: no copy.</p>
+</section>
+<section class="symbol" id="Tape.transpose">
+<h3><span class="kind">method</span> Tape.transpose</h3>
+<pre class="signature"><code>public Tensor transpose(Tensor a, int axisA, int axisB)</code></pre>
+<p>Exchanges two axes, records a contiguous result and saves the axis pair for backpropagation.</p>
+</section>
+<section class="symbol" id="Tape.concatenate">
+<h3><span class="kind">method</span> Tape.concatenate</h3>
+<pre class="signature"><code>public Tensor concatenate(Vector&lt;Tensor&gt; parts, int axis)</code></pre>
+<p>Joins tensors along one axis and records how to split their gradients.</p>
+</section>
+<section class="symbol" id="Tape.sum">
+<h3><span class="kind">method</span> Tape.sum</h3>
+<pre class="signature"><code>public Tensor sum(Tensor a, int axis, bool keepDimension = false)</code></pre>
+<p>Reduces one axis by addition. Set keepDimension to retain the axis with extent one.</p>
+</section>
+<section class="symbol" id="Tape.mean">
+<h3><span class="kind">method</span> Tape.mean</h3>
+<pre class="signature"><code>public Tensor mean(Tensor a, int axis, bool keepDimension = false)</code></pre>
+<p>Reduces the selected axis and divides the sum by the number of contributing elements.</p>
+</section>
+<section class="symbol" id="Tape.silu">
+<h3><span class="kind">method</span> Tape.silu</h3>
+<pre class="signature"><code>public Tensor silu(Tensor a)</code></pre>
+<p>Records the SiLU activation so the backward pass can use its input to compute derivatives.</p>
+</section>
+<section class="symbol" id="Tape.gelu">
+<h3><span class="kind">method</span> Tape.gelu</h3>
+<pre class="signature"><code>public Tensor gelu(Tensor a)</code></pre>
+<p>Records the GELU activation and preserves the input needed by its derivative.</p>
+</section>
+<section class="symbol" id="Tape.softmax">
+<h3><span class="kind">method</span> Tape.softmax</h3>
+<pre class="signature"><code>public Tensor softmax(Tensor a, int axis = -1)</code></pre>
+<p>Over <code>axis</code>; an axis other than the last goes through two transposes.</p>
+</section>
+<section class="symbol" id="Tape.rmsNorm">
+<h3><span class="kind">method</span> Tape.rmsNorm</h3>
+<pre class="signature"><code>public Tensor rmsNorm(Tensor a, Tensor weight, float epsilon = 1e-6f)</code></pre>
+<p>Normalizes rows over their last axis and applies the supplied learnable weights.</p>
+</section>
+<section class="symbol" id="Tape.layerNorm">
+<h3><span class="kind">method</span> Tape.layerNorm</h3>
+<pre class="signature"><code>public Tensor layerNorm(Tensor a, Tensor weight, Tensor bias, float epsilon = 1e-5f)</code></pre>
+<p>Normalizes the final dimension with learned scale and offset and records the reverse rule.</p>
+</section>
+<section class="symbol" id="Tape.rope">
+<h3><span class="kind">method</span> Tape.rope</h3>
+<pre class="signature"><code>public Tensor rope(Tensor a, int positionOffset = 0, float base = 10000.0f)</code></pre>
+<p>Rotates pairs (2i, 2i + 1) of the last axis; a row's position is its index along the second-to-last axis plus <code>positionOffset</code>.</p>
+</section>
+<section class="symbol" id="Tape.embedding">
+<h3><span class="kind">method</span> Tape.embedding</h3>
+<pre class="signature"><code>public Tensor embedding(Tensor table, Tensor tokenIds)</code></pre>
+<p>Rows of <code>table</code> ([vocabulary, width]) for an int tensor of token ids; the result has the ids' shape plus the width.</p>
+</section>
+<section class="symbol" id="Tape.attention">
+<h3><span class="kind">method</span> Tape.attention</h3>
+<pre class="signature"><code>public Tensor attention(Tensor query, Tensor key, Tensor value, bool causal = true)</code></pre>
+<p>softmax(q k^T / sqrt(width)) v over [.., length, width] operands, heads on axis 1, with the tiled kernels.</p>
+</section>
+<section class="symbol" id="Tape.crossEntropy">
+<h3><span class="kind">method</span> Tape.crossEntropy</h3>
+<pre class="signature"><code>public Tensor crossEntropy(Tensor logits, Tensor targetIds)</code></pre>
+<p>The mean over rows of -log softmax(logits)[target]: a rank-0 tensor. <code>targetIds</code> holds one int per row of the last axis.</p>
+</section>
+<section class="symbol" id="Tape.checkpoint">
+<h3><span class="kind">method</span> Tape.checkpoint</h3>
+<pre class="signature"><code>public Tensor checkpoint(ICheckpointBlock block, Tensor input)</code></pre>
+<p><code>block</code> applied to <code>input</code> without recording what happens inside it: backward runs the block again and differentiates the rerun.</p>
+</section>
+<section class="symbol" id="Tape.backward">
+<h3><span class="kind">method</span> Tape.backward</h3>
+<pre class="signature"><code>@blocking(compute) public void backward(Tensor loss)</code></pre>
+<p>Gradients of <code>loss</code> (seeded with ones) for every tracked value, added into each Parameter's gradient. Recorded into the current batch.</p>
+</section>
+<section class="symbol" id="Tape.clipGradients">
+<h3><span class="kind">method</span> Tape.clipGradients</h3>
+<pre class="signature"><code>@blocking(compute) public float clipGradients(Vector&lt;Parameter&gt; parameters, float maximumNorm)</code></pre>
+<p>Scales every parameter's gradient so their joint L2 norm is at most <code>maximumNorm</code>, and returns the norm before scaling. Waits for the tape's batch, then reads 512 words per parameter.</p>
+</section>
+<section class="symbol" id="Tape.flush">
+<h3><span class="kind">method</span> Tape.flush</h3>
+<pre class="signature"><code>@blocking(gpuWait) public void flush(long timeoutMilliseconds = 30000)</code></pre>
+<p>Submits the current batch and waits for it.</p>
+</section>
+<section class="symbol" id="Tape.reset">
+<h3><span class="kind">method</span> Tape.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Drops the record; parameters keep their gradients.</p>
+</section>
+<section class="symbol" id="Tape.close">
+<h3><span class="kind">method</span> Tape.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the tape's recorded graph and its outstanding GPU work.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

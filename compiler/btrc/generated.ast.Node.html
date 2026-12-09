@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>generated.ast.Node · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>generated.ast.Node</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#NodeKind"><code>NodeKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#Node"><code>Node</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="NodeKind">
+<h2><span class="kind">enum</span> NodeKind</h2>
+<pre class="signature"><code>enum NodeKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NodeKind.NK_NONE">
+<h3><span class="kind">value</span> NodeKind.NK_NONE</h3>
+<pre class="signature"><code>NK_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PROGRAM">
+<h3><span class="kind">value</span> NodeKind.NK_PROGRAM</h3>
+<pre class="signature"><code>NK_PROGRAM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PREPROCESSOR_DIRECTIVE">
+<h3><span class="kind">value</span> NodeKind.NK_PREPROCESSOR_DIRECTIVE</h3>
+<pre class="signature"><code>NK_PREPROCESSOR_DIRECTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_IMPORT_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_IMPORT_DECL</h3>
+<pre class="signature"><code>NK_IMPORT_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CLASS_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_CLASS_DECL</h3>
+<pre class="signature"><code>NK_CLASS_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_INTERFACE_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_INTERFACE_DECL</h3>
+<pre class="signature"><code>NK_INTERFACE_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FUNCTION_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_FUNCTION_DECL</h3>
+<pre class="signature"><code>NK_FUNCTION_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_STRUCT_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_STRUCT_DECL</h3>
+<pre class="signature"><code>NK_STRUCT_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ENUM_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_ENUM_DECL</h3>
+<pre class="signature"><code>NK_ENUM_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_RICH_ENUM_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_RICH_ENUM_DECL</h3>
+<pre class="signature"><code>NK_RICH_ENUM_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_TYPEDEF_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_TYPEDEF_DECL</h3>
+<pre class="signature"><code>NK_TYPEDEF_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ANNOTATION_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_ANNOTATION_DECL</h3>
+<pre class="signature"><code>NK_ANNOTATION_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_DECORATOR">
+<h3><span class="kind">value</span> NodeKind.NK_DECORATOR</h3>
+<pre class="signature"><code>NK_DECORATOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_GPU_STAGE">
+<h3><span class="kind">value</span> NodeKind.NK_GPU_STAGE</h3>
+<pre class="signature"><code>NK_GPU_STAGE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LIBRARY_GLOB">
+<h3><span class="kind">value</span> NodeKind.NK_LIBRARY_GLOB</h3>
+<pre class="signature"><code>NK_LIBRARY_GLOB</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LIBRARY_MODULES">
+<h3><span class="kind">value</span> NodeKind.NK_LIBRARY_MODULES</h3>
+<pre class="signature"><code>NK_LIBRARY_MODULES</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PACKAGE_PATH">
+<h3><span class="kind">value</span> NodeKind.NK_PACKAGE_PATH</h3>
+<pre class="signature"><code>NK_PACKAGE_PATH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_RELATIVE_PATH">
+<h3><span class="kind">value</span> NodeKind.NK_RELATIVE_PATH</h3>
+<pre class="signature"><code>NK_RELATIVE_PATH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_QUOTED_PATH">
+<h3><span class="kind">value</span> NodeKind.NK_QUOTED_PATH</h3>
+<pre class="signature"><code>NK_QUOTED_PATH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_TYPE_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_TYPE_EXPR</h3>
+<pre class="signature"><code>NK_TYPE_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_GENERIC_PARAM">
+<h3><span class="kind">value</span> NodeKind.NK_GENERIC_PARAM</h3>
+<pre class="signature"><code>NK_GENERIC_PARAM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PARAM">
+<h3><span class="kind">value</span> NodeKind.NK_PARAM</h3>
+<pre class="signature"><code>NK_PARAM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FIELD_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_FIELD_DECL</h3>
+<pre class="signature"><code>NK_FIELD_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_METHOD_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_METHOD_DECL</h3>
+<pre class="signature"><code>NK_METHOD_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PROPERTY_DECL">
+<h3><span class="kind">value</span> NodeKind.NK_PROPERTY_DECL</h3>
+<pre class="signature"><code>NK_PROPERTY_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_METHOD_SIG">
+<h3><span class="kind">value</span> NodeKind.NK_METHOD_SIG</h3>
+<pre class="signature"><code>NK_METHOD_SIG</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ENUM_VALUE">
+<h3><span class="kind">value</span> NodeKind.NK_ENUM_VALUE</h3>
+<pre class="signature"><code>NK_ENUM_VALUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_RICH_ENUM_VARIANT">
+<h3><span class="kind">value</span> NodeKind.NK_RICH_ENUM_VARIANT</h3>
+<pre class="signature"><code>NK_RICH_ENUM_VARIANT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FIELD_DEF">
+<h3><span class="kind">value</span> NodeKind.NK_FIELD_DEF</h3>
+<pre class="signature"><code>NK_FIELD_DEF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ANONYMOUS_MEMBER">
+<h3><span class="kind">value</span> NodeKind.NK_ANONYMOUS_MEMBER</h3>
+<pre class="signature"><code>NK_ANONYMOUS_MEMBER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_BLOCK">
+<h3><span class="kind">value</span> NodeKind.NK_BLOCK</h3>
+<pre class="signature"><code>NK_BLOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_VAR_DECL_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_VAR_DECL_STMT</h3>
+<pre class="signature"><code>NK_VAR_DECL_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_RETURN_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_RETURN_STMT</h3>
+<pre class="signature"><code>NK_RETURN_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_IF_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_IF_STMT</h3>
+<pre class="signature"><code>NK_IF_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_WHILE_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_WHILE_STMT</h3>
+<pre class="signature"><code>NK_WHILE_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_DO_WHILE_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_DO_WHILE_STMT</h3>
+<pre class="signature"><code>NK_DO_WHILE_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FOR_IN_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_FOR_IN_STMT</h3>
+<pre class="signature"><code>NK_FOR_IN_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_C_FOR_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_C_FOR_STMT</h3>
+<pre class="signature"><code>NK_C_FOR_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_PARALLEL_FOR_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_PARALLEL_FOR_STMT</h3>
+<pre class="signature"><code>NK_PARALLEL_FOR_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SWITCH_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_SWITCH_STMT</h3>
+<pre class="signature"><code>NK_SWITCH_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_BREAK_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_BREAK_STMT</h3>
+<pre class="signature"><code>NK_BREAK_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CONTINUE_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_CONTINUE_STMT</h3>
+<pre class="signature"><code>NK_CONTINUE_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_EXPR_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_EXPR_STMT</h3>
+<pre class="signature"><code>NK_EXPR_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_DELETE_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_DELETE_STMT</h3>
+<pre class="signature"><code>NK_DELETE_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_TRY_CATCH_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_TRY_CATCH_STMT</h3>
+<pre class="signature"><code>NK_TRY_CATCH_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_THROW_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_THROW_STMT</h3>
+<pre class="signature"><code>NK_THROW_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_KEEP_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_KEEP_STMT</h3>
+<pre class="signature"><code>NK_KEEP_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_RELEASE_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_RELEASE_STMT</h3>
+<pre class="signature"><code>NK_RELEASE_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_GOTO_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_GOTO_STMT</h3>
+<pre class="signature"><code>NK_GOTO_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LABEL_STMT">
+<h3><span class="kind">value</span> NodeKind.NK_LABEL_STMT</h3>
+<pre class="signature"><code>NK_LABEL_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ELSE_BLOCK">
+<h3><span class="kind">value</span> NodeKind.NK_ELSE_BLOCK</h3>
+<pre class="signature"><code>NK_ELSE_BLOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ELSE_IF">
+<h3><span class="kind">value</span> NodeKind.NK_ELSE_IF</h3>
+<pre class="signature"><code>NK_ELSE_IF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FOR_INIT_VAR">
+<h3><span class="kind">value</span> NodeKind.NK_FOR_INIT_VAR</h3>
+<pre class="signature"><code>NK_FOR_INIT_VAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FOR_INIT_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_FOR_INIT_EXPR</h3>
+<pre class="signature"><code>NK_FOR_INIT_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CASE_CLAUSE">
+<h3><span class="kind">value</span> NodeKind.NK_CASE_CLAUSE</h3>
+<pre class="signature"><code>NK_CASE_CLAUSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_INT_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_INT_LITERAL</h3>
+<pre class="signature"><code>NK_INT_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FLOAT_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_FLOAT_LITERAL</h3>
+<pre class="signature"><code>NK_FLOAT_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_STRING_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_STRING_LITERAL</h3>
+<pre class="signature"><code>NK_STRING_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CHAR_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_CHAR_LITERAL</h3>
+<pre class="signature"><code>NK_CHAR_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_BOOL_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_BOOL_LITERAL</h3>
+<pre class="signature"><code>NK_BOOL_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_NULL_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_NULL_LITERAL</h3>
+<pre class="signature"><code>NK_NULL_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_IDENTIFIER">
+<h3><span class="kind">value</span> NodeKind.NK_IDENTIFIER</h3>
+<pre class="signature"><code>NK_IDENTIFIER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SELF_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_SELF_EXPR</h3>
+<pre class="signature"><code>NK_SELF_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SUPER_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_SUPER_EXPR</h3>
+<pre class="signature"><code>NK_SUPER_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_BINARY_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_BINARY_EXPR</h3>
+<pre class="signature"><code>NK_BINARY_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_UNARY_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_UNARY_EXPR</h3>
+<pre class="signature"><code>NK_UNARY_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CALL_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_CALL_EXPR</h3>
+<pre class="signature"><code>NK_CALL_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_INDEX_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_INDEX_EXPR</h3>
+<pre class="signature"><code>NK_INDEX_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FIELD_ACCESS_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_FIELD_ACCESS_EXPR</h3>
+<pre class="signature"><code>NK_FIELD_ACCESS_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CAST_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_CAST_EXPR</h3>
+<pre class="signature"><code>NK_CAST_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SIZEOF_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_SIZEOF_EXPR</h3>
+<pre class="signature"><code>NK_SIZEOF_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_TERNARY_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_TERNARY_EXPR</h3>
+<pre class="signature"><code>NK_TERNARY_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_ASSIGN_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_ASSIGN_EXPR</h3>
+<pre class="signature"><code>NK_ASSIGN_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LIST_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_LIST_LITERAL</h3>
+<pre class="signature"><code>NK_LIST_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_MAP_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_MAP_LITERAL</h3>
+<pre class="signature"><code>NK_MAP_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_BRACE_INITIALIZER">
+<h3><span class="kind">value</span> NodeKind.NK_BRACE_INITIALIZER</h3>
+<pre class="signature"><code>NK_BRACE_INITIALIZER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_F_STRING_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_F_STRING_LITERAL</h3>
+<pre class="signature"><code>NK_F_STRING_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_NEW_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_NEW_EXPR</h3>
+<pre class="signature"><code>NK_NEW_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_TUPLE_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_TUPLE_LITERAL</h3>
+<pre class="signature"><code>NK_TUPLE_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LAMBDA_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_LAMBDA_EXPR</h3>
+<pre class="signature"><code>NK_LAMBDA_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SPAWN_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_SPAWN_EXPR</h3>
+<pre class="signature"><code>NK_SPAWN_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_STRING_CONCAT">
+<h3><span class="kind">value</span> NodeKind.NK_STRING_CONCAT</h3>
+<pre class="signature"><code>NK_STRING_CONCAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_COMMA_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_COMMA_EXPR</h3>
+<pre class="signature"><code>NK_COMMA_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_COMPOUND_LITERAL">
+<h3><span class="kind">value</span> NodeKind.NK_COMPOUND_LITERAL</h3>
+<pre class="signature"><code>NK_COMPOUND_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_GENERIC_TYPE_REF">
+<h3><span class="kind">value</span> NodeKind.NK_GENERIC_TYPE_REF</h3>
+<pre class="signature"><code>NK_GENERIC_TYPE_REF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SIZEOF_TYPE">
+<h3><span class="kind">value</span> NodeKind.NK_SIZEOF_TYPE</h3>
+<pre class="signature"><code>NK_SIZEOF_TYPE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_SIZEOF_EXPR_OP">
+<h3><span class="kind">value</span> NodeKind.NK_SIZEOF_EXPR_OP</h3>
+<pre class="signature"><code>NK_SIZEOF_EXPR_OP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_MAP_ENTRY">
+<h3><span class="kind">value</span> NodeKind.NK_MAP_ENTRY</h3>
+<pre class="signature"><code>NK_MAP_ENTRY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_F_STRING_TEXT">
+<h3><span class="kind">value</span> NodeKind.NK_F_STRING_TEXT</h3>
+<pre class="signature"><code>NK_F_STRING_TEXT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_F_STRING_EXPR">
+<h3><span class="kind">value</span> NodeKind.NK_F_STRING_EXPR</h3>
+<pre class="signature"><code>NK_F_STRING_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LAMBDA_BLOCK">
+<h3><span class="kind">value</span> NodeKind.NK_LAMBDA_BLOCK</h3>
+<pre class="signature"><code>NK_LAMBDA_BLOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_LAMBDA_EXPR_BODY">
+<h3><span class="kind">value</span> NodeKind.NK_LAMBDA_EXPR_BODY</h3>
+<pre class="signature"><code>NK_LAMBDA_EXPR_BODY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_CAPTURE">
+<h3><span class="kind">value</span> NodeKind.NK_CAPTURE</h3>
+<pre class="signature"><code>NK_CAPTURE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_DESIGNATION">
+<h3><span class="kind">value</span> NodeKind.NK_DESIGNATION</h3>
+<pre class="signature"><code>NK_DESIGNATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_FIELD_DESIGNATOR">
+<h3><span class="kind">value</span> NodeKind.NK_FIELD_DESIGNATOR</h3>
+<pre class="signature"><code>NK_FIELD_DESIGNATOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_INDEX_DESIGNATOR">
+<h3><span class="kind">value</span> NodeKind.NK_INDEX_DESIGNATOR</h3>
+<pre class="signature"><code>NK_INDEX_DESIGNATOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NodeKind.NK_DOC_COMMENT">
+<h3><span class="kind">value</span> NodeKind.NK_DOC_COMMENT</h3>
+<pre class="signature"><code>NK_DOC_COMMENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Node">
+<h2><span class="kind">class</span> Node</h2>
+<pre class="signature"><code>class Node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="Node.declarationsStorage">
+<h3><span class="kind">field</span> Node.declarationsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? declarationsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.docCommentsStorage">
+<h3><span class="kind">field</span> Node.docCommentsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? docCommentsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.text">
+<h3><span class="kind">field</span> Node.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.sourceFile">
+<h3><span class="kind">field</span> Node.sourceFile</h3>
+<pre class="signature"><code>public string? sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.spec">
+<h3><span class="kind">field</span> Node.spec</h3>
+<pre class="signature"><code>public Node spec</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.name">
+<h3><span class="kind">field</span> Node.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericParamsStorage">
+<h3><span class="kind">field</span> Node.genericParamsStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? genericParamsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericValueParams">
+<h3><span class="kind">field</span> Node.genericValueParams</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; genericValueParams</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.membersStorage">
+<h3><span class="kind">field</span> Node.membersStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? membersStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.parent">
+<h3><span class="kind">field</span> Node.parent</h3>
+<pre class="signature"><code>public string? parent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.parentGenericArgsStorage">
+<h3><span class="kind">field</span> Node.parentGenericArgsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? parentGenericArgsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.interfacesStorage">
+<h3><span class="kind">field</span> Node.interfacesStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? interfacesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.mustCloseMethods">
+<h3><span class="kind">field</span> Node.mustCloseMethods</h3>
+<pre class="signature"><code>public string mustCloseMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.decoratorsStorage">
+<h3><span class="kind">field</span> Node.decoratorsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? decoratorsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.methodsStorage">
+<h3><span class="kind">field</span> Node.methodsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? methodsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.returnType">
+<h3><span class="kind">field</span> Node.returnType</h3>
+<pre class="signature"><code>public Node returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.paramsStorage">
+<h3><span class="kind">field</span> Node.paramsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? paramsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.bodyNode">
+<h3><span class="kind">field</span> Node.bodyNode</h3>
+<pre class="signature"><code>public Node bodyNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.gpu">
+<h3><span class="kind">field</span> Node.gpu</h3>
+<pre class="signature"><code>public Node gpu</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.uiEffect">
+<h3><span class="kind">field</span> Node.uiEffect</h3>
+<pre class="signature"><code>public string uiEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.requiresClausesStorage">
+<h3><span class="kind">field</span> Node.requiresClausesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? requiresClausesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.ensuresClausesStorage">
+<h3><span class="kind">field</span> Node.ensuresClausesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? ensuresClausesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.fieldsStorage">
+<h3><span class="kind">field</span> Node.fieldsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? fieldsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valuesStorage">
+<h3><span class="kind">field</span> Node.valuesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? valuesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.variantsStorage">
+<h3><span class="kind">field</span> Node.variantsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? variantsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.original">
+<h3><span class="kind">field</span> Node.original</h3>
+<pre class="signature"><code>public Node original</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.alias">
+<h3><span class="kind">field</span> Node.alias</h3>
+<pre class="signature"><code>public string alias</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.forbidsStorage">
+<h3><span class="kind">field</span> Node.forbidsStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? forbidsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.requiresCallerStorage">
+<h3><span class="kind">field</span> Node.requiresCallerStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? requiresCallerStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.argsStorage">
+<h3><span class="kind">field</span> Node.argsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? argsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.argNamesStorage">
+<h3><span class="kind">field</span> Node.argNamesStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? argNamesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.kind_">
+<h3><span class="kind">field</span> Node.kind_</h3>
+<pre class="signature"><code>public string kind_</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.workgroupStorage">
+<h3><span class="kind">field</span> Node.workgroupStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? workgroupStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.namesStorage">
+<h3><span class="kind">field</span> Node.namesStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? namesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.segmentsStorage">
+<h3><span class="kind">field</span> Node.segmentsStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? segmentsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.path">
+<h3><span class="kind">field</span> Node.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.base">
+<h3><span class="kind">field</span> Node.base</h3>
+<pre class="signature"><code>public string base</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericArgsStorage">
+<h3><span class="kind">field</span> Node.genericArgsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? genericArgsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.arraySize">
+<h3><span class="kind">field</span> Node.arraySize</h3>
+<pre class="signature"><code>public Node arraySize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.elementsStorage">
+<h3><span class="kind">field</span> Node.elementsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? elementsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericValue">
+<h3><span class="kind">field</span> Node.genericValue</h3>
+<pre class="signature"><code>public Node genericValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueType">
+<h3><span class="kind">field</span> Node.valueType</h3>
+<pre class="signature"><code>public Node valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.type">
+<h3><span class="kind">field</span> Node.type</h3>
+<pre class="signature"><code>public Node type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.default_">
+<h3><span class="kind">field</span> Node.default_</h3>
+<pre class="signature"><code>public Node default_</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.vertexInput">
+<h3><span class="kind">field</span> Node.vertexInput</h3>
+<pre class="signature"><code>public string vertexInput</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.access">
+<h3><span class="kind">field</span> Node.access</h3>
+<pre class="signature"><code>public string access</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.initializer">
+<h3><span class="kind">field</span> Node.initializer</h3>
+<pre class="signature"><code>public Node initializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.getterBody">
+<h3><span class="kind">field</span> Node.getterBody</h3>
+<pre class="signature"><code>public Node getterBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.setterBody">
+<h3><span class="kind">field</span> Node.setterBody</h3>
+<pre class="signature"><code>public Node setterBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueNode">
+<h3><span class="kind">field</span> Node.valueNode</h3>
+<pre class="signature"><code>public Node valueNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.statementsStorage">
+<h3><span class="kind">field</span> Node.statementsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? statementsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.condition">
+<h3><span class="kind">field</span> Node.condition</h3>
+<pre class="signature"><code>public Node condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.thenBlock">
+<h3><span class="kind">field</span> Node.thenBlock</h3>
+<pre class="signature"><code>public Node thenBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.elseBlock">
+<h3><span class="kind">field</span> Node.elseBlock</h3>
+<pre class="signature"><code>public Node elseBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.varName">
+<h3><span class="kind">field</span> Node.varName</h3>
+<pre class="signature"><code>public string varName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.varName2">
+<h3><span class="kind">field</span> Node.varName2</h3>
+<pre class="signature"><code>public string? varName2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.iterable">
+<h3><span class="kind">field</span> Node.iterable</h3>
+<pre class="signature"><code>public Node iterable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.init">
+<h3><span class="kind">field</span> Node.init</h3>
+<pre class="signature"><code>public Node init</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.update">
+<h3><span class="kind">field</span> Node.update</h3>
+<pre class="signature"><code>public Node update</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.casesStorage">
+<h3><span class="kind">field</span> Node.casesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? casesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.expr">
+<h3><span class="kind">field</span> Node.expr</h3>
+<pre class="signature"><code>public Node expr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.tryBlock">
+<h3><span class="kind">field</span> Node.tryBlock</h3>
+<pre class="signature"><code>public Node tryBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.catchVar">
+<h3><span class="kind">field</span> Node.catchVar</h3>
+<pre class="signature"><code>public string catchVar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.catchType">
+<h3><span class="kind">field</span> Node.catchType</h3>
+<pre class="signature"><code>public Node catchType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.catchBlock">
+<h3><span class="kind">field</span> Node.catchBlock</h3>
+<pre class="signature"><code>public Node catchBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.finallyBlock">
+<h3><span class="kind">field</span> Node.finallyBlock</h3>
+<pre class="signature"><code>public Node finallyBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.ifStmt">
+<h3><span class="kind">field</span> Node.ifStmt</h3>
+<pre class="signature"><code>public Node ifStmt</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.expression">
+<h3><span class="kind">field</span> Node.expression</h3>
+<pre class="signature"><code>public Node expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.bodyNodeListStorage">
+<h3><span class="kind">field</span> Node.bodyNodeListStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? bodyNodeListStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.raw">
+<h3><span class="kind">field</span> Node.raw</h3>
+<pre class="signature"><code>public string raw</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueDouble">
+<h3><span class="kind">field</span> Node.valueDouble</h3>
+<pre class="signature"><code>public double valueDouble</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueString">
+<h3><span class="kind">field</span> Node.valueString</h3>
+<pre class="signature"><code>public string valueString</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.left">
+<h3><span class="kind">field</span> Node.left</h3>
+<pre class="signature"><code>public Node left</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.op">
+<h3><span class="kind">field</span> Node.op</h3>
+<pre class="signature"><code>public string op</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.right">
+<h3><span class="kind">field</span> Node.right</h3>
+<pre class="signature"><code>public Node right</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.operand">
+<h3><span class="kind">field</span> Node.operand</h3>
+<pre class="signature"><code>public Node operand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.callee">
+<h3><span class="kind">field</span> Node.callee</h3>
+<pre class="signature"><code>public Node callee</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.obj">
+<h3><span class="kind">field</span> Node.obj</h3>
+<pre class="signature"><code>public Node obj</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.index">
+<h3><span class="kind">field</span> Node.index</h3>
+<pre class="signature"><code>public Node index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.field">
+<h3><span class="kind">field</span> Node.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.targetType">
+<h3><span class="kind">field</span> Node.targetType</h3>
+<pre class="signature"><code>public Node targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.trueExpr">
+<h3><span class="kind">field</span> Node.trueExpr</h3>
+<pre class="signature"><code>public Node trueExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.falseExpr">
+<h3><span class="kind">field</span> Node.falseExpr</h3>
+<pre class="signature"><code>public Node falseExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.target">
+<h3><span class="kind">field</span> Node.target</h3>
+<pre class="signature"><code>public Node target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.entriesStorage">
+<h3><span class="kind">field</span> Node.entriesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? entriesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.partsStorage">
+<h3><span class="kind">field</span> Node.partsStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? partsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.capturesStorage">
+<h3><span class="kind">field</span> Node.capturesStorage</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt;? capturesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.fn">
+<h3><span class="kind">field</span> Node.fn</h3>
+<pre class="signature"><code>public Node fn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.key">
+<h3><span class="kind">field</span> Node.key</h3>
+<pre class="signature"><code>public Node key</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.kind">
+<h3><span class="kind">field</span> Node.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.line">
+<h3><span class="kind">field</span> Node.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.col">
+<h3><span class="kind">field</span> Node.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.nameLine">
+<h3><span class="kind">field</span> Node.nameLine</h3>
+<pre class="signature"><code>public int nameLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.nameCol">
+<h3><span class="kind">field</span> Node.nameCol</h3>
+<pre class="signature"><code>public int nameCol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.pointerDepth">
+<h3><span class="kind">field</span> Node.pointerDepth</h3>
+<pre class="signature"><code>public int pointerDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.nullableOuterDepth">
+<h3><span class="kind">field</span> Node.nullableOuterDepth</h3>
+<pre class="signature"><code>public int nullableOuterDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.arrayPointerDepth">
+<h3><span class="kind">field</span> Node.arrayPointerDepth</h3>
+<pre class="signature"><code>public int arrayPointerDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueInt">
+<h3><span class="kind">field</span> Node.valueInt</h3>
+<pre class="signature"><code>public int valueInt</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.targetLine">
+<h3><span class="kind">field</span> Node.targetLine</h3>
+<pre class="signature"><code>public int targetLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.targetCol">
+<h3><span class="kind">field</span> Node.targetCol</h3>
+<pre class="signature"><code>public int targetCol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isAbstract">
+<h3><span class="kind">field</span> Node.isAbstract</h3>
+<pre class="signature"><code>public bool isAbstract</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.mustClose">
+<h3><span class="kind">field</span> Node.mustClose</h3>
+<pre class="signature"><code>public bool mustClose</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isAspect">
+<h3><span class="kind">field</span> Node.isAspect</h3>
+<pre class="signature"><code>public bool isAspect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isUi">
+<h3><span class="kind">field</span> Node.isUi</h3>
+<pre class="signature"><code>public bool isUi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isRealtime">
+<h3><span class="kind">field</span> Node.isRealtime</h3>
+<pre class="signature"><code>public bool isRealtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.uiBlocking">
+<h3><span class="kind">field</span> Node.uiBlocking</h3>
+<pre class="signature"><code>public bool uiBlocking</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isNothrow">
+<h3><span class="kind">field</span> Node.isNothrow</h3>
+<pre class="signature"><code>public bool isNothrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isNoalloc">
+<h3><span class="kind">field</span> Node.isNoalloc</h3>
+<pre class="signature"><code>public bool isNoalloc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isAllocArena">
+<h3><span class="kind">field</span> Node.isAllocArena</h3>
+<pre class="signature"><code>public bool isAllocArena</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.keepReturn">
+<h3><span class="kind">field</span> Node.keepReturn</h3>
+<pre class="signature"><code>public bool keepReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isForward">
+<h3><span class="kind">field</span> Node.isForward</h3>
+<pre class="signature"><code>public bool isForward</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isUnion">
+<h3><span class="kind">field</span> Node.isUnion</h3>
+<pre class="signature"><code>public bool isUnion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.recursive">
+<h3><span class="kind">field</span> Node.recursive</h3>
+<pre class="signature"><code>public bool recursive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isArray">
+<h3><span class="kind">field</span> Node.isArray</h3>
+<pre class="signature"><code>public bool isArray</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isRegister">
+<h3><span class="kind">field</span> Node.isRegister</h3>
+<pre class="signature"><code>public bool isRegister</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isAuto">
+<h3><span class="kind">field</span> Node.isAuto</h3>
+<pre class="signature"><code>public bool isAuto</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isConst">
+<h3><span class="kind">field</span> Node.isConst</h3>
+<pre class="signature"><code>public bool isConst</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isNullable">
+<h3><span class="kind">field</span> Node.isNullable</h3>
+<pre class="signature"><code>public bool isNullable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isStatic">
+<h3><span class="kind">field</span> Node.isStatic</h3>
+<pre class="signature"><code>public bool isStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isExtern">
+<h3><span class="kind">field</span> Node.isExtern</h3>
+<pre class="signature"><code>public bool isExtern</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isVolatile">
+<h3><span class="kind">field</span> Node.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.keep_">
+<h3><span class="kind">field</span> Node.keep_</h3>
+<pre class="signature"><code>public bool keep_</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.specialize">
+<h3><span class="kind">field</span> Node.specialize</h3>
+<pre class="signature"><code>public bool specialize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isPrivateStatic">
+<h3><span class="kind">field</span> Node.isPrivateStatic</h3>
+<pre class="signature"><code>public bool isPrivateStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isState">
+<h3><span class="kind">field</span> Node.isState</h3>
+<pre class="signature"><code>public bool isState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isWeak">
+<h3><span class="kind">field</span> Node.isWeak</h3>
+<pre class="signature"><code>public bool isWeak</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isConstructor">
+<h3><span class="kind">field</span> Node.isConstructor</h3>
+<pre class="signature"><code>public bool isConstructor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isOverride">
+<h3><span class="kind">field</span> Node.isOverride</h3>
+<pre class="signature"><code>public bool isOverride</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.hasGetter">
+<h3><span class="kind">field</span> Node.hasGetter</h3>
+<pre class="signature"><code>public bool hasGetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.hasSetter">
+<h3><span class="kind">field</span> Node.hasSetter</h3>
+<pre class="signature"><code>public bool hasSetter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isPosition">
+<h3><span class="kind">field</span> Node.isPosition</h3>
+<pre class="signature"><code>public bool isPosition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isFlat">
+<h3><span class="kind">field</span> Node.isFlat</h3>
+<pre class="signature"><code>public bool isFlat</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valueBool">
+<h3><span class="kind">field</span> Node.valueBool</h3>
+<pre class="signature"><code>public bool valueBool</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.prefix">
+<h3><span class="kind">field</span> Node.prefix</h3>
+<pre class="signature"><code>public bool prefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.arrow">
+<h3><span class="kind">field</span> Node.arrow</h3>
+<pre class="signature"><code>public bool arrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.optional">
+<h3><span class="kind">field</span> Node.optional</h3>
+<pre class="signature"><code>public bool optional</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.isModule">
+<h3><span class="kind">field</span> Node.isModule</h3>
+<pre class="signature"><code>public bool isModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.sharedEmptyNodes">
+<h3><span class="kind">field</span> Node.sharedEmptyNodes</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt;? sharedEmptyNodes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.sharedEmptyStrings">
+<h3><span class="kind">field</span> Node.sharedEmptyStrings</h3>
+<pre class="signature"><code>class Vector&lt;string&gt;? sharedEmptyStrings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.Node">
+<h3><span class="kind">constructor</span> Node.Node</h3>
+<pre class="signature"><code>public Node()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.declarations">
+<h3><span class="kind">method</span> Node.declarations</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; declarations()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.declarationsMut">
+<h3><span class="kind">method</span> Node.declarationsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; declarationsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.docComments">
+<h3><span class="kind">method</span> Node.docComments</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; docComments()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericParams">
+<h3><span class="kind">method</span> Node.genericParams</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; genericParams()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericParamsMut">
+<h3><span class="kind">method</span> Node.genericParamsMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; genericParamsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.members">
+<h3><span class="kind">method</span> Node.members</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; members()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.membersMut">
+<h3><span class="kind">method</span> Node.membersMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; membersMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.parentGenericArgs">
+<h3><span class="kind">method</span> Node.parentGenericArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parentGenericArgs()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.parentGenericArgsMut">
+<h3><span class="kind">method</span> Node.parentGenericArgsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parentGenericArgsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.interfaces">
+<h3><span class="kind">method</span> Node.interfaces</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; interfaces()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.interfacesMut">
+<h3><span class="kind">method</span> Node.interfacesMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; interfacesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.decorators">
+<h3><span class="kind">method</span> Node.decorators</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; decorators()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.decoratorsMut">
+<h3><span class="kind">method</span> Node.decoratorsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; decoratorsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.methods">
+<h3><span class="kind">method</span> Node.methods</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; methods()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.methodsMut">
+<h3><span class="kind">method</span> Node.methodsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; methodsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.params">
+<h3><span class="kind">method</span> Node.params</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; params()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.paramsMut">
+<h3><span class="kind">method</span> Node.paramsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; paramsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.requiresClauses">
+<h3><span class="kind">method</span> Node.requiresClauses</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; requiresClauses()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.ensuresClauses">
+<h3><span class="kind">method</span> Node.ensuresClauses</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; ensuresClauses()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.fields">
+<h3><span class="kind">method</span> Node.fields</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; fields()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.fieldsMut">
+<h3><span class="kind">method</span> Node.fieldsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; fieldsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.values">
+<h3><span class="kind">method</span> Node.values</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; values()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.valuesMut">
+<h3><span class="kind">method</span> Node.valuesMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; valuesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.variants">
+<h3><span class="kind">method</span> Node.variants</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; variants()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.variantsMut">
+<h3><span class="kind">method</span> Node.variantsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; variantsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.forbids">
+<h3><span class="kind">method</span> Node.forbids</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; forbids()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.forbidsMut">
+<h3><span class="kind">method</span> Node.forbidsMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; forbidsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.requiresCaller">
+<h3><span class="kind">method</span> Node.requiresCaller</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; requiresCaller()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.requiresCallerMut">
+<h3><span class="kind">method</span> Node.requiresCallerMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; requiresCallerMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.args">
+<h3><span class="kind">method</span> Node.args</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; args()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.argsMut">
+<h3><span class="kind">method</span> Node.argsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; argsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.argNames">
+<h3><span class="kind">method</span> Node.argNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; argNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.argNamesMut">
+<h3><span class="kind">method</span> Node.argNamesMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; argNamesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.workgroup">
+<h3><span class="kind">method</span> Node.workgroup</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; workgroup()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.workgroupMut">
+<h3><span class="kind">method</span> Node.workgroupMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; workgroupMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.names">
+<h3><span class="kind">method</span> Node.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.namesMut">
+<h3><span class="kind">method</span> Node.namesMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; namesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.segments">
+<h3><span class="kind">method</span> Node.segments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; segments()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.segmentsMut">
+<h3><span class="kind">method</span> Node.segmentsMut</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; segmentsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericArgs">
+<h3><span class="kind">method</span> Node.genericArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; genericArgs()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.genericArgsMut">
+<h3><span class="kind">method</span> Node.genericArgsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; genericArgsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.elements">
+<h3><span class="kind">method</span> Node.elements</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; elements()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.elementsMut">
+<h3><span class="kind">method</span> Node.elementsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; elementsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.statements">
+<h3><span class="kind">method</span> Node.statements</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; statements()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.statementsMut">
+<h3><span class="kind">method</span> Node.statementsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; statementsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.cases">
+<h3><span class="kind">method</span> Node.cases</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; cases()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.casesMut">
+<h3><span class="kind">method</span> Node.casesMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; casesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.bodyNodeList">
+<h3><span class="kind">method</span> Node.bodyNodeList</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; bodyNodeList()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.bodyNodeListMut">
+<h3><span class="kind">method</span> Node.bodyNodeListMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; bodyNodeListMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.entries">
+<h3><span class="kind">method</span> Node.entries</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; entries()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.entriesMut">
+<h3><span class="kind">method</span> Node.entriesMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; entriesMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.parts">
+<h3><span class="kind">method</span> Node.parts</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.partsMut">
+<h3><span class="kind">method</span> Node.partsMut</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; partsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Node.captures">
+<h3><span class="kind">method</span> Node.captures</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; captures()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUSampler · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUSampler</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUSampler;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reusable texture filtering and addressing state for a GPU device.</p>
+<ul class="contents">
+<li><a href="#GPUFilter"><code>GPUFilter</code></a> <span class="kind">enum</span> Nearest-neighbor or linear interpolation when a texture is sampled.</li>
+<li><a href="#GPUAddressMode"><code>GPUAddressMode</code></a> <span class="kind">enum</span> How a sampler handles texture coordinates outside the unit interval.</li>
+<li><a href="#GPUSampler"><code>GPUSampler</code></a> <span class="kind">class</span> How a shader's Sampler parameter reads a texture. Textures bound to a SampledTexture2D, Texture2DArray or Texture3D parameter carry their own.</li>
+</ul>
+<section class="symbol" id="GPUFilter">
+<h2><span class="kind">enum</span> GPUFilter</h2>
+<pre class="signature"><code>enum GPUFilter</code></pre>
+<p>Nearest-neighbor or linear interpolation when a texture is sampled.</p>
+<section class="symbol" id="GPUFilter.GPU_FILTER_NEAREST">
+<h3><span class="kind">value</span> GPUFilter.GPU_FILTER_NEAREST</h3>
+<pre class="signature"><code>GPU_FILTER_NEAREST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFilter.GPU_FILTER_LINEAR">
+<h3><span class="kind">value</span> GPUFilter.GPU_FILTER_LINEAR</h3>
+<pre class="signature"><code>GPU_FILTER_LINEAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUAddressMode">
+<h2><span class="kind">enum</span> GPUAddressMode</h2>
+<pre class="signature"><code>enum GPUAddressMode</code></pre>
+<p>How a sampler handles texture coordinates outside the unit interval.</p>
+<section class="symbol" id="GPUAddressMode.GPU_ADDRESS_CLAMP_TO_EDGE">
+<h3><span class="kind">value</span> GPUAddressMode.GPU_ADDRESS_CLAMP_TO_EDGE</h3>
+<pre class="signature"><code>GPU_ADDRESS_CLAMP_TO_EDGE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUAddressMode.GPU_ADDRESS_REPEAT">
+<h3><span class="kind">value</span> GPUAddressMode.GPU_ADDRESS_REPEAT</h3>
+<pre class="signature"><code>GPU_ADDRESS_REPEAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUAddressMode.GPU_ADDRESS_MIRROR_REPEAT">
+<h3><span class="kind">value</span> GPUAddressMode.GPU_ADDRESS_MIRROR_REPEAT</h3>
+<pre class="signature"><code>GPU_ADDRESS_MIRROR_REPEAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUSampler">
+<h2><span class="kind">class</span> GPUSampler</h2>
+<pre class="signature"><code>class GPUSampler</code></pre>
+<p>How a shader's Sampler parameter reads a texture. Textures bound to a SampledTexture2D, Texture2DArray or Texture3D parameter carry their own.</p>
+<h4>Example: Create a repeating nearest sampler</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUSampler;
+
+var device = GPUDevice.openForCompute();
+var sampler = GPUSampler.create(device, GPU_FILTER_NEAREST, GPU_ADDRESS_REPEAT);
+sampler.close();</code></pre>
+<section class="symbol" id="GPUSampler.create">
+<h3><span class="kind">method</span> GPUSampler.create</h3>
+<pre class="signature"><code>class GPUSampler create(GPUDevice device, GPUFilter filter = GPU_FILTER_LINEAR, GPUAddressMode address = GPU_ADDRESS_CLAMP_TO_EDGE, GPUFilter mipFilter = GPU_FILTER_NEAREST, int maxAnisotropy = 1)</code></pre>
+<p>Creates a device sampler with separate image and mip filters, address mode and requested anisotropy.</p>
+</section>
+<section class="symbol" id="GPUSampler.device">
+<h3><span class="kind">method</span> GPUSampler.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUSampler.isOpen">
+<h3><span class="kind">method</span> GPUSampler.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUSampler.driverSampler">
+<h3><span class="kind">method</span> GPUSampler.driverSampler</h3>
+<pre class="signature"><code>public BtrcGpuSampler* driverSampler()</code></pre>
+<p>Borrows the native sampler associated with this resource.</p>
+</section>
+<section class="symbol" id="GPUSampler.close">
+<h3><span class="kind">method</span> GPUSampler.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases this resource and its device reference. Callers must finish using borrowed handles first.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

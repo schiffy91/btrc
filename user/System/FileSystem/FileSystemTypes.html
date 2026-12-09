@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileSystemTypes · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FileSystemTypes</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.FileSystemTypes;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>The error, outcome and open-handle count types shared by the exact handles, tree snapshots and application directories.</p>
+<p>Nothing in those modules throws for an expected failure. A call returns an outcome object instead: ask <code>ok()</code> or the outcome's own predicates first, then read the value or <code>error()</code>. Reading the side that is not there throws, with the fixed message each accessor documents.</p>
+<p>Every failure is a <code>FileSystemError</code>: a <code>FileSystemErrorKind</code> to branch on, the operation and path it concerns, the native code (errno on Unix, a Win32 error code on Windows) and a message. Code that branches should test the kind, not the native code or the message, which differ between platforms.</p>
+<ul class="contents">
+<li><a href="#btrcOwnedExactFileSystemHandles"><code>btrcOwnedExactFileSystemHandles</code></a> <span class="kind">variable</span> The number of exact handles the program holds open, read through <code>FileSystem.ownedHandleInventory</code>.</li>
+<li><a href="#btrcOwnExactFileSystemHandle"><code>btrcOwnExactFileSystemHandle</code></a> <span class="kind">function</span> Counts one more open exact handle.</li>
+<li><a href="#btrcReleaseExactFileSystemHandle"><code>btrcReleaseExactFileSystemHandle</code></a> <span class="kind">function</span> Counts one exact handle as closed.</li>
+<li><a href="#FileSystemErrorKind"><code>FileSystemErrorKind</code></a> <span class="kind">enum</span> What went wrong in a file-system operation, independent of the platform's error codes.</li>
+<li><a href="#FileSystemError"><code>FileSystemError</code></a> <span class="kind">class</span> A failed file-system operation: the kind of failure, which operation on which path, and the system's code and text for it.</li>
+<li><a href="#FileSnapshotResult"><code>FileSnapshotResult</code></a> <span class="kind">class</span> The <code>FileSnapshot</code> an inspection produced, or the <code>FileSystemError</code> it failed with.</li>
+<li><a href="#FileReadKind"><code>FileReadKind</code></a> <span class="kind">enum</span> What one read of a <code>FileHandle</code> produced.</li>
+<li><a href="#FileReadResult"><code>FileReadResult</code></a> <span class="kind">class</span> One bounded read: some bytes, the end of the file, or a failure.</li>
+<li><a href="#FileSystemCloseKind"><code>FileSystemCloseKind</code></a> <span class="kind">enum</span> What closing a handle did.</li>
+<li><a href="#FileSystemCloseResult"><code>FileSystemCloseResult</code></a> <span class="kind">class</span> The result of closing a handle: closed now, closed before, or failed.</li>
+<li><a href="#PrivateFileReadKind"><code>PrivateFileReadKind</code></a> <span class="kind">enum</span> What reading a file under an exclusive lease found.</li>
+<li><a href="#PrivateFileRead"><code>PrivateFileRead</code></a> <span class="kind">class</span> The result of reading a file under an <code>ExclusiveFileLease</code>: its bytes, the fact that it does not exist, or a failure.</li>
+<li><a href="#DurableReplaceKind"><code>DurableReplaceKind</code></a> <span class="kind">enum</span> How a durable replace or remove ended.</li>
+<li><a href="#DurableReplaceResult"><code>DurableReplaceResult</code></a> <span class="kind">class</span> The result of replacing or removing a file under an <code>ExclusiveFileLease</code>: committed, failed, or made without a confirmed sync.</li>
+<li><a href="#ExactBytesRead"><code>ExactBytesRead</code></a> <span class="kind">class</span> Bytes read at an exact length from a <code>RegularFileSnapshot</code>, or the error that prevented it.</li>
+<li><a href="#FileSystemHandleInventory"><code>FileSystemHandleInventory</code></a> <span class="kind">class</span> A count of the exact handles the program held open at one moment.</li>
+<li><a href="#FileSystemDiagnostics"><code>FileSystemDiagnostics</code></a> <span class="kind">class</span> Diagnostics about the package's own resources.</li>
+</ul>
+<section class="symbol" id="btrcOwnedExactFileSystemHandles">
+<h2><span class="kind">variable</span> btrcOwnedExactFileSystemHandles</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcOwnedExactFileSystemHandles</code></pre>
+<p>The number of exact handles the program holds open, read through <code>FileSystem.ownedHandleInventory</code>.</p>
+<p>Package plumbing: only the handle classes change it, through <code>btrcOwnExactFileSystemHandle</code> and <code>btrcReleaseExactFileSystemHandle</code>.</p>
+</section>
+<section class="symbol" id="btrcOwnExactFileSystemHandle">
+<h2><span class="kind">function</span> btrcOwnExactFileSystemHandle</h2>
+<pre class="signature"><code>static void btrcOwnExactFileSystemHandle()</code></pre>
+<p>Counts one more open exact handle.</p>
+<p>Package plumbing called by the handle constructors; application code never calls it.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem handle inventory overflowed&quot; when the count had already wrapped negative</li>
+</ul>
+</section>
+<section class="symbol" id="btrcReleaseExactFileSystemHandle">
+<h2><span class="kind">function</span> btrcReleaseExactFileSystemHandle</h2>
+<pre class="signature"><code>static void btrcReleaseExactFileSystemHandle()</code></pre>
+<p>Counts one exact handle as closed.</p>
+<p>Package plumbing called by the handles' <code>close</code>; application code never calls it.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem handle inventory underflowed&quot; when no handle was counted open</li>
+</ul>
+</section>
+<section class="symbol" id="FileSystemErrorKind">
+<h2><span class="kind">enum</span> FileSystemErrorKind</h2>
+<pre class="signature"><code>enum FileSystemErrorKind</code></pre>
+<p>What went wrong in a file-system operation, independent of the platform's error codes.</p>
+<section class="symbol" id="FileSystemErrorKind.FS_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>FS_INVALID_ARGUMENT = 0</code></pre>
+<p>A null, empty or malformed argument, a name too long (<code>EINVAL</code>, <code>ENAMETOOLONG</code>), or a name Windows paths cannot address.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_NOT_FOUND">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_NOT_FOUND</h3>
+<pre class="signature"><code>FS_NOT_FOUND = 1</code></pre>
+<p>Nothing exists at the path (<code>ENOENT</code>).</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_ACCESS_DENIED">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_ACCESS_DENIED</h3>
+<pre class="signature"><code>FS_ACCESS_DENIED = 2</code></pre>
+<p>Permission was refused (<code>EACCES</code>, <code>EPERM</code>), or a private file or directory failed its owner and mode checks. On Windows also a sharing or lock violation.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_SYMLINK">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_SYMLINK</h3>
+<pre class="signature"><code>FS_SYMLINK = 3</code></pre>
+<p>The operation met a symbolic link it refuses to follow (<code>ELOOP</code>).</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_WRONG_TYPE">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_WRONG_TYPE</h3>
+<pre class="signature"><code>FS_WRONG_TYPE = 4</code></pre>
+<p>The entry is a directory where a file was wanted, or the reverse (<code>ENOTDIR</code>, <code>EISDIR</code>).</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_CHANGED">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_CHANGED</h3>
+<pre class="signature"><code>FS_CHANGED = 5</code></pre>
+<p>The entry changed, moved or disappeared between two checks made by one operation.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_RESOURCE_EXHAUSTED">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_RESOURCE_EXHAUSTED</h3>
+<pre class="signature"><code>FS_RESOURCE_EXHAUSTED = 6</code></pre>
+<p>A limit was reached: descriptors, memory, disk space, a byte or entry budget the caller set, or a lock another holder has.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_IO">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_IO</h3>
+<pre class="signature"><code>FS_IO = 7</code></pre>
+<p>Any other failure the system reported.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_CLOSED">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_CLOSED</h3>
+<pre class="signature"><code>FS_CLOSED = 8</code></pre>
+<p>The handle was closed before the call.</p>
+</section>
+<section class="symbol" id="FileSystemErrorKind.FS_UNSUPPORTED">
+<h3><span class="kind">value</span> FileSystemErrorKind.FS_UNSUPPORTED</h3>
+<pre class="signature"><code>FS_UNSUPPORTED = 9</code></pre>
+<p>The platform or the file system cannot do this (<code>ENOSYS</code>, <code>ENOTSUP</code>).</p>
+</section>
+</section>
+<section class="symbol" id="FileSystemError">
+<h2><span class="kind">class</span> FileSystemError</h2>
+<pre class="signature"><code>class FileSystemError</code></pre>
+<p>A failed file-system operation: the kind of failure, which operation on which path, and the system's code and text for it.</p>
+<p>Every outcome type in the package carries one on failure, and <code>FileSystem.nativeError</code> builds one from an errno. An error never changes once made.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemTypes;
+
+string directory = FileSystem.tempDir(&quot;error-&quot;);
+if (directory.isEmpty()) { return 1; }
+string missing = PathTools.join(directory, &quot;missing&quot;);
+FileSnapshotResult inspected = FileSystem.inspectExact(missing);
+FileSystem.removeRecursive(directory);
+if (inspected.ok()) { return 1; }
+FileSystemError error = inspected.error();
+if (error.kind() != FS_NOT_FOUND || error.path() != missing) { return 1; }
+if (FileSystem.nativeError(&quot;open settings&quot;, &quot;settings.toml&quot;, 2).kind() != FS_NOT_FOUND) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.nativeError"><code>FileSystem.nativeError</code></a></p>
+<section class="symbol" id="FileSystemError.FileSystemError">
+<h3><span class="kind">constructor</span> FileSystemError.FileSystemError</h3>
+<pre class="signature"><code>public FileSystemError(FileSystemErrorKind kind, string operation, string path, int nativeCode, string message)</code></pre>
+<p>Builds an error from its parts.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>operation</code></dt><dd>what was being done, such as &quot;open file&quot;; null becomes &quot;&quot;</dd>
+<dt><code>path</code></dt><dd>the path concerned; null becomes &quot;&quot;</dd>
+<dt><code>nativeCode</code></dt><dd>errno, a Win32 error code on Windows, or 0 when no system call failed</dd>
+<dt><code>message</code></dt><dd>the text to show; null becomes &quot;&quot;</dd>
+</dl>
+</section>
+<section class="symbol" id="FileSystemError.invalid">
+<h3><span class="kind">method</span> FileSystemError.invalid</h3>
+<pre class="signature"><code>class FileSystemError invalid(string operation, string path)</code></pre>
+<p>An <code>FS_INVALID_ARGUMENT</code> error with native code 0 and the message &quot;filesystem argument is invalid&quot;.</p>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.closed">
+<h3><span class="kind">method</span> FileSystemError.closed</h3>
+<pre class="signature"><code>class FileSystemError closed(string operation, string path)</code></pre>
+<p>An <code>FS_CLOSED</code> error with native code 0 and the message &quot;filesystem handle is closed&quot;.</p>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.unsupported">
+<h3><span class="kind">method</span> FileSystemError.unsupported</h3>
+<pre class="signature"><code>class FileSystemError unsupported(string operation, string path)</code></pre>
+<p>An <code>FS_UNSUPPORTED</code> error with native code 0 and the message &quot;exact filesystem handles are unsupported&quot;.</p>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.changed">
+<h3><span class="kind">method</span> FileSystemError.changed</h3>
+<pre class="signature"><code>class FileSystemError changed(string operation, string path, int nativeCode = 0)</code></pre>
+<p>An <code>FS_CHANGED</code> error with the message &quot;filesystem entry changed during the operation&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nativeCode</code></dt><dd>the code of the call that noticed the change, or 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.symlink">
+<h3><span class="kind">method</span> FileSystemError.symlink</h3>
+<pre class="signature"><code>class FileSystemError symlink(string operation, string path)</code></pre>
+<p>An <code>FS_SYMLINK</code> error with native code 0 and the message &quot;filesystem operation refuses a symbolic link&quot;.</p>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.wrongType">
+<h3><span class="kind">method</span> FileSystemError.wrongType</h3>
+<pre class="signature"><code>class FileSystemError wrongType(string operation, string path)</code></pre>
+<p>An <code>FS_WRONG_TYPE</code> error with native code 0 and the message &quot;filesystem entry has the wrong type&quot;.</p>
+<h4>Returns</h4>
+<p>the error</p>
+</section>
+<section class="symbol" id="FileSystemError.asChange">
+<h3><span class="kind">method</span> FileSystemError.asChange</h3>
+<pre class="signature"><code>public FileSystemError asChange(string operation, string path)</code></pre>
+<p>This error restated as a change, for a failure that means an entry moved after it was first seen.</p>
+<h4>Returns</h4>
+<p>an <code>FS_CHANGED</code> error for <code>operation</code> and <code>path</code> that keeps this error's native code, when this error is <code>FS_NOT_FOUND</code>, <code>FS_SYMLINK</code> or <code>FS_WRONG_TYPE</code>; otherwise this error itself</p>
+</section>
+<section class="symbol" id="FileSystemError.kind">
+<h3><span class="kind">method</span> FileSystemError.kind</h3>
+<pre class="signature"><code>public FileSystemErrorKind kind()</code></pre>
+<p>The kind of failure, the part to branch on.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileSystemError.operation">
+<h3><span class="kind">method</span> FileSystemError.operation</h3>
+<pre class="signature"><code>public string operation()</code></pre>
+<p>The operation that failed.</p>
+<h4>Returns</h4>
+<p>a short phrase such as &quot;open file&quot; or &quot;read directory&quot;, or &quot;&quot;; the wording can differ between platforms</p>
+</section>
+<section class="symbol" id="FileSystemError.path">
+<h3><span class="kind">method</span> FileSystemError.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the failure concerns.</p>
+<h4>Returns</h4>
+<p>the path as the caller gave it or as the package built it, or &quot;&quot;</p>
+</section>
+<section class="symbol" id="FileSystemError.nativeCode">
+<h3><span class="kind">method</span> FileSystemError.nativeCode</h3>
+<pre class="signature"><code>public int nativeCode()</code></pre>
+<p>The system's code for the failure.</p>
+<h4>Returns</h4>
+<p>errno on Unix and a Win32 error code on Windows; 0 for most failures the package detects itself, though some carry a representative code such as <code>EPERM</code> or <code>EFBIG</code></p>
+</section>
+<section class="symbol" id="FileSystemError.message">
+<h3><span class="kind">method</span> FileSystemError.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>A human-readable description of the failure.</p>
+<h4>Returns</h4>
+<p>the system's text for the native code, or the package's own sentence</p>
+</section>
+</section>
+<section class="symbol" id="FileSnapshotResult">
+<h2><span class="kind">class</span> FileSnapshotResult</h2>
+<pre class="signature"><code>class FileSnapshotResult</code></pre>
+<p>The <code>FileSnapshot</code> an inspection produced, or the <code>FileSystemError</code> it failed with.</p>
+<section class="symbol" id="FileSnapshotResult.Ok">
+<h3><span class="kind">method</span> FileSnapshotResult.Ok</h3>
+<pre class="signature"><code>class FileSnapshotResult Ok(FileSnapshot snapshot)</code></pre>
+<p>Wraps a snapshot as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotResult.Err">
+<h3><span class="kind">method</span> FileSnapshotResult.Err</h3>
+<pre class="signature"><code>class FileSnapshotResult Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSnapshotResult.ok">
+<h3><span class="kind">method</span> FileSnapshotResult.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the inspection succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds a snapshot</p>
+</section>
+<section class="symbol" id="FileSnapshotResult.value">
+<h3><span class="kind">method</span> FileSnapshotResult.value</h3>
+<pre class="signature"><code>public FileSnapshot value()</code></pre>
+<p>The snapshot.</p>
+<h4>Returns</h4>
+<p>the snapshot</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem snapshot result failed&quot; when the inspection failed</li>
+</ul>
+</section>
+<section class="symbol" id="FileSnapshotResult.error">
+<h3><span class="kind">method</span> FileSnapshotResult.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the inspection failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem snapshot result succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileReadKind">
+<h2><span class="kind">enum</span> FileReadKind</h2>
+<pre class="signature"><code>enum FileReadKind</code></pre>
+<p>What one read of a <code>FileHandle</code> produced.</p>
+<section class="symbol" id="FileReadKind.FS_READ_DATA">
+<h3><span class="kind">value</span> FileReadKind.FS_READ_DATA</h3>
+<pre class="signature"><code>FS_READ_DATA = 0</code></pre>
+<p>Bytes were read.</p>
+</section>
+<section class="symbol" id="FileReadKind.FS_READ_END">
+<h3><span class="kind">value</span> FileReadKind.FS_READ_END</h3>
+<pre class="signature"><code>FS_READ_END = 1</code></pre>
+<p>The offset is at or past the end of the file.</p>
+</section>
+<section class="symbol" id="FileReadKind.FS_READ_FAILED">
+<h3><span class="kind">value</span> FileReadKind.FS_READ_FAILED</h3>
+<pre class="signature"><code>FS_READ_FAILED = 2</code></pre>
+<p>The read failed.</p>
+</section>
+</section>
+<section class="symbol" id="FileReadResult">
+<h2><span class="kind">class</span> FileReadResult</h2>
+<pre class="signature"><code>class FileReadResult</code></pre>
+<p>One bounded read: some bytes, the end of the file, or a failure.</p>
+<p>A read returns at most the bytes asked for, and possibly fewer.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#FileHandle.readAt"><code>FileHandle.readAt</code></a></p>
+<section class="symbol" id="FileReadResult.Data">
+<h3><span class="kind">method</span> FileReadResult.Data</h3>
+<pre class="signature"><code>class FileReadResult Data(Bytes bytes)</code></pre>
+<p>Wraps the bytes of a read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileReadResult.End">
+<h3><span class="kind">method</span> FileReadResult.End</h3>
+<pre class="signature"><code>class FileReadResult End()</code></pre>
+<p>The result for a read at or past the end of the file.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileReadResult.Failed">
+<h3><span class="kind">method</span> FileReadResult.Failed</h3>
+<pre class="signature"><code>class FileReadResult Failed(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileReadResult.kind">
+<h3><span class="kind">method</span> FileReadResult.kind</h3>
+<pre class="signature"><code>public FileReadKind kind()</code></pre>
+<p>Which of the three results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileReadResult.isEnd">
+<h3><span class="kind">method</span> FileReadResult.isEnd</h3>
+<pre class="signature"><code>public bool isEnd()</code></pre>
+<p>Whether the read was at or past the end of the file.</p>
+<h4>Returns</h4>
+<p>true at the end</p>
+</section>
+<section class="symbol" id="FileReadResult.isFailed">
+<h3><span class="kind">method</span> FileReadResult.isFailed</h3>
+<pre class="signature"><code>public bool isFailed()</code></pre>
+<p>Whether the read failed.</p>
+<h4>Returns</h4>
+<p>true on failure</p>
+</section>
+<section class="symbol" id="FileReadResult.bytes">
+<h3><span class="kind">method</span> FileReadResult.bytes</h3>
+<pre class="signature"><code>public Bytes bytes()</code></pre>
+<p>The bytes read.</p>
+<h4>Returns</h4>
+<p>the bytes, never empty for a data result</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file read has no data&quot; for an end or failed result</li>
+</ul>
+</section>
+<section class="symbol" id="FileReadResult.error">
+<h3><span class="kind">method</span> FileReadResult.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the read failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file read has no error&quot; unless the read failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileSystemCloseKind">
+<h2><span class="kind">enum</span> FileSystemCloseKind</h2>
+<pre class="signature"><code>enum FileSystemCloseKind</code></pre>
+<p>What closing a handle did.</p>
+<section class="symbol" id="FileSystemCloseKind.FS_CLOSED_NOW">
+<h3><span class="kind">value</span> FileSystemCloseKind.FS_CLOSED_NOW</h3>
+<pre class="signature"><code>FS_CLOSED_NOW = 0</code></pre>
+<p>This call closed it.</p>
+</section>
+<section class="symbol" id="FileSystemCloseKind.FS_ALREADY_CLOSED">
+<h3><span class="kind">value</span> FileSystemCloseKind.FS_ALREADY_CLOSED</h3>
+<pre class="signature"><code>FS_ALREADY_CLOSED = 1</code></pre>
+<p>It was closed before; nothing happened.</p>
+</section>
+<section class="symbol" id="FileSystemCloseKind.FS_CLOSE_FAILED">
+<h3><span class="kind">value</span> FileSystemCloseKind.FS_CLOSE_FAILED</h3>
+<pre class="signature"><code>FS_CLOSE_FAILED = 2</code></pre>
+<p>Closing failed; see the result's <code>error</code>.</p>
+</section>
+</section>
+<section class="symbol" id="FileSystemCloseResult">
+<h2><span class="kind">class</span> FileSystemCloseResult</h2>
+<pre class="signature"><code>class FileSystemCloseResult</code></pre>
+<p>The result of closing a handle: closed now, closed before, or failed.</p>
+<section class="symbol" id="FileSystemCloseResult.Closed">
+<h3><span class="kind">method</span> FileSystemCloseResult.Closed</h3>
+<pre class="signature"><code>class FileSystemCloseResult Closed()</code></pre>
+<p>The result for a handle this call closed.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.AlreadyClosed">
+<h3><span class="kind">method</span> FileSystemCloseResult.AlreadyClosed</h3>
+<pre class="signature"><code>class FileSystemCloseResult AlreadyClosed()</code></pre>
+<p>The result for a handle that was closed before.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.Failed">
+<h3><span class="kind">method</span> FileSystemCloseResult.Failed</h3>
+<pre class="signature"><code>class FileSystemCloseResult Failed(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed close.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.kind">
+<h3><span class="kind">method</span> FileSystemCloseResult.kind</h3>
+<pre class="signature"><code>public FileSystemCloseKind kind()</code></pre>
+<p>Which of the three results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.ok">
+<h3><span class="kind">method</span> FileSystemCloseResult.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the handle is closed without error.</p>
+<h4>Returns</h4>
+<p>true unless closing failed; a handle that was already closed counts as success</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.isFailed">
+<h3><span class="kind">method</span> FileSystemCloseResult.isFailed</h3>
+<pre class="signature"><code>public bool isFailed()</code></pre>
+<p>Whether closing failed.</p>
+<h4>Returns</h4>
+<p>true on failure</p>
+</section>
+<section class="symbol" id="FileSystemCloseResult.error">
+<h3><span class="kind">method</span> FileSystemCloseResult.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why closing failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem close succeeded&quot; unless closing failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="PrivateFileReadKind">
+<h2><span class="kind">enum</span> PrivateFileReadKind</h2>
+<pre class="signature"><code>enum PrivateFileReadKind</code></pre>
+<p>What reading a file under an exclusive lease found.</p>
+<section class="symbol" id="PrivateFileReadKind.PRIVATE_FILE_DATA">
+<h3><span class="kind">value</span> PrivateFileReadKind.PRIVATE_FILE_DATA</h3>
+<pre class="signature"><code>PRIVATE_FILE_DATA = 0</code></pre>
+<p>The file was read.</p>
+</section>
+<section class="symbol" id="PrivateFileReadKind.PRIVATE_FILE_MISSING">
+<h3><span class="kind">value</span> PrivateFileReadKind.PRIVATE_FILE_MISSING</h3>
+<pre class="signature"><code>PRIVATE_FILE_MISSING = 1</code></pre>
+<p>No file has that name.</p>
+</section>
+<section class="symbol" id="PrivateFileReadKind.PRIVATE_FILE_FAILED">
+<h3><span class="kind">value</span> PrivateFileReadKind.PRIVATE_FILE_FAILED</h3>
+<pre class="signature"><code>PRIVATE_FILE_FAILED = 2</code></pre>
+<p>The read failed.</p>
+</section>
+</section>
+<section class="symbol" id="PrivateFileRead">
+<h2><span class="kind">class</span> PrivateFileRead</h2>
+<pre class="signature"><code>class PrivateFileRead</code></pre>
+<p>The result of reading a file under an <code>ExclusiveFileLease</code>: its bytes, the fact that it does not exist, or a failure.</p>
+<p>It has one predicate per state and no <code>ok()</code>. Before the stdlib restructure, <code>ok()</code> on a private read meant &quot;did not fail&quot; (read or missing), so a predicate by that name would be read both ways.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#ExclusiveFileLease.readRegularChild"><code>ExclusiveFileLease.readRegularChild</code></a></p>
+<section class="symbol" id="PrivateFileRead.Data">
+<h3><span class="kind">method</span> PrivateFileRead.Data</h3>
+<pre class="signature"><code>class PrivateFileRead Data(Bytes bytes)</code></pre>
+<p>Wraps the bytes of a file that was read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="PrivateFileRead.Missing">
+<h3><span class="kind">method</span> PrivateFileRead.Missing</h3>
+<pre class="signature"><code>class PrivateFileRead Missing()</code></pre>
+<p>The result for a file that does not exist.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="PrivateFileRead.Failed">
+<h3><span class="kind">method</span> PrivateFileRead.Failed</h3>
+<pre class="signature"><code>class PrivateFileRead Failed(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="PrivateFileRead.kind">
+<h3><span class="kind">method</span> PrivateFileRead.kind</h3>
+<pre class="signature"><code>public PrivateFileReadKind kind()</code></pre>
+<p>Which of the three results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="PrivateFileRead.isRead">
+<h3><span class="kind">method</span> PrivateFileRead.isRead</h3>
+<pre class="signature"><code>public bool isRead()</code></pre>
+<p>Whether the file was read.</p>
+<h4>Returns</h4>
+<p>true when <code>bytes</code> holds its contents</p>
+</section>
+<section class="symbol" id="PrivateFileRead.isMissing">
+<h3><span class="kind">method</span> PrivateFileRead.isMissing</h3>
+<pre class="signature"><code>public bool isMissing()</code></pre>
+<p>Whether the file does not exist.</p>
+<h4>Returns</h4>
+<p>true when nothing has that name</p>
+</section>
+<section class="symbol" id="PrivateFileRead.isFailed">
+<h3><span class="kind">method</span> PrivateFileRead.isFailed</h3>
+<pre class="signature"><code>public bool isFailed()</code></pre>
+<p>Whether the read failed.</p>
+<h4>Returns</h4>
+<p>true on failure</p>
+</section>
+<section class="symbol" id="PrivateFileRead.bytes">
+<h3><span class="kind">method</span> PrivateFileRead.bytes</h3>
+<pre class="signature"><code>public Bytes bytes()</code></pre>
+<p>The file's contents.</p>
+<h4>Returns</h4>
+<p>the bytes, empty for an empty file</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;private file read has no bytes&quot; unless the file was read</li>
+</ul>
+</section>
+<section class="symbol" id="PrivateFileRead.error">
+<h3><span class="kind">method</span> PrivateFileRead.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the read failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;private file read has no error&quot; unless the read failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="DurableReplaceKind">
+<h2><span class="kind">enum</span> DurableReplaceKind</h2>
+<pre class="signature"><code>enum DurableReplaceKind</code></pre>
+<p>How a durable replace or remove ended.</p>
+<section class="symbol" id="DurableReplaceKind.DURABLE_REPLACE_COMMITTED">
+<h3><span class="kind">value</span> DurableReplaceKind.DURABLE_REPLACE_COMMITTED</h3>
+<pre class="signature"><code>DURABLE_REPLACE_COMMITTED = 0</code></pre>
+<p>The change is made and synced to the disk.</p>
+</section>
+<section class="symbol" id="DurableReplaceKind.DURABLE_REPLACE_FAILED">
+<h3><span class="kind">value</span> DurableReplaceKind.DURABLE_REPLACE_FAILED</h3>
+<pre class="signature"><code>DURABLE_REPLACE_FAILED = 1</code></pre>
+<p>The change was not made; the old file, or its absence, is as it was.</p>
+</section>
+<section class="symbol" id="DurableReplaceKind.DURABLE_REPLACE_UNCERTAIN">
+<h3><span class="kind">value</span> DurableReplaceKind.DURABLE_REPLACE_UNCERTAIN</h3>
+<pre class="signature"><code>DURABLE_REPLACE_UNCERTAIN = 2</code></pre>
+<p>The change is made, but syncing the directory failed, so it may not survive a crash.</p>
+</section>
+</section>
+<section class="symbol" id="DurableReplaceResult">
+<h2><span class="kind">class</span> DurableReplaceResult</h2>
+<pre class="signature"><code>class DurableReplaceResult</code></pre>
+<p>The result of replacing or removing a file under an <code>ExclusiveFileLease</code>: committed, failed, or made without a confirmed sync.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#ExclusiveFileLease.replaceRegularChildDurably"><code>ExclusiveFileLease.replaceRegularChildDurably</code></a></p>
+<section class="symbol" id="DurableReplaceResult.Committed">
+<h3><span class="kind">method</span> DurableReplaceResult.Committed</h3>
+<pre class="signature"><code>class DurableReplaceResult Committed()</code></pre>
+<p>The result for a change made and synced.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.Failed">
+<h3><span class="kind">method</span> DurableReplaceResult.Failed</h3>
+<pre class="signature"><code>class DurableReplaceResult Failed(FileSystemError error)</code></pre>
+<p>Wraps an error as a change that was not made.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.DurabilityUncertain">
+<h3><span class="kind">method</span> DurableReplaceResult.DurabilityUncertain</h3>
+<pre class="signature"><code>class DurableReplaceResult DurabilityUncertain(FileSystemError error)</code></pre>
+<p>Wraps the sync error of a change that was made but may not be durable.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.kind">
+<h3><span class="kind">method</span> DurableReplaceResult.kind</h3>
+<pre class="signature"><code>public DurableReplaceKind kind()</code></pre>
+<p>Which of the three results this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.ok">
+<h3><span class="kind">method</span> DurableReplaceResult.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the change is made and synced.</p>
+<h4>Returns</h4>
+<p>true only when committed</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.isFailed">
+<h3><span class="kind">method</span> DurableReplaceResult.isFailed</h3>
+<pre class="signature"><code>public bool isFailed()</code></pre>
+<p>Whether the change was not made.</p>
+<h4>Returns</h4>
+<p>true when nothing changed</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.isDurabilityUncertain">
+<h3><span class="kind">method</span> DurableReplaceResult.isDurabilityUncertain</h3>
+<pre class="signature"><code>public bool isDurabilityUncertain()</code></pre>
+<p>Whether the change was made but its directory could not be synced.</p>
+<h4>Returns</h4>
+<p>true when the change may be lost in a crash</p>
+</section>
+<section class="symbol" id="DurableReplaceResult.error">
+<h3><span class="kind">method</span> DurableReplaceResult.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the change failed or may not be durable.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;durable replace succeeded&quot; when the change was committed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="ExactBytesRead">
+<h2><span class="kind">class</span> ExactBytesRead</h2>
+<pre class="signature"><code>class ExactBytesRead</code></pre>
+<p>Bytes read at an exact length from a <code>RegularFileSnapshot</code>, or the error that prevented it.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#RegularFileSnapshot.readExactAt"><code>RegularFileSnapshot.readExactAt</code></a></p>
+<section class="symbol" id="ExactBytesRead.Ok">
+<h3><span class="kind">method</span> ExactBytesRead.Ok</h3>
+<pre class="signature"><code>class ExactBytesRead Ok(Bytes bytes)</code></pre>
+<p>Wraps the bytes read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ExactBytesRead.Err">
+<h3><span class="kind">method</span> ExactBytesRead.Err</h3>
+<pre class="signature"><code>class ExactBytesRead Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ExactBytesRead.ok">
+<h3><span class="kind">method</span> ExactBytesRead.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the read succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the bytes; a zero-length read succeeds</p>
+</section>
+<section class="symbol" id="ExactBytesRead.value">
+<h3><span class="kind">method</span> ExactBytesRead.value</h3>
+<pre class="signature"><code>public Bytes value()</code></pre>
+<p>The bytes read.</p>
+<h4>Returns</h4>
+<p>exactly the number of bytes asked for</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;exact bytes read failed&quot; when the read failed</li>
+</ul>
+</section>
+<section class="symbol" id="ExactBytesRead.error">
+<h3><span class="kind">method</span> ExactBytesRead.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the read failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;exact bytes read succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileSystemHandleInventory">
+<h2><span class="kind">class</span> FileSystemHandleInventory</h2>
+<pre class="signature"><code>class FileSystemHandleInventory</code></pre>
+<p>A count of the exact handles the program held open at one moment.</p>
+<p>It counts open <code>FileHandle</code>, <code>DirectoryHandle</code>, <code>TemporaryDirectory</code>, <code>PrivateDirectory</code>, <code>ExclusiveFileLease</code> and <code>AdvisoryFileLock</code> objects, including those inside a <code>RegularFileSnapshot</code> or <code>FileTreeSnapshot</code>. It never probes the system's descriptor table. Compare two inventories to check that code closed what it opened.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+FileSystemHandleInventory before = FileSystem.ownedHandleInventory();
+TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory(&quot;inventory-&quot;);
+if (!created.ok()) { return 1; }
+TemporaryDirectory scratch = created.value();
+bool counted = FileSystem.ownedHandleInventory().openCount() == before.openCount() + 1;
+bool closed = scratch.close().ok();
+if (!counted || !closed || !FileSystem.ownedHandleInventory().sameAs(before)) { return 1; }</code></pre>
+<section class="symbol" id="FileSystemHandleInventory.FileSystemHandleInventory">
+<h3><span class="kind">constructor</span> FileSystemHandleInventory.FileSystemHandleInventory</h3>
+<pre class="signature"><code>public FileSystemHandleInventory(int openCount)</code></pre>
+<p>Records a count.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>openCount</code></dt><dd>the number of open handles</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem handle inventory cannot be negative&quot; when <code>openCount</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="FileSystemHandleInventory.openCount">
+<h3><span class="kind">method</span> FileSystemHandleInventory.openCount</h3>
+<pre class="signature"><code>public int openCount()</code></pre>
+<p>How many exact handles were open.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="FileSystemHandleInventory.sameAs">
+<h3><span class="kind">method</span> FileSystemHandleInventory.sameAs</h3>
+<pre class="signature"><code>public bool sameAs(FileSystemHandleInventory other)</code></pre>
+<p>Whether two inventories hold the same count.</p>
+<h4>Returns</h4>
+<p>false when <code>other</code> is null</p>
+</section>
+</section>
+<section class="symbol" id="FileSystemDiagnostics">
+<h2><span class="kind">class</span> FileSystemDiagnostics</h2>
+<pre class="signature"><code>class FileSystemDiagnostics</code></pre>
+<p>Diagnostics about the package's own resources.</p>
+<section class="symbol" id="FileSystemDiagnostics.ownedHandleInventory">
+<h3><span class="kind">method</span> FileSystemDiagnostics.ownedHandleInventory</h3>
+<pre class="signature"><code>class FileSystemHandleInventory ownedHandleInventory()</code></pre>
+<p>The exact handles open right now, across all threads.</p>
+<h4>Returns</h4>
+<p>the count, read without ordering against other threads' opens and closes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;filesystem handle inventory is negative&quot; when the count is corrupt</li>
+</ul>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.ownedHandleInventory"><code>FileSystem.ownedHandleInventory</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

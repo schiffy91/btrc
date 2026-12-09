@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Functions · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Functions</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ScopeSnapshot"><code>ScopeSnapshot</code></a> <span class="kind">class</span> </li>
+<li><a href="#FunctionLowerer"><code>FunctionLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ScopeSnapshot">
+<h2><span class="kind">class</span> ScopeSnapshot</h2>
+<pre class="signature"><code>class ScopeSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ScopeSnapshot.lifetime">
+<h3><span class="kind">field</span> ScopeSnapshot.lifetime</h3>
+<pre class="signature"><code>public ManagedLifetimeSnapshot lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.jumps">
+<h3><span class="kind">field</span> ScopeSnapshot.jumps</h3>
+<pre class="signature"><code>public JumpLoweringState jumps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.tryJumps">
+<h3><span class="kind">field</span> ScopeSnapshot.tryJumps</h3>
+<pre class="signature"><code>public TryJumpState tryJumps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.retC">
+<h3><span class="kind">field</span> ScopeSnapshot.retC</h3>
+<pre class="signature"><code>public string retC</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.retType">
+<h3><span class="kind">field</span> ScopeSnapshot.retType</h3>
+<pre class="signature"><code>public Node? retType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.retOwned">
+<h3><span class="kind">field</span> ScopeSnapshot.retOwned</h3>
+<pre class="signature"><code>public bool retOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.tryDepth">
+<h3><span class="kind">field</span> ScopeSnapshot.tryDepth</h3>
+<pre class="signature"><code>public int tryDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.trycatchDepth">
+<h3><span class="kind">field</span> ScopeSnapshot.trycatchDepth</h3>
+<pre class="signature"><code>public int trycatchDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.destructorBody">
+<h3><span class="kind">field</span> ScopeSnapshot.destructorBody</h3>
+<pre class="signature"><code>public bool destructorBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.borrowedLocalBindings">
+<h3><span class="kind">field</span> ScopeSnapshot.borrowedLocalBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; borrowedLocalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.weakLocalBindings">
+<h3><span class="kind">field</span> ScopeSnapshot.weakLocalBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; weakLocalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.sourceLexicalBindings">
+<h3><span class="kind">field</span> ScopeSnapshot.sourceLexicalBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; sourceLexicalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.arrayCapacities">
+<h3><span class="kind">field</span> ScopeSnapshot.arrayCapacities</h3>
+<pre class="signature"><code>public Map&lt;string, IRNode&gt; arrayCapacities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.funcVarDecls">
+<h3><span class="kind">field</span> ScopeSnapshot.funcVarDecls</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; funcVarDecls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScopeSnapshot.ScopeSnapshot">
+<h3><span class="kind">constructor</span> ScopeSnapshot.ScopeSnapshot</h3>
+<pre class="signature"><code>public ScopeSnapshot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FunctionLowerer">
+<h2><span class="kind">class</span> FunctionLowerer</h2>
+<pre class="signature"><code>class FunctionLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="FunctionLowerer.analyzed">
+<h3><span class="kind">field</span> FunctionLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.hostedAbi">
+<h3><span class="kind">field</span> FunctionLowerer.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.declarations">
+<h3><span class="kind">field</span> FunctionLowerer.declarations</h3>
+<pre class="signature"><code>private DeclarationRegistry declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.expressionTypes">
+<h3><span class="kind">field</span> FunctionLowerer.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.managedValues">
+<h3><span class="kind">field</span> FunctionLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.cycles">
+<h3><span class="kind">field</span> FunctionLowerer.cycles</h3>
+<pre class="signature"><code>private CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.callableLowering">
+<h3><span class="kind">field</span> FunctionLowerer.callableLowering</h3>
+<pre class="signature"><code>private CallableValueLowerer callableLowering</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.calls">
+<h3><span class="kind">field</span> FunctionLowerer.calls</h3>
+<pre class="signature"><code>private CallLowerer calls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.context">
+<h3><span class="kind">field</span> FunctionLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.managedLifetime">
+<h3><span class="kind">field</span> FunctionLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.managedTypes">
+<h3><span class="kind">field</span> FunctionLowerer.managedTypes</h3>
+<pre class="signature"><code>private ManagedTypeLowerer managedTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.cycleBoundaries">
+<h3><span class="kind">field</span> FunctionLowerer.cycleBoundaries</h3>
+<pre class="signature"><code>private CycleBoundaryLowerer cycleBoundaries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.cycleReturns">
+<h3><span class="kind">field</span> FunctionLowerer.cycleReturns</h3>
+<pre class="signature"><code>private CycleReturnBoundaryLowerer cycleReturns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.cTypes">
+<h3><span class="kind">field</span> FunctionLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.statements">
+<h3><span class="kind">field</span> FunctionLowerer.statements</h3>
+<pre class="signature"><code>private StatementLowerer statements</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.controlFlow">
+<h3><span class="kind">field</span> FunctionLowerer.controlFlow</h3>
+<pre class="signature"><code>private ControlFlowLowerer controlFlow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.FunctionLowerer">
+<h3><span class="kind">constructor</span> FunctionLowerer.FunctionLowerer</h3>
+<pre class="signature"><code>public FunctionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueLowerer callableLowering, CallLowerer calls, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, CTypeLowerer cTypes, StatementLowerer statements, ControlFlowLowerer controlFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.lexicalBindingCName">
+<h3><span class="kind">method</span> FunctionLowerer.lexicalBindingCName</h3>
+<pre class="signature"><code>private string lexicalBindingCName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.activateSourceLexicalParameters">
+<h3><span class="kind">method</span> FunctionLowerer.activateSourceLexicalParameters</h3>
+<pre class="signature"><code>public void activateSourceLexicalParameters(Vector&lt;Node&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.replaceSourceLexicalParameters">
+<h3><span class="kind">method</span> FunctionLowerer.replaceSourceLexicalParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; replaceSourceLexicalParameters(Vector&lt;Node&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.resetExpressionInferenceMemo">
+<h3><span class="kind">method</span> FunctionLowerer.resetExpressionInferenceMemo</h3>
+<pre class="signature"><code>public void resetExpressionInferenceMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.resetFuncVarDecls">
+<h3><span class="kind">method</span> FunctionLowerer.resetFuncVarDecls</h3>
+<pre class="signature"><code>public void resetFuncVarDecls()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.enterIsolatedScope">
+<h3><span class="kind">method</span> FunctionLowerer.enterIsolatedScope</h3>
+<pre class="signature"><code>public ScopeSnapshot enterIsolatedScope(string retC, Node? retType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.exitIsolatedScope">
+<h3><span class="kind">method</span> FunctionLowerer.exitIsolatedScope</h3>
+<pre class="signature"><code>public void exitIsolatedScope(ScopeSnapshot snap)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.emitOneMethodGenericInstance">
+<h3><span class="kind">method</span> FunctionLowerer.emitOneMethodGenericInstance</h3>
+<pre class="signature"><code>public void emitOneMethodGenericInstance(MethodGenInstance inst, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.bindValueGenericVarTypes">
+<h3><span class="kind">method</span> FunctionLowerer.bindValueGenericVarTypes</h3>
+<pre class="signature"><code>public void bindValueGenericVarTypes(Node? ownerDecl, Map&lt;string, Node&gt; vt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.genericMethodVarTypes">
+<h3><span class="kind">method</span> FunctionLowerer.genericMethodVarTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; genericMethodVarTypes(GenInstance inst, Node method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.genericConstructor">
+<h3><span class="kind">method</span> FunctionLowerer.genericConstructor</h3>
+<pre class="signature"><code>public Node? genericConstructor(Node decl)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.emitGenericFieldReleases">
+<h3><span class="kind">method</span> FunctionLowerer.emitGenericFieldReleases</h3>
+<pre class="signature"><code>public bool emitGenericFieldReleases(GenInstance inst, Map&lt;string, IRNode&gt; arrayBounds, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.seededVarTypes">
+<h3><span class="kind">method</span> FunctionLowerer.seededVarTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; seededVarTypes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.bodyVarTypes">
+<h3><span class="kind">method</span> FunctionLowerer.bodyVarTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; bodyVarTypes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.lowerLiftedCallableBody">
+<h3><span class="kind">method</span> FunctionLowerer.lowerLiftedCallableBody</h3>
+<pre class="signature"><code>private IRNode lowerLiftedCallableBody(Node source, Map&lt;string, Node&gt; variableTypes, Vector&lt;string&gt; captures, string returnCType, Node? returnType, Vector&lt;string&gt;? arrayLengthCaptures = null, Map&lt;string, int&gt;? captureAbis = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.materializeDefaultHelper">
+<h3><span class="kind">method</span> FunctionLowerer.materializeDefaultHelper</h3>
+<pre class="signature"><code>private void materializeDefaultHelper(DefaultHelperPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.materializeDeferredClosure">
+<h3><span class="kind">method</span> FunctionLowerer.materializeDeferredClosure</h3>
+<pre class="signature"><code>public void materializeDeferredClosure()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.lowerBody">
+<h3><span class="kind">method</span> FunctionLowerer.lowerBody</h3>
+<pre class="signature"><code>public IRNode lowerBody(Node body, Map&lt;string, Node&gt; variableTypes, Node? vectorMainParam = null, Node? vectorMainType = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.lowerFunction">
+<h3><span class="kind">method</span> FunctionLowerer.lowerFunction</h3>
+<pre class="signature"><code>public IRFunction lowerFunction(Node d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.openGeneratedBody">
+<h3><span class="kind">method</span> FunctionLowerer.openGeneratedBody</h3>
+<pre class="signature"><code>public UnwindIsolation? openGeneratedBody()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.closeGeneratedBody">
+<h3><span class="kind">method</span> FunctionLowerer.closeGeneratedBody</h3>
+<pre class="signature"><code>public void closeGeneratedBody(Vector&lt;IRNode&gt; statements, UnwindIsolation? saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FunctionLowerer.forwardingBody">
+<h3><span class="kind">method</span> FunctionLowerer.forwardingBody</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; forwardingBody(IRNode call, string result, Vector&lt;IRNode&gt; prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

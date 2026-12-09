@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>syntax.Identity · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>syntax.Identity</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#AstIdentity"><code>AstIdentity</code></a> <span class="kind">class</span> </li>
+<li><a href="#AstStructure"><code>AstStructure</code></a> <span class="kind">class</span> </li>
+<li><a href="#IAstInterfaceSummary"><code>IAstInterfaceSummary</code></a> <span class="kind">interface</span> </li>
+<li><a href="#AstCanonicalRenderer"><code>AstCanonicalRenderer</code></a> <span class="kind">class</span> </li>
+<li><a href="#TypeIdentity"><code>TypeIdentity</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="AstIdentity">
+<h2><span class="kind">class</span> AstIdentity</h2>
+<pre class="signature"><code>class AstIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="AstIdentity.key">
+<h3><span class="kind">method</span> AstIdentity.key</h3>
+<pre class="signature"><code>class string key(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AstStructure">
+<h2><span class="kind">class</span> AstStructure</h2>
+<pre class="signature"><code>class AstStructure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="AstStructure.children">
+<h3><span class="kind">method</span> AstStructure.children</h3>
+<pre class="signature"><code>class void children(Node node, Vector&lt;Node&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstStructure.pushReversed">
+<h3><span class="kind">method</span> AstStructure.pushReversed</h3>
+<pre class="signature"><code>class void pushReversed(Vector&lt;Node&gt; pending, Vector&lt;Node&gt;? siblings)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstStructure.pushChildrenInReverse">
+<h3><span class="kind">method</span> AstStructure.pushChildrenInReverse</h3>
+<pre class="signature"><code>class void pushChildrenInReverse(Node node, Vector&lt;Node&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstStructure.preorder">
+<h3><span class="kind">method</span> AstStructure.preorder</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; preorder(Node root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstStructure.positions">
+<h3><span class="kind">method</span> AstStructure.positions</h3>
+<pre class="signature"><code>class Map&lt;Node, int&gt; positions(Node root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IAstInterfaceSummary">
+<h2><span class="kind">interface</span> IAstInterfaceSummary</h2>
+<pre class="signature"><code>interface IAstInterfaceSummary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IAstInterfaceSummary.callableBody">
+<h3><span class="kind">method</span> IAstInterfaceSummary.callableBody</h3>
+<pre class="signature"><code>string callableBody(Node callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AstCanonicalRenderer">
+<h2><span class="kind">class</span> AstCanonicalRenderer</h2>
+<pre class="signature"><code>class AstCanonicalRenderer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="AstCanonicalRenderer.interfaceSummary">
+<h3><span class="kind">field</span> AstCanonicalRenderer.interfaceSummary</h3>
+<pre class="signature"><code>private IAstInterfaceSummary? interfaceSummary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.positions">
+<h3><span class="kind">field</span> AstCanonicalRenderer.positions</h3>
+<pre class="signature"><code>private bool positions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.templateDepth">
+<h3><span class="kind">field</span> AstCanonicalRenderer.templateDepth</h3>
+<pre class="signature"><code>private int templateDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.pendingBody">
+<h3><span class="kind">field</span> AstCanonicalRenderer.pendingBody</h3>
+<pre class="signature"><code>private Node? pendingBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.AstCanonicalRenderer">
+<h3><span class="kind">constructor</span> AstCanonicalRenderer.AstCanonicalRenderer</h3>
+<pre class="signature"><code>public AstCanonicalRenderer()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.interfaceRenderer">
+<h3><span class="kind">method</span> AstCanonicalRenderer.interfaceRenderer</h3>
+<pre class="signature"><code>class AstCanonicalRenderer interfaceRenderer(IAstInterfaceSummary summary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.positionFreeRenderer">
+<h3><span class="kind">method</span> AstCanonicalRenderer.positionFreeRenderer</h3>
+<pre class="signature"><code>class AstCanonicalRenderer positionFreeRenderer()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.render">
+<h3><span class="kind">method</span> AstCanonicalRenderer.render</h3>
+<pre class="signature"><code>public string render(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.constructorName">
+<h3><span class="kind">method</span> AstCanonicalRenderer.constructorName</h3>
+<pre class="signature"><code>public string constructorName(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.enterMembers">
+<h3><span class="kind">method</span> AstCanonicalRenderer.enterMembers</h3>
+<pre class="signature"><code>private void enterMembers(bool template)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.leaveMembers">
+<h3><span class="kind">method</span> AstCanonicalRenderer.leaveMembers</h3>
+<pre class="signature"><code>private void leaveMembers(bool template)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.beginBody">
+<h3><span class="kind">method</span> AstCanonicalRenderer.beginBody</h3>
+<pre class="signature"><code>private void beginBody(Node callable, Node? body, bool template)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.pendingCallable">
+<h3><span class="kind">field</span> AstCanonicalRenderer.pendingCallable</h3>
+<pre class="signature"><code>private Node? pendingCallable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.renderAtDepth">
+<h3><span class="kind">method</span> AstCanonicalRenderer.renderAtDepth</h3>
+<pre class="signature"><code>private string renderAtDepth(Node node, int d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.spaces">
+<h3><span class="kind">method</span> AstCanonicalRenderer.spaces</h3>
+<pre class="signature"><code>private string spaces(int n)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonInt">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonInt</h3>
+<pre class="signature"><code>private string canonInt(int v, string raw = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonBool">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonBool</h3>
+<pre class="signature"><code>private string canonBool(bool b)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonFloat">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonFloat</h3>
+<pre class="signature"><code>private string canonFloat(double f)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonStr">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonStr</h3>
+<pre class="signature"><code>private string canonStr(string s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonOptStr">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonOptStr</h3>
+<pre class="signature"><code>private string canonOptStr(string? s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonNode">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonNode</h3>
+<pre class="signature"><code>private string canonNode(Node node, int d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonNodeList">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonNodeList</h3>
+<pre class="signature"><code>private string canonNodeList(Vector&lt;Node&gt; xs, int d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AstCanonicalRenderer.canonStrList">
+<h3><span class="kind">method</span> AstCanonicalRenderer.canonStrList</h3>
+<pre class="signature"><code>private string canonStrList(Vector&lt;string&gt; xs, int d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TypeIdentity">
+<h2><span class="kind">class</span> TypeIdentity</h2>
+<pre class="signature"><code>class TypeIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TypeIdentity.asciiLetter">
+<h3><span class="kind">method</span> TypeIdentity.asciiLetter</h3>
+<pre class="signature"><code>class bool asciiLetter(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.asciiDigit">
+<h3><span class="kind">method</span> TypeIdentity.asciiDigit</h3>
+<pre class="signature"><code>class bool asciiDigit(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.safeBase">
+<h3><span class="kind">method</span> TypeIdentity.safeBase</h3>
+<pre class="signature"><code>class bool safeBase(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.utf8Hex">
+<h3><span class="kind">method</span> TypeIdentity.utf8Hex</h3>
+<pre class="signature"><code>class string utf8Hex(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.field">
+<h3><span class="kind">method</span> TypeIdentity.field</h3>
+<pre class="signature"><code>class string field(string tag, string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.qualifierBits">
+<h3><span class="kind">method</span> TypeIdentity.qualifierBits</h3>
+<pre class="signature"><code>class int qualifierBits(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.appendInt">
+<h3><span class="kind">method</span> TypeIdentity.appendInt</h3>
+<pre class="signature"><code>class void appendInt(StringBuilder out, int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.appendHexField">
+<h3><span class="kind">method</span> TypeIdentity.appendHexField</h3>
+<pre class="signature"><code>class void appendHexField(StringBuilder out, string tag, string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.appendTypes">
+<h3><span class="kind">method</span> TypeIdentity.appendTypes</h3>
+<pre class="signature"><code>class void appendTypes(StringBuilder out, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.appendEncoded">
+<h3><span class="kind">method</span> TypeIdentity.appendEncoded</h3>
+<pre class="signature"><code>class void appendEncoded(StringBuilder out, Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodeTypes">
+<h3><span class="kind">method</span> TypeIdentity.encodeTypes</h3>
+<pre class="signature"><code>class string encodeTypes(Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encode">
+<h3><span class="kind">method</span> TypeIdentity.encode</h3>
+<pre class="signature"><code>class string encode(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodable">
+<h3><span class="kind">method</span> TypeIdentity.encodable</h3>
+<pre class="signature"><code>class bool encodable(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decode">
+<h3><span class="kind">method</span> TypeIdentity.decode</h3>
+<pre class="signature"><code>class Node? decode(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decodeInt">
+<h3><span class="kind">method</span> TypeIdentity.decodeInt</h3>
+<pre class="signature"><code>class int decodeInt(string text, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decodeField">
+<h3><span class="kind">method</span> TypeIdentity.decodeField</h3>
+<pre class="signature"><code>class string? decodeField(string text, string tag, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decodeTagged">
+<h3><span class="kind">method</span> TypeIdentity.decodeTagged</h3>
+<pre class="signature"><code>class int decodeTagged(string text, char tag, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.hexText">
+<h3><span class="kind">method</span> TypeIdentity.hexText</h3>
+<pre class="signature"><code>class string? hexText(string hex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.hexDigit">
+<h3><span class="kind">method</span> TypeIdentity.hexDigit</h3>
+<pre class="signature"><code>class int hexDigit(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decodeAt">
+<h3><span class="kind">method</span> TypeIdentity.decodeAt</h3>
+<pre class="signature"><code>class Node? decodeAt(string text, Vector&lt;int&gt; cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodeNameAndTypes">
+<h3><span class="kind">method</span> TypeIdentity.encodeNameAndTypes</h3>
+<pre class="signature"><code>class string encodeNameAndTypes(string base, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.shapeKey">
+<h3><span class="kind">method</span> TypeIdentity.shapeKey</h3>
+<pre class="signature"><code>class string shapeKey(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.genericInstanceKey">
+<h3><span class="kind">method</span> TypeIdentity.genericInstanceKey</h3>
+<pre class="signature"><code>class string genericInstanceKey(string base, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.classCallableKey">
+<h3><span class="kind">method</span> TypeIdentity.classCallableKey</h3>
+<pre class="signature"><code>class string classCallableKey(Node receiver, string kind, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.methodInstanceKey">
+<h3><span class="kind">method</span> TypeIdentity.methodInstanceKey</h3>
+<pre class="signature"><code>class string methodInstanceKey(string classBase, Vector&lt;Node&gt; classArgs, string methodName, Vector&lt;Node&gt; methodArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.isConstGenericEncoded">
+<h3><span class="kind">method</span> TypeIdentity.isConstGenericEncoded</h3>
+<pre class="signature"><code>class bool isConstGenericEncoded(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.constGenericKindCode">
+<h3><span class="kind">method</span> TypeIdentity.constGenericKindCode</h3>
+<pre class="signature"><code>class string constGenericKindCode(string base, bool isEnum)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodeConstGenericBase">
+<h3><span class="kind">method</span> TypeIdentity.encodeConstGenericBase</h3>
+<pre class="signature"><code>class string encodeConstGenericBase(string base, long long value, bool isEnum)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.constGenericKindPart">
+<h3><span class="kind">method</span> TypeIdentity.constGenericKindPart</h3>
+<pre class="signature"><code>class string constGenericKindPart(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.constGenericTokPart">
+<h3><span class="kind">method</span> TypeIdentity.constGenericTokPart</h3>
+<pre class="signature"><code>class string constGenericTokPart(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.constGenericLegacyPossible">
+<h3><span class="kind">method</span> TypeIdentity.constGenericLegacyPossible</h3>
+<pre class="signature"><code>class bool constGenericLegacyPossible(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.decodeConstGenericValue">
+<h3><span class="kind">method</span> TypeIdentity.decodeConstGenericValue</h3>
+<pre class="signature"><code>class bool decodeConstGenericValue(string base, Vector&lt;long long&gt; outVal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacyConstGenericComponent">
+<h3><span class="kind">method</span> TypeIdentity.legacyConstGenericComponent</h3>
+<pre class="signature"><code>class string legacyConstGenericComponent(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.cLiteralForConstGeneric">
+<h3><span class="kind">method</span> TypeIdentity.cLiteralForConstGeneric</h3>
+<pre class="signature"><code>class string cLiteralForConstGeneric(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.exprReferencesNames">
+<h3><span class="kind">method</span> TypeIdentity.exprReferencesNames</h3>
+<pre class="signature"><code>class bool exprReferencesNames(Node? expr, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.referencesNames">
+<h3><span class="kind">method</span> TypeIdentity.referencesNames</h3>
+<pre class="signature"><code>class bool referencesNames(Node? typeExpr, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.genericArgumentProblemInner">
+<h3><span class="kind">method</span> TypeIdentity.genericArgumentProblemInner</h3>
+<pre class="signature"><code>class string genericArgumentProblemInner(Node typeExpr, bool qualifiedComponent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.genericArgumentProblem">
+<h3><span class="kind">method</span> TypeIdentity.genericArgumentProblem</h3>
+<pre class="signature"><code>class string genericArgumentProblem(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.fail">
+<h3><span class="kind">method</span> TypeIdentity.fail</h3>
+<pre class="signature"><code>class void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.typeNestingDepth">
+<h3><span class="kind">method</span> TypeIdentity.typeNestingDepth</h3>
+<pre class="signature"><code>class int typeNestingDepth(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.ordinaryIdentifier">
+<h3><span class="kind">method</span> TypeIdentity.ordinaryIdentifier</h3>
+<pre class="signature"><code>class string ordinaryIdentifier(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.ensureSupportedGenericArguments">
+<h3><span class="kind">method</span> TypeIdentity.ensureSupportedGenericArguments</h3>
+<pre class="signature"><code>class void ensureSupportedGenericArguments(Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacyComponentPossible">
+<h3><span class="kind">method</span> TypeIdentity.legacyComponentPossible</h3>
+<pre class="signature"><code>class bool legacyComponentPossible(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacyComponent">
+<h3><span class="kind">method</span> TypeIdentity.legacyComponent</h3>
+<pre class="signature"><code>class string legacyComponent(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacySequencePossible">
+<h3><span class="kind">method</span> TypeIdentity.legacySequencePossible</h3>
+<pre class="signature"><code>class bool legacySequencePossible(Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacySequence">
+<h3><span class="kind">method</span> TypeIdentity.legacySequence</h3>
+<pre class="signature"><code>class string legacySequence(Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacyComponentSpelling">
+<h3><span class="kind">method</span> TypeIdentity.legacyComponentSpelling</h3>
+<pre class="signature"><code>class bool legacyComponentSpelling(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.legacySequenceSpelling">
+<h3><span class="kind">method</span> TypeIdentity.legacySequenceSpelling</h3>
+<pre class="signature"><code>class bool legacySequenceSpelling(string value, int arity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodedFieldEnd">
+<h3><span class="kind">method</span> TypeIdentity.encodedFieldEnd</h3>
+<pre class="signature"><code>class int encodedFieldEnd(string value, int start, char tag)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.encodedTypesEnd">
+<h3><span class="kind">method</span> TypeIdentity.encodedTypesEnd</h3>
+<pre class="signature"><code>class int encodedTypesEnd(string value, int start, int arity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.possibleLegacyMangledGenericType">
+<h3><span class="kind">method</span> TypeIdentity.possibleLegacyMangledGenericType</h3>
+<pre class="signature"><code>class bool possibleLegacyMangledGenericType(string symbol, string base, int arity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.possibleMangledGenericType">
+<h3><span class="kind">method</span> TypeIdentity.possibleMangledGenericType</h3>
+<pre class="signature"><code>class bool possibleMangledGenericType(string symbol, string base, int arity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.possibleGenericInstanceSymbol">
+<h3><span class="kind">method</span> TypeIdentity.possibleGenericInstanceSymbol</h3>
+<pre class="signature"><code>class bool possibleGenericInstanceSymbol(string symbol, string base, int arity, string suffix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.possibleMethodInstanceSymbol">
+<h3><span class="kind">method</span> TypeIdentity.possibleMethodInstanceSymbol</h3>
+<pre class="signature"><code>class bool possibleMethodInstanceSymbol(string symbol, string classBase, int classArity, string methodName, int methodArity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.symbolComponent">
+<h3><span class="kind">method</span> TypeIdentity.symbolComponent</h3>
+<pre class="signature"><code>class string symbolComponent(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.mangleGenericSymbol">
+<h3><span class="kind">method</span> TypeIdentity.mangleGenericSymbol</h3>
+<pre class="signature"><code>class string mangleGenericSymbol(string base, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.mangleGenericType">
+<h3><span class="kind">method</span> TypeIdentity.mangleGenericType</h3>
+<pre class="signature"><code>class string mangleGenericType(string base, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.mangleMethodInstanceSymbol">
+<h3><span class="kind">method</span> TypeIdentity.mangleMethodInstanceSymbol</h3>
+<pre class="signature"><code>class string mangleMethodInstanceSymbol(string classBase, Vector&lt;Node&gt; classArgs, string methodName, Vector&lt;Node&gt; methodArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeIdentity.mangleFunctionPointerSymbol">
+<h3><span class="kind">method</span> TypeIdentity.mangleFunctionPointerSymbol</h3>
+<pre class="signature"><code>class string mangleFunctionPointerSymbol(Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

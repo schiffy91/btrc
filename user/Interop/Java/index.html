@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interop.Java · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li class="current"><a href="../../Interop/Java/index.html">Interop.Java</a>
+<ul>
+<li><a href="../../Interop/Java/JavaVirtualMachine.html">JavaVirtualMachine</a></li>
+</ul>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Interop.Java</h1>
+<p class="badges"><span class="badge unsupported" title="Linux: unsupported">Linux</span><span class="badge unsupported" title="macOS: unsupported">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>The Android application's Java VM and the runtime that compiler-generated Java bindings call.</p>
+<p><code>JavaVirtualMachine</code> reports whether ART has been adopted and counts the global and weak references, attached threads and natives registrations btrc holds. The C runtime beside it (<code>JNI.h</code>, <code>JavaRuntime.h</code>) owns the one VM, each thread's <code>JNIEnv</code>, the class and member ID cache, UTF-16 string copies and the translation of Java exceptions. The Android NDK sysroot supplies <code>jni.h</code>; the package links no VM.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../Interop/Java/JavaVirtualMachine.html">JavaVirtualMachine</a></td><td>The process's Java VM on Android, and the counts of what btrc holds in it.</td><td class="cell unsupported" title="Linux: unsupported">unsupported</td><td class="cell unsupported" title="macOS: unsupported">unsupported</td><td class="cell unsupported" title="Windows: unsupported">unsupported</td><td class="cell unsupported" title="iOS: unsupported">unsupported</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>JavaVirtualMachine</code></td><td class="none">none</td><td class="none">none</td><td class="none">none</td><td class="none">none</td><td><code>Android.VirtualMachine</code></td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>JavaVirtualMachine</code></td><td><code>JNI.h</code></td><td>c</td><td>Android</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Linux: unsupported">Linux</span> <a href="../../Interop/Java/JavaVirtualMachine.html"><code>Interop.Java.JavaVirtualMachine</code></a> <strong>unsupported</strong> No provider: the one provider adopts the VM an Android application hands to <code>JNI_OnLoad</code> and compiles against the NDK's <code>jni.h</code>, and the stdlib links no JDK. A desktop program creates a HotSpot VM with the separate JavaHost package instead.</li>
+<li class="unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <a href="../../Interop/Java/JavaVirtualMachine.html"><code>Interop.Java.JavaVirtualMachine</code></a> <strong>unsupported</strong> No provider: the one provider adopts the VM an Android application hands to <code>JNI_OnLoad</code> and compiles against the NDK's <code>jni.h</code>, and the stdlib links no JDK. A desktop program creates a HotSpot VM with the separate JavaHost package instead.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../Interop/Java/JavaVirtualMachine.html"><code>Interop.Java.JavaVirtualMachine</code></a> <strong>unsupported</strong> No provider: the one provider adopts the VM an Android application hands to <code>JNI_OnLoad</code> and compiles against the NDK's <code>jni.h</code>, and the stdlib links no JDK. A desktop program creates a HotSpot VM with the separate JavaHost package instead.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../Interop/Java/JavaVirtualMachine.html"><code>Interop.Java.JavaVirtualMachine</code></a> <strong>unsupported</strong> No provider: iOS runs no Java VM for a program to adopt.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../Interop/Java/JavaVirtualMachine.html"><code>Interop.Java.JavaVirtualMachine</code></a> <strong>unsupported</strong> WebAssembly browser runtimes do not host a JNI Java VM.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

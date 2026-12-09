@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UITelemetry · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UITelemetry</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.UITelemetry;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Real-time game-developer telemetry for native <code>btrc</code> applications.</p>
+<p><code>UITelemetry</code> measures main-thread freeze/hitch duration from an independent 5 ms background <code>pthread</code> watchdog (catching AppKit, Metal <code>nextDrawable</code>, <code>CATransaction</code>, WindowServer, and disk stalls with symbolicated main-thread stack samples on hitches over 100 ms), records Metal frame-pacing and GPU execution metrics over a 2,048-frame ring buffer, computes dropped vsyncs against the live display refresh rate, tracks input-to-frame coalescing for high-polling-rate mice and trackpads, and reports Mach physical memory footprint and process CPU time.</p>
+<p>Telemetry is opt-in and carries zero overhead until started via <code>UITelemetry.start()</code> or by setting <code>BTRC_TELEMETRY=1</code> (with optional <code>BTRC_TELEMETRY_OUT=&lt;path&gt;</code> for automatic JSON dump on clean exit).</p>
+<h4>Example: Start telemetry, inspect JSON metrics, and stop cleanly</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+import Library.UI.Native.UITelemetry;
+
+int main() {
+	UITelemetry.start();
+	UITelemetry.reset();
+	UITelemetry.recordInputEvent(4ULL);
+	string text = UITelemetry.snapshotJson();
+	var doc = JSONValue.parse(text);
+	UITelemetry.stop();
+	if (doc.isError() || !doc.isObject()) { return 1; }
+	if (!doc.has(&quot;max_hitch_ms&quot;) || !doc.has(&quot;phys_footprint_mb&quot;) || !doc.has(&quot;display_refresh_hz&quot;)) { return 1; }
+	return doc.get(&quot;input_events_received&quot;).asInt() &gt;= 4 ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#UITelemetry"><code>UITelemetry</code></a> <span class="kind">class</span> Process-wide game-dev telemetry controller for main-thread hitches, Metal frame pacing, input coalescing, GPU memory, and OS memory/CPU pressure.</li>
+</ul>
+<section class="symbol" id="UITelemetry">
+<h2><span class="kind">class</span> UITelemetry</h2>
+<pre class="signature"><code>class UITelemetry</code></pre>
+<p>Process-wide game-dev telemetry controller for main-thread hitches, Metal frame pacing, input coalescing, GPU memory, and OS memory/CPU pressure.</p>
+<section class="symbol" id="UITelemetry.start">
+<h3><span class="kind">method</span> UITelemetry.start</h3>
+<pre class="signature"><code>class bool start()</code></pre>
+<p>Starts the background 5 ms hitch watchdog and Metal telemetry hooks.</p>
+<p>Calling <code>start</code> when telemetry is already running is a safe no-op.</p>
+<h4>Returns</h4>
+<p>true when the telemetry engine is running</p>
+</section>
+<section class="symbol" id="UITelemetry.stop">
+<h3><span class="kind">method</span> UITelemetry.stop</h3>
+<pre class="signature"><code>class void stop()</code></pre>
+<p>Stops the background hitch watchdog and releases its resources cleanly.</p>
+<p>If an output path was configured via <code>BTRC_TELEMETRY_OUT</code>, the final JSON snapshot is flushed before stopping.</p>
+</section>
+<section class="symbol" id="UITelemetry.isRunning">
+<h3><span class="kind">method</span> UITelemetry.isRunning</h3>
+<pre class="signature"><code>class bool isRunning()</code></pre>
+<p>Reports whether the telemetry watchdog and GPU frame hooks are active.</p>
+<h4>Returns</h4>
+<p>true while telemetry collection is active</p>
+</section>
+<section class="symbol" id="UITelemetry.configureFromEnvironment">
+<h3><span class="kind">method</span> UITelemetry.configureFromEnvironment</h3>
+<pre class="signature"><code>class bool configureFromEnvironment()</code></pre>
+<p>Reads <code>BTRC_TELEMETRY</code> and <code>BTRC_TELEMETRY_OUT</code> and starts telemetry when enabled.</p>
+<p>Called automatically by <code>MacOSApplication</code> on initialization; does nothing when neither environment variable is enabled.</p>
+<h4>Returns</h4>
+<p>true when telemetry was enabled from the environment</p>
+</section>
+<section class="symbol" id="UITelemetry.finishApplicationSession">
+<h3><span class="kind">method</span> UITelemetry.finishApplicationSession</h3>
+<pre class="signature"><code>class void finishApplicationSession()</code></pre>
+<p>Flushes <code>BTRC_TELEMETRY_OUT</code> if configured and stops telemetry when it was auto-started by the environment.</p>
+</section>
+<section class="symbol" id="UITelemetry.reset">
+<h3><span class="kind">method</span> UITelemetry.reset</h3>
+<pre class="signature"><code>class void reset()</code></pre>
+<p>Resets all hitch buckets, stack samples, frame pacing rings, and input counters.</p>
+</section>
+<section class="symbol" id="UITelemetry.recordInputEvent">
+<h3><span class="kind">method</span> UITelemetry.recordInputEvent</h3>
+<pre class="signature"><code>class void recordInputEvent(unsigned long long count = 1ULL)</code></pre>
+<p>Records <code>count</code> delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>number of input samples received</dd>
+</dl>
+</section>
+<section class="symbol" id="UITelemetry.updateDisplayRefresh">
+<h3><span class="kind">method</span> UITelemetry.updateDisplayRefresh</h3>
+<pre class="signature"><code>class void updateDisplayRefresh(double hz)</code></pre>
+<p>Updates the live display refresh rate used for dynamic dropped-vsync classification.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>hz</code></dt><dd>positive refresh rate in Hertz (such as 60.0, 120.0, 144.0, or 240.0)</dd>
+</dl>
+</section>
+<section class="symbol" id="UITelemetry.snapshotJson">
+<h3><span class="kind">method</span> UITelemetry.snapshotJson</h3>
+<pre class="signature"><code>class string snapshotJson()</code></pre>
+<p>Captures a complete JSON snapshot of hitch counts, stack samples, Metal frame pacing, input coalescing, memory pressure, and process CPU usage.</p>
+<h4>Returns</h4>
+<p>JSON object string describing current telemetry</p>
+</section>
+<section class="symbol" id="UITelemetry.writeSnapshot">
+<h3><span class="kind">method</span> UITelemetry.writeSnapshot</h3>
+<pre class="signature"><code>class bool writeSnapshot(string path)</code></pre>
+<p>Writes the current telemetry JSON snapshot to <code>path</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>destination file path</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the snapshot file was written successfully</p>
+</section>
+<section class="symbol" id="UITelemetry.flushOutput">
+<h3><span class="kind">method</span> UITelemetry.flushOutput</h3>
+<pre class="signature"><code>class bool flushOutput()</code></pre>
+<p>Writes the current telemetry snapshot to <code>BTRC_TELEMETRY_OUT</code> when configured.</p>
+<h4>Returns</h4>
+<p>true if an output path was configured and written successfully</p>
+</section>
+<section class="symbol" id="UITelemetry.maxHitchMillis">
+<h3><span class="kind">method</span> UITelemetry.maxHitchMillis</h3>
+<pre class="signature"><code>class double maxHitchMillis()</code></pre>
+<p>Returns the longest main-thread hitch observed since start or reset, in milliseconds.</p>
+<h4>Returns</h4>
+<p>maximum hitch duration in milliseconds</p>
+</section>
+<section class="symbol" id="UITelemetry.hitches16ms">
+<h3><span class="kind">method</span> UITelemetry.hitches16ms</h3>
+<pre class="signature"><code>class unsigned long long hitches16ms()</code></pre>
+<p>Returns the number of main-thread hitches exceeding 16.67 ms.</p>
+<h4>Returns</h4>
+<p>count of 16 ms hitches</p>
+</section>
+<section class="symbol" id="UITelemetry.hitches33ms">
+<h3><span class="kind">method</span> UITelemetry.hitches33ms</h3>
+<pre class="signature"><code>class unsigned long long hitches33ms()</code></pre>
+<p>Returns the number of main-thread hitches exceeding 33.33 ms.</p>
+<h4>Returns</h4>
+<p>count of 33 ms hitches</p>
+</section>
+<section class="symbol" id="UITelemetry.hitches100ms">
+<h3><span class="kind">method</span> UITelemetry.hitches100ms</h3>
+<pre class="signature"><code>class unsigned long long hitches100ms()</code></pre>
+<p>Returns the number of main-thread hitches exceeding 100 ms.</p>
+<h4>Returns</h4>
+<p>count of 100 ms hitches</p>
+</section>
+<section class="symbol" id="UITelemetry.hitches500ms">
+<h3><span class="kind">method</span> UITelemetry.hitches500ms</h3>
+<pre class="signature"><code>class unsigned long long hitches500ms()</code></pre>
+<p>Returns the number of main-thread hitches exceeding 500 ms.</p>
+<h4>Returns</h4>
+<p>count of 500 ms hitches</p>
+</section>
+<section class="symbol" id="UITelemetry.frameCount">
+<h3><span class="kind">method</span> UITelemetry.frameCount</h3>
+<pre class="signature"><code>class unsigned long long frameCount()</code></pre>
+<p>Returns the total number of Metal frames presented since start or reset.</p>
+<h4>Returns</h4>
+<p>presented frame count</p>
+</section>
+<section class="symbol" id="UITelemetry.gpuErrorCount">
+<h3><span class="kind">method</span> UITelemetry.gpuErrorCount</h3>
+<pre class="signature"><code>class unsigned long long gpuErrorCount()</code></pre>
+<p>Returns the total number of Metal command buffer errors recorded since start or reset.</p>
+<h4>Returns</h4>
+<p>GPU error count</p>
+</section>
+<section class="symbol" id="UITelemetry.inputEventsReceived">
+<h3><span class="kind">method</span> UITelemetry.inputEventsReceived</h3>
+<pre class="signature"><code>class unsigned long long inputEventsReceived()</code></pre>
+<p>Returns the total number of input events observed since start or reset.</p>
+<h4>Returns</h4>
+<p>received input event count</p>
+</section>
+<section class="symbol" id="UITelemetry.displayRefreshHz">
+<h3><span class="kind">method</span> UITelemetry.displayRefreshHz</h3>
+<pre class="signature"><code>class double displayRefreshHz()</code></pre>
+<p>Returns the live display refresh rate in Hertz used for dynamic vsync budgeting.</p>
+<h4>Returns</h4>
+<p>display refresh rate in Hertz</p>
+</section>
+<section class="symbol" id="UITelemetry.physicalFootprintMb">
+<h3><span class="kind">method</span> UITelemetry.physicalFootprintMb</h3>
+<pre class="signature"><code>class double physicalFootprintMb()</code></pre>
+<p>Returns the process physical memory footprint in megabytes (<code>phys_footprint</code> on macOS).</p>
+<h4>Returns</h4>
+<p>physical footprint in megabytes</p>
+</section>
+<section class="symbol" id="UITelemetry.gpuAllocatedMb">
+<h3><span class="kind">method</span> UITelemetry.gpuAllocatedMb</h3>
+<pre class="signature"><code>class double gpuAllocatedMb()</code></pre>
+<p>Returns the latest Metal device allocated memory in megabytes.</p>
+<h4>Returns</h4>
+<p>GPU allocated memory in megabytes</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

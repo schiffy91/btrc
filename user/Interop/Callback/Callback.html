@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Callback · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li class="current"><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+<ul>
+<li><a href="../../Interop/Callback/Callback.html">Callback</a></li>
+</ul>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Callback</h1>
+<p class="crumbs"><a href="../../Interop/Callback/index.html">Interop.Callback</a></p>
+<pre class="import"><code>import Library.Interop.Callback;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Owned callback closures for C APIs, and the gate, cancellation and drain order that keep a stored callback from outliving its context.</p>
+<p><code>CFunction&lt;...&gt;</code> is one noncapturing C function-pointer word. An <code>OwnedClosure</code> names an invoke/context pair together with the context's one terminal destroy operation. A <code>CallbackRegistration</code> adds what a C API that stores the pair needs: an admission gate every callback passes through, unregistering, waiting for callbacks already running, and only then destroying the context. Generated native bindings use the same machinery through <code>CallbackState</code>, <code>CallbackScope</code>, <code>CallbackContext</code>, <code>CallbackRequest</code> and <code>CallbackRoot</code>.</p>
+<p><code>Invoke</code> is the complete trampoline signature, its <code>void*</code> context parameter included. Callers take both values out and pass the context at the position the C API wants; nothing rewrites the ABI behind them.</p>
+<p>The gate is one <code>Atomic&lt;uint&gt;</code>: its low bit closes admission, and each admitted callback adds 2. A trampoline calls <code>callbackGateTryEnter</code> first and returns at once when it fails, and calls <code>callbackGateLeave</code> when it is done; those two are <code>@realtime</code>.</p>
+<p>Blocking: <code>callbackGateDrain</code>, <code>OwnedClosure.close</code>, <code>CallbackState.close</code> and <code>CallbackRegistration.close</code> wait until every callback in flight (or a concurrent destroy) has left. They never time out; they back off from spinning to yielding to 50-microsecond sleeps, so a stuck callback costs a sleeping thread rather than a busy core. None of them may be called from <code>@realtime</code> code. <code>cancel</code> and <code>pollCompletion</code> never wait.</p>
+<p>The scope, context, request and root types are confined to the thread that created them: each member throws, and each destructor aborts the process, on any other thread.</p>
+<h4>Example: The admission gate</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+Atomic&lt;uint&gt; gate;
+gate.init(0u);
+if (!callbackGateTryEnter(&amp;gate)) { return 1; }
+callbackGateLeave(&amp;gate);
+callbackGateDrain(&amp;gate);
+if (callbackGateTryEnter(&amp;gate) || gate.load(MemoryOrder.ACQUIRE) != 1u) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#callbackGateTryEnter"><code>callbackGateTryEnter</code></a> <span class="kind">function</span> Admits one callback through a gate, from a trampoline.</li>
+<li><a href="#callbackGateLeave"><code>callbackGateLeave</code></a> <span class="kind">function</span> Ends a callback that <code>callbackGateTryEnter</code> admitted.</li>
+<li><a href="#callbackBackoff"><code>callbackBackoff</code></a> <span class="kind">function</span> One step of this module's blocking waits: spin briefly, then yield, then sleep 50 microseconds per step.</li>
+<li><a href="#callbackGateCloseAdmission"><code>callbackGateCloseAdmission</code></a> <span class="kind">function</span> Closes a gate so no further callback is admitted, without waiting.</li>
+<li><a href="#callbackGateDrain"><code>callbackGateDrain</code></a> <span class="kind">function</span> Closes a gate and blocks until every admitted callback has left it.</li>
+<li><a href="#ICallbackContext"><code>ICallbackContext</code></a> <span class="kind">interface</span> The context a <code>CallbackState</code> owns: how to stop the native side calling and how to release what the callbacks used.</li>
+<li><a href="#OwnedClosure"><code>OwnedClosure</code></a> <span class="kind">class</span> A C callback pointer, its context and the one function that destroys that context.</li>
+<li><a href="#CallbackCancellation"><code>CallbackCancellation</code></a> <span class="kind">enum</span> Where cancelling a callback registration has got to.</li>
+<li><a href="#ICallbackRegistration"><code>ICallbackRegistration</code></a> <span class="kind">interface</span> Something whose callbacks can be cancelled without blocking: a registration, a context, a request or a whole scope.</li>
+<li><a href="#CallbackState"><code>CallbackState</code></a> <span class="kind">class</span> The shared state of one stored callback registration: its gate, its context and how far cancelling has got.</li>
+<li><a href="#CallbackScope"><code>CallbackScope</code></a> <span class="kind">class</span> The cancellation owner of an application or component: every registration made in it is cancelled together.</li>
+<li><a href="#CallbackToken"><code>CallbackToken</code></a> <span class="kind">class</span> The cancellation identity of a native registration that is undone through its source object rather than through the token it returned.</li>
+<li><a href="#CallbackContext"><code>CallbackContext</code></a> <span class="kind">class</span> The managed context of a generated registration whose callbacks run on the thread that registered them.</li>
+<li><a href="#CallbackRoot"><code>CallbackRoot</code></a> <span class="kind">class</span> The receiver of a generated adapter that the SDK instantiates itself (<code>lifetime = &quot;instantiated&quot;</code>), held as a root rather than cancelled.</li>
+<li><a href="#CallbackResult"><code>CallbackResult</code></a> <span class="kind">class</span> Owning storage for a native result and the request it answers.</li>
+<li><a href="#CallbackRequest"><code>CallbackRequest</code></a> <span class="kind">class</span> The one-shot context of a generated adapter whose native request answers once, on the thread that made it.</li>
+<li><a href="#CallbackRegistration"><code>CallbackRegistration</code></a> <span class="kind">class</span> A callback stored by a C API that keeps an invoke/context pair, with the cancellation that makes it safe to free the context.</li>
+</ul>
+<section class="symbol" id="callbackGateTryEnter">
+<h2><span class="kind">function</span> callbackGateTryEnter</h2>
+<pre class="signature"><code>@realtime bool callbackGateTryEnter(Atomic&lt;uint&gt;* state)</code></pre>
+<p>Admits one callback through a gate, from a trampoline.</p>
+<p>It tries at most 64 compare-and-swaps, so under heavy contention it may refuse a callback while the gate is open; it never wraps the count back open.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>state</code></dt><dd>the gate, such as <code>CallbackState.activationGate()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the callback may run and must later call <code>callbackGateLeave</code>; false when <code>state</code> is null, admission is closed, the count is saturated or contention exhausted the attempts</p>
+</section>
+<section class="symbol" id="callbackGateLeave">
+<h2><span class="kind">function</span> callbackGateLeave</h2>
+<pre class="signature"><code>@realtime void callbackGateLeave(Atomic&lt;uint&gt;* state)</code></pre>
+<p>Ends a callback that <code>callbackGateTryEnter</code> admitted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>state</code></dt><dd>the gate it entered; null does nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="callbackBackoff">
+<h2><span class="kind">function</span> callbackBackoff</h2>
+<pre class="signature"><code>uint callbackBackoff(uint attempt)</code></pre>
+<p>One step of this module's blocking waits: spin briefly, then yield, then sleep 50 microseconds per step.</p>
+<p>Internal to the module; it is not static only because generic <code>OwnedClosure</code> specializations are emitted in their consumers' units. Never call it from <code>@realtime</code> code.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>attempt</code></dt><dd>0 on the first step, then what the last call returned</dd>
+</dl>
+<h4>Returns</h4>
+<p>the next attempt number</p>
+</section>
+<section class="symbol" id="callbackGateCloseAdmission">
+<h2><span class="kind">function</span> callbackGateCloseAdmission</h2>
+<pre class="signature"><code>void callbackGateCloseAdmission(Atomic&lt;uint&gt;* state)</code></pre>
+<p>Closes a gate so no further callback is admitted, without waiting.</p>
+<p>Callbacks already admitted keep running. Closing twice is harmless.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>state</code></dt><dd>the gate; null does nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="callbackGateDrain">
+<h2><span class="kind">function</span> callbackGateDrain</h2>
+<pre class="signature"><code>void callbackGateDrain(Atomic&lt;uint&gt;* state)</code></pre>
+<p>Closes a gate and blocks until every admitted callback has left it.</p>
+<p>Never times out. Calling it again is harmless.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>state</code></dt><dd>the gate; null does nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="ICallbackContext">
+<h2><span class="kind">interface</span> ICallbackContext</h2>
+<pre class="signature"><code>interface ICallbackContext</code></pre>
+<p>The context a <code>CallbackState</code> owns: how to stop the native side calling and how to release what the callbacks used.</p>
+<p>A registration owns its context until the native entry barrier has passed and every admitted call has drained. Managed implementations keep their receivers in ordinary fields, visible to btrc's cycle collector.</p>
+<p class="see">See also: <a href="../../Interop/Callback/Callback.html#CallbackState"><code>CallbackState</code></a></p>
+<section class="symbol" id="ICallbackContext.unregister">
+<h3><span class="kind">method</span> ICallbackContext.unregister</h3>
+<pre class="signature"><code>bool unregister()</code></pre>
+<p>Stops the native side from starting new callbacks.</p>
+<p>It must be an entry barrier: once it returns true, no callback can reach its first gate operation unless it was already admitted.</p>
+<h4>Returns</h4>
+<p>true once the barrier holds; false when unregistering failed</p>
+</section>
+<section class="symbol" id="ICallbackContext.close">
+<h3><span class="kind">method</span> ICallbackContext.close</h3>
+<pre class="signature"><code>bool close()</code></pre>
+<p>Releases the context, after <code>unregister</code> and the drain.</p>
+<h4>Returns</h4>
+<p>true when the context is released</p>
+</section>
+</section>
+<section class="symbol" id="OwnedClosure">
+<h2><span class="kind">class</span> OwnedClosure</h2>
+<pre class="signature"><code>class OwnedClosure&lt;Invoke&gt; implements ICallbackContext</code></pre>
+<p>A C callback pointer, its context and the one function that destroys that context.</p>
+<p><code>close</code> runs the destroy function exactly once, however many threads call it; a caller that arrives while another is destroying waits for it. The closure's destructor closes it too, and throws &quot;OwnedClosure destroy did not complete&quot; when the destroy function failed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+void ignore(void* context) {}
+
+void countRelease(void* context) {
+    int* releases = (int*)context;
+    *releases = *releases + 1;
+}
+
+int main() {
+    int releases = 0;
+    OwnedClosure&lt;CFunction&lt;void, void*&gt;&gt; closure = OwnedClosure(ignore, &amp;releases, countRelease);
+    if (!closure.isOpen() || closure.context() != (void*)&amp;releases) { return 1; }
+    if (!closure.close() || !closure.close() || closure.isOpen() || closure.context() != null) { return 1; }
+    return releases == 1 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="OwnedClosure.OwnedClosure">
+<h3><span class="kind">constructor</span> OwnedClosure.OwnedClosure</h3>
+<pre class="signature"><code>public OwnedClosure(Invoke invoke, void* context, CFunction&lt;void, void*&gt; destroy, CFunction&lt;bool, void*&gt; unregister = (CFunction&lt;bool, void*&gt;)null, void* unregisterContext = null)</code></pre>
+<p>Pairs a callback and its context with the context's destroy function.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>invoke</code></dt><dd>the trampoline the C API will call</dd>
+<dt><code>context</code></dt><dd>what the C API passes back to <code>invoke</code></dd>
+<dt><code>destroy</code></dt><dd>releases <code>context</code>; <code>close</code> calls it once</dd>
+<dt><code>unregister</code></dt><dd>optional: stops the C API calling, for <code>unregister</code></dd>
+<dt><code>unregisterContext</code></dt><dd>what <code>unregister</code> is called with</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;OwnedClosure requires a nonnull invoke callback&quot; when <code>invoke</code> is null</li>
+<li>&quot;OwnedClosure requires a destroy callback&quot; when <code>destroy</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="OwnedClosure.invokePointer">
+<h3><span class="kind">method</span> OwnedClosure.invokePointer</h3>
+<pre class="signature"><code>public Invoke invokePointer()</code></pre>
+<p>The callback pointer to hand to the C API.</p>
+<h4>Returns</h4>
+<p>the <code>invoke</code> given to the constructor</p>
+</section>
+<section class="symbol" id="OwnedClosure.context">
+<h3><span class="kind">method</span> OwnedClosure.context</h3>
+<pre class="signature"><code>public void* context()</code></pre>
+<p>The context to hand to the C API with the callback.</p>
+<h4>Returns</h4>
+<p>the context, or null once <code>close</code> has started</p>
+</section>
+<section class="symbol" id="OwnedClosure.isOpen">
+<h3><span class="kind">method</span> OwnedClosure.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether <code>close</code> has not started.</p>
+<h4>Returns</h4>
+<p>false from the moment a <code>close</code> begins</p>
+</section>
+<section class="symbol" id="OwnedClosure.unregister">
+<h3><span class="kind">method</span> OwnedClosure.unregister</h3>
+<pre class="signature"><code>public bool unregister()</code></pre>
+<p>Runs the native unregister function given to the constructor.</p>
+<h4>Returns</h4>
+<p>what that function returned</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;OwnedClosure has no native unregister operation&quot; when none was given</li>
+</ul>
+</section>
+<section class="symbol" id="OwnedClosure.close">
+<h3><span class="kind">method</span> OwnedClosure.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Destroys the context, once.</p>
+<p>The first call takes the context, runs the destroy function and returns whether it finished; an exception from it propagates. A call that arrives while another thread is destroying blocks until it ends. Later calls return the same outcome without running anything.</p>
+<h4>Returns</h4>
+<p>true when the destroy function completed; false when it threw</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;OwnedClosure.close cannot re-enter its destroy callback&quot; when called from inside the destroy function</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CallbackCancellation">
+<h2><span class="kind">enum</span> CallbackCancellation</h2>
+<pre class="signature"><code>enum CallbackCancellation</code></pre>
+<p>Where cancelling a callback registration has got to.</p>
+<p class="see">See also: <a href="../../Interop/Callback/Callback.html#ICallbackRegistration"><code>ICallbackRegistration</code></a></p>
+<section class="symbol" id="CallbackCancellation.CALLBACK_CANCELLATION_NOT_REQUESTED">
+<h3><span class="kind">value</span> CallbackCancellation.CALLBACK_CANCELLATION_NOT_REQUESTED</h3>
+<pre class="signature"><code>CALLBACK_CANCELLATION_NOT_REQUESTED</code></pre>
+<p>Nobody has asked to cancel.</p>
+</section>
+<section class="symbol" id="CallbackCancellation.CALLBACK_CANCELLATION_PENDING">
+<h3><span class="kind">value</span> CallbackCancellation.CALLBACK_CANCELLATION_PENDING</h3>
+<pre class="signature"><code>CALLBACK_CANCELLATION_PENDING</code></pre>
+<p>Cancelling has started: another thread is unregistering or destroying, or admitted callbacks have not left yet. Poll again.</p>
+</section>
+<section class="symbol" id="CallbackCancellation.CALLBACK_CANCELLATION_COMPLETE">
+<h3><span class="kind">value</span> CallbackCancellation.CALLBACK_CANCELLATION_COMPLETE</h3>
+<pre class="signature"><code>CALLBACK_CANCELLATION_COMPLETE</code></pre>
+<p>Unregistered, drained and destroyed.</p>
+</section>
+<section class="symbol" id="CallbackCancellation.CALLBACK_CANCELLATION_RETRYABLE_FAILURE">
+<h3><span class="kind">value</span> CallbackCancellation.CALLBACK_CANCELLATION_RETRYABLE_FAILURE</h3>
+<pre class="signature"><code>CALLBACK_CANCELLATION_RETRYABLE_FAILURE</code></pre>
+<p>Unregistering failed and left the context intact; cancel again.</p>
+</section>
+<section class="symbol" id="CallbackCancellation.CALLBACK_CANCELLATION_FAILED">
+<h3><span class="kind">value</span> CallbackCancellation.CALLBACK_CANCELLATION_FAILED</h3>
+<pre class="signature"><code>CALLBACK_CANCELLATION_FAILED</code></pre>
+<p>Unregistering or destroying failed for good. The context is kept, not destroyed.</p>
+</section>
+</section>
+<section class="symbol" id="ICallbackRegistration">
+<h2><span class="kind">interface</span> ICallbackRegistration</h2>
+<pre class="signature"><code>interface ICallbackRegistration</code></pre>
+<p>Something whose callbacks can be cancelled without blocking: a registration, a context, a request or a whole scope.</p>
+<p class="see">See also: <a href="../../Interop/Callback/Callback.html#CallbackScope"><code>CallbackScope</code></a></p>
+<section class="symbol" id="ICallbackRegistration.isOpen">
+<h3><span class="kind">method</span> ICallbackRegistration.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Whether callbacks may still be delivered.</p>
+<h4>Returns</h4>
+<p>false once cancelling has begun</p>
+</section>
+<section class="symbol" id="ICallbackRegistration.cancel">
+<h3><span class="kind">method</span> ICallbackRegistration.cancel</h3>
+<pre class="signature"><code>CallbackCancellation cancel()</code></pre>
+<p>Starts or continues cancelling, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+</section>
+<section class="symbol" id="ICallbackRegistration.pollCompletion">
+<h3><span class="kind">method</span> ICallbackRegistration.pollCompletion</h3>
+<pre class="signature"><code>CallbackCancellation pollCompletion()</code></pre>
+<p>Advances cancelling that has started, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got; <code>CALLBACK_CANCELLATION_NOT_REQUESTED</code> when it has not started</p>
+</section>
+</section>
+<section class="symbol" id="CallbackState">
+<h2><span class="kind">class</span> CallbackState</h2>
+<pre class="signature"><code>class CallbackState implements ICallbackRegistration</code></pre>
+<p>The shared state of one stored callback registration: its gate, its context and how far cancelling has got.</p>
+<p>The context's <code>unregister</code> must be an entry barrier: when it returns, no callback can later reach its first gate operation unless it was already admitted. That is stronger than a promise that no new callback will be scheduled.</p>
+<p>The state is built before native publication, so every guard is in place first; <code>finishActivation(false)</code> is valid only when nothing was published. The owning scope must cancel before a cyclic context is released: collection detaches managed fields before user destructors run, so a receiver's destructor cannot stand in for the scope's cancellation.</p>
+<p><code>cancel</code> and <code>pollCompletion</code> never wait for admitted callbacks. On an executor, the context's <code>unregister</code> must itself be a nonblocking entry barrier and its <code>close</code> bounded: these methods cannot make a blocking foreign operation asynchronous. Keep the registration in its scope until it completes, polling on the cleanup executor. <code>close</code> and destruction block, for worker threads. By default an <code>unregister</code> that returns false or throws promises that a retry is safe, with the context intact; a binding whose cancellation can be indeterminate passes <code>retryableUnregister = false</code>, which makes that failure terminal and keeps the context.</p>
+<h4>Example: A context with no native side</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Subscription implements ICallbackContext {
+    public bool unregistered = false;
+    public bool released = false;
+
+    public bool unregister() {
+        self.unregistered = true;
+        return true;
+    }
+
+    public bool close() {
+        self.released = true;
+        return true;
+    }
+}
+
+int main() {
+    Subscription subscription = Subscription();
+    CallbackState registration = CallbackState(subscription);
+    registration.finishActivation(true);
+    if (!registration.isOpen() || !callbackGateTryEnter(registration.activationGate())) { return 1; }
+    if (registration.cancel() != CALLBACK_CANCELLATION_PENDING || !subscription.unregistered) { return 1; }
+    callbackGateLeave(registration.activationGate());
+    if (registration.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE || !subscription.released) { return 1; }
+    return registration.close() ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="CallbackState.CallbackState">
+<h3><span class="kind">constructor</span> CallbackState.CallbackState</h3>
+<pre class="signature"><code>public CallbackState(ICallbackContext context, bool retryableUnregister = true)</code></pre>
+<p>Makes the state of a registration that is about to be published.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>context</code></dt><dd>what to unregister and release on cancellation</dd>
+<dt><code>retryableUnregister</code></dt><dd>whether a failed <code>unregister</code> leaves the context intact so cancelling can be retried</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;CallbackRegistration cannot allocate its gate&quot; when the gate's storage cannot be allocated</li>
+<li>&quot;CallbackRegistration cannot allocate its operation guard&quot; or &quot;CallbackRegistration cannot initialize its operation guard&quot; when its mutex cannot be made</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackState.activationGate">
+<h3><span class="kind">method</span> CallbackState.activationGate</h3>
+<pre class="signature"><code>public Atomic&lt;uint&gt;* activationGate()</code></pre>
+<p>The gate the native side's trampolines pass to <code>callbackGateTryEnter</code> and <code>callbackGateLeave</code>.</p>
+<p>Its storage does not move until the state is destroyed, after the entry barrier and every admitted callback have drained.</p>
+<h4>Returns</h4>
+<p>the gate</p>
+</section>
+<section class="symbol" id="CallbackState.finishActivation">
+<h3><span class="kind">method</span> CallbackState.finishActivation</h3>
+<pre class="signature"><code>public void finishActivation(bool published)</code></pre>
+<p>Ends activation, the one path that publishes a registration.</p>
+<p>With <code>published</code> true the registration opens; if a callback during activation already cancelled it, the deferred unregister runs now. With false nothing reached the native side, so admission closes and the context is released at once.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>published</code></dt><dd>whether the native side now holds the callback</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback activation already finished&quot; on a second call</li>
+<li>&quot;Unpublished callback activation still has admitted calls&quot; when <code>published</code> is false but a callback entered the gate</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackState.isOpen">
+<h3><span class="kind">method</span> CallbackState.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the registration is published and not cancelled.</p>
+<h4>Returns</h4>
+<p>false during activation and once cancelling has begun</p>
+</section>
+<section class="symbol" id="CallbackState.cancel">
+<h3><span class="kind">method</span> CallbackState.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Closes admission and unregisters, without waiting for callbacks in flight.</p>
+<p>The first call runs the context's <code>unregister</code>; once that holds, it releases the context if nothing is in flight. A call during activation only closes admission and defers the rest to <code>finishActivation</code>.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_COMPLETE</code> when the context is released; <code>CALLBACK_CANCELLATION_PENDING</code> while callbacks are in flight or another thread is mid-operation; <code>CALLBACK_CANCELLATION_RETRYABLE_FAILURE</code> or <code>CALLBACK_CANCELLATION_FAILED</code> when <code>unregister</code> returned false</p>
+<h4>Throws</h4>
+<ul>
+<li>whatever the context's <code>unregister</code> or <code>close</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackState.pollCompletion">
+<h3><span class="kind">method</span> CallbackState.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Releases the context once unregistered and drained, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got; it never starts it</p>
+<h4>Throws</h4>
+<ul>
+<li>whatever the context's <code>close</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackState.close">
+<h3><span class="kind">method</span> CallbackState.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Cancels and blocks until the context is released.</p>
+<p>Never times out. A retryable failure is not retried.</p>
+<h4>Returns</h4>
+<p>true when cancelling completed; false when it failed</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;CallbackRegistration.close cannot re-enter unregister or destroy&quot; when called from inside the context's <code>unregister</code> or <code>close</code> while it must wait</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CallbackScope">
+<h2><span class="kind">class</span> CallbackScope</h2>
+<pre class="signature"><code>class CallbackScope implements ICallbackRegistration</code></pre>
+<p>The cancellation owner of an application or component: every registration made in it is cancelled together.</p>
+<p>Create registrations here before native publication. <code>track</code> adds an existing cancellation owner without copying its state or changing its native identity. The application keeps the scope alive until <code>pendingCount</code> reaches zero; <code>cancel</code> and <code>pollCompletion</code> never block. An independent application or component must own the scope: a captured receiver cannot be its only owner (generated bindings do not enforce that yet).</p>
+<p>A scope belongs to the thread that created it. Every member but the constructor throws &quot;Callback scope requires its creating thread&quot; elsewhere. Destroying it aborts the process when that happens on another thread, when it was collected with registrations still tracked, or when its final cancellation does not complete.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Subscription implements ICallbackContext {
+    public bool unregister() { return true; }
+
+    public bool close() { return true; }
+}
+
+int main() {
+    CallbackScope scope = CallbackScope();
+    CallbackState first = scope.create(Subscription());
+    CallbackState second = scope.create(Subscription());
+    first.finishActivation(true);
+    second.finishActivation(true);
+    if (scope.pendingCount() != 2 || scope.pollCompletion() != CALLBACK_CANCELLATION_NOT_REQUESTED) { return 1; }
+    if (scope.cancel() != CALLBACK_CANCELLATION_COMPLETE || scope.pendingCount() != 0 || scope.isOpen()) { return 1; }
+    return first.isOpen() || second.isOpen() ? 1 : 0;
+}</code></pre>
+<section class="symbol" id="CallbackScope.CallbackScope">
+<h3><span class="kind">constructor</span> CallbackScope.CallbackScope</h3>
+<pre class="signature"><code>public CallbackScope()</code></pre>
+<p>Makes an open scope owned by the calling thread.</p>
+</section>
+<section class="symbol" id="CallbackScope.requireExecutor">
+<h3><span class="kind">method</span> CallbackScope.requireExecutor</h3>
+<pre class="signature"><code>public void requireExecutor()</code></pre>
+<p>Checks that the caller runs on the scope's thread.</p>
+<p>Owners whose own methods are confined to that thread call it directly.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback scope requires its creating thread&quot; on any other thread</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackScope.track">
+<h3><span class="kind">method</span> CallbackScope.track</h3>
+<pre class="signature"><code>public void track(ICallbackRegistration registration)</code></pre>
+<p>Adds an existing cancellation owner, such as a child scope, to this scope.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>registration</code></dt><dd>the owner to cancel with the scope</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback scope is closing&quot; after <code>cancel</code></li>
+<li>&quot;Callback scope is dispatching cancellation&quot; while a <code>cancel</code> or <code>pollCompletion</code> is running</li>
+<li>&quot;Callback scope requires an independent cancellation owner&quot; when <code>registration</code> is null or the scope itself</li>
+<li>&quot;Callback owner is already tracked&quot; when it was added before</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackScope.create">
+<h3><span class="kind">method</span> CallbackScope.create</h3>
+<pre class="signature"><code>public CallbackState create(ICallbackContext context, bool retryableUnregister = true)</code></pre>
+<p>Makes a registration owned by this scope.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>context</code></dt><dd>what to unregister and release on cancellation</dd>
+<dt><code>retryableUnregister</code></dt><dd>whether a failed unregister may be retried</dd>
+</dl>
+<h4>Returns</h4>
+<p>the registration, still activating: publish it, then call its <code>finishActivation</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback scope requires a context&quot; when <code>context</code> is null</li>
+<li>&quot;Callback scope is closing&quot; or &quot;Callback scope is dispatching cancellation&quot; as <code>track</code> does</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackScope.isOpen">
+<h3><span class="kind">method</span> CallbackScope.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the scope accepts registrations.</p>
+<h4>Returns</h4>
+<p>false once <code>cancel</code> has been called</p>
+</section>
+<section class="symbol" id="CallbackScope.pendingCount">
+<h3><span class="kind">method</span> CallbackScope.pendingCount</h3>
+<pre class="signature"><code>public int pendingCount()</code></pre>
+<p>The number of registrations not yet seen complete.</p>
+<p>A registration that completed on its own still counts until the next <code>cancel</code> or <code>pollCompletion</code> sees it.</p>
+<h4>Returns</h4>
+<p>the count; the scope may be released once it is 0</p>
+</section>
+<section class="symbol" id="CallbackScope.cancel">
+<h3><span class="kind">method</span> CallbackScope.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Closes the scope and cancels every registration in it, without waiting.</p>
+<p>Completed registrations leave the scope. A call made from inside a running <code>cancel</code> or <code>pollCompletion</code> returns <code>CALLBACK_CANCELLATION_PENDING</code>.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_COMPLETE</code> when every registration is done; otherwise the worst outcome among them: <code>FAILED</code>, then <code>RETRYABLE_FAILURE</code>, then <code>PENDING</code></p>
+<h4>Throws</h4>
+<ul>
+<li>the first message any registration threw, after every registration has been tried</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackScope.pollCompletion">
+<h3><span class="kind">method</span> CallbackScope.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Advances the registrations, without waiting.</p>
+<p>Before <code>cancel</code> it only drops registrations that completed on their own. After it, it does what <code>cancel</code> does.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_NOT_REQUESTED</code> before <code>cancel</code>; afterwards the same outcome <code>cancel</code> gives</p>
+<h4>Throws</h4>
+<ul>
+<li>the first message any registration threw</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CallbackToken">
+<h2><span class="kind">class</span> CallbackToken</h2>
+<pre class="signature"><code>class CallbackToken&lt;TSource, TValue&gt;</code></pre>
+<p>The cancellation identity of a native registration that is undone through its source object rather than through the token it returned.</p>
+<p>Generated bindings make one per registration: the source, and the native value the registration call returned. Both are ordinary ARC claims.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Button {
+    public string name = &quot;ok&quot;;
+}
+
+int main() {
+    int nativeHandle = 7;
+    CallbackToken&lt;Button, int*&gt; token = CallbackToken(Button());
+    token.publish(&amp;nativeHandle);
+    return token.source().name == &quot;ok&quot; &amp;&amp; *token.value() == 7 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="CallbackToken.CallbackToken">
+<h3><span class="kind">constructor</span> CallbackToken.CallbackToken</h3>
+<pre class="signature"><code>public CallbackToken(TSource source)</code></pre>
+<p>Makes a token for a source, with no value yet.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the object the registration is undone through</dd>
+</dl>
+</section>
+<section class="symbol" id="CallbackToken.publish">
+<h3><span class="kind">method</span> CallbackToken.publish</h3>
+<pre class="signature"><code>public void publish(TValue value)</code></pre>
+<p>Records the value the native registration returned.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the native value, such as a handler id</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback cancellation token cannot publish&quot; when a value is already set or <code>value</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackToken.source">
+<h3><span class="kind">method</span> CallbackToken.source</h3>
+<pre class="signature"><code>public TSource source()</code></pre>
+<p>The source the registration is undone through.</p>
+<h4>Returns</h4>
+<p>the source given to the constructor</p>
+</section>
+<section class="symbol" id="CallbackToken.value">
+<h3><span class="kind">method</span> CallbackToken.value</h3>
+<pre class="signature"><code>public TValue value()</code></pre>
+<p>The native value.</p>
+<h4>Returns</h4>
+<p>the published value, or null before <code>publish</code></p>
+</section>
+</section>
+<section class="symbol" id="CallbackContext">
+<h2><span class="kind">class</span> CallbackContext</h2>
+<pre class="signature"><code>class CallbackContext&lt;TReceiver, TToken&gt; implements ICallbackContext, ICallbackRegistration</code></pre>
+<p>The managed context of a generated registration whose callbacks run on the thread that registered them.</p>
+<p>The receiver and the token are ordinary ARC fields; only generated thunks hand the context to native code, and constructing it publishes nothing. A binding calls <code>activate</code> with an independent scope before the native registration call, then <code>publish</code> with the token it returned, which completes activation (and may cancel at once). Each callback brackets its work with <code>enter</code> and <code>leave</code>. This is not a realtime context, and it does not keep itself alive for the native side: the adapter holds an ordinary external ARC claim on it until the native side releases it.</p>
+<p>Every member must run on the creating thread and throws &quot;Callback context requires its creating thread&quot; elsewhere. Destroying it aborts the process on another thread, or when it was activated and not cancelled to completion.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Listener {
+    public int calls = 0;
+}
+
+bool removeHandler(int* handle) { return handle != null; }
+
+int main() {
+    CallbackScope scope = CallbackScope();
+    Listener listener = Listener();
+    int nativeHandle = 7;
+    CallbackContext&lt;Listener, int*&gt; context = CallbackContext(listener, removeHandler);
+    context.activate(scope);
+    context.publish(&amp;nativeHandle);
+    Listener? entered = context.enter();
+    if (entered == null) { return 1; }
+    Listener receiver = entered;
+    receiver.calls++;
+    context.leave();
+    if (scope.cancel() != CALLBACK_CANCELLATION_COMPLETE || context.enter() != null) { return 1; }
+    return listener.calls == 1 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="CallbackContext.CallbackContext">
+<h3><span class="kind">constructor</span> CallbackContext.CallbackContext</h3>
+<pre class="signature"><code>public CallbackContext(TReceiver receiver, CFunction&lt;bool, TToken&gt; unregister)</code></pre>
+<p>Makes an unactivated context for a receiver.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>receiver</code></dt><dd>the object the callbacks are delivered to</dd>
+<dt><code>unregister</code></dt><dd>the native call that removes the registration named by its token</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context requires a receiver and unregister operation&quot; when either is null</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.activate">
+<h3><span class="kind">method</span> CallbackContext.activate</h3>
+<pre class="signature"><code>public void activate(CallbackScope scope)</code></pre>
+<p>Registers the context in a scope, before the native registration call.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>scope</code></dt><dd>the scope that will cancel it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context activation already started&quot; on a second call or after <code>close</code></li>
+<li>what <code>CallbackScope.create</code> throws for a closing scope</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.publish">
+<h3><span class="kind">method</span> CallbackContext.publish</h3>
+<pre class="signature"><code>public void publish(TToken token)</code></pre>
+<p>Records the native registration's token and opens the context.</p>
+<p>When a callback already cancelled during the registration call, the unregister runs now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>token</code></dt><dd>what the native registration call returned</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context cannot publish&quot; before <code>activate</code>, a second time, after <code>abortActivation</code> or after <code>close</code></li>
+<li>&quot;Callback context requires a cancellation token&quot; when <code>token</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.abortActivation">
+<h3><span class="kind">method</span> CallbackContext.abortActivation</h3>
+<pre class="signature"><code>public void abortActivation()</code></pre>
+<p>Ends an activation whose native registration call failed, releasing the context at once.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context cannot abort activation&quot; before <code>activate</code>, after <code>publish</code> or after <code>close</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.enter">
+<h3><span class="kind">method</span> CallbackContext.enter</h3>
+<pre class="signature"><code>public TReceiver? enter()</code></pre>
+<p>Admits one callback and lends its receiver.</p>
+<h4>Returns</h4>
+<p>the receiver, after which the callback must call <code>leave</code>; null when the context is not activated, is closed or admission is closed</p>
+</section>
+<section class="symbol" id="CallbackContext.leave">
+<h3><span class="kind">method</span> CallbackContext.leave</h3>
+<pre class="signature"><code>public void leave()</code></pre>
+<p>Ends a callback that <code>enter</code> admitted.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context has no admitted call&quot; when none is running</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.isOpen">
+<h3><span class="kind">method</span> CallbackContext.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether callbacks may still be delivered.</p>
+<h4>Returns</h4>
+<p>true between <code>publish</code> and the start of cancelling</p>
+</section>
+<section class="symbol" id="CallbackContext.cancel">
+<h3><span class="kind">method</span> CallbackContext.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Cancels the context's registration, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context is not activated&quot; before <code>activate</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.pollCompletion">
+<h3><span class="kind">method</span> CallbackContext.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Advances cancelling, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context is not activated&quot; before <code>activate</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.unregister">
+<h3><span class="kind">method</span> CallbackContext.unregister</h3>
+<pre class="signature"><code>public bool unregister()</code></pre>
+<p>Calls the native unregister function with the token; the registration calls this while cancelling.</p>
+<h4>Returns</h4>
+<p>true once the native side has removed the registration, and after an aborted activation</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context must cancel before unregistering&quot; before <code>publish</code>, after <code>close</code> or while admission is still open</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackContext.close">
+<h3><span class="kind">method</span> CallbackContext.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Drops the receiver and the token; the registration calls this once unregistered and drained.</p>
+<h4>Returns</h4>
+<p>true</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback context must unregister and drain before closing&quot; when it is activated and either has not happened</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CallbackRoot">
+<h2><span class="kind">class</span> CallbackRoot</h2>
+<pre class="signature"><code>class CallbackRoot&lt;TReceiver&gt;</code></pre>
+<p>The receiver of a generated adapter that the SDK instantiates itself (<code>lifetime = &quot;instantiated&quot;</code>), held as a root rather than cancelled.</p>
+<p>With <code>scope = &quot;process&quot;</code>, such as the delegate <code>UIApplicationMain</code> creates, the SDK keeps the adapter for the rest of the process and never releases it, so there is no cancellation: the adapter's one external ARC claim is a declared permanent root. With <code>scope = &quot;instance&quot;</code>, one root holds the registered factory until a later registration replaces it, and each instance owns a root for the receiver the factory made, released after the terminal method or at dealloc. Every member must run on the creating thread and throws &quot;Callback root requires its creating thread&quot; elsewhere.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Delegate {
+    public bool launched = false;
+}
+
+int main() {
+    CallbackRoot&lt;Delegate&gt; root = CallbackRoot(Delegate());
+    Delegate? entered = root.enter();
+    if (!root.isOpen() || entered == null) { return 1; }
+    Delegate receiver = entered;
+    receiver.launched = true;
+    root.leave();
+    return 0;
+}</code></pre>
+<section class="symbol" id="CallbackRoot.CallbackRoot">
+<h3><span class="kind">constructor</span> CallbackRoot.CallbackRoot</h3>
+<pre class="signature"><code>public CallbackRoot(TReceiver receiver)</code></pre>
+<p>Roots a receiver on the calling thread.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>receiver</code></dt><dd>the object the adapter delivers to</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback root requires a receiver&quot; when it is null</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRoot.isOpen">
+<h3><span class="kind">method</span> CallbackRoot.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether deliveries are admitted.</p>
+<h4>Returns</h4>
+<p>always true: a root is never cancelled</p>
+</section>
+<section class="symbol" id="CallbackRoot.enter">
+<h3><span class="kind">method</span> CallbackRoot.enter</h3>
+<pre class="signature"><code>public TReceiver? enter()</code></pre>
+<p>Lends the receiver to one delivery.</p>
+<h4>Returns</h4>
+<p>the receiver</p>
+</section>
+<section class="symbol" id="CallbackRoot.leave">
+<h3><span class="kind">method</span> CallbackRoot.leave</h3>
+<pre class="signature"><code>public void leave()</code></pre>
+<p>Ends a delivery; it only checks the thread.</p>
+</section>
+</section>
+<section class="symbol" id="CallbackResult">
+<h2><span class="kind">class</span> CallbackResult</h2>
+<pre class="signature"><code>class CallbackResult&lt;TValue, TRequest&gt;</code></pre>
+<p>Owning storage for a native result and the request it answers.</p>
+<p>Language tuples are shallow borrowed aggregates, so a completion that must keep both uses this; both fields are ordinary ARC fields.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+CallbackResult&lt;int, string&gt; result = CallbackResult(&quot;count rows&quot;);
+result.value = 42;
+if (result.request != &quot;count rows&quot; || result.value != 42) { return 1; }</code></pre>
+<section class="symbol" id="CallbackResult.value">
+<h3><span class="kind">field</span> CallbackResult.value</h3>
+<pre class="signature"><code>public TValue value</code></pre>
+<p>The result, set when the native side answers.</p>
+</section>
+<section class="symbol" id="CallbackResult.request">
+<h3><span class="kind">field</span> CallbackResult.request</h3>
+<pre class="signature"><code>public TRequest request</code></pre>
+<p>The request the result answers.</p>
+</section>
+<section class="symbol" id="CallbackResult.CallbackResult">
+<h3><span class="kind">constructor</span> CallbackResult.CallbackResult</h3>
+<pre class="signature"><code>public CallbackResult(TRequest request)</code></pre>
+<p>Holds a request with no result yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallbackRequest">
+<h2><span class="kind">class</span> CallbackRequest</h2>
+<pre class="signature"><code>class CallbackRequest&lt;TReceiver&gt; implements ICallbackContext, ICallbackRegistration</code></pre>
+<p>The one-shot context of a generated adapter whose native request answers once, on the thread that made it.</p>
+<p>The native request owns one gate admission (its lease) from <code>activate</code> until <code>complete</code>. Cancelling closes admission, so the answer is no longer delivered, but it cannot revoke that lease: cancelling finishes only after <code>complete</code>. There is no native token or unregister call. The copied native holder must also keep this object alive until it is released. A completion binding promises exactly one terminal callback; a timeout or the disposal of a native block is not completion.</p>
+<p>Every member must run on the creating thread and throws &quot;Callback request requires its creating thread&quot; elsewhere. Destroying it aborts the process on another thread, or when it was activated and not completed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+class Reply {
+    public string text = &quot;&quot;;
+}
+
+int main() {
+    CallbackScope scope = CallbackScope();
+    Reply reply = Reply();
+    CallbackRequest&lt;Reply&gt; request = CallbackRequest(reply);
+    request.activate(scope);
+    request.publish();
+    Reply? entered = request.enter();
+    if (entered == null) { return 1; }
+    Reply receiver = entered;
+    receiver.text = &quot;done&quot;;
+    request.leave();
+    if (request.complete() != CALLBACK_CANCELLATION_COMPLETE || reply.text != &quot;done&quot;) { return 1; }
+    return scope.pollCompletion() == CALLBACK_CANCELLATION_NOT_REQUESTED &amp;&amp; scope.pendingCount() == 0 ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="CallbackRequest.CallbackRequest">
+<h3><span class="kind">constructor</span> CallbackRequest.CallbackRequest</h3>
+<pre class="signature"><code>public CallbackRequest(TReceiver receiver)</code></pre>
+<p>Makes an unactivated request for a receiver.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>receiver</code></dt><dd>the object the answer is delivered to</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request requires a receiver&quot; when it is null</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.activate">
+<h3><span class="kind">method</span> CallbackRequest.activate</h3>
+<pre class="signature"><code>public void activate(CallbackScope scope)</code></pre>
+<p>Registers the request in a scope and takes its native lease, before the native call.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>scope</code></dt><dd>the scope that will cancel it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request activation already started&quot; on a second call or after <code>close</code></li>
+<li>&quot;Callback request cannot acquire its native lease&quot; when the gate refuses it; activation is then aborted</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.publish">
+<h3><span class="kind">method</span> CallbackRequest.publish</h3>
+<pre class="signature"><code>public void publish()</code></pre>
+<p>Opens the request once the native call has accepted it.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request cannot publish&quot; before <code>activate</code>, a second time, after <code>abortActivation</code> or after <code>close</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.abortActivation">
+<h3><span class="kind">method</span> CallbackRequest.abortActivation</h3>
+<pre class="signature"><code>public void abortActivation()</code></pre>
+<p>Ends an activation whose native call failed: returns the lease and releases the request.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request cannot abort activation&quot; before <code>activate</code>, after <code>publish</code> or after <code>close</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.enter">
+<h3><span class="kind">method</span> CallbackRequest.enter</h3>
+<pre class="signature"><code>public TReceiver? enter()</code></pre>
+<p>Starts delivering the answer and lends the receiver.</p>
+<h4>Returns</h4>
+<p>the receiver, after which the delivery must call <code>leave</code>; null when the request was cancelled, completed or closed</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request cannot deliver twice&quot; on a second call</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.leave">
+<h3><span class="kind">method</span> CallbackRequest.leave</h3>
+<pre class="signature"><code>public void leave()</code></pre>
+<p>Ends the delivery <code>enter</code> started.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request has no admitted call&quot; when none is running</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.complete">
+<h3><span class="kind">method</span> CallbackRequest.complete</h3>
+<pre class="signature"><code>public CallbackCancellation complete()</code></pre>
+<p>Records the native side's terminal callback: returns the lease and cancels the request.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got, <code>CALLBACK_CANCELLATION_COMPLETE</code> once no delivery is running</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request has no outstanding native work&quot; when the lease was already returned or the request is closed</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.isOpen">
+<h3><span class="kind">method</span> CallbackRequest.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the answer may still be delivered.</p>
+<h4>Returns</h4>
+<p>true between <code>publish</code> and the start of cancelling</p>
+</section>
+<section class="symbol" id="CallbackRequest.cancel">
+<h3><span class="kind">method</span> CallbackRequest.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Cancels the request, without waiting: the answer is no longer delivered.</p>
+<h4>Returns</h4>
+<p><code>CALLBACK_CANCELLATION_PENDING</code> until <code>complete</code> returns the lease</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request is not activated&quot; before <code>activate</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.pollCompletion">
+<h3><span class="kind">method</span> CallbackRequest.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Advances cancelling, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request is not activated&quot; before <code>activate</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.unregister">
+<h3><span class="kind">method</span> CallbackRequest.unregister</h3>
+<pre class="signature"><code>public bool unregister()</code></pre>
+<p>Gives up delivery; the registration calls this while cancelling.</p>
+<p>There is no native call to make: the outstanding lease already guards native entry.</p>
+<h4>Returns</h4>
+<p>true</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request must cancel before abandoning delivery&quot; before <code>publish</code>, after <code>close</code> or while admission is still open</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRequest.close">
+<h3><span class="kind">method</span> CallbackRequest.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Drops the receiver; the registration calls this once completed and drained.</p>
+<h4>Returns</h4>
+<p>true</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Callback request must complete and drain before closing&quot; when it is activated and the lease or a delivery is outstanding</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="CallbackRegistration">
+<h2><span class="kind">class</span> CallbackRegistration</h2>
+<pre class="signature"><code>class CallbackRegistration&lt;Invoke&gt; implements ICallbackRegistration</code></pre>
+<p>A callback stored by a C API that keeps an invoke/context pair, with the cancellation that makes it safe to free the context.</p>
+<p>Both compilers require the <code>invoke</code> argument to be a proven <code>@realtime</code> root. Its trampoline enters the gate it was given with <code>callbackGateTryEnter</code>, returns at once when refused, and leaves with <code>callbackGateLeave</code>. Typed native imports build a <code>CallbackState</code> with a generated context instead; both share the same cancellation and drain.</p>
+<h4>Example: A fake C timer that stores the pair</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+
+struct Ticks {
+    Atomic&lt;uint&gt;* gate;
+    int count;
+};
+
+struct FakeTimer {
+    CFunction&lt;void, void*&gt; invoke;
+    void* context;
+};
+
+@realtime void onTick(void* raw) {
+    struct Ticks* ticks = (struct Ticks*)raw;
+    if (!callbackGateTryEnter(ticks-&gt;gate)) { return; }
+    ticks-&gt;count++;
+    callbackGateLeave(ticks-&gt;gate);
+}
+
+void freeTicks(void* raw) { free(raw); }
+
+bool startTimer(CFunction&lt;void, void*&gt; invoke, void* raw, Atomic&lt;uint&gt;* gate, void* timerRaw) {
+    struct FakeTimer* timer = (struct FakeTimer*)timerRaw;
+    ((struct Ticks*)raw)-&gt;gate = gate;
+    timer-&gt;invoke = invoke;
+    timer-&gt;context = raw;
+    return true;
+}
+
+bool stopTimer(void* timerRaw) {
+    struct FakeTimer* timer = (struct FakeTimer*)timerRaw;
+    timer-&gt;context = null;
+    return true;
+}
+
+int main() {
+    struct FakeTimer timer;
+    struct Ticks* ticks = (struct Ticks*)calloc(1, sizeof(struct Ticks));
+    CallbackRegistration&lt;CFunction&lt;void, void*&gt;&gt; registration = CallbackRegistration(onTick, ticks, freeTicks, startTimer, &amp;timer, stopTimer, &amp;timer);
+    timer.invoke(timer.context);
+    timer.invoke(timer.context);
+    if (ticks-&gt;count != 2) { return 1; }
+    if (!registration.close() || registration.isOpen() || timer.context != null) { return 1; }
+    return 0;
+}</code></pre>
+<section class="symbol" id="CallbackRegistration.CallbackRegistration">
+<h3><span class="kind">constructor</span> CallbackRegistration.CallbackRegistration</h3>
+<pre class="signature"><code>public CallbackRegistration(Invoke invoke, void* context, CFunction&lt;void, void*&gt; destroy, CFunction&lt;bool, Invoke, void*, Atomic&lt;uint&gt;*, void*&gt; activate, void* activationContext, CFunction&lt;bool, void*&gt; unregister, void* unregisterContext)</code></pre>
+<p>Publishes a callback through the C API's registration call.</p>
+<p><code>activate</code> is called once with the callback, its context, the gate and <code>activationContext</code>; it registers the pair with the C API and returns whether it did. When it returns false or throws, the context is destroyed before the constructor fails.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>invoke</code></dt><dd>the <code>@realtime</code> trampoline</dd>
+<dt><code>context</code></dt><dd>what the trampoline is called with</dd>
+<dt><code>destroy</code></dt><dd>releases <code>context</code> after cancellation</dd>
+<dt><code>activate</code></dt><dd>registers the pair with the C API</dd>
+<dt><code>activationContext</code></dt><dd>passed to <code>activate</code></dd>
+<dt><code>unregister</code></dt><dd>removes the registration: when it returns true, no new call may reach the gate</dd>
+<dt><code>unregisterContext</code></dt><dd>passed to <code>unregister</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;CallbackRegistration requires activate&quot; or &quot;CallbackRegistration requires unregister&quot; when either is null</li>
+<li>&quot;CallbackRegistration activation failed before publication&quot; when <code>activate</code> returns false</li>
+<li>what <code>OwnedClosure</code> throws for a null <code>invoke</code> or <code>destroy</code></li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRegistration.isOpen">
+<h3><span class="kind">method</span> CallbackRegistration.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the callback is published and not cancelled.</p>
+<h4>Returns</h4>
+<p>false once cancelling has begun</p>
+</section>
+<section class="symbol" id="CallbackRegistration.cancel">
+<h3><span class="kind">method</span> CallbackRegistration.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Closes admission and unregisters, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>unregister</code> or <code>destroy</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="CallbackRegistration.pollCompletion">
+<h3><span class="kind">method</span> CallbackRegistration.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Destroys the context once unregistered and drained, without waiting.</p>
+<h4>Returns</h4>
+<p>how far cancelling has got</p>
+</section>
+<section class="symbol" id="CallbackRegistration.close">
+<h3><span class="kind">method</span> CallbackRegistration.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Cancels and blocks until callbacks in flight have left and the context is destroyed.</p>
+<p>Never times out; never call it from <code>@realtime</code> code or from the trampoline.</p>
+<h4>Returns</h4>
+<p>true when the context was destroyed</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

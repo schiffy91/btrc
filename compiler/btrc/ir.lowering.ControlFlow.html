@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.ControlFlow · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.ControlFlow</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#IRStatementSequence"><code>IRStatementSequence</code></a> <span class="kind">class</span> </li>
+<li><a href="#ConditionalPlan"><code>ConditionalPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#WhilePlan"><code>WhilePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ForPlan"><code>ForPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#SwitchPlan"><code>SwitchPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#LoweredLabel"><code>LoweredLabel</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpLoweringFrame"><code>JumpLoweringFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpLoweringState"><code>JumpLoweringState</code></a> <span class="kind">class</span> </li>
+<li><a href="#LoweredJump"><code>LoweredJump</code></a> <span class="kind">class</span> </li>
+<li><a href="#ControlFlowLowerer"><code>ControlFlowLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="IRStatementSequence">
+<h2><span class="kind">class</span> IRStatementSequence</h2>
+<pre class="signature"><code>class IRStatementSequence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRStatementSequence.statements">
+<h3><span class="kind">field</span> IRStatementSequence.statements</h3>
+<pre class="signature"><code>private Vector&lt;IRNode&gt; statements</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.IRStatementSequence">
+<h3><span class="kind">constructor</span> IRStatementSequence.IRStatementSequence</h3>
+<pre class="signature"><code>public IRStatementSequence(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.lexicalBlock">
+<h3><span class="kind">method</span> IRStatementSequence.lexicalBlock</h3>
+<pre class="signature"><code>public IRNode lexicalBlock()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.expressionMayComplete">
+<h3><span class="kind">method</span> IRStatementSequence.expressionMayComplete</h3>
+<pre class="signature"><code>private bool expressionMayComplete(IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.switchMayFallThrough">
+<h3><span class="kind">method</span> IRStatementSequence.switchMayFallThrough</h3>
+<pre class="signature"><code>private bool switchMayFallThrough(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.statementMayFallThrough">
+<h3><span class="kind">method</span> IRStatementSequence.statementMayFallThrough</h3>
+<pre class="signature"><code>private bool statementMayFallThrough(IRNode? statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.mayFallThrough">
+<h3><span class="kind">method</span> IRStatementSequence.mayFallThrough</h3>
+<pre class="signature"><code>public bool mayFallThrough()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.nodeReferencesVariable">
+<h3><span class="kind">method</span> IRStatementSequence.nodeReferencesVariable</h3>
+<pre class="signature"><code>private bool nodeReferencesVariable(IRNode? node, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStatementSequence.referencesVariable">
+<h3><span class="kind">method</span> IRStatementSequence.referencesVariable</h3>
+<pre class="signature"><code>public bool referencesVariable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ConditionalPlan">
+<h2><span class="kind">class</span> ConditionalPlan</h2>
+<pre class="signature"><code>class ConditionalPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ConditionalPlan.condition">
+<h3><span class="kind">field</span> ConditionalPlan.condition</h3>
+<pre class="signature"><code>public IRNode condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ConditionalPlan.thenBranch">
+<h3><span class="kind">field</span> ConditionalPlan.thenBranch</h3>
+<pre class="signature"><code>public IRNode thenBranch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ConditionalPlan.elseBranch">
+<h3><span class="kind">field</span> ConditionalPlan.elseBranch</h3>
+<pre class="signature"><code>public IRNode? elseBranch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ConditionalPlan.ConditionalPlan">
+<h3><span class="kind">constructor</span> ConditionalPlan.ConditionalPlan</h3>
+<pre class="signature"><code>public ConditionalPlan(IRNode condition, IRNode thenBranch, IRNode? elseBranch)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WhilePlan">
+<h2><span class="kind">class</span> WhilePlan</h2>
+<pre class="signature"><code>class WhilePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="WhilePlan.condition">
+<h3><span class="kind">field</span> WhilePlan.condition</h3>
+<pre class="signature"><code>public IRNode condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WhilePlan.body">
+<h3><span class="kind">field</span> WhilePlan.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WhilePlan.WhilePlan">
+<h3><span class="kind">constructor</span> WhilePlan.WhilePlan</h3>
+<pre class="signature"><code>public WhilePlan(IRNode condition, IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ForPlan">
+<h2><span class="kind">class</span> ForPlan</h2>
+<pre class="signature"><code>class ForPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ForPlan.initializer">
+<h3><span class="kind">field</span> ForPlan.initializer</h3>
+<pre class="signature"><code>public IRNode? initializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ForPlan.condition">
+<h3><span class="kind">field</span> ForPlan.condition</h3>
+<pre class="signature"><code>public IRNode condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ForPlan.update">
+<h3><span class="kind">field</span> ForPlan.update</h3>
+<pre class="signature"><code>public IRNode? update</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ForPlan.body">
+<h3><span class="kind">field</span> ForPlan.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ForPlan.ForPlan">
+<h3><span class="kind">constructor</span> ForPlan.ForPlan</h3>
+<pre class="signature"><code>public ForPlan(IRNode? initializer, IRNode condition, IRNode? update, IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SwitchPlan">
+<h2><span class="kind">class</span> SwitchPlan</h2>
+<pre class="signature"><code>class SwitchPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SwitchPlan.value">
+<h3><span class="kind">field</span> SwitchPlan.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwitchPlan.cases">
+<h3><span class="kind">field</span> SwitchPlan.cases</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; cases</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwitchPlan.canFallThrough">
+<h3><span class="kind">field</span> SwitchPlan.canFallThrough</h3>
+<pre class="signature"><code>public bool canFallThrough</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SwitchPlan.SwitchPlan">
+<h3><span class="kind">constructor</span> SwitchPlan.SwitchPlan</h3>
+<pre class="signature"><code>public SwitchPlan(IRNode value, Vector&lt;IRNode&gt; cases, bool canFallThrough)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="LoweredLabel">
+<h2><span class="kind">class</span> LoweredLabel</h2>
+<pre class="signature"><code>class LoweredLabel</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LoweredLabel.ownerPrefix">
+<h3><span class="kind">field</span> LoweredLabel.ownerPrefix</h3>
+<pre class="signature"><code>public int ownerPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredLabel.declared">
+<h3><span class="kind">field</span> LoweredLabel.declared</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; declared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredLabel.entry">
+<h3><span class="kind">field</span> LoweredLabel.entry</h3>
+<pre class="signature"><code>public CallableFlowSnapshot entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredLabel.irIndex">
+<h3><span class="kind">field</span> LoweredLabel.irIndex</h3>
+<pre class="signature"><code>public int irIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredLabel.LoweredLabel">
+<h3><span class="kind">constructor</span> LoweredLabel.LoweredLabel</h3>
+<pre class="signature"><code>public LoweredLabel(int ownerPrefix, Vector&lt;string&gt; declared, CallableFlowSnapshot entry, int irIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpLoweringFrame">
+<h2><span class="kind">class</span> JumpLoweringFrame</h2>
+<pre class="signature"><code>class JumpLoweringFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpLoweringFrame.source">
+<h3><span class="kind">field</span> JumpLoweringFrame.source</h3>
+<pre class="signature"><code>public Node source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.managedStart">
+<h3><span class="kind">field</span> JumpLoweringFrame.managedStart</h3>
+<pre class="signature"><code>public int managedStart</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.tryDepth">
+<h3><span class="kind">field</span> JumpLoweringFrame.tryDepth</h3>
+<pre class="signature"><code>public int tryDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.callableDepth">
+<h3><span class="kind">field</span> JumpLoweringFrame.callableDepth</h3>
+<pre class="signature"><code>public int callableDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.statements">
+<h3><span class="kind">field</span> JumpLoweringFrame.statements</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; statements</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.statementStart">
+<h3><span class="kind">field</span> JumpLoweringFrame.statementStart</h3>
+<pre class="signature"><code>public int statementStart</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.statementIRStart">
+<h3><span class="kind">field</span> JumpLoweringFrame.statementIRStart</h3>
+<pre class="signature"><code>public int statementIRStart</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.root">
+<h3><span class="kind">field</span> JumpLoweringFrame.root</h3>
+<pre class="signature"><code>public bool root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.labels">
+<h3><span class="kind">field</span> JumpLoweringFrame.labels</h3>
+<pre class="signature"><code>public Map&lt;string, LoweredLabel&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.pending">
+<h3><span class="kind">field</span> JumpLoweringFrame.pending</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;CallableFlowSnapshot&gt;&gt; pending</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.forwardNames">
+<h3><span class="kind">field</span> JumpLoweringFrame.forwardNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; forwardNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.forwardStarts">
+<h3><span class="kind">field</span> JumpLoweringFrame.forwardStarts</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; forwardStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringFrame.JumpLoweringFrame">
+<h3><span class="kind">constructor</span> JumpLoweringFrame.JumpLoweringFrame</h3>
+<pre class="signature"><code>public JumpLoweringFrame(Node source, int managedStart, int tryDepth, int callableDepth, Vector&lt;IRNode&gt; statements, bool root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpLoweringState">
+<h2><span class="kind">class</span> JumpLoweringState</h2>
+<pre class="signature"><code>class JumpLoweringState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpLoweringState.index">
+<h3><span class="kind">field</span> JumpLoweringState.index</h3>
+<pre class="signature"><code>public JumpScopeIndex? index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringState.frames">
+<h3><span class="kind">field</span> JumpLoweringState.frames</h3>
+<pre class="signature"><code>public Vector&lt;JumpLoweringFrame&gt; frames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringState.variableLengthDeclarations">
+<h3><span class="kind">field</span> JumpLoweringState.variableLengthDeclarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; variableLengthDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpLoweringState.JumpLoweringState">
+<h3><span class="kind">constructor</span> JumpLoweringState.JumpLoweringState</h3>
+<pre class="signature"><code>public JumpLoweringState()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="LoweredJump">
+<h2><span class="kind">class</span> LoweredJump</h2>
+<pre class="signature"><code>class LoweredJump</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LoweredJump.released">
+<h3><span class="kind">field</span> LoweredJump.released</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; released</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredJump.statement">
+<h3><span class="kind">field</span> LoweredJump.statement</h3>
+<pre class="signature"><code>public IRNode statement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweredJump.LoweredJump">
+<h3><span class="kind">constructor</span> LoweredJump.LoweredJump</h3>
+<pre class="signature"><code>public LoweredJump(Vector&lt;Managed&gt; released, IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ControlFlowLowerer">
+<h2><span class="kind">class</span> ControlFlowLowerer</h2>
+<pre class="signature"><code>class ControlFlowLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ControlFlowLowerer.jumpState">
+<h3><span class="kind">field</span> ControlFlowLowerer.jumpState</h3>
+<pre class="signature"><code>private JumpLoweringState jumpState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.ControlFlowLowerer">
+<h3><span class="kind">constructor</span> ControlFlowLowerer.ControlFlowLowerer</h3>
+<pre class="signature"><code>public ControlFlowLowerer()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.fail">
+<h3><span class="kind">method</span> ControlFlowLowerer.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.isolateJumps">
+<h3><span class="kind">method</span> ControlFlowLowerer.isolateJumps</h3>
+<pre class="signature"><code>public JumpLoweringState isolateJumps()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.restoreJumps">
+<h3><span class="kind">method</span> ControlFlowLowerer.restoreJumps</h3>
+<pre class="signature"><code>public void restoreJumps(JumpLoweringState saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.targetedNames">
+<h3><span class="kind">method</span> ControlFlowLowerer.targetedNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt;? targetedNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.recordVariableLengthDeclaration">
+<h3><span class="kind">method</span> ControlFlowLowerer.recordVariableLengthDeclaration</h3>
+<pre class="signature"><code>public void recordVariableLengthDeclaration(IRNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.beginJumpFrame">
+<h3><span class="kind">method</span> ControlFlowLowerer.beginJumpFrame</h3>
+<pre class="signature"><code>public JumpLoweringFrame? beginJumpFrame(Node? source, bool root, Vector&lt;IRNode&gt; statements, int tryDepth, ManagedLifetimeLowerer lifetime, CallableFlowState flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.finishJumpFrame">
+<h3><span class="kind">method</span> ControlFlowLowerer.finishJumpFrame</h3>
+<pre class="signature"><code>public void finishJumpFrame(JumpLoweringFrame? frame, ManagedLifetimeLowerer lifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.beginJumpStatement">
+<h3><span class="kind">method</span> ControlFlowLowerer.beginJumpStatement</h3>
+<pre class="signature"><code>public JumpLoweringFrame? beginJumpStatement(ManagedLifetimeLowerer lifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.finishJumpStatement">
+<h3><span class="kind">method</span> ControlFlowLowerer.finishJumpStatement</h3>
+<pre class="signature"><code>public void finishJumpStatement(JumpLoweringFrame? frame, Node source, ManagedLifetimeLowerer lifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.planGoto">
+<h3><span class="kind">method</span> ControlFlowLowerer.planGoto</h3>
+<pre class="signature"><code>public LoweredJump planGoto(Node source, string cName, int tryDepth, ManagedLifetimeLowerer lifetime, CallableFlowState flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.lowerLabel">
+<h3><span class="kind">method</span> ControlFlowLowerer.lowerLabel</h3>
+<pre class="signature"><code>public void lowerLabel(Node source, string cName, ManagedLifetimeLowerer lifetime, CallableFlowState flow, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.validateForwardEntries">
+<h3><span class="kind">method</span> ControlFlowLowerer.validateForwardEntries</h3>
+<pre class="signature"><code>private void validateForwardEntries(JumpLoweringFrame frame, ManagedLifetimeLowerer lifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.markTailLabels">
+<h3><span class="kind">method</span> ControlFlowLowerer.markTailLabels</h3>
+<pre class="signature"><code>public void markTailLabels(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.materializeConditional">
+<h3><span class="kind">method</span> ControlFlowLowerer.materializeConditional</h3>
+<pre class="signature"><code>public IRNode materializeConditional(ConditionalPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.materializeWhile">
+<h3><span class="kind">method</span> ControlFlowLowerer.materializeWhile</h3>
+<pre class="signature"><code>public IRNode materializeWhile(WhilePlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.materializeFor">
+<h3><span class="kind">method</span> ControlFlowLowerer.materializeFor</h3>
+<pre class="signature"><code>public IRNode materializeFor(ForPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowLowerer.materializeSwitch">
+<h3><span class="kind">method</span> ControlFlowLowerer.materializeSwitch</h3>
+<pre class="signature"><code>public IRNode materializeSwitch(SwitchPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

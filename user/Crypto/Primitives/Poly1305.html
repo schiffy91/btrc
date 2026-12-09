@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poly1305 · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Poly1305</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.Poly1305;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Poly1305 (RFC 8439): a one-time authenticator under a 32-byte key.</p>
+<p>A key must authenticate only one message. <code>finish</code> clears the key and the accumulator, so an instance tags one message, and destroying an instance clears them too. The accumulator is five 26-bit limbs in 32-bit words with 64-bit products, after poly1305-donna, and the final reduction selects with a mask, so computing the tag does not branch on the key or the message. The module works on raw buffers; <code>ChaCha20Poly1305</code> and <code>SecretStream</code> derive a fresh key for each message they authenticate.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.Poly1305;
+
+// RFC 8439 section 2.5.2.
+Bytes? keyBytes = Bytes.fromHex(&quot;85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b&quot;);
+if (keyBytes == null) { return 1; }
+Bytes text = Bytes.fromString(&quot;Cryptographic Forum Research Group&quot;);
+unsigned char key[32];
+unsigned char message[34];
+unsigned char tag[16];
+for (int index = 0; index &lt; 32; index++) { key[index] = (unsigned char)keyBytes.get(index); }
+for (int index = 0; index &lt; 34; index++) { message[index] = (unsigned char)text.get(index); }
+Poly1305.tag(tag, key, message, 34);
+if (Bytes.fromRaw((char*)tag, 16).toHex() != &quot;a8061dc1305136c6c22b8baf0c0127a9&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Poly1305Core"><code>Poly1305Core</code></a> <span class="kind">struct</span> The key halves <code>r</code> and <code>pad</code>, the accumulator <code>h</code> and a partial block of one Poly1305 computation, kept in one structure so <code>Poly1305.finish</code> can clear them.</li>
+<li><a href="#Poly1305"><code>Poly1305</code></a> <span class="kind">class</span> An incremental Poly1305 authenticator on raw buffers.</li>
+</ul>
+<section class="symbol" id="Poly1305Core">
+<h2><span class="kind">struct</span> Poly1305Core</h2>
+<pre class="signature"><code>struct Poly1305Core</code></pre>
+<p>The key halves <code>r</code> and <code>pad</code>, the accumulator <code>h</code> and a partial block of one Poly1305 computation, kept in one structure so <code>Poly1305.finish</code> can clear them.</p>
+<section class="symbol" id="Poly1305Core.r">
+<h3><span class="kind">field</span> Poly1305Core.r</h3>
+<pre class="signature"><code>unsigned int r[5]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Poly1305Core.h">
+<h3><span class="kind">field</span> Poly1305Core.h</h3>
+<pre class="signature"><code>unsigned int h[5]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Poly1305Core.pad">
+<h3><span class="kind">field</span> Poly1305Core.pad</h3>
+<pre class="signature"><code>unsigned int pad[4]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Poly1305Core.pending">
+<h3><span class="kind">field</span> Poly1305Core.pending</h3>
+<pre class="signature"><code>unsigned char pending[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Poly1305">
+<h2><span class="kind">class</span> Poly1305</h2>
+<pre class="signature"><code>class Poly1305</code></pre>
+<p>An incremental Poly1305 authenticator on raw buffers.</p>
+<p>One instance tags one message; using it after <code>finish</code> throws. An instance holds mutable state and no lock, so give each thread its own.</p>
+<section class="symbol" id="Poly1305.Poly1305">
+<h3><span class="kind">constructor</span> Poly1305.Poly1305</h3>
+<pre class="signature"><code>public Poly1305(unsigned char* key)</code></pre>
+<p>Starts an authenticator under a 32-byte one-time key.</p>
+<p>The first 16 bytes, clamped, are <code>r</code> and the last 16 are <code>pad</code>. The key is copied, so the caller may wipe its buffer at once.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>32 bytes, never used for another message</dd>
+</dl>
+</section>
+<section class="symbol" id="Poly1305.load">
+<h3><span class="kind">method</span> Poly1305.load</h3>
+<pre class="signature"><code>class unsigned int load(unsigned char* bytes)</code></pre>
+<p>Reads a 32-bit little-endian word.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the 4 bytes to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the word</p>
+</section>
+<section class="symbol" id="Poly1305.update">
+<h3><span class="kind">method</span> Poly1305.update</h3>
+<pre class="signature"><code>public void update(unsigned char* data, int length)</code></pre>
+<p>Adds <code>length</code> bytes to the message.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>borrowed for the call only</dd>
+<dt><code>length</code></dt><dd>how many bytes to add; zero or less adds nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the authenticator is finished</li>
+</ul>
+</section>
+<section class="symbol" id="Poly1305.finish">
+<h3><span class="kind">method</span> Poly1305.finish</h3>
+<pre class="signature"><code>public void finish(unsigned char* out)</code></pre>
+<p>Writes the 16-byte tag and clears the key, the accumulator and any partial block.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 16 bytes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the authenticator is already finished</li>
+</ul>
+</section>
+<section class="symbol" id="Poly1305.store">
+<h3><span class="kind">method</span> Poly1305.store</h3>
+<pre class="signature"><code>class void store(unsigned char* bytes, unsigned int word)</code></pre>
+<p>Writes a 32-bit word as 4 little-endian bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>receives 4 bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="Poly1305.tag">
+<h3><span class="kind">method</span> Poly1305.tag</h3>
+<pre class="signature"><code>class void tag(unsigned char* out, unsigned char* key, unsigned char* data, int length)</code></pre>
+<p>Writes the 16-byte tag of one buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 16 bytes</dd>
+<dt><code>key</code></dt><dd>the 32-byte one-time key</dd>
+<dt><code>data</code></dt><dd>the message, <code>length</code> bytes</dd>
+</dl>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

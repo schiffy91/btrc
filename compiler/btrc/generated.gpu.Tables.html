@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>generated.gpu.Tables · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>generated.gpu.Tables</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GeneratedGpuTargetRow"><code>GeneratedGpuTargetRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuPlatformBackendRow"><code>GeneratedGpuPlatformBackendRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuScalarRow"><code>GeneratedGpuScalarRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuValueTypeRow"><code>GeneratedGpuValueTypeRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuContextRow"><code>GeneratedGpuContextRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuMethodRow"><code>GeneratedGpuMethodRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuResourceRow"><code>GeneratedGpuResourceRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuCallTypeRow"><code>GeneratedGpuCallTypeRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuFormatRow"><code>GeneratedGpuFormatRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuSignatureRow"><code>GeneratedGpuSignatureRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuFunctionRow"><code>GeneratedGpuFunctionRow</code></a> <span class="kind">class</span> </li>
+<li><a href="#GeneratedGpuData"><code>GeneratedGpuData</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GeneratedGpuTargetRow">
+<h2><span class="kind">class</span> GeneratedGpuTargetRow</h2>
+<pre class="signature"><code>class GeneratedGpuTargetRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuTargetRow.name">
+<h3><span class="kind">field</span> GeneratedGpuTargetRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuTargetRow.format">
+<h3><span class="kind">field</span> GeneratedGpuTargetRow.format</h3>
+<pre class="signature"><code>public int format</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuTargetRow.backend">
+<h3><span class="kind">field</span> GeneratedGpuTargetRow.backend</h3>
+<pre class="signature"><code>public string backend</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuTargetRow.backendValue">
+<h3><span class="kind">field</span> GeneratedGpuTargetRow.backendValue</h3>
+<pre class="signature"><code>public int backendValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuTargetRow.GeneratedGpuTargetRow">
+<h3><span class="kind">constructor</span> GeneratedGpuTargetRow.GeneratedGpuTargetRow</h3>
+<pre class="signature"><code>public GeneratedGpuTargetRow(string name, int format, string backend, int backendValue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow">
+<h2><span class="kind">class</span> GeneratedGpuPlatformBackendRow</h2>
+<pre class="signature"><code>class GeneratedGpuPlatformBackendRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow.platform">
+<h3><span class="kind">field</span> GeneratedGpuPlatformBackendRow.platform</h3>
+<pre class="signature"><code>public string platform</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow.backend">
+<h3><span class="kind">field</span> GeneratedGpuPlatformBackendRow.backend</h3>
+<pre class="signature"><code>public string backend</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow.target">
+<h3><span class="kind">field</span> GeneratedGpuPlatformBackendRow.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow.runtimeTargets">
+<h3><span class="kind">field</span> GeneratedGpuPlatformBackendRow.runtimeTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; runtimeTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuPlatformBackendRow.GeneratedGpuPlatformBackendRow">
+<h3><span class="kind">constructor</span> GeneratedGpuPlatformBackendRow.GeneratedGpuPlatformBackendRow</h3>
+<pre class="signature"><code>public GeneratedGpuPlatformBackendRow(string platform, string backend, string target, Vector&lt;string&gt; runtimeTargets)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow">
+<h2><span class="kind">class</span> GeneratedGpuScalarRow</h2>
+<pre class="signature"><code>class GeneratedGpuScalarRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuScalarRow.ir">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.ir</h3>
+<pre class="signature"><code>public string ir</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.names">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.c">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.c</h3>
+<pre class="signature"><code>public string c</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.size">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.size</h3>
+<pre class="signature"><code>public int size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.align">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.align</h3>
+<pre class="signature"><code>public int align</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.features">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.features</h3>
+<pre class="signature"><code>public int features</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.storageFeatures">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.storageFeatures</h3>
+<pre class="signature"><code>public int storageFeatures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.wgsl">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.wgsl</h3>
+<pre class="signature"><code>public string wgsl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.msl">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.msl</h3>
+<pre class="signature"><code>public string msl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.spirv">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.spirv</h3>
+<pre class="signature"><code>public string spirv</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.ptx">
+<h3><span class="kind">field</span> GeneratedGpuScalarRow.ptx</h3>
+<pre class="signature"><code>public string ptx</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuScalarRow.GeneratedGpuScalarRow">
+<h3><span class="kind">constructor</span> GeneratedGpuScalarRow.GeneratedGpuScalarRow</h3>
+<pre class="signature"><code>public GeneratedGpuScalarRow(string ir, Vector&lt;string&gt; names, string c, int size, int align, int features, int storageFeatures, string wgsl, string msl, string spirv, string ptx)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow">
+<h2><span class="kind">class</span> GeneratedGpuValueTypeRow</h2>
+<pre class="signature"><code>class GeneratedGpuValueTypeRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuValueTypeRow.name">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.c">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.c</h3>
+<pre class="signature"><code>public string c</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.scalar">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.scalar</h3>
+<pre class="signature"><code>public string scalar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.rows">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.rows</h3>
+<pre class="signature"><code>public int rows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.columns">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.columns</h3>
+<pre class="signature"><code>public int columns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.size">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.size</h3>
+<pre class="signature"><code>public int size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.align">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.align</h3>
+<pre class="signature"><code>public int align</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.wgsl">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.wgsl</h3>
+<pre class="signature"><code>public string wgsl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.msl">
+<h3><span class="kind">field</span> GeneratedGpuValueTypeRow.msl</h3>
+<pre class="signature"><code>public string msl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuValueTypeRow.GeneratedGpuValueTypeRow">
+<h3><span class="kind">constructor</span> GeneratedGpuValueTypeRow.GeneratedGpuValueTypeRow</h3>
+<pre class="signature"><code>public GeneratedGpuValueTypeRow(string name, string c, string scalar, int rows, int columns, int size, int align, string wgsl, string msl)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow">
+<h2><span class="kind">class</span> GeneratedGpuContextRow</h2>
+<pre class="signature"><code>class GeneratedGpuContextRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuContextRow.name">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.stage">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.stage</h3>
+<pre class="signature"><code>public string stage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.shape">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.shape</h3>
+<pre class="signature"><code>public string shape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.workgroup">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.workgroup</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; workgroup</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.memberNames">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.memberNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; memberNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.memberTypes">
+<h3><span class="kind">field</span> GeneratedGpuContextRow.memberTypes</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; memberTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuContextRow.GeneratedGpuContextRow">
+<h3><span class="kind">constructor</span> GeneratedGpuContextRow.GeneratedGpuContextRow</h3>
+<pre class="signature"><code>public GeneratedGpuContextRow(string name, string stage, string shape, Vector&lt;int&gt; workgroup, Vector&lt;string&gt; memberNames, Vector&lt;string&gt; memberTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuMethodRow">
+<h2><span class="kind">class</span> GeneratedGpuMethodRow</h2>
+<pre class="signature"><code>class GeneratedGpuMethodRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuMethodRow.name">
+<h3><span class="kind">field</span> GeneratedGpuMethodRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuMethodRow.params">
+<h3><span class="kind">field</span> GeneratedGpuMethodRow.params</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuMethodRow.returns">
+<h3><span class="kind">field</span> GeneratedGpuMethodRow.returns</h3>
+<pre class="signature"><code>public string returns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuMethodRow.stages">
+<h3><span class="kind">field</span> GeneratedGpuMethodRow.stages</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; stages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuMethodRow.GeneratedGpuMethodRow">
+<h3><span class="kind">constructor</span> GeneratedGpuMethodRow.GeneratedGpuMethodRow</h3>
+<pre class="signature"><code>public GeneratedGpuMethodRow(string name, Vector&lt;string&gt; params, string returns, Vector&lt;string&gt; stages)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow">
+<h2><span class="kind">class</span> GeneratedGpuResourceRow</h2>
+<pre class="signature"><code>class GeneratedGpuResourceRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuResourceRow.name">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.kind">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.access">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.access</h3>
+<pre class="signature"><code>public string access</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.stages">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.stages</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; stages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.slots">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.slots</h3>
+<pre class="signature"><code>public int slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.dimension">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.dimension</h3>
+<pre class="signature"><code>public int dimension</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.argument">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.argument</h3>
+<pre class="signature"><code>public string argument</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.binds">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.binds</h3>
+<pre class="signature"><code>public string binds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.handle">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.handle</h3>
+<pre class="signature"><code>public string handle</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.memberNames">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.memberNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; memberNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.memberTypes">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.memberTypes</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; memberTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.methods">
+<h3><span class="kind">field</span> GeneratedGpuResourceRow.methods</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuMethodRow&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuResourceRow.GeneratedGpuResourceRow">
+<h3><span class="kind">constructor</span> GeneratedGpuResourceRow.GeneratedGpuResourceRow</h3>
+<pre class="signature"><code>public GeneratedGpuResourceRow(string name, string kind, string access, Vector&lt;string&gt; stages, int slots, int dimension, string argument, string binds, string handle, Vector&lt;string&gt; memberNames, Vector&lt;string&gt; memberTypes, Vector&lt;GeneratedGpuMethodRow&gt; methods)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuCallTypeRow">
+<h2><span class="kind">class</span> GeneratedGpuCallTypeRow</h2>
+<pre class="signature"><code>class GeneratedGpuCallTypeRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuCallTypeRow.name">
+<h3><span class="kind">field</span> GeneratedGpuCallTypeRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuCallTypeRow.stage">
+<h3><span class="kind">field</span> GeneratedGpuCallTypeRow.stage</h3>
+<pre class="signature"><code>public string stage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuCallTypeRow.c">
+<h3><span class="kind">field</span> GeneratedGpuCallTypeRow.c</h3>
+<pre class="signature"><code>public string c</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuCallTypeRow.GeneratedGpuCallTypeRow">
+<h3><span class="kind">constructor</span> GeneratedGpuCallTypeRow.GeneratedGpuCallTypeRow</h3>
+<pre class="signature"><code>public GeneratedGpuCallTypeRow(string name, string stage, string c)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow">
+<h2><span class="kind">class</span> GeneratedGpuFormatRow</h2>
+<pre class="signature"><code>class GeneratedGpuFormatRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuFormatRow.name">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.value">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.value</h3>
+<pre class="signature"><code>public int value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.sample">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.sample</h3>
+<pre class="signature"><code>public string sample</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.wgsl">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.wgsl</h3>
+<pre class="signature"><code>public string wgsl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.msl">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.msl</h3>
+<pre class="signature"><code>public string msl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.spirv">
+<h3><span class="kind">field</span> GeneratedGpuFormatRow.spirv</h3>
+<pre class="signature"><code>public string spirv</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFormatRow.GeneratedGpuFormatRow">
+<h3><span class="kind">constructor</span> GeneratedGpuFormatRow.GeneratedGpuFormatRow</h3>
+<pre class="signature"><code>public GeneratedGpuFormatRow(string name, int value, string sample, string wgsl, string msl, string spirv)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuSignatureRow">
+<h2><span class="kind">class</span> GeneratedGpuSignatureRow</h2>
+<pre class="signature"><code>class GeneratedGpuSignatureRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuSignatureRow.returns">
+<h3><span class="kind">field</span> GeneratedGpuSignatureRow.returns</h3>
+<pre class="signature"><code>public string returns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuSignatureRow.params">
+<h3><span class="kind">field</span> GeneratedGpuSignatureRow.params</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuSignatureRow.GeneratedGpuSignatureRow">
+<h3><span class="kind">constructor</span> GeneratedGpuSignatureRow.GeneratedGpuSignatureRow</h3>
+<pre class="signature"><code>public GeneratedGpuSignatureRow(string returns, Vector&lt;string&gt; params)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow">
+<h2><span class="kind">class</span> GeneratedGpuFunctionRow</h2>
+<pre class="signature"><code>class GeneratedGpuFunctionRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuFunctionRow.name">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.signatures">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.signatures</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuSignatureRow&gt; signatures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.stage">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.stage</h3>
+<pre class="signature"><code>public string stage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.op">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.op</h3>
+<pre class="signature"><code>public string op</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.wgsl">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.wgsl</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; wgsl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.msl">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.msl</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; msl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.spirv">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.spirv</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; spirv</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.ptx">
+<h3><span class="kind">field</span> GeneratedGpuFunctionRow.ptx</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; ptx</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuFunctionRow.GeneratedGpuFunctionRow">
+<h3><span class="kind">constructor</span> GeneratedGpuFunctionRow.GeneratedGpuFunctionRow</h3>
+<pre class="signature"><code>public GeneratedGpuFunctionRow(string name, Vector&lt;GeneratedGpuSignatureRow&gt; signatures, string stage, string op, Vector&lt;string&gt; wgsl, Vector&lt;string&gt; msl, Vector&lt;string&gt; spirv, Vector&lt;string&gt; ptx)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GeneratedGpuData">
+<h2><span class="kind">class</span> GeneratedGpuData</h2>
+<pre class="signature"><code>class GeneratedGpuData</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GeneratedGpuData.limitNames">
+<h3><span class="kind">field</span> GeneratedGpuData.limitNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; limitNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.limitValues">
+<h3><span class="kind">field</span> GeneratedGpuData.limitValues</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; limitValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.featureNames">
+<h3><span class="kind">field</span> GeneratedGpuData.featureNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; featureNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.targets">
+<h3><span class="kind">field</span> GeneratedGpuData.targets</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuTargetRow&gt; targets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.platformBackends">
+<h3><span class="kind">field</span> GeneratedGpuData.platformBackends</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuPlatformBackendRow&gt; platformBackends</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.signedWrappingOps">
+<h3><span class="kind">field</span> GeneratedGpuData.signedWrappingOps</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; signedWrappingOps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.signedWrapping">
+<h3><span class="kind">field</span> GeneratedGpuData.signedWrapping</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; signedWrapping</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.scalars">
+<h3><span class="kind">field</span> GeneratedGpuData.scalars</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuScalarRow&gt; scalars</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.valueTypes">
+<h3><span class="kind">field</span> GeneratedGpuData.valueTypes</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuValueTypeRow&gt; valueTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.contextTypes">
+<h3><span class="kind">field</span> GeneratedGpuData.contextTypes</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuContextRow&gt; contextTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.resourceTypes">
+<h3><span class="kind">field</span> GeneratedGpuData.resourceTypes</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuResourceRow&gt; resourceTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.callTypes">
+<h3><span class="kind">field</span> GeneratedGpuData.callTypes</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuCallTypeRow&gt; callTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.renderPipeline">
+<h3><span class="kind">field</span> GeneratedGpuData.renderPipeline</h3>
+<pre class="signature"><code>public string renderPipeline</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.erasedBuffer">
+<h3><span class="kind">field</span> GeneratedGpuData.erasedBuffer</h3>
+<pre class="signature"><code>public string erasedBuffer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.erasedBufferHandle">
+<h3><span class="kind">field</span> GeneratedGpuData.erasedBufferHandle</h3>
+<pre class="signature"><code>public string erasedBufferHandle</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.formats">
+<h3><span class="kind">field</span> GeneratedGpuData.formats</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuFormatRow&gt; formats</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.functions">
+<h3><span class="kind">field</span> GeneratedGpuData.functions</h3>
+<pre class="signature"><code>public Vector&lt;GeneratedGpuFunctionRow&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.bfloat16ToFloat">
+<h3><span class="kind">field</span> GeneratedGpuData.bfloat16ToFloat</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; bfloat16ToFloat</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.bfloat16FromFloat">
+<h3><span class="kind">field</span> GeneratedGpuData.bfloat16FromFloat</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; bfloat16FromFloat</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.reservedWords">
+<h3><span class="kind">field</span> GeneratedGpuData.reservedWords</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; reservedWords</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.GeneratedGpuData">
+<h3><span class="kind">constructor</span> GeneratedGpuData.GeneratedGpuData</h3>
+<pre class="signature"><code>public GeneratedGpuData()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushResources">
+<h3><span class="kind">method</span> GeneratedGpuData.pushResources</h3>
+<pre class="signature"><code>private void pushResources()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions0">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions0</h3>
+<pre class="signature"><code>private void pushFunctions0()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions1">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions1</h3>
+<pre class="signature"><code>private void pushFunctions1()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions2">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions2</h3>
+<pre class="signature"><code>private void pushFunctions2()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions3">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions3</h3>
+<pre class="signature"><code>private void pushFunctions3()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions4">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions4</h3>
+<pre class="signature"><code>private void pushFunctions4()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions5">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions5</h3>
+<pre class="signature"><code>private void pushFunctions5()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushFunctions6">
+<h3><span class="kind">method</span> GeneratedGpuData.pushFunctions6</h3>
+<pre class="signature"><code>private void pushFunctions6()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GeneratedGpuData.pushReservedWords">
+<h3><span class="kind">method</span> GeneratedGpuData.pushReservedWords</h3>
+<pre class="signature"><code>private void pushReservedWords()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalApplicationChannel · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li class="current"><a href="../../Net/IPC/index.html">Net.IPC</a>
+<ul>
+<li><a href="../../Net/IPC/IPC.html">IPC</a></li>
+<li><a href="../../Net/IPC/LocalApplicationChannel.html">LocalApplicationChannel</a></li>
+<li><a href="../../Net/IPC/LocalPeerCredentials.html">LocalPeerCredentials</a></li>
+</ul>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>LocalApplicationChannel</h1>
+<p class="crumbs"><a href="../../Net/IPC/index.html">Net.IPC</a></p>
+<pre class="import"><code>import Library.Net.IPC.LocalApplicationChannel;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A bounded request channel between processes of the same user, served from an application's own event loop.</p>
+<p>The server never blocks. Each <code>LocalApplicationChannelServer.poll</code> accepts at most one new connection, moves at most the configured number of bytes across all connections, closes connections that stayed idle past the idle timeout, and returns at most one complete request. A connection carries one request and its response: <code>respond</code> only queues the answer, later polls write it, and the server closes the connection once it is written, so keep polling after responding. <code>LocalApplicationChannelClient</code> is the synchronous other end, with one monotonic deadline for connecting, sending the request and reading the answer. Payload encoding and what a request means are the caller's.</p>
+<p>The endpoint is a Unix-domain socket at an absolute path. Its parent directory must be owned by the effective user and give no permission to group or others, and the path must fit the system's socket address (at most 103 bytes on Apple's systems, 107 on Linux). The server creates the socket with mode <code>0o600</code>, removes a stale socket that a server which is gone left behind, and refuses to replace anything else. On <code>close</code> it removes the socket only while it is still the one it created (the same device and inode). Both ends drop a peer that runs as another user.</p>
+<p>A message is a four-byte big-endian length followed by that many bytes; empty and binary messages are valid. <code>nativeError</code> fields hold the system's <code>errno</code> value for the failure, or 0. A server or client object should be used by one thread at a time.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> The endpoint path is limited to 103 bytes, and an app's own directories begin with its container's path, which leaves a few dozen bytes for the rest; a simulator's temporary directory is already longer. Keep the directory and file names short.</p>
+<h4>Example: A request served from a polling loop</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+import Library.Net.IPC.LocalApplicationChannel;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;channel-&quot;);
+if (directory.isEmpty()) { return 1; }
+string endpoint = f&quot;{directory}/app.sock&quot;;
+var configuration = LocalApplicationChannelConfiguration.standard();
+var opened = LocalApplicationChannelServer.open(endpoint, configuration);
+LocalApplicationChannelServer? maybeServer = opened.server;
+if (maybeServer == null) {
+	FileSystem.removeRecursive(directory);
+	return 1;
+}
+LocalApplicationChannelServer server = maybeServer;
+
+Thread&lt;bool&gt; client = spawn(() =&gt; {
+	var reply = LocalApplicationChannelClient.request(endpoint, Bytes.fromString(&quot;status&quot;), configuration, 5000);
+	Bytes? body = reply.response;
+	return reply.completed() &amp;&amp; body != null &amp;&amp; body.toString() == &quot;ready&quot;;
+});
+
+bool answered = false;
+for (int attempt = 0; attempt &lt; 500 &amp;&amp; !answered; attempt++) {
+	var polled = server.poll();
+	LocalApplicationChannelRequest? request = polled.request;
+	if (request != null &amp;&amp; request.payload().toString() == &quot;status&quot;) {
+		answered = server.respond(request, Bytes.fromString(&quot;ready&quot;)).tag == LocalApplicationChannelResponseResult.Queued;
+	} else {
+		Timer.sleepMillis(5);
+	}
+}
+for (int flush = 0; flush &lt; 20; flush++) {
+	server.poll();
+	Timer.sleepMillis(5);
+}
+bool ok = answered &amp;&amp; client.join();
+server.close();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#LocalApplicationChannelInternalOpen"><code>LocalApplicationChannelInternalOpen</code></a> <span class="kind">enum</span> What <code>LocalChannelEndpoint.prepare</code> found at the endpoint's path.</li>
+<li><a href="#LocalApplicationChannelOpenKind"><code>LocalApplicationChannelOpenKind</code></a> <span class="kind">enum</span> How <code>LocalApplicationChannelServer.open</code> ended.</li>
+<li><a href="#LocalApplicationChannelOpenResult"><code>LocalApplicationChannelOpenResult</code></a> <span class="kind">class</span> The outcome of <code>LocalApplicationChannelServer.open</code>: the server, or why there is none.</li>
+<li><a href="#LocalApplicationChannelPollKind"><code>LocalApplicationChannelPollKind</code></a> <span class="kind">enum</span> What one <code>LocalApplicationChannelServer.poll</code> produced.</li>
+<li><a href="#LocalApplicationChannelPollResult"><code>LocalApplicationChannelPollResult</code></a> <span class="kind">class</span> The outcome of one <code>LocalApplicationChannelServer.poll</code>: a request, or what happened instead.</li>
+<li><a href="#LocalApplicationChannelResponseResult"><code>LocalApplicationChannelResponseResult</code></a> <span class="kind">enum class</span> What <code>LocalApplicationChannelServer.respond</code> did with a response.</li>
+<li><a href="#LocalApplicationChannelClientKind"><code>LocalApplicationChannelClientKind</code></a> <span class="kind">enum</span> How <code>LocalApplicationChannelClient.request</code> ended.</li>
+<li><a href="#LocalApplicationChannelClientResult"><code>LocalApplicationChannelClientResult</code></a> <span class="kind">class</span> The outcome of <code>LocalApplicationChannelClient.request</code>: the response, or why there is none.</li>
+<li><a href="#LocalApplicationChannelConfiguration"><code>LocalApplicationChannelConfiguration</code></a> <span class="kind">class</span> The limits of a channel, which the server and its clients must share.</li>
+<li><a href="#LocalChannelIdentity"><code>LocalChannelIdentity</code></a> <span class="kind">class</span> A token that marks which server a request came from, without keeping the server alive or exposing its address.</li>
+<li><a href="#LocalApplicationChannelRequest"><code>LocalApplicationChannelRequest</code></a> <span class="kind">class</span> One request a server delivered, which its <code>respond</code> answers.</li>
+<li><a href="#LocalApplicationChannelServer"><code>LocalApplicationChannelServer</code></a> <span class="kind">class</span> The listening end of a channel, driven by the application's event loop.</li>
+<li><a href="#LocalChannelPeerState"><code>LocalChannelPeerState</code></a> <span class="kind">enum</span> Where one server connection is in its single transaction.</li>
+<li><a href="#LocalChannelPeer"><code>LocalChannelPeer</code></a> <span class="kind">class</span> One server connection and its single request and response, which the server drives.</li>
+<li><a href="#LocalChannelEndpoint"><code>LocalChannelEndpoint</code></a> <span class="kind">class</span> The socket file a server binds, and the identity that lets it remove only that file again.</li>
+<li><a href="#LocalApplicationChannelClient"><code>LocalApplicationChannelClient</code></a> <span class="kind">class</span> The client end of a channel: one request and its response, synchronously.</li>
+<li><a href="#LocalChannelFrame"><code>LocalChannelFrame</code></a> <span class="kind">class</span> The channel's four-byte big-endian length prefix.</li>
+<li><a href="#LocalChannelReadKind"><code>LocalChannelReadKind</code></a> <span class="kind">enum</span> What a bounded local-socket read observed.</li>
+<li><a href="#LocalChannelReadResult"><code>LocalChannelReadResult</code></a> <span class="kind">class</span> The bytes or status from one <code>LocalChannelSocket.readChunk</code> call.</li>
+<li><a href="#LocalChannelSocket"><code>LocalChannelSocket</code></a> <span class="kind">class</span> One Unix-domain stream socket of the channel, owned until <code>close</code> or the destructor.</li>
+</ul>
+<section class="symbol" id="LocalApplicationChannelInternalOpen">
+<h2><span class="kind">enum</span> LocalApplicationChannelInternalOpen</h2>
+<pre class="signature"><code>enum LocalApplicationChannelInternalOpen</code></pre>
+<p>What <code>LocalChannelEndpoint.prepare</code> found at the endpoint's path.</p>
+<section class="symbol" id="LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_OPENED">
+<h3><span class="kind">value</span> LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_OPENED</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_INTERNAL_OPENED</code></pre>
+<p>Nothing is there, or a stale socket of this user was removed.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT">
+<h3><span class="kind">value</span> LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT</code></pre>
+<p>Something else is there, or the path could not be checked or cleared.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING">
+<h3><span class="kind">value</span> LocalApplicationChannelInternalOpen.LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING</code></pre>
+<p>A server already answers at the path.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind">
+<h2><span class="kind">enum</span> LocalApplicationChannelOpenKind</h2>
+<pre class="signature"><code>enum LocalApplicationChannelOpenKind</code></pre>
+<p>How <code>LocalApplicationChannelServer.open</code> ended.</p>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPENED">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPENED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPENED = 0</code></pre>
+<p>The server is listening.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_INVALID">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_INVALID</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPEN_INVALID = 1</code></pre>
+<p>The path or the configuration is not valid.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT = 2</code></pre>
+<p>The parent directory is missing, not a directory, not the effective user's, or open to group or others.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT = 3</code></pre>
+<p>Something other than a stale socket of this user is at the path.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING = 4</code></pre>
+<p>Another server already answers at the path.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED">
+<h3><span class="kind">value</span> LocalApplicationChannelOpenKind.LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED = 5</code></pre>
+<p>The socket could not be created, bound, secured or put in listening state.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult">
+<h2><span class="kind">class</span> LocalApplicationChannelOpenResult</h2>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult</code></pre>
+<p>The outcome of <code>LocalApplicationChannelServer.open</code>: the server, or why there is none.</p>
+<section class="symbol" id="LocalApplicationChannelOpenResult.kind">
+<h3><span class="kind">field</span> LocalApplicationChannelOpenResult.kind</h3>
+<pre class="signature"><code>public LocalApplicationChannelOpenKind kind</code></pre>
+<p>How the open ended.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.server">
+<h3><span class="kind">field</span> LocalApplicationChannelOpenResult.server</h3>
+<pre class="signature"><code>public LocalApplicationChannelServer? server</code></pre>
+<p>The listening server; null unless <code>kind</code> is opened.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.nativeError">
+<h3><span class="kind">field</span> LocalApplicationChannelOpenResult.nativeError</h3>
+<pre class="signature"><code>public int nativeError</code></pre>
+<p>The system's <code>errno</code> value for the failure; 0 when opened.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.Opened">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.Opened</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult Opened(LocalApplicationChannelServer server)</code></pre>
+<p>A result holding a listening server.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.Invalid">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.Invalid</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult Invalid(int nativeError)</code></pre>
+<p>A result for an invalid path or configuration.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.InsecureParent">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.InsecureParent</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult InsecureParent(int nativeError)</code></pre>
+<p>A result for a parent directory that is not private to the user.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.PathConflict">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.PathConflict</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult PathConflict(int nativeError)</code></pre>
+<p>A result for a path that holds something the server may not replace.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.AlreadyRunning">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.AlreadyRunning</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult AlreadyRunning(int nativeError)</code></pre>
+<p>A result for a path where another server already answers.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.ResourceFailed">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.ResourceFailed</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult ResourceFailed(int nativeError)</code></pre>
+<p>A result for a socket the system would not create or set up.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelOpenResult.opened">
+<h3><span class="kind">method</span> LocalApplicationChannelOpenResult.opened</h3>
+<pre class="signature"><code>public bool opened()</code></pre>
+<p>Whether the server is listening.</p>
+<h4>Returns</h4>
+<p>true exactly when <code>server</code> is set</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind">
+<h2><span class="kind">enum</span> LocalApplicationChannelPollKind</h2>
+<pre class="signature"><code>enum LocalApplicationChannelPollKind</code></pre>
+<p>What one <code>LocalApplicationChannelServer.poll</code> produced.</p>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_REQUEST">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_REQUEST</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_REQUEST = 0</code></pre>
+<p>A complete request is ready.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_IDLE">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_IDLE</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_IDLE = 1</code></pre>
+<p>No request is ready and the poll used less than its byte budget.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS = 2</code></pre>
+<p>No request is ready but the poll used its whole byte budget; poll again soon.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_CLOSED">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_CLOSED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_CLOSED = 3</code></pre>
+<p>The server was closed.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER = 4</code></pre>
+<p>Not produced by the current server.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_FAILED">
+<h3><span class="kind">value</span> LocalApplicationChannelPollKind.LOCAL_APPLICATION_CHANNEL_POLL_FAILED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_POLL_FAILED = 5</code></pre>
+<p>The server ran out of request numbers.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult">
+<h2><span class="kind">class</span> LocalApplicationChannelPollResult</h2>
+<pre class="signature"><code>class LocalApplicationChannelPollResult</code></pre>
+<p>The outcome of one <code>LocalApplicationChannelServer.poll</code>: a request, or what happened instead.</p>
+<section class="symbol" id="LocalApplicationChannelPollResult.kind">
+<h3><span class="kind">field</span> LocalApplicationChannelPollResult.kind</h3>
+<pre class="signature"><code>public LocalApplicationChannelPollKind kind</code></pre>
+<p>What the poll produced.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.request">
+<h3><span class="kind">field</span> LocalApplicationChannelPollResult.request</h3>
+<pre class="signature"><code>public LocalApplicationChannelRequest? request</code></pre>
+<p>The ready request; null unless <code>kind</code> is request.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.nativeError">
+<h3><span class="kind">field</span> LocalApplicationChannelPollResult.nativeError</h3>
+<pre class="signature"><code>public int nativeError</code></pre>
+<p>The system's <code>errno</code> value for a failure; 0 otherwise.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.Request">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.Request</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult Request(LocalApplicationChannelRequest request)</code></pre>
+<p>A result holding a ready request.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.Idle">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.Idle</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult Idle()</code></pre>
+<p>A result for a poll that found no request and had budget left.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.WorkRemains">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.WorkRemains</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult WorkRemains()</code></pre>
+<p>A result for a poll that used its whole byte budget without finishing a request.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.Closed">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.Closed</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult Closed()</code></pre>
+<p>A result for a closed server.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.InvalidBuffer">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.InvalidBuffer</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult InvalidBuffer()</code></pre>
+<p>A result of the invalid-buffer kind, which the current server never returns.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.Failed">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.Failed</h3>
+<pre class="signature"><code>class LocalApplicationChannelPollResult Failed(int nativeError)</code></pre>
+<p>A result for a failed poll.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelPollResult.ready">
+<h3><span class="kind">method</span> LocalApplicationChannelPollResult.ready</h3>
+<pre class="signature"><code>public bool ready()</code></pre>
+<p>Whether the poll produced a request.</p>
+<h4>Returns</h4>
+<p>true exactly when <code>request</code> is set</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult">
+<h2><span class="kind">enum class</span> LocalApplicationChannelResponseResult</h2>
+<pre class="signature"><code>enum class LocalApplicationChannelResponseResult</code></pre>
+<p>What <code>LocalApplicationChannelServer.respond</code> did with a response.</p>
+<section class="symbol" id="LocalApplicationChannelResponseResult.Queued">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.Queued</h3>
+<pre class="signature"><code>Queued</code></pre>
+<p>The response is queued; later polls write it.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult.Stale">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.Stale</h3>
+<pre class="signature"><code>Stale</code></pre>
+<p>No connection waits for this request any more: its client went away, it timed out, or it was already answered.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult.TooLarge">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.TooLarge</h3>
+<pre class="signature"><code>TooLarge</code></pre>
+<p>The response is longer than the configured message limit.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult.Closed">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.Closed</h3>
+<pre class="signature"><code>Closed</code></pre>
+<p>The server was closed.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult.Invalid">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.Invalid</h3>
+<pre class="signature"><code>Invalid</code></pre>
+<p>The request or the response is null, or the request came from another server.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelResponseResult.ResourceFailed">
+<h3><span class="kind">variant</span> LocalApplicationChannelResponseResult.ResourceFailed</h3>
+<pre class="signature"><code>ResourceFailed(int nativeError)</code></pre>
+<p>The response could not be queued.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nativeError</code></dt><dd>the system's <code>errno</code> value</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind">
+<h2><span class="kind">enum</span> LocalApplicationChannelClientKind</h2>
+<pre class="signature"><code>enum LocalApplicationChannelClientKind</code></pre>
+<p>How <code>LocalApplicationChannelClient.request</code> ended.</p>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED = 0</code></pre>
+<p>The response arrived.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID = 1</code></pre>
+<p>An argument was not valid; nothing was sent.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE = 2</code></pre>
+<p>No server is at the endpoint, or it refused the connection.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT = 3</code></pre>
+<p>The deadline passed.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED = 4</code></pre>
+<p>The server closed or failed while the response was being read.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE = 5</code></pre>
+<p>The response's length is over the configured message limit.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED = 6</code></pre>
+<p>The endpoint or its directory is not private to the user, or the server runs as another user.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED">
+<h3><span class="kind">value</span> LocalApplicationChannelClientKind.LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED</h3>
+<pre class="signature"><code>LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED = 7</code></pre>
+<p>Connecting or sending the request failed.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult">
+<h2><span class="kind">class</span> LocalApplicationChannelClientResult</h2>
+<pre class="signature"><code>class LocalApplicationChannelClientResult</code></pre>
+<p>The outcome of <code>LocalApplicationChannelClient.request</code>: the response, or why there is none.</p>
+<section class="symbol" id="LocalApplicationChannelClientResult.kind">
+<h3><span class="kind">field</span> LocalApplicationChannelClientResult.kind</h3>
+<pre class="signature"><code>public LocalApplicationChannelClientKind kind</code></pre>
+<p>How the request ended.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.response">
+<h3><span class="kind">field</span> LocalApplicationChannelClientResult.response</h3>
+<pre class="signature"><code>public Bytes? response</code></pre>
+<p>The response; null unless <code>kind</code> is completed.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.nativeError">
+<h3><span class="kind">field</span> LocalApplicationChannelClientResult.nativeError</h3>
+<pre class="signature"><code>public int nativeError</code></pre>
+<p>The system's <code>errno</code> value for the failure; 0 when completed and for some invalid arguments.</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.Completed">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.Completed</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult Completed(Bytes response)</code></pre>
+<p>A result holding the response.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.Invalid">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.Invalid</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult Invalid(int nativeError)</code></pre>
+<p>A result for an invalid argument.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.Unavailable">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.Unavailable</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult Unavailable(int nativeError)</code></pre>
+<p>A result for an endpoint with no server.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.TimedOut">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.TimedOut</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult TimedOut(int nativeError)</code></pre>
+<p>A result for a request whose deadline passed.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.ProtocolFailed">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.ProtocolFailed</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult ProtocolFailed(int nativeError)</code></pre>
+<p>A result for a response that broke off or could not be read.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.ResponseTooLarge">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.ResponseTooLarge</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult ResponseTooLarge()</code></pre>
+<p>A result for a response over the message limit.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.SecurityRejected">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.SecurityRejected</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult SecurityRejected(int nativeError)</code></pre>
+<p>A result for an endpoint or server the client does not trust.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.IOFailed">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.IOFailed</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult IOFailed(int nativeError)</code></pre>
+<p>A result for a failure to connect or send.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClientResult.completed">
+<h3><span class="kind">method</span> LocalApplicationChannelClientResult.completed</h3>
+<pre class="signature"><code>public bool completed()</code></pre>
+<p>Whether the response arrived.</p>
+<h4>Returns</h4>
+<p>true exactly when <code>response</code> is set</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration">
+<h2><span class="kind">class</span> LocalApplicationChannelConfiguration</h2>
+<pre class="signature"><code>class LocalApplicationChannelConfiguration</code></pre>
+<p>The limits of a channel, which the server and its clients must share.</p>
+<p>The constructor takes any values; <code>valid</code> says whether they are in range, and <code>open</code> and <code>request</code> refuse a configuration that is not.</p>
+<section class="symbol" id="LocalApplicationChannelConfiguration.LocalApplicationChannelConfiguration">
+<h3><span class="kind">constructor</span> LocalApplicationChannelConfiguration.LocalApplicationChannelConfiguration</h3>
+<pre class="signature"><code>public LocalApplicationChannelConfiguration(int maximumClients, int maximumMessageBytes, int idleTimeoutMilliseconds, int workBytesPerPoll)</code></pre>
+<p>A configuration with the given limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumClients</code></dt><dd>how many connections the server serves at once, 1 to 32; it is also the listen backlog, and more connections wait there</dd>
+<dt><code>maximumMessageBytes</code></dt><dd>the longest request or response payload, 1 to 1048576 bytes</dd>
+<dt><code>idleTimeoutMilliseconds</code></dt><dd>how long a connection may go without progress before the server closes it, 100 to 300000; it also bounds how long a delivered request may wait for its response</dd>
+<dt><code>workBytesPerPoll</code></dt><dd>the most bytes one poll reads and writes across all connections, 1 to 1048576</dd>
+</dl>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.standard">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.standard</h3>
+<pre class="signature"><code>class LocalApplicationChannelConfiguration standard()</code></pre>
+<p>Eight clients, 64 KiB messages, a 30-second idle timeout and 64 KiB of work per poll.</p>
+<h4>Returns</h4>
+<p>a new configuration</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.maximumClients">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.maximumClients</h3>
+<pre class="signature"><code>public int maximumClients()</code></pre>
+<p>How many connections the server serves at once.</p>
+<h4>Returns</h4>
+<p>the limit as given</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.maximumMessageBytes">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.maximumMessageBytes</h3>
+<pre class="signature"><code>public int maximumMessageBytes()</code></pre>
+<p>The longest request or response payload in bytes.</p>
+<h4>Returns</h4>
+<p>the limit as given</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.idleTimeoutMilliseconds">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.idleTimeoutMilliseconds</h3>
+<pre class="signature"><code>public int idleTimeoutMilliseconds()</code></pre>
+<p>How long a connection may go without progress.</p>
+<h4>Returns</h4>
+<p>the timeout in milliseconds, as given</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.workBytesPerPoll">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.workBytesPerPoll</h3>
+<pre class="signature"><code>public int workBytesPerPoll()</code></pre>
+<p>The most bytes one poll moves across all connections.</p>
+<h4>Returns</h4>
+<p>the limit as given</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelConfiguration.valid">
+<h3><span class="kind">method</span> LocalApplicationChannelConfiguration.valid</h3>
+<pre class="signature"><code>public bool valid()</code></pre>
+<p>Whether every limit is in its range.</p>
+<h4>Returns</h4>
+<p>true when the clients are 1 to 32, the message and work limits 1 to 1048576 bytes, and the idle timeout 100 to 300000 ms</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelIdentity">
+<h2><span class="kind">class</span> LocalChannelIdentity</h2>
+<pre class="signature"><code>class LocalChannelIdentity</code></pre>
+<p>A token that marks which server a request came from, without keeping the server alive or exposing its address.</p>
+<section class="symbol" id="LocalChannelIdentity.LocalChannelIdentity">
+<h3><span class="kind">constructor</span> LocalChannelIdentity.LocalChannelIdentity</h3>
+<pre class="signature"><code>public LocalChannelIdentity()</code></pre>
+<p>A new token, equal only to itself.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelRequest">
+<h2><span class="kind">class</span> LocalApplicationChannelRequest</h2>
+<pre class="signature"><code>class LocalApplicationChannelRequest</code></pre>
+<p>One request a server delivered, which its <code>respond</code> answers.</p>
+<p>The application may keep it as long as it likes; the connection it came from closes on its own after the idle timeout, and a late <code>respond</code> then reports stale.</p>
+<section class="symbol" id="LocalApplicationChannelRequest.LocalApplicationChannelRequest">
+<h3><span class="kind">constructor</span> LocalApplicationChannelRequest.LocalApplicationChannelRequest</h3>
+<pre class="signature"><code>public LocalApplicationChannelRequest(LocalChannelIdentity owner, unsigned long long identity, Bytes payload)</code></pre>
+<p>A request numbered <code>identity</code> from the server that <code>owner</code> marks.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid local application channel request&quot; when <code>owner</code> or <code>payload</code> is null or <code>identity</code> is 0</li>
+</ul>
+</section>
+<section class="symbol" id="LocalApplicationChannelRequest.identity">
+<h3><span class="kind">method</span> LocalApplicationChannelRequest.identity</h3>
+<pre class="signature"><code>public unsigned long long identity()</code></pre>
+<p>The request's number, unique within its server.</p>
+<h4>Returns</h4>
+<p>a number from 1 upwards</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelRequest.payload">
+<h3><span class="kind">method</span> LocalApplicationChannelRequest.payload</h3>
+<pre class="signature"><code>public Bytes payload()</code></pre>
+<p>The bytes the client sent.</p>
+<h4>Returns</h4>
+<p>the payload; empty for an empty request</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelRequest.belongsTo">
+<h3><span class="kind">method</span> LocalApplicationChannelRequest.belongsTo</h3>
+<pre class="signature"><code>public bool belongsTo(LocalChannelIdentity? owner)</code></pre>
+<p>Whether the request came from the server that <code>owner</code> marks.</p>
+<h4>Returns</h4>
+<p>false when <code>owner</code> is null or another server's token</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelServer">
+<h2><span class="kind">class</span> LocalApplicationChannelServer</h2>
+<pre class="signature"><code>class LocalApplicationChannelServer</code></pre>
+<p>The listening end of a channel, driven by the application's event loop.</p>
+<p>It owns its listening socket, its connections and its endpoint until <code>close</code> or the destructor.</p>
+<p class="see">See also: <a href="../../Net/IPC/LocalApplicationChannel.html#LocalApplicationChannelClient"><code>LocalApplicationChannelClient</code></a></p>
+<section class="symbol" id="LocalApplicationChannelServer.open">
+<h3><span class="kind">method</span> LocalApplicationChannelServer.open</h3>
+<pre class="signature"><code>class LocalApplicationChannelOpenResult open(string? path, LocalApplicationChannelConfiguration? configuration)</code></pre>
+<p>Starts a server at <code>path</code>.</p>
+<p>A socket of the effective user already at the path is probed: when a server answers there the result is already running, otherwise the socket is stale and is removed. Anything else at the path is a conflict and is left alone.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the endpoint's absolute path, in a directory private to the effective user</dd>
+<dt><code>configuration</code></dt><dd>the channel's limits; clients must use the same message limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>the listening server, or the reason there is none: invalid (null or unfit path, or a missing or invalid configuration), insecure parent, path conflict, already running, or resource failed</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelServer.poll">
+<h3><span class="kind">method</span> LocalApplicationChannelServer.poll</h3>
+<pre class="signature"><code>public LocalApplicationChannelPollResult poll()</code></pre>
+<p>Does one bounded round of the server's work without blocking.</p>
+<p>It accepts at most one waiting connection (none while every client slot is busy, and a peer of another user is dropped), closes connections idle past the timeout, reads and writes at most the configured bytes per poll, and returns the first complete request it finds. A request whose announced length is over the message limit, and a peer that closes or fails, only close that connection.</p>
+<h4>Returns</h4>
+<p>a request; idle or work remains when there is none; closed after <code>close</code>; failed on a listener error or when request numbers run out</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelServer.respond">
+<h3><span class="kind">method</span> LocalApplicationChannelServer.respond</h3>
+<pre class="signature"><code>public LocalApplicationChannelResponseResult respond(LocalApplicationChannelRequest? request, Bytes? response)</code></pre>
+<p>Queues the response to a request this server delivered.</p>
+<p>Nothing is written yet: later polls write the response and then close the connection. A request can be answered once.</p>
+<h4>Returns</h4>
+<p>queued; stale when no connection waits for this request any more; too large when <code>response</code> is over the message limit; invalid for a null argument or another server's request; closed after <code>close</code></p>
+</section>
+<section class="symbol" id="LocalApplicationChannelServer.close">
+<h3><span class="kind">method</span> LocalApplicationChannelServer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes every connection and the listener, and removes the endpoint if it is still the socket this server created.</p>
+<p>Responses not yet written are dropped. Calling it again does nothing.</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelPeerState">
+<h2><span class="kind">enum</span> LocalChannelPeerState</h2>
+<pre class="signature"><code>enum LocalChannelPeerState</code></pre>
+<p>Where one server connection is in its single transaction.</p>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_HEADER">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_HEADER</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_HEADER</code></pre>
+<p>Reading the request's four-byte length.</p>
+</section>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_BODY">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_BODY</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_BODY</code></pre>
+<p>Reading the request's payload.</p>
+</section>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_READY">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_READY</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_READY</code></pre>
+<p>The request is complete and not yet delivered.</p>
+</section>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_DELIVERED">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_DELIVERED</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_DELIVERED</code></pre>
+<p>The request was delivered and waits for its response.</p>
+</section>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_WRITING">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_WRITING</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_WRITING</code></pre>
+<p>Writing the response.</p>
+</section>
+<section class="symbol" id="LocalChannelPeerState.LOCAL_CHANNEL_CLOSED">
+<h3><span class="kind">value</span> LocalChannelPeerState.LOCAL_CHANNEL_CLOSED</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_CLOSED</code></pre>
+<p>The connection is closed.</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelPeer">
+<h2><span class="kind">class</span> LocalChannelPeer</h2>
+<pre class="signature"><code>class LocalChannelPeer</code></pre>
+<p>One server connection and its single request and response, which the server drives.</p>
+<p>The connection owns its socket and buffers; a request delivered from it holds its own copy of the payload.</p>
+<section class="symbol" id="LocalChannelPeer.LocalChannelPeer">
+<h3><span class="kind">constructor</span> LocalChannelPeer.LocalChannelPeer</h3>
+<pre class="signature"><code>public LocalChannelPeer(LocalChannelSocket socket, int maximumBytes)</code></pre>
+<p>A connection that starts by reading a request's length.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumBytes</code></dt><dd>the longest payload it accepts</dd>
+</dl>
+</section>
+<section class="symbol" id="LocalChannelPeer.closed">
+<h3><span class="kind">method</span> LocalChannelPeer.closed</h3>
+<pre class="signature"><code>public bool closed()</code></pre>
+<p>Whether the connection is closed.</p>
+<h4>Returns</h4>
+<p>true once closed for any reason</p>
+</section>
+<section class="symbol" id="LocalChannelPeer.ready">
+<h3><span class="kind">method</span> LocalChannelPeer.ready</h3>
+<pre class="signature"><code>public bool ready()</code></pre>
+<p>Whether a complete request waits to be delivered.</p>
+<h4>Returns</h4>
+<p>true between the last payload byte and <code>deliver</code></p>
+</section>
+<section class="symbol" id="LocalChannelPeer.matches">
+<h3><span class="kind">method</span> LocalChannelPeer.matches</h3>
+<pre class="signature"><code>public bool matches(unsigned long long identity)</code></pre>
+<p>Whether the connection waits for the response to request <code>identity</code>.</p>
+<h4>Returns</h4>
+<p>false once the response is queued or the connection closed</p>
+</section>
+<section class="symbol" id="LocalChannelPeer.expired">
+<h3><span class="kind">method</span> LocalChannelPeer.expired</h3>
+<pre class="signature"><code>public bool expired(long long now, int timeout)</code></pre>
+<p>Whether the connection went <code>timeout</code> milliseconds without progress.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>now</code></dt><dd>the current <code>MonotonicClock</code> milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>true also when either reading is negative or <code>now</code> is earlier than the last activity</p>
+</section>
+<section class="symbol" id="LocalChannelPeer.advance">
+<h3><span class="kind">method</span> LocalChannelPeer.advance</h3>
+<pre class="signature"><code>public int advance(int budget)</code></pre>
+<p>Reads the request or writes the response, without blocking, using at most <code>budget</code> bytes.</p>
+<p>It stops when the socket would block or a signal interrupts it. The connection closes when the peer closes or fails, when the announced length is over the limit, and after the whole response is written.</p>
+<h4>Returns</h4>
+<p>the budget left</p>
+</section>
+<section class="symbol" id="LocalChannelPeer.deliver">
+<h3><span class="kind">method</span> LocalChannelPeer.deliver</h3>
+<pre class="signature"><code>public LocalApplicationChannelRequest deliver(LocalChannelIdentity owner, unsigned long long identity)</code></pre>
+<p>Hands over the complete request and starts waiting for its response.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the token of the server delivering it</dd>
+<dt><code>identity</code></dt><dd>the request's number</dd>
+</dl>
+<h4>Returns</h4>
+<p>the request</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;local channel request is not ready&quot; when no complete request waits</li>
+</ul>
+</section>
+<section class="symbol" id="LocalChannelPeer.queue">
+<h3><span class="kind">method</span> LocalChannelPeer.queue</h3>
+<pre class="signature"><code>public bool queue(Bytes? response)</code></pre>
+<p>Frames a response for writing.</p>
+<h4>Returns</h4>
+<p>false when the connection does not wait for a response, or <code>response</code> is null or over the limit</p>
+</section>
+<section class="symbol" id="LocalChannelPeer.close">
+<h3><span class="kind">method</span> LocalChannelPeer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the connection and drops its buffer.</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelEndpoint">
+<h2><span class="kind">class</span> LocalChannelEndpoint</h2>
+<pre class="signature"><code>class LocalChannelEndpoint</code></pre>
+<p>The socket file a server binds, and the identity that lets it remove only that file again.</p>
+<p>A failed bind never gives the endpoint ownership of a file that was already at the path.</p>
+<section class="symbol" id="LocalChannelEndpoint.LocalChannelEndpoint">
+<h3><span class="kind">constructor</span> LocalChannelEndpoint.LocalChannelEndpoint</h3>
+<pre class="signature"><code>public LocalChannelEndpoint(string path)</code></pre>
+<p>An endpoint at <code>path</code> for the effective user, owning nothing yet.</p>
+</section>
+<section class="symbol" id="LocalChannelEndpoint.prepare">
+<h3><span class="kind">method</span> LocalChannelEndpoint.prepare</h3>
+<pre class="signature"><code>public LocalApplicationChannelInternalOpen prepare(int* errOut)</code></pre>
+<p>Makes the path free for a new server, removing a stale socket of this user.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written</dd>
+</dl>
+<h4>Returns</h4>
+<p>opened when the path is free; already running when a server answers there; path conflict when anything else is there or the path cannot be checked or cleared</p>
+</section>
+<section class="symbol" id="LocalChannelEndpoint.bindListener">
+<h3><span class="kind">method</span> LocalChannelEndpoint.bindListener</h3>
+<pre class="signature"><code>public bool bindListener(LocalChannelSocket listener, int maximumClients, int* errOut)</code></pre>
+<p>Binds <code>listener</code> to the path and records the new file's identity.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumClients</code></dt><dd>the listen backlog</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the socket is bound, private and listening</p>
+</section>
+<section class="symbol" id="LocalChannelEndpoint.close">
+<h3><span class="kind">method</span> LocalChannelEndpoint.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Removes the socket file if this endpoint created it and it is still the same file.</p>
+<p>Calling it again does nothing.</p>
+</section>
+</section>
+<section class="symbol" id="LocalApplicationChannelClient">
+<h2><span class="kind">class</span> LocalApplicationChannelClient</h2>
+<pre class="signature"><code>class LocalApplicationChannelClient</code></pre>
+<p>The client end of a channel: one request and its response, synchronously.</p>
+<p class="see">See also: <a href="../../Net/IPC/LocalApplicationChannel.html#LocalApplicationChannelServer"><code>LocalApplicationChannelServer</code></a></p>
+<section class="symbol" id="LocalApplicationChannelClient.request">
+<h3><span class="kind">method</span> LocalApplicationChannelClient.request</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult request(string? path, Bytes? request, LocalApplicationChannelConfiguration? configuration, int timeoutMilliseconds)</code></pre>
+<p>Connects to the server at <code>path</code>, sends <code>request</code> and waits for the response, all within one deadline.</p>
+<p>Before connecting it checks that the path's directory is private to the effective user and that the endpoint is a socket of that user with no group or other permission; after connecting, that the server runs as that user. The call blocks until the response arrives, a step fails, or the deadline passes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the server's endpoint</dd>
+<dt><code>request</code></dt><dd>the payload to send, at most the message limit</dd>
+<dt><code>configuration</code></dt><dd>the limits; use the server's message limit</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>the deadline for the whole exchange, 1 to 300000</dd>
+</dl>
+<h4>Returns</h4>
+<p>completed with the response, or the reason there is none: invalid (a null, empty or unfit path, a null or oversized request, an invalid configuration, or a timeout out of range), unavailable (no server, or the connection was refused), security rejected, timed out, I/O failed, protocol failed, or response too large</p>
+</section>
+<section class="symbol" id="LocalApplicationChannelClient.failure">
+<h3><span class="kind">method</span> LocalApplicationChannelClient.failure</h3>
+<pre class="signature"><code>class LocalApplicationChannelClientResult failure(bool protocol, int err)</code></pre>
+<p>The result for a failed send or read.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>protocol</code></dt><dd>true when the failure was while reading the response</dd>
+<dt><code>err</code></dt><dd>the <code>errno</code> value</dd>
+</dl>
+<h4>Returns</h4>
+<p>timed out for <code>ETIMEDOUT</code>; otherwise protocol failed when <code>protocol</code> is true, I/O failed when it is false</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelFrame">
+<h2><span class="kind">class</span> LocalChannelFrame</h2>
+<pre class="signature"><code>class LocalChannelFrame</code></pre>
+<p>The channel's four-byte big-endian length prefix.</p>
+<p>Limits are checked before a body is allocated, and a length of 0 is an empty message, not the end of the stream.</p>
+<section class="symbol" id="LocalChannelFrame.encode">
+<h3><span class="kind">method</span> LocalChannelFrame.encode</h3>
+<pre class="signature"><code>class void encode(unsigned char* header, uint length)</code></pre>
+<p>Writes <code>length</code> as four big-endian bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>header</code></dt><dd>memory that holds at least four bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="LocalChannelFrame.decode">
+<h3><span class="kind">method</span> LocalChannelFrame.decode</h3>
+<pre class="signature"><code>class uint decode(const unsigned char* header)</code></pre>
+<p>Reads four big-endian bytes as a length.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>header</code></dt><dd>memory that holds at least four bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="LocalChannelFrame.decodeBytes">
+<h3><span class="kind">method</span> LocalChannelFrame.decodeBytes</h3>
+<pre class="signature"><code>class uint decodeBytes(Bytes header)</code></pre>
+<p>Reads the first four bytes of <code>header</code> as a big-endian length.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>header</code></dt><dd>at least four bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelReadKind">
+<h2><span class="kind">enum</span> LocalChannelReadKind</h2>
+<pre class="signature"><code>enum LocalChannelReadKind</code></pre>
+<p>What a bounded local-socket read observed.</p>
+<section class="symbol" id="LocalChannelReadKind.LOCAL_CHANNEL_READ_DATA">
+<h3><span class="kind">value</span> LocalChannelReadKind.LOCAL_CHANNEL_READ_DATA</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_READ_DATA</code></pre>
+<p>At least one byte arrived.</p>
+</section>
+<section class="symbol" id="LocalChannelReadKind.LOCAL_CHANNEL_READ_EOF">
+<h3><span class="kind">value</span> LocalChannelReadKind.LOCAL_CHANNEL_READ_EOF</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_READ_EOF</code></pre>
+<p>The peer closed its sending side and the receive buffer is empty.</p>
+</section>
+<section class="symbol" id="LocalChannelReadKind.LOCAL_CHANNEL_READ_TIMED_OUT">
+<h3><span class="kind">value</span> LocalChannelReadKind.LOCAL_CHANNEL_READ_TIMED_OUT</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_READ_TIMED_OUT</code></pre>
+<p>The absolute deadline expired before the receive.</p>
+</section>
+<section class="symbol" id="LocalChannelReadKind.LOCAL_CHANNEL_READ_FAILED">
+<h3><span class="kind">value</span> LocalChannelReadKind.LOCAL_CHANNEL_READ_FAILED</h3>
+<pre class="signature"><code>LOCAL_CHANNEL_READ_FAILED</code></pre>
+<p>The arguments, socket, clock, or I/O operation failed.</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelReadResult">
+<h2><span class="kind">class</span> LocalChannelReadResult</h2>
+<pre class="signature"><code>class LocalChannelReadResult</code></pre>
+<p>The bytes or status from one <code>LocalChannelSocket.readChunk</code> call.</p>
+<section class="symbol" id="LocalChannelReadResult.kind">
+<h3><span class="kind">field</span> LocalChannelReadResult.kind</h3>
+<pre class="signature"><code>public LocalChannelReadKind kind</code></pre>
+<p>The status of this read.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.bytes">
+<h3><span class="kind">field</span> LocalChannelReadResult.bytes</h3>
+<pre class="signature"><code>public Bytes? bytes</code></pre>
+<p>The owned bytes for a data result. Other outcomes carry null.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.nativeError">
+<h3><span class="kind">field</span> LocalChannelReadResult.nativeError</h3>
+<pre class="signature"><code>public int nativeError</code></pre>
+<p>Zero for data and EOF, ETIMEDOUT for the deadline, or the system error.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.Data">
+<h3><span class="kind">method</span> LocalChannelReadResult.Data</h3>
+<pre class="signature"><code>class LocalChannelReadResult Data(Bytes bytes)</code></pre>
+<p>Holds the bytes received from the socket.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.End">
+<h3><span class="kind">method</span> LocalChannelReadResult.End</h3>
+<pre class="signature"><code>class LocalChannelReadResult End()</code></pre>
+<p>Reports a drained socket whose peer finished sending.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.TimedOut">
+<h3><span class="kind">method</span> LocalChannelReadResult.TimedOut</h3>
+<pre class="signature"><code>class LocalChannelReadResult TimedOut()</code></pre>
+<p>Reports expiry of the caller's absolute deadline.</p>
+</section>
+<section class="symbol" id="LocalChannelReadResult.Failed">
+<h3><span class="kind">method</span> LocalChannelReadResult.Failed</h3>
+<pre class="signature"><code>class LocalChannelReadResult Failed(int nativeError)</code></pre>
+<p>Reports the error from validation, polling, or receiving.</p>
+</section>
+</section>
+<section class="symbol" id="LocalChannelSocket">
+<h2><span class="kind">class</span> LocalChannelSocket</h2>
+<pre class="signature"><code>class LocalChannelSocket</code></pre>
+<p>One Unix-domain stream socket of the channel, owned until <code>close</code> or the destructor.</p>
+<p>Every operation is nonblocking; the waiting ones share one monotonic deadline across connecting, sending and receiving, including retries after a signal. <code>connectTo</code>, <code>probe</code>, <code>writeBytes</code> and <code>readExactBytes</code> write a failure's <code>errno</code> value through <code>errOut</code> only when the caller passes one.</p>
+<section class="symbol" id="LocalChannelSocket.LocalChannelSocket">
+<h3><span class="kind">constructor</span> LocalChannelSocket.LocalChannelSocket</h3>
+<pre class="signature"><code>public LocalChannelSocket()</code></pre>
+<p>A socket object that holds no socket yet.</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.validPath">
+<h3><span class="kind">method</span> LocalChannelSocket.validPath</h3>
+<pre class="signature"><code>class bool validPath(string? path)</code></pre>
+<p>Whether <code>path</code> can be a channel endpoint.</p>
+<h4>Returns</h4>
+<p>true for an absolute path of at least two bytes, without a trailing slash, that fits the system's socket address (at most 103 bytes on Apple's systems, 107 on Linux)</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.privateParent">
+<h3><span class="kind">method</span> LocalChannelSocket.privateParent</h3>
+<pre class="signature"><code>class bool privateParent(string path, int* errOut)</code></pre>
+<p>Whether the directory that holds <code>path</code> is private to the effective user.</p>
+<p>The directory itself must be a directory (not a symbolic link to one), owned by the effective user, with no permission for group or others.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value is written: <code>EINVAL</code> for an unfit path, <code>ENOENT</code> for a missing directory, <code>EACCES</code> for one that is not private</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the directory qualifies</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.privateEndpoint">
+<h3><span class="kind">method</span> LocalChannelSocket.privateEndpoint</h3>
+<pre class="signature"><code>class bool privateEndpoint(string path, int* errOut)</code></pre>
+<p>Whether <code>path</code> is a socket of the effective user, with no permission for group or others, in a directory private to that user.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value is written; <code>ENOENT</code> when the directory or the socket is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether both qualify</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.create">
+<h3><span class="kind">method</span> LocalChannelSocket.create</h3>
+<pre class="signature"><code>public bool create(int* errOut)</code></pre>
+<p>Opens a new nonblocking Unix-domain stream socket that child processes do not inherit, closing any socket held before.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>errOut</code></dt><dd>where <code>EIO</code> is written when the system gives no socket</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the socket is open and configured</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.connectTo">
+<h3><span class="kind">method</span> LocalChannelSocket.connectTo</h3>
+<pre class="signature"><code>public bool connectTo(string path, long long deadline, int* errOut = null)</code></pre>
+<p>Connects to the server at <code>path</code> before the deadline and checks that it runs as the effective user.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written: <code>ETIMEDOUT</code> when the deadline passed, <code>EACCES</code> for a server of another user</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the connection is up and trusted</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.probe">
+<h3><span class="kind">method</span> LocalChannelSocket.probe</h3>
+<pre class="signature"><code>public int probe(string path, int* errOut = null)</code></pre>
+<p>Tries once, without waiting, whether a server answers at <code>path</code>, then closes the probe socket.</p>
+<h4>Returns</h4>
+<p>1 when something accepts or is accepting the connection, 0 when the connection is refused or nothing is there, -1 on any other failure</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.bindAndSecure">
+<h3><span class="kind">method</span> LocalChannelSocket.bindAndSecure</h3>
+<pre class="signature"><code>public bool bindAndSecure(string path, int maximumClients, unsigned long long user, unsigned long long* devOut, unsigned long long* inoOut, int* errOut)</code></pre>
+<p>Binds the socket to <code>path</code>, makes the file mode <code>0o600</code> and starts listening.</p>
+<p>After binding it checks that the file is a socket owned by <code>user</code>, and after listening that it is still the same file and private.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumClients</code></dt><dd>the listen backlog</dd>
+<dt><code>devOut</code></dt><dd>where the new file's device is written</dd>
+<dt><code>inoOut</code></dt><dd>where the new file's inode is written</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written; <code>EACCES</code> when a check fails</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether every step succeeded</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.acceptPeer">
+<h3><span class="kind">method</span> LocalChannelSocket.acceptPeer</h3>
+<pre class="signature"><code>public LocalChannelSocket? acceptPeer(int* errOut)</code></pre>
+<p>Accepts one waiting connection of the effective user, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>errOut</code></dt><dd>receives a system error, or 0 when no peer is waiting, a signal interrupted accept, or the peer belongs to another user</dd>
+</dl>
+<h4>Returns</h4>
+<p>the connection, configured like <code>create</code>'s socket, or null when none was waiting, accepting failed, or the peer runs as another user (that connection is closed)</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.readAvailable">
+<h3><span class="kind">method</span> LocalChannelSocket.readAvailable</h3>
+<pre class="signature"><code>public Bytes? readAvailable(int maximum = 16384)</code></pre>
+<p>Reads what has arrived, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximum</code></dt><dd>the most bytes to read; at most 16384 are read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; empty when nothing has arrived or a signal interrupted the read; null when the peer closed</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Local socket read size must be positive&quot; when <code>maximum</code> is less than 1</li>
+<li>&quot;Local socket read failed&quot; when the read fails</li>
+</ul>
+</section>
+<section class="symbol" id="LocalChannelSocket.readChunk">
+<h3><span class="kind">method</span> LocalChannelSocket.readChunk</h3>
+<pre class="signature"><code>public LocalChannelReadResult readChunk(int maximumBytes, long long deadline)</code></pre>
+<p>Waits until at least one byte is readable, the peer finishes, or the absolute <code>MonotonicClock</code> deadline expires. Each call consumes at most min(maximumBytes, 16384) bytes in one receive. An expired deadline leaves queued data untouched. After a hangup, queued bytes are returned before EOF.</p>
+<p>Use one reader at a time. Close the socket after that reader has returned. A nonpositive maximum reports EINVAL first. A closed socket reports EBADF. Failure to read the monotonic clock reports EIO.</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.writeBytes">
+<h3><span class="kind">method</span> LocalChannelSocket.writeBytes</h3>
+<pre class="signature"><code>public bool writeBytes(Bytes? data, long long deadline, int* errOut = null)</code></pre>
+<p>Sends every byte of <code>data</code> before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for null data or when the peer closed, the deadline passed or the send failed first; some bytes may have been sent</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.readExactBytes">
+<h3><span class="kind">method</span> LocalChannelSocket.readExactBytes</h3>
+<pre class="signature"><code>public Bytes? readExactBytes(int length, long long deadline, int* errOut = null)</code></pre>
+<p>Reads exactly <code>length</code> bytes before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes, or null for a negative length or when the peer closed, the deadline passed or the read failed first</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.readSome">
+<h3><span class="kind">method</span> LocalChannelSocket.readSome</h3>
+<pre class="signature"><code>public int readSome(unsigned char* buffer, int length, int* errOut)</code></pre>
+<p>One receive into a buffer, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>buffer</code></dt><dd>memory that holds at least <code>length</code> bytes</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, 0 when the peer closed, -2 when nothing has arrived or a signal interrupted it, -1 on failure</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.writeSome">
+<h3><span class="kind">method</span> LocalChannelSocket.writeSome</h3>
+<pre class="signature"><code>public int writeSome(const unsigned char* buffer, int length, int* errOut)</code></pre>
+<p>One send from a buffer, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>buffer</code></dt><dd>memory that holds at least <code>length</code> bytes</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes sent, -2 when the socket cannot take any now or a signal interrupted it, -1 on failure</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.transferRaw">
+<h3><span class="kind">method</span> LocalChannelSocket.transferRaw</h3>
+<pre class="signature"><code>public bool transferRaw(unsigned char* buffer, int length, bool writing, long long deadline, int* errOut)</code></pre>
+<p>Moves exactly <code>length</code> bytes in one direction before the deadline, waiting whenever the socket is not ready.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>buffer</code></dt><dd>the bytes to send, or memory for <code>length</code> bytes to receive</dd>
+<dt><code>writing</code></dt><dd>true to send, false to receive</dd>
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+<dt><code>errOut</code></dt><dd>where the <code>errno</code> value of a failure is written: <code>ETIMEDOUT</code> when the deadline passed, <code>EIO</code> when the peer closed</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether every byte moved</p>
+</section>
+<section class="symbol" id="LocalChannelSocket.close">
+<h3><span class="kind">method</span> LocalChannelSocket.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Shuts the connection down and closes the socket.</p>
+<p>Calling it again does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IView · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IView</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.IView;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Common geometry, eligibility, input registration and teardown for native views.</p>
+<ul class="contents">
+<li><a href="#ViewCursorKind"><code>ViewCursorKind</code></a> <span class="kind">enum</span> Standard pointer cursor shapes selectable per view.</li>
+<li><a href="#CursorImage"><code>CursorImage</code></a> <span class="kind">class</span> Custom RGBA pixel cursor with hotspot coordinates in image pixels.</li>
+<li><a href="#WindowExposure"><code>WindowExposure</code></a> <span class="kind">enum</span> Describes whether the native window can currently expose its content.</li>
+<li><a href="#WindowExposureReason"><code>WindowExposureReason</code></a> <span class="kind">enum</span> Identifies the condition that prevents a window from exposing content.</li>
+<li><a href="#ViewInteractionState"><code>ViewInteractionState</code></a> <span class="kind">class</span> Snapshot of a view's local settings, inherited eligibility, exposure and revision.</li>
+<li><a href="#IViewPointerHandler"><code>IViewPointerHandler</code></a> <span class="kind">interface</span> Synchronous native input. True consumes the event; false leaves normal platform dispatch intact. Coordinates are view-local top-left logical points. A consumed press captures its matching drag/release, including outside the view. Subscribe after attaching to a window. Detaching cancels current capture but preserves the subscription for reattachment. Capture also ends on release, focus loss, registration cancellation or close.</li>
+<li><a href="#IViewScrollHandler"><code>IViewScrollHandler</code></a> <span class="kind">interface</span> Receives a scroll event and reports whether the view handled it.</li>
+<li><a href="#IViewMagnifyHandler"><code>IViewMagnifyHandler</code></a> <span class="kind">interface</span> Receives a magnification gesture and reports whether the view handled it.</li>
+<li><a href="#IViewTouchHandler"><code>IViewTouchHandler</code></a> <span class="kind">interface</span> Raw touch frames (see AppTouchEvent and GUI.touchCapability()). A frame stream starts when the first finger touches the view's surface and ends when no touch is active; the view that consumed a stream's first frame keeps the rest of it. Recognizers in Library.UI.Native.TouchGestures turn frames into pinch, pan, rotate and swipe gestures. Scroll and magnify events still arrive for the same fingers.</li>
+<li><a href="#IViewTouchGestureHandler"><code>IViewTouchGestureHandler</code></a> <span class="kind">interface</span> An onTouch subscriber may also accept compositor gestures where the OS supplies transformations without individual contacts. TouchGestureSet implements both interfaces. A raw-only handler receives contact frames.</li>
+<li><a href="#IView"><code>IView</code></a> <span class="kind">interface</span> Native view contract. Layout uses logical points from the parent's top-left. Fitting sizes are native minima: an unconstrained dimension may be zero. Measure before arranging; attachment and subtree ownership belong to the container. Visibility is the view's own flag, not a promise of on-screen exposure. Interface aliases refer to the same view and observe its close. An attached view must be detached before an alias can close it; its owning container closes it during subtree shutdown. close() starts shutdown once; Pending retains ownership and requires pollClose() on the UI executor. Polling never starts shutdown or retries a failed native operation. Hiding preserves the local flag but ends effective input eligibility; no subscription replays initial state. State revisions let a subscriber discard observations no newer than its getter snapshot. Occlusion alone does not cancel editing. COMPLETE forbids further callback entry.</li>
+<li><a href="#IViewInteractionStateHandler"><code>IViewInteractionStateHandler</code></a> <span class="kind">interface</span> Observes changes to the view's effective input and layout eligibility.</li>
+</ul>
+<section class="symbol" id="ViewCursorKind">
+<h2><span class="kind">enum</span> ViewCursorKind</h2>
+<pre class="signature"><code>enum ViewCursorKind</code></pre>
+<p>Standard pointer cursor shapes selectable per view.</p>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_DEFAULT">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_DEFAULT</h3>
+<pre class="signature"><code>VIEW_CURSOR_DEFAULT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_TEXT">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_TEXT</h3>
+<pre class="signature"><code>VIEW_CURSOR_TEXT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_POINTER">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_POINTER</h3>
+<pre class="signature"><code>VIEW_CURSOR_POINTER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_CROSSHAIR">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_CROSSHAIR</h3>
+<pre class="signature"><code>VIEW_CURSOR_CROSSHAIR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_RESIZE_EW">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_RESIZE_EW</h3>
+<pre class="signature"><code>VIEW_CURSOR_RESIZE_EW</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_RESIZE_NS">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_RESIZE_NS</h3>
+<pre class="signature"><code>VIEW_CURSOR_RESIZE_NS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_OPEN_HAND">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_OPEN_HAND</h3>
+<pre class="signature"><code>VIEW_CURSOR_OPEN_HAND</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_CLOSED_HAND">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_CLOSED_HAND</h3>
+<pre class="signature"><code>VIEW_CURSOR_CLOSED_HAND</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_RESIZE_NWSE">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_RESIZE_NWSE</h3>
+<pre class="signature"><code>VIEW_CURSOR_RESIZE_NWSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ViewCursorKind.VIEW_CURSOR_RESIZE_NESW">
+<h3><span class="kind">value</span> ViewCursorKind.VIEW_CURSOR_RESIZE_NESW</h3>
+<pre class="signature"><code>VIEW_CURSOR_RESIZE_NESW</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CursorImage">
+<h2><span class="kind">class</span> CursorImage</h2>
+<pre class="signature"><code>class CursorImage</code></pre>
+<p>Custom RGBA pixel cursor with hotspot coordinates in image pixels.</p>
+<section class="symbol" id="CursorImage.image">
+<h3><span class="kind">field</span> CursorImage.image</h3>
+<pre class="signature"><code>public Image image</code></pre>
+<p>Straight-alpha RGBA8888 cursor image.</p>
+</section>
+<section class="symbol" id="CursorImage.hotX">
+<h3><span class="kind">field</span> CursorImage.hotX</h3>
+<pre class="signature"><code>public int hotX</code></pre>
+<p>Horizontal hotspot offset from the image's left edge in pixels.</p>
+</section>
+<section class="symbol" id="CursorImage.hotY">
+<h3><span class="kind">field</span> CursorImage.hotY</h3>
+<pre class="signature"><code>public int hotY</code></pre>
+<p>Vertical hotspot offset from the image's top edge in pixels.</p>
+</section>
+<section class="symbol" id="CursorImage.CursorImage">
+<h3><span class="kind">constructor</span> CursorImage.CursorImage</h3>
+<pre class="signature"><code>public CursorImage(Image image, int hotX = 0, int hotY = 0)</code></pre>
+<p>Builds a pixel cursor descriptor with the given hotspot.</p>
+</section>
+</section>
+<section class="symbol" id="WindowExposure">
+<h2><span class="kind">enum</span> WindowExposure</h2>
+<pre class="signature"><code>enum WindowExposure</code></pre>
+<p>Describes whether the native window can currently expose its content.</p>
+<section class="symbol" id="WindowExposure.WINDOW_EXPOSURE_EXPOSED">
+<h3><span class="kind">value</span> WindowExposure.WINDOW_EXPOSURE_EXPOSED</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_EXPOSED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowExposure.WINDOW_EXPOSURE_NOT_EXPOSED">
+<h3><span class="kind">value</span> WindowExposure.WINDOW_EXPOSURE_NOT_EXPOSED</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_NOT_EXPOSED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowExposure.WINDOW_EXPOSURE_UNKNOWN">
+<h3><span class="kind">value</span> WindowExposure.WINDOW_EXPOSURE_UNKNOWN</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_UNKNOWN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowExposureReason">
+<h2><span class="kind">enum</span> WindowExposureReason</h2>
+<pre class="signature"><code>enum WindowExposureReason</code></pre>
+<p>Identifies the condition that prevents a window from exposing content.</p>
+<section class="symbol" id="WindowExposureReason.WINDOW_EXPOSURE_REASON_NONE">
+<h3><span class="kind">value</span> WindowExposureReason.WINDOW_EXPOSURE_REASON_NONE</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_REASON_NONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowExposureReason.WINDOW_EXPOSURE_REASON_HIDDEN">
+<h3><span class="kind">value</span> WindowExposureReason.WINDOW_EXPOSURE_REASON_HIDDEN</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_REASON_HIDDEN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowExposureReason.WINDOW_EXPOSURE_REASON_MINIMIZED">
+<h3><span class="kind">value</span> WindowExposureReason.WINDOW_EXPOSURE_REASON_MINIMIZED</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_REASON_MINIMIZED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowExposureReason.WINDOW_EXPOSURE_REASON_OCCLUDED">
+<h3><span class="kind">value</span> WindowExposureReason.WINDOW_EXPOSURE_REASON_OCCLUDED</h3>
+<pre class="signature"><code>WINDOW_EXPOSURE_REASON_OCCLUDED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ViewInteractionState">
+<h2><span class="kind">class</span> ViewInteractionState</h2>
+<pre class="signature"><code>class ViewInteractionState</code></pre>
+<p>Snapshot of a view's local settings, inherited eligibility, exposure and revision.</p>
+<section class="symbol" id="ViewInteractionState.localVisible">
+<h3><span class="kind">field</span> ViewInteractionState.localVisible</h3>
+<pre class="signature"><code>public bool localVisible</code></pre>
+<p>Visibility requested directly on this view.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.localEnabled">
+<h3><span class="kind">field</span> ViewInteractionState.localEnabled</h3>
+<pre class="signature"><code>public bool localEnabled</code></pre>
+<p>Enabled state requested directly on this view.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.inheritedEligible">
+<h3><span class="kind">field</span> ViewInteractionState.inheritedEligible</h3>
+<pre class="signature"><code>public bool inheritedEligible</code></pre>
+<p>Whether the view's ancestry permits it to receive input.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.effectiveEligible">
+<h3><span class="kind">field</span> ViewInteractionState.effectiveEligible</h3>
+<pre class="signature"><code>public bool effectiveEligible</code></pre>
+<p>Whether the view can currently accept input after local and inherited restrictions.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.layoutParticipating">
+<h3><span class="kind">field</span> ViewInteractionState.layoutParticipating</h3>
+<pre class="signature"><code>public bool layoutParticipating</code></pre>
+<p>Whether the view participates in the current layout.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.exposure">
+<h3><span class="kind">field</span> ViewInteractionState.exposure</h3>
+<pre class="signature"><code>public WindowExposure exposure</code></pre>
+<p>Current exposure of the containing window.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.faulted">
+<h3><span class="kind">field</span> ViewInteractionState.faulted</h3>
+<pre class="signature"><code>public bool faulted</code></pre>
+<p>Whether the provider reports a fault affecting this view.</p>
+</section>
+<section class="symbol" id="ViewInteractionState.stateRevision">
+<h3><span class="kind">field</span> ViewInteractionState.stateRevision</h3>
+<pre class="signature"><code>public long long stateRevision</code></pre>
+<p>Monotonic revision of this state snapshot.</p>
+</section>
+</section>
+<section class="symbol" id="IViewPointerHandler">
+<h2><span class="kind">interface</span> IViewPointerHandler</h2>
+<pre class="signature"><code>interface IViewPointerHandler</code></pre>
+<p>Synchronous native input. True consumes the event; false leaves normal platform dispatch intact. Coordinates are view-local top-left logical points. A consumed press captures its matching drag/release, including outside the view. Subscribe after attaching to a window. Detaching cancels current capture but preserves the subscription for reattachment. Capture also ends on release, focus loss, registration cancellation or close.</p>
+<section class="symbol" id="IViewPointerHandler.pointer">
+<h3><span class="kind">method</span> IViewPointerHandler.pointer</h3>
+<pre class="signature"><code>@ui bool pointer(AppPointerEvent event)</code></pre>
+<p>Handles a view-local pointer event and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IViewScrollHandler">
+<h2><span class="kind">interface</span> IViewScrollHandler</h2>
+<pre class="signature"><code>interface IViewScrollHandler</code></pre>
+<p>Receives a scroll event and reports whether the view handled it.</p>
+<section class="symbol" id="IViewScrollHandler.scroll">
+<h3><span class="kind">method</span> IViewScrollHandler.scroll</h3>
+<pre class="signature"><code>@ui bool scroll(AppScrollEvent event)</code></pre>
+<p>Handles a scroll delta and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IViewMagnifyHandler">
+<h2><span class="kind">interface</span> IViewMagnifyHandler</h2>
+<pre class="signature"><code>interface IViewMagnifyHandler</code></pre>
+<p>Receives a magnification gesture and reports whether the view handled it.</p>
+<section class="symbol" id="IViewMagnifyHandler.magnify">
+<h3><span class="kind">method</span> IViewMagnifyHandler.magnify</h3>
+<pre class="signature"><code>@ui bool magnify(AppMagnifyEvent event)</code></pre>
+<p>Handles a magnification event and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IViewTouchHandler">
+<h2><span class="kind">interface</span> IViewTouchHandler</h2>
+<pre class="signature"><code>interface IViewTouchHandler</code></pre>
+<p>Raw touch frames (see AppTouchEvent and GUI.touchCapability()). A frame stream starts when the first finger touches the view's surface and ends when no touch is active; the view that consumed a stream's first frame keeps the rest of it. Recognizers in Library.UI.Native.TouchGestures turn frames into pinch, pan, rotate and swipe gestures. Scroll and magnify events still arrive for the same fingers.</p>
+<section class="symbol" id="IViewTouchHandler.touches">
+<h3><span class="kind">method</span> IViewTouchHandler.touches</h3>
+<pre class="signature"><code>@ui bool touches(AppTouchEvent event)</code></pre>
+<p>Handles a touch frame and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IViewTouchGestureHandler">
+<h2><span class="kind">interface</span> IViewTouchGestureHandler</h2>
+<pre class="signature"><code>interface IViewTouchGestureHandler</code></pre>
+<p>An onTouch subscriber may also accept compositor gestures where the OS supplies transformations without individual contacts. TouchGestureSet implements both interfaces. A raw-only handler receives contact frames.</p>
+<section class="symbol" id="IViewTouchGestureHandler.touchGesture">
+<h3><span class="kind">method</span> IViewTouchGestureHandler.touchGesture</h3>
+<pre class="signature"><code>@ui bool touchGesture(AppTouchEvent event)</code></pre>
+<p>Handles a native gesture and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IView">
+<h2><span class="kind">interface</span> IView</h2>
+<pre class="signature"><code>interface IView</code></pre>
+<p>Native view contract. Layout uses logical points from the parent's top-left. Fitting sizes are native minima: an unconstrained dimension may be zero. Measure before arranging; attachment and subtree ownership belong to the container. Visibility is the view's own flag, not a promise of on-screen exposure. Interface aliases refer to the same view and observe its close. An attached view must be detached before an alias can close it; its owning container closes it during subtree shutdown. close() starts shutdown once; Pending retains ownership and requires pollClose() on the UI executor. Polling never starts shutdown or retries a failed native operation. Hiding preserves the local flag but ends effective input eligibility; no subscription replays initial state. State revisions let a subscriber discard observations no newer than its getter snapshot. Occlusion alone does not cancel editing. COMPLETE forbids further callback entry.</p>
+<h4>Example: Hide a view while preserving its handle</h4>
+<pre class="example"><code>import Library.UI.Native;
+
+GUI.initialize();
+var label = GUI.createLabel(&quot;Hint&quot;);
+label.setVisible(false);
+if (!label.isOpen()) { return 1; }
+GUI.close();</code></pre>
+<section class="symbol" id="IView.interactionState">
+<h3><span class="kind">method</span> IView.interactionState</h3>
+<pre class="signature"><code>ViewInteractionState interactionState()</code></pre>
+<p>Returns a snapshot of effective visibility, layout and input eligibility.</p>
+</section>
+<section class="symbol" id="IView.onInteractionStateChanged">
+<h3><span class="kind">method</span> IView.onInteractionStateChanged</h3>
+<pre class="signature"><code>ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for effective interaction-state changes.</p>
+</section>
+<section class="symbol" id="IView.isOpen">
+<h3><span class="kind">method</span> IView.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Reports whether the underlying native resource remains open.</p>
+</section>
+<section class="symbol" id="IView.fittingWidth">
+<h3><span class="kind">method</span> IView.fittingWidth</h3>
+<pre class="signature"><code>double fittingWidth()</code></pre>
+<p>Width requested by the native view when laid out to fit its content.</p>
+</section>
+<section class="symbol" id="IView.fittingHeight">
+<h3><span class="kind">method</span> IView.fittingHeight</h3>
+<pre class="signature"><code>double fittingHeight()</code></pre>
+<p>Height requested by the native view when laid out to fit its content.</p>
+</section>
+<section class="symbol" id="IView.arrange">
+<h3><span class="kind">method</span> IView.arrange</h3>
+<pre class="signature"><code>void arrange(double x, double y, double width, double height)</code></pre>
+<p>Places the view at the requested logical rectangle.</p>
+</section>
+<section class="symbol" id="IView.isVisible">
+<h3><span class="kind">method</span> IView.isVisible</h3>
+<pre class="signature"><code>bool isVisible()</code></pre>
+<p>Reports the visibility of the native object.</p>
+</section>
+<section class="symbol" id="IView.setVisible">
+<h3><span class="kind">method</span> IView.setVisible</h3>
+<pre class="signature"><code>void setVisible(bool visible)</code></pre>
+<p>Sets the view's locally requested visibility.</p>
+</section>
+<section class="symbol" id="IView.setCursor">
+<h3><span class="kind">method</span> IView.setCursor</h3>
+<pre class="signature"><code>void setCursor(ViewCursorKind kind)</code></pre>
+<p>Selects a standard pointer cursor shape for this view.</p>
+</section>
+<section class="symbol" id="IView.setPixelCursor">
+<h3><span class="kind">method</span> IView.setPixelCursor</h3>
+<pre class="signature"><code>bool setPixelCursor(CursorImage? image)</code></pre>
+<p>Installs a per-view RGBA pixel cursor (or clears back to the system cursor when null); returns false when the platform forbids arbitrary bitmap cursors.</p>
+</section>
+<section class="symbol" id="IView.setAccessibilityLabel">
+<h3><span class="kind">method</span> IView.setAccessibilityLabel</h3>
+<pre class="signature"><code>void setAccessibilityLabel(string label)</code></pre>
+<p>Sets the accessibility label spoken by screen readers; an empty string clears it.</p>
+</section>
+<section class="symbol" id="IView.accessibilityLabel">
+<h3><span class="kind">method</span> IView.accessibilityLabel</h3>
+<pre class="signature"><code>string accessibilityLabel()</code></pre>
+<p>Returns the accessibility label last set on this view, or an empty string when none.</p>
+</section>
+<section class="symbol" id="IView.setToolTip">
+<h3><span class="kind">method</span> IView.setToolTip</h3>
+<pre class="signature"><code>void setToolTip(string text)</code></pre>
+<p>Sets native hover help text for this view; an empty string removes it.</p>
+</section>
+<section class="symbol" id="IView.toolTip">
+<h3><span class="kind">method</span> IView.toolTip</h3>
+<pre class="signature"><code>string toolTip()</code></pre>
+<p>Returns the hover help text last set on this view, or an empty string when none.</p>
+</section>
+<section class="symbol" id="IView.onPointer">
+<h3><span class="kind">method</span> IView.onPointer</h3>
+<pre class="signature"><code>ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for view-local pointer events.</p>
+</section>
+<section class="symbol" id="IView.onScroll">
+<h3><span class="kind">method</span> IView.onScroll</h3>
+<pre class="signature"><code>ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for native wheel or trackpad scrolling.</p>
+</section>
+<section class="symbol" id="IView.onMagnify">
+<h3><span class="kind">method</span> IView.onMagnify</h3>
+<pre class="signature"><code>ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for native magnification gestures.</p>
+</section>
+<section class="symbol" id="IView.onTouch">
+<h3><span class="kind">method</span> IView.onTouch</h3>
+<pre class="signature"><code>ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for touch input.</p>
+</section>
+<section class="symbol" id="IView.close">
+<h3><span class="kind">method</span> IView.close</h3>
+<pre class="signature"><code>CallbackCancellation close()</code></pre>
+<p>Begins teardown of the view and its callback registrations.</p>
+</section>
+<section class="symbol" id="IView.pollClose">
+<h3><span class="kind">method</span> IView.pollClose</h3>
+<pre class="signature"><code>CallbackCancellation pollClose()</code></pre>
+<p>Returns the current completion state of pending native teardown.</p>
+</section>
+</section>
+<section class="symbol" id="IViewInteractionStateHandler">
+<h2><span class="kind">interface</span> IViewInteractionStateHandler</h2>
+<pre class="signature"><code>interface IViewInteractionStateHandler</code></pre>
+<p>Observes changes to the view's effective input and layout eligibility.</p>
+<section class="symbol" id="IViewInteractionStateHandler.interactionChanged">
+<h3><span class="kind">method</span> IViewInteractionStateHandler.interactionChanged</h3>
+<pre class="signature"><code>@ui void interactionChanged(ViewInteractionState state)</code></pre>
+<p>Receives an updated snapshot of view eligibility and exposure.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

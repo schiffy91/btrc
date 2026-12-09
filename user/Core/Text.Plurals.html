@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text.Plurals · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Text.Plurals</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Text.Plurals;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>First-party Unicode CLDR 46.1.0 cardinal and ordinal plural rules.</p>
+<p>Evaluates integer and decimal plural operands in pure BTRC with zero C shims, zero third-party dependencies, and zero heap allocation during integer rule evaluation.</p>
+<ul class="contents">
+<li><a href="#PluralKind"><code>PluralKind</code></a> <span class="kind">enum</span> Whether a plural lookup evaluates cardinal counts or ordinal ranks.</li>
+<li><a href="#PluralCategory"><code>PluralCategory</code></a> <span class="kind">enum</span> Unicode CLDR plural category.</li>
+<li><a href="#PluralOperands"><code>PluralOperands</code></a> <span class="kind">class</span> Parsed LDML plural operands for exact integer or decimal evaluation.</li>
+<li><a href="#Plurals"><code>Plurals</code></a> <span class="kind">class</span> Unicode CLDR plural rule lookup, BCP-47 locale negotiation, and compact ICU MessageFormat plural formatting.</li>
+</ul>
+<section class="symbol" id="PluralKind">
+<h2><span class="kind">enum</span> PluralKind</h2>
+<pre class="signature"><code>enum PluralKind</code></pre>
+<p>Whether a plural lookup evaluates cardinal counts or ordinal ranks.</p>
+<section class="symbol" id="PluralKind.PLURAL_CARDINAL">
+<h3><span class="kind">value</span> PluralKind.PLURAL_CARDINAL</h3>
+<pre class="signature"><code>PLURAL_CARDINAL = 0</code></pre>
+<p>Cardinal quantity (1 item, 2 items).</p>
+</section>
+<section class="symbol" id="PluralKind.PLURAL_ORDINAL">
+<h3><span class="kind">value</span> PluralKind.PLURAL_ORDINAL</h3>
+<pre class="signature"><code>PLURAL_ORDINAL = 1</code></pre>
+<p>Ordinal rank (1st, 2nd, 3rd).</p>
+</section>
+</section>
+<section class="symbol" id="PluralCategory">
+<h2><span class="kind">enum</span> PluralCategory</h2>
+<pre class="signature"><code>enum PluralCategory</code></pre>
+<p>Unicode CLDR plural category.</p>
+<section class="symbol" id="PluralCategory.PLURAL_ZERO">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_ZERO</h3>
+<pre class="signature"><code>PLURAL_ZERO = 0</code></pre>
+<p>Category <code>zero</code>.</p>
+</section>
+<section class="symbol" id="PluralCategory.PLURAL_ONE">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_ONE</h3>
+<pre class="signature"><code>PLURAL_ONE = 1</code></pre>
+<p>Category <code>one</code>.</p>
+</section>
+<section class="symbol" id="PluralCategory.PLURAL_TWO">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_TWO</h3>
+<pre class="signature"><code>PLURAL_TWO = 2</code></pre>
+<p>Category <code>two</code>.</p>
+</section>
+<section class="symbol" id="PluralCategory.PLURAL_FEW">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_FEW</h3>
+<pre class="signature"><code>PLURAL_FEW = 3</code></pre>
+<p>Category <code>few</code>.</p>
+</section>
+<section class="symbol" id="PluralCategory.PLURAL_MANY">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_MANY</h3>
+<pre class="signature"><code>PLURAL_MANY = 4</code></pre>
+<p>Category <code>many</code>.</p>
+</section>
+<section class="symbol" id="PluralCategory.PLURAL_OTHER">
+<h3><span class="kind">value</span> PluralCategory.PLURAL_OTHER</h3>
+<pre class="signature"><code>PLURAL_OTHER = 5</code></pre>
+<p>Default fallback category <code>other</code>.</p>
+</section>
+</section>
+<section class="symbol" id="PluralOperands">
+<h2><span class="kind">class</span> PluralOperands</h2>
+<pre class="signature"><code>class PluralOperands</code></pre>
+<p>Parsed LDML plural operands for exact integer or decimal evaluation.</p>
+<section class="symbol" id="PluralOperands.fromInt">
+<h3><span class="kind">method</span> PluralOperands.fromInt</h3>
+<pre class="signature"><code>class PluralOperands fromInt(long long count)</code></pre>
+<p>Builds exact operands from a signed 64-bit integer.</p>
+</section>
+<section class="symbol" id="PluralOperands.fromDecimal">
+<h3><span class="kind">method</span> PluralOperands.fromDecimal</h3>
+<pre class="signature"><code>class PluralOperands fromDecimal(string literal)</code></pre>
+<p>Parses exact operands from an ASCII decimal string (e.g. &quot;1.50&quot;, &quot;1e6&quot;).</p>
+</section>
+<section class="symbol" id="PluralOperands.evaluate">
+<h3><span class="kind">method</span> PluralOperands.evaluate</h3>
+<pre class="signature"><code>public PluralCategory evaluate(string localeTag, PluralKind kind = PLURAL_CARDINAL)</code></pre>
+<p>Evaluates the CLDR plural category for <code>localeTag</code> and <code>kind</code>.</p>
+</section>
+</section>
+<section class="symbol" id="Plurals">
+<h2><span class="kind">class</span> Plurals</h2>
+<pre class="signature"><code>class Plurals</code></pre>
+<p>Unicode CLDR plural rule lookup, BCP-47 locale negotiation, and compact ICU MessageFormat plural formatting.</p>
+<section class="symbol" id="Plurals.cardinalInt">
+<h3><span class="kind">method</span> Plurals.cardinalInt</h3>
+<pre class="signature"><code>class PluralCategory cardinalInt(string localeTag, long long count)</code></pre>
+<p>Cardinal plural category for an integer count.</p>
+</section>
+<section class="symbol" id="Plurals.ordinalInt">
+<h3><span class="kind">method</span> Plurals.ordinalInt</h3>
+<pre class="signature"><code>class PluralCategory ordinalInt(string localeTag, long long count)</code></pre>
+<p>Ordinal plural category for an integer rank.</p>
+</section>
+<section class="symbol" id="Plurals.cardinalDecimal">
+<h3><span class="kind">method</span> Plurals.cardinalDecimal</h3>
+<pre class="signature"><code>class PluralCategory cardinalDecimal(string localeTag, string numberText)</code></pre>
+<p>Cardinal plural category for an exact decimal string (e.g. &quot;1.0&quot; vs &quot;1.5&quot;).</p>
+</section>
+<section class="symbol" id="Plurals.ordinalDecimal">
+<h3><span class="kind">method</span> Plurals.ordinalDecimal</h3>
+<pre class="signature"><code>class PluralCategory ordinalDecimal(string localeTag, string numberText)</code></pre>
+<p>Ordinal plural category for an exact decimal string.</p>
+</section>
+<section class="symbol" id="Plurals.categoryName">
+<h3><span class="kind">method</span> Plurals.categoryName</h3>
+<pre class="signature"><code>class string categoryName(PluralCategory category)</code></pre>
+<p>Canonical CLDR name (&quot;zero&quot;, &quot;one&quot;, &quot;two&quot;, &quot;few&quot;, &quot;many&quot;, &quot;other&quot;).</p>
+</section>
+<section class="symbol" id="Plurals.normalizeTag">
+<h3><span class="kind">method</span> Plurals.normalizeTag</h3>
+<pre class="signature"><code>class string normalizeTag(string tag)</code></pre>
+<p>Canonicalizes a POSIX or BCP-47 locale tag (strips .UTF-8 / @variant, replaces '_' with '-', lowercases language, title-cases script, uppercases region).</p>
+</section>
+<section class="symbol" id="Plurals.matchLocale">
+<h3><span class="kind">method</span> Plurals.matchLocale</h3>
+<pre class="signature"><code>class string matchLocale(Vector&lt;string&gt; available, Vector&lt;string&gt; preferred, string fallback = &quot;en&quot;)</code></pre>
+<p>Selects the best matching locale from <code>available</code> given <code>preferred</code> tags.</p>
+</section>
+<section class="symbol" id="Plurals.formatInt">
+<h3><span class="kind">method</span> Plurals.formatInt</h3>
+<pre class="signature"><code>class string formatInt(string localeTag, string pattern, string varName, long long count, bool ordinal = false)</code></pre>
+<p>Formats a compact ICU MessageFormat plural/selectordinal block: e.g. &quot;{count, plural, =0 {No photos} one {# photo} other {# photos}}&quot;.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

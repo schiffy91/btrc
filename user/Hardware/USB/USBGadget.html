@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBGadget · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBGadget</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBGadget;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge unsupported" title="macOS: unsupported">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>This machine as a USB device.</p>
+<p>A <code>USBGadget</code> puts a <code>USBVirtualDevice</code> on one of the machine's USB device controllers, a port that can act as a device such as a USB-C port in device mode, so the host at the other end of the cable sees real hardware. The kernel answers enumeration from the device's description; class and vendor requests and the endpoints' packets go to the device's <code>IUSBFunction</code>, as they do over USB/IP.</p>
+<p>The gadget is driven by a loop: wait on the descriptors <code>watch</code> or <code>watchIn</code> gives, then call <code>step</code>. Nothing in it blocks, so one loop can serve a gadget beside other work.</p>
+<p>The Linux provider describes the device in configfs (<code>/sys/kernel/config/usb_gadget/&lt;name&gt;</code>), mounts a FunctionFS instance for its one function at <code>/run/usb-gadget-&lt;name&gt;</code>, and binds a controller from <code>/sys/class/udc</code>. It needs root, a mounted configfs, and the <code>libcomposite</code> and <code>usb_f_fs</code> modules. Endpoint transfers are queued with the kernel's asynchronous I/O and their completions arrive on an eventfd. The function carries descriptors for full, high and SuperSpeed. The controller chooses the endpoint numbers, so a host reads them from the configuration descriptor (<code>USBEndpoint.listed</code>). Each endpoint transfer carries at most the endpoint's <code>maxPacket</code> bytes, and at most 1024.</p>
+<p>A host-to-device request that carries data is accepted by reading it, so the device can refuse only a request without data; its answer to a request with data is ignored.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> macOS exposes USB host devices and interfaces. Apps cannot publish a USB gadget through a device controller.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Apps cannot set the descriptors or functions iOS and iPadOS present through the USB port.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> USB function controllers require a function driver. Windows has no user-mode API to publish gadget descriptors.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> Android reserves gadget configuration for the system USB service. An app cannot publish its own USB function.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers cannot configure host USB gadget controllers.</p>
+<h4>Example: Waiting for a host to configure the device</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBGadget;
+import Library.Hardware.USB.USBVirtualDevice;
+import Library.Net.Sockets;
+
+class Quiet implements IUSBFunction {
+	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+
+	public bool produce(int endpoint, Bytes packet) { return false; }
+
+	public void consume(int endpoint, Bytes packet) {}
+}
+
+int main() {
+	if (!USBGadget.supported() || USBGadget.controllers().isEmpty()) { return 0; }
+	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named(&quot;btrc&quot;, &quot;Quiet&quot;, &quot;0001&quot;);
+	USBGadget gadget = USBGadget.open(USBVirtualDevice(description, Quiet()), &quot;quiet&quot;);
+	PollSet waiting = PollSet();
+	for (int round = 0; round &lt; 500 &amp;&amp; !gadget.connected(); round++) {
+		waiting.clear();
+		gadget.watchIn(waiting);
+		waiting.wait(10);
+		gadget.step();
+	}
+	bool seen = gadget.connected();
+	gadget.close();
+	return seen ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#USBGadget"><code>USBGadget</code></a> <span class="kind">class</span> A virtual device presented on one of this machine's USB device controllers.</li>
+</ul>
+<section class="symbol" id="USBGadget">
+<h2><span class="kind">class</span> USBGadget</h2>
+<pre class="signature"><code>class USBGadget</code></pre>
+<p>A virtual device presented on one of this machine's USB device controllers.</p>
+<p>The object owns the gadget: <code>close</code>, or the destructor, unbinds the controller and takes the gadget apart. Drive it from one thread.</p>
+<section class="symbol" id="USBGadget.supported">
+<h3><span class="kind">method</span> USBGadget.supported</h3>
+<pre class="signature"><code>class bool supported()</code></pre>
+<p>Whether this target can act as a USB device at all.</p>
+<h4>Returns</h4>
+<p>true on Linux; false on macOS, iOS and iPadOS</p>
+</section>
+<section class="symbol" id="USBGadget.controllers">
+<h3><span class="kind">method</span> USBGadget.controllers</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; controllers()</code></pre>
+<p>The device controllers this machine has now.</p>
+<h4>Returns</h4>
+<p>their names in sorted order, such as &quot;dwc3.1.auto&quot; or &quot;dummy_udc.0&quot;; empty on a machine whose ports are hosts only, or whose port is not in device mode</p>
+</section>
+<section class="symbol" id="USBGadget.validName">
+<h3><span class="kind">method</span> USBGadget.validName</h3>
+<pre class="signature"><code>class bool validName(string? name)</code></pre>
+<p>Whether the name is a valid single configfs entry.</p>
+</section>
+<section class="symbol" id="USBGadget.remove">
+<h3><span class="kind">method</span> USBGadget.remove</h3>
+<pre class="signature"><code>class void remove(string name)</code></pre>
+<p>Takes apart a gadget of this name that a crashed process left behind.</p>
+<p>It unbinds the controller, unmounts the function and removes the configfs directories, ignoring what is already gone. It needs root.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the gadget's name, as given to <code>open</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>for an invalid gadget name</li>
+</ul>
+</section>
+<section class="symbol" id="USBGadget.open">
+<h3><span class="kind">method</span> USBGadget.open</h3>
+<pre class="signature"><code>class USBGadget open(USBVirtualDevice device, string name, string controller = &quot;&quot;)</code></pre>
+<p>Presents a device on a controller as the gadget <code>name</code>.</p>
+<p>A gadget of that name left behind earlier is replaced. If any step fails, what was built is taken apart before the error is thrown.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>device</code></dt><dd>the device; the gadget keeps it</dd>
+<dt><code>name</code></dt><dd>the gadget's name: its configfs directory and FunctionFS instance</dd>
+<dt><code>controller</code></dt><dd>the controller to bind, or &quot;&quot; for the first of <code>controllers()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the open gadget, bound and visible to the host</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>device</code> or <code>name</code> is missing, when the machine has no device controller, when configfs or FunctionFS refuse a step (without root, configfs, <code>libcomposite</code> or <code>usb_f_fs</code>), or when the controller refuses the gadget because another one holds it</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> Throws: the Apple provider cannot build a gadget.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Throws: the Apple provider cannot build a gadget.</p>
+</section>
+<section class="symbol" id="USBGadget.isOpen">
+<h3><span class="kind">method</span> USBGadget.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the gadget is open.</p>
+<h4>Returns</h4>
+<p>true from <code>open</code> until <code>close</code></p>
+</section>
+<section class="symbol" id="USBGadget.connected">
+<h3><span class="kind">method</span> USBGadget.connected</h3>
+<pre class="signature"><code>public bool connected()</code></pre>
+<p>Whether a host has configured the device.</p>
+<h4>Returns</h4>
+<p>true from the moment the host enables the function until it disables it or the controller unbinds</p>
+</section>
+<section class="symbol" id="USBGadget.watch">
+<h3><span class="kind">method</span> USBGadget.watch</h3>
+<pre class="signature"><code>public int watch(struct pollfd* descriptors, int capacity)</code></pre>
+<p>Fills <code>descriptors</code> with what to wait on for readability before the next <code>step</code>.</p>
+<p>They are the function's control endpoint and the transfer notifier.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptors</code></dt><dd>a borrowed array of at least <code>capacity</code> entries</dd>
+<dt><code>capacity</code></dt><dd>the room in <code>descriptors</code>; at least 2</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number filled: 2, or 0 when the gadget is closed or <code>capacity</code> is below 2</p>
+<p class="see">See also: <a href="../../Hardware/USB/USBGadget.html#USBGadget.watchIn"><code>watchIn</code></a></p>
+</section>
+<section class="symbol" id="USBGadget.watchIn">
+<h3><span class="kind">method</span> USBGadget.watchIn</h3>
+<pre class="signature"><code>public int watchIn(PollSet set)</code></pre>
+<p>Adds what to wait on before the next <code>step</code> to a <code>PollSet</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>set</code></dt><dd>the set to add to; it needs room for two descriptors</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number added: 2, or 0 when <code>set</code> is null or full or the gadget is closed</p>
+<p class="see">See also: <a href="../../Hardware/USB/USBGadget.html#USBGadget.watch"><code>watch</code></a></p>
+</section>
+<section class="symbol" id="USBGadget.step">
+<h3><span class="kind">method</span> USBGadget.step</h3>
+<pre class="signature"><code>public void step()</code></pre>
+<p>Does what is due without blocking: answers the host's requests, hands arrived packets to the device, and starts the next transfer on every idle endpoint.</p>
+<p>An OUT endpoint always has a read queued; an IN endpoint sends what the device's <code>produce</code> has ready. Nothing moves until a host configures the device.</p>
+</section>
+<section class="symbol" id="USBGadget.close">
+<h3><span class="kind">method</span> USBGadget.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Leaves the controller and takes the gadget apart; the host sees the device unplugged.</p>
+<p>The device is reset. A second call does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

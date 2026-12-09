@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SymbolRasterizer · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SymbolRasterizer</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.SymbolRasterizer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Analytical signed-distance vector icon rasterizer built on <code>Library.Media.Image</code> primitives.</p>
+<p><code>SymbolRasterizer</code> draws crisp anti-aliased RGBA icons and circular or rounded-rectangle badges identically across macOS, Windows, Linux, iOS, Android and Web without system symbol fonts or third-party graphics libraries.</p>
+<ul class="contents">
+<li><a href="#SymbolKind"><code>SymbolKind</code></a> <span class="kind">enum</span> Portable icon glyphs drawn analytically by <code>SymbolRasterizer</code>.</li>
+<li><a href="#SymbolRasterizer"><code>SymbolRasterizer</code></a> <span class="kind">class</span> Stateless analytical SDF rasterizer for portable UI symbols and badges.</li>
+</ul>
+<section class="symbol" id="SymbolKind">
+<h2><span class="kind">enum</span> SymbolKind</h2>
+<pre class="signature"><code>enum SymbolKind</code></pre>
+<p>Portable icon glyphs drawn analytically by <code>SymbolRasterizer</code>.</p>
+<section class="symbol" id="SymbolKind.SYMBOL_SEARCH">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_SEARCH</h3>
+<pre class="signature"><code>SYMBOL_SEARCH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CLOSE">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CLOSE</h3>
+<pre class="signature"><code>SYMBOL_CLOSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_PLUS">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_PLUS</h3>
+<pre class="signature"><code>SYMBOL_PLUS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_MINUS">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_MINUS</h3>
+<pre class="signature"><code>SYMBOL_MINUS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CHECK">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CHECK</h3>
+<pre class="signature"><code>SYMBOL_CHECK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_PLAY">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_PLAY</h3>
+<pre class="signature"><code>SYMBOL_PLAY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_PAUSE">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_PAUSE</h3>
+<pre class="signature"><code>SYMBOL_PAUSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_STOP">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_STOP</h3>
+<pre class="signature"><code>SYMBOL_STOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_RECORD">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_RECORD</h3>
+<pre class="signature"><code>SYMBOL_RECORD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CHEVRON_LEFT">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CHEVRON_LEFT</h3>
+<pre class="signature"><code>SYMBOL_CHEVRON_LEFT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CHEVRON_RIGHT">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CHEVRON_RIGHT</h3>
+<pre class="signature"><code>SYMBOL_CHEVRON_RIGHT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CHEVRON_UP">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CHEVRON_UP</h3>
+<pre class="signature"><code>SYMBOL_CHEVRON_UP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_CHEVRON_DOWN">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_CHEVRON_DOWN</h3>
+<pre class="signature"><code>SYMBOL_CHEVRON_DOWN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_FOLDER">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_FOLDER</h3>
+<pre class="signature"><code>SYMBOL_FOLDER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_FILE">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_FILE</h3>
+<pre class="signature"><code>SYMBOL_FILE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_GEAR">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_GEAR</h3>
+<pre class="signature"><code>SYMBOL_GEAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_LOCK">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_LOCK</h3>
+<pre class="signature"><code>SYMBOL_LOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_SHIELD">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_SHIELD</h3>
+<pre class="signature"><code>SYMBOL_SHIELD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_GLOBE">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_GLOBE</h3>
+<pre class="signature"><code>SYMBOL_GLOBE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_REFRESH">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_REFRESH</h3>
+<pre class="signature"><code>SYMBOL_REFRESH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_VOLUME">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_VOLUME</h3>
+<pre class="signature"><code>SYMBOL_VOLUME</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_MUTE">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_MUTE</h3>
+<pre class="signature"><code>SYMBOL_MUTE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_SLIDERS">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_SLIDERS</h3>
+<pre class="signature"><code>SYMBOL_SLIDERS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_SUN">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_SUN</h3>
+<pre class="signature"><code>SYMBOL_SUN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_MOON">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_MOON</h3>
+<pre class="signature"><code>SYMBOL_MOON</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_INFO">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_INFO</h3>
+<pre class="signature"><code>SYMBOL_INFO</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_WARNING">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_WARNING</h3>
+<pre class="signature"><code>SYMBOL_WARNING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_TERMINAL">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_TERMINAL</h3>
+<pre class="signature"><code>SYMBOL_TERMINAL</code></pre>
+<p>Rounded console window with <code>&gt;_</code> shell prompt glyph.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_DISPLAY">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_DISPLAY</h3>
+<pre class="signature"><code>SYMBOL_DISPLAY</code></pre>
+<p>Desktop monitor display with neck and base stand glyph.</p>
+</section>
+<section class="symbol" id="SymbolKind.SYMBOL_ELLIPSIS">
+<h3><span class="kind">value</span> SymbolKind.SYMBOL_ELLIPSIS</h3>
+<pre class="signature"><code>SYMBOL_ELLIPSIS</code></pre>
+<p>Three horizontally centered overflow-menu dots (<code>...</code>).</p>
+</section>
+</section>
+<section class="symbol" id="SymbolRasterizer">
+<h2><span class="kind">class</span> SymbolRasterizer</h2>
+<pre class="signature"><code>class SymbolRasterizer</code></pre>
+<p>Stateless analytical SDF rasterizer for portable UI symbols and badges.</p>
+<p>All drawing uses <code>Image</code> signed-distance primitives in normalized coordinates, so symbols stay sharp at 1x, 2x and 3x backing scales on every target platform.</p>
+<h4>Example: Rasterize an icon and a circular badge</h4>
+<pre class="example"><code>import Library.Media.Image;
+import Library.UI.Native.SymbolRasterizer;
+
+var icon = SymbolRasterizer.rasterize(SYMBOL_SEARCH, 32, RGBA(240, 240, 245, 255));
+if (icon.width != 32 || icon.height != 32) { return 1; }
+var term = SymbolRasterizer.rasterize(SYMBOL_TERMINAL, 24, RGBA(220, 224, 232, 255));
+var disp = SymbolRasterizer.rasterize(SYMBOL_DISPLAY, 24, RGBA(220, 224, 232, 255));
+var more = SymbolRasterizer.rasterize(SYMBOL_ELLIPSIS, 24, RGBA(220, 224, 232, 255));
+if (term.width != 24 || disp.width != 24 || more.pixel(12, 12).alpha == 0) { return 1; }
+var pill = SymbolRasterizer.badge(SYMBOL_CHECK, 32, RGBA(40, 160, 80, 255), RGBA(255, 255, 255, 255));
+if (pill.pixel(16, 16).alpha != 255) { return 1; }</code></pre>
+<section class="symbol" id="SymbolRasterizer.rasterize">
+<h3><span class="kind">method</span> SymbolRasterizer.rasterize</h3>
+<pre class="signature"><code>class Image rasterize(SymbolKind kind, int pixelSize, RGBA color, double strokeWidth = 0.0)</code></pre>
+<p>Rasterizes one portable vector symbol onto a transparent square RGBA8 image.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>which glyph to draw</dd>
+<dt><code>pixelSize</code></dt><dd>width and height of the output raster in pixels, 1 to 4096</dd>
+<dt><code>color</code></dt><dd>straight-alpha foreground colour</dd>
+<dt><code>strokeWidth</code></dt><dd>outline thickness in pixels; 0 or less auto-scales from <code>pixelSize</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a newly allocated <code>pixelSize</code> x <code>pixelSize</code> RGBA8 image</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>pixelSize</code> is outside 1..4096, <code>color</code> is null or <code>strokeWidth</code> is not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SymbolRasterizer.rasterizeHandle">
+<h3><span class="kind">method</span> SymbolRasterizer.rasterizeHandle</h3>
+<pre class="signature"><code>class IImageHandle rasterizeHandle(SymbolKind kind, int pixelSize, RGBA color, double strokeWidth = 0.0)</code></pre>
+<p>Rasterizes one portable vector symbol and converts it into a native image handle.</p>
+<p>Safe to call from any thread without initializing <code>GUI</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>which glyph to draw</dd>
+<dt><code>pixelSize</code></dt><dd>width and height of the output raster in pixels, 1 to 4096</dd>
+<dt><code>color</code></dt><dd>straight-alpha foreground colour</dd>
+<dt><code>strokeWidth</code></dt><dd>outline thickness in pixels; 0 or less auto-scales from <code>pixelSize</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a newly created platform image handle holding the rasterized symbol</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>pixelSize</code> is outside 1..4096, <code>color</code> is null or <code>strokeWidth</code> is not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SymbolRasterizer.badge">
+<h3><span class="kind">method</span> SymbolRasterizer.badge</h3>
+<pre class="signature"><code>class Image badge(SymbolKind kind, int pixelSize, RGBA background, RGBA foreground, double cornerRadius = -1.0)</code></pre>
+<p>Rasterizes a circular or rounded-rectangle badge with a centered vector symbol.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>which glyph to center inside the badge</dd>
+<dt><code>pixelSize</code></dt><dd>width and height of the output raster in pixels, 1 to 4096</dd>
+<dt><code>background</code></dt><dd>straight-alpha badge fill colour</dd>
+<dt><code>foreground</code></dt><dd>straight-alpha symbol colour</dd>
+<dt><code>cornerRadius</code></dt><dd>rounded-rectangle radius in pixels; negative values draw a circle</dd>
+</dl>
+<h4>Returns</h4>
+<p>a newly allocated <code>pixelSize</code> x <code>pixelSize</code> RGBA8 image</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>pixelSize</code> is outside 1..4096, a colour is null or <code>cornerRadius</code> is not finite</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

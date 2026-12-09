@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.optimization.exceptions.Effects · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.optimization.exceptions.Effects</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ErrorClause"><code>ErrorClause</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorEdge"><code>ErrorEdge</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorFunctionFlow"><code>ErrorFunctionFlow</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorUnitInputs"><code>ErrorUnitInputs</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorEffectSolution"><code>ErrorEffectSolution</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorEffectAnalysis"><code>ErrorEffectAnalysis</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ErrorClause">
+<h2><span class="kind">class</span> ErrorClause</h2>
+<pre class="signature"><code>class ErrorClause</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorClause.head">
+<h3><span class="kind">field</span> ErrorClause.head</h3>
+<pre class="signature"><code>public string head</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.first">
+<h3><span class="kind">field</span> ErrorClause.first</h3>
+<pre class="signature"><code>public string first</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.second">
+<h3><span class="kind">field</span> ErrorClause.second</h3>
+<pre class="signature"><code>public string second</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.ErrorClause">
+<h3><span class="kind">constructor</span> ErrorClause.ErrorClause</h3>
+<pre class="signature"><code>public ErrorClause(string head, string first, string second = &quot;1&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.row">
+<h3><span class="kind">method</span> ErrorClause.row</h3>
+<pre class="signature"><code>public string row()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.validAtom">
+<h3><span class="kind">method</span> ErrorClause.validAtom</h3>
+<pre class="signature"><code>class bool validAtom(string atom)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorClause.fromRow">
+<h3><span class="kind">method</span> ErrorClause.fromRow</h3>
+<pre class="signature"><code>class ErrorClause? fromRow(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorEdge">
+<h2><span class="kind">class</span> ErrorEdge</h2>
+<pre class="signature"><code>class ErrorEdge</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorEdge.label">
+<h3><span class="kind">field</span> ErrorEdge.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.condition">
+<h3><span class="kind">field</span> ErrorEdge.condition</h3>
+<pre class="signature"><code>public string condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.region">
+<h3><span class="kind">field</span> ErrorEdge.region</h3>
+<pre class="signature"><code>public string region</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.guard">
+<h3><span class="kind">field</span> ErrorEdge.guard</h3>
+<pre class="signature"><code>public IRNode? guard</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.call">
+<h3><span class="kind">field</span> ErrorEdge.call</h3>
+<pre class="signature"><code>public IRNode? call</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.enter">
+<h3><span class="kind">field</span> ErrorEdge.enter</h3>
+<pre class="signature"><code>public IRNode? enter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.leave">
+<h3><span class="kind">field</span> ErrorEdge.leave</h3>
+<pre class="signature"><code>public IRNode? leave</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.target">
+<h3><span class="kind">field</span> ErrorEdge.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.afterHolder">
+<h3><span class="kind">field</span> ErrorEdge.afterHolder</h3>
+<pre class="signature"><code>public IRNode? afterHolder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.afterIndex">
+<h3><span class="kind">field</span> ErrorEdge.afterIndex</h3>
+<pre class="signature"><code>public int afterIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEdge.ErrorEdge">
+<h3><span class="kind">constructor</span> ErrorEdge.ErrorEdge</h3>
+<pre class="signature"><code>public ErrorEdge(string label, string condition, string region)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorFunctionFlow">
+<h2><span class="kind">class</span> ErrorFunctionFlow</h2>
+<pre class="signature"><code>class ErrorFunctionFlow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorFunctionFlow.owner">
+<h3><span class="kind">field</span> ErrorFunctionFlow.owner</h3>
+<pre class="signature"><code>public IRFunction owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.edges">
+<h3><span class="kind">field</span> ErrorFunctionFlow.edges</h3>
+<pre class="signature"><code>public Vector&lt;ErrorEdge&gt; edges</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.handlers">
+<h3><span class="kind">field</span> ErrorFunctionFlow.handlers</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; handlers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.rethrows">
+<h3><span class="kind">field</span> ErrorFunctionFlow.rethrows</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; rethrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.rethrowAtoms">
+<h3><span class="kind">field</span> ErrorFunctionFlow.rethrowAtoms</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; rethrowAtoms</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.epilogues">
+<h3><span class="kind">field</span> ErrorFunctionFlow.epilogues</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; epilogues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.raises">
+<h3><span class="kind">field</span> ErrorFunctionFlow.raises</h3>
+<pre class="signature"><code>public bool raises</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.thunkTarget">
+<h3><span class="kind">field</span> ErrorFunctionFlow.thunkTarget</h3>
+<pre class="signature"><code>public string thunkTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.ErrorFunctionFlow">
+<h3><span class="kind">constructor</span> ErrorFunctionFlow.ErrorFunctionFlow</h3>
+<pre class="signature"><code>public ErrorFunctionFlow(IRFunction owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorFunctionFlow.hasErrorStructure">
+<h3><span class="kind">method</span> ErrorFunctionFlow.hasErrorStructure</h3>
+<pre class="signature"><code>public bool hasErrorStructure()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorUnitInputs">
+<h2><span class="kind">class</span> ErrorUnitInputs</h2>
+<pre class="signature"><code>class ErrorUnitInputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorUnitInputs.clauses">
+<h3><span class="kind">field</span> ErrorUnitInputs.clauses</h3>
+<pre class="signature"><code>public Vector&lt;ErrorClause&gt; clauses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorUnitInputs.hasRaise">
+<h3><span class="kind">field</span> ErrorUnitInputs.hasRaise</h3>
+<pre class="signature"><code>public bool hasRaise</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorUnitInputs.mentions">
+<h3><span class="kind">field</span> ErrorUnitInputs.mentions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; mentions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorUnitInputs.ErrorUnitInputs">
+<h3><span class="kind">constructor</span> ErrorUnitInputs.ErrorUnitInputs</h3>
+<pre class="signature"><code>public ErrorUnitInputs()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorEffectSolution">
+<h2><span class="kind">class</span> ErrorEffectSolution</h2>
+<pre class="signature"><code>class ErrorEffectSolution</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorEffectSolution.unit">
+<h3><span class="kind">field</span> ErrorEffectSolution.unit</h3>
+<pre class="signature"><code>public string unit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.statics">
+<h3><span class="kind">field</span> ErrorEffectSolution.statics</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; statics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.reads">
+<h3><span class="kind">field</span> ErrorEffectSolution.reads</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; reads</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.ownedEntries">
+<h3><span class="kind">field</span> ErrorEffectSolution.ownedEntries</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; ownedEntries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.atoms">
+<h3><span class="kind">field</span> ErrorEffectSolution.atoms</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; atoms</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.ErrorEffectSolution">
+<h3><span class="kind">constructor</span> ErrorEffectSolution.ErrorEffectSolution</h3>
+<pre class="signature"><code>public ErrorEffectSolution(Map&lt;string, bool&gt; atoms)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.symbol">
+<h3><span class="kind">method</span> ErrorEffectSolution.symbol</h3>
+<pre class="signature"><code>public string symbol(string atom)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.holds">
+<h3><span class="kind">method</span> ErrorEffectSolution.holds</h3>
+<pre class="signature"><code>public bool holds(string atom)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.mayThrow">
+<h3><span class="kind">method</span> ErrorEffectSolution.mayThrow</h3>
+<pre class="signature"><code>public bool mayThrow(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.declarationEffect">
+<h3><span class="kind">method</span> ErrorEffectSolution.declarationEffect</h3>
+<pre class="signature"><code>public bool declarationEffect(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.project">
+<h3><span class="kind">method</span> ErrorEffectSolution.project</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; project(Map&lt;string, bool&gt; mentions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.markEntryHandler">
+<h3><span class="kind">method</span> ErrorEffectSolution.markEntryHandler</h3>
+<pre class="signature"><code>public void markEntryHandler(string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectSolution.lines">
+<h3><span class="kind">method</span> ErrorEffectSolution.lines</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lines()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis">
+<h2><span class="kind">class</span> ErrorEffectAnalysis</h2>
+<pre class="signature"><code>class ErrorEffectAnalysis</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorEffectAnalysis.hostedAbi">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.runtimeHelpers">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.runtimeHelpers</h3>
+<pre class="signature"><code>private RuntimeHelperCatalog runtimeHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.defined">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.defined</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; defined</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.realtimeSafeExternals">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.realtimeSafeExternals</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; realtimeSafeExternals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.labelHolders">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.labelHolders</h3>
+<pre class="signature"><code>private Map&lt;string, IRNode&gt; labelHolders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.labelIndexes">
+<h3><span class="kind">field</span> ErrorEffectAnalysis.labelIndexes</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; labelIndexes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.ErrorEffectAnalysis">
+<h3><span class="kind">constructor</span> ErrorEffectAnalysis.ErrorEffectAnalysis</h3>
+<pre class="signature"><code>public ErrorEffectAnalysis(HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.handlerLabel">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.handlerLabel</h3>
+<pre class="signature"><code>class bool handlerLabel(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.finallyPending">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.finallyPending</h3>
+<pre class="signature"><code>class bool finallyPending(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.finallyState">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.finallyState</h3>
+<pre class="signature"><code>class bool finallyState(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.tryRetain">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.tryRetain</h3>
+<pre class="signature"><code>class bool tryRetain(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.functions">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.functions</h3>
+<pre class="signature"><code>public Vector&lt;IRFunction&gt; functions(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.flows">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.flows</h3>
+<pre class="signature"><code>public Vector&lt;ErrorFunctionFlow&gt; flows(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.hasDirectForeignCall">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.hasDirectForeignCall</h3>
+<pre class="signature"><code>private bool hasDirectForeignCall(Vector&lt;ErrorFunctionFlow&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.clauses">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.clauses</h3>
+<pre class="signature"><code>public Vector&lt;ErrorClause&gt; clauses(Vector&lt;ErrorFunctionFlow&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.entryHandler">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.entryHandler</h3>
+<pre class="signature"><code>class string entryHandler(string thunk)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.unitSolution">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.unitSolution</h3>
+<pre class="signature"><code>public ErrorEffectSolution unitSolution(IRModule module, string group, Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.unitInputs">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.unitInputs</h3>
+<pre class="signature"><code>public ErrorUnitInputs unitInputs(IRModule module, string group)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.solveUnits">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.solveUnits</h3>
+<pre class="signature"><code>class ErrorEffectSolution solveUnits(Vector&lt;ErrorClause&gt; clauses)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.solveArchive">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.solveArchive</h3>
+<pre class="signature"><code>public ErrorEffectSolution solveArchive(IRModule module, Vector&lt;ErrorFunctionFlow&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.solve">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.solve</h3>
+<pre class="signature"><code>public ErrorEffectSolution solve(Vector&lt;ErrorFunctionFlow&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.solveClauses">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.solveClauses</h3>
+<pre class="signature"><code>class ErrorEffectSolution solveClauses(Vector&lt;ErrorClause&gt; clauses)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.flowOf">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.flowOf</h3>
+<pre class="signature"><code>public ErrorFunctionFlow flowOf(IRFunction owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.nestedHolders">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.nestedHolders</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; nestedHolders(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.barrier">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.barrier</h3>
+<pre class="signature"><code>class bool barrier(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.collectLabels">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.collectLabels</h3>
+<pre class="signature"><code>private void collectLabels(IRFunction owner, IRNode holder, bool barrierBody, Vector&lt;string&gt; landings)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.collectCalls">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.collectCalls</h3>
+<pre class="signature"><code>private void collectCalls(ErrorFunctionFlow flow, IRNode root, Map&lt;IRNode, bool&gt; unwinds, Vector&lt;IRNode&gt; order)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.stateField">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.stateField</h3>
+<pre class="signature"><code>private bool stateField(IRFunction owner, IRNode? expression, string field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.pendingRead">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.pendingRead</h3>
+<pre class="signature"><code>public bool pendingRead(IRFunction owner, IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.onlyThenStatement">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.onlyThenStatement</h3>
+<pre class="signature"><code>private IRNode? onlyThenStatement(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.guardLabel">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.guardLabel</h3>
+<pre class="signature"><code>public string guardLabel(IRFunction owner, IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.epilogueCheck">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.epilogueCheck</h3>
+<pre class="signature"><code>public bool epilogueCheck(IRFunction owner, IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.waitStep">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.waitStep</h3>
+<pre class="signature"><code>private bool waitStep(IRFunction owner, IRNode statement, string symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.callsHelper">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.callsHelper</h3>
+<pre class="signature"><code>class bool callsHelper(IRNode statement, string callee)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.unpaired">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.unpaired</h3>
+<pre class="signature"><code>class string unpaired(string label, IRFunction owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.walk">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.walk</h3>
+<pre class="signature"><code>private void walk(ErrorFunctionFlow flow, IRNode holder, string region, Map&lt;string, string&gt; pending, Map&lt;IRNode, bool&gt; unwinds)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.matchingCalls">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.matchingCalls</h3>
+<pre class="signature"><code>private void matchingCalls(IRNode root, string label, Map&lt;IRNode, bool&gt; unwinds, Vector&lt;IRNode&gt; found)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.guardEdge">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.guardEdge</h3>
+<pre class="signature"><code>private ErrorEdge guardEdge(ErrorFunctionFlow flow, Vector&lt;IRNode&gt; statements, int index, string label, string region, Map&lt;IRNode, bool&gt; unwinds)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.condition">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.condition</h3>
+<pre class="signature"><code>public string condition(IRFunction owner, IRNode call, string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.target">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.target</h3>
+<pre class="signature"><code>private string target(ErrorFunctionFlow flow, string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorEffectAnalysis.landing">
+<h3><span class="kind">method</span> ErrorEffectAnalysis.landing</h3>
+<pre class="signature"><code>private string landing(ErrorFunctionFlow flow, Vector&lt;IRNode&gt; first, int from, string origin)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

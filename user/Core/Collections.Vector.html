@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections.Vector · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Collections.Vector</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Collections.Vector;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p><code>Vector&lt;T&gt;</code>, the growable array behind every <code>[...]</code> literal.</p>
+<p>A vector keeps its elements in one contiguous block that doubles when it fills, so <code>push</code> is amortized O(1) and <code>get</code>, <code>set</code> and <code>values[i]</code> are O(1). Inserting or removing anywhere but the end shifts the elements after it. Equality-based methods (<code>contains</code>, <code>indexOf</code>, <code>count</code>, <code>removeAll</code>, <code>distinct</code>) compare strings by content, numbers by value and object references by identity. Ordering methods (<code>sort</code>, <code>min</code>, <code>max</code>) need numbers or strings; strings order by byte value.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+
+Vector&lt;int&gt; values = [5, 3, 8];
+values.push(1);
+values.sort();
+if (values.length != 4 || values[0] != 1 || values.last() != 8) { return 1; }
+Vector&lt;int&gt; big = values.filter((int value) =&gt; value &gt; 4);
+if (big.length != 2 || big.sum() != 13) { return 1; }
+Vector&lt;string&gt; words = [&quot;b&quot;, &quot;a&quot;];
+if (words.sorted().join(&quot;,&quot;) != &quot;a,b&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Vector"><code>Vector</code></a> <span class="kind">class</span> A growable, indexable sequence of <code>T</code>.</li>
+</ul>
+<section class="symbol" id="Vector">
+<h2><span class="kind">class</span> Vector</h2>
+<pre class="signature"><code>class Vector&lt;T&gt; implements Iterable</code></pre>
+<p>A growable, indexable sequence of <code>T</code>.</p>
+<p>A vector is an object: assigning it to another variable shares the same elements, and <code>copy</code> makes an independent one. It holds a reference to every element it stores, so an object stays alive while it is in the vector; removing, replacing or clearing an element drops that reference. Methods that return a vector (<code>slice</code>, <code>filter</code>, <code>copy</code>, ...) return a new one that shares the element objects. A vector does no locking: guard one that several threads use.</p>
+<p>The higher-order methods take a plain function pointer, so the lambda passed to them cannot capture local variables.</p>
+<p class="see">See also: <a href="../Core/Collections.Array.html#Array"><code>Array</code></a>, <a href="../Core/Collections.List.html#List"><code>List</code></a></p>
+<section class="symbol" id="Vector.Vector">
+<h3><span class="kind">constructor</span> Vector.Vector</h3>
+<pre class="signature"><code>public Vector()</code></pre>
+<p>Creates an empty vector; storage is allocated on the first <code>push</code> or <code>reserve</code>.</p>
+</section>
+<section class="symbol" id="Vector.reserve">
+<h3><span class="kind">method</span> Vector.reserve</h3>
+<pre class="signature"><code>public void reserve(int minCapacity)</code></pre>
+<p>Grows the storage so that at least <code>minCapacity</code> elements fit without another allocation.</p>
+<p>The capacity doubles from its current value (4 when empty) until it is large enough. A request at or below the current capacity does nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>minCapacity</code></dt><dd>the number of elements the vector must hold</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector allocation size overflow&quot; when <code>minCapacity</code> elements do not fit in the address space</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.push">
+<h3><span class="kind">method</span> Vector.push</h3>
+<pre class="signature"><code>public void push(T val)</code></pre>
+<p>Appends an element at the end, in amortized O(1).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the element; the vector keeps a reference to it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector length overflow&quot; when the vector already holds 2147483647 elements, or &quot;Vector capacity overflow&quot; / &quot;Vector allocation size overflow&quot; when the storage cannot double</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.pop">
+<h3><span class="kind">method</span> Vector.pop</h3>
+<pre class="signature"><code>public T pop()</code></pre>
+<p>Removes the last element and returns it.</p>
+<h4>Returns</h4>
+<p>the element that was last</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector pop from empty vector&quot; when the vector is empty</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.get">
+<h3><span class="kind">method</span> Vector.get</h3>
+<pre class="signature"><code>public T get(int i)</code></pre>
+<p>The element at an index; <code>values[i]</code> calls this method.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>a zero-based index; negative indexes are out of bounds</dd>
+</dl>
+<h4>Returns</h4>
+<p>the element at <code>i</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector index out of bounds: i (length=n)&quot; when <code>i</code> is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="Vector.set">
+<h3><span class="kind">method</span> Vector.set</h3>
+<pre class="signature"><code>public void set(int i, T val)</code></pre>
+<p>Replaces the element at an index; <code>values[i] = x</code> calls this method.</p>
+<p>The vector keeps a reference to the new element and drops its reference to the old one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>a zero-based index; negative indexes are out of bounds</dd>
+<dt><code>val</code></dt><dd>the new element</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector index out of bounds: i (length=n)&quot; when <code>i</code> is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="Vector.free">
+<h3><span class="kind">method</span> Vector.free</h3>
+<pre class="signature"><code>public void free()</code></pre>
+<p>Drops every element and returns the storage to the allocator.</p>
+<p>The vector stays usable: it is empty with no capacity, and the next <code>push</code> allocates again. The destructor calls this method, so an explicit call is only needed to release memory early.</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.clear"><code>clear</code></a></p>
+</section>
+<section class="symbol" id="Vector.remove">
+<h3><span class="kind">method</span> Vector.remove</h3>
+<pre class="signature"><code>public void remove(int idx)</code></pre>
+<p>Removes the element at an index and shifts the later elements down one place, in O(length).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>a zero-based index</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector remove index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length-1</code></li>
+</ul>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.removeAll"><code>removeAll</code></a></p>
+</section>
+<section class="symbol" id="Vector.reverse">
+<h3><span class="kind">method</span> Vector.reverse</h3>
+<pre class="signature"><code>public void reverse()</code></pre>
+<p>Reverses the order of the elements in place.</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.reversed"><code>reversed</code></a></p>
+</section>
+<section class="symbol" id="Vector.reversed">
+<h3><span class="kind">method</span> Vector.reversed</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; reversed()</code></pre>
+<p>A new vector with the elements in reverse order; this vector is unchanged.</p>
+<h4>Returns</h4>
+<p>the reversed copy</p>
+</section>
+<section class="symbol" id="Vector.swap">
+<h3><span class="kind">method</span> Vector.swap</h3>
+<pre class="signature"><code>public void swap(int i, int j)</code></pre>
+<p>Exchanges the elements at two indexes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>a zero-based index</dd>
+<dt><code>j</code></dt><dd>another zero-based index; it may equal <code>i</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector swap index out of bounds&quot; when either index is not in <code>0..length-1</code></li>
+</ul>
+</section>
+<section class="symbol" id="Vector.clear">
+<h3><span class="kind">method</span> Vector.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every element and keeps the storage for reuse.</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.free"><code>free</code></a></p>
+</section>
+<section class="symbol" id="Vector.fill">
+<h3><span class="kind">method</span> Vector.fill</h3>
+<pre class="signature"><code>public void fill(T val)</code></pre>
+<p>Sets every existing element to <code>val</code>; the length does not change.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value each slot receives; for an object, every slot refers to the same instance</dd>
+</dl>
+</section>
+<section class="symbol" id="Vector.isEmpty">
+<h3><span class="kind">method</span> Vector.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the vector has no elements.</p>
+<h4>Returns</h4>
+<p>true when <code>length</code> is 0</p>
+</section>
+<section class="symbol" id="Vector.first">
+<h3><span class="kind">method</span> Vector.first</h3>
+<pre class="signature"><code>public T first()</code></pre>
+<p>The first element.</p>
+<h4>Returns</h4>
+<p>the element at index 0</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector.first() called on empty vector&quot; when the vector is empty</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.last">
+<h3><span class="kind">method</span> Vector.last</h3>
+<pre class="signature"><code>public T last()</code></pre>
+<p>The last element.</p>
+<h4>Returns</h4>
+<p>the element at index <code>length - 1</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector.last() called on empty vector&quot; when the vector is empty</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.slice">
+<h3><span class="kind">method</span> Vector.slice</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; slice(int start, int end)</code></pre>
+<p>A new vector with the elements from <code>start</code> up to, not including, <code>end</code>.</p>
+<p>A negative index counts back from the end, so <code>slice(-2, length)</code> is the last two elements. Bounds past either end are clamped, and a range with <code>start &gt;= end</code> gives an empty vector; this method never throws.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>start</code></dt><dd>the first index to copy</dd>
+<dt><code>end</code></dt><dd>the index to stop before</dd>
+</dl>
+<h4>Returns</h4>
+<p>the copied range</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.take"><code>take</code></a>, <a href="../Core/Collections.Vector.html#Vector.drop"><code>drop</code></a></p>
+</section>
+<section class="symbol" id="Vector.take">
+<h3><span class="kind">method</span> Vector.take</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; take(int n)</code></pre>
+<p>A new vector with the first <code>n</code> elements.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>n</code></dt><dd>how many to keep, clamped to <code>0..length</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the copied prefix</p>
+</section>
+<section class="symbol" id="Vector.drop">
+<h3><span class="kind">method</span> Vector.drop</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; drop(int n)</code></pre>
+<p>A new vector with every element after the first <code>n</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>n</code></dt><dd>how many to skip, clamped to <code>0..length</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the copied suffix</p>
+</section>
+<section class="symbol" id="Vector.extend">
+<h3><span class="kind">method</span> Vector.extend</h3>
+<pre class="signature"><code>public void extend(Vector&lt;T&gt; other)</code></pre>
+<p>Appends every element of <code>other</code>, in order.</p>
+<p>Extending a vector with itself appends one copy of its elements.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the elements to append; null appends nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="Vector.insert">
+<h3><span class="kind">method</span> Vector.insert</h3>
+<pre class="signature"><code>public void insert(int idx, T val)</code></pre>
+<p>Inserts an element before index <code>idx</code> and shifts the later elements up one place, in O(length).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>idx</code></dt><dd>where the element goes; <code>length</code> appends</dd>
+<dt><code>val</code></dt><dd>the element; the vector keeps a reference to it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector insert index out of bounds: idx (length=n)&quot; when <code>idx</code> is not in <code>0..length</code>, and the overflow errors of <code>push</code></li>
+</ul>
+</section>
+<section class="symbol" id="Vector.contains">
+<h3><span class="kind">method</span> Vector.contains</h3>
+<pre class="signature"><code>public bool contains(T val)</code></pre>
+<p>Whether any element equals <code>val</code>, by a linear scan.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when an element equals <code>val</code></p>
+</section>
+<section class="symbol" id="Vector.indexOf">
+<h3><span class="kind">method</span> Vector.indexOf</h3>
+<pre class="signature"><code>public int indexOf(T val)</code></pre>
+<p>The index of the first element equal to <code>val</code>, by a linear scan.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lowest matching index, or -1 when none matches</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.lastIndexOf"><code>lastIndexOf</code></a>, <a href="../Core/Collections.Vector.html#Vector.findIndex"><code>findIndex</code></a></p>
+</section>
+<section class="symbol" id="Vector.lastIndexOf">
+<h3><span class="kind">method</span> Vector.lastIndexOf</h3>
+<pre class="signature"><code>public int lastIndexOf(T val)</code></pre>
+<p>The index of the last element equal to <code>val</code>, by a linear scan.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>the highest matching index, or -1 when none matches</p>
+</section>
+<section class="symbol" id="Vector.count">
+<h3><span class="kind">method</span> Vector.count</h3>
+<pre class="signature"><code>public int count(T val)</code></pre>
+<p>How many elements equal <code>val</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to count</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number of matches, 0 when there are none</p>
+</section>
+<section class="symbol" id="Vector.removeAll">
+<h3><span class="kind">method</span> Vector.removeAll</h3>
+<pre class="signature"><code>public void removeAll(T val)</code></pre>
+<p>Removes every element equal to <code>val</code>, keeping the order of the rest, in one O(length) pass.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to remove</dd>
+</dl>
+</section>
+<section class="symbol" id="Vector.distinct">
+<h3><span class="kind">method</span> Vector.distinct</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; distinct()</code></pre>
+<p>A new vector with the first occurrence of each distinct element, in their original order.</p>
+<p>Each element is checked against the result so far, so the cost is O(length squared); use a <code>Set</code> for large inputs.</p>
+<h4>Returns</h4>
+<p>the de-duplicated copy</p>
+</section>
+<section class="symbol" id="Vector.sort">
+<h3><span class="kind">method</span> Vector.sort</h3>
+<pre class="signature"><code>public void sort()</code></pre>
+<p>Sorts the elements in ascending order, in place.</p>
+<p>The sort is a stable merge sort: O(length log length), and equal elements keep their order. Numbers compare by value; strings compare by byte value, with null first. Vectors of objects have no <code>&lt;</code> and must use <code>sortBy</code>.</p>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.sorted"><code>sorted</code></a>, <a href="../Core/Collections.Vector.html#Vector.sortBy"><code>sortBy</code></a></p>
+</section>
+<section class="symbol" id="Vector.sorted">
+<h3><span class="kind">method</span> Vector.sorted</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; sorted()</code></pre>
+<p>A new vector with the elements in ascending order; this vector is unchanged.</p>
+<h4>Returns</h4>
+<p>the sorted copy, ordered as <code>sort</code> orders</p>
+</section>
+<section class="symbol" id="Vector.sortBy">
+<h3><span class="kind">method</span> Vector.sortBy</h3>
+<pre class="signature"><code>public void sortBy(__fn_ptr&lt;bool, T, T&gt; less)</code></pre>
+<p>Sorts the elements in place by a comparison function.</p>
+<p>The same stable merge sort as <code>sort</code>: equal elements keep their order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>less</code></dt><dd>returns true when its first argument belongs before its second, as in <code>(Item a, Item b) =&gt; a.key &lt; b.key</code></dd>
+</dl>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+
+Vector&lt;int&gt; values = [1, 3, 2];
+values.sortBy((int a, int b) =&gt; a &gt; b);
+if (values[0] != 3 || values[2] != 1) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Vector.sortedBy">
+<h3><span class="kind">method</span> Vector.sortedBy</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; sortedBy(__fn_ptr&lt;bool, T, T&gt; less)</code></pre>
+<p>A new vector sorted by a comparison function; this vector is unchanged.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>less</code></dt><dd>returns true when its first argument belongs before its second</dd>
+</dl>
+<h4>Returns</h4>
+<p>the sorted copy, ordered as <code>sortBy</code> orders</p>
+</section>
+<section class="symbol" id="Vector.mapTo">
+<h3><span class="kind">method</span> Vector.mapTo</h3>
+<pre class="signature"><code>public Vector&lt;U&gt; mapTo&lt;U&gt;(__fn_ptr&lt;U, T&gt; fn)</code></pre>
+<p>A new vector of <code>fn</code> applied to each element, whose element type <code>U</code> may differ from <code>T</code>.</p>
+<p><code>U</code> is inferred from the return type of <code>fn</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fn</code></dt><dd>the conversion, called once per element in order</dd>
+</dl>
+<h4>Returns</h4>
+<p>the converted elements, in order</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+
+Vector&lt;int&gt; lengths = [&quot;one&quot;, &quot;three&quot;].mapTo((string word) =&gt; word.length);
+if (lengths.sum() != 8) { return 1; }</code></pre>
+<p class="see">See also: <a href="../Core/Collections.Vector.html#Vector.map"><code>map</code></a></p>
+</section>
+<section class="symbol" id="Vector.min">
+<h3><span class="kind">method</span> Vector.min</h3>
+<pre class="signature"><code>public T min()</code></pre>
+<p>The smallest element, by <code>&lt;</code>.</p>
+<h4>Returns</h4>
+<p>the first element that no other element is less than</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector min on empty vector&quot; when the vector is empty</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.max">
+<h3><span class="kind">method</span> Vector.max</h3>
+<pre class="signature"><code>public T max()</code></pre>
+<p>The largest element, by <code>&gt;</code>.</p>
+<h4>Returns</h4>
+<p>the first element that no other element is greater than</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector max on empty vector&quot; when the vector is empty</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.sum">
+<h3><span class="kind">method</span> Vector.sum</h3>
+<pre class="signature"><code>public T sum()</code></pre>
+<p>The sum of the elements of a numeric vector.</p>
+<p>The total is accumulated in <code>T</code> with no overflow check.</p>
+<h4>Returns</h4>
+<p>the total, 0 for an empty vector</p>
+</section>
+<section class="symbol" id="Vector.join">
+<h3><span class="kind">method</span> Vector.join</h3>
+<pre class="signature"><code>public string join(string sep)</code></pre>
+<p>Concatenates the elements of a string vector with <code>sep</code> between each pair.</p>
+<p>A null element contributes nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sep</code></dt><dd>the separator; null joins with nothing between</dd>
+</dl>
+<h4>Returns</h4>
+<p>the joined text, &quot;&quot; for an empty vector</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector join size overflow&quot; when the result would be longer than 2147483647 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Vector.filter">
+<h3><span class="kind">method</span> Vector.filter</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; filter(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>A new vector with the elements <code>pred</code> accepts, in order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>returns true for an element to keep</dd>
+</dl>
+<h4>Returns</h4>
+<p>the kept elements; empty when none passes</p>
+</section>
+<section class="symbol" id="Vector.findIndex">
+<h3><span class="kind">method</span> Vector.findIndex</h3>
+<pre class="signature"><code>public int findIndex(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>The index of the first element <code>pred</code> accepts.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>returns true for the element to find</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lowest accepted index, or -1 when none is accepted</p>
+</section>
+<section class="symbol" id="Vector.forEach">
+<h3><span class="kind">method</span> Vector.forEach</h3>
+<pre class="signature"><code>public void forEach(__fn_ptr&lt;void, T&gt; fn)</code></pre>
+<p>Calls <code>fn</code> on each element, in order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fn</code></dt><dd>the function to call</dd>
+</dl>
+</section>
+<section class="symbol" id="Vector.map">
+<h3><span class="kind">method</span> Vector.map</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; map(__fn_ptr&lt;T, T&gt; fn)</code></pre>
+<p>A new vector of <code>fn</code> applied to each element, in order.</p>
+<p>Use <code>mapTo</code> when the result has another element type.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fn</code></dt><dd>the transformation; it returns the same type it takes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the transformed elements</p>
+</section>
+<section class="symbol" id="Vector.any">
+<h3><span class="kind">method</span> Vector.any</h3>
+<pre class="signature"><code>public bool any(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>Whether <code>pred</code> accepts at least one element; stops at the first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>the test</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when some element passes; false for an empty vector</p>
+</section>
+<section class="symbol" id="Vector.all">
+<h3><span class="kind">method</span> Vector.all</h3>
+<pre class="signature"><code>public bool all(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>Whether <code>pred</code> accepts every element; stops at the first rejection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>the test</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when no element fails; true for an empty vector</p>
+</section>
+<section class="symbol" id="Vector.reduce">
+<h3><span class="kind">method</span> Vector.reduce</h3>
+<pre class="signature"><code>public T reduce(T init, __fn_ptr&lt;T, T, T&gt; fn)</code></pre>
+<p>Folds the elements from the first to the last into one value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>init</code></dt><dd>the starting value</dd>
+<dt><code>fn</code></dt><dd>combines the value so far with the next element</dd>
+</dl>
+<h4>Returns</h4>
+<p>the final value; <code>init</code> for an empty vector</p>
+</section>
+<section class="symbol" id="Vector.copy">
+<h3><span class="kind">method</span> Vector.copy</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; copy()</code></pre>
+<p>A new vector with the same elements in the same order.</p>
+<p>The copy is shallow: object elements are shared, not cloned.</p>
+<h4>Returns</h4>
+<p>the copy</p>
+</section>
+<section class="symbol" id="Vector.iterLen">
+<h3><span class="kind">method</span> Vector.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of elements, for <code>for</code> loops.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="Vector.iterGet">
+<h3><span class="kind">method</span> Vector.iterGet</h3>
+<pre class="signature"><code>public T iterGet(int i)</code></pre>
+<p>Returns the element at index <code>i</code> during iteration.</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>i</code> is negative or at least <code>length</code></li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

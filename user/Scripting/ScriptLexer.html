@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptLexer · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptLexer</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptLexer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Lexer for btrc-syntax embedded scripts.</p>
+<p><code>ScriptLexer.tokenize(source)</code> scans source text into a compact <code>ScriptTokenStream</code> covering literals, f-strings, keywords, btrc type annotations, operators, and comments.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptLexer;
+
+ScriptTokenStream tokens = ScriptLexer.tokenize(&quot;var x = 1 + 2;&quot;);
+if (tokens.length &lt; 6) { return 1; }
+if (tokens.kindAt(0) != TOK_VAR || tokens.lexemeAt(1) != &quot;x&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ScriptTokenKind"><code>ScriptTokenKind</code></a> <span class="kind">enum</span> Token kinds produced by <code>ScriptLexer</code>.</li>
+<li><a href="#ScriptToken"><code>ScriptToken</code></a> <span class="kind">class</span> A single lexical token with its kind, text, and 1-based source position.</li>
+<li><a href="#ScriptTokenStream"><code>ScriptTokenStream</code></a> <span class="kind">class</span> A compact, indexed stream of tokens emitted by <code>ScriptLexer</code>.</li>
+<li><a href="#ScriptLexer"><code>ScriptLexer</code></a> <span class="kind">class</span> Stateful lexical scanner for btrc-syntax script source code.</li>
+</ul>
+<section class="symbol" id="ScriptTokenKind">
+<h2><span class="kind">enum</span> ScriptTokenKind</h2>
+<pre class="signature"><code>enum ScriptTokenKind</code></pre>
+<p>Token kinds produced by <code>ScriptLexer</code>.</p>
+<section class="symbol" id="ScriptTokenKind.TOK_EOF">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_EOF</h3>
+<pre class="signature"><code>TOK_EOF = 0</code></pre>
+<p>End of source input.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_INT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_INT</h3>
+<pre class="signature"><code>TOK_INT = 1</code></pre>
+<p>Integer literal (decimal, hex, octal, or binary).</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FLOAT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FLOAT</h3>
+<pre class="signature"><code>TOK_FLOAT = 2</code></pre>
+<p>Floating-point literal.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_STRING">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_STRING</h3>
+<pre class="signature"><code>TOK_STRING = 3</code></pre>
+<p>Decoded string literal.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FSTRING">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FSTRING</h3>
+<pre class="signature"><code>TOK_FSTRING = 4</code></pre>
+<p>Raw f-string template literal (<code>f&quot;...&quot;</code>).</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_IDENT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_IDENT</h3>
+<pre class="signature"><code>TOK_IDENT = 5</code></pre>
+<p>Identifier.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_TRUE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_TRUE</h3>
+<pre class="signature"><code>TOK_TRUE = 6</code></pre>
+<p>Boolean literal <code>true</code>.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FALSE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FALSE</h3>
+<pre class="signature"><code>TOK_FALSE = 7</code></pre>
+<p>Boolean literal <code>false</code>.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_NULL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_NULL</h3>
+<pre class="signature"><code>TOK_NULL = 8</code></pre>
+<p>Null literal <code>null</code>.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_VAR">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_VAR</h3>
+<pre class="signature"><code>TOK_VAR = 9</code></pre>
+<p><code>var</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LET">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LET</h3>
+<pre class="signature"><code>TOK_LET = 10</code></pre>
+<p><code>let</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_CONST">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_CONST</h3>
+<pre class="signature"><code>TOK_CONST = 11</code></pre>
+<p><code>const</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_INT_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_INT_KW</h3>
+<pre class="signature"><code>TOK_INT_KW = 12</code></pre>
+<p><code>int</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FLOAT_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FLOAT_KW</h3>
+<pre class="signature"><code>TOK_FLOAT_KW = 13</code></pre>
+<p><code>float</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_DOUBLE_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_DOUBLE_KW</h3>
+<pre class="signature"><code>TOK_DOUBLE_KW = 14</code></pre>
+<p><code>double</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_BOOL_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_BOOL_KW</h3>
+<pre class="signature"><code>TOK_BOOL_KW = 15</code></pre>
+<p><code>bool</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_STRING_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_STRING_KW</h3>
+<pre class="signature"><code>TOK_STRING_KW = 16</code></pre>
+<p><code>string</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_VOID_KW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_VOID_KW</h3>
+<pre class="signature"><code>TOK_VOID_KW = 17</code></pre>
+<p><code>void</code> type keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FN</h3>
+<pre class="signature"><code>TOK_FN = 18</code></pre>
+<p><code>fn</code> function keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FUNCTION">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FUNCTION</h3>
+<pre class="signature"><code>TOK_FUNCTION = 19</code></pre>
+<p><code>function</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_IF">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_IF</h3>
+<pre class="signature"><code>TOK_IF = 20</code></pre>
+<p><code>if</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_ELSE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_ELSE</h3>
+<pre class="signature"><code>TOK_ELSE = 21</code></pre>
+<p><code>else</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_WHILE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_WHILE</h3>
+<pre class="signature"><code>TOK_WHILE = 22</code></pre>
+<p><code>while</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_FOR">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_FOR</h3>
+<pre class="signature"><code>TOK_FOR = 23</code></pre>
+<p><code>for</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_IN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_IN</h3>
+<pre class="signature"><code>TOK_IN = 24</code></pre>
+<p><code>in</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_RETURN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_RETURN</h3>
+<pre class="signature"><code>TOK_RETURN = 25</code></pre>
+<p><code>return</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_BREAK">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_BREAK</h3>
+<pre class="signature"><code>TOK_BREAK = 26</code></pre>
+<p><code>break</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_CONTINUE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_CONTINUE</h3>
+<pre class="signature"><code>TOK_CONTINUE = 27</code></pre>
+<p><code>continue</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_TRY">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_TRY</h3>
+<pre class="signature"><code>TOK_TRY = 28</code></pre>
+<p><code>try</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_CATCH">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_CATCH</h3>
+<pre class="signature"><code>TOK_CATCH = 29</code></pre>
+<p><code>catch</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_THROW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_THROW</h3>
+<pre class="signature"><code>TOK_THROW = 30</code></pre>
+<p><code>throw</code> keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PRINT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PRINT</h3>
+<pre class="signature"><code>TOK_PRINT = 31</code></pre>
+<p><code>print</code> builtin keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LEN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LEN</h3>
+<pre class="signature"><code>TOK_LEN = 32</code></pre>
+<p><code>len</code> builtin keyword.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PLUS">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PLUS</h3>
+<pre class="signature"><code>TOK_PLUS = 33</code></pre>
+<p><code>+</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_MINUS">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_MINUS</h3>
+<pre class="signature"><code>TOK_MINUS = 34</code></pre>
+<p><code>-</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_STAR">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_STAR</h3>
+<pre class="signature"><code>TOK_STAR = 35</code></pre>
+<p><code>*</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_SLASH">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_SLASH</h3>
+<pre class="signature"><code>TOK_SLASH = 36</code></pre>
+<p><code>/</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PERCENT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PERCENT</h3>
+<pre class="signature"><code>TOK_PERCENT = 37</code></pre>
+<p><code>%</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PLUS_PLUS">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PLUS_PLUS</h3>
+<pre class="signature"><code>TOK_PLUS_PLUS = 38</code></pre>
+<p><code>++</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_MINUS_MINUS">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_MINUS_MINUS</h3>
+<pre class="signature"><code>TOK_MINUS_MINUS = 39</code></pre>
+<p><code>--</code> operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_EQUAL</h3>
+<pre class="signature"><code>TOK_EQUAL = 40</code></pre>
+<p><code>=</code> assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PLUS_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PLUS_EQUAL</h3>
+<pre class="signature"><code>TOK_PLUS_EQUAL = 41</code></pre>
+<p><code>+=</code> compound assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_MINUS_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_MINUS_EQUAL</h3>
+<pre class="signature"><code>TOK_MINUS_EQUAL = 42</code></pre>
+<p><code>-=</code> compound assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_STAR_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_STAR_EQUAL</h3>
+<pre class="signature"><code>TOK_STAR_EQUAL = 43</code></pre>
+<p><code>*=</code> compound assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_SLASH_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_SLASH_EQUAL</h3>
+<pre class="signature"><code>TOK_SLASH_EQUAL = 44</code></pre>
+<p><code>/=</code> compound assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_PERCENT_EQUAL">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_PERCENT_EQUAL</h3>
+<pre class="signature"><code>TOK_PERCENT_EQUAL = 45</code></pre>
+<p><code>%=</code> compound assignment operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_EQ_EQ">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_EQ_EQ</h3>
+<pre class="signature"><code>TOK_EQ_EQ = 46</code></pre>
+<p><code>==</code> equality operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_BANG_EQ">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_BANG_EQ</h3>
+<pre class="signature"><code>TOK_BANG_EQ = 47</code></pre>
+<p><code>!=</code> inequality operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LESS">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LESS</h3>
+<pre class="signature"><code>TOK_LESS = 48</code></pre>
+<p><code>&lt;</code> less-than operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LESS_EQ">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LESS_EQ</h3>
+<pre class="signature"><code>TOK_LESS_EQ = 49</code></pre>
+<p><code>&lt;=</code> less-than-or-equal operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_GREATER">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_GREATER</h3>
+<pre class="signature"><code>TOK_GREATER = 50</code></pre>
+<p><code>&gt;</code> greater-than operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_GREATER_EQ">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_GREATER_EQ</h3>
+<pre class="signature"><code>TOK_GREATER_EQ = 51</code></pre>
+<p><code>&gt;=</code> greater-than-or-equal operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_AND_AND">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_AND_AND</h3>
+<pre class="signature"><code>TOK_AND_AND = 52</code></pre>
+<p><code>&amp;&amp;</code> logical AND operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_OR_OR">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_OR_OR</h3>
+<pre class="signature"><code>TOK_OR_OR = 53</code></pre>
+<p><code>||</code> logical OR operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_BANG">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_BANG</h3>
+<pre class="signature"><code>TOK_BANG = 54</code></pre>
+<p><code>!</code> logical NOT operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_QUESTION">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_QUESTION</h3>
+<pre class="signature"><code>TOK_QUESTION = 55</code></pre>
+<p><code>?</code> ternary operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_QUESTION_QUESTION">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_QUESTION_QUESTION</h3>
+<pre class="signature"><code>TOK_QUESTION_QUESTION = 56</code></pre>
+<p><code>??</code> nullish coalescing operator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_COLON">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_COLON</h3>
+<pre class="signature"><code>TOK_COLON = 57</code></pre>
+<p><code>:</code> colon delimiter.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LPAREN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LPAREN</h3>
+<pre class="signature"><code>TOK_LPAREN = 58</code></pre>
+<p><code>(</code> left parenthesis.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_RPAREN">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_RPAREN</h3>
+<pre class="signature"><code>TOK_RPAREN = 59</code></pre>
+<p><code>)</code> right parenthesis.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LBRACE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LBRACE</h3>
+<pre class="signature"><code>TOK_LBRACE = 60</code></pre>
+<p><code>{</code> left brace.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_RBRACE">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_RBRACE</h3>
+<pre class="signature"><code>TOK_RBRACE = 61</code></pre>
+<p><code>}</code> right brace.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_LBRACKET">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_LBRACKET</h3>
+<pre class="signature"><code>TOK_LBRACKET = 62</code></pre>
+<p><code>[</code> left bracket.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_RBRACKET">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_RBRACKET</h3>
+<pre class="signature"><code>TOK_RBRACKET = 63</code></pre>
+<p><code>]</code> right bracket.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_COMMA">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_COMMA</h3>
+<pre class="signature"><code>TOK_COMMA = 64</code></pre>
+<p><code>,</code> comma separator.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_DOT">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_DOT</h3>
+<pre class="signature"><code>TOK_DOT = 65</code></pre>
+<p><code>.</code> member access dot.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_SEMICOLON">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_SEMICOLON</h3>
+<pre class="signature"><code>TOK_SEMICOLON = 66</code></pre>
+<p><code>;</code> semicolon delimiter.</p>
+</section>
+<section class="symbol" id="ScriptTokenKind.TOK_ARROW">
+<h3><span class="kind">value</span> ScriptTokenKind.TOK_ARROW</h3>
+<pre class="signature"><code>TOK_ARROW = 67</code></pre>
+<p><code>=&gt;</code> arrow token.</p>
+</section>
+</section>
+<section class="symbol" id="ScriptToken">
+<h2><span class="kind">class</span> ScriptToken</h2>
+<pre class="signature"><code>class ScriptToken</code></pre>
+<p>A single lexical token with its kind, text, and 1-based source position.</p>
+<section class="symbol" id="ScriptToken.ScriptToken">
+<h3><span class="kind">constructor</span> ScriptToken.ScriptToken</h3>
+<pre class="signature"><code>public ScriptToken(ScriptTokenKind kind, string lexeme, int line, int column)</code></pre>
+<p>Creates a token value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>token kind tag</dd>
+<dt><code>lexeme</code></dt><dd>token text or decoded literal payload</dd>
+<dt><code>line</code></dt><dd>1-based source line number</dd>
+<dt><code>column</code></dt><dd>1-based source column number</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptToken.kind">
+<h3><span class="kind">method</span> ScriptToken.kind</h3>
+<pre class="signature"><code>public ScriptTokenKind kind()</code></pre>
+<p>Returns the token kind.</p>
+<h4>Returns</h4>
+<p><code>ScriptTokenKind</code> value</p>
+</section>
+<section class="symbol" id="ScriptToken.lexeme">
+<h3><span class="kind">method</span> ScriptToken.lexeme</h3>
+<pre class="signature"><code>public string lexeme()</code></pre>
+<p>Returns the token text or decoded literal string.</p>
+<h4>Returns</h4>
+<p>lexeme string</p>
+</section>
+<section class="symbol" id="ScriptToken.line">
+<h3><span class="kind">method</span> ScriptToken.line</h3>
+<pre class="signature"><code>public int line()</code></pre>
+<p>Returns the 1-based source line number.</p>
+<h4>Returns</h4>
+<p>line number</p>
+</section>
+<section class="symbol" id="ScriptToken.column">
+<h3><span class="kind">method</span> ScriptToken.column</h3>
+<pre class="signature"><code>public int column()</code></pre>
+<p>Returns the 1-based source column number.</p>
+<h4>Returns</h4>
+<p>column number</p>
+</section>
+</section>
+<section class="symbol" id="ScriptTokenStream">
+<h2><span class="kind">class</span> ScriptTokenStream</h2>
+<pre class="signature"><code>class ScriptTokenStream</code></pre>
+<p>A compact, indexed stream of tokens emitted by <code>ScriptLexer</code>.</p>
+<section class="symbol" id="ScriptTokenStream.ScriptTokenStream">
+<h3><span class="kind">constructor</span> ScriptTokenStream.ScriptTokenStream</h3>
+<pre class="signature"><code>public ScriptTokenStream()</code></pre>
+<p>Creates an empty token stream.</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.push">
+<h3><span class="kind">method</span> ScriptTokenStream.push</h3>
+<pre class="signature"><code>public void push(ScriptTokenKind kind, string lexeme, int line, int column)</code></pre>
+<p>Appends one token to the stream.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>token kind</dd>
+<dt><code>lexeme</code></dt><dd>token text</dd>
+<dt><code>line</code></dt><dd>1-based source line</dd>
+<dt><code>column</code></dt><dd>1-based source column</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptTokenStream.length">
+<h3><span class="kind">property</span> ScriptTokenStream.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of tokens in the stream, including the trailing <code>TOK_EOF</code>.</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.kindAt">
+<h3><span class="kind">method</span> ScriptTokenStream.kindAt</h3>
+<pre class="signature"><code>public ScriptTokenKind kindAt(int index)</code></pre>
+<p>Returns the token kind at <code>index</code>, clamping past the end to <code>TOK_EOF</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based token index</dd>
+</dl>
+<h4>Returns</h4>
+<p>token kind</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.lexemeAt">
+<h3><span class="kind">method</span> ScriptTokenStream.lexemeAt</h3>
+<pre class="signature"><code>public string lexemeAt(int index)</code></pre>
+<p>Returns the token text at <code>index</code>, or &quot;&quot; past the end.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based token index</dd>
+</dl>
+<h4>Returns</h4>
+<p>lexeme string</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.lineAt">
+<h3><span class="kind">method</span> ScriptTokenStream.lineAt</h3>
+<pre class="signature"><code>public int lineAt(int index)</code></pre>
+<p>Returns the 1-based source line at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based token index</dd>
+</dl>
+<h4>Returns</h4>
+<p>line number</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.columnAt">
+<h3><span class="kind">method</span> ScriptTokenStream.columnAt</h3>
+<pre class="signature"><code>public int columnAt(int index)</code></pre>
+<p>Returns the 1-based source column at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based token index</dd>
+</dl>
+<h4>Returns</h4>
+<p>column number</p>
+</section>
+<section class="symbol" id="ScriptTokenStream.at">
+<h3><span class="kind">method</span> ScriptTokenStream.at</h3>
+<pre class="signature"><code>public ScriptToken at(int index)</code></pre>
+<p>Materializes a <code>ScriptToken</code> object for the token at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based token index</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>ScriptToken</code> at <code>index</code></p>
+</section>
+</section>
+<section class="symbol" id="ScriptLexer">
+<h2><span class="kind">class</span> ScriptLexer</h2>
+<pre class="signature"><code>class ScriptLexer</code></pre>
+<p>Stateful lexical scanner for btrc-syntax script source code.</p>
+<section class="symbol" id="ScriptLexer.ScriptLexer">
+<h3><span class="kind">constructor</span> ScriptLexer.ScriptLexer</h3>
+<pre class="signature"><code>public ScriptLexer(string source)</code></pre>
+<p>Creates a lexer initialized at the start of <code>source</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>script source code</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptLexer.tokenize">
+<h3><span class="kind">method</span> ScriptLexer.tokenize</h3>
+<pre class="signature"><code>class ScriptTokenStream tokenize(string source)</code></pre>
+<p>Tokenizes <code>source</code> in one call and returns the resulting <code>ScriptTokenStream</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>script source code</dd>
+</dl>
+<h4>Returns</h4>
+<p>token stream ending with <code>TOK_EOF</code></p>
+<h4>Throws</h4>
+<ul>
+<li>on unterminated strings, unterminated block comments, or unexpected characters</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptLexer.scanAll">
+<h3><span class="kind">method</span> ScriptLexer.scanAll</h3>
+<pre class="signature"><code>public ScriptTokenStream scanAll()</code></pre>
+<p>Scans all remaining tokens in this lexer and appends <code>TOK_EOF</code>.</p>
+<h4>Returns</h4>
+<p>populated <code>ScriptTokenStream</code></p>
+<h4>Throws</h4>
+<ul>
+<li>on lexical errors</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

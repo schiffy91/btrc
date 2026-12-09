@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptPermissions · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptPermissions</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptPermissions;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Sandbox capability policies and resource limits for embedded scripts.</p>
+<p><code>ScriptPermissions.sandboxed()</code> returns a deny-all capability policy with bounded instruction, memory, call-depth and output quotas. Host applications load explicit allowlists from JSON with <code>ScriptPermissions.fromJson(...)</code> and enforce them before performing file, network, environment, process or custom host operations.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptPermissions;
+
+ScriptPermissions policy = ScriptPermissions.fromJson(&quot;{\&quot;allowFileRead\&quot;: [\&quot;/data/public\&quot;], \&quot;maxInstructions\&quot;: 5000}&quot;);
+if (!policy.canReadFile(&quot;/data/public/readme.txt&quot;)) { return 1; }
+if (policy.canReadFile(&quot;/data/public/../secret.txt&quot;)) { return 1; }
+if (policy.maxInstructions() != 5000) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ScriptPermissions"><code>ScriptPermissions</code></a> <span class="kind">class</span> Capability allowlists and execution budgets for a sandboxed script engine.</li>
+</ul>
+<section class="symbol" id="ScriptPermissions">
+<h2><span class="kind">class</span> ScriptPermissions</h2>
+<pre class="signature"><code>class ScriptPermissions</code></pre>
+<p>Capability allowlists and execution budgets for a sandboxed script engine.</p>
+<p>All external capabilities are denied by default. File prefixes are canonicalized so <code>..</code> segments cannot escape an allowed directory, and prefix comparisons respect path-segment boundaries (<code>/data</code> does not permit <code>/data-evil</code>).</p>
+<section class="symbol" id="ScriptPermissions.ScriptPermissions">
+<h3><span class="kind">constructor</span> ScriptPermissions.ScriptPermissions</h3>
+<pre class="signature"><code>public ScriptPermissions()</code></pre>
+<p>Creates a deny-all sandbox policy with default resource limits.</p>
+</section>
+<section class="symbol" id="ScriptPermissions.sandboxed">
+<h3><span class="kind">method</span> ScriptPermissions.sandboxed</h3>
+<pre class="signature"><code>class ScriptPermissions sandboxed()</code></pre>
+<p>Creates the default deny-all sandbox capability policy.</p>
+<h4>Returns</h4>
+<p>a new <code>ScriptPermissions</code> instance allowing no external capabilities</p>
+</section>
+<section class="symbol" id="ScriptPermissions.fromJson">
+<h3><span class="kind">method</span> ScriptPermissions.fromJson</h3>
+<pre class="signature"><code>class ScriptPermissions fromJson(string json)</code></pre>
+<p>Parses a sandbox capability policy from a JSON object string.</p>
+<p>Recognized fields are <code>allowFileRead</code>, <code>allowFileWrite</code>, <code>allowNetHosts</code>, <code>allowEnvVars</code>, <code>allowProcess</code>, <code>allowHostFunctions</code> (arrays of strings) and <code>maxInstructions</code>, <code>maxMemoryBytes</code>, <code>maxCallDepth</code>, <code>maxOutputBytes</code> (non-negative integers). Omitted fields keep their deny-all defaults.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>json</code></dt><dd>JSON policy object</dd>
+</dl>
+<h4>Returns</h4>
+<p>the parsed <code>ScriptPermissions</code> policy</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>json</code> is malformed, not an object, or contains invalid field types or negative limits</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canonicalizePath">
+<h3><span class="kind">method</span> ScriptPermissions.canonicalizePath</h3>
+<pre class="signature"><code>class string canonicalizePath(string rawPath)</code></pre>
+<p>Canonicalizes a filesystem path by normalizing separators and resolving <code>.</code> and <code>..</code> segments.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rawPath</code></dt><dd>path string to normalize</dd>
+</dl>
+<h4>Returns</h4>
+<p>canonicalized path, or &quot;&quot; when <code>rawPath</code> is null or empty</p>
+</section>
+<section class="symbol" id="ScriptPermissions.normalizeHost">
+<h3><span class="kind">method</span> ScriptPermissions.normalizeHost</h3>
+<pre class="signature"><code>class string normalizeHost(string target)</code></pre>
+<p>Normalizes a hostname or extracts the host component from an <code>http://</code> or <code>https://</code> URL.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>hostname or URL</dd>
+</dl>
+<h4>Returns</h4>
+<p>lowercased hostname without scheme, port, or path; &quot;&quot; if invalid</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowFileRead">
+<h3><span class="kind">method</span> ScriptPermissions.allowFileRead</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowFileRead()</code></pre>
+<p>Returns the allowed file-read path prefixes.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed read prefixes</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowFileWrite">
+<h3><span class="kind">method</span> ScriptPermissions.allowFileWrite</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowFileWrite()</code></pre>
+<p>Returns the allowed file-write path prefixes.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed write prefixes</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowNetHosts">
+<h3><span class="kind">method</span> ScriptPermissions.allowNetHosts</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowNetHosts()</code></pre>
+<p>Returns the allowed network hostnames.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed hostnames</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowEnvVars">
+<h3><span class="kind">method</span> ScriptPermissions.allowEnvVars</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowEnvVars()</code></pre>
+<p>Returns the allowed environment variable names.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed variable names</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowProcess">
+<h3><span class="kind">method</span> ScriptPermissions.allowProcess</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowProcess()</code></pre>
+<p>Returns the allowed process executables.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed executable names or paths</p>
+</section>
+<section class="symbol" id="ScriptPermissions.allowHostFunctions">
+<h3><span class="kind">method</span> ScriptPermissions.allowHostFunctions</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; allowHostFunctions()</code></pre>
+<p>Returns the allowed host function capability names.</p>
+<h4>Returns</h4>
+<p>a copy of the allowed host function capabilities</p>
+</section>
+<section class="symbol" id="ScriptPermissions.maxInstructions">
+<h3><span class="kind">method</span> ScriptPermissions.maxInstructions</h3>
+<pre class="signature"><code>public int maxInstructions()</code></pre>
+<p>Returns the maximum bytecode instructions permitted per run.</p>
+<h4>Returns</h4>
+<p>instruction budget</p>
+</section>
+<section class="symbol" id="ScriptPermissions.maxMemoryBytes">
+<h3><span class="kind">method</span> ScriptPermissions.maxMemoryBytes</h3>
+<pre class="signature"><code>public int maxMemoryBytes()</code></pre>
+<p>Returns the maximum tracked allocation bytes permitted per VM.</p>
+<h4>Returns</h4>
+<p>memory budget in bytes</p>
+</section>
+<section class="symbol" id="ScriptPermissions.maxCallDepth">
+<h3><span class="kind">method</span> ScriptPermissions.maxCallDepth</h3>
+<pre class="signature"><code>public int maxCallDepth()</code></pre>
+<p>Returns the maximum nested function call depth permitted.</p>
+<h4>Returns</h4>
+<p>call depth budget</p>
+</section>
+<section class="symbol" id="ScriptPermissions.maxOutputBytes">
+<h3><span class="kind">method</span> ScriptPermissions.maxOutputBytes</h3>
+<pre class="signature"><code>public int maxOutputBytes()</code></pre>
+<p>Returns the maximum captured <code>print</code> output bytes permitted.</p>
+<h4>Returns</h4>
+<p>output budget in bytes</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addFileRead">
+<h3><span class="kind">method</span> ScriptPermissions.addFileRead</h3>
+<pre class="signature"><code>public ScriptPermissions addFileRead(string prefix)</code></pre>
+<p>Adds an allowed file-read path prefix to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>directory or file path prefix to permit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addFileWrite">
+<h3><span class="kind">method</span> ScriptPermissions.addFileWrite</h3>
+<pre class="signature"><code>public ScriptPermissions addFileWrite(string prefix)</code></pre>
+<p>Adds an allowed file-write path prefix to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>directory or file path prefix to permit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addNetHost">
+<h3><span class="kind">method</span> ScriptPermissions.addNetHost</h3>
+<pre class="signature"><code>public ScriptPermissions addNetHost(string host)</code></pre>
+<p>Adds an allowed network hostname to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>hostname or <code>&quot;*&quot;</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addEnvVar">
+<h3><span class="kind">method</span> ScriptPermissions.addEnvVar</h3>
+<pre class="signature"><code>public ScriptPermissions addEnvVar(string name)</code></pre>
+<p>Adds an allowed environment variable name to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>variable name or <code>&quot;*&quot;</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addProcess">
+<h3><span class="kind">method</span> ScriptPermissions.addProcess</h3>
+<pre class="signature"><code>public ScriptPermissions addProcess(string executable)</code></pre>
+<p>Adds an allowed executable name or path to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>executable name, path, or <code>&quot;*&quot;</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.addHostFunction">
+<h3><span class="kind">method</span> ScriptPermissions.addHostFunction</h3>
+<pre class="signature"><code>public ScriptPermissions addHostFunction(string capability)</code></pre>
+<p>Adds an allowed host function capability name (or <code>&quot;*&quot;</code>) to this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capability</code></dt><dd>capability or host function name</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+</section>
+<section class="symbol" id="ScriptPermissions.setMaxInstructions">
+<h3><span class="kind">method</span> ScriptPermissions.setMaxInstructions</h3>
+<pre class="signature"><code>public ScriptPermissions setMaxInstructions(int limit)</code></pre>
+<p>Sets the maximum bytecode instruction budget.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limit</code></dt><dd>non-negative instruction limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>limit</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.setMaxMemoryBytes">
+<h3><span class="kind">method</span> ScriptPermissions.setMaxMemoryBytes</h3>
+<pre class="signature"><code>public ScriptPermissions setMaxMemoryBytes(int limit)</code></pre>
+<p>Sets the maximum tracked memory budget in bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limit</code></dt><dd>non-negative byte limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>limit</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.setMaxCallDepth">
+<h3><span class="kind">method</span> ScriptPermissions.setMaxCallDepth</h3>
+<pre class="signature"><code>public ScriptPermissions setMaxCallDepth(int limit)</code></pre>
+<p>Sets the maximum call-stack depth.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limit</code></dt><dd>non-negative call depth limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>limit</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.setMaxOutputBytes">
+<h3><span class="kind">method</span> ScriptPermissions.setMaxOutputBytes</h3>
+<pre class="signature"><code>public ScriptPermissions setMaxOutputBytes(int limit)</code></pre>
+<p>Sets the maximum captured <code>print</code> output budget in bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limit</code></dt><dd>non-negative output byte limit</dd>
+</dl>
+<h4>Returns</h4>
+<p>this policy for chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>limit</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canReadFile">
+<h3><span class="kind">method</span> ScriptPermissions.canReadFile</h3>
+<pre class="signature"><code>public bool canReadFile(string path)</code></pre>
+<p>Returns true when <code>path</code> is permitted for file reads after canonicalization.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>requested file path</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkFileRead">
+<h3><span class="kind">method</span> ScriptPermissions.checkFileRead</h3>
+<pre class="signature"><code>public void checkFileRead(string path)</code></pre>
+<p>Verifies that reading <code>path</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>requested file path</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when the path is empty, contains <code>..</code> traversal, or falls outside <code>allowFileRead</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canWriteFile">
+<h3><span class="kind">method</span> ScriptPermissions.canWriteFile</h3>
+<pre class="signature"><code>public bool canWriteFile(string path)</code></pre>
+<p>Returns true when <code>path</code> is permitted for file writes after canonicalization.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>requested file path</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkFileWrite">
+<h3><span class="kind">method</span> ScriptPermissions.checkFileWrite</h3>
+<pre class="signature"><code>public void checkFileWrite(string path)</code></pre>
+<p>Verifies that writing <code>path</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>requested file path</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when the path is empty, contains <code>..</code> traversal, or falls outside <code>allowFileWrite</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canConnectHost">
+<h3><span class="kind">method</span> ScriptPermissions.canConnectHost</h3>
+<pre class="signature"><code>public bool canConnectHost(string host)</code></pre>
+<p>Returns true when <code>host</code> (or a URL targeting it) is permitted by <code>allowNetHosts</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>hostname or URL</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkNetHost">
+<h3><span class="kind">method</span> ScriptPermissions.checkNetHost</h3>
+<pre class="signature"><code>public void checkNetHost(string host)</code></pre>
+<p>Verifies that connecting to <code>host</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>hostname or URL</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when <code>host</code> is not in <code>allowNetHosts</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canReadEnvVar">
+<h3><span class="kind">method</span> ScriptPermissions.canReadEnvVar</h3>
+<pre class="signature"><code>public bool canReadEnvVar(string name)</code></pre>
+<p>Returns true when environment variable <code>name</code> is permitted by <code>allowEnvVars</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>environment variable name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkEnvVar">
+<h3><span class="kind">method</span> ScriptPermissions.checkEnvVar</h3>
+<pre class="signature"><code>public void checkEnvVar(string name)</code></pre>
+<p>Verifies that reading environment variable <code>name</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>environment variable name</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when <code>name</code> is not in <code>allowEnvVars</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canExecProcess">
+<h3><span class="kind">method</span> ScriptPermissions.canExecProcess</h3>
+<pre class="signature"><code>public bool canExecProcess(string exe)</code></pre>
+<p>Returns true when executing <code>exe</code> is permitted by <code>allowProcess</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>exe</code></dt><dd>executable name or path</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkProcess">
+<h3><span class="kind">method</span> ScriptPermissions.checkProcess</h3>
+<pre class="signature"><code>public void checkProcess(string exe)</code></pre>
+<p>Verifies that spawning executable <code>exe</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>exe</code></dt><dd>executable name or path</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when <code>exe</code> is not in <code>allowProcess</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.canCallHostFunction">
+<h3><span class="kind">method</span> ScriptPermissions.canCallHostFunction</h3>
+<pre class="signature"><code>public bool canCallHostFunction(string name)</code></pre>
+<p>Returns true when host capability <code>name</code> is permitted by <code>allowHostFunctions</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>host capability or function name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when allowed</p>
+</section>
+<section class="symbol" id="ScriptPermissions.checkHostFunction">
+<h3><span class="kind">method</span> ScriptPermissions.checkHostFunction</h3>
+<pre class="signature"><code>public void checkHostFunction(string name)</code></pre>
+<p>Verifies that host capability <code>name</code> is allowed by this policy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>host capability or function name</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when <code>name</code> is not in <code>allowHostFunctions</code></li>
+</ul>
+</section>
+<section class="symbol" id="ScriptPermissions.toJson">
+<h3><span class="kind">method</span> ScriptPermissions.toJson</h3>
+<pre class="signature"><code>public string toJson()</code></pre>
+<p>Serializes this policy back to compact JSON.</p>
+<h4>Returns</h4>
+<p>JSON string matching the <code>fromJson</code> schema</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

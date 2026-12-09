@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.Declarations · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.Declarations</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#DeclarationRegistry"><code>DeclarationRegistry</code></a> <span class="kind">class</span> </li>
+<li><a href="#AspectWeaver"><code>AspectWeaver</code></a> <span class="kind">class</span> Validates <code>@aspect</code> declarations and weaves compile-time advice into target AST bodies.</li>
+<li><a href="#StateAndLambdaLowerer"><code>StateAndLambdaLowerer</code></a> <span class="kind">class</span> Lowers <code>@state</code> reactive declarations and target-typed/SAM arrow lambdas in Stage 3.</li>
+</ul>
+<section class="symbol" id="DeclarationRegistry">
+<h2><span class="kind">class</span> DeclarationRegistry</h2>
+<pre class="signature"><code>class DeclarationRegistry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DeclarationRegistry.analyzed">
+<h3><span class="kind">field</span> DeclarationRegistry.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.hostedAbi">
+<h3><span class="kind">field</span> DeclarationRegistry.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.DeclarationRegistry">
+<h3><span class="kind">constructor</span> DeclarationRegistry.DeclarationRegistry</h3>
+<pre class="signature"><code>public DeclarationRegistry(Analyzed analyzed, HostedAbiRepository hostedAbi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.aliasTag">
+<h3><span class="kind">method</span> DeclarationRegistry.aliasTag</h3>
+<pre class="signature"><code>private void aliasTag(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.parentName">
+<h3><span class="kind">method</span> DeclarationRegistry.parentName</h3>
+<pre class="signature"><code>class string parentName(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.registerProgram">
+<h3><span class="kind">method</span> DeclarationRegistry.registerProgram</h3>
+<pre class="signature"><code>public void registerProgram(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.registerBuiltinCallSite">
+<h3><span class="kind">method</span> DeclarationRegistry.registerBuiltinCallSite</h3>
+<pre class="signature"><code>private void registerBuiltinCallSite()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.isKnownTypeForFnPtr">
+<h3><span class="kind">method</span> DeclarationRegistry.isKnownTypeForFnPtr</h3>
+<pre class="signature"><code>private bool isKnownTypeForFnPtr(string name, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.hasNamedCallArgs">
+<h3><span class="kind">method</span> DeclarationRegistry.hasNamedCallArgs</h3>
+<pre class="signature"><code>class bool hasNamedCallArgs(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.extractFnPtrRetIdent">
+<h3><span class="kind">method</span> DeclarationRegistry.extractFnPtrRetIdent</h3>
+<pre class="signature"><code>private Node? extractFnPtrRetIdent(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.extractFnPtrRetDepth">
+<h3><span class="kind">method</span> DeclarationRegistry.extractFnPtrRetDepth</h3>
+<pre class="signature"><code>private int extractFnPtrRetDepth(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.extractFnPtrCall">
+<h3><span class="kind">method</span> DeclarationRegistry.extractFnPtrCall</h3>
+<pre class="signature"><code>private Node? extractFnPtrCall(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.extractFnPtrDeclarator">
+<h3><span class="kind">method</span> DeclarationRegistry.extractFnPtrDeclarator</h3>
+<pre class="signature"><code>private Node? extractFnPtrDeclarator(Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.extractFnPtrParamType">
+<h3><span class="kind">method</span> DeclarationRegistry.extractFnPtrParamType</h3>
+<pre class="signature"><code>private Node? extractFnPtrParamType(Node arg)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.boundInScopes">
+<h3><span class="kind">method</span> DeclarationRegistry.boundInScopes</h3>
+<pre class="signature"><code>class bool boundInScopes(Vector&lt;Map&lt;string, bool&gt;&gt; scopes, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.tryDisambiguateFnPtrExpr">
+<h3><span class="kind">method</span> DeclarationRegistry.tryDisambiguateFnPtrExpr</h3>
+<pre class="signature"><code>private Node? tryDisambiguateFnPtrExpr(Node? expr, int line, int col, Vector&lt;Map&lt;string, bool&gt;&gt; scopes, Map&lt;string, bool&gt; topLevelValues, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.disambiguateFunctionPointerStatements">
+<h3><span class="kind">method</span> DeclarationRegistry.disambiguateFunctionPointerStatements</h3>
+<pre class="signature"><code>private void disambiguateFunctionPointerStatements(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.disambiguateBlock">
+<h3><span class="kind">method</span> DeclarationRegistry.disambiguateBlock</h3>
+<pre class="signature"><code>private void disambiguateBlock(Node? block, Vector&lt;Map&lt;string, bool&gt;&gt; scopes, Map&lt;string, bool&gt; topLevelValues, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.disambiguateStatementList">
+<h3><span class="kind">method</span> DeclarationRegistry.disambiguateStatementList</h3>
+<pre class="signature"><code>private void disambiguateStatementList(Vector&lt;Node&gt; statements, Vector&lt;Map&lt;string, bool&gt;&gt; scopes, Map&lt;string, bool&gt; topLevelValues, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.disambiguateExprLambdas">
+<h3><span class="kind">method</span> DeclarationRegistry.disambiguateExprLambdas</h3>
+<pre class="signature"><code>private void disambiguateExprLambdas(Node? node, Vector&lt;Map&lt;string, bool&gt;&gt; scopes, Map&lt;string, bool&gt; topLevelValues, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.classifyVoidTypedef">
+<h3><span class="kind">method</span> DeclarationRegistry.classifyVoidTypedef</h3>
+<pre class="signature"><code>class int classifyVoidTypedef(Node? typeExpr, Map&lt;string, Node&gt; typedefs, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.normalizeVoidParameters">
+<h3><span class="kind">method</span> DeclarationRegistry.normalizeVoidParameters</h3>
+<pre class="signature"><code>private void normalizeVoidParameters(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.normalizeCallableVoidParams">
+<h3><span class="kind">method</span> DeclarationRegistry.normalizeCallableVoidParams</h3>
+<pre class="signature"><code>private void normalizeCallableVoidParams(Node callable, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.normalizeVoidParamNode">
+<h3><span class="kind">method</span> DeclarationRegistry.normalizeVoidParamNode</h3>
+<pre class="signature"><code>private void normalizeVoidParamNode(Node? node, Map&lt;string, bool&gt; activeTypeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.normalizeRecordTags">
+<h3><span class="kind">method</span> DeclarationRegistry.normalizeRecordTags</h3>
+<pre class="signature"><code>public void normalizeRecordTags(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.genericParameterNames">
+<h3><span class="kind">method</span> DeclarationRegistry.genericParameterNames</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; genericParameterNames(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.normalizeRecordTag">
+<h3><span class="kind">method</span> DeclarationRegistry.normalizeRecordTag</h3>
+<pre class="signature"><code>private void normalizeRecordTag(Node typeExpr, Map&lt;string, string&gt; unshadowedRecords, Map&lt;string, string&gt; shadowedRecords, Map&lt;string, bool&gt; shadowed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.namesItsOwnTag">
+<h3><span class="kind">method</span> DeclarationRegistry.namesItsOwnTag</h3>
+<pre class="signature"><code>class bool namesItsOwnTag(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.indexOrdinaryClassMembers">
+<h3><span class="kind">method</span> DeclarationRegistry.indexOrdinaryClassMembers</h3>
+<pre class="signature"><code>public void indexOrdinaryClassMembers(Analyzed analyzed, string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.indexGenericClassMembers">
+<h3><span class="kind">method</span> DeclarationRegistry.indexGenericClassMembers</h3>
+<pre class="signature"><code>public void indexGenericClassMembers(Analyzed analyzed, string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.indexAnalyzedMembers">
+<h3><span class="kind">method</span> DeclarationRegistry.indexAnalyzedMembers</h3>
+<pre class="signature"><code>public void indexAnalyzedMembers(Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.propertyGetterIsAuto">
+<h3><span class="kind">method</span> DeclarationRegistry.propertyGetterIsAuto</h3>
+<pre class="signature"><code>class bool propertyGetterIsAuto(Node property)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.propertySetterIsAuto">
+<h3><span class="kind">method</span> DeclarationRegistry.propertySetterIsAuto</h3>
+<pre class="signature"><code>class bool propertySetterIsAuto(Node property)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.propertyNeedsBacking">
+<h3><span class="kind">method</span> DeclarationRegistry.propertyNeedsBacking</h3>
+<pre class="signature"><code>class bool propertyNeedsBacking(Node property)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.propertyTargetUsesBacking">
+<h3><span class="kind">method</span> DeclarationRegistry.propertyTargetUsesBacking</h3>
+<pre class="signature"><code>class bool propertyTargetUsesBacking(Node receiver, string propertyName, string currentPropertyBacking)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.staticPropertyTargetUsesBacking">
+<h3><span class="kind">method</span> DeclarationRegistry.staticPropertyTargetUsesBacking</h3>
+<pre class="signature"><code>class bool staticPropertyTargetUsesBacking(Node property, string propertyName, string currentPropertyBacking, string currentClass, string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.instanceStorageName">
+<h3><span class="kind">method</span> DeclarationRegistry.instanceStorageName</h3>
+<pre class="signature"><code>class string instanceStorageName(Node member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.instanceMemberForType">
+<h3><span class="kind">method</span> DeclarationRegistry.instanceMemberForType</h3>
+<pre class="signature"><code>class Node? instanceMemberForType(Analyzed analyzed, Node? receiverType, string memberName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.resolvedInstanceMemberType">
+<h3><span class="kind">method</span> DeclarationRegistry.resolvedInstanceMemberType</h3>
+<pre class="signature"><code>class Node? resolvedInstanceMemberType(Analyzed analyzed, Node receiverType, Node member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.instanceFunctionPrefix">
+<h3><span class="kind">method</span> DeclarationRegistry.instanceFunctionPrefix</h3>
+<pre class="signature"><code>class string instanceFunctionPrefix(Analyzed analyzed, Node receiverType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.collectMergedClassProperties">
+<h3><span class="kind">method</span> DeclarationRegistry.collectMergedClassProperties</h3>
+<pre class="signature"><code>class void collectMergedClassProperties(Analyzed analyzed, string className, Vector&lt;Node&gt; output, Map&lt;string, int&gt; indices, Map&lt;string, bool&gt; visited)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.mergedClassProperties">
+<h3><span class="kind">method</span> DeclarationRegistry.mergedClassProperties</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; mergedClassProperties(Analyzed analyzed, string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.ownedTransferParameters">
+<h3><span class="kind">method</span> DeclarationRegistry.ownedTransferParameters</h3>
+<pre class="signature"><code>class Map&lt;int, bool&gt; ownedTransferParameters(Node? declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.sourceFunctionSymbol">
+<h3><span class="kind">method</span> DeclarationRegistry.sourceFunctionSymbol</h3>
+<pre class="signature"><code>public string sourceFunctionSymbol(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.sourceCallSymbol">
+<h3><span class="kind">method</span> DeclarationRegistry.sourceCallSymbol</h3>
+<pre class="signature"><code>public string sourceCallSymbol(string name, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.registerSyntheticClass">
+<h3><span class="kind">method</span> DeclarationRegistry.registerSyntheticClass</h3>
+<pre class="signature"><code>public void registerSyntheticClass(Node cls)</code></pre>
+<p>Registers a compiler-synthesized class (e.g. SAM lambda adapter) after initial registration.</p>
+</section>
+<section class="symbol" id="DeclarationRegistry.registerSyntheticFunction">
+<h3><span class="kind">method</span> DeclarationRegistry.registerSyntheticFunction</h3>
+<pre class="signature"><code>public void registerSyntheticFunction(Node fn)</code></pre>
+<p>Registers a compiler-synthesized function (e.g. global <code>@state</code> cell accessor).</p>
+</section>
+</section>
+<section class="symbol" id="AspectWeaver">
+<h2><span class="kind">class</span> AspectWeaver</h2>
+<pre class="signature"><code>class AspectWeaver</code></pre>
+<p>Validates <code>@aspect</code> declarations and weaves compile-time advice into target AST bodies.</p>
+<section class="symbol" id="AspectWeaver.analyzed">
+<h3><span class="kind">field</span> AspectWeaver.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.nextId">
+<h3><span class="kind">field</span> AspectWeaver.nextId</h3>
+<pre class="signature"><code>private int nextId</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.AspectWeaver">
+<h3><span class="kind">constructor</span> AspectWeaver.AspectWeaver</h3>
+<pre class="signature"><code>public AspectWeaver(Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.weaveProgram">
+<h3><span class="kind">method</span> AspectWeaver.weaveProgram</h3>
+<pre class="signature"><code>public void weaveProgram(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.isHookName">
+<h3><span class="kind">method</span> AspectWeaver.isHookName</h3>
+<pre class="signature"><code>private class bool isHookName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.isTypeName">
+<h3><span class="kind">method</span> AspectWeaver.isTypeName</h3>
+<pre class="signature"><code>private class bool isTypeName(Node? typeExpr, string name, bool allowClassPtr = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.validateAspectClass">
+<h3><span class="kind">method</span> AspectWeaver.validateAspectClass</h3>
+<pre class="signature"><code>private void validateAspectClass(Node aspect)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.forbidProceed">
+<h3><span class="kind">method</span> AspectWeaver.forbidProceed</h3>
+<pre class="signature"><code>private void forbidProceed(Node? node, string callParam)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.validateDecoratorList">
+<h3><span class="kind">method</span> AspectWeaver.validateDecoratorList</h3>
+<pre class="signature"><code>private void validateDecoratorList(Vector&lt;Node&gt; decorators, bool allowAspect, bool isGpu = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.validateDeclarationDecorators">
+<h3><span class="kind">method</span> AspectWeaver.validateDeclarationDecorators</h3>
+<pre class="signature"><code>private void validateDeclarationDecorators(Node decl)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.weaveCallable">
+<h3><span class="kind">method</span> AspectWeaver.weaveCallable</h3>
+<pre class="signature"><code>private void weaveCallable(Node target, Node? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.applyOneAspect">
+<h3><span class="kind">method</span> AspectWeaver.applyOneAspect</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; applyOneAspect(Vector&lt;Node&gt; innerStmts, Node dec, Node aspect, string className, string methodName, string qualifiedName, Node returnType, bool isVoid, bool isRealtime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.copyEnv">
+<h3><span class="kind">method</span> AspectWeaver.copyEnv</h3>
+<pre class="signature"><code>private class Map&lt;string, string&gt; copyEnv(Map&lt;string, string&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.instantiateHookStmts">
+<h3><span class="kind">method</span> AspectWeaver.instantiateHookStmts</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; instantiateHookStmts(Vector&lt;Node&gt; rawStmts, string callParam, Map&lt;string, string&gt; paramMap, Map&lt;string, string&gt; fieldMap, string localPfx, string className, string methodName, string qualifiedName, string endLabel, Node? proceedBlock)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.rewriteStmtList">
+<h3><span class="kind">method</span> AspectWeaver.rewriteStmtList</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; rewriteStmtList(Vector&lt;Node&gt; stmts, string callParam, Map&lt;string, string&gt; env, Map&lt;string, string&gt; fieldMap, string localPfx, string className, string methodName, string qualifiedName, string endLabel, Node? proceedBlock, bool* outUsedEnd)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.rewriteExpr">
+<h3><span class="kind">method</span> AspectWeaver.rewriteExpr</h3>
+<pre class="signature"><code>private Node rewriteExpr(Node node, string callParam, Map&lt;string, string&gt; env, Map&lt;string, string&gt; fieldMap, string className, string methodName, string qualifiedName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.rewriteReturnsToGoto">
+<h3><span class="kind">method</span> AspectWeaver.rewriteReturnsToGoto</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; rewriteReturnsToGoto(Vector&lt;Node&gt; stmts, bool isVoid, string retVar, string label, bool* outUsed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.cloneNodeList">
+<h3><span class="kind">method</span> AspectWeaver.cloneNodeList</h3>
+<pre class="signature"><code>private class Vector&lt;Node&gt;? cloneNodeList(Vector&lt;Node&gt;? src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.cloneStringList">
+<h3><span class="kind">method</span> AspectWeaver.cloneStringList</h3>
+<pre class="signature"><code>private class Vector&lt;string&gt;? cloneStringList(Vector&lt;string&gt;? src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AspectWeaver.cloneNode">
+<h3><span class="kind">method</span> AspectWeaver.cloneNode</h3>
+<pre class="signature"><code>public class Node cloneNode(Node src)</code></pre>
+<p>Deep-clones an AST node so woven hook instances never share node identities.</p>
+</section>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer">
+<h2><span class="kind">class</span> StateAndLambdaLowerer</h2>
+<pre class="signature"><code>class StateAndLambdaLowerer</code></pre>
+<p>Lowers <code>@state</code> reactive declarations and target-typed/SAM arrow lambdas in Stage 3.</p>
+<section class="symbol" id="StateAndLambdaLowerer.analyzed">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.declarations">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.declarations</h3>
+<pre class="signature"><code>private DeclarationRegistry declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.samCounter">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.samCounter</h3>
+<pre class="signature"><code>private int samCounter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.stateFields">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.stateFields</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; stateFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.stateGlobalGetters">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.stateGlobalGetters</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; stateGlobalGetters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.syntheticDecls">
+<h3><span class="kind">field</span> StateAndLambdaLowerer.syntheticDecls</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; syntheticDecls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.StateAndLambdaLowerer">
+<h3><span class="kind">constructor</span> StateAndLambdaLowerer.StateAndLambdaLowerer</h3>
+<pre class="signature"><code>public StateAndLambdaLowerer(Analyzed analyzed, DeclarationRegistry declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerProgram">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerProgram</h3>
+<pre class="signature"><code>public void lowerProgram(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.isStateCellMethod">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.isStateCellMethod</h3>
+<pre class="signature"><code>private class bool isStateCellMethod(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.compoundOpBase">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.compoundOpBase</h3>
+<pre class="signature"><code>private class string compoundOpBase(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.isFnPtrBase">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.isFnPtrBase</h3>
+<pre class="signature"><code>private class bool isFnPtrBase(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.inferLiteralType">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.inferLiteralType</h3>
+<pre class="signature"><code>private class Node? inferLiteralType(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.stateCellType">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.stateCellType</h3>
+<pre class="signature"><code>private class Node stateCellType(Node inner, int line, int col, bool nullable = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.isStateCellTarget">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.isStateCellTarget</h3>
+<pre class="signature"><code>private class bool isStateCellTarget(Node? expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.simpleAccessPath">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.simpleAccessPath</h3>
+<pre class="signature"><code>private class string simpleAccessPath(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.ternaryBranchNarrowsNonnull">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.ternaryBranchNarrowsNonnull</h3>
+<pre class="signature"><code>private class bool ternaryBranchNarrowsNonnull(Node? cond, Node? branch, bool truth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.classTypeExpr">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.classTypeExpr</h3>
+<pre class="signature"><code>private class Node classTypeExpr(Node cls)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.copyTypeMap">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.copyTypeMap</h3>
+<pre class="signature"><code>private class Map&lt;string, Node&gt; copyTypeMap(Map&lt;string, Node&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.copyFlagMap">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.copyFlagMap</h3>
+<pre class="signature"><code>private class Map&lt;string, bool&gt; copyFlagMap(Map&lt;string, bool&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.collectAndRewriteStateGlobals">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.collectAndRewriteStateGlobals</h3>
+<pre class="signature"><code>private void collectAndRewriteStateGlobals(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.collectAndRewriteStateFields">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.collectAndRewriteStateFields</h3>
+<pre class="signature"><code>private void collectAndRewriteStateFields(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.scanBodyNeeds">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.scanBodyNeeds</h3>
+<pre class="signature"><code>private void scanBodyNeeds(Node body, bool alreadyHasState, bool* outNeedState, bool* outNeedLambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerCallableBody">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerCallableBody</h3>
+<pre class="signature"><code>private void lowerCallableBody(Node callable, Node? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerPropertyBody">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerPropertyBody</h3>
+<pre class="signature"><code>private void lowerPropertyBody(Node prop, Node owner, bool isSetter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.resolveTypedef">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.resolveTypedef</h3>
+<pre class="signature"><code>private Node? resolveTypedef(Node? t)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.substType">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.substType</h3>
+<pre class="signature"><code>private Node substType(Node t, Map&lt;string, Node&gt; subs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.classDeclByName">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.classDeclByName</h3>
+<pre class="signature"><code>private Node? classDeclByName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lookupClassFieldType">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lookupClassFieldType</h3>
+<pre class="signature"><code>private Node? lookupClassFieldType(string className, string fieldName, Vector&lt;Node&gt; genericArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lookupMethodDecl">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lookupMethodDecl</h3>
+<pre class="signature"><code>private Node? lookupMethodDecl(string typeName, string methodName, Vector&lt;Node&gt; genericArgs, Vector&lt;Node&gt; outParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.inferExprType">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.inferExprType</h3>
+<pre class="signature"><code>private Node? inferExprType(Node? expr, Map&lt;string, Node&gt; scopeTypes, Node? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.resolveCallSignature">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.resolveCallSignature</h3>
+<pre class="signature"><code>private Node? resolveCallSignature(Node callee, Map&lt;string, Node&gt; scopeTypes, Node? owner, Vector&lt;Node&gt; outParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.paramForArg">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.paramForArg</h3>
+<pre class="signature"><code>private class Node? paramForArg(Vector&lt;Node&gt; params, int argIndex, Vector&lt;string&gt; argNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.samMethodOf">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.samMethodOf</h3>
+<pre class="signature"><code>private Node? samMethodOf(Node? expected, string* outIfaceName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.isStateFieldAccess">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.isStateFieldAccess</h3>
+<pre class="signature"><code>private bool isStateFieldAccess(Node expr, Map&lt;string, Node&gt; scopeTypes, Node? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.stateCellExprForTarget">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.stateCellExprForTarget</h3>
+<pre class="signature"><code>private Node? stateCellExprForTarget(Node target, Map&lt;string, Node&gt; stateVars, Map&lt;string, Node&gt; scopeTypes, Node? owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.makeCellCall">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.makeCellCall</h3>
+<pre class="signature"><code>private class Node makeCellCall(Node cellExpr, string method, Node? arg, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.rewriteStateStmts">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.rewriteStateStmts</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; rewriteStateStmts(Vector&lt;Node&gt; stmts, Map&lt;string, Node&gt; stateVars, Map&lt;string, Node&gt; scopeTypes, Node? owner, Node? expectedReturn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.rewriteStateExpr">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.rewriteStateExpr</h3>
+<pre class="signature"><code>private Node rewriteStateExpr(Node expr, Map&lt;string, Node&gt; stateVars, Map&lt;string, Node&gt; scopeTypes, Node? owner, Node? expected, bool statementPos)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerLambdaStmts">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerLambdaStmts</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; lowerLambdaStmts(Vector&lt;Node&gt; stmts, Map&lt;string, Node&gt; scopeTypes, Map&lt;string, bool&gt; localNames, Node? owner, bool isInstance, Node? expectedReturn, Vector&lt;string&gt; enclosingGparams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerLambdaExpr">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerLambdaExpr</h3>
+<pre class="signature"><code>private Node lowerLambdaExpr(Node expr, Node? expected, Map&lt;string, Node&gt; scopeTypes, Map&lt;string, bool&gt; localNames, Node? owner, bool isInstance, Vector&lt;string&gt; enclosingGparams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.convertLambda">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.convertLambda</h3>
+<pre class="signature"><code>private Node convertLambda(Node lam, Node? expected, Map&lt;string, Node&gt; scopeTypes, Map&lt;string, bool&gt; localNames, Node? owner, bool isInstance, Vector&lt;string&gt; enclosingGparams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.lowerNestedLambdaBody">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.lowerNestedLambdaBody</h3>
+<pre class="signature"><code>private void lowerNestedLambdaBody(Node lam, Map&lt;string, Node&gt; scopeTypes, Map&lt;string, bool&gt; localNames, Node? owner, bool isInstance, Vector&lt;string&gt; enclosingGparams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.checkUnresolvedLambdaParams">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.checkUnresolvedLambdaParams</h3>
+<pre class="signature"><code>private void checkUnresolvedLambdaParams(Node lam)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.collectFreeCapturesNode">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.collectFreeCapturesNode</h3>
+<pre class="signature"><code>private void collectFreeCapturesNode(Node? node, Map&lt;string, bool&gt; bound, Map&lt;string, bool&gt; localNames, bool isInstance, Vector&lt;string&gt; outCaptures, Map&lt;string, bool&gt; seen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.rewriteCapturedRefs">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.rewriteCapturedRefs</h3>
+<pre class="signature"><code>private Node rewriteCapturedRefs(Node node, Map&lt;string, string&gt; captureMap, Map&lt;string, bool&gt; bound)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.typeMentionsGparam">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.typeMentionsGparam</h3>
+<pre class="signature"><code>private class bool typeMentionsGparam(Node? t, string gp)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StateAndLambdaLowerer.synthesizeSamClass">
+<h3><span class="kind">method</span> StateAndLambdaLowerer.synthesizeSamClass</h3>
+<pre class="signature"><code>private Node synthesizeSamClass(Node lam, string ifaceName, Node sig, Map&lt;string, Node&gt; scopeTypes, Map&lt;string, bool&gt; localNames, Node? owner, bool isInstance, Vector&lt;string&gt; enclosingGparams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

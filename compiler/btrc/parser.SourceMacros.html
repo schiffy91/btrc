@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parser.SourceMacros · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>parser.SourceMacros</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Parsing, inspection, and naming rules for <code>#define</code> and <code>#undef</code> source directives.</p>
+<ul class="contents">
+<li><a href="#SourceMacroDefinition"><code>SourceMacroDefinition</code></a> <span class="kind">class</span> Parses a <code>#define</code> or <code>#undef</code> directive and queries its parameters and replacement.</li>
+<li><a href="#SourceMacroRules"><code>SourceMacroRules</code></a> <span class="kind">class</span> Enforces <code>#define</code>/<code>#undef</code> naming rules and C11 macro redefinition equivalence.</li>
+</ul>
+<section class="symbol" id="SourceMacroDefinition">
+<h2><span class="kind">class</span> SourceMacroDefinition</h2>
+<pre class="signature"><code>class SourceMacroDefinition</code></pre>
+<p>Parses a <code>#define</code> or <code>#undef</code> directive and queries its parameters and replacement.</p>
+<section class="symbol" id="SourceMacroDefinition.operationValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.operationValue</h3>
+<pre class="signature"><code>private string operationValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.nameValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.nameValue</h3>
+<pre class="signature"><code>private string nameValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parametersValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.parametersValue</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; parametersValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.replacementValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.replacementValue</h3>
+<pre class="signature"><code>private string replacementValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parameterOrderValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.parameterOrderValue</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; parameterOrderValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.functionLikeValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.functionLikeValue</h3>
+<pre class="signature"><code>private bool functionLikeValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.variadicValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.variadicValue</h3>
+<pre class="signature"><code>private bool variadicValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parametersValidValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.parametersValidValue</h3>
+<pre class="signature"><code>private bool parametersValidValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.invalidParametersValue">
+<h3><span class="kind">field</span> SourceMacroDefinition.invalidParametersValue</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; invalidParametersValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.SourceMacroDefinition">
+<h3><span class="kind">constructor</span> SourceMacroDefinition.SourceMacroDefinition</h3>
+<pre class="signature"><code>public SourceMacroDefinition(string sourceText)</code></pre>
+<p>Parses preprocessor directive line <code>sourceText</code> into macro metadata.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.isDefinition">
+<h3><span class="kind">method</span> SourceMacroDefinition.isDefinition</h3>
+<pre class="signature"><code>public bool isDefinition()</code></pre>
+<p>Reports whether the directive is a <code>#define</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.isUndef">
+<h3><span class="kind">method</span> SourceMacroDefinition.isUndef</h3>
+<pre class="signature"><code>public bool isUndef()</code></pre>
+<p>Reports whether the directive is an <code>#undef</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.name">
+<h3><span class="kind">method</span> SourceMacroDefinition.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the defined or undefined macro name, or <code>&quot;&quot;</code> if unrecognized.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.replacement">
+<h3><span class="kind">method</span> SourceMacroDefinition.replacement</h3>
+<pre class="signature"><code>public string replacement()</code></pre>
+<p>Returns the trimmed replacement text of a <code>#define</code> directive.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.functionLike">
+<h3><span class="kind">method</span> SourceMacroDefinition.functionLike</h3>
+<pre class="signature"><code>public bool functionLike()</code></pre>
+<p>Reports whether a <code>#define</code> has a parameter list immediately following its name.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.variadic">
+<h3><span class="kind">method</span> SourceMacroDefinition.variadic</h3>
+<pre class="signature"><code>public bool variadic()</code></pre>
+<p>Reports whether a function-like macro accepts variadic <code>...</code> arguments.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parametersValid">
+<h3><span class="kind">method</span> SourceMacroDefinition.parametersValid</h3>
+<pre class="signature"><code>public bool parametersValid()</code></pre>
+<p>Reports whether all parameters in a function-like macro list were valid.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.invalidParameters">
+<h3><span class="kind">method</span> SourceMacroDefinition.invalidParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; invalidParameters()</code></pre>
+<p>Returns malformed parameter tokens in declaration order.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.expectedArity">
+<h3><span class="kind">method</span> SourceMacroDefinition.expectedArity</h3>
+<pre class="signature"><code>public int expectedArity()</code></pre>
+<p>Returns the exact parameter count for fixed-arity macros, or <code>-1</code> when variadic.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.minimumArity">
+<h3><span class="kind">method</span> SourceMacroDefinition.minimumArity</h3>
+<pre class="signature"><code>public int minimumArity()</code></pre>
+<p>Returns the minimum argument count accepted by a function-like macro.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.acceptsArity">
+<h3><span class="kind">method</span> SourceMacroDefinition.acceptsArity</h3>
+<pre class="signature"><code>public bool acceptsArity(int argumentCount)</code></pre>
+<p>Reports whether this function-like macro accepts <code>argumentCount</code> arguments.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parameterOrder">
+<h3><span class="kind">method</span> SourceMacroDefinition.parameterOrder</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; parameterOrder()</code></pre>
+<p>Returns a copy of the macro's named parameters in declaration order.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.replacementIdentifiers">
+<h3><span class="kind">method</span> SourceMacroDefinition.replacementIdentifiers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; replacementIdentifiers()</code></pre>
+<p>Lists unique non-parameter identifiers referenced in the replacement text.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.replacementUsesMember">
+<h3><span class="kind">method</span> SourceMacroDefinition.replacementUsesMember</h3>
+<pre class="signature"><code>public bool replacementUsesMember(string name)</code></pre>
+<p>Reports whether <code>name</code> appears after <code>.</code> or <code>-&gt;</code> in the replacement text.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.replacementUsesBareName">
+<h3><span class="kind">method</span> SourceMacroDefinition.replacementUsesBareName</h3>
+<pre class="signature"><code>public bool replacementUsesBareName(string name)</code></pre>
+<p>Reports whether <code>name</code> appears as a bare identifier outside member access in the replacement.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.usesTokenPaste">
+<h3><span class="kind">method</span> SourceMacroDefinition.usesTokenPaste</h3>
+<pre class="signature"><code>public bool usesTokenPaste()</code></pre>
+<p>Reports whether the replacement contains a token-pasting operator (<code>##</code>, digraph, or trigraph).</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directReplacementIdentifier">
+<h3><span class="kind">method</span> SourceMacroDefinition.directReplacementIdentifier</h3>
+<pre class="signature"><code>public string directReplacementIdentifier()</code></pre>
+<p>Returns the identifier if the unwrapped replacement is a single identifier, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directCallName">
+<h3><span class="kind">method</span> SourceMacroDefinition.directCallName</h3>
+<pre class="signature"><code>public string directCallName()</code></pre>
+<p>Returns the callee name when a function-like macro expands directly to one call, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directCallArguments">
+<h3><span class="kind">method</span> SourceMacroDefinition.directCallArguments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; directCallArguments()</code></pre>
+<p>Returns the top-level argument slices of a direct-call replacement, or an empty vector.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directCallReplacement">
+<h3><span class="kind">method</span> SourceMacroDefinition.directCallReplacement</h3>
+<pre class="signature"><code>private string directCallReplacement()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.unwrapGroups">
+<h3><span class="kind">method</span> SourceMacroDefinition.unwrapGroups</h3>
+<pre class="signature"><code>public string unwrapGroups(string text)</code></pre>
+<p>Strips matching outer parentheses and surrounding whitespace from <code>text</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.identifierCount">
+<h3><span class="kind">method</span> SourceMacroDefinition.identifierCount</h3>
+<pre class="signature"><code>public int identifierCount(string text, string name)</code></pre>
+<p>Counts occurrences of identifier <code>name</code> outside quoted literals in <code>text</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parse">
+<h3><span class="kind">method</span> SourceMacroDefinition.parse</h3>
+<pre class="signature"><code>private void parse(string sourceText)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parseDefinition">
+<h3><span class="kind">method</span> SourceMacroDefinition.parseDefinition</h3>
+<pre class="signature"><code>private void parseDefinition(string normalized, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parseParameters">
+<h3><span class="kind">method</span> SourceMacroDefinition.parseParameters</h3>
+<pre class="signature"><code>private void parseParameters(string sourceText, int start, int close)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.validIdentifier">
+<h3><span class="kind">method</span> SourceMacroDefinition.validIdentifier</h3>
+<pre class="signature"><code>private bool validIdentifier(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.space">
+<h3><span class="kind">method</span> SourceMacroDefinition.space</h3>
+<pre class="signature"><code>private bool space(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.identifierStart">
+<h3><span class="kind">method</span> SourceMacroDefinition.identifierStart</h3>
+<pre class="signature"><code>private bool identifierStart(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.identifierPart">
+<h3><span class="kind">method</span> SourceMacroDefinition.identifierPart</h3>
+<pre class="signature"><code>private bool identifierPart(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.normalize">
+<h3><span class="kind">method</span> SourceMacroDefinition.normalize</h3>
+<pre class="signature"><code>private string normalize(string sourceText)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.tokenPasteAt">
+<h3><span class="kind">method</span> SourceMacroDefinition.tokenPasteAt</h3>
+<pre class="signature"><code>private bool tokenPasteAt(string text, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directiveNameStart">
+<h3><span class="kind">method</span> SourceMacroDefinition.directiveNameStart</h3>
+<pre class="signature"><code>private int directiveNameStart(string normalized, string operation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directiveNameEnd">
+<h3><span class="kind">method</span> SourceMacroDefinition.directiveNameEnd</h3>
+<pre class="signature"><code>private int directiveNameEnd(string normalized, string operation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.directiveName">
+<h3><span class="kind">method</span> SourceMacroDefinition.directiveName</h3>
+<pre class="signature"><code>private string directiveName(string normalized, string operation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.parametersEnd">
+<h3><span class="kind">method</span> SourceMacroDefinition.parametersEnd</h3>
+<pre class="signature"><code>private int parametersEnd(string sourceText, int nameEnd)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.trim">
+<h3><span class="kind">method</span> SourceMacroDefinition.trim</h3>
+<pre class="signature"><code>private string trim(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.skipQuoted">
+<h3><span class="kind">method</span> SourceMacroDefinition.skipQuoted</h3>
+<pre class="signature"><code>private int skipQuoted(string text, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroDefinition.matchingClose">
+<h3><span class="kind">method</span> SourceMacroDefinition.matchingClose</h3>
+<pre class="signature"><code>private int matchingClose(string text, int openIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SourceMacroRules">
+<h2><span class="kind">class</span> SourceMacroRules</h2>
+<pre class="signature"><code>class SourceMacroRules</code></pre>
+<p>Enforces <code>#define</code>/<code>#undef</code> naming rules and C11 macro redefinition equivalence.</p>
+<p>Shared between per-file <code>#if</code> conditioning and whole-program semantic analysis so both reject invalid macro names with the same diagnostics.</p>
+<section class="symbol" id="SourceMacroRules.vocabulary">
+<h3><span class="kind">field</span> SourceMacroRules.vocabulary</h3>
+<pre class="signature"><code>private TokenVocabulary vocabulary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.hostedNames">
+<h3><span class="kind">field</span> SourceMacroRules.hostedNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; hostedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.foreignNames">
+<h3><span class="kind">field</span> SourceMacroRules.foreignNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; foreignNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.predefinedNames">
+<h3><span class="kind">field</span> SourceMacroRules.predefinedNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; predefinedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.SourceMacroRules">
+<h3><span class="kind">constructor</span> SourceMacroRules.SourceMacroRules</h3>
+<pre class="signature"><code>public SourceMacroRules(TokenVocabulary vocabulary, Map&lt;string, bool&gt; hostedNames, Map&lt;string, bool&gt; foreignNames, Map&lt;string, bool&gt; predefinedNames)</code></pre>
+<p>Creates macro naming rules from lexical keywords and hosted, foreign, and predefined tables.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.compilerReservedPrefix">
+<h3><span class="kind">method</span> SourceMacroRules.compilerReservedPrefix</h3>
+<pre class="signature"><code>class string compilerReservedPrefix(string name)</code></pre>
+<p>Returns the compiler-reserved prefix matching <code>name</code>, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.gpuDriverName">
+<h3><span class="kind">method</span> SourceMacroRules.gpuDriverName</h3>
+<pre class="signature"><code>class bool gpuDriverName(string name)</code></pre>
+<p>Reports whether <code>name</code> lies in the <code>btrc_gpu_</code> GPU driver ABI namespace.</p>
+<p>Mirrors <code>SourceMacroRules.gpu_driver_name</code>. User code may not declare names in this prefix; native headers bind <code>btrc_gpu_driver.h</code> entries.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.macroReservedPrefix">
+<h3><span class="kind">method</span> SourceMacroRules.macroReservedPrefix</h3>
+<pre class="signature"><code>class string macroReservedPrefix(string name)</code></pre>
+<p>Returns the macro-reserved prefix matching <code>name</code>, including <code>BTRC_</code>, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.runtimeOverride">
+<h3><span class="kind">method</span> SourceMacroRules.runtimeOverride</h3>
+<pre class="signature"><code>class bool runtimeOverride(string name)</code></pre>
+<p>Reports whether <code>name</code> is an allowed runtime embedder <code>#define</code> override.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.keyword">
+<h3><span class="kind">method</span> SourceMacroRules.keyword</h3>
+<pre class="signature"><code>public bool keyword(string name)</code></pre>
+<p>Reports whether <code>name</code> is a btrc language keyword.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.foreign">
+<h3><span class="kind">method</span> SourceMacroRules.foreign</h3>
+<pre class="signature"><code>public bool foreign(string name)</code></pre>
+<p>Reports whether <code>name</code> is reserved for C headers or compiler flags.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.hosted">
+<h3><span class="kind">method</span> SourceMacroRules.hosted</h3>
+<pre class="signature"><code>public bool hosted(string name)</code></pre>
+<p>Reports whether <code>name</code> is a compiler-owned hosted C symbol.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.violation">
+<h3><span class="kind">method</span> SourceMacroRules.violation</h3>
+<pre class="signature"><code>public string violation(string name, bool define)</code></pre>
+<p>Returns the diagnostic rejecting <code>#define</code>/<code>#undef</code> of <code>name</code>, or <code>&quot;&quot;</code> if permitted.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.redefinitionMessage">
+<h3><span class="kind">method</span> SourceMacroRules.redefinitionMessage</h3>
+<pre class="signature"><code>class string redefinitionMessage(string name)</code></pre>
+<p>Returns the C11 6.10.3p2 diagnostic for an incompatible macro redefinition.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.sameDefinition">
+<h3><span class="kind">method</span> SourceMacroRules.sameDefinition</h3>
+<pre class="signature"><code>class bool sameDefinition(SourceMacroDefinition first, SourceMacroDefinition second)</code></pre>
+<p>Reports whether two macro definitions are identical under C11 6.10.3p2.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.sameNames">
+<h3><span class="kind">method</span> SourceMacroRules.sameNames</h3>
+<pre class="signature"><code>class bool sameNames(Vector&lt;string&gt; left, Vector&lt;string&gt; right)</code></pre>
+<p>Reports whether two string vectors contain the same names in the same order.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.skipQuoted">
+<h3><span class="kind">method</span> SourceMacroRules.skipQuoted</h3>
+<pre class="signature"><code>class int skipQuoted(string text, int index)</code></pre>
+<p>Advances past the quoted string or character literal starting at <code>index</code>.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.withoutComments">
+<h3><span class="kind">method</span> SourceMacroRules.withoutComments</h3>
+<pre class="signature"><code>class string withoutComments(string text)</code></pre>
+<p>Replaces comments outside quoted literals in <code>text</code> with single spaces.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.space">
+<h3><span class="kind">method</span> SourceMacroRules.space</h3>
+<pre class="signature"><code>class bool space(char value)</code></pre>
+<p>Reports whether <code>value</code> is horizontal or vertical ASCII whitespace.</p>
+</section>
+<section class="symbol" id="SourceMacroRules.normalizedReplacement">
+<h3><span class="kind">method</span> SourceMacroRules.normalizedReplacement</h3>
+<pre class="signature"><code>class string normalizedReplacement(string raw)</code></pre>
+<p>Normalizes macro replacement text by collapsing comments and whitespace runs outside literals.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

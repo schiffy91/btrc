@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Callables · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Callables</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ICallableAbiEvaluator"><code>ICallableAbiEvaluator</code></a> <span class="kind">interface</span> </li>
+<li><a href="#CallableBoundaryContext"><code>CallableBoundaryContext</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableValueSemantics"><code>CallableValueSemantics</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableBoundaryPolicy"><code>CallableBoundaryPolicy</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableLambdaPlan"><code>CallableLambdaPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableInvocationEnvironment"><code>CallableInvocationEnvironment</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableBindingPlan"><code>CallableBindingPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableSpawnPlan"><code>CallableSpawnPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableValueLowerer"><code>CallableValueLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ICallableAbiEvaluator">
+<h2><span class="kind">interface</span> ICallableAbiEvaluator</h2>
+<pre class="signature"><code>interface ICallableAbiEvaluator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ICallableAbiEvaluator.evaluatedAbi">
+<h3><span class="kind">method</span> ICallableAbiEvaluator.evaluatedAbi</h3>
+<pre class="signature"><code>int evaluatedAbi(Node? expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableBoundaryContext">
+<h2><span class="kind">class</span> CallableBoundaryContext</h2>
+<pre class="signature"><code>class CallableBoundaryContext</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableBoundaryContext.variableTypes">
+<h3><span class="kind">field</span> CallableBoundaryContext.variableTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; variableTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.typeParameters">
+<h3><span class="kind">field</span> CallableBoundaryContext.typeParameters</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; typeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.resolvesTypeParameters">
+<h3><span class="kind">field</span> CallableBoundaryContext.resolvesTypeParameters</h3>
+<pre class="signature"><code>private bool resolvesTypeParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.ownedCallables">
+<h3><span class="kind">field</span> CallableBoundaryContext.ownedCallables</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ownedCallables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.ambiguousCallables">
+<h3><span class="kind">field</span> CallableBoundaryContext.ambiguousCallables</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ambiguousCallables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.lexicalCallableDeclarations">
+<h3><span class="kind">field</span> CallableBoundaryContext.lexicalCallableDeclarations</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lexicalCallableDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.environmentFunctions">
+<h3><span class="kind">field</span> CallableBoundaryContext.environmentFunctions</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; environmentFunctions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.environmentStorage">
+<h3><span class="kind">field</span> CallableBoundaryContext.environmentStorage</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; environmentStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.evaluator">
+<h3><span class="kind">field</span> CallableBoundaryContext.evaluator</h3>
+<pre class="signature"><code>private ICallableAbiEvaluator? evaluator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.CallableBoundaryContext">
+<h3><span class="kind">constructor</span> CallableBoundaryContext.CallableBoundaryContext</h3>
+<pre class="signature"><code>public CallableBoundaryContext(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typeParameters, bool resolvesTypeParameters, Map&lt;string, bool&gt; ownedCallables, Map&lt;string, bool&gt; ambiguousCallables, Vector&lt;string&gt; lexicalCallableDeclarations, Map&lt;string, string&gt; environmentFunctions, Map&lt;string, string&gt; environmentStorage, ICallableAbiEvaluator? evaluator = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.evaluatedAbi">
+<h3><span class="kind">method</span> CallableBoundaryContext.evaluatedAbi</h3>
+<pre class="signature"><code>public int evaluatedAbi(Node? expression, CallableValueSemantics values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.resolvesParameters">
+<h3><span class="kind">method</span> CallableBoundaryContext.resolvesParameters</h3>
+<pre class="signature"><code>public bool resolvesParameters()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.parameterTypes">
+<h3><span class="kind">method</span> CallableBoundaryContext.parameterTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; parameterTypes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.variables">
+<h3><span class="kind">method</span> CallableBoundaryContext.variables</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; variables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.hasVariable">
+<h3><span class="kind">method</span> CallableBoundaryContext.hasVariable</h3>
+<pre class="signature"><code>public bool hasVariable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.variableType">
+<h3><span class="kind">method</span> CallableBoundaryContext.variableType</h3>
+<pre class="signature"><code>public Node variableType(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.abiFor">
+<h3><span class="kind">method</span> CallableBoundaryContext.abiFor</h3>
+<pre class="signature"><code>public int abiFor(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.declaresCallable">
+<h3><span class="kind">method</span> CallableBoundaryContext.declaresCallable</h3>
+<pre class="signature"><code>public bool declaresCallable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.hasEnvironment">
+<h3><span class="kind">method</span> CallableBoundaryContext.hasEnvironment</h3>
+<pre class="signature"><code>public bool hasEnvironment(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.environmentFunction">
+<h3><span class="kind">method</span> CallableBoundaryContext.environmentFunction</h3>
+<pre class="signature"><code>public string environmentFunction(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryContext.environmentStorageName">
+<h3><span class="kind">method</span> CallableBoundaryContext.environmentStorageName</h3>
+<pre class="signature"><code>public string environmentStorageName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableValueSemantics">
+<h2><span class="kind">class</span> CallableValueSemantics</h2>
+<pre class="signature"><code>class CallableValueSemantics</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableValueSemantics.analysis">
+<h3><span class="kind">field</span> CallableValueSemantics.analysis</h3>
+<pre class="signature"><code>private Analyzed analysis</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.expressionTypes">
+<h3><span class="kind">field</span> CallableValueSemantics.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.context">
+<h3><span class="kind">field</span> CallableValueSemantics.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.CallableValueSemantics">
+<h3><span class="kind">constructor</span> CallableValueSemantics.CallableValueSemantics</h3>
+<pre class="signature"><code>public CallableValueSemantics(Analyzed analysis, ExpressionTypeResolver expressionTypes, LoweringContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.resolveType">
+<h3><span class="kind">method</span> CallableValueSemantics.resolveType</h3>
+<pre class="signature"><code>public Node resolveType(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.expressionType">
+<h3><span class="kind">method</span> CallableValueSemantics.expressionType</h3>
+<pre class="signature"><code>public Node? expressionType(Node? expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.lambdaType">
+<h3><span class="kind">method</span> CallableValueSemantics.lambdaType</h3>
+<pre class="signature"><code>public Node lambdaType(Node lambda, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.canonicalType">
+<h3><span class="kind">method</span> CallableValueSemantics.canonicalType</h3>
+<pre class="signature"><code>public Node? canonicalType(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.managedValueType">
+<h3><span class="kind">method</span> CallableValueSemantics.managedValueType</h3>
+<pre class="signature"><code>private bool managedValueType(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.managedReturnCallable">
+<h3><span class="kind">method</span> CallableValueSemantics.managedReturnCallable</h3>
+<pre class="signature"><code>public bool managedReturnCallable(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.callableType">
+<h3><span class="kind">method</span> CallableValueSemantics.callableType</h3>
+<pre class="signature"><code>public bool callableType(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.validatedReferenceOwner">
+<h3><span class="kind">method</span> CallableValueSemantics.validatedReferenceOwner</h3>
+<pre class="signature"><code>public bool validatedReferenceOwner(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.resolvesLexically">
+<h3><span class="kind">method</span> CallableValueSemantics.resolvesLexically</h3>
+<pre class="signature"><code>private bool resolvesLexically(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.lexicalIdentifier">
+<h3><span class="kind">method</span> CallableValueSemantics.lexicalIdentifier</h3>
+<pre class="signature"><code>public bool lexicalIdentifier(string name, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.pushCallableSources">
+<h3><span class="kind">method</span> CallableValueSemantics.pushCallableSources</h3>
+<pre class="signature"><code>private bool pushCallableSources(Node? value, Vector&lt;Node?&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.expressionAbi">
+<h3><span class="kind">method</span> CallableValueSemantics.expressionAbi</h3>
+<pre class="signature"><code>public int expressionAbi(Node? expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.sourceAbi">
+<h3><span class="kind">method</span> CallableValueSemantics.sourceAbi</h3>
+<pre class="signature"><code>private int sourceAbi(Node? expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.captureNames">
+<h3><span class="kind">method</span> CallableValueSemantics.captureNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; captureNames(Node lambda, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.expressionRequiresEnvironment">
+<h3><span class="kind">method</span> CallableValueSemantics.expressionRequiresEnvironment</h3>
+<pre class="signature"><code>public bool expressionRequiresEnvironment(Node? expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.sourceRequiresEnvironment">
+<h3><span class="kind">method</span> CallableValueSemantics.sourceRequiresEnvironment</h3>
+<pre class="signature"><code>private bool sourceRequiresEnvironment(Node? expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.builtinMethodRequiresEnvironment">
+<h3><span class="kind">method</span> CallableValueSemantics.builtinMethodRequiresEnvironment</h3>
+<pre class="signature"><code>private bool builtinMethodRequiresEnvironment(Node receiverType, string methodName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.methodDeclaration">
+<h3><span class="kind">method</span> CallableValueSemantics.methodDeclaration</h3>
+<pre class="signature"><code>private Node? methodDeclaration(Node expression, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.arrayElement">
+<h3><span class="kind">method</span> CallableValueSemantics.arrayElement</h3>
+<pre class="signature"><code>public Node arrayElement(Node arrayType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.structDeclaration">
+<h3><span class="kind">method</span> CallableValueSemantics.structDeclaration</h3>
+<pre class="signature"><code>public Node? structDeclaration(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.recordInitializerLeafSlots">
+<h3><span class="kind">method</span> CallableValueSemantics.recordInitializerLeafSlots</h3>
+<pre class="signature"><code>public Vector&lt;SemanticInitializerSlot&gt; recordInitializerLeafSlots(Node declaration, Node value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.typeContainsManagedSeen">
+<h3><span class="kind">method</span> CallableValueSemantics.typeContainsManagedSeen</h3>
+<pre class="signature"><code>private bool typeContainsManagedSeen(Node? typeExpr, CallableBoundaryContext context, Map&lt;string, bool&gt; active)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.typeContainsManaged">
+<h3><span class="kind">method</span> CallableValueSemantics.typeContainsManaged</h3>
+<pre class="signature"><code>public bool typeContainsManaged(Node? typeExpr, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueSemantics.valueRequiresEnvironment">
+<h3><span class="kind">method</span> CallableValueSemantics.valueRequiresEnvironment</h3>
+<pre class="signature"><code>public bool valueRequiresEnvironment(Node? expectedType, Node? value, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy">
+<h2><span class="kind">class</span> CallableBoundaryPolicy</h2>
+<pre class="signature"><code>class CallableBoundaryPolicy</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableBoundaryPolicy.values">
+<h3><span class="kind">field</span> CallableBoundaryPolicy.values</h3>
+<pre class="signature"><code>private CallableValueSemantics values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.CallableBoundaryPolicy">
+<h3><span class="kind">constructor</span> CallableBoundaryPolicy.CallableBoundaryPolicy</h3>
+<pre class="signature"><code>public CallableBoundaryPolicy(CallableValueSemantics values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectEnvironmentEscape">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectEnvironmentEscape</h3>
+<pre class="signature"><code>public void rejectEnvironmentEscape(Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectCapturedEnvironments">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectCapturedEnvironments</h3>
+<pre class="signature"><code>public void rejectCapturedEnvironments(Vector&lt;string&gt; captures, Node site, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.unsafeValue">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.unsafeValue</h3>
+<pre class="signature"><code>private bool unsafeValue(Node? expectedType, Node? value, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectPersistentStorage">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectPersistentStorage</h3>
+<pre class="signature"><code>public void rejectPersistentStorage(Node? expectedType, Node? value, CallableBoundaryContext context, bool unsafe, string boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectAggregateInitializer">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectAggregateInitializer</h3>
+<pre class="signature"><code>public void rejectAggregateInitializer(Node? expectedType, Node? value, CallableBoundaryContext context, bool unsafe)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectAddressEscape">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectAddressEscape</h3>
+<pre class="signature"><code>public void rejectAddressEscape(Node? operand, Node? operandType, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectNonportableCallableCast">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectNonportableCallableCast</h3>
+<pre class="signature"><code>public void rejectNonportableCallableCast(Node cast, Node? sourceType, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectAssignment">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectAssignment</h3>
+<pre class="signature"><code>public void rejectAssignment(Node assignment, Node? targetType, CallableBoundaryContext context, bool unsafe)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectUnsafeArgument">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectUnsafeArgument</h3>
+<pre class="signature"><code>private void rejectUnsafeArgument(Node parameter, Node argument, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBoundaryPolicy.rejectUnsafeArguments">
+<h3><span class="kind">method</span> CallableBoundaryPolicy.rejectUnsafeArguments</h3>
+<pre class="signature"><code>public void rejectUnsafeArguments(Node call, Vector&lt;Node&gt; parameters, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableLambdaPlan">
+<h2><span class="kind">class</span> CallableLambdaPlan</h2>
+<pre class="signature"><code>class CallableLambdaPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableLambdaPlan.source">
+<h3><span class="kind">field</span> CallableLambdaPlan.source</h3>
+<pre class="signature"><code>public Node source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.identity">
+<h3><span class="kind">field</span> CallableLambdaPlan.identity</h3>
+<pre class="signature"><code>public int identity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.functionName">
+<h3><span class="kind">field</span> CallableLambdaPlan.functionName</h3>
+<pre class="signature"><code>public string functionName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.environmentName">
+<h3><span class="kind">field</span> CallableLambdaPlan.environmentName</h3>
+<pre class="signature"><code>public string environmentName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.captures">
+<h3><span class="kind">field</span> CallableLambdaPlan.captures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; captures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.captureAbis">
+<h3><span class="kind">field</span> CallableLambdaPlan.captureAbis</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; captureAbis</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.bodyVariableTypes">
+<h3><span class="kind">field</span> CallableLambdaPlan.bodyVariableTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; bodyVariableTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.returnType">
+<h3><span class="kind">field</span> CallableLambdaPlan.returnType</h3>
+<pre class="signature"><code>public Node? returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.returnCType">
+<h3><span class="kind">field</span> CallableLambdaPlan.returnCType</h3>
+<pre class="signature"><code>public string returnCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.value">
+<h3><span class="kind">field</span> CallableLambdaPlan.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.liftedFunction">
+<h3><span class="kind">field</span> CallableLambdaPlan.liftedFunction</h3>
+<pre class="signature"><code>public IRFunction liftedFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.environmentDefinition">
+<h3><span class="kind">field</span> CallableLambdaPlan.environmentDefinition</h3>
+<pre class="signature"><code>public IRStructDef environmentDefinition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.bodyPrefix">
+<h3><span class="kind">field</span> CallableLambdaPlan.bodyPrefix</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; bodyPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.arrayLengthCaptures">
+<h3><span class="kind">field</span> CallableLambdaPlan.arrayLengthCaptures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; arrayLengthCaptures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.capturedArrayLengths">
+<h3><span class="kind">field</span> CallableLambdaPlan.capturedArrayLengths</h3>
+<pre class="signature"><code>public Map&lt;string, IRNode&gt; capturedArrayLengths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.hasEnvironment">
+<h3><span class="kind">field</span> CallableLambdaPlan.hasEnvironment</h3>
+<pre class="signature"><code>public bool hasEnvironment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.materialized">
+<h3><span class="kind">field</span> CallableLambdaPlan.materialized</h3>
+<pre class="signature"><code>public bool materialized</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.genericBody">
+<h3><span class="kind">field</span> CallableLambdaPlan.genericBody</h3>
+<pre class="signature"><code>public bool genericBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.typeMap">
+<h3><span class="kind">field</span> CallableLambdaPlan.typeMap</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; typeMap</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.currentClass">
+<h3><span class="kind">field</span> CallableLambdaPlan.currentClass</h3>
+<pre class="signature"><code>public string currentClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.instanceContext">
+<h3><span class="kind">field</span> CallableLambdaPlan.instanceContext</h3>
+<pre class="signature"><code>public string instanceContext</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLambdaPlan.CallableLambdaPlan">
+<h3><span class="kind">constructor</span> CallableLambdaPlan.CallableLambdaPlan</h3>
+<pre class="signature"><code>public CallableLambdaPlan(Node source, int identity, string functionName, string environmentName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableInvocationEnvironment">
+<h2><span class="kind">class</span> CallableInvocationEnvironment</h2>
+<pre class="signature"><code>class CallableInvocationEnvironment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableInvocationEnvironment.declarations">
+<h3><span class="kind">field</span> CallableInvocationEnvironment.declarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableInvocationEnvironment.prefix">
+<h3><span class="kind">field</span> CallableInvocationEnvironment.prefix</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; prefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableInvocationEnvironment.environmentArgument">
+<h3><span class="kind">field</span> CallableInvocationEnvironment.environmentArgument</h3>
+<pre class="signature"><code>public IRNode? environmentArgument</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableInvocationEnvironment.CallableInvocationEnvironment">
+<h3><span class="kind">constructor</span> CallableInvocationEnvironment.CallableInvocationEnvironment</h3>
+<pre class="signature"><code>public CallableInvocationEnvironment()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableBindingPlan">
+<h2><span class="kind">class</span> CallableBindingPlan</h2>
+<pre class="signature"><code>class CallableBindingPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableBindingPlan.replacesValueDeclaration">
+<h3><span class="kind">field</span> CallableBindingPlan.replacesValueDeclaration</h3>
+<pre class="signature"><code>public bool replacesValueDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBindingPlan.statements">
+<h3><span class="kind">field</span> CallableBindingPlan.statements</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; statements</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBindingPlan.functionName">
+<h3><span class="kind">field</span> CallableBindingPlan.functionName</h3>
+<pre class="signature"><code>public string functionName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBindingPlan.environmentStorage">
+<h3><span class="kind">field</span> CallableBindingPlan.environmentStorage</h3>
+<pre class="signature"><code>public string environmentStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableBindingPlan.CallableBindingPlan">
+<h3><span class="kind">constructor</span> CallableBindingPlan.CallableBindingPlan</h3>
+<pre class="signature"><code>public CallableBindingPlan()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableSpawnPlan">
+<h2><span class="kind">class</span> CallableSpawnPlan</h2>
+<pre class="signature"><code>class CallableSpawnPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableSpawnPlan.source">
+<h3><span class="kind">field</span> CallableSpawnPlan.source</h3>
+<pre class="signature"><code>public Node source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.lambda">
+<h3><span class="kind">field</span> CallableSpawnPlan.lambda</h3>
+<pre class="signature"><code>public Node lambda</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.identity">
+<h3><span class="kind">field</span> CallableSpawnPlan.identity</h3>
+<pre class="signature"><code>public int identity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.wrapperName">
+<h3><span class="kind">field</span> CallableSpawnPlan.wrapperName</h3>
+<pre class="signature"><code>public string wrapperName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.environmentName">
+<h3><span class="kind">field</span> CallableSpawnPlan.environmentName</h3>
+<pre class="signature"><code>public string environmentName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.captures">
+<h3><span class="kind">field</span> CallableSpawnPlan.captures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; captures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.captureAbis">
+<h3><span class="kind">field</span> CallableSpawnPlan.captureAbis</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; captureAbis</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.bodyVariableTypes">
+<h3><span class="kind">field</span> CallableSpawnPlan.bodyVariableTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; bodyVariableTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.returnType">
+<h3><span class="kind">field</span> CallableSpawnPlan.returnType</h3>
+<pre class="signature"><code>public Node? returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.returnCType">
+<h3><span class="kind">field</span> CallableSpawnPlan.returnCType</h3>
+<pre class="signature"><code>public string returnCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.value">
+<h3><span class="kind">field</span> CallableSpawnPlan.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.wrapper">
+<h3><span class="kind">field</span> CallableSpawnPlan.wrapper</h3>
+<pre class="signature"><code>public IRFunction wrapper</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.environmentDefinition">
+<h3><span class="kind">field</span> CallableSpawnPlan.environmentDefinition</h3>
+<pre class="signature"><code>public IRStructDef environmentDefinition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.bodyPrefix">
+<h3><span class="kind">field</span> CallableSpawnPlan.bodyPrefix</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; bodyPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.hasEnvironment">
+<h3><span class="kind">field</span> CallableSpawnPlan.hasEnvironment</h3>
+<pre class="signature"><code>public bool hasEnvironment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.materialized">
+<h3><span class="kind">field</span> CallableSpawnPlan.materialized</h3>
+<pre class="signature"><code>public bool materialized</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.genericBody">
+<h3><span class="kind">field</span> CallableSpawnPlan.genericBody</h3>
+<pre class="signature"><code>public bool genericBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.typeMap">
+<h3><span class="kind">field</span> CallableSpawnPlan.typeMap</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; typeMap</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.currentClass">
+<h3><span class="kind">field</span> CallableSpawnPlan.currentClass</h3>
+<pre class="signature"><code>public string currentClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.instanceContext">
+<h3><span class="kind">field</span> CallableSpawnPlan.instanceContext</h3>
+<pre class="signature"><code>public string instanceContext</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSpawnPlan.CallableSpawnPlan">
+<h3><span class="kind">constructor</span> CallableSpawnPlan.CallableSpawnPlan</h3>
+<pre class="signature"><code>public CallableSpawnPlan(Node source, Node lambda, int identity, string wrapperName, string environmentName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableValueLowerer">
+<h2><span class="kind">class</span> CallableValueLowerer</h2>
+<pre class="signature"><code>class CallableValueLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableValueLowerer.analyzed">
+<h3><span class="kind">field</span> CallableValueLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.hostedAbi">
+<h3><span class="kind">field</span> CallableValueLowerer.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.values">
+<h3><span class="kind">field</span> CallableValueLowerer.values</h3>
+<pre class="signature"><code>private CallableValueSemantics values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.boundaries">
+<h3><span class="kind">field</span> CallableValueLowerer.boundaries</h3>
+<pre class="signature"><code>private CallableBoundaryPolicy boundaries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.context">
+<h3><span class="kind">field</span> CallableValueLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.cTypes">
+<h3><span class="kind">field</span> CallableValueLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.managedValues">
+<h3><span class="kind">field</span> CallableValueLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.managedLifetime">
+<h3><span class="kind">field</span> CallableValueLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.concurrency">
+<h3><span class="kind">field</span> CallableValueLowerer.concurrency</h3>
+<pre class="signature"><code>private ConcurrencyLowerer concurrency</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.nextIdentity">
+<h3><span class="kind">field</span> CallableValueLowerer.nextIdentity</h3>
+<pre class="signature"><code>private int nextIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.pendingLambdas">
+<h3><span class="kind">field</span> CallableValueLowerer.pendingLambdas</h3>
+<pre class="signature"><code>private Vector&lt;CallableLambdaPlan&gt; pendingLambdas</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.pendingSpawns">
+<h3><span class="kind">field</span> CallableValueLowerer.pendingSpawns</h3>
+<pre class="signature"><code>private Vector&lt;CallableSpawnPlan&gt; pendingSpawns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.CallableValueLowerer">
+<h3><span class="kind">constructor</span> CallableValueLowerer.CallableValueLowerer</h3>
+<pre class="signature"><code>public CallableValueLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, CallableValueSemantics values, CallableBoundaryPolicy boundaries, LoweringContext context, CTypeLowerer cTypes, ManagedValueSemantics managedValues, ManagedLifetimeLowerer managedLifetime, ConcurrencyLowerer concurrency)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.lexicalBindingCName">
+<h3><span class="kind">method</span> CallableValueLowerer.lexicalBindingCName</h3>
+<pre class="signature"><code>private string lexicalBindingCName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.concreteType">
+<h3><span class="kind">method</span> CallableValueLowerer.concreteType</h3>
+<pre class="signature"><code>private Node concreteType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.concreteCType">
+<h3><span class="kind">method</span> CallableValueLowerer.concreteCType</h3>
+<pre class="signature"><code>private string concreteCType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.copyVariableTypes">
+<h3><span class="kind">method</span> CallableValueLowerer.copyVariableTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; copyVariableTypes(Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.nextSyntheticIdentity">
+<h3><span class="kind">method</span> CallableValueLowerer.nextSyntheticIdentity</h3>
+<pre class="signature"><code>public int nextSyntheticIdentity()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.prepareLambda">
+<h3><span class="kind">method</span> CallableValueLowerer.prepareLambda</h3>
+<pre class="signature"><code>public CallableLambdaPlan prepareLambda(Node lambda, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.bindLambda">
+<h3><span class="kind">method</span> CallableValueLowerer.bindLambda</h3>
+<pre class="signature"><code>public CallableBindingPlan bindLambda(string variable, CallableLambdaPlan lambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.prepareInvocationEnvironment">
+<h3><span class="kind">method</span> CallableValueLowerer.prepareInvocationEnvironment</h3>
+<pre class="signature"><code>public CallableInvocationEnvironment prepareInvocationEnvironment(CallableLambdaPlan lambda, Vector&lt;IRNode&gt; captureValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.materializeInvocation">
+<h3><span class="kind">method</span> CallableValueLowerer.materializeInvocation</h3>
+<pre class="signature"><code>public IRNode materializeInvocation(CallableLambdaPlan lambda, Vector&lt;IRNode&gt; arguments, CallableInvocationEnvironment invocation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.prepareSpawn">
+<h3><span class="kind">method</span> CallableValueLowerer.prepareSpawn</h3>
+<pre class="signature"><code>public CallableSpawnPlan prepareSpawn(Node sourceSpawn, Map&lt;string, Node&gt; variableTypes, CallableBoundaryContext boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.hasPending">
+<h3><span class="kind">method</span> CallableValueLowerer.hasPending</h3>
+<pre class="signature"><code>public bool hasPending()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.takePendingLambdas">
+<h3><span class="kind">method</span> CallableValueLowerer.takePendingLambdas</h3>
+<pre class="signature"><code>public Vector&lt;CallableLambdaPlan&gt; takePendingLambdas()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.takePendingSpawns">
+<h3><span class="kind">method</span> CallableValueLowerer.takePendingSpawns</h3>
+<pre class="signature"><code>public Vector&lt;CallableSpawnPlan&gt; takePendingSpawns()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.materializeLifted">
+<h3><span class="kind">method</span> CallableValueLowerer.materializeLifted</h3>
+<pre class="signature"><code>public void materializeLifted(CallableLambdaPlan plan, IRNode loweredBody, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableValueLowerer.materializeSpawn">
+<h3><span class="kind">method</span> CallableValueLowerer.materializeSpawn</h3>
+<pre class="signature"><code>public void materializeSpawn(CallableSpawnPlan plan, IRNode loweredBody, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

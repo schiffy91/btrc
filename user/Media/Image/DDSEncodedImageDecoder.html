@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDSEncodedImageDecoder · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DDSEncodedImageDecoder</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.DDSEncodedImageDecoder;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded decoding of DirectDraw Surface (DDS) textures compressed as DXT1 or DXT5 (BC1 or BC3), written in btrc and the same on every platform.</p>
+<p>Only the top mipmap level of a plain 2D texture is decoded. Cube maps, volume textures and every other pixel format, DX10 headers included, are <code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code>. Every system image decoder hands DDS content to this one. A DXT1 block in three-colour mode makes its fourth colour transparent black; a DXT5 block carries interpolated alpha.</p>
+<ul class="contents">
+<li><a href="#DDSEncodedImageHeader"><code>DDSEncodedImageHeader</code></a> <span class="kind">class</span> The parts of a DDS header the decoder needs, or the reason the header was refused.</li>
+<li><a href="#DDSEncodedImageDecoder"><code>DDSEncodedImageDecoder</code></a> <span class="kind">class</span> A decoder of DXT1 and DXT5 DDS textures into RGBA images.</li>
+</ul>
+<section class="symbol" id="DDSEncodedImageHeader">
+<h2><span class="kind">class</span> DDSEncodedImageHeader</h2>
+<pre class="signature"><code>class DDSEncodedImageHeader</code></pre>
+<p>The parts of a DDS header the decoder needs, or the reason the header was refused.</p>
+<p>A ready header has the status <code>ENCODED_IMAGE_DECODE_OK</code>, an encoding of 1 (DXT1) or 5 (DXT5) and positive dimensions. A refused header has an error status, and every other field is 0.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.DDSEncodedImageDecoder;
+import Library.Media.Image.EncodedImage;
+
+var ready = DDSEncodedImageHeader.ready(5, 64, 32);
+if (ready.status() != ENCODED_IMAGE_DECODE_OK || ready.encoding() != 5 || ready.width() != 64) { return 1; }
+var corrupt = DDSEncodedImageDecoder.header(Bytes.zeros(64));
+if (corrupt.status() != ENCODED_IMAGE_DECODE_CORRUPT || corrupt.width() != 0) { return 1; }</code></pre>
+<section class="symbol" id="DDSEncodedImageHeader.ready">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.ready</h3>
+<pre class="signature"><code>class DDSEncodedImageHeader ready(int encoding, int width, int height)</code></pre>
+<p>A header the decoder can decode.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>encoding</code></dt><dd>1 for DXT1 or 5 for DXT5</dd>
+</dl>
+<h4>Returns</h4>
+<p>the header</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid DDS image header&quot; when <code>encoding</code> is not 1 or 5 or a dimension is 0 or less</li>
+</ul>
+</section>
+<section class="symbol" id="DDSEncodedImageHeader.rejected">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.rejected</h3>
+<pre class="signature"><code>class DDSEncodedImageHeader rejected(EncodedImageDecodeStatus status)</code></pre>
+<p>A refused header.</p>
+<h4>Returns</h4>
+<p>the header, with encoding and dimensions 0</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid DDS image header&quot; when <code>status</code> is <code>ENCODED_IMAGE_DECODE_OK</code></li>
+</ul>
+</section>
+<section class="symbol" id="DDSEncodedImageHeader.status">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.status</h3>
+<pre class="signature"><code>public EncodedImageDecodeStatus status()</code></pre>
+<p>Whether the header can be decoded.</p>
+<h4>Returns</h4>
+<p><code>ENCODED_IMAGE_DECODE_OK</code>, or the error status that refused it</p>
+</section>
+<section class="symbol" id="DDSEncodedImageHeader.encoding">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.encoding</h3>
+<pre class="signature"><code>public int encoding()</code></pre>
+<p>The block compression.</p>
+<h4>Returns</h4>
+<p>1 for DXT1, 5 for DXT5, or 0 for a refused header</p>
+</section>
+<section class="symbol" id="DDSEncodedImageHeader.width">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>The texture's width.</p>
+<h4>Returns</h4>
+<p>the width in pixels, or 0 for a refused header</p>
+</section>
+<section class="symbol" id="DDSEncodedImageHeader.height">
+<h3><span class="kind">method</span> DDSEncodedImageHeader.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>The texture's height.</p>
+<h4>Returns</h4>
+<p>the height in pixels, or 0 for a refused header</p>
+</section>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder">
+<h2><span class="kind">class</span> DDSEncodedImageDecoder</h2>
+<pre class="signature"><code>class DDSEncodedImageDecoder implements IEncodedImageDecoder</code></pre>
+<p>A decoder of DXT1 and DXT5 DDS textures into RGBA images.</p>
+<p>The class methods are the decoder's steps (the header parser, the RGB565 expansion and the block palettes), public so that tests can check each one.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.DDSEncodedImageDecoder;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.Pixels;
+
+// A 4 x 4 DXT1 texture: the 128-byte header, then one 8-byte block.
+Bytes dds = Bytes.fromString(&quot;DDS &quot;);
+dds.appendU32LE(124u);
+dds.appendU32LE(0x1007u);
+dds.appendU32LE(4u);
+dds.appendU32LE(4u);
+while (dds.length &lt; 76) { dds.append(0); }
+dds.appendU32LE(32u);
+dds.appendU32LE(4u);
+dds.appendBytes(Bytes.fromString(&quot;DXT1&quot;));
+while (dds.length &lt; 108) { dds.append(0); }
+dds.appendU32LE(0x1000u);
+while (dds.length &lt; 128) { dds.append(0); }
+// Both block colours are red in RGB565, and every pixel selects the first.
+dds.appendU16LE(0xf800);
+dds.appendU16LE(0xf800);
+dds.appendU32LE(0u);
+
+var result = DDSEncodedImageDecoder().decode(dds, EncodedImageDecodeLimits(dds.length, 4, 4, 16LL));
+if (!result.succeeded() || result.image().pixel(3, 3) != RGBA(255, 0, 0)) { return 1; }
+if (DDSEncodedImageDecoder.header(dds.slice(0, 100)).status() != ENCODED_IMAGE_DECODE_CORRUPT) { return 1; }</code></pre>
+<section class="symbol" id="DDSEncodedImageDecoder.DDSEncodedImageDecoder">
+<h3><span class="kind">constructor</span> DDSEncodedImageDecoder.DDSEncodedImageDecoder</h3>
+<pre class="signature"><code>public DDSEncodedImageDecoder()</code></pre>
+<p>Makes a decoder. It holds no state, so one decoder can decode any number of images.</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.recognizes">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.recognizes</h3>
+<pre class="signature"><code>class bool recognizes(Bytes encoded)</code></pre>
+<p>Whether the content starts with the DDS signature, &quot;DDS &quot;.</p>
+<h4>Returns</h4>
+<p>false for null or shorter input</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.match4">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.match4</h3>
+<pre class="signature"><code>class bool match4(Bytes encoded, int offset, int first, int second, int third, int fourth)</code></pre>
+<p>Whether the four bytes at an offset are the given values.</p>
+<h4>Returns</h4>
+<p>false when <code>encoded</code> is null or the four bytes are not all inside it</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.littleU16">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.littleU16</h3>
+<pre class="signature"><code>class int littleU16(Bytes encoded, int offset)</code></pre>
+<p>Reads an unsigned 16-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, 0 to 65,535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes index out of bounds: &lt;index&gt; (length=&lt;length&gt;)&quot; when the bytes are not all inside <code>encoded</code></li>
+</ul>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.littleU32">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.littleU32</h3>
+<pre class="signature"><code>class unsigned long long littleU32(Bytes encoded, int offset)</code></pre>
+<p>Reads an unsigned 32-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, 0 to 4,294,967,295</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes index out of bounds: &lt;index&gt; (length=&lt;length&gt;)&quot; when the bytes are not all inside <code>encoded</code></li>
+</ul>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.header">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.header</h3>
+<pre class="signature"><code>class DDSEncodedImageHeader header(Bytes encoded)</code></pre>
+<p>Parses and checks a DDS header.</p>
+<p>It does not check the &quot;DDS &quot; signature; <code>decode</code> does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>encoded</code></dt><dd>the whole file, not null, so that the length of the block data can be checked</dd>
+</dl>
+<h4>Returns</h4>
+<p>a ready header, or a refused one: <code>ENCODED_IMAGE_DECODE_CORRUPT</code> when the file is shorter than 128 bytes, a size field is wrong, a required flag is missing, a dimension is 0 or above 2,147,483,647, the data is shorter than the top level's blocks or the declared linear size differs from it; <code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code> for a cube map, a volume texture or a format other than DXT1 and DXT5</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.red">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.red</h3>
+<pre class="signature"><code>class int red(int color)</code></pre>
+<p>The red channel of an RGB565 colour, expanded to 0..255.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.green">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.green</h3>
+<pre class="signature"><code>class int green(int color)</code></pre>
+<p>The green channel of an RGB565 colour, expanded to 0..255.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.blue">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.blue</h3>
+<pre class="signature"><code>class int blue(int color)</code></pre>
+<p>The blue channel of an RGB565 colour, expanded to 0..255.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.packedColor">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.packedColor</h3>
+<pre class="signature"><code>class int packedColor(int first, int second, int selector, bool allowTransparent)</code></pre>
+<p>One of the four colours of a block, packed as 0xAARRGGBB.</p>
+<p>Packing keeps a managed object out of the per-pixel loop, so a decode worker never takes the process-wide reference-count lock. Selectors 0 and 1 are the block's two colours. In four-colour mode, selectors 2 and 3 are the colours one third and two thirds of the way from the first to the second. In DXT1's three-colour mode, used when transparency is allowed and the first colour is not greater than the second, selector 2 is their midpoint and selector 3 is transparent black.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>first</code></dt><dd>the block's first RGB565 colour</dd>
+<dt><code>second</code></dt><dd>the block's second RGB565 colour</dd>
+<dt><code>selector</code></dt><dd>the pixel's 2-bit selector, 0 to 3</dd>
+<dt><code>allowTransparent</code></dt><dd>true for DXT1, whose blocks may use three-colour mode</dd>
+</dl>
+<h4>Returns</h4>
+<p>the colour, or 0 for transparent black</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.pack">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.pack</h3>
+<pre class="signature"><code>class int pack(int red, int green, int blue, int alpha)</code></pre>
+<p>Packs four channels as 0xAARRGGBB.</p>
+<p>It packs in unsigned arithmetic, since shifting a byte left by 24 in an <code>int</code> is undefined.</p>
+<h4>Returns</h4>
+<p>the packed colour; as an <code>int</code> it is negative when alpha is 128 or more</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.packedRed">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.packedRed</h3>
+<pre class="signature"><code>class int packedRed(int packed)</code></pre>
+<p>The red channel of a packed 0xAARRGGBB colour.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.packedGreen">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.packedGreen</h3>
+<pre class="signature"><code>class int packedGreen(int packed)</code></pre>
+<p>The green channel of a packed 0xAARRGGBB colour.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.packedBlue">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.packedBlue</h3>
+<pre class="signature"><code>class int packedBlue(int packed)</code></pre>
+<p>The blue channel of a packed 0xAARRGGBB colour.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.packedAlpha">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.packedAlpha</h3>
+<pre class="signature"><code>class int packedAlpha(int packed)</code></pre>
+<p>The alpha channel of a packed 0xAARRGGBB colour.</p>
+<h4>Returns</h4>
+<p>the channel, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.alpha">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.alpha</h3>
+<pre class="signature"><code>class int alpha(int first, int second, unsigned long long selectors, int pixel)</code></pre>
+<p>One pixel's alpha in a DXT5 block.</p>
+<p>When <code>first</code> is greater than <code>second</code>, the selector picks one of eight values from <code>first</code> to <code>second</code>; otherwise one of six, or 0, or 255.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>first</code></dt><dd>the block's first alpha value</dd>
+<dt><code>second</code></dt><dd>the block's second alpha value</dd>
+<dt><code>selectors</code></dt><dd>the block's 48 bits of 3-bit selectors, the first pixel's lowest</dd>
+<dt><code>pixel</code></dt><dd>the pixel's index in the block, 0 to 15, row by row</dd>
+</dl>
+<h4>Returns</h4>
+<p>the alpha, 0 to 255</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.decode">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.decode</h3>
+<pre class="signature"><code>public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits)</code></pre>
+<p>Decodes a DDS texture within the limits.</p>
+<h4>Returns</h4>
+<p>the image, or a failed result: a status from <code>EncodedImageSignature.admit</code>, <code>ENCODED_IMAGE_DECODE_UNSUPPORTED</code> for content that is not DDS, a status from <code>header</code>, <code>ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED</code> for dimensions beyond the limits, or <code>ENCODED_IMAGE_DECODE_OUT_OF_MEMORY</code> when the raster cannot be allocated</p>
+</section>
+<section class="symbol" id="DDSEncodedImageDecoder.decodeRecognized">
+<h3><span class="kind">method</span> DDSEncodedImageDecoder.decodeRecognized</h3>
+<pre class="signature"><code>public EncodedImageDecodeResult decodeRecognized(Bytes encoded, EncodedImageDecodeLimits limits)</code></pre>
+<p>Decodes content already admitted and recognized as DDS, as <code>EncodedImageDispatch</code> does.</p>
+<p>It skips the input checks of <code>decode</code>, so <code>encoded</code> and <code>limits</code> must not be null.</p>
+<h4>Returns</h4>
+<p>the image, or a failed result with a status from <code>header</code>, <code>ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED</code> or <code>ENCODED_IMAGE_DECODE_OUT_OF_MEMORY</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.Emitter · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.Emitter</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#CBinaryLayoutGroup"><code>CBinaryLayoutGroup</code></a> <span class="kind">class</span> </li>
+<li><a href="#CEmitter"><code>CEmitter</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRJumpSite"><code>IRJumpSite</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRErrorReturnVerifier"><code>IRErrorReturnVerifier</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRJumpVerifier"><code>IRJumpVerifier</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="CBinaryLayoutGroup">
+<h2><span class="kind">class</span> CBinaryLayoutGroup</h2>
+<pre class="signature"><code>class CBinaryLayoutGroup</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CBinaryLayoutGroup.node">
+<h3><span class="kind">field</span> CBinaryLayoutGroup.node</h3>
+<pre class="signature"><code>public IRNode node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CBinaryLayoutGroup.opening">
+<h3><span class="kind">field</span> CBinaryLayoutGroup.opening</h3>
+<pre class="signature"><code>public int opening</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CBinaryLayoutGroup.operatorIndex">
+<h3><span class="kind">field</span> CBinaryLayoutGroup.operatorIndex</h3>
+<pre class="signature"><code>public int operatorIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CBinaryLayoutGroup.leftWidth">
+<h3><span class="kind">field</span> CBinaryLayoutGroup.leftWidth</h3>
+<pre class="signature"><code>public int leftWidth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CBinaryLayoutGroup.CBinaryLayoutGroup">
+<h3><span class="kind">constructor</span> CBinaryLayoutGroup.CBinaryLayoutGroup</h3>
+<pre class="signature"><code>public CBinaryLayoutGroup(IRNode node, int opening)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CEmitter">
+<h2><span class="kind">class</span> CEmitter</h2>
+<pre class="signature"><code>class CEmitter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CEmitter.lines">
+<h3><span class="kind">field</span> CEmitter.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.indent">
+<h3><span class="kind">field</span> CEmitter.indent</h3>
+<pre class="signature"><code>private int indent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.indents">
+<h3><span class="kind">field</span> CEmitter.indents</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; indents</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.language">
+<h3><span class="kind">field</span> CEmitter.language</h3>
+<pre class="signature"><code>private string language</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.sharedLinkage">
+<h3><span class="kind">field</span> CEmitter.sharedLinkage</h3>
+<pre class="signature"><code>private bool sharedLinkage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.declarationsOnly">
+<h3><span class="kind">field</span> CEmitter.declarationsOnly</h3>
+<pre class="signature"><code>private bool declarationsOnly</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.unitIndex">
+<h3><span class="kind">field</span> CEmitter.unitIndex</h3>
+<pre class="signature"><code>private int unitIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.moduleUnitState">
+<h3><span class="kind">field</span> CEmitter.moduleUnitState</h3>
+<pre class="signature"><code>private int moduleUnitState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.includeOnce">
+<h3><span class="kind">field</span> CEmitter.includeOnce</h3>
+<pre class="signature"><code>private bool includeOnce</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.debug">
+<h3><span class="kind">field</span> CEmitter.debug</h3>
+<pre class="signature"><code>private bool debug</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.debugCfile">
+<h3><span class="kind">field</span> CEmitter.debugCfile</h3>
+<pre class="signature"><code>private string debugCfile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgEnabled">
+<h3><span class="kind">field</span> CEmitter.dbgEnabled</h3>
+<pre class="signature"><code>private bool dbgEnabled</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgHasLocation">
+<h3><span class="kind">field</span> CEmitter.dbgHasLocation</h3>
+<pre class="signature"><code>private bool dbgHasLocation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgFile">
+<h3><span class="kind">field</span> CEmitter.dbgFile</h3>
+<pre class="signature"><code>private string dbgFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgLine">
+<h3><span class="kind">field</span> CEmitter.dbgLine</h3>
+<pre class="signature"><code>private int dbgLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgNextKnown">
+<h3><span class="kind">field</span> CEmitter.dbgNextKnown</h3>
+<pre class="signature"><code>private bool dbgNextKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgNextFile">
+<h3><span class="kind">field</span> CEmitter.dbgNextFile</h3>
+<pre class="signature"><code>private string dbgNextFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgNextLine">
+<h3><span class="kind">field</span> CEmitter.dbgNextLine</h3>
+<pre class="signature"><code>private int dbgNextLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgPresumedKnown">
+<h3><span class="kind">field</span> CEmitter.dbgPresumedKnown</h3>
+<pre class="signature"><code>private bool dbgPresumedKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dbgPresumed">
+<h3><span class="kind">field</span> CEmitter.dbgPresumed</h3>
+<pre class="signature"><code>private string dbgPresumed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.lineFilenames">
+<h3><span class="kind">field</span> CEmitter.lineFilenames</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; lineFilenames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.registerBindings">
+<h3><span class="kind">field</span> CEmitter.registerBindings</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; registerBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.sawJump">
+<h3><span class="kind">field</span> CEmitter.sawJump</h3>
+<pre class="signature"><code>private bool sawJump</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.sawUnwind">
+<h3><span class="kind">field</span> CEmitter.sawUnwind</h3>
+<pre class="signature"><code>private bool sawUnwind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.staticAsserts">
+<h3><span class="kind">field</span> CEmitter.staticAsserts</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;IRStaticAssert&gt;&gt; staticAsserts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.staticAssertRecords">
+<h3><span class="kind">field</span> CEmitter.staticAssertRecords</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; staticAssertRecords</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.metallibCompiler">
+<h3><span class="kind">field</span> CEmitter.metallibCompiler</h3>
+<pre class="signature"><code>private GpuMetallibCompiler? metallibCompiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.CEmitter">
+<h3><span class="kind">constructor</span> CEmitter.CEmitter</h3>
+<pre class="signature"><code>public CEmitter()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.useMetallibCompiler">
+<h3><span class="kind">method</span> CEmitter.useMetallibCompiler</h3>
+<pre class="signature"><code>public void useMetallibCompiler(GpuMetallibCompiler? compiler)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.qualifyVolatileObjectType">
+<h3><span class="kind">method</span> CEmitter.qualifyVolatileObjectType</h3>
+<pre class="signature"><code>private string qualifyVolatileObjectType(string ctype, bool isVolatile)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.requireObjectiveC">
+<h3><span class="kind">method</span> CEmitter.requireObjectiveC</h3>
+<pre class="signature"><code>private void requireObjectiveC()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.requireCpp">
+<h3><span class="kind">method</span> CEmitter.requireCpp</h3>
+<pre class="signature"><code>private void requireCpp()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.validateSelectorIdentifier">
+<h3><span class="kind">method</span> CEmitter.validateSelectorIdentifier</h3>
+<pre class="signature"><code>private void validateSelectorIdentifier(string identifier)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emit">
+<h3><span class="kind">method</span> CEmitter.emit</h3>
+<pre class="signature"><code>public string emit(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitModuleUnit">
+<h3><span class="kind">method</span> CEmitter.emitModuleUnit</h3>
+<pre class="signature"><code>public string emitModuleUnit(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitRuntimeUnit">
+<h3><span class="kind">method</span> CEmitter.emitRuntimeUnit</h3>
+<pre class="signature"><code>public string emitRuntimeUnit(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitUnits">
+<h3><span class="kind">method</span> CEmitter.emitUnits</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; emitUnits(IRModule m, int targetLines, string unitsPrefix = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.unitStarts">
+<h3><span class="kind">method</span> CEmitter.unitStarts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; unitStarts(IRModule m, Vector&lt;int&gt; sizes, int total, int targetLines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitUnit">
+<h3><span class="kind">method</span> CEmitter.emitUnit</h3>
+<pre class="signature"><code>private string emitUnit(IRModule m, Vector&lt;IRTypeDeclarationRef&gt; plan, int unitIndex, int first, int end, string unitsPrefix = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.beginArchive">
+<h3><span class="kind">method</span> CEmitter.beginArchive</h3>
+<pre class="signature"><code>private void beginArchive(IRModule m, string role)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitHeader">
+<h3><span class="kind">method</span> CEmitter.emitHeader</h3>
+<pre class="signature"><code>public string emitHeader(IRModule m, Vector&lt;string&gt; helperDeclarations, string guardName, bool exportAllGlobals, bool includeDefPrototypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitImpl">
+<h3><span class="kind">method</span> CEmitter.emitImpl</h3>
+<pre class="signature"><code>public string emitImpl(IRModule m, string headerInclude, Vector&lt;string&gt; sharedHelpers, bool exportKernels)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.objectiveCMethodSignature">
+<h3><span class="kind">method</span> CEmitter.objectiveCMethodSignature</h3>
+<pre class="signature"><code>private string objectiveCMethodSignature(IRObjectiveCMethod method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitObjectiveCInterface">
+<h3><span class="kind">method</span> CEmitter.emitObjectiveCInterface</h3>
+<pre class="signature"><code>private void emitObjectiveCInterface(IRObjectiveCClass declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitObjectiveCImplementation">
+<h3><span class="kind">method</span> CEmitter.emitObjectiveCImplementation</h3>
+<pre class="signature"><code>private void emitObjectiveCImplementation(IRObjectiveCClass declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.buildPreprocessorLines">
+<h3><span class="kind">method</span> CEmitter.buildPreprocessorLines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; buildPreprocessorLines(IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.spliceLines">
+<h3><span class="kind">method</span> CEmitter.spliceLines</h3>
+<pre class="signature"><code>private void spliceLines(int at, Vector&lt;string&gt; ins)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.joinLines">
+<h3><span class="kind">method</span> CEmitter.joinLines</h3>
+<pre class="signature"><code>private string joinLines()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitEnum">
+<h3><span class="kind">method</span> CEmitter.emitEnum</h3>
+<pre class="signature"><code>private void emitEnum(IREnumDef definition)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitStructForward">
+<h3><span class="kind">method</span> CEmitter.emitStructForward</h3>
+<pre class="signature"><code>private void emitStructForward(IRStructForward declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitTypeDeclaration">
+<h3><span class="kind">method</span> CEmitter.emitTypeDeclaration</h3>
+<pre class="signature"><code>private void emitTypeDeclaration(IRModule module, IRTypeDeclarationRef declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.indexStaticAsserts">
+<h3><span class="kind">method</span> CEmitter.indexStaticAsserts</h3>
+<pre class="signature"><code>private void indexStaticAsserts(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.validateStaticAssert">
+<h3><span class="kind">method</span> CEmitter.validateStaticAssert</h3>
+<pre class="signature"><code>private void validateStaticAssert(IRStaticAssert check)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitStaticAsserts">
+<h3><span class="kind">method</span> CEmitter.emitStaticAsserts</h3>
+<pre class="signature"><code>private void emitStaticAsserts(string record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitRemainingStaticAsserts">
+<h3><span class="kind">method</span> CEmitter.emitRemainingStaticAsserts</h3>
+<pre class="signature"><code>private void emitRemainingStaticAsserts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.payloadFormat">
+<h3><span class="kind">method</span> CEmitter.payloadFormat</h3>
+<pre class="signature"><code>class string payloadFormat(int format)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dimension">
+<h3><span class="kind">method</span> CEmitter.dimension</h3>
+<pre class="signature"><code>class string dimension(int dimension)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.sampleType">
+<h3><span class="kind">method</span> CEmitter.sampleType</h3>
+<pre class="signature"><code>class string sampleType(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.vertexScalar">
+<h3><span class="kind">method</span> CEmitter.vertexScalar</h3>
+<pre class="signature"><code>class string vertexScalar(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.bindingKind">
+<h3><span class="kind">method</span> CEmitter.bindingKind</h3>
+<pre class="signature"><code>class string bindingKind(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.access">
+<h3><span class="kind">method</span> CEmitter.access</h3>
+<pre class="signature"><code>class string access(int access)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.stageName">
+<h3><span class="kind">method</span> CEmitter.stageName</h3>
+<pre class="signature"><code>class string stageName(int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.dispatchShape">
+<h3><span class="kind">method</span> CEmitter.dispatchShape</h3>
+<pre class="signature"><code>class string dispatchShape(int shape)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitGpuDescriptors">
+<h3><span class="kind">method</span> CEmitter.emitGpuDescriptors</h3>
+<pre class="signature"><code>private void emitGpuDescriptors(IRModule m, bool define, bool declareExternal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitPayloadArray">
+<h3><span class="kind">method</span> CEmitter.emitPayloadArray</h3>
+<pre class="signature"><code>private void emitPayloadArray(string name, GpuShaderPayload payload)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitGpuDescriptor">
+<h3><span class="kind">method</span> CEmitter.emitGpuDescriptor</h3>
+<pre class="signature"><code>private void emitGpuDescriptor(IRGpuModule gpuModule, IRGpuEntry entry, IRGpuDescriptor descriptor, Vector&lt;GpuShaderPayload&gt; payloads)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitFunctionPointerTypedef">
+<h3><span class="kind">method</span> CEmitter.emitFunctionPointerTypedef</h3>
+<pre class="signature"><code>private void emitFunctionPointerTypedef(IRFunctionPointerTypedef declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitFunctionDecl">
+<h3><span class="kind">method</span> CEmitter.emitFunctionDecl</h3>
+<pre class="signature"><code>private void emitFunctionDecl(IRFunctionDecl declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.structFieldDeclaration">
+<h3><span class="kind">method</span> CEmitter.structFieldDeclaration</h3>
+<pre class="signature"><code>private string structFieldDeclaration(IRStructField field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitStruct">
+<h3><span class="kind">method</span> CEmitter.emitStruct</h3>
+<pre class="signature"><code>private void emitStruct(IRStructDef s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitStructFields">
+<h3><span class="kind">method</span> CEmitter.emitStructFields</h3>
+<pre class="signature"><code>private void emitStructFields(Vector&lt;IRStructField&gt; fields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.validateRecordShape">
+<h3><span class="kind">method</span> CEmitter.validateRecordShape</h3>
+<pre class="signature"><code>private void validateRecordShape(Vector&lt;IRStructField&gt; fields, bool famAllowed, bool plain)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.bitFieldType">
+<h3><span class="kind">method</span> CEmitter.bitFieldType</h3>
+<pre class="signature"><code>class bool bitFieldType(string cType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.validatePlainField">
+<h3><span class="kind">method</span> CEmitter.validatePlainField</h3>
+<pre class="signature"><code>private void validatePlainField(IRStructField field, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.shapeError">
+<h3><span class="kind">method</span> CEmitter.shapeError</h3>
+<pre class="signature"><code>private void shapeError(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.initializerElement">
+<h3><span class="kind">method</span> CEmitter.initializerElement</h3>
+<pre class="signature"><code>private string initializerElement(IRNode element)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.bitFieldRoot">
+<h3><span class="kind">method</span> CEmitter.bitFieldRoot</h3>
+<pre class="signature"><code>class bool bitFieldRoot(IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitTypedef">
+<h3><span class="kind">method</span> CEmitter.emitTypedef</h3>
+<pre class="signature"><code>private void emitTypedef(IRTypedefDef d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitTaggedUnion">
+<h3><span class="kind">method</span> CEmitter.emitTaggedUnion</h3>
+<pre class="signature"><code>private void emitTaggedUnion(IRTaggedUnionDef d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitGlobal">
+<h3><span class="kind">method</span> CEmitter.emitGlobal</h3>
+<pre class="signature"><code>private void emitGlobal(IRGlobalDecl d)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitFunction">
+<h3><span class="kind">method</span> CEmitter.emitFunction</h3>
+<pre class="signature"><code>private void emitFunction(IRFunction fn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.cLineFilename">
+<h3><span class="kind">method</span> CEmitter.cLineFilename</h3>
+<pre class="signature"><code>private string cLineFilename(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitLineDirective">
+<h3><span class="kind">method</span> CEmitter.emitLineDirective</h3>
+<pre class="signature"><code>private void emitLineDirective()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.resetLines">
+<h3><span class="kind">method</span> CEmitter.resetLines</h3>
+<pre class="signature"><code>private void resetLines()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.append">
+<h3><span class="kind">method</span> CEmitter.append</h3>
+<pre class="signature"><code>private void append(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.fixGeneratedLineResets">
+<h3><span class="kind">method</span> CEmitter.fixGeneratedLineResets</h3>
+<pre class="signature"><code>private void fixGeneratedLineResets()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.paramList">
+<h3><span class="kind">method</span> CEmitter.paramList</h3>
+<pre class="signature"><code>private string paramList(Vector&lt;IRParam&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitBlockContents">
+<h3><span class="kind">method</span> CEmitter.emitBlockContents</h3>
+<pre class="signature"><code>private void emitBlockContents(IRNode block)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitStmt">
+<h3><span class="kind">method</span> CEmitter.emitStmt</h3>
+<pre class="signature"><code>private void emitStmt(IRNode s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.forInitText">
+<h3><span class="kind">method</span> CEmitter.forInitText</h3>
+<pre class="signature"><code>private string forInitText(IRNode init)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.recordRegisterBinding">
+<h3><span class="kind">method</span> CEmitter.recordRegisterBinding</h3>
+<pre class="signature"><code>private void recordRegisterBinding(string name, bool isRegister)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.qualifiedDeclType">
+<h3><span class="kind">method</span> CEmitter.qualifiedDeclType</h3>
+<pre class="signature"><code>private string qualifiedDeclType(IRNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.localDeclarator">
+<h3><span class="kind">method</span> CEmitter.localDeclarator</h3>
+<pre class="signature"><code>private string localDeclarator(IRNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.emitElseTail">
+<h3><span class="kind">method</span> CEmitter.emitElseTail</h3>
+<pre class="signature"><code>private void emitElseTail(IRNode s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.compound">
+<h3><span class="kind">method</span> CEmitter.compound</h3>
+<pre class="signature"><code>private string compound(string opening, Vector&lt;string&gt; values, string closing, string inlineSeparator, string lineSeparator)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.delimited">
+<h3><span class="kind">method</span> CEmitter.delimited</h3>
+<pre class="signature"><code>private string delimited(string opening, Vector&lt;string&gt; values, string closing)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.condExpr">
+<h3><span class="kind">method</span> CEmitter.condExpr</h3>
+<pre class="signature"><code>private string condExpr(IRNode e)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.discardedExpr">
+<h3><span class="kind">method</span> CEmitter.discardedExpr</h3>
+<pre class="signature"><code>private string discardedExpr(IRNode e)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.withoutTrigraphs">
+<h3><span class="kind">method</span> CEmitter.withoutTrigraphs</h3>
+<pre class="signature"><code>private string withoutTrigraphs(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.binaryExpr">
+<h3><span class="kind">method</span> CEmitter.binaryExpr</h3>
+<pre class="signature"><code>private string binaryExpr(IRNode root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.expr">
+<h3><span class="kind">method</span> CEmitter.expr</h3>
+<pre class="signature"><code>private string expr(IRNode e)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.line">
+<h3><span class="kind">method</span> CEmitter.line</h3>
+<pre class="signature"><code>private void line(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.physicalLine">
+<h3><span class="kind">method</span> CEmitter.physicalLine</h3>
+<pre class="signature"><code>private void physicalLine(string part)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.raw">
+<h3><span class="kind">method</span> CEmitter.raw</h3>
+<pre class="signature"><code>private void raw(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.withoutTrailingNewlines">
+<h3><span class="kind">method</span> CEmitter.withoutTrailingNewlines</h3>
+<pre class="signature"><code>private string withoutTrailingNewlines(string s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.stringHasLineBreak">
+<h3><span class="kind">method</span> CEmitter.stringHasLineBreak</h3>
+<pre class="signature"><code>private bool stringHasLineBreak(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.splitLines">
+<h3><span class="kind">method</span> CEmitter.splitLines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; splitLines(string s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.indentation">
+<h3><span class="kind">method</span> CEmitter.indentation</h3>
+<pre class="signature"><code>private string indentation(int n)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.blank">
+<h3><span class="kind">method</span> CEmitter.blank</h3>
+<pre class="signature"><code>private bool blank(string s)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CEmitter.whitespace">
+<h3><span class="kind">method</span> CEmitter.whitespace</h3>
+<pre class="signature"><code>private bool whitespace(char c)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRJumpSite">
+<h2><span class="kind">class</span> IRJumpSite</h2>
+<pre class="signature"><code>class IRJumpSite</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRJumpSite.node">
+<h3><span class="kind">field</span> IRJumpSite.node</h3>
+<pre class="signature"><code>public IRNode node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpSite.path">
+<h3><span class="kind">field</span> IRJumpSite.path</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpSite.region">
+<h3><span class="kind">field</span> IRJumpSite.region</h3>
+<pre class="signature"><code>public IRNode? region</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpSite.inExpression">
+<h3><span class="kind">field</span> IRJumpSite.inExpression</h3>
+<pre class="signature"><code>public bool inExpression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpSite.IRJumpSite">
+<h3><span class="kind">constructor</span> IRJumpSite.IRJumpSite</h3>
+<pre class="signature"><code>public IRJumpSite(IRNode node, Vector&lt;IRNode&gt; path, IRNode? region, bool inExpression = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRErrorReturnVerifier">
+<h2><span class="kind">class</span> IRErrorReturnVerifier</h2>
+<pre class="signature"><code>class IRErrorReturnVerifier</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRErrorReturnVerifier.labels">
+<h3><span class="kind">field</span> IRErrorReturnVerifier.labels</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRErrorReturnVerifier.locals">
+<h3><span class="kind">field</span> IRErrorReturnVerifier.locals</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; locals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRErrorReturnVerifier.unwinds">
+<h3><span class="kind">field</span> IRErrorReturnVerifier.unwinds</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; unwinds</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRErrorReturnVerifier.validate">
+<h3><span class="kind">method</span> IRErrorReturnVerifier.validate</h3>
+<pre class="signature"><code>public void validate(IRFunction fn, bool sawUnwind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRErrorReturnVerifier.collect">
+<h3><span class="kind">method</span> IRErrorReturnVerifier.collect</h3>
+<pre class="signature"><code>private void collect(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRJumpVerifier">
+<h2><span class="kind">class</span> IRJumpVerifier</h2>
+<pre class="signature"><code>class IRJumpVerifier</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRJumpVerifier.labels">
+<h3><span class="kind">field</span> IRJumpVerifier.labels</h3>
+<pre class="signature"><code>private Map&lt;string, IRJumpSite&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpVerifier.jumps">
+<h3><span class="kind">field</span> IRJumpVerifier.jumps</h3>
+<pre class="signature"><code>private Vector&lt;IRJumpSite&gt; jumps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpVerifier.validate">
+<h3><span class="kind">method</span> IRJumpVerifier.validate</h3>
+<pre class="signature"><code>public void validate(IRNode? body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRJumpVerifier.collect">
+<h3><span class="kind">method</span> IRJumpVerifier.collect</h3>
+<pre class="signature"><code>private void collect(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

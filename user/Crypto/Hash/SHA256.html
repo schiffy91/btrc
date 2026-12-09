@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHA256 · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li class="current"><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+<ul>
+<li><a href="../../Crypto/Hash/CRC32.html">CRC32</a></li>
+<li><a href="../../Crypto/Hash/Fnv1a32.html">Fnv1a32</a></li>
+<li><a href="../../Crypto/Hash/Hash.html">Hash</a></li>
+<li><a href="../../Crypto/Hash/NativeSHA256.html">NativeSHA256</a></li>
+<li><a href="../../Crypto/Hash/SHA256.html">SHA256</a></li>
+</ul>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SHA256</h1>
+<p class="crumbs"><a href="../../Crypto/Hash/index.html">Crypto.Hash</a></p>
+<pre class="import"><code>import Library.Crypto.Hash.SHA256;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>SHA-256 (FIPS 180-4), written in btrc, so it is the same on every platform.</p>
+<p>A digest is 32 bytes. <code>SHA256.digest</code> and <code>SHA256.digestBytes</code> hash a whole message at once and return the digest as 64 lowercase hexadecimal digits; a <code>SHA256</code> instance hashes a message appended in pieces. Inputs are borrowed only for the call, and a null input is the empty message. Storage stays fixed however long the message is, up to 2^61 - 1 bytes. Each instance belongs to one caller at a time.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Crypto.Hash.SHA256;
+
+string abc = &quot;ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad&quot;;
+if (SHA256.digest(&quot;abc&quot;) != abc) { return 1; }
+if (SHA256.digest(null) != &quot;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855&quot;) { return 1; }
+SHA256 hash = SHA256();
+hash.appendText(&quot;a&quot;);
+hash.appendBytes(Bytes.fromString(&quot;bc&quot;));
+if (hash.finish() != abc || hash.finish() != abc) { return 1; }
+if (SHA256.digestRawBytes(Bytes.fromString(&quot;abc&quot;)).toHex() != abc) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ISHA256Digest"><code>ISHA256Digest</code></a> <span class="kind">interface</span> A one-shot SHA-256 implementation, such as <code>NativeSHA256</code>.</li>
+<li><a href="#IBinaryDigest"><code>IBinaryDigest</code></a> <span class="kind">interface</span> A hash fed raw byte ranges, for keyed constructions such as HMAC.</li>
+<li><a href="#SHA256Buffers"><code>SHA256Buffers</code></a> <span class="kind">struct</span> The working storage of a <code>SHA256State</code>: the eight hash words, the 64-word message schedule and one partial 64-byte block.</li>
+<li><a href="#SHA256State"><code>SHA256State</code></a> <span class="kind">class</span> SHA-256 over raw bytes with fixed storage, for keyed hashes.</li>
+<li><a href="#SHA256"><code>SHA256</code></a> <span class="kind">class</span> An incremental SHA-256 hash that reports its digest as hexadecimal text.</li>
+</ul>
+<section class="symbol" id="ISHA256Digest">
+<h2><span class="kind">interface</span> ISHA256Digest</h2>
+<pre class="signature"><code>interface ISHA256Digest</code></pre>
+<p>A one-shot SHA-256 implementation, such as <code>NativeSHA256</code>.</p>
+<p>Implementations borrow their input only for the call, treat null as the empty message and return new lowercase hexadecimal text.</p>
+<p class="see">See also: <a href="../../Crypto/Hash/NativeSHA256.html"><code>NativeSHA256</code></a></p>
+<section class="symbol" id="ISHA256Digest.digest">
+<h3><span class="kind">method</span> ISHA256Digest.digest</h3>
+<pre class="signature"><code>string digest(string? text)</code></pre>
+<p>The SHA-256 of a string's bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the message; null is the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>the digest as 64 lowercase hexadecimal digits</p>
+</section>
+<section class="symbol" id="ISHA256Digest.digestBytes">
+<h3><span class="kind">method</span> ISHA256Digest.digestBytes</h3>
+<pre class="signature"><code>string digestBytes(Bytes? bytes)</code></pre>
+<p>The SHA-256 of a byte buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the message; null is the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>the digest as 64 lowercase hexadecimal digits</p>
+</section>
+</section>
+<section class="symbol" id="IBinaryDigest">
+<h2><span class="kind">interface</span> IBinaryDigest</h2>
+<pre class="signature"><code>interface IBinaryDigest</code></pre>
+<p>A hash fed raw byte ranges, for keyed constructions such as HMAC.</p>
+<p><code>SHA256State</code> implements it here, and the SHA-512 of the Primitives package implements it too. The caller owns every buffer.</p>
+<section class="symbol" id="IBinaryDigest.update">
+<h3><span class="kind">method</span> IBinaryDigest.update</h3>
+<pre class="signature"><code>void update(unsigned char* data, int length)</code></pre>
+<p>Hashes the next <code>length</code> bytes of the message.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>at least <code>length</code> readable bytes, borrowed until the call returns</dd>
+<dt><code>length</code></dt><dd>how many bytes to hash</dd>
+</dl>
+</section>
+<section class="symbol" id="IBinaryDigest.finish">
+<h3><span class="kind">method</span> IBinaryDigest.finish</h3>
+<pre class="signature"><code>void finish(unsigned char* out)</code></pre>
+<p>Writes the digest and clears the state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>room for the algorithm's whole digest</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="SHA256Buffers">
+<h2><span class="kind">struct</span> SHA256Buffers</h2>
+<pre class="signature"><code>struct SHA256Buffers</code></pre>
+<p>The working storage of a <code>SHA256State</code>: the eight hash words, the 64-word message schedule and one partial 64-byte block.</p>
+<section class="symbol" id="SHA256Buffers.hashState">
+<h3><span class="kind">field</span> SHA256Buffers.hashState</h3>
+<pre class="signature"><code>unsigned int hashState[8]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SHA256Buffers.words">
+<h3><span class="kind">field</span> SHA256Buffers.words</h3>
+<pre class="signature"><code>unsigned int words[64]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SHA256Buffers.pending">
+<h3><span class="kind">field</span> SHA256Buffers.pending</h3>
+<pre class="signature"><code>unsigned char pending[64]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SHA256State">
+<h2><span class="kind">class</span> SHA256State</h2>
+<pre class="signature"><code>class SHA256State implements IBinaryDigest</code></pre>
+<p>SHA-256 over raw bytes with fixed storage, for keyed hashes.</p>
+<p>Every byte of state lives inside the object, so no key-derived data is left behind in a freed heap buffer. <code>finish</code> and the destructor overwrite that state with volatile writes. After <code>finish</code>, <code>update</code> and <code>finish</code> throw.</p>
+<p class="see">See also: <a href="../../Crypto/Hash/SHA256.html#SHA256"><code>SHA256</code></a></p>
+<section class="symbol" id="SHA256State.SHA256State">
+<h3><span class="kind">constructor</span> SHA256State.SHA256State</h3>
+<pre class="signature"><code>public SHA256State()</code></pre>
+<p>Starts an empty message.</p>
+</section>
+<section class="symbol" id="SHA256State.update">
+<h3><span class="kind">method</span> SHA256State.update</h3>
+<pre class="signature"><code>public void update(unsigned char* source, int count)</code></pre>
+<p>Hashes the next <code>count</code> bytes of the message.</p>
+<p>The fixed message buffer avoids leaving key pads in discarded heap allocations.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>at least <code>count</code> readable bytes, borrowed until the call returns; may be null when <code>count</code> is 0</dd>
+<dt><code>count</code></dt><dd>how many bytes to hash</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; after <code>finish</code></li>
+<li>&quot;SHA256 message is too large&quot; when <code>count</code> is negative or the message would pass 2^61 - 1 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="SHA256State.finish">
+<h3><span class="kind">method</span> SHA256State.finish</h3>
+<pre class="signature"><code>public void finish(unsigned char* out)</code></pre>
+<p>Writes the 32-byte digest and wipes the state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>room for 32 bytes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; when called a second time</li>
+</ul>
+</section>
+<section class="symbol" id="SHA256State.updateBytes">
+<h3><span class="kind">method</span> SHA256State.updateBytes</h3>
+<pre class="signature"><code>public void updateBytes(Bytes? bytes)</code></pre>
+<p>Hashes every byte of <code>bytes</code>, copied through a 64-byte buffer that is wiped afterwards.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the next part of the message, borrowed for the call; null appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; when <code>bytes</code> is not empty and <code>finish</code> has run</li>
+</ul>
+</section>
+<section class="symbol" id="SHA256State.finishBytes">
+<h3><span class="kind">method</span> SHA256State.finishBytes</h3>
+<pre class="signature"><code>public Bytes finishBytes()</code></pre>
+<p>Ends the message and returns its digest.</p>
+<h4>Returns</h4>
+<p>the 32 digest bytes, a new <code>Bytes</code> the caller owns</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; when the digest was already finished</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="SHA256">
+<h2><span class="kind">class</span> SHA256</h2>
+<pre class="signature"><code>class SHA256</code></pre>
+<p>An incremental SHA-256 hash that reports its digest as hexadecimal text.</p>
+<p class="see">See also: <a href="../../Crypto/Hash/SHA256.html#SHA256State"><code>SHA256State</code></a></p>
+<section class="symbol" id="SHA256.SHA256">
+<h3><span class="kind">constructor</span> SHA256.SHA256</h3>
+<pre class="signature"><code>public SHA256()</code></pre>
+<p>Starts an empty message.</p>
+</section>
+<section class="symbol" id="SHA256.appendBytes">
+<h3><span class="kind">method</span> SHA256.appendBytes</h3>
+<pre class="signature"><code>public void appendBytes(Bytes? bytes)</code></pre>
+<p>Appends bytes to the message.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the next part of the message, borrowed for the call; null appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; after <code>finish</code></li>
+</ul>
+</section>
+<section class="symbol" id="SHA256.appendText">
+<h3><span class="kind">method</span> SHA256.appendText</h3>
+<pre class="signature"><code>public void appendText(string? text)</code></pre>
+<p>Appends a string's bytes to the message, without a terminating NUL.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the next part of the message, borrowed for the call; null appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;SHA256 is finalized&quot; after <code>finish</code></li>
+</ul>
+</section>
+<section class="symbol" id="SHA256.finish">
+<h3><span class="kind">method</span> SHA256.finish</h3>
+<pre class="signature"><code>public string finish()</code></pre>
+<p>Ends the message and returns its digest.</p>
+<p>Calling it again returns the same digest. Appending after it throws.</p>
+<h4>Returns</h4>
+<p>the digest as 64 lowercase hexadecimal digits</p>
+</section>
+<section class="symbol" id="SHA256.digest">
+<h3><span class="kind">method</span> SHA256.digest</h3>
+<pre class="signature"><code>class string digest(string? text)</code></pre>
+<p>The SHA-256 of a string's bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the message, borrowed for the call; null is the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>the digest as 64 lowercase hexadecimal digits</p>
+</section>
+<section class="symbol" id="SHA256.digestBytes">
+<h3><span class="kind">method</span> SHA256.digestBytes</h3>
+<pre class="signature"><code>class string digestBytes(Bytes? bytes)</code></pre>
+<p>The SHA-256 of a byte buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the message, borrowed for the call; null is the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>the digest as 64 lowercase hexadecimal digits</p>
+</section>
+<section class="symbol" id="SHA256.digestRawBytes">
+<h3><span class="kind">method</span> SHA256.digestRawBytes</h3>
+<pre class="signature"><code>class Bytes digestRawBytes(Bytes? bytes)</code></pre>
+<p>The SHA-256 of a byte buffer, as bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>the message, borrowed for the call; null is the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>the 32 digest bytes, a new <code>Bytes</code> the caller owns</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

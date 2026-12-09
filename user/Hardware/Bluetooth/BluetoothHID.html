@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BluetoothHID · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li class="current"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+<ul>
+<li><a href="../../Hardware/Bluetooth/Bluetooth.html">Bluetooth</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAdapter.html">BluetoothAdapter</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAddress.html">BluetoothAddress</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothHID.html">BluetoothHID</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothPairing.html">BluetoothPairing</a></li>
+<li><a href="../../Hardware/Bluetooth/HIDP.html">HIDP</a></li>
+<li><a href="../../Hardware/Bluetooth/L2CAP.html">L2CAP</a></li>
+<li><a href="../../Hardware/Bluetooth/LowEnergy.html">LowEnergy</a></li>
+<li><a href="../../Hardware/Bluetooth/WindowsRFCOMM.html">WindowsRFCOMM</a></li>
+</ul>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BluetoothHID</h1>
+<p class="crumbs"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a></p>
+<pre class="import"><code>import Library.Hardware.Bluetooth.BluetoothHID;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge unsupported" title="macOS: unsupported">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A HID device over Bluetooth.</p>
+<p><code>BluetoothHIDDevice</code> serves an <code>IHIDDevice</code> to one host over the two L2CAP channels of the HID profile: control (PSM 0x11) for the host's requests and interrupt (PSM 0x13) for reports. The host connects to it, or it reconnects to a host it is paired with. A <code>BluetoothAdapter</code> publishes the matching service record (<code>BluetoothHIDRecord</code>) and handles pairing.</p>
+<p>Any host in range can open the channels, and can encrypt the link without ever pairing, so the device asks an <code>IBluetoothPairing</code> which hosts to serve: <code>BluetoothBondedPeers</code> serves the ones the adapter is bonded with.</p>
+<p>It is driven by a loop: wait on <code>watch</code>'s descriptors, then call <code>step</code>. Only <code>reconnect</code> waits for the radio; <code>step</code> waits at most 100 milliseconds, for room to send a reply to the host. Input reports are fresh state, so when the radio falls behind, a report is skipped instead of queued.</p>
+<p>It is built on <code>L2CAP</code>, so it works where L2CAP does: on Linux. There, listening on the HID PSMs needs root, and the system's own HID host (BlueZ's input plugin) holds both PSMs unless the daemon runs without it.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="macOS: unsupported">macOS</span> <strong>unsupported</strong> The adapter cannot register a BlueZ HID service record.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Windows user-mode apps cannot open Classic HID L2CAP channels.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> Android reserves the HID profile's fixed Classic PSMs for its system stack.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Core Bluetooth does not expose Classic HID L2CAP channels.</p>
+<h4>Example: Serving a button pad to paired hosts</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.Bluetooth;
+import Library.Hardware.HID;
+import Library.Net.Sockets;
+
+/* One unnumbered input report: a byte of button bits. */
+class Buttons implements IHIDDevice {
+	public int pressed = 0;
+
+	public Bytes reportDescriptor() { return Bytes.fromHex(&quot;05010905a101750895018100c0&quot;) ?? Bytes(); }
+
+	public bool getReport(int kind, int id, Bytes report) {
+		if (kind != HID_REPORT_INPUT) { return false; }
+		report.append(self.pressed);
+		return true;
+	}
+
+	public bool setReport(int kind, int id, Bytes report) { return false; }
+
+	public bool nextInput(Bytes report) {
+		report.append(self.pressed);
+		return true;
+	}
+}
+
+int main() {
+	if (!BluetoothAdapter.supported() || !L2CAP.supported()) { return 0; }
+	Buttons buttons = Buttons();
+	BluetoothPairingWindow window = BluetoothPairingWindow();
+	BluetoothAdapter adapter = BluetoothAdapter.open(&quot;hci0&quot;, window);
+	adapter.setPowered(true);
+	BluetoothHIDRecord record = BluetoothHIDRecord(&quot;Buttons&quot;, buttons.reportDescriptor());
+	adapter.publish(&quot;00001124-0000-1000-8000-00805f9b34fb&quot;, record.xml());
+	BluetoothHIDDevice pad = BluetoothHIDDevice.open(adapter.address(), buttons, BluetoothBondedPeers(adapter));
+	window.open(120);
+	adapter.allowPairing(true);
+	adapter.setDiscoverable(true, 120);
+	bool pairing = true;
+	PollSet waiting = PollSet();
+	while (!pad.unplugged()) {
+		waiting.clear();
+		adapter.watchIn(waiting);
+		pad.watchIn(waiting);
+		waiting.wait(10);
+		if (!adapter.step()) { return 1; }
+		pad.step();
+		if (pairing &amp;&amp; !window.isOpen()) {
+			adapter.allowPairing(false);
+			adapter.setDiscoverable(false);
+			pairing = false;
+		}
+	}
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#BluetoothHIDChannel"><code>BluetoothHIDChannel</code></a> <span class="kind">enum</span> The L2CAP PSMs of the Bluetooth HID profile.</li>
+<li><a href="#BluetoothHIDDevice"><code>BluetoothHIDDevice</code></a> <span class="kind">class</span> Serves one <code>IHIDDevice</code> to one host at a time over the HID control and interrupt channels.</li>
+</ul>
+<section class="symbol" id="BluetoothHIDChannel">
+<h2><span class="kind">enum</span> BluetoothHIDChannel</h2>
+<pre class="signature"><code>enum BluetoothHIDChannel</code></pre>
+<p>The L2CAP PSMs of the Bluetooth HID profile.</p>
+<section class="symbol" id="BluetoothHIDChannel.BLUETOOTH_HID_CONTROL">
+<h3><span class="kind">value</span> BluetoothHIDChannel.BLUETOOTH_HID_CONTROL</h3>
+<pre class="signature"><code>BLUETOOTH_HID_CONTROL = 0x11</code></pre>
+<p>The host's requests and the device's answers.</p>
+</section>
+<section class="symbol" id="BluetoothHIDChannel.BLUETOOTH_HID_INTERRUPT">
+<h3><span class="kind">value</span> BluetoothHIDChannel.BLUETOOTH_HID_INTERRUPT</h3>
+<pre class="signature"><code>BLUETOOTH_HID_INTERRUPT = 0x13</code></pre>
+<p>Input and output reports.</p>
+</section>
+</section>
+<section class="symbol" id="BluetoothHIDDevice">
+<h2><span class="kind">class</span> BluetoothHIDDevice</h2>
+<pre class="signature"><code>class BluetoothHIDDevice</code></pre>
+<p>Serves one <code>IHIDDevice</code> to one host at a time over the HID control and interrupt channels.</p>
+<p>It answers the host's GET_REPORT and SET_REPORT on the control channel, hands output reports to the device and sends the device's input reports on the interrupt channel, through an <code>HIDPDevice</code> it makes anew for each connection. It owns its two listeners and the host's channels and closes them in <code>close</code> or its destructor. Calls into the device and the admission policy happen inside <code>step</code> and <code>reconnect</code>, on the caller's thread.</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/HIDP.html#HIDPDevice"><code>HIDPDevice</code></a>, <a href="../../Hardware/Bluetooth/BluetoothAdapter.html#BluetoothBondedPeers"><code>BluetoothBondedPeers</code></a></p>
+<section class="symbol" id="BluetoothHIDDevice.open">
+<h3><span class="kind">method</span> BluetoothHIDDevice.open</h3>
+<pre class="signature"><code>class BluetoothHIDDevice open(BluetoothAddress local, IHIDDevice device, IBluetoothPairing admission)</code></pre>
+<p>Starts serving <code>device</code> on an adapter: listens on the control and interrupt PSMs.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>local</code></dt><dd>the adapter's address, such as <code>BluetoothAdapter.address()</code></dd>
+<dt><code>device</code></dt><dd>the device to serve; it is kept, not copied</dd>
+<dt><code>admission</code></dt><dd>decides which hosts are served once they connect</dd>
+</dl>
+<h4>Returns</h4>
+<p>the device, waiting for a host</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A Bluetooth HID device needs an adapter address, a device and an admission policy&quot; when an argument is null</li>
+<li>&quot;Cannot listen on L2CAP PSM 17: &lt;reason&gt;&quot; or the same for PSM 19 when another program, such as BlueZ's input plugin, holds the HID channels, the process is not root, or Bluetooth is absent</li>
+</ul>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.connected">
+<h3><span class="kind">method</span> BluetoothHIDDevice.connected</h3>
+<pre class="signature"><code>public bool connected()</code></pre>
+<p>Whether a host has both channels open.</p>
+<h4>Returns</h4>
+<p>true while reports can flow</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.peer">
+<h3><span class="kind">method</span> BluetoothHIDDevice.peer</h3>
+<pre class="signature"><code>public BluetoothAddress? peer()</code></pre>
+<p>The host, while one is connected or connecting.</p>
+<h4>Returns</h4>
+<p>the address of the host whose control channel was admitted, or null when there is none</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.unplugged">
+<h3><span class="kind">method</span> BluetoothHIDDevice.unplugged</h3>
+<pre class="signature"><code>public bool unplugged()</code></pre>
+<p>Whether the last host unplugged the virtual cable: it dropped the pairing, so there is nothing to reconnect to.</p>
+<h4>Returns</h4>
+<p>true from the host's VIRTUAL_CABLE_UNPLUG until the next host connects</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.reportsSent">
+<h3><span class="kind">method</span> BluetoothHIDDevice.reportsSent</h3>
+<pre class="signature"><code>public int reportsSent()</code></pre>
+<p>How many input reports were sent since the device was opened.</p>
+<h4>Returns</h4>
+<p>the count over every connection</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothHID.html#BluetoothHIDDevice.reportsSkipped"><code>reportsSkipped</code></a></p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.reportsSkipped">
+<h3><span class="kind">method</span> BluetoothHIDDevice.reportsSkipped</h3>
+<pre class="signature"><code>public int reportsSkipped()</code></pre>
+<p>How many input reports were skipped because the radio was behind.</p>
+<p>A report is skipped when two reports' worth of bytes still wait in the interrupt channel's send buffer, or when a send finds no room.</p>
+<h4>Returns</h4>
+<p>the count over every connection</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.disconnect">
+<h3><span class="kind">method</span> BluetoothHIDDevice.disconnect</h3>
+<pre class="signature"><code>public void disconnect()</code></pre>
+<p>Drops the host's channels, including a host still waiting to be admitted; the listeners stay, so a host can connect again.</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.reconnect">
+<h3><span class="kind">method</span> BluetoothHIDDevice.reconnect</h3>
+<pre class="signature"><code>public bool reconnect(BluetoothAddress host, int timeoutMilliseconds)</code></pre>
+<p>Connects to a paired host, as a device does when it wakes.</p>
+<p>Drops any current host first, then opens the control channel and the interrupt channel to <code>host</code>, each requiring an encrypted link. Blocks for up to <code>timeoutMilliseconds</code> per channel. The admission policy is not asked: the caller chose the host.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>host</code></dt><dd>the host to connect to</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait for each channel</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when <code>host</code> is null, or the host does not answer in time or refuses</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.watch">
+<h3><span class="kind">method</span> BluetoothHIDDevice.watch</h3>
+<pre class="signature"><code>public int watch(struct pollfd* descriptors, int capacity)</code></pre>
+<p>Fills <code>poll</code> entries with what to wait on before the next <code>step</code>: the listeners and the host's channels, for reading.</p>
+<p>Wait with a timeout: a host waiting to be admitted is asked about again only from <code>step</code>, for 1.5 seconds, and input reports are sent only from <code>step</code>, at most one per call, so the loop must call <code>step</code> at least as often as the device has reports.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptors</code></dt><dd>room for <code>capacity</code> entries</dd>
+<dt><code>capacity</code></dt><dd>how many entries may be filled</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number filled, at most 4</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothHID.html#BluetoothHIDDevice.watchIn"><code>watchIn</code></a></p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.watchIn">
+<h3><span class="kind">method</span> BluetoothHIDDevice.watchIn</h3>
+<pre class="signature"><code>public int watchIn(PollSet set)</code></pre>
+<p>Adds what to wait on before the next <code>step</code> to a <code>PollSet</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>set</code></dt><dd>the set to add the listeners and channels to</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number added, at most 4; 0 when <code>set</code> is null or full</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothHID.html#BluetoothHIDDevice.watch"><code>watch</code></a></p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.step">
+<h3><span class="kind">method</span> BluetoothHIDDevice.step</h3>
+<pre class="signature"><code>public void step()</code></pre>
+<p>Does what is due: takes a connecting host, answers its requests, hands its output reports to the device and sends the next input report.</p>
+<p>It reads only what has already arrived. A reply to the host waits up to 100 milliseconds for room to send; when there is none, the host is disconnected.</p>
+<p>A host opens the control channel first. It is asked about with the admission policy, again on each <code>step</code> for 1.5 seconds (a host that just paired is bonded a moment after its channel arrives), and turned away if it is still refused. Its interrupt channel is taken only after that, and only from the same host. A second host is turned away while one is connected. A closed or failed channel disconnects the host.</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.unplug">
+<h3><span class="kind">method</span> BluetoothHIDDevice.unplug</h3>
+<pre class="signature"><code>public void unplug()</code></pre>
+<p>Tells the host the pairing is gone on this side, then disconnects.</p>
+<p>Sends VIRTUAL_CABLE_UNPLUG on the control channel, waiting up to 200 milliseconds for room to send it.</p>
+</section>
+<section class="symbol" id="BluetoothHIDDevice.close">
+<h3><span class="kind">method</span> BluetoothHIDDevice.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Disconnects the host and closes both listeners, so no host can connect to the device any more.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reactive.StateCell · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Reactive.StateCell</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Reactive.StateCell;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reactive state cells and observer dependency tracking for <code>@state</code> bindings.</p>
+<p>Declaring <code>@state T x = initial;</code> lowers <code>x</code> to a <code>StateCell&lt;T&gt;</code> backing cell. Reading <code>x</code> calls <code>.get()</code>, which registers the cell with any active <code>ReactiveScope</code> observer. Assigning <code>x = next;</code> calls <code>.set(next)</code>, which updates the value and notifies every subscribed <code>IReactiveObserver</code>.</p>
+<ul class="contents">
+<li><a href="#IReactiveObserver"><code>IReactiveObserver</code></a> <span class="kind">interface</span> Callback notified whenever a subscribed <code>StateCell</code> changes value.</li>
+<li><a href="#IReactiveSource"><code>IReactiveSource</code></a> <span class="kind">interface</span> Non-generic subscription contract implemented by every <code>StateCell&lt;T&gt;</code>.</li>
+<li><a href="#ReactiveScope"><code>ReactiveScope</code></a> <span class="kind">class</span> Tracks active reactive observer scopes while evaluating reactive expressions.</li>
+<li><a href="#StateCell"><code>StateCell</code></a> <span class="kind">class</span> Heap-backed reactive state container backing <code>@state T</code> declarations.</li>
+</ul>
+<section class="symbol" id="IReactiveObserver">
+<h2><span class="kind">interface</span> IReactiveObserver</h2>
+<pre class="signature"><code>interface IReactiveObserver</code></pre>
+<p>Callback notified whenever a subscribed <code>StateCell</code> changes value.</p>
+<section class="symbol" id="IReactiveObserver.onStateChanged">
+<h3><span class="kind">method</span> IReactiveObserver.onStateChanged</h3>
+<pre class="signature"><code>void onStateChanged()</code></pre>
+<p>Called after a tracked <code>StateCell</code> updates its value.</p>
+</section>
+</section>
+<section class="symbol" id="IReactiveSource">
+<h2><span class="kind">interface</span> IReactiveSource</h2>
+<pre class="signature"><code>interface IReactiveSource</code></pre>
+<p>Non-generic subscription contract implemented by every <code>StateCell&lt;T&gt;</code>.</p>
+<section class="symbol" id="IReactiveSource.subscribeWithId">
+<h3><span class="kind">method</span> IReactiveSource.subscribeWithId</h3>
+<pre class="signature"><code>int subscribeWithId(int observerId, IReactiveObserver observer)</code></pre>
+<p>Subscribes <code>observer</code> under <code>observerId</code>, deduplicating positive IDs.</p>
+</section>
+<section class="symbol" id="IReactiveSource.unsubscribe">
+<h3><span class="kind">method</span> IReactiveSource.unsubscribe</h3>
+<pre class="signature"><code>void unsubscribe(int subscriptionId)</code></pre>
+<p>Removes the subscription identified by <code>subscriptionId</code>.</p>
+</section>
+</section>
+<section class="symbol" id="ReactiveScope">
+<h2><span class="kind">class</span> ReactiveScope</h2>
+<pre class="signature"><code>class ReactiveScope</code></pre>
+<p>Tracks active reactive observer scopes while evaluating reactive expressions.</p>
+<section class="symbol" id="ReactiveScope.nextObserverId">
+<h3><span class="kind">method</span> ReactiveScope.nextObserverId</h3>
+<pre class="signature"><code>class int nextObserverId()</code></pre>
+<p>Allocates a fresh positive observer identifier.</p>
+</section>
+<section class="symbol" id="ReactiveScope.hasActiveObserver">
+<h3><span class="kind">method</span> ReactiveScope.hasActiveObserver</h3>
+<pre class="signature"><code>class bool hasActiveObserver()</code></pre>
+<p>Reports whether an observer is currently collecting dependencies.</p>
+</section>
+<section class="symbol" id="ReactiveScope.push">
+<h3><span class="kind">method</span> ReactiveScope.push</h3>
+<pre class="signature"><code>class int push(IReactiveObserver observer)</code></pre>
+<p>Pushes <code>observer</code> onto the active tracking stack and returns its observer ID.</p>
+</section>
+<section class="symbol" id="ReactiveScope.pushWithId">
+<h3><span class="kind">method</span> ReactiveScope.pushWithId</h3>
+<pre class="signature"><code>class void pushWithId(int observerId, IReactiveObserver observer)</code></pre>
+<p>Pushes <code>observer</code> with an explicit deduplication identifier <code>observerId</code>.</p>
+</section>
+<section class="symbol" id="ReactiveScope.pop">
+<h3><span class="kind">method</span> ReactiveScope.pop</h3>
+<pre class="signature"><code>class void pop()</code></pre>
+<p>Pops the innermost reactive observer from the tracking stack.</p>
+</section>
+<section class="symbol" id="ReactiveScope.track">
+<h3><span class="kind">method</span> ReactiveScope.track</h3>
+<pre class="signature"><code>class void track(IReactiveSource source)</code></pre>
+<p>Records a read dependency from the active observer to <code>source</code>.</p>
+</section>
+</section>
+<section class="symbol" id="StateCell">
+<h2><span class="kind">class</span> StateCell</h2>
+<pre class="signature"><code>class StateCell&lt;T&gt; implements IReactiveSource</code></pre>
+<p>Heap-backed reactive state container backing <code>@state T</code> declarations.</p>
+<section class="symbol" id="StateCell.StateCell">
+<h3><span class="kind">constructor</span> StateCell.StateCell</h3>
+<pre class="signature"><code>public StateCell(T initial)</code></pre>
+<p>Creates a reactive cell initialized to <code>initial</code>.</p>
+</section>
+<section class="symbol" id="StateCell.get">
+<h3><span class="kind">method</span> StateCell.get</h3>
+<pre class="signature"><code>public T get()</code></pre>
+<p>Reads the stored value and tracks this cell in any active <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="StateCell.peek">
+<h3><span class="kind">method</span> StateCell.peek</h3>
+<pre class="signature"><code>public T peek()</code></pre>
+<p>Reads the stored value without registering a reactive dependency.</p>
+</section>
+<section class="symbol" id="StateCell.set">
+<h3><span class="kind">method</span> StateCell.set</h3>
+<pre class="signature"><code>public T set(T nextValue)</code></pre>
+<p>Stores <code>nextValue</code>, notifies all subscribed observers, and returns <code>nextValue</code>.</p>
+</section>
+<section class="symbol" id="StateCell.subscribe">
+<h3><span class="kind">method</span> StateCell.subscribe</h3>
+<pre class="signature"><code>public int subscribe(IReactiveObserver observer)</code></pre>
+<p>Subscribes <code>observer</code> to future updates and returns its subscription ID.</p>
+</section>
+<section class="symbol" id="StateCell.subscribeWithId">
+<h3><span class="kind">method</span> StateCell.subscribeWithId</h3>
+<pre class="signature"><code>public int subscribeWithId(int observerId, IReactiveObserver observer)</code></pre>
+<p>Subscribes <code>observer</code> under <code>observerId</code>, ignoring duplicate positive IDs.</p>
+</section>
+<section class="symbol" id="StateCell.unsubscribe">
+<h3><span class="kind">method</span> StateCell.unsubscribe</h3>
+<pre class="signature"><code>public void unsubscribe(int subscriptionId)</code></pre>
+<p>Unsubscribes the observer registered with <code>subscriptionId</code>.</p>
+</section>
+<section class="symbol" id="StateCell.observerCount">
+<h3><span class="kind">method</span> StateCell.observerCount</h3>
+<pre class="signature"><code>public int observerCount()</code></pre>
+<p>Returns the number of active subscribers on this cell.</p>
+</section>
+<section class="symbol" id="StateCell.notify">
+<h3><span class="kind">method</span> StateCell.notify</h3>
+<pre class="signature"><code>public void notify()</code></pre>
+<p>Notifies every currently subscribed observer in registration order.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

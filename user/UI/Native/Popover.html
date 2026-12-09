@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popover · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Popover</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.Popover;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Anchored floating overlay popover with automatic edge flipping, viewport clamping, backdrop dismissal and Escape dismissal.</p>
+<p>Attach <code>overlay()</code> once at the top z-order of a window or host container, keep its size updated with <code>setHostSize</code>, optionally connect Escape-key dismissal with <code>bindEscapeKey</code>, and present it relative to any anchor rectangle with <code>showAt</code> or <code>toggleAt</code>.</p>
+<ul class="contents">
+<li><a href="#PopoverEdge"><code>PopoverEdge</code></a> <span class="kind">enum</span> Preferred side of an anchor rectangle on which a <code>Popover</code> opens.</li>
+<li><a href="#IPopoverHandler"><code>IPopoverHandler</code></a> <span class="kind">interface</span> Observes dismissal of a <code>Popover</code> from outside clicks, Escape or explicit <code>dismiss()</code>.</li>
+<li><a href="#PopoverRegistration"><code>PopoverRegistration</code></a> <span class="kind">class</span> Scoped subscription handle returned by <code>Popover.onDismissed</code>.</li>
+<li><a href="#PopoverOverlayPointerAdapter"><code>PopoverOverlayPointerAdapter</code></a> <span class="kind">class</span> Routes backdrop pointer clicks into <code>Popover.handleOverlayPointer</code>.</li>
+<li><a href="#PopoverAttachmentAdapter"><code>PopoverAttachmentAdapter</code></a> <span class="kind">class</span> Binds overlay pointer dismissal automatically once attached to a window.</li>
+<li><a href="#PopoverEscapeKeyAdapter"><code>PopoverEscapeKeyAdapter</code></a> <span class="kind">class</span> Routes window keyboard events into <code>Popover.handleKey</code> for Escape dismissal.</li>
+<li><a href="#Popover"><code>Popover</code></a> <span class="kind">class</span> Reusable floating overlay card anchored to a rectangle with automatic edge flipping and viewport clamping.</li>
+</ul>
+<section class="symbol" id="PopoverEdge">
+<h2><span class="kind">enum</span> PopoverEdge</h2>
+<pre class="signature"><code>enum PopoverEdge</code></pre>
+<p>Preferred side of an anchor rectangle on which a <code>Popover</code> opens.</p>
+<section class="symbol" id="PopoverEdge.POPOVER_BOTTOM">
+<h3><span class="kind">value</span> PopoverEdge.POPOVER_BOTTOM</h3>
+<pre class="signature"><code>POPOVER_BOTTOM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PopoverEdge.POPOVER_TOP">
+<h3><span class="kind">value</span> PopoverEdge.POPOVER_TOP</h3>
+<pre class="signature"><code>POPOVER_TOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PopoverEdge.POPOVER_LEADING">
+<h3><span class="kind">value</span> PopoverEdge.POPOVER_LEADING</h3>
+<pre class="signature"><code>POPOVER_LEADING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="PopoverEdge.POPOVER_TRAILING">
+<h3><span class="kind">value</span> PopoverEdge.POPOVER_TRAILING</h3>
+<pre class="signature"><code>POPOVER_TRAILING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IPopoverHandler">
+<h2><span class="kind">interface</span> IPopoverHandler</h2>
+<pre class="signature"><code>interface IPopoverHandler</code></pre>
+<p>Observes dismissal of a <code>Popover</code> from outside clicks, Escape or explicit <code>dismiss()</code>.</p>
+<section class="symbol" id="IPopoverHandler.popoverDismissed">
+<h3><span class="kind">method</span> IPopoverHandler.popoverDismissed</h3>
+<pre class="signature"><code>@ui void popoverDismissed()</code></pre>
+<p>Invoked on the UI executor when an open popover is dismissed.</p>
+</section>
+</section>
+<section class="symbol" id="PopoverRegistration">
+<h2><span class="kind">class</span> PopoverRegistration</h2>
+<pre class="signature"><code>class PopoverRegistration implements ICallbackRegistration</code></pre>
+<p>Scoped subscription handle returned by <code>Popover.onDismissed</code>.</p>
+<section class="symbol" id="PopoverRegistration.PopoverRegistration">
+<h3><span class="kind">constructor</span> PopoverRegistration.PopoverRegistration</h3>
+<pre class="signature"><code>public PopoverRegistration(Popover owner, IPopoverHandler handler)</code></pre>
+<p>Binds <code>handler</code> to <code>owner</code> until cancelled.</p>
+</section>
+<section class="symbol" id="PopoverRegistration.activeHandler">
+<h3><span class="kind">method</span> PopoverRegistration.activeHandler</h3>
+<pre class="signature"><code>public IPopoverHandler? activeHandler()</code></pre>
+<p>Returns the active handler while open, or null after cancellation.</p>
+</section>
+<section class="symbol" id="PopoverRegistration.isOpen">
+<h3><span class="kind">method</span> PopoverRegistration.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether this subscription is still receiving dismissal notifications.</p>
+</section>
+<section class="symbol" id="PopoverRegistration.cancel">
+<h3><span class="kind">method</span> PopoverRegistration.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Unsubscribes this handler from the popover without waiting.</p>
+</section>
+<section class="symbol" id="PopoverRegistration.pollCompletion">
+<h3><span class="kind">method</span> PopoverRegistration.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports whether cancellation has completed.</p>
+</section>
+</section>
+<section class="symbol" id="PopoverOverlayPointerAdapter">
+<h2><span class="kind">class</span> PopoverOverlayPointerAdapter</h2>
+<pre class="signature"><code>class PopoverOverlayPointerAdapter implements IViewPointerHandler</code></pre>
+<p>Routes backdrop pointer clicks into <code>Popover.handleOverlayPointer</code>.</p>
+<section class="symbol" id="PopoverOverlayPointerAdapter.PopoverOverlayPointerAdapter">
+<h3><span class="kind">constructor</span> PopoverOverlayPointerAdapter.PopoverOverlayPointerAdapter</h3>
+<pre class="signature"><code>public PopoverOverlayPointerAdapter(Popover owner)</code></pre>
+<p>Wraps <code>owner</code> to intercept clicks outside the floating card.</p>
+</section>
+<section class="symbol" id="PopoverOverlayPointerAdapter.pointer">
+<h3><span class="kind">method</span> PopoverOverlayPointerAdapter.pointer</h3>
+<pre class="signature"><code>@ui public bool pointer(AppPointerEvent event)</code></pre>
+<p>Forwards backdrop pointer events into <code>Popover.handleOverlayPointer</code>.</p>
+</section>
+</section>
+<section class="symbol" id="PopoverAttachmentAdapter">
+<h2><span class="kind">class</span> PopoverAttachmentAdapter</h2>
+<pre class="signature"><code>class PopoverAttachmentAdapter implements IViewInteractionStateHandler</code></pre>
+<p>Binds overlay pointer dismissal automatically once attached to a window.</p>
+<section class="symbol" id="PopoverAttachmentAdapter.PopoverAttachmentAdapter">
+<h3><span class="kind">constructor</span> PopoverAttachmentAdapter.PopoverAttachmentAdapter</h3>
+<pre class="signature"><code>public PopoverAttachmentAdapter(Popover owner)</code></pre>
+<p>Wraps <code>owner</code> to observe overlay attachment transitions.</p>
+</section>
+<section class="symbol" id="PopoverAttachmentAdapter.interactionChanged">
+<h3><span class="kind">method</span> PopoverAttachmentAdapter.interactionChanged</h3>
+<pre class="signature"><code>@ui public void interactionChanged(ViewInteractionState state)</code></pre>
+<p>Attempts lazy overlay pointer subscription whenever interaction state changes.</p>
+</section>
+</section>
+<section class="symbol" id="PopoverEscapeKeyAdapter">
+<h2><span class="kind">class</span> PopoverEscapeKeyAdapter</h2>
+<pre class="signature"><code>class PopoverEscapeKeyAdapter implements IWindowKeyHandler</code></pre>
+<p>Routes window keyboard events into <code>Popover.handleKey</code> for Escape dismissal.</p>
+<section class="symbol" id="PopoverEscapeKeyAdapter.PopoverEscapeKeyAdapter">
+<h3><span class="kind">constructor</span> PopoverEscapeKeyAdapter.PopoverEscapeKeyAdapter</h3>
+<pre class="signature"><code>public PopoverEscapeKeyAdapter(Popover owner)</code></pre>
+<p>Wraps <code>owner</code> to dismiss on Escape key press.</p>
+</section>
+<section class="symbol" id="PopoverEscapeKeyAdapter.key">
+<h3><span class="kind">method</span> PopoverEscapeKeyAdapter.key</h3>
+<pre class="signature"><code>@ui public bool key(AppKeyboardEvent event)</code></pre>
+<p>Consumes Escape key presses while the popover is visible.</p>
+</section>
+</section>
+<section class="symbol" id="Popover">
+<h2><span class="kind">class</span> Popover</h2>
+<pre class="signature"><code>class Popover</code></pre>
+<p>Reusable floating overlay card anchored to a rectangle with automatic edge flipping and viewport clamping.</p>
+<h4>Example: Present an anchored popover and dismiss it</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.Popover;
+
+GUI.initialize();
+var scope = CallbackScope();
+var popover = Popover(scope, 240.0, 140.0);
+popover.setContent(GUI.createLabel(&quot;Quick settings&quot;), 12.0);
+popover.setHostSize(800.0, 600.0);
+popover.showAt(360.0, 40.0, 80.0, 28.0);
+popover.dismiss();
+scope.cancel();
+GUI.close();</code></pre>
+<section class="symbol" id="Popover.Popover">
+<h3><span class="kind">constructor</span> Popover.Popover</h3>
+<pre class="signature"><code>public Popover(CallbackScope owner, double width = 260.0, double height = 180.0)</code></pre>
+<p>Builds a hidden popover overlay with a floating card of size <code>(width, height)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>callback scope owning overlay pointer and optional key subscriptions</dd>
+<dt><code>width</code></dt><dd>card width in logical points; must be finite and positive</dd>
+<dt><code>height</code></dt><dd>card height in logical points; must be finite and positive</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>owner</code> is null or closed, or <code>width</code> or <code>height</code> is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.ensurePointerBound">
+<h3><span class="kind">method</span> Popover.ensurePointerBound</h3>
+<pre class="signature"><code>public void ensurePointerBound()</code></pre>
+<p>Lazily binds outside-click dismissal on the backdrop overlay once attached to a window.</p>
+</section>
+<section class="symbol" id="Popover.removeRegistration">
+<h3><span class="kind">method</span> Popover.removeRegistration</h3>
+<pre class="signature"><code>public void removeRegistration(PopoverRegistration registration)</code></pre>
+<p>Removes a cancelled dismissal handler registration from this popover.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>registration</code></dt><dd>registration to detach</dd>
+</dl>
+</section>
+<section class="symbol" id="Popover.overlay">
+<h3><span class="kind">method</span> Popover.overlay</h3>
+<pre class="signature"><code>public IView overlay()</code></pre>
+<p>Returns the full-host transparent backdrop panel to attach at top z-order.</p>
+<h4>Returns</h4>
+<p>the overlay root view</p>
+</section>
+<section class="symbol" id="Popover.card">
+<h3><span class="kind">method</span> Popover.card</h3>
+<pre class="signature"><code>public IPanel card()</code></pre>
+<p>Returns the floating card panel inside the overlay.</p>
+<h4>Returns</h4>
+<p>the styled card panel</p>
+</section>
+<section class="symbol" id="Popover.setContent">
+<h3><span class="kind">method</span> Popover.setContent</h3>
+<pre class="signature"><code>public void setContent(IView? content, double padding = 10.0)</code></pre>
+<p>Installs or replaces the single padded content view inside <code>card()</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>view to mount inside the card, or null to detach current content</dd>
+<dt><code>padding</code></dt><dd>uniform inset in logical points around <code>content</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>padding</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.setStyle">
+<h3><span class="kind">method</span> Popover.setStyle</h3>
+<pre class="signature"><code>public void setStyle(RGBA background, RGBA border, double cornerRadius = 10.0)</code></pre>
+<p>Sets the floating card's fill colour, border colour and corner radius.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>background</code></dt><dd>card fill colour</dd>
+<dt><code>border</code></dt><dd>card outline colour</dd>
+<dt><code>cornerRadius</code></dt><dd>card corner radius in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when either colour is null or <code>cornerRadius</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.setHostSize">
+<h3><span class="kind">method</span> Popover.setHostSize</h3>
+<pre class="signature"><code>public void setHostSize(double hostWidth, double hostHeight)</code></pre>
+<p>Updates the host viewport bounds used to size the backdrop and clamp card placement.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>hostWidth</code></dt><dd>host container width in logical points</dd>
+<dt><code>hostHeight</code></dt><dd>host container height in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>hostWidth</code> or <code>hostHeight</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.setSize">
+<h3><span class="kind">method</span> Popover.setSize</h3>
+<pre class="signature"><code>public void setSize(double width, double height)</code></pre>
+<p>Updates the floating card dimensions and re-clamps its position inside host bounds when visible.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>card width in logical points; must be finite and positive</dd>
+<dt><code>height</code></dt><dd>card height in logical points; must be finite and positive</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>width</code> or <code>height</code> is not finite or not positive</li>
+</ul>
+<h4>Example: Resize an open popover card</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.Popover;
+
+GUI.initialize();
+var scope = CallbackScope();
+var popover = Popover(scope, 240.0, 140.0);
+popover.setHostSize(640.0, 480.0);
+popover.showAt(480.0, 40.0, 60.0, 28.0);
+popover.setSize(320.0, 200.0);
+scope.cancel();
+GUI.close();</code></pre>
+</section>
+<section class="symbol" id="Popover.showAt">
+<h3><span class="kind">method</span> Popover.showAt</h3>
+<pre class="signature"><code>public void showAt(double anchorX, double anchorY, double anchorWidth, double anchorHeight, PopoverEdge preferredEdge = POPOVER_BOTTOM, double margin = 8.0)</code></pre>
+<p>Shows the popover anchored to <code>(anchorX, anchorY, anchorWidth, anchorHeight)</code>, flipping and clamping to stay inside the host viewport.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>anchorX</code></dt><dd>anchor left edge in host logical points</dd>
+<dt><code>anchorY</code></dt><dd>anchor top edge in host logical points</dd>
+<dt><code>anchorWidth</code></dt><dd>anchor width in logical points</dd>
+<dt><code>anchorHeight</code></dt><dd>anchor height in logical points</dd>
+<dt><code>preferredEdge</code></dt><dd>preferred side of the anchor on which to open</dd>
+<dt><code>margin</code></dt><dd>gap from the anchor and inset from viewport edges in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when any coordinate is not finite or <code>anchorWidth</code>, <code>anchorHeight</code> or <code>margin</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.toggleAt">
+<h3><span class="kind">method</span> Popover.toggleAt</h3>
+<pre class="signature"><code>public void toggleAt(double anchorX, double anchorY, double anchorWidth, double anchorHeight, PopoverEdge preferredEdge = POPOVER_BOTTOM, double margin = 8.0)</code></pre>
+<p>Dismisses the popover if visible, or opens it at the supplied anchor if hidden.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>anchorX</code></dt><dd>anchor left edge in host logical points</dd>
+<dt><code>anchorY</code></dt><dd>anchor top edge in host logical points</dd>
+<dt><code>anchorWidth</code></dt><dd>anchor width in logical points</dd>
+<dt><code>anchorHeight</code></dt><dd>anchor height in logical points</dd>
+<dt><code>preferredEdge</code></dt><dd>preferred side of the anchor on which to open</dd>
+<dt><code>margin</code></dt><dd>gap from the anchor and inset from viewport edges in logical points</dd>
+</dl>
+</section>
+<section class="symbol" id="Popover.dismiss">
+<h3><span class="kind">method</span> Popover.dismiss</h3>
+<pre class="signature"><code>public void dismiss()</code></pre>
+<p>Hides the popover overlay and notifies registered <code>IPopoverHandler</code> receivers once per open session.</p>
+</section>
+<section class="symbol" id="Popover.isVisible">
+<h3><span class="kind">method</span> Popover.isVisible</h3>
+<pre class="signature"><code>public bool isVisible()</code></pre>
+<p>Reports whether the popover is currently visible.</p>
+<h4>Returns</h4>
+<p>true while the popover overlay is shown</p>
+</section>
+<section class="symbol" id="Popover.cardX">
+<h3><span class="kind">method</span> Popover.cardX</h3>
+<pre class="signature"><code>public double cardX()</code></pre>
+<p>Horizontal position of the floating card in host logical points.</p>
+<h4>Returns</h4>
+<p>clamped card x coordinate</p>
+</section>
+<section class="symbol" id="Popover.cardY">
+<h3><span class="kind">method</span> Popover.cardY</h3>
+<pre class="signature"><code>public double cardY()</code></pre>
+<p>Vertical position of the floating card in host logical points.</p>
+<h4>Returns</h4>
+<p>clamped card y coordinate</p>
+</section>
+<section class="symbol" id="Popover.cardWidth">
+<h3><span class="kind">method</span> Popover.cardWidth</h3>
+<pre class="signature"><code>public double cardWidth()</code></pre>
+<p>Width of the floating card in logical points.</p>
+<h4>Returns</h4>
+<p>card width</p>
+</section>
+<section class="symbol" id="Popover.cardHeight">
+<h3><span class="kind">method</span> Popover.cardHeight</h3>
+<pre class="signature"><code>public double cardHeight()</code></pre>
+<p>Height of the floating card in logical points.</p>
+<h4>Returns</h4>
+<p>card height</p>
+</section>
+<section class="symbol" id="Popover.resolvedEdge">
+<h3><span class="kind">method</span> Popover.resolvedEdge</h3>
+<pre class="signature"><code>public PopoverEdge resolvedEdge()</code></pre>
+<p>Actual edge selected by the last <code>showAt</code> placement after any automatic flip.</p>
+<h4>Returns</h4>
+<p>the resolved edge</p>
+</section>
+<section class="symbol" id="Popover.bindEscapeKey">
+<h3><span class="kind">method</span> Popover.bindEscapeKey</h3>
+<pre class="signature"><code>public ICallbackRegistration bindEscapeKey(IWindow window)</code></pre>
+<p>Subscribes to Escape key presses on <code>window</code> so pressing Escape dismisses this popover.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>window</code></dt><dd>host window delivering keyboard input</dd>
+</dl>
+<h4>Returns</h4>
+<p>cancellation handle for the window key subscription</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>window</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="Popover.handleKey">
+<h3><span class="kind">method</span> Popover.handleKey</h3>
+<pre class="signature"><code>public bool handleKey(AppKeyboardEvent event)</code></pre>
+<p>Handles a keyboard event, dismissing the popover and consuming Escape while visible.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>event</code></dt><dd>keyboard event from the host window</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the popover consumed the key event</p>
+</section>
+<section class="symbol" id="Popover.handleOverlayPointer">
+<h3><span class="kind">method</span> Popover.handleOverlayPointer</h3>
+<pre class="signature"><code>public bool handleOverlayPointer(AppPointerEvent event)</code></pre>
+<p>Handles a pointer event on the backdrop overlay, dismissing on presses outside the floating card.</p>
+<p>Presses inside the card bounds return false so controls inside <code>card()</code> receive normal native event dispatch.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>event</code></dt><dd>overlay-local pointer event</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when an outside click dismissed the popover and was consumed</p>
+</section>
+<section class="symbol" id="Popover.onDismissed">
+<h3><span class="kind">method</span> Popover.onDismissed</h3>
+<pre class="signature"><code>public ICallbackRegistration onDismissed(IPopoverHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler notified whenever the popover is dismissed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>callback receiver invoked on the UI executor</dd>
+<dt><code>owner</code></dt><dd>scope whose cancellation unsubscribes <code>handler</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a cancellation handle for this subscription</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>handler</code> or <code>owner</code> is null or <code>owner</code> is closed</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

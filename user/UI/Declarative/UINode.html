@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UINode · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li class="current"><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+<ul>
+<li><a href="../../UI/Declarative/Declarative.html">Declarative</a></li>
+<li><a href="../../UI/Declarative/UI.html">UI</a></li>
+<li><a href="../../UI/Declarative/UIBindings.html">UIBindings</a></li>
+<li><a href="../../UI/Declarative/UINode.html">UINode</a></li>
+<li><a href="../../UI/Declarative/UITemplate.html">UITemplate</a></li>
+<li><a href="../../UI/Declarative/UIWindow.html">UIWindow</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UINode</h1>
+<p class="crumbs"><a href="../../UI/Declarative/index.html">UI.Declarative</a></p>
+<pre class="import"><code>import Library.UI.Declarative.UINode;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Declarative view nodes that mount once onto <code>Library.UI.Native</code> controls and patch in O(1).</p>
+<ul class="contents">
+<li><a href="#IUINode"><code>IUINode</code></a> <span class="kind">interface</span> Common contract implemented by every declarative UI node.</li>
+<li><a href="#IUIStringItemBuilder"><code>IUIStringItemBuilder</code></a> <span class="kind">interface</span> Builds a declarative item subtree for one entry in a <code>UI.forEach</code> list.</li>
+<li><a href="#UINodeStyle"><code>UINodeStyle</code></a> <span class="kind">class</span> Common presentation modifiers shared across declarative widgets.</li>
+<li><a href="#UILabel"><code>UILabel</code></a> <span class="kind">class</span> Declarative text label with static text or O(1) reactive text evaluation.</li>
+<li><a href="#UIButton"><code>UIButton</code></a> <span class="kind">class</span> Declarative push button wired to an <code>IUIAction</code> callback and optional reactive title/enabled state.</li>
+<li><a href="#UISlider"><code>UISlider</code></a> <span class="kind">class</span> Declarative numeric slider with O(1) two-way <code>StateCell&lt;double&gt;</code> binding.</li>
+<li><a href="#UITextField"><code>UITextField</code></a> <span class="kind">class</span> Declarative text input field with O(1) two-way <code>StateCell&lt;string&gt;</code> binding.</li>
+<li><a href="#UIProgress"><code>UIProgress</code></a> <span class="kind">class</span> Declarative activity indicator with reactive running state and optional tint color.</li>
+<li><a href="#UISelectNode"><code>UISelectNode</code></a> <span class="kind">class</span> Declarative option selector with O(1) two-way <code>StateCell&lt;int&gt;</code> selection binding.</li>
+<li><a href="#UIImageView"><code>UIImageView</code></a> <span class="kind">class</span> Declarative image view presenting static or reactive <code>Image</code> pixels or <code>IImageHandle</code> values.</li>
+<li><a href="#UIStack"><code>UIStack</code></a> <span class="kind">class</span> Declarative horizontal or vertical stack layout backed by a single native <code>IStack</code>.</li>
+<li><a href="#UIPanel"><code>UIPanel</code></a> <span class="kind">class</span> Declarative styled background panel backed by a native <code>IPanel</code>.</li>
+<li><a href="#UIScrollView"><code>UIScrollView</code></a> <span class="kind">class</span> Declarative scrollable viewport backed by a native <code>IScrollView</code>.</li>
+<li><a href="#UISpacer"><code>UISpacer</code></a> <span class="kind">class</span> Declarative empty layout spacer backed by an <code>IContainer</code>.</li>
+<li><a href="#UIWhen"><code>UIWhen</code></a> <span class="kind">class</span> Reactive conditional node that toggles <code>IView.setVisible</code> in O(1) without destroying controls.</li>
+<li><a href="#UIForEachSlot"><code>UIForEachSlot</code></a> <span class="kind">class</span> One retained mounted entry owned by a <code>UIForEachReconciler</code>.</li>
+<li><a href="#UIForEachReconciler"><code>UIForEachReconciler</code></a> <span class="kind">class</span> Keyed retained reconciler backing <code>UI.forEach</code> without rebuilding unrelated siblings or retained items.</li>
+<li><a href="#UIForEach"><code>UIForEach</code></a> <span class="kind">class</span> Declarative keyed list container backed by an <code>IStack</code> and <code>UIForEachReconciler</code>.</li>
+</ul>
+<section class="symbol" id="IUINode">
+<h2><span class="kind">interface</span> IUINode</h2>
+<pre class="signature"><code>interface IUINode</code></pre>
+<p>Common contract implemented by every declarative UI node.</p>
+<p>Each node mounts its native <code>Library.UI.Native</code> control subtree once and attaches fine-grained reactive bindings to <code>context</code>.</p>
+<section class="symbol" id="IUINode.mount">
+<h3><span class="kind">method</span> IUINode.mount</h3>
+<pre class="signature"><code>IView mount(UIMountContext context)</code></pre>
+<p>Mounts this node once into real OS controls owned by <code>context</code>.</p>
+</section>
+</section>
+<section class="symbol" id="IUIStringItemBuilder">
+<h2><span class="kind">interface</span> IUIStringItemBuilder</h2>
+<pre class="signature"><code>interface IUIStringItemBuilder</code></pre>
+<p>Builds a declarative item subtree for one entry in a <code>UI.forEach</code> list.</p>
+<section class="symbol" id="IUIStringItemBuilder.build">
+<h3><span class="kind">method</span> IUIStringItemBuilder.build</h3>
+<pre class="signature"><code>IUINode build(string item, int index)</code></pre>
+<p>Produces the declarative node for <code>item</code> at <code>index</code>.</p>
+</section>
+</section>
+<section class="symbol" id="UINodeStyle">
+<h2><span class="kind">class</span> UINodeStyle</h2>
+<pre class="signature"><code>class UINodeStyle</code></pre>
+<p>Common presentation modifiers shared across declarative widgets.</p>
+<p>Stores optional size, padding, rounded background fill, static or reactive visibility, tooltip, accessibility label and lookup identifier.</p>
+<section class="symbol" id="UINodeStyle.UINodeStyle">
+<h3><span class="kind">constructor</span> UINodeStyle.UINodeStyle</h3>
+<pre class="signature"><code>public UINodeStyle()</code></pre>
+<p>Creates a default empty modifier set.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setId">
+<h3><span class="kind">method</span> UINodeStyle.setId</h3>
+<pre class="signature"><code>public void setId(string id)</code></pre>
+<p>Sets a lookup identifier retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setSize">
+<h3><span class="kind">method</span> UINodeStyle.setSize</h3>
+<pre class="signature"><code>public void setSize(double width, double height)</code></pre>
+<p>Sets an explicit logical width and height applied at mount time.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setPad">
+<h3><span class="kind">method</span> UINodeStyle.setPad</h3>
+<pre class="signature"><code>public void setPad(double padding)</code></pre>
+<p>Sets uniform logical padding around the mounted view.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setBackground">
+<h3><span class="kind">method</span> UINodeStyle.setBackground</h3>
+<pre class="signature"><code>public void setBackground(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Sets a panel background fill and corner radius around the mounted view.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setVisibleFn">
+<h3><span class="kind">method</span> UINodeStyle.setVisibleFn</h3>
+<pre class="signature"><code>public void setVisibleFn(IBoolProvider visibleFn)</code></pre>
+<p>Sets a reactive visibility predicate evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setHidden">
+<h3><span class="kind">method</span> UINodeStyle.setHidden</h3>
+<pre class="signature"><code>public void setHidden(bool hidden)</code></pre>
+<p>Sets static initial hidden state.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setToolTip">
+<h3><span class="kind">method</span> UINodeStyle.setToolTip</h3>
+<pre class="signature"><code>public void setToolTip(string text)</code></pre>
+<p>Sets hover tooltip text on the mounted native view.</p>
+</section>
+<section class="symbol" id="UINodeStyle.setAccessibilityLabel">
+<h3><span class="kind">method</span> UINodeStyle.setAccessibilityLabel</h3>
+<pre class="signature"><code>public void setAccessibilityLabel(string label)</code></pre>
+<p>Sets the screen-reader accessibility label on the mounted native view.</p>
+</section>
+<section class="symbol" id="UINodeStyle.apply">
+<h3><span class="kind">method</span> UINodeStyle.apply</h3>
+<pre class="signature"><code>public IView apply(IView inner, UIMountContext context, bool wrapPadding = true, bool wrapBackground = true)</code></pre>
+<p>Applies all configured modifiers, optional padding/background wrappers and reactive visibility.</p>
+</section>
+</section>
+<section class="symbol" id="UILabel">
+<h2><span class="kind">class</span> UILabel</h2>
+<pre class="signature"><code>class UILabel implements IUINode</code></pre>
+<p>Declarative text label with static text or O(1) reactive text evaluation.</p>
+<h4>Example: Configure a reactive label</h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+@state double volume = 0.8;
+var label = UI.label(() =&gt; f&quot;Volume: {(int)(volume * 100)}%&quot;).font(20, bold=true);
+if (label.fontSize() != 20.0 || !label.isBold()) { return 1; }</code></pre>
+<section class="symbol" id="UILabel.UILabel">
+<h3><span class="kind">constructor</span> UILabel.UILabel</h3>
+<pre class="signature"><code>public UILabel(IStringProvider? textFn = null, string text = &quot;&quot;)</code></pre>
+<p>Creates a label driven by reactive provider <code>textFn</code> or static <code>text</code>.</p>
+</section>
+<section class="symbol" id="UILabel.font">
+<h3><span class="kind">method</span> UILabel.font</h3>
+<pre class="signature"><code>public UILabel font(double size, bool bold = false, bool mono = false)</code></pre>
+<p>Configures font size in points, bold weight and optional monospaced digits.</p>
+</section>
+<section class="symbol" id="UILabel.secondary">
+<h3><span class="kind">method</span> UILabel.secondary</h3>
+<pre class="signature"><code>public UILabel secondary(bool value = true)</code></pre>
+<p>Selects secondary label styling.</p>
+</section>
+<section class="symbol" id="UILabel.color">
+<h3><span class="kind">method</span> UILabel.color</h3>
+<pre class="signature"><code>public UILabel color(RGBA color)</code></pre>
+<p>Sets an explicit RGBA text color.</p>
+</section>
+<section class="symbol" id="UILabel.align">
+<h3><span class="kind">method</span> UILabel.align</h3>
+<pre class="signature"><code>public UILabel align(TextAlignment alignment)</code></pre>
+<p>Sets horizontal text alignment.</p>
+</section>
+<section class="symbol" id="UILabel.wrap">
+<h3><span class="kind">method</span> UILabel.wrap</h3>
+<pre class="signature"><code>public UILabel wrap(bool value = true)</code></pre>
+<p>Enables or disables multiline wrapping.</p>
+</section>
+<section class="symbol" id="UILabel.visible">
+<h3><span class="kind">method</span> UILabel.visible</h3>
+<pre class="signature"><code>public UILabel visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UILabel.hidden">
+<h3><span class="kind">method</span> UILabel.hidden</h3>
+<pre class="signature"><code>public UILabel hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UILabel.size">
+<h3><span class="kind">method</span> UILabel.size</h3>
+<pre class="signature"><code>public UILabel size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UILabel.pad">
+<h3><span class="kind">method</span> UILabel.pad</h3>
+<pre class="signature"><code>public UILabel pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the label.</p>
+</section>
+<section class="symbol" id="UILabel.background">
+<h3><span class="kind">method</span> UILabel.background</h3>
+<pre class="signature"><code>public UILabel background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the label in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UILabel.id">
+<h3><span class="kind">method</span> UILabel.id</h3>
+<pre class="signature"><code>public UILabel id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UILabel.toolTip">
+<h3><span class="kind">method</span> UILabel.toolTip</h3>
+<pre class="signature"><code>public UILabel toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UILabel.accessibilityLabel">
+<h3><span class="kind">method</span> UILabel.accessibilityLabel</h3>
+<pre class="signature"><code>public UILabel accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UILabel.fontSize">
+<h3><span class="kind">method</span> UILabel.fontSize</h3>
+<pre class="signature"><code>public double fontSize()</code></pre>
+<p>Configured font size in points.</p>
+</section>
+<section class="symbol" id="UILabel.isBold">
+<h3><span class="kind">method</span> UILabel.isBold</h3>
+<pre class="signature"><code>public bool isBold()</code></pre>
+<p>Reports whether bold weight is requested.</p>
+</section>
+<section class="symbol" id="UILabel.mount">
+<h3><span class="kind">method</span> UILabel.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>ILabel</code> and subscribes an O(1) reactive text observer when dynamic.</p>
+</section>
+</section>
+<section class="symbol" id="UIButton">
+<h2><span class="kind">class</span> UIButton</h2>
+<pre class="signature"><code>class UIButton implements IUINode</code></pre>
+<p>Declarative push button wired to an <code>IUIAction</code> callback and optional reactive title/enabled state.</p>
+<h4>Example: Configure a primary button</h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+var button = UI.button(&quot;Save&quot;).primary();
+if (button.buttonTitle() != &quot;Save&quot; || button.buttonRole() != BUTTON_ROLE_PRIMARY) { return 1; }</code></pre>
+<section class="symbol" id="UIButton.UIButton">
+<h3><span class="kind">constructor</span> UIButton.UIButton</h3>
+<pre class="signature"><code>public UIButton(string title, IUIAction? onClick = null)</code></pre>
+<p>Creates a button displaying <code>title</code> and invoking <code>onClick</code> when activated.</p>
+</section>
+<section class="symbol" id="UIButton.titleFn">
+<h3><span class="kind">method</span> UIButton.titleFn</h3>
+<pre class="signature"><code>public UIButton titleFn(IStringProvider provider)</code></pre>
+<p>Sets a reactive title provider updated in O(1).</p>
+</section>
+<section class="symbol" id="UIButton.primary">
+<h3><span class="kind">method</span> UIButton.primary</h3>
+<pre class="signature"><code>public UIButton primary()</code></pre>
+<p>Styles the button with primary semantic prominence.</p>
+</section>
+<section class="symbol" id="UIButton.destructive">
+<h3><span class="kind">method</span> UIButton.destructive</h3>
+<pre class="signature"><code>public UIButton destructive()</code></pre>
+<p>Styles the button with destructive semantic prominence.</p>
+</section>
+<section class="symbol" id="UIButton.subtle">
+<h3><span class="kind">method</span> UIButton.subtle</h3>
+<pre class="signature"><code>public UIButton subtle()</code></pre>
+<p>Styles the button with subtle semantic prominence.</p>
+</section>
+<section class="symbol" id="UIButton.role">
+<h3><span class="kind">method</span> UIButton.role</h3>
+<pre class="signature"><code>public UIButton role(ButtonRole role)</code></pre>
+<p>Sets an explicit semantic button role.</p>
+</section>
+<section class="symbol" id="UIButton.symbol">
+<h3><span class="kind">method</span> UIButton.symbol</h3>
+<pre class="signature"><code>public UIButton symbol(string name)</code></pre>
+<p>Sets a portable system symbol name on the button.</p>
+</section>
+<section class="symbol" id="UIButton.font">
+<h3><span class="kind">method</span> UIButton.font</h3>
+<pre class="signature"><code>public UIButton font(double size)</code></pre>
+<p>Sets the button font size in points.</p>
+</section>
+<section class="symbol" id="UIButton.bordered">
+<h3><span class="kind">method</span> UIButton.bordered</h3>
+<pre class="signature"><code>public UIButton bordered(bool value = true)</code></pre>
+<p>Controls whether the button renders a native border.</p>
+</section>
+<section class="symbol" id="UIButton.enabled">
+<h3><span class="kind">method</span> UIButton.enabled</h3>
+<pre class="signature"><code>public UIButton enabled(IBoolProvider enabledFn)</code></pre>
+<p>Binds reactive enabled state evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIButton.disabled">
+<h3><span class="kind">method</span> UIButton.disabled</h3>
+<pre class="signature"><code>public UIButton disabled(bool value = true)</code></pre>
+<p>Sets static disabled state.</p>
+</section>
+<section class="symbol" id="UIButton.visible">
+<h3><span class="kind">method</span> UIButton.visible</h3>
+<pre class="signature"><code>public UIButton visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIButton.hidden">
+<h3><span class="kind">method</span> UIButton.hidden</h3>
+<pre class="signature"><code>public UIButton hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIButton.size">
+<h3><span class="kind">method</span> UIButton.size</h3>
+<pre class="signature"><code>public UIButton size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UIButton.pad">
+<h3><span class="kind">method</span> UIButton.pad</h3>
+<pre class="signature"><code>public UIButton pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the button.</p>
+</section>
+<section class="symbol" id="UIButton.background">
+<h3><span class="kind">method</span> UIButton.background</h3>
+<pre class="signature"><code>public UIButton background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the button in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UIButton.id">
+<h3><span class="kind">method</span> UIButton.id</h3>
+<pre class="signature"><code>public UIButton id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIButton.toolTip">
+<h3><span class="kind">method</span> UIButton.toolTip</h3>
+<pre class="signature"><code>public UIButton toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UIButton.accessibilityLabel">
+<h3><span class="kind">method</span> UIButton.accessibilityLabel</h3>
+<pre class="signature"><code>public UIButton accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UIButton.buttonTitle">
+<h3><span class="kind">method</span> UIButton.buttonTitle</h3>
+<pre class="signature"><code>public string buttonTitle()</code></pre>
+<p>Configured static button title.</p>
+</section>
+<section class="symbol" id="UIButton.buttonRole">
+<h3><span class="kind">method</span> UIButton.buttonRole</h3>
+<pre class="signature"><code>public ButtonRole buttonRole()</code></pre>
+<p>Configured semantic button role.</p>
+</section>
+<section class="symbol" id="UIButton.mount">
+<h3><span class="kind">method</span> UIButton.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IButton</code> and connects its scoped action callback.</p>
+</section>
+</section>
+<section class="symbol" id="UISlider">
+<h2><span class="kind">class</span> UISlider</h2>
+<pre class="signature"><code>class UISlider implements IUINode</code></pre>
+<p>Declarative numeric slider with O(1) two-way <code>StateCell&lt;double&gt;</code> binding.</p>
+<h4>Example: Bind a slider to <code>@state</code></h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+@state double gain = 0.5;
+var slider = UI.slider(0.0, 1.0, value=gain);
+if (slider.minimum() != 0.0 || slider.maximum() != 1.0) { return 1; }</code></pre>
+<section class="symbol" id="UISlider.UISlider">
+<h3><span class="kind">constructor</span> UISlider.UISlider</h3>
+<pre class="signature"><code>public UISlider(double min, double max, StateCell&lt;double&gt;? value = null, double step = 0.0, double initialValue = 0.0, bool hasInitialValue = false)</code></pre>
+<p>Creates a slider over <code>[min, max]</code> optionally two-way bound to <code>value</code>.</p>
+</section>
+<section class="symbol" id="UISlider.accent">
+<h3><span class="kind">method</span> UISlider.accent</h3>
+<pre class="signature"><code>public UISlider accent(RGBA color)</code></pre>
+<p>Sets the active fill accent color.</p>
+</section>
+<section class="symbol" id="UISlider.track">
+<h3><span class="kind">method</span> UISlider.track</h3>
+<pre class="signature"><code>public UISlider track(RGBA color)</code></pre>
+<p>Sets the inactive track color.</p>
+</section>
+<section class="symbol" id="UISlider.defaultValue">
+<h3><span class="kind">method</span> UISlider.defaultValue</h3>
+<pre class="signature"><code>public UISlider defaultValue(double value)</code></pre>
+<p>Sets the default reset value restored by double-click or Option-click.</p>
+</section>
+<section class="symbol" id="UISlider.onChange">
+<h3><span class="kind">method</span> UISlider.onChange</h3>
+<pre class="signature"><code>public UISlider onChange(IDoubleHandler handler)</code></pre>
+<p>Attaches an additional callback notified when user interaction changes the slider.</p>
+</section>
+<section class="symbol" id="UISlider.enabled">
+<h3><span class="kind">method</span> UISlider.enabled</h3>
+<pre class="signature"><code>public UISlider enabled(IBoolProvider enabledFn)</code></pre>
+<p>Binds reactive enabled state evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UISlider.disabled">
+<h3><span class="kind">method</span> UISlider.disabled</h3>
+<pre class="signature"><code>public UISlider disabled(bool value = true)</code></pre>
+<p>Sets static disabled state.</p>
+</section>
+<section class="symbol" id="UISlider.visible">
+<h3><span class="kind">method</span> UISlider.visible</h3>
+<pre class="signature"><code>public UISlider visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UISlider.hidden">
+<h3><span class="kind">method</span> UISlider.hidden</h3>
+<pre class="signature"><code>public UISlider hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UISlider.size">
+<h3><span class="kind">method</span> UISlider.size</h3>
+<pre class="signature"><code>public UISlider size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UISlider.pad">
+<h3><span class="kind">method</span> UISlider.pad</h3>
+<pre class="signature"><code>public UISlider pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the slider.</p>
+</section>
+<section class="symbol" id="UISlider.background">
+<h3><span class="kind">method</span> UISlider.background</h3>
+<pre class="signature"><code>public UISlider background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the slider in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UISlider.id">
+<h3><span class="kind">method</span> UISlider.id</h3>
+<pre class="signature"><code>public UISlider id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UISlider.toolTip">
+<h3><span class="kind">method</span> UISlider.toolTip</h3>
+<pre class="signature"><code>public UISlider toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UISlider.accessibilityLabel">
+<h3><span class="kind">method</span> UISlider.accessibilityLabel</h3>
+<pre class="signature"><code>public UISlider accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UISlider.minimum">
+<h3><span class="kind">method</span> UISlider.minimum</h3>
+<pre class="signature"><code>public double minimum()</code></pre>
+<p>Lower bound of the slider range.</p>
+</section>
+<section class="symbol" id="UISlider.maximum">
+<h3><span class="kind">method</span> UISlider.maximum</h3>
+<pre class="signature"><code>public double maximum()</code></pre>
+<p>Upper bound of the slider range.</p>
+</section>
+<section class="symbol" id="UISlider.mount">
+<h3><span class="kind">method</span> UISlider.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>ISlider</code> and connects two-way reactive synchronization.</p>
+</section>
+</section>
+<section class="symbol" id="UITextField">
+<h2><span class="kind">class</span> UITextField</h2>
+<pre class="signature"><code>class UITextField implements IUINode</code></pre>
+<p>Declarative text input field with O(1) two-way <code>StateCell&lt;string&gt;</code> binding.</p>
+<h4>Example: Bind a text field to <code>@state</code></h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+@state string query = &quot;&quot;;
+var field = UI.textField(query, placeholder=&quot;Search&quot;).borderless().align(TEXT_ALIGN_CENTER);
+if (field.placeholderText() != &quot;Search&quot; || !field.isBorderless()) { return 1; }</code></pre>
+<section class="symbol" id="UITextField.UITextField">
+<h3><span class="kind">constructor</span> UITextField.UITextField</h3>
+<pre class="signature"><code>public UITextField(StateCell&lt;string&gt;? text = null, string placeholder = &quot;&quot;, string initialText = &quot;&quot;)</code></pre>
+<p>Creates a text field optionally two-way bound to <code>text</code>.</p>
+</section>
+<section class="symbol" id="UITextField.placeholder">
+<h3><span class="kind">method</span> UITextField.placeholder</h3>
+<pre class="signature"><code>public UITextField placeholder(string value)</code></pre>
+<p>Sets placeholder hint text displayed when empty.</p>
+</section>
+<section class="symbol" id="UITextField.font">
+<h3><span class="kind">method</span> UITextField.font</h3>
+<pre class="signature"><code>public UITextField font(double size)</code></pre>
+<p>Sets the text field font size in points.</p>
+</section>
+<section class="symbol" id="UITextField.align">
+<h3><span class="kind">method</span> UITextField.align</h3>
+<pre class="signature"><code>public UITextField align(TextAlignment alignment)</code></pre>
+<p>Sets horizontal text alignment inside the field.</p>
+</section>
+<section class="symbol" id="UITextField.borderless">
+<h3><span class="kind">method</span> UITextField.borderless</h3>
+<pre class="signature"><code>public UITextField borderless(bool value = true)</code></pre>
+<p>Removes or restores native border and background chrome.</p>
+</section>
+<section class="symbol" id="UITextField.onChange">
+<h3><span class="kind">method</span> UITextField.onChange</h3>
+<pre class="signature"><code>public UITextField onChange(IStringHandler handler)</code></pre>
+<p>Registers a callback invoked on user draft text edits.</p>
+</section>
+<section class="symbol" id="UITextField.onCommit">
+<h3><span class="kind">method</span> UITextField.onCommit</h3>
+<pre class="signature"><code>public UITextField onCommit(IStringHandler handler)</code></pre>
+<p>Registers a callback invoked when the user commits text.</p>
+</section>
+<section class="symbol" id="UITextField.enabled">
+<h3><span class="kind">method</span> UITextField.enabled</h3>
+<pre class="signature"><code>public UITextField enabled(IBoolProvider enabledFn)</code></pre>
+<p>Binds reactive enabled state evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UITextField.disabled">
+<h3><span class="kind">method</span> UITextField.disabled</h3>
+<pre class="signature"><code>public UITextField disabled(bool value = true)</code></pre>
+<p>Sets static disabled state.</p>
+</section>
+<section class="symbol" id="UITextField.visible">
+<h3><span class="kind">method</span> UITextField.visible</h3>
+<pre class="signature"><code>public UITextField visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UITextField.hidden">
+<h3><span class="kind">method</span> UITextField.hidden</h3>
+<pre class="signature"><code>public UITextField hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UITextField.size">
+<h3><span class="kind">method</span> UITextField.size</h3>
+<pre class="signature"><code>public UITextField size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UITextField.pad">
+<h3><span class="kind">method</span> UITextField.pad</h3>
+<pre class="signature"><code>public UITextField pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the field.</p>
+</section>
+<section class="symbol" id="UITextField.background">
+<h3><span class="kind">method</span> UITextField.background</h3>
+<pre class="signature"><code>public UITextField background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the field in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UITextField.id">
+<h3><span class="kind">method</span> UITextField.id</h3>
+<pre class="signature"><code>public UITextField id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UITextField.toolTip">
+<h3><span class="kind">method</span> UITextField.toolTip</h3>
+<pre class="signature"><code>public UITextField toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UITextField.accessibilityLabel">
+<h3><span class="kind">method</span> UITextField.accessibilityLabel</h3>
+<pre class="signature"><code>public UITextField accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UITextField.placeholderText">
+<h3><span class="kind">method</span> UITextField.placeholderText</h3>
+<pre class="signature"><code>public string placeholderText()</code></pre>
+<p>Configured placeholder string.</p>
+</section>
+<section class="symbol" id="UITextField.isBorderless">
+<h3><span class="kind">method</span> UITextField.isBorderless</h3>
+<pre class="signature"><code>public bool isBorderless()</code></pre>
+<p>Reports whether borderless styling is enabled.</p>
+</section>
+<section class="symbol" id="UITextField.mount">
+<h3><span class="kind">method</span> UITextField.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>ITextField</code> and connects two-way reactive synchronization.</p>
+</section>
+</section>
+<section class="symbol" id="UIProgress">
+<h2><span class="kind">class</span> UIProgress</h2>
+<pre class="signature"><code>class UIProgress implements IUINode</code></pre>
+<p>Declarative activity indicator with reactive running state and optional tint color.</p>
+<section class="symbol" id="UIProgress.UIProgress">
+<h3><span class="kind">constructor</span> UIProgress.UIProgress</h3>
+<pre class="signature"><code>public UIProgress(IBoolProvider? runningFn = null, bool running = true)</code></pre>
+<p>Creates an activity indicator driven by <code>runningFn</code> or static <code>running</code>.</p>
+</section>
+<section class="symbol" id="UIProgress.color">
+<h3><span class="kind">method</span> UIProgress.color</h3>
+<pre class="signature"><code>public UIProgress color(RGBA color)</code></pre>
+<p>Tints the progress indicator with a custom RGBA color.</p>
+</section>
+<section class="symbol" id="UIProgress.visible">
+<h3><span class="kind">method</span> UIProgress.visible</h3>
+<pre class="signature"><code>public UIProgress visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIProgress.hidden">
+<h3><span class="kind">method</span> UIProgress.hidden</h3>
+<pre class="signature"><code>public UIProgress hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIProgress.size">
+<h3><span class="kind">method</span> UIProgress.size</h3>
+<pre class="signature"><code>public UIProgress size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UIProgress.pad">
+<h3><span class="kind">method</span> UIProgress.pad</h3>
+<pre class="signature"><code>public UIProgress pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the indicator.</p>
+</section>
+<section class="symbol" id="UIProgress.background">
+<h3><span class="kind">method</span> UIProgress.background</h3>
+<pre class="signature"><code>public UIProgress background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the indicator in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UIProgress.id">
+<h3><span class="kind">method</span> UIProgress.id</h3>
+<pre class="signature"><code>public UIProgress id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIProgress.toolTip">
+<h3><span class="kind">method</span> UIProgress.toolTip</h3>
+<pre class="signature"><code>public UIProgress toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UIProgress.accessibilityLabel">
+<h3><span class="kind">method</span> UIProgress.accessibilityLabel</h3>
+<pre class="signature"><code>public UIProgress accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UIProgress.mount">
+<h3><span class="kind">method</span> UIProgress.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IProgressIndicator</code> and subscribes to reactive running updates.</p>
+</section>
+</section>
+<section class="symbol" id="UISelectNode">
+<h2><span class="kind">class</span> UISelectNode</h2>
+<pre class="signature"><code>class UISelectNode implements IUINode</code></pre>
+<p>Declarative option selector with O(1) two-way <code>StateCell&lt;int&gt;</code> selection binding.</p>
+<section class="symbol" id="UISelectNode.UISelectNode">
+<h3><span class="kind">constructor</span> UISelectNode.UISelectNode</h3>
+<pre class="signature"><code>public UISelectNode(Vector&lt;string&gt; items, StateCell&lt;int&gt;? selected = null, int initialIndex = 0)</code></pre>
+<p>Creates a selector displaying <code>items</code> optionally two-way bound to <code>selected</code>.</p>
+</section>
+<section class="symbol" id="UISelectNode.font">
+<h3><span class="kind">method</span> UISelectNode.font</h3>
+<pre class="signature"><code>public UISelectNode font(double size)</code></pre>
+<p>Sets the selector font size in points.</p>
+</section>
+<section class="symbol" id="UISelectNode.onChange">
+<h3><span class="kind">method</span> UISelectNode.onChange</h3>
+<pre class="signature"><code>public UISelectNode onChange(IIntHandler handler)</code></pre>
+<p>Registers a callback invoked when the user changes selection.</p>
+</section>
+<section class="symbol" id="UISelectNode.enabled">
+<h3><span class="kind">method</span> UISelectNode.enabled</h3>
+<pre class="signature"><code>public UISelectNode enabled(IBoolProvider enabledFn)</code></pre>
+<p>Binds reactive enabled state evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UISelectNode.disabled">
+<h3><span class="kind">method</span> UISelectNode.disabled</h3>
+<pre class="signature"><code>public UISelectNode disabled(bool value = true)</code></pre>
+<p>Sets static disabled state.</p>
+</section>
+<section class="symbol" id="UISelectNode.visible">
+<h3><span class="kind">method</span> UISelectNode.visible</h3>
+<pre class="signature"><code>public UISelectNode visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UISelectNode.hidden">
+<h3><span class="kind">method</span> UISelectNode.hidden</h3>
+<pre class="signature"><code>public UISelectNode hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UISelectNode.size">
+<h3><span class="kind">method</span> UISelectNode.size</h3>
+<pre class="signature"><code>public UISelectNode size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UISelectNode.pad">
+<h3><span class="kind">method</span> UISelectNode.pad</h3>
+<pre class="signature"><code>public UISelectNode pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the selector.</p>
+</section>
+<section class="symbol" id="UISelectNode.background">
+<h3><span class="kind">method</span> UISelectNode.background</h3>
+<pre class="signature"><code>public UISelectNode background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the selector in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UISelectNode.id">
+<h3><span class="kind">method</span> UISelectNode.id</h3>
+<pre class="signature"><code>public UISelectNode id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UISelectNode.toolTip">
+<h3><span class="kind">method</span> UISelectNode.toolTip</h3>
+<pre class="signature"><code>public UISelectNode toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UISelectNode.accessibilityLabel">
+<h3><span class="kind">method</span> UISelectNode.accessibilityLabel</h3>
+<pre class="signature"><code>public UISelectNode accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UISelectNode.mount">
+<h3><span class="kind">method</span> UISelectNode.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>ISelect</code> and connects two-way selection synchronization.</p>
+</section>
+</section>
+<section class="symbol" id="UIImageView">
+<h2><span class="kind">class</span> UIImageView</h2>
+<pre class="signature"><code>class UIImageView implements IUINode</code></pre>
+<p>Declarative image view presenting static or reactive <code>Image</code> pixels or <code>IImageHandle</code> values.</p>
+<section class="symbol" id="UIImageView.UIImageView">
+<h3><span class="kind">constructor</span> UIImageView.UIImageView</h3>
+<pre class="signature"><code>public UIImageView(Image? image = null, IImageHandle? handle = null, IImageProvider? imageFn = null, IImageHandleProvider? handleFn = null)</code></pre>
+<p>Creates an image view from static or reactive pixels or a platform image handle.</p>
+</section>
+<section class="symbol" id="UIImageView.visible">
+<h3><span class="kind">method</span> UIImageView.visible</h3>
+<pre class="signature"><code>public UIImageView visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIImageView.hidden">
+<h3><span class="kind">method</span> UIImageView.hidden</h3>
+<pre class="signature"><code>public UIImageView hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIImageView.size">
+<h3><span class="kind">method</span> UIImageView.size</h3>
+<pre class="signature"><code>public UIImageView size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UIImageView.pad">
+<h3><span class="kind">method</span> UIImageView.pad</h3>
+<pre class="signature"><code>public UIImageView pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the image view.</p>
+</section>
+<section class="symbol" id="UIImageView.background">
+<h3><span class="kind">method</span> UIImageView.background</h3>
+<pre class="signature"><code>public UIImageView background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the image view in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UIImageView.id">
+<h3><span class="kind">method</span> UIImageView.id</h3>
+<pre class="signature"><code>public UIImageView id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIImageView.toolTip">
+<h3><span class="kind">method</span> UIImageView.toolTip</h3>
+<pre class="signature"><code>public UIImageView toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UIImageView.accessibilityLabel">
+<h3><span class="kind">method</span> UIImageView.accessibilityLabel</h3>
+<pre class="signature"><code>public UIImageView accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UIImageView.mount">
+<h3><span class="kind">method</span> UIImageView.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IImageView</code> and attaches optional reactive image updates.</p>
+</section>
+</section>
+<section class="symbol" id="UIStack">
+<h2><span class="kind">class</span> UIStack</h2>
+<pre class="signature"><code>class UIStack implements IUINode</code></pre>
+<p>Declarative horizontal or vertical stack layout backed by a single native <code>IStack</code>.</p>
+<section class="symbol" id="UIStack.UIStack">
+<h3><span class="kind">constructor</span> UIStack.UIStack</h3>
+<pre class="signature"><code>public UIStack(bool vertical, Vector&lt;IUINode&gt;? children = null, double gap = 0.0, double pad = 0.0)</code></pre>
+<p>Creates a vertical or horizontal stack with spacing, uniform padding and initial children.</p>
+</section>
+<section class="symbol" id="UIStack.gap">
+<h3><span class="kind">method</span> UIStack.gap</h3>
+<pre class="signature"><code>public UIStack gap(double spacing)</code></pre>
+<p>Sets logical spacing between adjacent children.</p>
+</section>
+<section class="symbol" id="UIStack.pad">
+<h3><span class="kind">method</span> UIStack.pad</h3>
+<pre class="signature"><code>public UIStack pad(double all)</code></pre>
+<p>Sets uniform padding on all four edges of the stack.</p>
+</section>
+<section class="symbol" id="UIStack.padding">
+<h3><span class="kind">method</span> UIStack.padding</h3>
+<pre class="signature"><code>public UIStack padding(double top, double right, double bottom, double left)</code></pre>
+<p>Sets individual top, right, bottom and left padding edges.</p>
+</section>
+<section class="symbol" id="UIStack.align">
+<h3><span class="kind">method</span> UIStack.align</h3>
+<pre class="signature"><code>public UIStack align(StackAlignment alignment)</code></pre>
+<p>Sets cross-axis alignment for the stack's children.</p>
+</section>
+<section class="symbol" id="UIStack.children">
+<h3><span class="kind">method</span> UIStack.children</h3>
+<pre class="signature"><code>public UIStack children(Vector&lt;IUINode&gt; nodes)</code></pre>
+<p>Replaces the stack's declarative child list.</p>
+</section>
+<section class="symbol" id="UIStack.child">
+<h3><span class="kind">method</span> UIStack.child</h3>
+<pre class="signature"><code>public UIStack child(IUINode node)</code></pre>
+<p>Appends one child node to the stack.</p>
+</section>
+<section class="symbol" id="UIStack.visible">
+<h3><span class="kind">method</span> UIStack.visible</h3>
+<pre class="signature"><code>public UIStack visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIStack.hidden">
+<h3><span class="kind">method</span> UIStack.hidden</h3>
+<pre class="signature"><code>public UIStack hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIStack.size">
+<h3><span class="kind">method</span> UIStack.size</h3>
+<pre class="signature"><code>public UIStack size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UIStack.background">
+<h3><span class="kind">method</span> UIStack.background</h3>
+<pre class="signature"><code>public UIStack background(RGBA color, double cornerRadius = 0.0)</code></pre>
+<p>Wraps the stack in a rounded background panel.</p>
+</section>
+<section class="symbol" id="UIStack.id">
+<h3><span class="kind">method</span> UIStack.id</h3>
+<pre class="signature"><code>public UIStack id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIStack.toolTip">
+<h3><span class="kind">method</span> UIStack.toolTip</h3>
+<pre class="signature"><code>public UIStack toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UIStack.accessibilityLabel">
+<h3><span class="kind">method</span> UIStack.accessibilityLabel</h3>
+<pre class="signature"><code>public UIStack accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UIStack.childCount">
+<h3><span class="kind">method</span> UIStack.childCount</h3>
+<pre class="signature"><code>public int childCount()</code></pre>
+<p>Number of child nodes currently configured in this stack.</p>
+</section>
+<section class="symbol" id="UIStack.spacing">
+<h3><span class="kind">method</span> UIStack.spacing</h3>
+<pre class="signature"><code>public double spacing()</code></pre>
+<p>Configured spacing between adjacent children.</p>
+</section>
+<section class="symbol" id="UIStack.mount">
+<h3><span class="kind">method</span> UIStack.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IStack</code> and mounts each child once into it.</p>
+</section>
+</section>
+<section class="symbol" id="UIPanel">
+<h2><span class="kind">class</span> UIPanel</h2>
+<pre class="signature"><code>class UIPanel implements IUINode</code></pre>
+<p>Declarative styled background panel backed by a native <code>IPanel</code>.</p>
+<section class="symbol" id="UIPanel.UIPanel">
+<h3><span class="kind">constructor</span> UIPanel.UIPanel</h3>
+<pre class="signature"><code>public UIPanel(IUINode? child = null, RGBA? fill = null, double cornerRadius = 0.0, double pad = 0.0)</code></pre>
+<p>Creates a panel with optional child, background fill, corner radius and inner padding.</p>
+</section>
+<section class="symbol" id="UIPanel.fill">
+<h3><span class="kind">method</span> UIPanel.fill</h3>
+<pre class="signature"><code>public UIPanel fill(RGBA color)</code></pre>
+<p>Sets the panel background fill color.</p>
+</section>
+<section class="symbol" id="UIPanel.cornerRadius">
+<h3><span class="kind">method</span> UIPanel.cornerRadius</h3>
+<pre class="signature"><code>public UIPanel cornerRadius(double radius)</code></pre>
+<p>Sets the panel corner radius in logical points.</p>
+</section>
+<section class="symbol" id="UIPanel.border">
+<h3><span class="kind">method</span> UIPanel.border</h3>
+<pre class="signature"><code>public UIPanel border(RGBA color, double width)</code></pre>
+<p>Sets the panel border color and stroke width.</p>
+</section>
+<section class="symbol" id="UIPanel.dark">
+<h3><span class="kind">method</span> UIPanel.dark</h3>
+<pre class="signature"><code>public UIPanel dark()</code></pre>
+<p>Forces dark appearance on this panel.</p>
+</section>
+<section class="symbol" id="UIPanel.light">
+<h3><span class="kind">method</span> UIPanel.light</h3>
+<pre class="signature"><code>public UIPanel light()</code></pre>
+<p>Forces light appearance on this panel.</p>
+</section>
+<section class="symbol" id="UIPanel.child">
+<h3><span class="kind">method</span> UIPanel.child</h3>
+<pre class="signature"><code>public UIPanel child(IUINode node)</code></pre>
+<p>Appends a child node inside the panel.</p>
+</section>
+<section class="symbol" id="UIPanel.children">
+<h3><span class="kind">method</span> UIPanel.children</h3>
+<pre class="signature"><code>public UIPanel children(Vector&lt;IUINode&gt; nodes)</code></pre>
+<p>Replaces the panel's child nodes.</p>
+</section>
+<section class="symbol" id="UIPanel.pad">
+<h3><span class="kind">method</span> UIPanel.pad</h3>
+<pre class="signature"><code>public UIPanel pad(double padding)</code></pre>
+<p>Sets inner uniform padding around the panel's contents.</p>
+</section>
+<section class="symbol" id="UIPanel.visible">
+<h3><span class="kind">method</span> UIPanel.visible</h3>
+<pre class="signature"><code>public UIPanel visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIPanel.hidden">
+<h3><span class="kind">method</span> UIPanel.hidden</h3>
+<pre class="signature"><code>public UIPanel hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIPanel.size">
+<h3><span class="kind">method</span> UIPanel.size</h3>
+<pre class="signature"><code>public UIPanel size(double width, double height)</code></pre>
+<p>Sets an explicit logical size.</p>
+</section>
+<section class="symbol" id="UIPanel.id">
+<h3><span class="kind">method</span> UIPanel.id</h3>
+<pre class="signature"><code>public UIPanel id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIPanel.toolTip">
+<h3><span class="kind">method</span> UIPanel.toolTip</h3>
+<pre class="signature"><code>public UIPanel toolTip(string value)</code></pre>
+<p>Sets hover tooltip text.</p>
+</section>
+<section class="symbol" id="UIPanel.accessibilityLabel">
+<h3><span class="kind">method</span> UIPanel.accessibilityLabel</h3>
+<pre class="signature"><code>public UIPanel accessibilityLabel(string value)</code></pre>
+<p>Sets accessibility label text.</p>
+</section>
+<section class="symbol" id="UIPanel.mount">
+<h3><span class="kind">method</span> UIPanel.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IPanel</code> and attaches its content subtree.</p>
+</section>
+</section>
+<section class="symbol" id="UIScrollView">
+<h2><span class="kind">class</span> UIScrollView</h2>
+<pre class="signature"><code>class UIScrollView implements IUINode</code></pre>
+<p>Declarative scrollable viewport backed by a native <code>IScrollView</code>.</p>
+<section class="symbol" id="UIScrollView.UIScrollView">
+<h3><span class="kind">constructor</span> UIScrollView.UIScrollView</h3>
+<pre class="signature"><code>public UIScrollView(IUINode? content = null, double contentWidth = 0.0, double contentHeight = 0.0)</code></pre>
+<p>Creates a scroll view wrapping optional <code>content</code> with logical content extent.</p>
+</section>
+<section class="symbol" id="UIScrollView.child">
+<h3><span class="kind">method</span> UIScrollView.child</h3>
+<pre class="signature"><code>public UIScrollView child(IUINode content)</code></pre>
+<p>Sets the scrollable document content node.</p>
+</section>
+<section class="symbol" id="UIScrollView.contentSize">
+<h3><span class="kind">method</span> UIScrollView.contentSize</h3>
+<pre class="signature"><code>public UIScrollView contentSize(double width, double height)</code></pre>
+<p>Sets the logical scrollable content dimensions.</p>
+</section>
+<section class="symbol" id="UIScrollView.scrollBars">
+<h3><span class="kind">method</span> UIScrollView.scrollBars</h3>
+<pre class="signature"><code>public UIScrollView scrollBars(bool horizontal, bool vertical)</code></pre>
+<p>Configures horizontal and vertical scrollbar visibility.</p>
+</section>
+<section class="symbol" id="UIScrollView.autoHideScrollBars">
+<h3><span class="kind">method</span> UIScrollView.autoHideScrollBars</h3>
+<pre class="signature"><code>public UIScrollView autoHideScrollBars(bool value = true)</code></pre>
+<p>Controls whether overlay scrollbars auto-hide when idle.</p>
+</section>
+<section class="symbol" id="UIScrollView.visible">
+<h3><span class="kind">method</span> UIScrollView.visible</h3>
+<pre class="signature"><code>public UIScrollView visible(IBoolProvider visibleFn)</code></pre>
+<p>Binds reactive visibility evaluated inside <code>ReactiveScope</code>.</p>
+</section>
+<section class="symbol" id="UIScrollView.hidden">
+<h3><span class="kind">method</span> UIScrollView.hidden</h3>
+<pre class="signature"><code>public UIScrollView hidden(bool value = true)</code></pre>
+<p>Sets static hidden state.</p>
+</section>
+<section class="symbol" id="UIScrollView.size">
+<h3><span class="kind">method</span> UIScrollView.size</h3>
+<pre class="signature"><code>public UIScrollView size(double width, double height)</code></pre>
+<p>Sets an explicit logical viewport size.</p>
+</section>
+<section class="symbol" id="UIScrollView.pad">
+<h3><span class="kind">method</span> UIScrollView.pad</h3>
+<pre class="signature"><code>public UIScrollView pad(double padding)</code></pre>
+<p>Adds uniform logical padding around the scroll view.</p>
+</section>
+<section class="symbol" id="UIScrollView.id">
+<h3><span class="kind">method</span> UIScrollView.id</h3>
+<pre class="signature"><code>public UIScrollView id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIScrollView.mount">
+<h3><span class="kind">method</span> UIScrollView.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts one native <code>IScrollView</code> and attaches its content subtree.</p>
+</section>
+</section>
+<section class="symbol" id="UISpacer">
+<h2><span class="kind">class</span> UISpacer</h2>
+<pre class="signature"><code>class UISpacer implements IUINode</code></pre>
+<p>Declarative empty layout spacer backed by an <code>IContainer</code>.</p>
+<section class="symbol" id="UISpacer.UISpacer">
+<h3><span class="kind">constructor</span> UISpacer.UISpacer</h3>
+<pre class="signature"><code>public UISpacer(double width = 0.0, double height = 0.0)</code></pre>
+<p>Creates an empty layout spacer with logical dimensions <code>(width, height)</code>.</p>
+</section>
+<section class="symbol" id="UISpacer.id">
+<h3><span class="kind">method</span> UISpacer.id</h3>
+<pre class="signature"><code>public UISpacer id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UISpacer.mount">
+<h3><span class="kind">method</span> UISpacer.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts an empty container arranged to the spacer dimensions after attachment.</p>
+</section>
+</section>
+<section class="symbol" id="UIWhen">
+<h2><span class="kind">class</span> UIWhen</h2>
+<pre class="signature"><code>class UIWhen implements IUINode</code></pre>
+<p>Reactive conditional node that toggles <code>IView.setVisible</code> in O(1) without destroying controls.</p>
+<section class="symbol" id="UIWhen.UIWhen">
+<h3><span class="kind">constructor</span> UIWhen.UIWhen</h3>
+<pre class="signature"><code>public UIWhen(IBoolProvider condition, IUINode child)</code></pre>
+<p>Mounts <code>child</code> once and keeps its visibility synchronized with <code>condition</code>.</p>
+</section>
+<section class="symbol" id="UIWhen.mount">
+<h3><span class="kind">method</span> UIWhen.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts the child once and attaches an O(1) reactive visibility observer.</p>
+</section>
+</section>
+<section class="symbol" id="UIForEachSlot">
+<h2><span class="kind">class</span> UIForEachSlot</h2>
+<pre class="signature"><code>class UIForEachSlot</code></pre>
+<p>One retained mounted entry owned by a <code>UIForEachReconciler</code>.</p>
+<section class="symbol" id="UIForEachSlot.key">
+<h3><span class="kind">field</span> UIForEachSlot.key</h3>
+<pre class="signature"><code>public string key</code></pre>
+<p>String key identifying this mounted item across updates.</p>
+</section>
+<section class="symbol" id="UIForEachSlot.view">
+<h3><span class="kind">field</span> UIForEachSlot.view</h3>
+<pre class="signature"><code>public IView view</code></pre>
+<p>Native root view mounted for this item.</p>
+</section>
+<section class="symbol" id="UIForEachSlot.context">
+<h3><span class="kind">field</span> UIForEachSlot.context</h3>
+<pre class="signature"><code>public UIMountContext context</code></pre>
+<p>Scoped binding lifetime torn down when this item is removed.</p>
+</section>
+<section class="symbol" id="UIForEachSlot.placed">
+<h3><span class="kind">field</span> UIForEachSlot.placed</h3>
+<pre class="signature"><code>public bool placed</code></pre>
+<p>Transient placement flag used during keyed reconciliation.</p>
+</section>
+<section class="symbol" id="UIForEachSlot.UIForEachSlot">
+<h3><span class="kind">constructor</span> UIForEachSlot.UIForEachSlot</h3>
+<pre class="signature"><code>public UIForEachSlot(string key, IView view, UIMountContext context)</code></pre>
+<p>Records a mounted keyed item slot.</p>
+</section>
+</section>
+<section class="symbol" id="UIForEachReconciler">
+<h2><span class="kind">class</span> UIForEachReconciler</h2>
+<pre class="signature"><code>class UIForEachReconciler implements IReactiveObserver, IUIDisposable</code></pre>
+<p>Keyed retained reconciler backing <code>UI.forEach</code> without rebuilding unrelated siblings or retained items.</p>
+<section class="symbol" id="UIForEachReconciler.UIForEachReconciler">
+<h3><span class="kind">constructor</span> UIForEachReconciler.UIForEachReconciler</h3>
+<pre class="signature"><code>public UIForEachReconciler(IStack stack, StateCell&lt;Vector&lt;string&gt;&gt; itemsCell, IUIStringItemBuilder builder, UIMountStats stats, UIMountRegistry registry)</code></pre>
+<p>Creates a keyed reconciler bound to <code>stack</code> and <code>itemsCell</code>.</p>
+</section>
+<section class="symbol" id="UIForEachReconciler.mountInitial">
+<h3><span class="kind">method</span> UIForEachReconciler.mountInitial</h3>
+<pre class="signature"><code>public void mountInitial()</code></pre>
+<p>Mounts the initial list of items into the host stack.</p>
+</section>
+<section class="symbol" id="UIForEachReconciler.onStateChanged">
+<h3><span class="kind">method</span> UIForEachReconciler.onStateChanged</h3>
+<pre class="signature"><code>public void onStateChanged()</code></pre>
+<p>Reconciles changes in <code>itemsCell</code>, recycling matching keys in place and mounting only new items.</p>
+</section>
+<section class="symbol" id="UIForEachReconciler.dispose">
+<h3><span class="kind">method</span> UIForEachReconciler.dispose</h3>
+<pre class="signature"><code>public void dispose()</code></pre>
+<p>Unsubscribes from <code>itemsCell</code> and disposes every mounted child slot.</p>
+</section>
+</section>
+<section class="symbol" id="UIForEach">
+<h2><span class="kind">class</span> UIForEach</h2>
+<pre class="signature"><code>class UIForEach implements IUINode</code></pre>
+<p>Declarative keyed list container backed by an <code>IStack</code> and <code>UIForEachReconciler</code>.</p>
+<section class="symbol" id="UIForEach.UIForEach">
+<h3><span class="kind">constructor</span> UIForEach.UIForEach</h3>
+<pre class="signature"><code>public UIForEach(StateCell&lt;Vector&lt;string&gt;&gt; items, IUIStringItemBuilder builder, double gap = 0.0, bool horizontal = false)</code></pre>
+<p>Creates a keyed reactive list rendering <code>items</code> via <code>builder</code>.</p>
+</section>
+<section class="symbol" id="UIForEach.gap">
+<h3><span class="kind">method</span> UIForEach.gap</h3>
+<pre class="signature"><code>public UIForEach gap(double spacing)</code></pre>
+<p>Sets logical spacing between rendered items.</p>
+</section>
+<section class="symbol" id="UIForEach.id">
+<h3><span class="kind">method</span> UIForEach.id</h3>
+<pre class="signature"><code>public UIForEach id(string value)</code></pre>
+<p>Assigns a lookup ID retrievable from <code>MountedWindow.viewById</code>.</p>
+</section>
+<section class="symbol" id="UIForEach.mount">
+<h3><span class="kind">method</span> UIForEach.mount</h3>
+<pre class="signature"><code>public IView mount(UIMountContext context)</code></pre>
+<p>Mounts the host stack once and binds keyed reactive reconciliation.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

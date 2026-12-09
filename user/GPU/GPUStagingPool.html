@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUStagingPool · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUStagingPool</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUStagingPool;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Fence-tracked upload staging ring and deferred GPU resource retirement pool.</p>
+<p><code>GPUStagingPool</code> maintains a ring of persistently-mapped upload slabs (<code>BTRC_GPU_STORAGE_UPLOAD</code>) and sub-allocates 256-byte-aligned ranges into a caller's <code>GPUCommandBatch</code> without creating per-upload driver buffers or detached submissions. Completed submissions are reclaimed non-blockingly via <code>GPUFence.state()</code>, so UI and render loops never stall on <code>submitAndWait()</code>.</p>
+<h4>Example: Stage a buffer and texture upload without blocking</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUStagingPool;
+
+var device = GPUDevice.openForCompute();
+var pool = GPUStagingPool(device);
+var dest = new GPUBuffer&lt;int&gt;(device, 4, GPU_BUFFER_DEVICE);
+Bytes payload = Bytes.zeros(16);
+var batch = GPUCommandBatch.begin(device);
+if (!pool.tryStageBytes(batch, dest, 0L, payload)) { return 1; }
+var fence = batch.submit();
+pool.markSubmitted(fence);
+fence.wait(5000);
+pool.reclaim();
+pool.close();
+dest.close();
+device.close();</code></pre>
+<ul class="contents">
+<li><a href="#GPUStagingSlab"><code>GPUStagingSlab</code></a> <span class="kind">class</span> One persistently-mapped upload slab owned by a <code>GPUStagingPool</code>.</li>
+<li><a href="#GPUStagingSubmission"><code>GPUStagingSubmission</code></a> <span class="kind">class</span> Fence-tracked record of slabs, overflow buffers and retired resources for one submitted batch.</li>
+<li><a href="#GPUStagingPool"><code>GPUStagingPool</code></a> <span class="kind">class</span> Non-blocking upload staging ring and fence-tracked retirement queue for one <code>GPUDevice</code>.</li>
+</ul>
+<section class="symbol" id="GPUStagingSlab">
+<h2><span class="kind">class</span> GPUStagingSlab</h2>
+<pre class="signature"><code>class GPUStagingSlab</code></pre>
+<p>One persistently-mapped upload slab owned by a <code>GPUStagingPool</code>.</p>
+<section class="symbol" id="GPUStagingSlab.buffer">
+<h3><span class="kind">field</span> GPUStagingSlab.buffer</h3>
+<pre class="signature"><code>public BtrcGpuBuffer* buffer</code></pre>
+<p>Underlying driver upload buffer handle.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.mapped">
+<h3><span class="kind">field</span> GPUStagingSlab.mapped</h3>
+<pre class="signature"><code>public unsigned char* mapped</code></pre>
+<p>Host-mapped base pointer for sub-allocated writes.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.size">
+<h3><span class="kind">field</span> GPUStagingSlab.size</h3>
+<pre class="signature"><code>public unsigned long long size</code></pre>
+<p>Total slab capacity in bytes.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.cursor">
+<h3><span class="kind">field</span> GPUStagingSlab.cursor</h3>
+<pre class="signature"><code>public unsigned long long cursor</code></pre>
+<p>Next 256-byte-aligned write cursor inside the slab.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.activeSubmissions">
+<h3><span class="kind">field</span> GPUStagingSlab.activeSubmissions</h3>
+<pre class="signature"><code>public int activeSubmissions</code></pre>
+<p>Number of in-flight submitted batches referencing this slab.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.usedInOpenBatch">
+<h3><span class="kind">field</span> GPUStagingSlab.usedInOpenBatch</h3>
+<pre class="signature"><code>public bool usedInOpenBatch</code></pre>
+<p>Whether the slab has been written by the currently open batch.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.GPUStagingSlab">
+<h3><span class="kind">constructor</span> GPUStagingSlab.GPUStagingSlab</h3>
+<pre class="signature"><code>public GPUStagingSlab(BtrcGpuDevice* device, unsigned long long byteCount)</code></pre>
+<p>Allocates and maps a <code>byteCount</code>-byte upload slab on <code>device</code>.</p>
+</section>
+<section class="symbol" id="GPUStagingSlab.close">
+<h3><span class="kind">method</span> GPUStagingSlab.close</h3>
+<pre class="signature"><code>@noThrow public void close()</code></pre>
+<p>Releases the driver upload buffer and resets slab tracking state.</p>
+</section>
+</section>
+<section class="symbol" id="GPUStagingSubmission">
+<h2><span class="kind">class</span> GPUStagingSubmission</h2>
+<pre class="signature"><code>class GPUStagingSubmission</code></pre>
+<p>Fence-tracked record of slabs, overflow buffers and retired resources for one submitted batch.</p>
+<section class="symbol" id="GPUStagingSubmission.fence">
+<h3><span class="kind">field</span> GPUStagingSubmission.fence</h3>
+<pre class="signature"><code>public GPUFence fence</code></pre>
+<p>Retained fence signalling completion of this submission.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.slabs">
+<h3><span class="kind">field</span> GPUStagingSubmission.slabs</h3>
+<pre class="signature"><code>public Vector&lt;GPUStagingSlab&gt; slabs</code></pre>
+<p>Upload slabs touched during this submission.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.overflows">
+<h3><span class="kind">field</span> GPUStagingSubmission.overflows</h3>
+<pre class="signature"><code>public Vector&lt;GPUStagingBuffer&gt; overflows</code></pre>
+<p>Temporary overflow staging buffers to close on completion.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.retiredBuffers">
+<h3><span class="kind">field</span> GPUStagingSubmission.retiredBuffers</h3>
+<pre class="signature"><code>public Vector&lt;IGPUBuffer&gt; retiredBuffers</code></pre>
+<p>Retired GPU buffers to close once the fence signals.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.retiredTextures">
+<h3><span class="kind">field</span> GPUStagingSubmission.retiredTextures</h3>
+<pre class="signature"><code>public Vector&lt;GPUTexture2D&gt; retiredTextures</code></pre>
+<p>Retired 2D textures to close once the fence signals.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.stagedBytes">
+<h3><span class="kind">field</span> GPUStagingSubmission.stagedBytes</h3>
+<pre class="signature"><code>public unsigned long long stagedBytes</code></pre>
+<p>Total aligned bytes accounted to this submission.</p>
+</section>
+<section class="symbol" id="GPUStagingSubmission.GPUStagingSubmission">
+<h3><span class="kind">constructor</span> GPUStagingSubmission.GPUStagingSubmission</h3>
+<pre class="signature"><code>public GPUStagingSubmission(GPUFence fence, Vector&lt;GPUStagingSlab&gt; slabs, Vector&lt;GPUStagingBuffer&gt; overflows, Vector&lt;IGPUBuffer&gt; retiredBuffers, Vector&lt;GPUTexture2D&gt; retiredTextures, unsigned long long stagedBytes)</code></pre>
+<p>Captures the resources and byte count guarded by <code>fence</code>.</p>
+</section>
+</section>
+<section class="symbol" id="GPUStagingPool">
+<h2><span class="kind">class</span> GPUStagingPool</h2>
+<pre class="signature"><code>class GPUStagingPool</code></pre>
+<p>Non-blocking upload staging ring and fence-tracked retirement queue for one <code>GPUDevice</code>.</p>
+<p>Sub-allocations align to 256 bytes so both buffer copies and 2D/array texture uploads satisfy Metal, Vulkan and CUDA alignment rules. When <code>maxBytes</code> is exhausted by in-flight GPU work, <code>tryStage*</code> methods return <code>false</code> so callers can defer remaining uploads to the next frame without blocking.</p>
+<section class="symbol" id="GPUStagingPool.GPUStagingPool">
+<h3><span class="kind">constructor</span> GPUStagingPool.GPUStagingPool</h3>
+<pre class="signature"><code>public GPUStagingPool(GPUDevice device, unsigned long long slabBytes = 4194304ULL, int initialSlabs = 3, unsigned long long maxBytes = 67108864ULL)</code></pre>
+<p>Creates a staging pool on <code>device</code> with <code>initialSlabs</code> persistently-mapped slabs.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>device</code></dt><dd>GPU device owning the upload slabs</dd>
+<dt><code>slabBytes</code></dt><dd>size in bytes of each upload slab (rounded up to 256 bytes; default 4 MiB)</dd>
+<dt><code>initialSlabs</code></dt><dd>slabs allocated upfront (default 3)</dd>
+<dt><code>maxBytes</code></dt><dd>hard cap on in-flight and slab capacity bytes (default 64 MiB)</dd>
+</dl>
+</section>
+<section class="symbol" id="GPUStagingPool.tryStageBuffer">
+<h3><span class="kind">method</span> GPUStagingPool.tryStageBuffer</h3>
+<pre class="signature"><code>public bool tryStageBuffer(GPUCommandBatch batch, IGPUBuffer destination, long destinationByteOffset, Span&lt;const unsigned char&gt; data)</code></pre>
+<p>Encodes a host-to-GPU buffer copy from a <code>Span&lt;const unsigned char&gt;</code> into <code>batch</code>.</p>
+<p>Never blocks. Returns <code>false</code> when <code>maxBytes</code> is exhausted by in-flight uploads.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.tryStageBytes">
+<h3><span class="kind">method</span> GPUStagingPool.tryStageBytes</h3>
+<pre class="signature"><code>public bool tryStageBytes(GPUCommandBatch batch, IGPUBuffer destination, long destinationByteOffset, Bytes source, long sourceByteOffset = 0L, long byteCount = -1L)</code></pre>
+<p>Encodes a host-to-GPU buffer copy from a <code>Bytes</code> range into <code>batch</code>.</p>
+<p>Never blocks. Returns <code>false</code> when <code>maxBytes</code> is exhausted by in-flight uploads.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.tryStageTexture2D">
+<h3><span class="kind">method</span> GPUStagingPool.tryStageTexture2D</h3>
+<pre class="signature"><code>public bool tryStageTexture2D(GPUCommandBatch batch, GPUTexture2D destination, Image pixels, int x = 0, int y = 0)</code></pre>
+<p>Encodes a 2D image upload into <code>batch</code> using pooled staging memory.</p>
+<p>Handles RGBA8 and BGRA8 formats without intermediate allocations. Never blocks; returns <code>false</code> when <code>maxBytes</code> is exhausted by in-flight work.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.tryStageTextureLayer">
+<h3><span class="kind">method</span> GPUStagingPool.tryStageTextureLayer</h3>
+<pre class="signature"><code>public bool tryStageTextureLayer(GPUCommandBatch batch, GPUTexture2DArray destination, int layer, Image pixels, int x = 0, int y = 0)</code></pre>
+<p>Encodes a 2D texture-array layer upload into <code>batch</code> using pooled staging memory.</p>
+<p>Never blocks; returns <code>false</code> when <code>maxBytes</code> is exhausted by in-flight work.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.retireBuffer">
+<h3><span class="kind">method</span> GPUStagingPool.retireBuffer</h3>
+<pre class="signature"><code>public void retireBuffer(IGPUBuffer buffer)</code></pre>
+<p>Queues <code>buffer</code> to be closed once the next <code>markSubmitted</code> fence signals.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.retireTexture">
+<h3><span class="kind">method</span> GPUStagingPool.retireTexture</h3>
+<pre class="signature"><code>public void retireTexture(GPUTexture2D texture)</code></pre>
+<p>Queues <code>texture</code> to be closed once the next <code>markSubmitted</code> fence signals.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.markSubmitted">
+<h3><span class="kind">method</span> GPUStagingPool.markSubmitted</h3>
+<pre class="signature"><code>public void markSubmitted(GPUFence fence)</code></pre>
+<p>Seals all staged slices and queued retirements since the previous mark onto <code>fence</code>.</p>
+<p>Call immediately after <code>batch.submit()</code>. Retains the driver fence until <code>reclaim()</code> observes completion.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.reclaim">
+<h3><span class="kind">method</span> GPUStagingPool.reclaim</h3>
+<pre class="signature"><code>@noThrow public int reclaim()</code></pre>
+<p>Non-blocking poll that reclaims all completed head submissions and returns how many completed.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.inFlightBytes">
+<h3><span class="kind">property</span> GPUStagingPool.inFlightBytes</h3>
+<pre class="signature"><code>public unsigned long long inFlightBytes</code></pre>
+<p>Bytes currently reserved by open and in-flight staged uploads.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.capacityBytes">
+<h3><span class="kind">property</span> GPUStagingPool.capacityBytes</h3>
+<pre class="signature"><code>public unsigned long long capacityBytes</code></pre>
+<p>Total persistently-mapped upload slab capacity currently allocated.</p>
+</section>
+<section class="symbol" id="GPUStagingPool.close">
+<h3><span class="kind">method</span> GPUStagingPool.close</h3>
+<pre class="signature"><code>@noThrow public void close()</code></pre>
+<p>Releases all pending submissions, overflow buffers, retired resources and upload slabs. Idempotent.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

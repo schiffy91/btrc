@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections.Map · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Collections.Map</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Collections.Map;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p><code>Map&lt;K, V&gt;</code>, a hash table from keys to values, behind every <code>{k: v}</code> literal.</p>
+<p>The table uses open addressing with linear probing over a power-of-two number of slots. It starts with 16 slots and doubles when an insert would take it past 75% full. Keys compare like <code>==</code>: strings by content, numbers by value and objects by identity. Integer keys hash to themselves, strings with djb2, floating-point keys with FNV-1a over a canonical double and objects by a mixed address; every hash is spread with a Fibonacci multiply before it picks a slot, so keys that share their low bits do not crowd together. <code>put</code>, <code>get</code>, <code>has</code> and <code>remove</code> are O(1) on average and O(n) in the worst case. Removal leaves no tombstones: it re-inserts the rest of the entry's probe cluster.</p>
+<p>Iteration order is the table's slot order: stable while the map is unchanged, but unspecified and not insertion order.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Map;
+
+Map&lt;string, int&gt; ages = {&quot;ada&quot;: 36};
+ages.put(&quot;alan&quot;, 41);
+ages[&quot;grace&quot;] = 85;
+if (ages.length != 3 || ages.get(&quot;alan&quot;) != 41) { return 1; }
+if (ages.getOrDefault(&quot;linus&quot;, -1) != -1 || ages.has(&quot;linus&quot;)) { return 1; }
+ages.remove(&quot;ada&quot;);
+int total = 0;
+for name, age in ages { total += age; }
+if (total != 126) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Map"><code>Map</code></a> <span class="kind">class</span> A hash table mapping each key of type <code>K</code> to one value of type <code>V</code>.</li>
+</ul>
+<section class="symbol" id="Map">
+<h2><span class="kind">class</span> Map</h2>
+<pre class="signature"><code>class Map&lt;K, V&gt; implements Iterable</code></pre>
+<p>A hash table mapping each key of type <code>K</code> to one value of type <code>V</code>.</p>
+<p>A map is an object: assigning it shares the same table. It holds a reference to every key and value it stores, and drops them when an entry is removed, replaced or cleared. <code>m[k]</code> reads through <code>get</code> and <code>m[k] = v</code> writes through <code>set</code>. A map does no locking: guard one that several threads use.</p>
+<p class="see">See also: <a href="../Core/Collections.Set.html#Set"><code>Set</code></a></p>
+<section class="symbol" id="Map.Map">
+<h3><span class="kind">constructor</span> Map.Map</h3>
+<pre class="signature"><code>public Map()</code></pre>
+<p>Creates an empty map with 16 slots.</p>
+</section>
+<section class="symbol" id="Map.resize">
+<h3><span class="kind">method</span> Map.resize</h3>
+<pre class="signature"><code>public void resize()</code></pre>
+<p>Doubles the number of slots and re-inserts every entry, in O(capacity).</p>
+<p><code>put</code> calls this on its own when the table reaches 75% full; calling it directly only trades memory for shorter probe runs.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Map capacity overflow&quot; when the table already has more than 1073741823 slots, or &quot;Map allocation size overflow&quot; when the doubled table does not fit in the address space</li>
+</ul>
+</section>
+<section class="symbol" id="Map.put">
+<h3><span class="kind">method</span> Map.put</h3>
+<pre class="signature"><code>public void put(K key, V value)</code></pre>
+<p>Stores <code>value</code> under <code>key</code>, replacing any value the key already has.</p>
+<p>When the key is present, its value is replaced and the stored key is kept. The map keeps a reference to the key and value it stores.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key</dd>
+<dt><code>value</code></dt><dd>the value to store</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>the errors of <code>resize</code> when the table must grow and cannot</li>
+</ul>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.putIfAbsent"><code>putIfAbsent</code></a></p>
+</section>
+<section class="symbol" id="Map.get">
+<h3><span class="kind">method</span> Map.get</h3>
+<pre class="signature"><code>public V get(K key)</code></pre>
+<p>The value stored under <code>key</code>; <code>m[key]</code> calls this method.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to look up</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key's value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Map key not found&quot; when the map has no such key</li>
+</ul>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.getOrDefault"><code>getOrDefault</code></a></p>
+</section>
+<section class="symbol" id="Map.getOrDefault">
+<h3><span class="kind">method</span> Map.getOrDefault</h3>
+<pre class="signature"><code>public V getOrDefault(K key, V fallback)</code></pre>
+<p>The value stored under <code>key</code>, or <code>fallback</code> when there is none.</p>
+<p>The map is not changed when the key is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to look up</dd>
+<dt><code>fallback</code></dt><dd>what to return for a missing key</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key's value, or <code>fallback</code></p>
+</section>
+<section class="symbol" id="Map.has">
+<h3><span class="kind">method</span> Map.has</h3>
+<pre class="signature"><code>public bool has(K key)</code></pre>
+<p>Whether the map has an entry for <code>key</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the key is present</p>
+</section>
+<section class="symbol" id="Map.contains">
+<h3><span class="kind">method</span> Map.contains</h3>
+<pre class="signature"><code>public bool contains(K key)</code></pre>
+<p>Whether the map has an entry for <code>key</code>; the same as <code>has</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the key is present</p>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.containsValue"><code>containsValue</code></a></p>
+</section>
+<section class="symbol" id="Map.putIfAbsent">
+<h3><span class="kind">method</span> Map.putIfAbsent</h3>
+<pre class="signature"><code>public void putIfAbsent(K key, V value)</code></pre>
+<p>Stores <code>value</code> under <code>key</code> only when the key is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key</dd>
+<dt><code>value</code></dt><dd>the value to store for a new key; ignored when the key exists</dd>
+</dl>
+</section>
+<section class="symbol" id="Map.free">
+<h3><span class="kind">method</span> Map.free</h3>
+<pre class="signature"><code>public void free()</code></pre>
+<p>Drops every entry and shrinks the table back to 16 slots.</p>
+<p>The map stays usable. The destructor releases the entries on its own, so an explicit call is only needed to return memory early.</p>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.clear"><code>clear</code></a></p>
+</section>
+<section class="symbol" id="Map.remove">
+<h3><span class="kind">method</span> Map.remove</h3>
+<pre class="signature"><code>public void remove(K key)</code></pre>
+<p>Removes the entry for <code>key</code>, if there is one.</p>
+<p>The entry's key and value are dropped, and the later entries of its probe cluster are re-inserted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key to remove; a missing key changes nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="Map.clear">
+<h3><span class="kind">method</span> Map.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every entry and keeps the current number of slots.</p>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.free"><code>free</code></a></p>
+</section>
+<section class="symbol" id="Map.isEmpty">
+<h3><span class="kind">method</span> Map.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the map has no entries.</p>
+<h4>Returns</h4>
+<p>true when <code>length</code> is 0</p>
+</section>
+<section class="symbol" id="Map.longestProbeRun">
+<h3><span class="kind">method</span> Map.longestProbeRun</h3>
+<pre class="signature"><code>public int longestProbeRun()</code></pre>
+<p>The longest circular run of occupied slots in the table, a measure of how well the keys spread.</p>
+<p>Lookups for keys in a run probe through it, so a long run means slow lookups. Meant for tests and tuning; it scans the whole table.</p>
+<h4>Returns</h4>
+<p>the run length in slots, 0 for an empty map, at most the capacity</p>
+</section>
+<section class="symbol" id="Map.keys">
+<h3><span class="kind">method</span> Map.keys</h3>
+<pre class="signature"><code>public Vector&lt;K&gt; keys()</code></pre>
+<p>A new vector of the keys, in table order.</p>
+<p>While the map is unchanged, <code>keys()[i]</code> and <code>values()[i]</code> belong to the same entry.</p>
+<h4>Returns</h4>
+<p>the keys; empty for an empty map</p>
+</section>
+<section class="symbol" id="Map.values">
+<h3><span class="kind">method</span> Map.values</h3>
+<pre class="signature"><code>public Vector&lt;V&gt; values()</code></pre>
+<p>A new vector of the values, in table order.</p>
+<h4>Returns</h4>
+<p>the values, in the same order as <code>keys()</code></p>
+</section>
+<section class="symbol" id="Map.containsValue">
+<h3><span class="kind">method</span> Map.containsValue</h3>
+<pre class="signature"><code>public bool containsValue(V value)</code></pre>
+<p>Whether any entry's value equals <code>value</code>, by scanning every slot.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the value to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when some entry holds <code>value</code></p>
+</section>
+<section class="symbol" id="Map.set">
+<h3><span class="kind">method</span> Map.set</h3>
+<pre class="signature"><code>public void set(K key, V value)</code></pre>
+<p>Stores <code>value</code> under <code>key</code>; the same as <code>put</code>, and what <code>m[key] = value</code> calls.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key</dd>
+<dt><code>value</code></dt><dd>the value to store</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>the errors of <code>resize</code> when the table must grow and cannot</li>
+</ul>
+</section>
+<section class="symbol" id="Map.merge">
+<h3><span class="kind">method</span> Map.merge</h3>
+<pre class="signature"><code>public void merge(Map&lt;K, V&gt;? other)</code></pre>
+<p>Copies every entry of <code>other</code> into this map; where both have a key, the value from <code>other</code> wins.</p>
+<p>Merging into an empty map copies <code>other</code>'s table layout without rehashing. <code>other</code> is not changed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the entries to add, or null to leave the map unchanged</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>the errors of <code>resize</code> when the table must grow and cannot</li>
+</ul>
+</section>
+<section class="symbol" id="Map.iterLen">
+<h3><span class="kind">method</span> Map.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of entries.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="Map.iterGet">
+<h3><span class="kind">method</span> Map.iterGet</h3>
+<pre class="signature"><code>public K iterGet(int n)</code></pre>
+<p>The key of the <code>n</code>th entry in table order, found by counting from the first slot: O(capacity) per call.</p>
+<p>A <code>for</code> loop over a <code>Map</code> walks the slots directly instead of calling this method, so it stays O(capacity) in all.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>n</code></dt><dd>an entry position in <code>0..length-1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the key of that entry</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Map iterGet: index out of bounds&quot; when <code>n</code> is not a position</li>
+</ul>
+</section>
+<section class="symbol" id="Map.iterValueAt">
+<h3><span class="kind">method</span> Map.iterValueAt</h3>
+<pre class="signature"><code>public V iterValueAt(int n)</code></pre>
+<p>The value of the <code>n</code>th entry in table order: O(capacity) per call.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>n</code></dt><dd>an entry position in <code>0..length-1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the value of that entry</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Map iterValueAt: index out of bounds&quot; when <code>n</code> is not a position</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

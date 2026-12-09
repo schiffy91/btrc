@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI.Native · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UI.Native</h1>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p class="badges">GPU backends: <span class="badge backend" title="macOS">Metal <small>macOS</small></span></p>
+<p>Native windows, controls, menus and input for the application UI thread.</p>
+<p>GUI.initialize creates the application. A window owns its attached view tree. CallbackScope bounds receiver lifetimes. GPU presentation requires a compatible surface, and embedded web content requires a native engine.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></td><td>Bounded queues for deferred UI callbacks. Reserve delivery capacity before committing a control interaction.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/App.html">App</a></td><td>Portable native input records and provider-reported touch capabilities for the user-interface executor.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></td><td>Offloads blocking work from <code>@ui</code> handlers onto a managed worker pool and delivers completions on the UI executor.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/Clipboard.html">Clipboard</a></td><td>Portable system clipboard facade backed by the active GUI application.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></td><td>Snapshots delivered by native controls after user interaction. The context records which model revision produced each value.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></td><td>Layout and interaction for the thumbnail strip beneath the gallery viewer.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></td><td>Captures GPU child images for composition with native view contents.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IApplication.html">IApplication</a></td><td>Application event-loop, host and publication contracts. UI work runs on the application executor.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IButton.html">IButton</a></td><td>Button appearance, activation and scoped action registration for native providers.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IClipboard.html">IClipboard</a></td><td>Platform clipboard contract for reading and writing plain UTF-8 text.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IContainer.html">IContainer</a></td><td>Orders, inserts and detaches native views, individually or in a revision-checked edit batch.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></td><td>Requests one native directory selection with a title and optional initial location.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></td><td>Models native open and save requests, filters and multiple selection.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IGPUView.html">IGPUView</a></td><td>Acquires drawable frames for a native GPU view. Rendering, capture and HDR require support from the GPU surface and display.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IGrid.html">IGrid</a></td><td>Positions native child views in rows and columns with fixed or fitted dimensions.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></td><td>Owns provider-native image data that can be reused across image views.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IImageView.html">IImageView</a></td><td>Displays decoded pixels or an existing native image handle in a view.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ILabel.html">ILabel</a></td><td>Displays a text label using the platform's native layout and font settings.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></td><td>Displays a numeric level using the warning and critical thresholds chosen at creation.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IPanel.html">IPanel</a></td><td>Styles a native panel's background and appearance.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></td><td>Starts and stops a native activity indicator.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IScrollView.html">IScrollView</a></td><td>Sizes and scrolls content in native views and reports the visible rectangle to scoped observers.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ISelect.html">ISelect</a></td><td>Maintains a native option model and reports changes, commits and cancellations by stable key.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></td><td>Negotiates a receiver endpoint for a producer process and presents pending shared frames on the UI thread.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ISlider.html">ISlider</a></td><td>Edits a numeric range through a native control with separate preview, commit and cancellation callbacks.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IStack.html">IStack</a></td><td>Lays out native children in a row or column with configurable spacing, padding and cross-axis alignment.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ITextField.html">ITextField</a></td><td>Edits native text and delivers scoped notifications for drafts, commits and cancellations.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IView.html">IView</a></td><td>Common geometry, eligibility, input registration and teardown for native views.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IWebView.html">IWebView</a></td><td>Loads local bundles and communicates with an embedded page using JSON messages and navigation callbacks.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/IWindow.html">IWindow</a></td><td>Owns a native content tree and reports window state. Close handlers can defer a request while saving a document.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></td><td>Presents a GPU-rendered thumbnail grid, filmstrip and single-image viewer backed by a caller-supplied image source.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></td><td>Lays out and draws gallery images on a GPU texture or presentation surface.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></td><td>Allocates atlas slots, schedules image decoding and uploads completed tiles. The caller supplies images through IImageGridSource.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/KeyChords.html">KeyChords</a></td><td>Parses portable keyboard shortcuts and dispatches matching keyboard events to application action IDs.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></td><td>Converts between owned BTRC UTF-8 strings and native AppKit strings on macOS.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></td><td>Schedules executor turns and deadlines on the main AppKit run loop.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></td><td>Tracks viewer gesture input and computes fitted, zoomed and transitional photo geometry.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/Menu.html">Menu</a></td><td>Validates native menu models and replays recorded menu choices without opening a window.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/Native.html">Native</a></td><td>Creates and owns the target's native application. Initialize the GUI, create views and drive the event loop on the UI thread.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/Popover.html">Popover</a></td><td>Anchored floating overlay popover with automatic edge flipping, viewport clamping, backdrop dismissal and Escape dismissal.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SearchField.html">SearchField</a></td><td>Reusable native search bar composed of a styled panel, vector search icon, borderless text field and clear button.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></td><td>Selects the native shared-frame receiver. The selected transport and its availability depend on the platform and graphics provider.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></td><td>Tracks one live slider interaction and dispatches snapshots against its range and model revisions.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SliderValue.html">SliderValue</a></td><td>Validates finite ranges and computes the stepped values presented by native sliders.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SplitView.html">SplitView</a></td><td>Resizable horizontal or vertical split-pane composite with interactive divider dragging, clamping and pane collapse.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></td><td>Analytical signed-distance vector icon rasterizer built on <code>Library.Media.Image</code> primitives.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/TextCache.html">TextCache</a></td><td>Bounded LRU cache of rasterized text images and native image handles.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></td><td>Recognizes pan, pinch, rotation and swipe gestures from touch frames.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></td><td>Records timed touch frames and replays them through the same native input handler.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></td><td>Live in-process Unix-domain socket app driver for automated UI verification.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></td><td>Deterministic in-process UI monkey wrench, frame-stall watchdog, and playback/resize benchmark harness.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></td><td>Real-time game-developer telemetry for native <code>btrc</code> applications.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></td><td>Runtime main-thread frame-budget watchdog for UI callbacks.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/WebView.html">WebView</a></td><td>Creates a view using the active native web engine. Linux users install the optional embedded-web provider before opening the view.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></td><td>Anchors gallery tile resizing at a focal item and tracks zoom overshoot into the viewer.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>Native</code></td><td><code>Shim.GUIProvider</code></td><td><code>MacOS.GUIProvider</code></td><td><code>Shim.GUIProvider</code></td><td><code>Shim.GUIProvider</code></td><td><code>Shim.GUIProvider</code></td><td><code>Web.WebApplication</code></td></tr>
+<tr><td><code>SharedFrameView</code></td><td><code>Linux.SharedFrameViewProvider</code></td><td><code>MacOS.SharedFrameViewProvider</code></td><td><code>Shim.SharedFrameViewProvider</code></td><td><code>Shim.SharedFrameViewProvider</code></td><td><code>Shim.SharedFrameViewProvider</code></td><td><code>Unavailable.SharedFrameViewProvider</code></td></tr>
+<tr><td><code>WebView</code></td><td><code>Shim.WebViewProvider</code></td><td><code>MacOS.WebViewProvider</code></td><td><code>Shim.WebViewProvider</code></td><td><code>Shim.WebViewProvider</code></td><td><code>Shim.WebViewProvider</code></td><td><code>Web.WebView</code></td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>Linux.PortalDirectoryPickerProvider</code></td><td><code>Linux/PortalParent.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Shim.Shim</code></td><td><code>Shim/Shim.h</code></td><td>c</td><td>Linux, Windows, Android, iOS</td></tr>
+<tr><td><code>Shim.ShimControls</code></td><td><code>Shim/ShimControls.h</code></td><td>c</td><td>Linux, Windows, Android, iOS</td></tr>
+<tr><td><code>Shim.ShimWeb</code></td><td><code>Shim/ShimWeb.h</code></td><td>c</td><td>Linux, Windows, Android, iOS</td></tr>
+<tr><td><code>Shim.ShimSurface</code></td><td><code>Shim/ShimSurface.h</code></td><td>c</td><td>Linux, Windows, Android, iOS</td></tr>
+<tr><td><code>MacOS.GUIProvider</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSDirectoryPicker</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSFilePicker</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSFilePicker</code></td><td><code>MacOS/AppKitFilePicker.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSTextField</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSTextField</code></td><td><code>MacOS/ObjectiveCRuntime.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSActionQueue</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.CoreFoundation</code></td><td><code>MacOS/CoreFoundation.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSRunLoop</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSButton</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.AppKitText</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSViewCapture</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSComposedCapture</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSView</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSGPUView</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSContainer</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSStack</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSPanel</code></td><td><code>MacOS/QuartzCore.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSProgressIndicator</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSLabel</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSImageHandle</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSImageView</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSLevelIndicator</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSGrid</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSSelect</code></td><td><code>MacOS/ObjectiveCRuntime.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSSelect</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSMenu</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSMenu</code></td><td><code>MacOS/ObjectiveCRuntime.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSWindow</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSWindow</code></td><td><code>MacOS/QuartzCore.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSApplication</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSApplication</code></td><td><code>MacOS/ObjectiveCRuntime.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSScrollView</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MetalLayer</code></td><td><code>MacOS/QuartzCore.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MetalSurface</code></td><td><code>MacOS/MetalSurface.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSSystemText</code></td><td><code>MacOS/CoreText.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.AppKitEvents</code></td><td><code>MacOS/AppKitEvents.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSViewInput</code></td><td><code>MacOS/AppKitEvents.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSViewInput</code></td><td><code>MacOS/AppKitTouches.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSSlider</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.AppKitWeb</code></td><td><code>MacOS/AppKitWeb.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSWebView</code></td><td><code>MacOS/AppKit.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>Shim.ShimSharedFrameView</code></td><td><code>Shim/SharedFrame.h</code></td><td>c</td><td>iOS, Android, Windows</td></tr>
+<tr><td><code>MacOS.MacOSSharedFrameView</code></td><td><code>MacOS/AppKitSharedFrame.h</code></td><td>objective-c</td><td>macOS</td></tr>
+<tr><td><code>Linux.LinuxSharedFrameView</code></td><td><code>Linux/SharedFrame.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.Accessibility</code></td><td><code>Linux/Wayland/Accessibility.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.AccessibleText</code></td><td><code>Linux/Wayland/Accessibility.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.WaylandUnicode</code></td><td><code>Linux/Wayland/UnicodeBridge.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.WaylandUnicode</code></td><td><code>Linux/Wayland/SliderBridge.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.WaylandUnicode</code></td><td><code>Linux/Wayland/TextLayoutBridge.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Linux.Wayland.WaylandFeatures</code></td><td><code>Linux/Wayland/WaylandAlert.h</code></td><td>c</td><td>Linux</td></tr>
+<tr><td><code>Web.WebView</code></td><td><code>Web/WebDom.h</code></td><td>c</td><td>Web</td></tr>
+<tr><td><code>Web.WebGPUCanvas</code></td><td><code>Web/WebDom.h</code></td><td>c</td><td>Web</td></tr>
+<tr><td><code>Web.WebWindow</code></td><td><code>Web/WebDom.h</code></td><td>c</td><td>Web</td></tr>
+<tr><td><code>UIWatchdog</code></td><td><code>UIThreadIdentity.h</code></td><td>c</td><td>Android, iOS, Linux, macOS, Windows, Web</td></tr>
+<tr><td><code>UITelemetry</code></td><td><code>MacOS/AppKitTelemetry.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>UIAppDriver</code></td><td><code>MacOS/AppKitTelemetry.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>MacOS.MacOSApplication</code></td><td><code>MacOS/AppKitTelemetry.h</code></td><td>c</td><td>macOS</td></tr>
+<tr><td><code>UITelemetry</code></td><td><code>Shim/ShimTelemetry.h</code></td><td>c</td><td>Linux, Windows, iOS, Android</td></tr>
+<tr><td><code>UIAppDriver</code></td><td><code>Shim/ShimTelemetry.h</code></td><td>c</td><td>Linux, Windows, iOS, Android</td></tr>
+<tr><td><code>Shim.ShimApplication</code></td><td><code>Shim/ShimTelemetry.h</code></td><td>c</td><td>Linux, Windows, iOS, Android</td></tr>
+<tr><td><code>Web.WebApplication</code></td><td><code>Web/WebDom.h</code></td><td>c</td><td>Web</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../UI/Native/Tray/Tray.html"><code>UI.Native.Tray.Tray</code></a> <strong>unsupported</strong> iOS has no desktop status-bar tray API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</li>
+<li class="unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <a href="../../UI/Native/Tray/Tray.html"><code>UI.Native.Tray.Tray</code></a> <strong>unsupported</strong> Android has no desktop status-bar tray API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../UI/Native/Tray/Tray.html"><code>UI.Native.Tray.Tray</code></a> <strong>unsupported</strong> Browsers have no desktop system tray or status bar API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../UI/Native/WebView/EmbeddedWeb.html"><code>UI.Native.WebView.EmbeddedWeb</code></a> <strong>unsupported</strong> Web builds already run inside a browser DOM and do not embed a native WebView.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

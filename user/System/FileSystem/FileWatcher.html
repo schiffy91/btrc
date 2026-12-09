@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileWatcher · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FileWatcher</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.FileWatcher;</code></pre>
+<p class="badges"><span class="badge partial" title="Linux: partial">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Notifications of changes anywhere under a directory, for rebuilding, reloading or invalidating a cache.</p>
+<p><code>FileWatcher.open</code> watches a directory and everything below it, and <code>poll</code> returns the changes seen since the last call. Treat events as hints: a burst may be coalesced or reported more than once, the kinds differ between systems, and <code>FILE_WATCH_RESCAN</code> means events were lost. Use an event to decide what to look at again, then look with <code>FileSystem</code> or a <code>FileTreeSnapshot</code>.</p>
+<p>On macOS the provider uses FSEvents. A background dispatch queue collects the events and <code>poll</code> takes them, so they arrive in batches at most every <code>latencyMs</code>. Paths are absolute and canonical, links such as <code>/var</code> resolved. A record that carries several changes becomes one event of the strongest kind, in the order rescan, removed, renamed, created, modified, and more than 65536 unread events collapse into one rescan event.</p>
+<p>On Linux the provider uses inotify, with one watch per directory; a new subdirectory is watched once its creation is read. All work happens inside <code>poll</code>. Paths are the root as given joined with the names below it. A write gives a modified event for each <code>write</code> call and one more when the file is closed, and a rename gives a renamed event for the old name and another for the new one.</p>
+<p class="callout full"><span class="badge full" title="Android: full">Android</span> <strong>full</strong> Uses Linux inotify recursively under the watched directory.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> No provider watches here: the placeholder's <code>supported()</code> is false, <code>open</code> succeeds without watching anything, and <code>poll</code> never returns an event. Compare <code>FileTreeSnapshot</code> revisions on a timer instead.</p>
+<p class="callout full"><span class="badge full" title="Windows: full">Windows</span> <strong>full</strong> Uses overlapped <code>ReadDirectoryChangesW</code> recursively under the watched directory.</p>
+<ul class="contents">
+<li><a href="#FileWatchEventKind"><code>FileWatchEventKind</code></a> <span class="kind">enum</span> What a <code>FileWatchEvent</code> reports.</li>
+<li><a href="#FileWatchEvent"><code>FileWatchEvent</code></a> <span class="kind">class</span> One change a <code>FileWatcher</code> saw.</li>
+<li><a href="#IFileWatchSession"><code>IFileWatchSession</code></a> <span class="kind">interface</span> The provider side of a <code>FileWatcher</code>: one open watch.</li>
+<li><a href="#FileWatcher"><code>FileWatcher</code></a> <span class="kind">class</span> A recursive watch on a directory tree, read by polling.</li>
+</ul>
+<section class="symbol" id="FileWatchEventKind">
+<h2><span class="kind">enum</span> FileWatchEventKind</h2>
+<pre class="signature"><code>enum FileWatchEventKind</code></pre>
+<p>What a <code>FileWatchEvent</code> reports.</p>
+<section class="symbol" id="FileWatchEventKind.FILE_WATCH_CREATED">
+<h3><span class="kind">value</span> FileWatchEventKind.FILE_WATCH_CREATED</h3>
+<pre class="signature"><code>FILE_WATCH_CREATED = 0</code></pre>
+<p>An entry was created.</p>
+</section>
+<section class="symbol" id="FileWatchEventKind.FILE_WATCH_MODIFIED">
+<h3><span class="kind">value</span> FileWatchEventKind.FILE_WATCH_MODIFIED</h3>
+<pre class="signature"><code>FILE_WATCH_MODIFIED = 1</code></pre>
+<p>An entry's contents or metadata changed.</p>
+</section>
+<section class="symbol" id="FileWatchEventKind.FILE_WATCH_REMOVED">
+<h3><span class="kind">value</span> FileWatchEventKind.FILE_WATCH_REMOVED</h3>
+<pre class="signature"><code>FILE_WATCH_REMOVED = 2</code></pre>
+<p>An entry was removed, or the watched directory itself was deleted.</p>
+</section>
+<section class="symbol" id="FileWatchEventKind.FILE_WATCH_RENAMED">
+<h3><span class="kind">value</span> FileWatchEventKind.FILE_WATCH_RENAMED</h3>
+<pre class="signature"><code>FILE_WATCH_RENAMED = 3</code></pre>
+<p>An entry was renamed; its old and new names each get an event.</p>
+</section>
+<section class="symbol" id="FileWatchEventKind.FILE_WATCH_RESCAN">
+<h3><span class="kind">value</span> FileWatchEventKind.FILE_WATCH_RESCAN</h3>
+<pre class="signature"><code>FILE_WATCH_RESCAN = 4</code></pre>
+<p>Events were lost: rescan the tree, starting at the event's path.</p>
+</section>
+</section>
+<section class="symbol" id="FileWatchEvent">
+<h2><span class="kind">class</span> FileWatchEvent</h2>
+<pre class="signature"><code>class FileWatchEvent</code></pre>
+<p>One change a <code>FileWatcher</code> saw.</p>
+<section class="symbol" id="FileWatchEvent.kind">
+<h3><span class="kind">field</span> FileWatchEvent.kind</h3>
+<pre class="signature"><code>public FileWatchEventKind kind</code></pre>
+<p>What happened.</p>
+</section>
+<section class="symbol" id="FileWatchEvent.path">
+<h3><span class="kind">field</span> FileWatchEvent.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The entry that changed: absolute and canonical on macOS, the root as given joined with the names below it on Linux. A path longer than 4095 bytes is cut there.</p>
+</section>
+<section class="symbol" id="FileWatchEvent.isDirectory">
+<h3><span class="kind">field</span> FileWatchEvent.isDirectory</h3>
+<pre class="signature"><code>public bool isDirectory</code></pre>
+<p>Whether the system reported the entry as a directory.</p>
+</section>
+<section class="symbol" id="FileWatchEvent.FileWatchEvent">
+<h3><span class="kind">constructor</span> FileWatchEvent.FileWatchEvent</h3>
+<pre class="signature"><code>public FileWatchEvent(FileWatchEventKind kind, string path, bool isDirectory)</code></pre>
+<p>Records an event; the providers make them.</p>
+</section>
+</section>
+<section class="symbol" id="IFileWatchSession">
+<h2><span class="kind">interface</span> IFileWatchSession</h2>
+<pre class="signature"><code>interface IFileWatchSession</code></pre>
+<p>The provider side of a <code>FileWatcher</code>: one open watch.</p>
+<section class="symbol" id="IFileWatchSession.poll">
+<h3><span class="kind">method</span> IFileWatchSession.poll</h3>
+<pre class="signature"><code>Vector&lt;FileWatchEvent&gt; poll(int timeoutMs)</code></pre>
+<p>Returns the events gathered since the last call, waiting up to <code>timeoutMs</code> for a first one.</p>
+<h4>Returns</h4>
+<p>the events; empty when none arrived in time or the session is closed</p>
+</section>
+<section class="symbol" id="IFileWatchSession.isOpen">
+<h3><span class="kind">method</span> IFileWatchSession.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Whether the session is watching.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="IFileWatchSession.close">
+<h3><span class="kind">method</span> IFileWatchSession.close</h3>
+<pre class="signature"><code>void close()</code></pre>
+<p>Stops watching and drops the events not yet returned.</p>
+</section>
+</section>
+<section class="symbol" id="FileWatcher">
+<h2><span class="kind">class</span> FileWatcher</h2>
+<pre class="signature"><code>class FileWatcher</code></pre>
+<p>A recursive watch on a directory tree, read by polling.</p>
+<p>Poll it from one thread. <code>close</code> stops watching and drops the events not yet polled, and runs when the object is released.</p>
+<pre><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileWatcher;
+
+if (!FileWatcher.supported()) { return 0; }
+string directory = FileSystem.tempDir(&quot;watch-&quot;);
+if (directory.isEmpty()) { return 1; }
+FileWatcher watcher = FileWatcher.open(directory, 50);
+bool seen = false;
+if (FileSystem.writeText(PathTools.join(directory, &quot;new.txt&quot;), &quot;x&quot;)) {
+	for (int attempt = 0; attempt &lt; 50 &amp;&amp; !seen; attempt++) {
+		for event in watcher.poll(100) {
+			if (event.path.endsWith(&quot;new.txt&quot;)) { seen = true; }
+		}
+	}
+}
+watcher.close();
+FileSystem.removeRecursive(directory);
+if (!seen) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileTree.html#FileTreeSnapshot"><code>FileTreeSnapshot</code></a></p>
+<section class="symbol" id="FileWatcher.supported">
+<h3><span class="kind">method</span> FileWatcher.supported</h3>
+<pre class="signature"><code>class bool supported()</code></pre>
+<p>Whether this target has a working watcher.</p>
+<h4>Returns</h4>
+<p>true on macOS and Linux; false where the placeholder provider is used and nothing is ever reported</p>
+</section>
+<section class="symbol" id="FileWatcher.open">
+<h3><span class="kind">method</span> FileWatcher.open</h3>
+<pre class="signature"><code>class FileWatcher open(string rootPath, int latencyMs = 100)</code></pre>
+<p>Starts watching a directory and everything below it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rootPath</code></dt><dd>an existing directory</dd>
+<dt><code>latencyMs</code></dt><dd>how long FSEvents may gather events before handing them over; a value below 10 becomes 10</dd>
+</dl>
+<h4>Returns</h4>
+<p>the watcher</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileWatcher.open requires a non-empty rootPath&quot; for a null or empty path</li>
+<li>&quot;MacOS FileWatcher failed to start FSEvents stream&quot; on macOS when <code>rootPath</code> is not a directory or the stream cannot start</li>
+<li>&quot;Linux FileWatcher failed to initialize inotify&quot; on Linux when <code>rootPath</code> is not a directory or inotify cannot start</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> <code>latencyMs</code> is ignored: inotify reports each change as <code>poll</code> reads it, uncoalesced, so one file can give several <code>FILE_WATCH_MODIFIED</code> events; coalesce by path when that matters. A subdirectory beyond the inotify watch limit is not watched, and nothing says so.</p>
+</section>
+<section class="symbol" id="FileWatcher.poll">
+<h3><span class="kind">method</span> FileWatcher.poll</h3>
+<pre class="signature"><code>public Vector&lt;FileWatchEvent&gt; poll(int timeoutMs = 0)</code></pre>
+<p>The events since the last poll, waiting up to <code>timeoutMs</code> when there are none.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMs</code></dt><dd>how long to wait for a first event; 0 or less returns at once</dd>
+</dl>
+<h4>Returns</h4>
+<p>the events in the order they were seen; empty when none arrived in time or the watcher is closed</p>
+</section>
+<section class="symbol" id="FileWatcher.isOpen">
+<h3><span class="kind">method</span> FileWatcher.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the watcher is watching.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="FileWatcher.close">
+<h3><span class="kind">method</span> FileWatcher.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Stops watching and drops the events not yet polled; calling it again does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

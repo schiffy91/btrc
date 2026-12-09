@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageGallery · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ImageGallery</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ImageGallery;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Presents a GPU-rendered thumbnail grid, filmstrip and single-image viewer backed by a caller-supplied image source.</p>
+<ul class="contents">
+<li><a href="#ImageGalleryMode"><code>ImageGalleryMode</code></a> <span class="kind">enum</span> Selects the thumbnail grid or the single-photo viewer.</li>
+<li><a href="#IImageGalleryKeyHandler"><code>IImageGalleryKeyHandler</code></a> <span class="kind">interface</span> Optional host keyboard interceptor evaluated before built-in gallery navigation keys.</li>
+<li><a href="#IImageGallerySetupHook"><code>IImageGallerySetupHook</code></a> <span class="kind">interface</span> Optional hook invoked once GPU resources are created (e.g. to pre-seed micro-atlas cells).</li>
+<li><a href="#IImageGallerySelectionHandler"><code>IImageGallerySelectionHandler</code></a> <span class="kind">interface</span> Optional observer notified when the active item or Grid/Viewer mode changes.</li>
+<li><a href="#IImageGalleryOverlayRenderer"><code>IImageGalleryOverlayRenderer</code></a> <span class="kind">interface</span> Optional viewer overlay renderer (e.g. interactive crop guides, mask brush, eyedropper).</li>
+<li><a href="#IImageGalleryGridOverlayRenderer"><code>IImageGalleryGridOverlayRenderer</code></a> <span class="kind">interface</span> Optional grid overlay renderer (e.g. top-left format badges, star ratings, flags).</li>
+<li><a href="#IImageGalleryPointerInterceptor"><code>IImageGalleryPointerInterceptor</code></a> <span class="kind">interface</span> Optional viewer pointer interceptor evaluated before pager drag (e.g. crop handles, mask painting).</li>
+<li><a href="#IImageGalleryGridPointerInterceptor"><code>IImageGalleryGridPointerInterceptor</code></a> <span class="kind">interface</span> Optional grid hook, called before the gallery's own handling for every grid pointer event except hover moves. hitItemIndex is the tile under the pointer, or -1. Return true to consume the event (multi-select with Cmd or Shift, a context menu on a secondary click).</li>
+<li><a href="#IImageGalleryZoomHandler"><code>IImageGalleryZoomHandler</code></a> <span class="kind">interface</span> Optional observer of the active viewer zoom (pinch, wheel or double-click).</li>
+<li><a href="#ImageGalleryPointerAdapter"><code>ImageGalleryPointerAdapter</code></a> <span class="kind">class</span> Forwards native pointer input to the image gallery.</li>
+<li><a href="#ImageGalleryScrollAdapter"><code>ImageGalleryScrollAdapter</code></a> <span class="kind">class</span> Forwards native scroll input to the image gallery.</li>
+<li><a href="#ImageGalleryMagnifyAdapter"><code>ImageGalleryMagnifyAdapter</code></a> <span class="kind">class</span> Forwards native magnification gestures to the image gallery.</li>
+<li><a href="#ImageGalleryKeyAdapter"><code>ImageGalleryKeyAdapter</code></a> <span class="kind">class</span> Forwards native keyboard input to the image gallery.</li>
+<li><a href="#ImageGalleryScreenAdapter"><code>ImageGalleryScreenAdapter</code></a> <span class="kind">class</span> Forwards native display-change notifications to update the gallery's refresh cadence.</li>
+<li><a href="#ImageGalleryStateAdapter"><code>ImageGalleryStateAdapter</code></a> <span class="kind">class</span> Forwards window geometry and exposure updates so a dormant 0 Hz gallery redraws immediately on resize.</li>
+<li><a href="#ImageGallery"><code>ImageGallery</code></a> <span class="kind">class</span> Presents a scrollable thumbnail grid and a zoomable viewer using a GPU view and an image source.</li>
+</ul>
+<section class="symbol" id="ImageGalleryMode">
+<h2><span class="kind">enum</span> ImageGalleryMode</h2>
+<pre class="signature"><code>enum ImageGalleryMode</code></pre>
+<p>Selects the thumbnail grid or the single-photo viewer.</p>
+<section class="symbol" id="ImageGalleryMode.GALLERY_MODE_GRID">
+<h3><span class="kind">value</span> ImageGalleryMode.GALLERY_MODE_GRID</h3>
+<pre class="signature"><code>GALLERY_MODE_GRID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGalleryMode.GALLERY_MODE_VIEWER">
+<h3><span class="kind">value</span> ImageGalleryMode.GALLERY_MODE_VIEWER</h3>
+<pre class="signature"><code>GALLERY_MODE_VIEWER = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryKeyHandler">
+<h2><span class="kind">interface</span> IImageGalleryKeyHandler</h2>
+<pre class="signature"><code>interface IImageGalleryKeyHandler</code></pre>
+<p>Optional host keyboard interceptor evaluated before built-in gallery navigation keys.</p>
+<section class="symbol" id="IImageGalleryKeyHandler.handleKey">
+<h3><span class="kind">method</span> IImageGalleryKeyHandler.handleKey</h3>
+<pre class="signature"><code>bool handleKey(ImageGallery gallery, AppKeyboardEvent event)</code></pre>
+<p>Receives gallery keyboard input and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGallerySetupHook">
+<h2><span class="kind">interface</span> IImageGallerySetupHook</h2>
+<pre class="signature"><code>interface IImageGallerySetupHook</code></pre>
+<p>Optional hook invoked once GPU resources are created (e.g. to pre-seed micro-atlas cells).</p>
+<section class="symbol" id="IImageGallerySetupHook.onGalleryGPUReady">
+<h3><span class="kind">method</span> IImageGallerySetupHook.onGalleryGPUReady</h3>
+<pre class="signature"><code>void onGalleryGPUReady(ImageGallery gallery, GPUDevice device, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache)</code></pre>
+<p>Runs after the gallery has acquired the GPU resources needed by client rendering.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGallerySelectionHandler">
+<h2><span class="kind">interface</span> IImageGallerySelectionHandler</h2>
+<pre class="signature"><code>interface IImageGallerySelectionHandler</code></pre>
+<p>Optional observer notified when the active item or Grid/Viewer mode changes.</p>
+<section class="symbol" id="IImageGallerySelectionHandler.onActiveItemChanged">
+<h3><span class="kind">method</span> IImageGallerySelectionHandler.onActiveItemChanged</h3>
+<pre class="signature"><code>void onActiveItemChanged(ImageGallery gallery, int itemIndex)</code></pre>
+<p>Receives the source index of the newly active gallery item.</p>
+</section>
+<section class="symbol" id="IImageGallerySelectionHandler.onModeChanged">
+<h3><span class="kind">method</span> IImageGallerySelectionHandler.onModeChanged</h3>
+<pre class="signature"><code>void onModeChanged(ImageGallery gallery, ImageGalleryMode mode)</code></pre>
+<p>Receives transitions between the grid and single-image viewer.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryOverlayRenderer">
+<h2><span class="kind">interface</span> IImageGalleryOverlayRenderer</h2>
+<pre class="signature"><code>interface IImageGalleryOverlayRenderer</code></pre>
+<p>Optional viewer overlay renderer (e.g. interactive crop guides, mask brush, eyedropper).</p>
+<section class="symbol" id="IImageGalleryOverlayRenderer.renderViewerOverlay">
+<h3><span class="kind">method</span> IImageGalleryOverlayRenderer.renderViewerOverlay</h3>
+<pre class="signature"><code>void renderViewerOverlay(ImageGallery gallery, GPUSurfaceRenderer surface, float photoX, float photoY, float photoW, float photoH, float viewportW, float viewportH, double scale)</code></pre>
+<p>Records the client's overlay over the current viewer image.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryGridOverlayRenderer">
+<h2><span class="kind">interface</span> IImageGalleryGridOverlayRenderer</h2>
+<pre class="signature"><code>interface IImageGalleryGridOverlayRenderer</code></pre>
+<p>Optional grid overlay renderer (e.g. top-left format badges, star ratings, flags).</p>
+<section class="symbol" id="IImageGalleryGridOverlayRenderer.renderGridOverlay">
+<h3><span class="kind">method</span> IImageGalleryGridOverlayRenderer.renderGridOverlay</h3>
+<pre class="signature"><code>void renderGridOverlay(ImageGallery gallery, GPUSurfaceRenderer surface, Vector&lt;ImageGridTileRect&gt; visibleRects, float viewportW, float viewportH, double scale)</code></pre>
+<p>Records the client's overlay over the displayed thumbnail grid.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryPointerInterceptor">
+<h2><span class="kind">interface</span> IImageGalleryPointerInterceptor</h2>
+<pre class="signature"><code>interface IImageGalleryPointerInterceptor</code></pre>
+<p>Optional viewer pointer interceptor evaluated before pager drag (e.g. crop handles, mask painting).</p>
+<section class="symbol" id="IImageGalleryPointerInterceptor.handleViewerPointer">
+<h3><span class="kind">method</span> IImageGalleryPointerInterceptor.handleViewerPointer</h3>
+<pre class="signature"><code>bool handleViewerPointer(ImageGallery gallery, AppPointerEvent event, float photoX, float photoY, float photoW, float photoH, float viewportW, float viewportH, double scale)</code></pre>
+<p>Offers viewer input to the interceptor before the gallery's normal pointer behavior.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryGridPointerInterceptor">
+<h2><span class="kind">interface</span> IImageGalleryGridPointerInterceptor</h2>
+<pre class="signature"><code>interface IImageGalleryGridPointerInterceptor</code></pre>
+<p>Optional grid hook, called before the gallery's own handling for every grid pointer event except hover moves. hitItemIndex is the tile under the pointer, or -1. Return true to consume the event (multi-select with Cmd or Shift, a context menu on a secondary click).</p>
+<section class="symbol" id="IImageGalleryGridPointerInterceptor.handleGridPointer">
+<h3><span class="kind">method</span> IImageGalleryGridPointerInterceptor.handleGridPointer</h3>
+<pre class="signature"><code>bool handleGridPointer(ImageGallery gallery, AppPointerEvent event, int hitItemIndex)</code></pre>
+<p>Offers grid input to the interceptor before the gallery's normal pointer behavior.</p>
+</section>
+</section>
+<section class="symbol" id="IImageGalleryZoomHandler">
+<h2><span class="kind">interface</span> IImageGalleryZoomHandler</h2>
+<pre class="signature"><code>interface IImageGalleryZoomHandler</code></pre>
+<p>Optional observer of the active viewer zoom (pinch, wheel or double-click).</p>
+<section class="symbol" id="IImageGalleryZoomHandler.onViewerZoomChanged">
+<h3><span class="kind">method</span> IImageGalleryZoomHandler.onViewerZoomChanged</h3>
+<pre class="signature"><code>void onViewerZoomChanged(int itemIndex, double zoom)</code></pre>
+<p>Receives the new gallery viewer zoom factor.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryPointerAdapter">
+<h2><span class="kind">class</span> ImageGalleryPointerAdapter</h2>
+<pre class="signature"><code>class ImageGalleryPointerAdapter implements IViewPointerHandler</code></pre>
+<p>Forwards native pointer input to the image gallery.</p>
+<section class="symbol" id="ImageGalleryPointerAdapter.ImageGalleryPointerAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryPointerAdapter.ImageGalleryPointerAdapter</h3>
+<pre class="signature"><code>public ImageGalleryPointerAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the native pointer handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryPointerAdapter.pointer">
+<h3><span class="kind">method</span> ImageGalleryPointerAdapter.pointer</h3>
+<pre class="signature"><code>public bool pointer(AppPointerEvent event)</code></pre>
+<p>Forwards the pointer event to its gallery and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryScrollAdapter">
+<h2><span class="kind">class</span> ImageGalleryScrollAdapter</h2>
+<pre class="signature"><code>class ImageGalleryScrollAdapter implements IViewScrollHandler</code></pre>
+<p>Forwards native scroll input to the image gallery.</p>
+<section class="symbol" id="ImageGalleryScrollAdapter.ImageGalleryScrollAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryScrollAdapter.ImageGalleryScrollAdapter</h3>
+<pre class="signature"><code>public ImageGalleryScrollAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the native scroll handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryScrollAdapter.scroll">
+<h3><span class="kind">method</span> ImageGalleryScrollAdapter.scroll</h3>
+<pre class="signature"><code>public bool scroll(AppScrollEvent event)</code></pre>
+<p>Forwards scrolling to its gallery and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryMagnifyAdapter">
+<h2><span class="kind">class</span> ImageGalleryMagnifyAdapter</h2>
+<pre class="signature"><code>class ImageGalleryMagnifyAdapter implements IViewMagnifyHandler</code></pre>
+<p>Forwards native magnification gestures to the image gallery.</p>
+<section class="symbol" id="ImageGalleryMagnifyAdapter.ImageGalleryMagnifyAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryMagnifyAdapter.ImageGalleryMagnifyAdapter</h3>
+<pre class="signature"><code>public ImageGalleryMagnifyAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the native magnify handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryMagnifyAdapter.magnify">
+<h3><span class="kind">method</span> ImageGalleryMagnifyAdapter.magnify</h3>
+<pre class="signature"><code>public bool magnify(AppMagnifyEvent event)</code></pre>
+<p>Forwards a magnification gesture to its gallery and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryKeyAdapter">
+<h2><span class="kind">class</span> ImageGalleryKeyAdapter</h2>
+<pre class="signature"><code>class ImageGalleryKeyAdapter implements IWindowKeyHandler</code></pre>
+<p>Forwards native keyboard input to the image gallery.</p>
+<section class="symbol" id="ImageGalleryKeyAdapter.ImageGalleryKeyAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryKeyAdapter.ImageGalleryKeyAdapter</h3>
+<pre class="signature"><code>public ImageGalleryKeyAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the window's key handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryKeyAdapter.key">
+<h3><span class="kind">method</span> ImageGalleryKeyAdapter.key</h3>
+<pre class="signature"><code>public bool key(AppKeyboardEvent event)</code></pre>
+<p>Forwards a keyboard event to its gallery and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryScreenAdapter">
+<h2><span class="kind">class</span> ImageGalleryScreenAdapter</h2>
+<pre class="signature"><code>class ImageGalleryScreenAdapter implements IWindowScreenHandler</code></pre>
+<p>Forwards native display-change notifications to update the gallery's refresh cadence.</p>
+<section class="symbol" id="ImageGalleryScreenAdapter.ImageGalleryScreenAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryScreenAdapter.ImageGalleryScreenAdapter</h3>
+<pre class="signature"><code>public ImageGalleryScreenAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the window's screen handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryScreenAdapter.screenChanged">
+<h3><span class="kind">method</span> ImageGalleryScreenAdapter.screenChanged</h3>
+<pre class="signature"><code>public void screenChanged(WindowState state)</code></pre>
+<p>Updates display refresh pacing when the window moves screens or changes refresh rate.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGalleryStateAdapter">
+<h2><span class="kind">class</span> ImageGalleryStateAdapter</h2>
+<pre class="signature"><code>class ImageGalleryStateAdapter implements IWindowStateHandler</code></pre>
+<p>Forwards window geometry and exposure updates so a dormant 0 Hz gallery redraws immediately on resize.</p>
+<section class="symbol" id="ImageGalleryStateAdapter.ImageGalleryStateAdapter">
+<h3><span class="kind">constructor</span> ImageGalleryStateAdapter.ImageGalleryStateAdapter</h3>
+<pre class="signature"><code>public ImageGalleryStateAdapter(ImageGallery gallery)</code></pre>
+<p>Binds the window's state handler to this gallery.</p>
+</section>
+<section class="symbol" id="ImageGalleryStateAdapter.stateChanged">
+<h3><span class="kind">method</span> ImageGalleryStateAdapter.stateChanged</h3>
+<pre class="signature"><code>public void stateChanged(WindowState state)</code></pre>
+<p>Wakes display-link rendering when the gallery viewport changes while idle.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGallery">
+<h2><span class="kind">class</span> ImageGallery</h2>
+<pre class="signature"><code>class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler, IWindowDisplayFrameHandler</code></pre>
+<p>Presents a scrollable thumbnail grid and a zoomable viewer using a GPU view and an image source.</p>
+<h4>Example: Display an image source in a gallery</h4>
+<pre class="example"><code>import Library.Media.Image;
+import Library.UI.Native.ImageGallery;
+import Library.UI.Native.ImageTileCache;
+import Library.UI.Native;
+
+class Swatches implements IImageGridSource {
+    public int itemCount() { return 1; }
+    public float itemAspectRatio(int index) { return 1.0f; }
+    public bool itemHasKnownAspectRatio(int index) { return true; }
+    public bool itemDimmed(int index) { return false; }
+    public bool itemFlagged(int index) { return false; }
+    public Image decodeItem(int index, int maxEdge) {
+        var swatch = Image(16, 16);
+        swatch.fill(RGBA(32, 128, 192));
+        return swatch;
+    }
+    public void onAspectRatioResolved(int index, float ratio) {}
+}
+
+int main() {
+    GUI.initialize();
+    var window = GUI.createWindow(&quot;Swatches&quot;, 480.0, 320.0);
+    var view = GUI.createGPUView();
+    window.attachRoot(view);
+    var gallery = ImageGallery(window, view, Swatches());
+    window.show();
+    GUI.post(gallery);
+    GUI.run();
+    gallery.close();
+    return 0;
+}</code></pre>
+<section class="symbol" id="ImageGallery.mode">
+<h3><span class="kind">field</span> ImageGallery.mode</h3>
+<pre class="signature"><code>public ImageGalleryMode mode</code></pre>
+<p>Mode selected for this operation.</p>
+</section>
+<section class="symbol" id="ImageGallery.activeItemIndex">
+<h3><span class="kind">field</span> ImageGallery.activeItemIndex</h3>
+<pre class="signature"><code>public int activeItemIndex</code></pre>
+<p>Source index of the item in the viewer.</p>
+</section>
+<section class="symbol" id="ImageGallery.verifiedGridCapture">
+<h3><span class="kind">field</span> ImageGallery.verifiedGridCapture</h3>
+<pre class="signature"><code>public bool verifiedGridCapture</code></pre>
+<p>Whether a grid capture has completed verification.</p>
+</section>
+<section class="symbol" id="ImageGallery.verifiedViewerCapture">
+<h3><span class="kind">field</span> ImageGallery.verifiedViewerCapture</h3>
+<pre class="signature"><code>public bool verifiedViewerCapture</code></pre>
+<p>Whether a viewer capture has completed verification.</p>
+</section>
+<section class="symbol" id="ImageGallery.frame0OpenMs">
+<h3><span class="kind">field</span> ImageGallery.frame0OpenMs</h3>
+<pre class="signature"><code>public double frame0OpenMs</code></pre>
+<p>Time in milliseconds recorded for opening the viewer's first frame.</p>
+</section>
+<section class="symbol" id="ImageGallery.presentedFrames">
+<h3><span class="kind">field</span> ImageGallery.presentedFrames</h3>
+<pre class="signature"><code>public unsigned long long presentedFrames</code></pre>
+<p>Number of GPU frames presented by this gallery.</p>
+</section>
+<section class="symbol" id="ImageGallery.ImageGallery">
+<h3><span class="kind">constructor</span> ImageGallery.ImageGallery</h3>
+<pre class="signature"><code>public ImageGallery(IWindow window, IGPUView view, IImageGridSource source, ImageGridOptions? options = null, bool enableStreaming = true, bool verifyCapture = false)</code></pre>
+<p>Attaches a gallery to the supplied window, GPU view and source. Streaming and capture verification can be configured independently.</p>
+</section>
+<section class="symbol" id="ImageGallery.view">
+<h3><span class="kind">method</span> ImageGallery.view</h3>
+<pre class="signature"><code>public IGPUView view()</code></pre>
+<p>Returns the gallery's native GPU presentation view.</p>
+</section>
+<section class="symbol" id="ImageGallery.grid">
+<h3><span class="kind">method</span> ImageGallery.grid</h3>
+<pre class="signature"><code>public ImageGrid? grid()</code></pre>
+<p>Returns the grid that owns tile layout and the render pipelines.</p>
+</section>
+<section class="symbol" id="ImageGallery.microAtlas">
+<h3><span class="kind">method</span> ImageGallery.microAtlas</h3>
+<pre class="signature"><code>public ImageMicroAtlas? microAtlas()</code></pre>
+<p>Returns the atlas used for low-resolution placeholder images.</p>
+</section>
+<section class="symbol" id="ImageGallery.thumbnailAtlas">
+<h3><span class="kind">method</span> ImageGallery.thumbnailAtlas</h3>
+<pre class="signature"><code>public ImageThumbnailAtlas? thumbnailAtlas()</code></pre>
+<p>Returns the atlas used for decoded thumbnails.</p>
+</section>
+<section class="symbol" id="ImageGallery.previewCache">
+<h3><span class="kind">method</span> ImageGallery.previewCache</h3>
+<pre class="signature"><code>public ImagePreviewCache? previewCache()</code></pre>
+<p>Returns the bounded cache of larger viewer textures.</p>
+</section>
+<section class="symbol" id="ImageGallery.streamer">
+<h3><span class="kind">method</span> ImageGallery.streamer</h3>
+<pre class="signature"><code>public ImageTileStreamer? streamer()</code></pre>
+<p>Returns the queue that schedules background decoding and uploads.</p>
+</section>
+<section class="symbol" id="ImageGallery.options">
+<h3><span class="kind">method</span> ImageGallery.options</h3>
+<pre class="signature"><code>public ImageGridOptions options()</code></pre>
+<p>Returns the configuration used by this gallery.</p>
+</section>
+<section class="symbol" id="ImageGallery.scrubber">
+<h3><span class="kind">method</span> ImageGallery.scrubber</h3>
+<pre class="signature"><code>public FilmstripScrubber scrubber()</code></pre>
+<p>Returns the filmstrip interaction state associated with the viewer.</p>
+</section>
+<section class="symbol" id="ImageGallery.isViewerOpen">
+<h3><span class="kind">method</span> ImageGallery.isViewerOpen</h3>
+<pre class="signature"><code>public bool isViewerOpen()</code></pre>
+<p>Reports whether the gallery is in single-image viewer mode.</p>
+</section>
+<section class="symbol" id="ImageGallery.setKeyHandler">
+<h3><span class="kind">method</span> ImageGallery.setKeyHandler</h3>
+<pre class="signature"><code>public void setKeyHandler(IImageGalleryKeyHandler? handler)</code></pre>
+<p>Installs the gallery's user keyboard handler.</p>
+</section>
+<section class="symbol" id="ImageGallery.setSetupHook">
+<h3><span class="kind">method</span> ImageGallery.setSetupHook</h3>
+<pre class="signature"><code>public void setSetupHook(IImageGallerySetupHook? hook)</code></pre>
+<p>Installs the callback invoked when gallery GPU resources are available.</p>
+</section>
+<section class="symbol" id="ImageGallery.setSelectionHandler">
+<h3><span class="kind">method</span> ImageGallery.setSelectionHandler</h3>
+<pre class="signature"><code>public void setSelectionHandler(IImageGallerySelectionHandler? handler)</code></pre>
+<p>Installs the observer for active item and gallery mode changes.</p>
+</section>
+<section class="symbol" id="ImageGallery.setOverlayRenderer">
+<h3><span class="kind">method</span> ImageGallery.setOverlayRenderer</h3>
+<pre class="signature"><code>public void setOverlayRenderer(IImageGalleryOverlayRenderer? renderer)</code></pre>
+<p>Installs the client renderer for overlays on viewer frames.</p>
+</section>
+<section class="symbol" id="ImageGallery.setGridOverlayRenderer">
+<h3><span class="kind">method</span> ImageGallery.setGridOverlayRenderer</h3>
+<pre class="signature"><code>public void setGridOverlayRenderer(IImageGalleryGridOverlayRenderer? renderer)</code></pre>
+<p>Installs the client renderer for overlays on grid frames.</p>
+</section>
+<section class="symbol" id="ImageGallery.setPointerInterceptor">
+<h3><span class="kind">method</span> ImageGallery.setPointerInterceptor</h3>
+<pre class="signature"><code>public void setPointerInterceptor(IImageGalleryPointerInterceptor? interceptor)</code></pre>
+<p>Installs a handler that can consume viewer input before the pager processes it.</p>
+</section>
+<section class="symbol" id="ImageGallery.setGridPointerInterceptor">
+<h3><span class="kind">method</span> ImageGallery.setGridPointerInterceptor</h3>
+<pre class="signature"><code>public void setGridPointerInterceptor(IImageGalleryGridPointerInterceptor? interceptor)</code></pre>
+<p>Installs a handler that can consume grid input before the gallery processes it.</p>
+</section>
+<section class="symbol" id="ImageGallery.setZoomHandler">
+<h3><span class="kind">method</span> ImageGallery.setZoomHandler</h3>
+<pre class="signature"><code>public void setZoomHandler(IImageGalleryZoomHandler? handler)</code></pre>
+<p>Installs an observer for changes in viewer zoom.</p>
+</section>
+<section class="symbol" id="ImageGallery.viewerZoom">
+<h3><span class="kind">method</span> ImageGallery.viewerZoom</h3>
+<pre class="signature"><code>public double viewerZoom()</code></pre>
+<p>Returns the zoom factor of the current viewer image.</p>
+</section>
+<section class="symbol" id="ImageGallery.isViewerInMotion">
+<h3><span class="kind">method</span> ImageGallery.isViewerInMotion</h3>
+<pre class="signature"><code>public bool isViewerInMotion()</code></pre>
+<p>True while the viewer is pinched, panned or swiped, or animates a settle or a zoom. Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters.</p>
+</section>
+<section class="symbol" id="ImageGallery.isGridScrolling">
+<h3><span class="kind">method</span> ImageGallery.isGridScrolling</h3>
+<pre class="signature"><code>public bool isGridScrolling()</code></pre>
+<p>Reports whether the thumbnail grid is actively scrolling or settling from a scroll gesture.</p>
+<h4>Returns</h4>
+<p>true while the grid is scrolling or within its post-scroll settle window</p>
+</section>
+<section class="symbol" id="ImageGallery.activeViewerTier">
+<h3><span class="kind">method</span> ImageGallery.activeViewerTier</h3>
+<pre class="signature"><code>public int activeViewerTier()</code></pre>
+<p>The best tier the active viewer item can draw from now (an ImageTileTier), or -1.</p>
+</section>
+<section class="symbol" id="ImageGallery.microUploadedCount">
+<h3><span class="kind">method</span> ImageGallery.microUploadedCount</h3>
+<pre class="signature"><code>public int microUploadedCount()</code></pre>
+<p>Number of micro-thumbnail uploads recorded by the tile pipeline.</p>
+</section>
+<section class="symbol" id="ImageGallery.thumbUploadedCount">
+<h3><span class="kind">method</span> ImageGallery.thumbUploadedCount</h3>
+<pre class="signature"><code>public int thumbUploadedCount()</code></pre>
+<p>Number of thumbnail uploads recorded by the tile pipeline.</p>
+</section>
+<section class="symbol" id="ImageGallery.visibleTileCount">
+<h3><span class="kind">method</span> ImageGallery.visibleTileCount</h3>
+<pre class="signature"><code>public int visibleTileCount()</code></pre>
+<p>Number of grid tiles laid out in the current viewport.</p>
+</section>
+<section class="symbol" id="ImageGallery.visibleThumbLoadedCount">
+<h3><span class="kind">method</span> ImageGallery.visibleThumbLoadedCount</h3>
+<pre class="signature"><code>public int visibleThumbLoadedCount()</code></pre>
+<p>Number of currently visible grid tiles that have a decoded thumbnail resident.</p>
+</section>
+<section class="symbol" id="ImageGallery.tilePendingCount">
+<h3><span class="kind">method</span> ImageGallery.tilePendingCount</h3>
+<pre class="signature"><code>public int tilePendingCount()</code></pre>
+<p>Number of tile requests still awaiting completion.</p>
+</section>
+<section class="symbol" id="ImageGallery.setActiveViewerTextureOverride">
+<h3><span class="kind">method</span> ImageGallery.setActiveViewerTextureOverride</h3>
+<pre class="signature"><code>public void setActiveViewerTextureOverride(int itemIndex, GPUTexture2D? texture)</code></pre>
+<p>Assigns an alternate texture to display for an item, or clears the override with null.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>itemIndex</code></dt><dd>source index to which the override applies</dd>
+<dt><code>texture</code></dt><dd>device texture that supplies the viewer image, or null to restore the tile cache</dd>
+</dl>
+</section>
+<section class="symbol" id="ImageGallery.requestRedraw">
+<h3><span class="kind">method</span> ImageGallery.requestRedraw</h3>
+<pre class="signature"><code>public void requestRedraw(double durationMs = 200.0)</code></pre>
+<p>Marks the gallery for rendering on the next frame.</p>
+</section>
+<section class="symbol" id="ImageGallery.setVisibleOrder">
+<h3><span class="kind">method</span> ImageGallery.setVisibleOrder</h3>
+<pre class="signature"><code>public void setVisibleOrder(Vector&lt;int&gt; order)</code></pre>
+<p>Replaces the visible source-index ordering used for layout and navigation.</p>
+</section>
+<section class="symbol" id="ImageGallery.setLayout">
+<h3><span class="kind">method</span> ImageGallery.setLayout</h3>
+<pre class="signature"><code>public void setLayout(ImageGridLayout layout)</code></pre>
+<p>Dynamic runtime style and layout switching (zero texture re-upload or re-decode).</p>
+</section>
+<section class="symbol" id="ImageGallery.setFixedAspect">
+<h3><span class="kind">method</span> ImageGallery.setFixedAspect</h3>
+<pre class="signature"><code>public void setFixedAspect(float aspect)</code></pre>
+<p>Selects a fixed cell aspect ratio for grid layout.</p>
+</section>
+<section class="symbol" id="ImageGallery.setFit">
+<h3><span class="kind">method</span> ImageGallery.setFit</h3>
+<pre class="signature"><code>public void setFit(ImageGridFit fit)</code></pre>
+<p>Selects the fit mode used when painting a photograph in a tile.</p>
+</section>
+<section class="symbol" id="ImageGallery.setShape">
+<h3><span class="kind">method</span> ImageGallery.setShape</h3>
+<pre class="signature"><code>public void setShape(ImageGridShape shape)</code></pre>
+<p>Selects the clipping shape used for grid thumbnails.</p>
+</section>
+<section class="symbol" id="ImageGallery.setCornerRadius">
+<h3><span class="kind">method</span> ImageGallery.setCornerRadius</h3>
+<pre class="signature"><code>public void setCornerRadius(float logicalPt)</code></pre>
+<p>Sets the radius used to round the panel or tile corners.</p>
+</section>
+<section class="symbol" id="ImageGallery.setGap">
+<h3><span class="kind">method</span> ImageGallery.setGap</h3>
+<pre class="signature"><code>public void setGap(float logicalPt)</code></pre>
+<p>Updates the spacing between neighboring grid tiles.</p>
+</section>
+<section class="symbol" id="ImageGallery.setTargetTileSize">
+<h3><span class="kind">method</span> ImageGallery.setTargetTileSize</h3>
+<pre class="signature"><code>public void setTargetTileSize(float logicalPt)</code></pre>
+<p>Changes the target tile dimension used to calculate the visible grid.</p>
+</section>
+<section class="symbol" id="ImageGallery.adjustTileSizeByFactor">
+<h3><span class="kind">method</span> ImageGallery.adjustTileSizeByFactor</h3>
+<pre class="signature"><code>public void adjustTileSizeByFactor(double factor)</code></pre>
+<p>Scales the current target tile size relative to its previous value.</p>
+</section>
+<section class="symbol" id="ImageGallery.invalidateItem">
+<h3><span class="kind">method</span> ImageGallery.invalidateItem</h3>
+<pre class="signature"><code>public void invalidateItem(int itemIndex)</code></pre>
+<p>Discards cached image state for a changed item and schedules fresh content.</p>
+</section>
+<section class="symbol" id="ImageGallery.onScreenChanged">
+<h3><span class="kind">method</span> ImageGallery.onScreenChanged</h3>
+<pre class="signature"><code>public void onScreenChanged(WindowState state)</code></pre>
+<p>Updates cached display refresh cadence from a window state snapshot.</p>
+</section>
+<section class="symbol" id="ImageGallery.onWindowStateChanged">
+<h3><span class="kind">method</span> ImageGallery.onWindowStateChanged</h3>
+<pre class="signature"><code>public void onWindowStateChanged(WindowState state)</code></pre>
+<p>Wakes the display link when window dimensions or scale change while dormant at 0 Hz.</p>
+</section>
+<section class="symbol" id="ImageGallery.displayPeriodMs">
+<h3><span class="kind">method</span> ImageGallery.displayPeriodMs</h3>
+<pre class="signature"><code>public double displayPeriodMs()</code></pre>
+<p>Current display refresh period in milliseconds derived from the window's live screen state.</p>
+</section>
+<section class="symbol" id="ImageGallery.jumpToVisiblePosition">
+<h3><span class="kind">method</span> ImageGallery.jumpToVisiblePosition</h3>
+<pre class="signature"><code>public void jumpToVisiblePosition(int pos)</code></pre>
+<p>Scrolls to the item at the requested position in the visible order.</p>
+</section>
+<section class="symbol" id="ImageGallery.openViewer">
+<h3><span class="kind">method</span> ImageGallery.openViewer</h3>
+<pre class="signature"><code>public void openViewer(int itemIndex)</code></pre>
+<p>Opens the single-image viewer at a source item index.</p>
+</section>
+<section class="symbol" id="ImageGallery.dismissViewer">
+<h3><span class="kind">method</span> ImageGallery.dismissViewer</h3>
+<pre class="signature"><code>public void dismissViewer()</code></pre>
+<p>Starts dismissal of the single-image viewer.</p>
+</section>
+<section class="symbol" id="ImageGallery.closeViewer">
+<h3><span class="kind">method</span> ImageGallery.closeViewer</h3>
+<pre class="signature"><code>public void closeViewer()</code></pre>
+<p>Returns from the viewer to the grid.</p>
+</section>
+<section class="symbol" id="ImageGallery.onPointer">
+<h3><span class="kind">method</span> ImageGallery.onPointer</h3>
+<pre class="signature"><code>public bool onPointer(AppPointerEvent ev)</code></pre>
+<p>Routes native pointer input through the current gallery mode.</p>
+</section>
+<section class="symbol" id="ImageGallery.touches">
+<h3><span class="kind">method</span> ImageGallery.touches</h3>
+<pre class="signature"><code>public bool touches(AppTouchEvent event)</code></pre>
+<p>Handles viewer contacts in the gallery's own subscription scope.</p>
+</section>
+<section class="symbol" id="ImageGallery.touchGesture">
+<h3><span class="kind">method</span> ImageGallery.touchGesture</h3>
+<pre class="signature"><code>public bool touchGesture(AppTouchEvent event)</code></pre>
+<p>Routes a compositor's simultaneous pan and pinch through the same pager.</p>
+</section>
+<section class="symbol" id="ImageGallery.onScroll">
+<h3><span class="kind">method</span> ImageGallery.onScroll</h3>
+<pre class="signature"><code>public bool onScroll(AppScrollEvent ev)</code></pre>
+<p>Routes scroll input to the grid, scrubber or active viewer.</p>
+</section>
+<section class="symbol" id="ImageGallery.onMagnify">
+<h3><span class="kind">method</span> ImageGallery.onMagnify</h3>
+<pre class="signature"><code>public bool onMagnify(AppMagnifyEvent ev)</code></pre>
+<p>Routes magnification input to grid sizing or viewer zoom.</p>
+</section>
+<section class="symbol" id="ImageGallery.onKey">
+<h3><span class="kind">method</span> ImageGallery.onKey</h3>
+<pre class="signature"><code>public bool onKey(AppKeyboardEvent ev)</code></pre>
+<p>Handles gallery navigation keys and any registered client key handler.</p>
+</section>
+<section class="symbol" id="ImageGallery.renderNow">
+<h3><span class="kind">method</span> ImageGallery.renderNow</h3>
+<pre class="signature"><code>public void renderNow()</code></pre>
+<p>Render one GPU frame now (right after resizing the view to open a side panel, say) without scheduling a second steady-state frame.</p>
+</section>
+<section class="symbol" id="ImageGallery.run">
+<h3><span class="kind">method</span> ImageGallery.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Renders the initial frame and drives subsequent animation frames via the window's demand-driven display link.</p>
+</section>
+<section class="symbol" id="ImageGallery.displayFrame">
+<h3><span class="kind">method</span> ImageGallery.displayFrame</h3>
+<pre class="signature"><code>public void displayFrame(DisplayFrameEvent event)</code></pre>
+<p>Receives a display-synchronized frame tick from the window's OS display link.</p>
+</section>
+<section class="symbol" id="ImageGallery.close">
+<h3><span class="kind">method</span> ImageGallery.close</h3>
+<pre class="signature"><code>@ui(allowBlocking) public void close()</code></pre>
+<p>Releases the gallery's native registrations, tile pipeline and GPU resources.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIDP · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li class="current"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+<ul>
+<li><a href="../../Hardware/Bluetooth/Bluetooth.html">Bluetooth</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAdapter.html">BluetoothAdapter</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothAddress.html">BluetoothAddress</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothHID.html">BluetoothHID</a></li>
+<li><a href="../../Hardware/Bluetooth/BluetoothPairing.html">BluetoothPairing</a></li>
+<li><a href="../../Hardware/Bluetooth/HIDP.html">HIDP</a></li>
+<li><a href="../../Hardware/Bluetooth/L2CAP.html">L2CAP</a></li>
+<li><a href="../../Hardware/Bluetooth/LowEnergy.html">LowEnergy</a></li>
+<li><a href="../../Hardware/Bluetooth/WindowsRFCOMM.html">WindowsRFCOMM</a></li>
+</ul>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HIDP</h1>
+<p class="crumbs"><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a></p>
+<pre class="import"><code>import Library.Hardware.Bluetooth.HIDP;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The Bluetooth HID protocol (HIDP) from the device's side, and the service record a HID device publishes.</p>
+<p>A HIDP message starts with one header byte: the message kind (<code>HIDPMessage</code>) in the high four bits and a parameter in the low four. The host asks on the control channel (L2CAP PSM 0x11) and the device answers there; reports flow on the interrupt channel (PSM 0x13) as DATA messages: 0xA1 and the report for input, 0xA2 and the report for output. Logic and text only: the channels that carry the messages are <code>BluetoothHIDDevice</code>'s, so this builds on every target.</p>
+<h4>Example: A device answering the host</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.Bluetooth.HIDP;
+import Library.Hardware.HID.HIDDevice;
+
+/* One unnumbered input report: a byte of button bits. */
+class Buttons implements IHIDDevice {
+	public int pressed = 0;
+
+	public Bytes reportDescriptor() { return Bytes.fromHex(&quot;05010905a101750895018100c0&quot;) ?? Bytes(); }
+
+	public bool getReport(int kind, int id, Bytes report) {
+		if (kind != HID_REPORT_INPUT) { return false; }
+		report.append(self.pressed);
+		return true;
+	}
+
+	public bool setReport(int kind, int id, Bytes report) { return false; }
+
+	public bool nextInput(Bytes report) {
+		report.append(self.pressed);
+		return true;
+	}
+}
+
+int main() {
+	Buttons buttons = Buttons();
+	buttons.pressed = 5;
+	HIDPDevice device = HIDPDevice(buttons);
+	Bytes request = Bytes();
+	request.append(0x41);
+	Bytes reply = device.control(request);
+	if (reply.length != 2 || reply.get(0) != 0xA1 || reply.get(1) != 5) { return 1; }
+	Bytes input = Bytes();
+	if (!device.nextInput(input) || input.get(0) != 0xA1 || input.get(1) != 5) { return 1; }
+	Bytes unplug = Bytes();
+	unplug.append(0x15);
+	if (!device.control(unplug).isEmpty() || !device.unplugged()) { return 1; }
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#HIDPMessage"><code>HIDPMessage</code></a> <span class="kind">enum</span> The message kinds of HIDP: the high four bits of a message's header byte.</li>
+<li><a href="#HIDPResult"><code>HIDPResult</code></a> <span class="kind">enum</span> The result codes a HANDSHAKE message carries in its low four bits.</li>
+<li><a href="#HIDPControl"><code>HIDPControl</code></a> <span class="kind">enum</span> The commands a CONTROL message carries in its low four bits.</li>
+<li><a href="#HIDPDevice"><code>HIDPDevice</code></a> <span class="kind">class</span> The device side of HIDP for one connection to a host: turns the host's messages into calls on an <code>IHIDDevice</code> and frames the device's reports.</li>
+<li><a href="#BluetoothHIDRecord"><code>BluetoothHIDRecord</code></a> <span class="kind">class</span> What a host learns about a HID device before it connects: the service record, as the XML BlueZ registers.</li>
+</ul>
+<section class="symbol" id="HIDPMessage">
+<h2><span class="kind">enum</span> HIDPMessage</h2>
+<pre class="signature"><code>enum HIDPMessage</code></pre>
+<p>The message kinds of HIDP: the high four bits of a message's header byte.</p>
+<section class="symbol" id="HIDPMessage.HIDP_HANDSHAKE">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_HANDSHAKE</h3>
+<pre class="signature"><code>HIDP_HANDSHAKE = 0x0</code></pre>
+<p>The device's answer to a request: a <code>HIDPResult</code> in the low bits.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_CONTROL">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_CONTROL</h3>
+<pre class="signature"><code>HIDP_CONTROL = 0x1</code></pre>
+<p>A command with a <code>HIDPControl</code> in the low bits.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_GET_REPORT">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_GET_REPORT</h3>
+<pre class="signature"><code>HIDP_GET_REPORT = 0x4</code></pre>
+<p>The host asks for a report: the report kind in the low two bits, and bit 3 set when a two-byte little-endian length limit follows.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_SET_REPORT">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_SET_REPORT</h3>
+<pre class="signature"><code>HIDP_SET_REPORT = 0x5</code></pre>
+<p>The host sends an output or feature report: its kind in the low two bits.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_GET_PROTOCOL">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_GET_PROTOCOL</h3>
+<pre class="signature"><code>HIDP_GET_PROTOCOL = 0x6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_SET_PROTOCOL">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_SET_PROTOCOL</h3>
+<pre class="signature"><code>HIDP_SET_PROTOCOL = 0x7</code></pre>
+<p>The host chooses the boot (0) or report (1) protocol in the low bit.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_GET_IDLE">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_GET_IDLE</h3>
+<pre class="signature"><code>HIDP_GET_IDLE = 0x8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_SET_IDLE">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_SET_IDLE</h3>
+<pre class="signature"><code>HIDP_SET_IDLE = 0x9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPMessage.HIDP_DATA">
+<h3><span class="kind">value</span> HIDPMessage.HIDP_DATA</h3>
+<pre class="signature"><code>HIDP_DATA = 0xA</code></pre>
+<p>A report or a requested value: the report kind in the low two bits.</p>
+</section>
+</section>
+<section class="symbol" id="HIDPResult">
+<h2><span class="kind">enum</span> HIDPResult</h2>
+<pre class="signature"><code>enum HIDPResult</code></pre>
+<p>The result codes a HANDSHAKE message carries in its low four bits.</p>
+<section class="symbol" id="HIDPResult.HIDP_SUCCESSFUL">
+<h3><span class="kind">value</span> HIDPResult.HIDP_SUCCESSFUL</h3>
+<pre class="signature"><code>HIDP_SUCCESSFUL = 0x0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPResult.HIDP_NOT_READY">
+<h3><span class="kind">value</span> HIDPResult.HIDP_NOT_READY</h3>
+<pre class="signature"><code>HIDP_NOT_READY = 0x1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPResult.HIDP_INVALID_REPORT_ID">
+<h3><span class="kind">value</span> HIDPResult.HIDP_INVALID_REPORT_ID</h3>
+<pre class="signature"><code>HIDP_INVALID_REPORT_ID = 0x2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPResult.HIDP_UNSUPPORTED_REQUEST">
+<h3><span class="kind">value</span> HIDPResult.HIDP_UNSUPPORTED_REQUEST</h3>
+<pre class="signature"><code>HIDP_UNSUPPORTED_REQUEST = 0x3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPResult.HIDP_INVALID_PARAMETER">
+<h3><span class="kind">value</span> HIDPResult.HIDP_INVALID_PARAMETER</h3>
+<pre class="signature"><code>HIDP_INVALID_PARAMETER = 0x4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="HIDPControl">
+<h2><span class="kind">enum</span> HIDPControl</h2>
+<pre class="signature"><code>enum HIDPControl</code></pre>
+<p>The commands a CONTROL message carries in its low four bits.</p>
+<section class="symbol" id="HIDPControl.HIDP_SUSPEND">
+<h3><span class="kind">value</span> HIDPControl.HIDP_SUSPEND</h3>
+<pre class="signature"><code>HIDP_SUSPEND = 0x3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPControl.HIDP_EXIT_SUSPEND">
+<h3><span class="kind">value</span> HIDPControl.HIDP_EXIT_SUSPEND</h3>
+<pre class="signature"><code>HIDP_EXIT_SUSPEND = 0x4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HIDPControl.HIDP_VIRTUAL_CABLE_UNPLUG">
+<h3><span class="kind">value</span> HIDPControl.HIDP_VIRTUAL_CABLE_UNPLUG</h3>
+<pre class="signature"><code>HIDP_VIRTUAL_CABLE_UNPLUG = 0x5</code></pre>
+<p>The sender has dropped the pairing; the other side should forget it too and not reconnect.</p>
+</section>
+</section>
+<section class="symbol" id="HIDPDevice">
+<h2><span class="kind">class</span> HIDPDevice</h2>
+<pre class="signature"><code>class HIDPDevice</code></pre>
+<p>The device side of HIDP for one connection to a host: turns the host's messages into calls on an <code>IHIDDevice</code> and frames the device's reports.</p>
+<p>It does no I/O. The caller passes in each message that arrives and sends back what comes out. It keeps the protocol state of one connection (suspended, unplugged, protocol mode, idle rate), so make a new one for each host connection, as <code>BluetoothHIDDevice</code> does.</p>
+<p class="see">See also: <a href="../../Hardware/Bluetooth/BluetoothHID.html#BluetoothHIDDevice"><code>BluetoothHIDDevice</code></a></p>
+<section class="symbol" id="HIDPDevice.HIDPDevice">
+<h3><span class="kind">constructor</span> HIDPDevice.HIDPDevice</h3>
+<pre class="signature"><code>public HIDPDevice(IHIDDevice device)</code></pre>
+<p>Speaks HIDP for <code>device</code>.</p>
+<p>Reads the device's report descriptor once, here, to learn whether its reports are numbered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>device</code></dt><dd>the device to serve; it is kept, not copied</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;HIDP needs a device&quot; when <code>device</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="HIDPDevice.handshake">
+<h3><span class="kind">method</span> HIDPDevice.handshake</h3>
+<pre class="signature"><code>class Bytes handshake(int result)</code></pre>
+<p>A HANDSHAKE message.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>result</code></dt><dd>a <code>HIDPResult</code>; only its low four bits are used</dd>
+</dl>
+<h4>Returns</h4>
+<p>the one-byte message</p>
+</section>
+<section class="symbol" id="HIDPDevice.unplugged">
+<h3><span class="kind">method</span> HIDPDevice.unplugged</h3>
+<pre class="signature"><code>public bool unplugged()</code></pre>
+<p>Whether the host unplugged the virtual cable: it has dropped the pairing, and the device should not reconnect to it.</p>
+<h4>Returns</h4>
+<p>true once a VIRTUAL_CABLE_UNPLUG control message arrived</p>
+</section>
+<section class="symbol" id="HIDPDevice.suspended">
+<h3><span class="kind">method</span> HIDPDevice.suspended</h3>
+<pre class="signature"><code>public bool suspended()</code></pre>
+<p>Whether the host has asked the device to suspend.</p>
+<h4>Returns</h4>
+<p>true after SUSPEND until EXIT_SUSPEND; the device keeps working either way, and serving less while suspended is its choice</p>
+</section>
+<section class="symbol" id="HIDPDevice.control">
+<h3><span class="kind">method</span> HIDPDevice.control</h3>
+<pre class="signature"><code>public Bytes control(Bytes message)</code></pre>
+<p>Handles one message from the control channel.</p>
+<p>GET_REPORT asks the device for the report and answers with a DATA message, cut to the host's length limit when it gives one. A report the device refuses gets HANDSHAKE INVALID_REPORT_ID, and a request for numbered reports without its ID byte gets INVALID_PARAMETER.</p>
+<p>SET_REPORT hands an output or feature report to the device and answers HANDSHAKE SUCCESSFUL, or INVALID_REPORT_ID when the device refuses it; an input report gets INVALID_PARAMETER.</p>
+<p>GET_PROTOCOL and GET_IDLE answer with a DATA message holding the stored value, and SET_PROTOCOL and SET_IDLE store it and answer SUCCESSFUL; the device itself never sees them. CONTROL messages change <code>suspended</code> and <code>unplugged</code>, and they and HANDSHAKE messages get no reply. Any other kind gets HANDSHAKE UNSUPPORTED_REQUEST.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the message as received, header byte first</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply to send back on the control channel, empty when the message has none or <code>message</code> is null or empty</p>
+</section>
+<section class="symbol" id="HIDPDevice.interrupt">
+<h3><span class="kind">method</span> HIDPDevice.interrupt</h3>
+<pre class="signature"><code>public void interrupt(Bytes? message)</code></pre>
+<p>Handles one message from the interrupt channel: an output report for the device.</p>
+<p>A message that is not a DATA output message (header 0xA2) with at least one report byte is ignored, as is the device's answer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the message as received, header byte first</dd>
+</dl>
+</section>
+<section class="symbol" id="HIDPDevice.nextInput">
+<h3><span class="kind">method</span> HIDPDevice.nextInput</h3>
+<pre class="signature"><code>public bool nextInput(Bytes message)</code></pre>
+<p>Appends the device's next input report, framed for the interrupt channel, to <code>message</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the buffer to append the header byte 0xA1 and the report to</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, appending nothing, when the device has no report due</p>
+</section>
+<section class="symbol" id="HIDPDevice.unplug">
+<h3><span class="kind">method</span> HIDPDevice.unplug</h3>
+<pre class="signature"><code>class Bytes unplug()</code></pre>
+<p>The message that tells the host the pairing is gone on this side: CONTROL VIRTUAL_CABLE_UNPLUG, for the control channel.</p>
+<h4>Returns</h4>
+<p>the one-byte message 0x15</p>
+</section>
+</section>
+<section class="symbol" id="BluetoothHIDRecord">
+<h2><span class="kind">class</span> BluetoothHIDRecord</h2>
+<pre class="signature"><code>class BluetoothHIDRecord</code></pre>
+<p>What a host learns about a HID device before it connects: the service record, as the XML BlueZ registers.</p>
+<p>Fill it in, then pass <code>xml()</code> to <code>BluetoothAdapter.publish</code> with the HID profile's UUID, &quot;00001124-0000-1000-8000-00805f9b34fb&quot;.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.Bluetooth.HIDP;
+
+Bytes? descriptor = Bytes.fromHex(&quot;05010905a101750895018100c0&quot;);
+if (descriptor == null) { return 1; }
+BluetoothHIDRecord record = BluetoothHIDRecord(&quot;Pad&quot;, descriptor).identified(0x1209, 0x0001, 0x0100).described(&quot;A gamepad&quot;, &quot;Example &amp; Co&quot;);
+if (record.deviceID() != &quot;usb:1209:0001:0100&quot;) { return 1; }
+string xml = record.xml();
+if (!xml.contains(&quot;&lt;uuid value=\&quot;0x1124\&quot; /&gt;&quot;) || !xml.contains(&quot;Example &amp;amp; Co&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="BluetoothHIDRecord.name">
+<h3><span class="kind">field</span> BluetoothHIDRecord.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The service name hosts show for the device.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.description">
+<h3><span class="kind">field</span> BluetoothHIDRecord.description</h3>
+<pre class="signature"><code>public string description</code></pre>
+<p>The service description; empty by default.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.provider">
+<h3><span class="kind">field</span> BluetoothHIDRecord.provider</h3>
+<pre class="signature"><code>public string provider</code></pre>
+<p>The provider name, usually the maker; empty by default.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.subclass">
+<h3><span class="kind">field</span> BluetoothHIDRecord.subclass</h3>
+<pre class="signature"><code>public int subclass</code></pre>
+<p>The Bluetooth minor device class bits a HID device reports, such as 0x08 for a gamepad.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.vendor">
+<h3><span class="kind">field</span> BluetoothHIDRecord.vendor</h3>
+<pre class="signature"><code>public int vendor</code></pre>
+<p>The USB vendor ID hosts match drivers on; 0 until <code>identified</code>.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.product">
+<h3><span class="kind">field</span> BluetoothHIDRecord.product</h3>
+<pre class="signature"><code>public int product</code></pre>
+<p>The USB product ID; 0 until <code>identified</code>.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.version">
+<h3><span class="kind">field</span> BluetoothHIDRecord.version</h3>
+<pre class="signature"><code>public int version</code></pre>
+<p>The product version; 0 until <code>identified</code>.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.descriptor">
+<h3><span class="kind">field</span> BluetoothHIDRecord.descriptor</h3>
+<pre class="signature"><code>public Bytes descriptor</code></pre>
+<p>The report descriptor the record carries.</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.BluetoothHIDRecord">
+<h3><span class="kind">constructor</span> BluetoothHIDRecord.BluetoothHIDRecord</h3>
+<pre class="signature"><code>public BluetoothHIDRecord(string name, Bytes descriptor)</code></pre>
+<p>Starts a record for a device with the given name and report descriptor.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the service name hosts show</dd>
+<dt><code>descriptor</code></dt><dd>the device's report descriptor; it is copied</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A HID service record needs a report descriptor&quot; when <code>descriptor</code> is null or empty</li>
+</ul>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.identified">
+<h3><span class="kind">method</span> BluetoothHIDRecord.identified</h3>
+<pre class="signature"><code>public BluetoothHIDRecord identified(int vendor, int product, int version)</code></pre>
+<p>Sets the USB-style identity hosts match drivers on (the Device ID profile). Each value keeps its low 16 bits.</p>
+<p>The identity is not part of <code>xml()</code>; it reaches hosts through BlueZ's <code>DeviceID</code> setting, which <code>deviceID</code> spells.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>vendor</code></dt><dd>the USB vendor ID</dd>
+<dt><code>product</code></dt><dd>the USB product ID</dd>
+<dt><code>version</code></dt><dd>the product version, as in 0x0100 for 1.0</dd>
+</dl>
+<h4>Returns</h4>
+<p>this record, for chaining</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.described">
+<h3><span class="kind">method</span> BluetoothHIDRecord.described</h3>
+<pre class="signature"><code>public BluetoothHIDRecord described(string description, string provider)</code></pre>
+<p>Sets the service description and provider name.</p>
+<h4>Returns</h4>
+<p>this record, for chaining</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.hex">
+<h3><span class="kind">method</span> BluetoothHIDRecord.hex</h3>
+<pre class="signature"><code>class string hex(int value, int digits)</code></pre>
+<p>Lower-case hexadecimal digits of a value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the value; bits above the requested digits are dropped</dd>
+<dt><code>digits</code></dt><dd>how many digits to write</dd>
+</dl>
+<h4>Returns</h4>
+<p>exactly <code>digits</code> digits, without a prefix</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.escaped">
+<h3><span class="kind">method</span> BluetoothHIDRecord.escaped</h3>
+<pre class="signature"><code>class string escaped(string text)</code></pre>
+<p>Text made safe inside an XML attribute: <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> and <code>&quot;</code> become entity references.</p>
+<h4>Returns</h4>
+<p>the escaped text</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.deviceID">
+<h3><span class="kind">method</span> BluetoothHIDRecord.deviceID</h3>
+<pre class="signature"><code>public string deviceID()</code></pre>
+<p>The identity as BlueZ's <code>DeviceID</code> setting spells it.</p>
+<h4>Returns</h4>
+<p>&quot;usb:&quot; and the vendor, product and version as four upper-case hex digits each, such as &quot;usb:1209:0001:0100&quot;</p>
+</section>
+<section class="symbol" id="BluetoothHIDRecord.xml">
+<h3><span class="kind">method</span> BluetoothHIDRecord.xml</h3>
+<pre class="signature"><code>public string xml()</code></pre>
+<p>The HID service record as BlueZ's XML: L2CAP control (0x11) and interrupt (0x13) channels, HID 1.1, virtual cable, reconnect initiated by the device, and the report descriptor.</p>
+<p>The name, description and provider are escaped for XML. The record says the device is not a boot device and not normally connectable.</p>
+<h4>Returns</h4>
+<p>the record, an XML document ending in a newline</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

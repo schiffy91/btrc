@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li class="current"><a href="../../Media/Audio/index.html">Media.Audio</a>
+<ul>
+<li><a href="../../Media/Audio/Audio.html">Audio</a></li>
+<li><a href="../../Media/Audio/AudioDevice.html">AudioDevice</a></li>
+<li><a href="../../Media/Audio/RealtimeAudio.html">RealtimeAudio</a></li>
+<li><a href="../../Media/Audio/RealtimeAudioRouter.html">RealtimeAudioRouter</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Audio</h1>
+<p class="crumbs"><a href="../../Media/Audio/index.html">Media.Audio</a></p>
+<pre class="import"><code>import Library.Media.Audio;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Opens the audio device provider of the platform the program is compiled for.</p>
+<p><code>Audio.createDevice()</code> returns a <code>PlatformAudioDeviceProvider</code> that drives the platform's own audio API; programs use it through the portable types in <code>AudioDevice</code> and never name a platform module.</p>
+<p>On macOS the provider uses CoreAudio. Devices are the HAL's audio objects, identified by their device UID. A session runs an AUHAL output unit, and an input and an output on two different devices are joined in a private aggregate device for the session's lifetime. The program runs on CoreAudio's I/O thread, in blocks no larger than the requested buffer size: a larger native callback is split into several blocks.</p>
+<p>On Linux the provider uses the kernel's ALSA PCM interface directly (no ALSA or PulseAudio library is linked). It lists the cards in <code>/proc/asound</code>, under ids such as <code>hw:0,0</code>, <code>plughw:CARD=Loopback,DEV=0</code> and <code>sysdefault:CARD=Loopback</code>. A raw <code>hw:</code> device needs a rate and period the hardware supports and admits one opener; the <code>plughw:</code> and <code>sysdefault:</code> entries convert the sample format and rate. <code>default</code>, <code>pulse</code> and <code>pipewire</code> reach a PulseAudio or PipeWire server over its native socket, found through <code>PULSE_SERVER</code> or <code>XDG_RUNTIME_DIR/pulse/native</code>, and <code>jack</code> targets the JACK ports such a server exposes. Without a server, <code>default</code> is the first kernel capture and playback devices. A self-contained ALSA configuration file named by <code>ALSA_CONFIG_PATH</code> can redefine these ids as a null PCM or a raw float file. Each session runs one worker thread that reads a capture period, calls the program and writes a playback period, so every block has exactly the requested buffer size. The worker asks for <code>SCHED_FIFO</code> priority and keeps normal priority when the system refuses. Opening a session changes no setting another program sees.</p>
+<p class="callout full"><span class="badge full" title="Windows: full">Windows</span> <strong>full</strong> WASAPI enumerates active MMDevice endpoints and delivers audio on an event-driven MMCSS thread. Shared mode negotiates the endpoint's engine period through IAudioClient3 when available. An exclusive request opens both selected endpoints in exclusive mode.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> AVAudioSession and RemoteIO serve the active output route. iOS exposes no hardware-exclusive stream request. An input stream requires microphone permission. Ports on the current route supply output. Available input ports can be selected by their UIDs. On Android 26 and later, AudioManager enumerates app-visible devices and AAudio runs low-latency streams. The activity supplies its application context. Opening a microphone requires the RECORD_AUDIO runtime permission.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> AAudio requires API level 26. A device can deny an exclusive stream or lack an input until a microphone is available.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> WebAssembly browser builds have no native audio device provider in this package.</p>
+<ul class="contents">
+<li><a href="#Audio"><code>Audio</code></a> <span class="kind">class</span> The entry point that opens this platform's audio device provider.</li>
+</ul>
+<section class="symbol" id="Audio">
+<h2><span class="kind">class</span> Audio</h2>
+<pre class="signature"><code>class Audio</code></pre>
+<p>The entry point that opens this platform's audio device provider.</p>
+<p>Listing the devices:</p>
+<pre><code>import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+
+var opened = Audio.createDevice();
+if (!opened.succeeded()) {
+	print(f&quot;no audio: {opened.message()}&quot;);
+	return 1;
+}
+IAudioDeviceProvider provider = opened.provider();
+var listed = provider.inventory();
+if (!listed.succeeded()) { return 1; }
+AudioDeviceInventory inventory = listed.inventory();
+for (int index = 0; index &lt; inventory.length; index++) {
+	AudioDeviceDescriptor device = inventory.at(index);
+	print(f&quot;{device.id()}: {device.name()} ({device.inputChannels()} in, {device.outputChannels()} out)&quot;);
+}
+if (provider.close() != AUDIO_DEVICE_OK) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../Media/Audio/AudioDevice.html#PlatformAudioDeviceProvider"><code>PlatformAudioDeviceProvider</code></a></p>
+<section class="symbol" id="Audio.createDevice">
+<h3><span class="kind">method</span> Audio.createDevice</h3>
+<pre class="signature"><code>class AudioDeviceProviderOpenResult createDevice()</code></pre>
+<p>Opens the device provider for the platform the program was compiled for and reads its first inventory.</p>
+<p>The provider belongs to the calling thread and must outlive the sessions it opens: close each session, then the provider. Destroying a provider whose session is still open throws.</p>
+<h4>Returns</h4>
+<p>the open provider, or a failure carrying the status of the first inventory: <code>AUDIO_DEVICE_UNAVAILABLE</code> when the system's device list cannot be read, or on Linux when neither a PCM device nor a sound server can be opened</p>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> Opening a session sets the chosen devices' nominal sample rate and buffer size to the request's, which every other program using those devices hears, and puts the old values back when the session closes. To leave a device as it is, request the rate and buffer size its <code>streamCapability()</code> reports as current.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

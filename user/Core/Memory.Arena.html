@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory.Arena · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Memory.Arena</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Memory.Arena;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bump-allocating scratch arena for short-lived per-frame and per-pass data.</p>
+<p><code>Arena</code> grows in contiguous chunks (64 KiB by default) and releases all allocations in O(1) via <code>reset()</code> or scoped <code>mark()</code> / <code>resetTo()</code>. Allocation bumps one pointer with zero per-item <code>malloc</code> and zero ARC refcounting. Every <code>ArenaBytes</code> and <code>ArenaSlice&lt;T&gt;</code> carries an arena epoch and chunk range so stale views after <code>reset()</code>, <code>resetTo()</code> or <code>free()</code> are rejected cleanly.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Memory.Arena;
+
+Arena scratch = Arena(4096);
+ArenaBytes header = scratch.allocBytes(16, 16);
+scratch.setByte(header, 0, 0xAB);
+ArenaMark mark = scratch.mark();
+ArenaBytes temp = scratch.allocBytes(64, 8);
+if (!scratch.isValid(temp) || scratch.getByte(header, 0) != 0xAB) { return 1; }
+scratch.resetTo(mark);
+if (scratch.isValid(temp) || !scratch.isValid(header)) { return 1; }
+scratch.reset();
+if (scratch.isValid(header) || scratch.usedBytes != 0) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ArenaMark"><code>ArenaMark</code></a> <span class="kind">struct</span> Saved cursor inside an <code>Arena</code> for scoped <code>resetTo()</code> rewinds.</li>
+<li><a href="#ArenaBytes"><code>ArenaBytes</code></a> <span class="kind">struct</span> Value handle to a byte range carved from an <code>Arena</code>.</li>
+<li><a href="#ArenaChunk"><code>ArenaChunk</code></a> <span class="kind">struct</span> Internal chunk record backing an <code>Arena</code>.</li>
+<li><a href="#Arena"><code>Arena</code></a> <span class="kind">class</span> Contiguous bump-allocating scratch arena with O(1) bulk reset.</li>
+<li><a href="#ArenaSlice"><code>ArenaSlice</code></a> <span class="kind">class</span> Bounds-checked, epoch-validated typed POD slice allocated inside an <code>Arena</code>.</li>
+</ul>
+<section class="symbol" id="ArenaMark">
+<h2><span class="kind">struct</span> ArenaMark</h2>
+<pre class="signature"><code>struct ArenaMark</code></pre>
+<p>Saved cursor inside an <code>Arena</code> for scoped <code>resetTo()</code> rewinds.</p>
+<section class="symbol" id="ArenaMark.chunkIndex">
+<h3><span class="kind">field</span> ArenaMark.chunkIndex</h3>
+<pre class="signature"><code>int chunkIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaMark.offset">
+<h3><span class="kind">field</span> ArenaMark.offset</h3>
+<pre class="signature"><code>size_t offset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaMark.epoch">
+<h3><span class="kind">field</span> ArenaMark.epoch</h3>
+<pre class="signature"><code>uint32_t epoch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArenaBytes">
+<h2><span class="kind">struct</span> ArenaBytes</h2>
+<pre class="signature"><code>struct ArenaBytes</code></pre>
+<p>Value handle to a byte range carved from an <code>Arena</code>.</p>
+<p>Returned by value with zero heap allocation. Use <code>Arena.isValid()</code>, <code>Arena.getByte()</code>, <code>Arena.setByte()</code>, <code>Arena.copyFromBytes()</code>, <code>Arena.toBytes()</code> or <code>Arena.withReadBytes()</code> to access it safely.</p>
+<section class="symbol" id="ArenaBytes.data">
+<h3><span class="kind">field</span> ArenaBytes.data</h3>
+<pre class="signature"><code>unsigned char* data</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaBytes.length">
+<h3><span class="kind">field</span> ArenaBytes.length</h3>
+<pre class="signature"><code>int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaBytes.epoch">
+<h3><span class="kind">field</span> ArenaBytes.epoch</h3>
+<pre class="signature"><code>uint32_t epoch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaBytes.chunkIndex">
+<h3><span class="kind">field</span> ArenaBytes.chunkIndex</h3>
+<pre class="signature"><code>int chunkIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaBytes.endOffset">
+<h3><span class="kind">field</span> ArenaBytes.endOffset</h3>
+<pre class="signature"><code>size_t endOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArenaChunk">
+<h2><span class="kind">struct</span> ArenaChunk</h2>
+<pre class="signature"><code>struct ArenaChunk</code></pre>
+<p>Internal chunk record backing an <code>Arena</code>.</p>
+<section class="symbol" id="ArenaChunk.data">
+<h3><span class="kind">field</span> ArenaChunk.data</h3>
+<pre class="signature"><code>unsigned char* data</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaChunk.capacity">
+<h3><span class="kind">field</span> ArenaChunk.capacity</h3>
+<pre class="signature"><code>size_t capacity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArenaChunk.used">
+<h3><span class="kind">field</span> ArenaChunk.used</h3>
+<pre class="signature"><code>size_t used</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Arena">
+<h2><span class="kind">class</span> Arena</h2>
+<pre class="signature"><code>class Arena</code></pre>
+<p>Contiguous bump-allocating scratch arena with O(1) bulk reset.</p>
+<p>One thread owns an <code>Arena</code>. Chunks stay allocated across <code>reset()</code> so steady-state frame and decode loops perform zero heap allocations. Call <code>trim()</code> to drop excess chunks after a transient spike, or <code>free()</code> to release all backing memory early.</p>
+<section class="symbol" id="Arena.Arena">
+<h3><span class="kind">constructor</span> Arena.Arena</h3>
+<pre class="signature"><code>@requires(chunkBytes &gt; 0 &amp;&amp; maxBytes &gt;= 0) @ensures(self._usedBytes == (size_t)0 &amp;&amp; self._capacityBytes == (size_t)0) public Arena(int chunkBytes = 65536, int maxBytes = 0)</code></pre>
+<p>Creates an arena with the given default chunk size and optional byte cap.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>chunkBytes</code></dt><dd>minimum size in bytes of each backing chunk (must be positive)</dd>
+<dt><code>maxBytes</code></dt><dd>hard total capacity cap in bytes, or 0 for unbounded</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Arena chunk size must be positive&quot; or &quot;Arena maxBytes must be non-negative&quot;</li>
+</ul>
+</section>
+<section class="symbol" id="Arena.epoch">
+<h3><span class="kind">method</span> Arena.epoch</h3>
+<pre class="signature"><code>public uint32_t epoch()</code></pre>
+<p>Current epoch counter; incremented on every <code>reset()</code> and <code>free()</code>.</p>
+</section>
+<section class="symbol" id="Arena.isLiveRange">
+<h3><span class="kind">method</span> Arena.isLiveRange</h3>
+<pre class="signature"><code>public bool isLiveRange(int chunkIndex, size_t endOffset)</code></pre>
+<p>Reports whether a chunk index and end offset still lie inside the live region.</p>
+</section>
+<section class="symbol" id="Arena.mark">
+<h3><span class="kind">method</span> Arena.mark</h3>
+<pre class="signature"><code>public ArenaMark mark()</code></pre>
+<p>Captures the current allocation cursor for a later <code>resetTo()</code>.</p>
+</section>
+<section class="symbol" id="Arena.reset">
+<h3><span class="kind">method</span> Arena.reset</h3>
+<pre class="signature"><code>@ensures(self._usedBytes == (size_t)0 &amp;&amp; self._epoch &gt; 0u) public void reset()</code></pre>
+<p>Rewinds all chunks to empty in O(1) while retaining allocated backing memory.</p>
+<p>Invalidates every previously issued <code>ArenaMark</code>, <code>ArenaBytes</code> and <code>ArenaSlice&lt;T&gt;</code>.</p>
+</section>
+<section class="symbol" id="Arena.resetTo">
+<h3><span class="kind">method</span> Arena.resetTo</h3>
+<pre class="signature"><code>public void resetTo(ArenaMark saved)</code></pre>
+<p>Rewinds the arena back to a saved <code>ArenaMark</code> without disturbing earlier allocations.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>saved</code></dt><dd>a mark captured from this arena since its last <code>reset()</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Arena mark is invalid or stale&quot; when the mark does not match this arena's state</li>
+</ul>
+</section>
+<section class="symbol" id="Arena.allocRaw">
+<h3><span class="kind">method</span> Arena.allocRaw</h3>
+<pre class="signature"><code>public void* allocRaw(size_t byteCount, size_t alignment = (size_t)8)</code></pre>
+<p>Allocates <code>byteCount</code> raw aligned bytes directly inside the arena with zero heap overhead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>byteCount</code></dt><dd>number of bytes to reserve</dd>
+<dt><code>alignment</code></dt><dd>power-of-two byte alignment up to 64</dd>
+</dl>
+<h4>Returns</h4>
+<p>pointer to the aligned storage, valid until the next <code>reset()</code>, <code>resetTo()</code> or <code>free()</code></p>
+</section>
+<section class="symbol" id="Arena.allocBytes">
+<h3><span class="kind">method</span> Arena.allocBytes</h3>
+<pre class="signature"><code>@requires(byteCount &gt;= 0 &amp;&amp; alignment &gt; 0 &amp;&amp; alignment &lt;= 64) @ensures(result.length == byteCount &amp;&amp; result.epoch == self._epoch) public ArenaBytes allocBytes(int byteCount, int alignment = 8)</code></pre>
+<p>Allocates a value-typed <code>ArenaBytes</code> handle with zero heap allocation.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>byteCount</code></dt><dd>non-negative byte count</dd>
+<dt><code>alignment</code></dt><dd>power-of-two byte alignment up to 64</dd>
+</dl>
+<h4>Returns</h4>
+<p>an epoch-tagged <code>ArenaBytes</code> view backed by this arena</p>
+</section>
+<section class="symbol" id="Arena.withBytes">
+<h3><span class="kind">method</span> Arena.withBytes</h3>
+<pre class="signature"><code>public void withBytes(int byteCount, int alignment, CFunction&lt;void, Span&lt;unsigned char&gt;&gt; body)</code></pre>
+<p>Allocates <code>byteCount</code> aligned bytes and invokes <code>body</code> with a non-escaping <code>Span&lt;unsigned char&gt;</code>.</p>
+</section>
+<section class="symbol" id="Arena.withReadBytes">
+<h3><span class="kind">method</span> Arena.withReadBytes</h3>
+<pre class="signature"><code>public void withReadBytes(ArenaBytes slice, CFunction&lt;void, Span&lt;const unsigned char&gt;&gt; body)</code></pre>
+<p>Validates <code>slice</code> and invokes <code>body</code> with a read-only <code>Span&lt;const unsigned char&gt;</code>.</p>
+</section>
+<section class="symbol" id="Arena.isValid">
+<h3><span class="kind">method</span> Arena.isValid</h3>
+<pre class="signature"><code>public bool isValid(ArenaBytes slice)</code></pre>
+<p>Reports whether <code>slice</code> still points to live memory in this arena.</p>
+</section>
+<section class="symbol" id="Arena.getByte">
+<h3><span class="kind">method</span> Arena.getByte</h3>
+<pre class="signature"><code>public int getByte(ArenaBytes slice, int index)</code></pre>
+<p>Reads one unsigned byte (0..255) from a live <code>ArenaBytes</code> slice.</p>
+</section>
+<section class="symbol" id="Arena.setByte">
+<h3><span class="kind">method</span> Arena.setByte</h3>
+<pre class="signature"><code>public void setByte(ArenaBytes slice, int index, int value)</code></pre>
+<p>Writes one byte (low 8 bits) into a live <code>ArenaBytes</code> slice.</p>
+</section>
+<section class="symbol" id="Arena.fillBytes">
+<h3><span class="kind">method</span> Arena.fillBytes</h3>
+<pre class="signature"><code>public void fillBytes(ArenaBytes slice, int value)</code></pre>
+<p>Fills every byte of a live <code>ArenaBytes</code> slice with <code>value &amp; 255</code>.</p>
+</section>
+<section class="symbol" id="Arena.copyFromBytes">
+<h3><span class="kind">method</span> Arena.copyFromBytes</h3>
+<pre class="signature"><code>public void copyFromBytes(ArenaBytes slice, Bytes source, int sourceOffset = 0, int count = -1)</code></pre>
+<p>Copies bytes from <code>source</code> into a live <code>ArenaBytes</code> slice.</p>
+</section>
+<section class="symbol" id="Arena.toBytes">
+<h3><span class="kind">method</span> Arena.toBytes</h3>
+<pre class="signature"><code>public Bytes toBytes(ArenaBytes slice)</code></pre>
+<p>Copies a live <code>ArenaBytes</code> slice into a standalone <code>Bytes</code> buffer.</p>
+</section>
+<section class="symbol" id="Arena.usedBytes">
+<h3><span class="kind">property</span> Arena.usedBytes</h3>
+<pre class="signature"><code>public int usedBytes</code></pre>
+<p>Allocated bytes currently live across chunks (including alignment padding).</p>
+</section>
+<section class="symbol" id="Arena.capacityBytes">
+<h3><span class="kind">property</span> Arena.capacityBytes</h3>
+<pre class="signature"><code>public int capacityBytes</code></pre>
+<p>Total backing capacity currently retained across all chunks.</p>
+</section>
+<section class="symbol" id="Arena.peakBytes">
+<h3><span class="kind">property</span> Arena.peakBytes</h3>
+<pre class="signature"><code>public int peakBytes</code></pre>
+<p>High-water mark of <code>usedBytes</code> observed since creation or the last <code>free()</code>.</p>
+</section>
+<section class="symbol" id="Arena.trim">
+<h3><span class="kind">method</span> Arena.trim</h3>
+<pre class="signature"><code>@requires(retainChunks &gt;= 0) @ensures(self._chunkCount &gt;= 0) public void trim(int retainChunks = 1)</code></pre>
+<p>Releases idle trailing chunks beyond <code>retainChunks</code> without disturbing live allocations.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>retainChunks</code></dt><dd>minimum number of chunks to keep allocated (at least 0)</dd>
+</dl>
+</section>
+<section class="symbol" id="Arena.free">
+<h3><span class="kind">method</span> Arena.free</h3>
+<pre class="signature"><code>@ensures(self._chunkCount == 0 &amp;&amp; self._usedBytes == (size_t)0 &amp;&amp; self._capacityBytes == (size_t)0) public void free()</code></pre>
+<p>Frees all backing chunks immediately and invalidates all outstanding slices and marks.</p>
+</section>
+</section>
+<section class="symbol" id="ArenaSlice">
+<h2><span class="kind">class</span> ArenaSlice</h2>
+<pre class="signature"><code>class ArenaSlice&lt;T&gt;</code></pre>
+<p>Bounds-checked, epoch-validated typed POD slice allocated inside an <code>Arena</code>.</p>
+<p><code>T</code> must be realtime POD without managed ownership (enforced at compile time, matching <code>OwnedBuffer&lt;T&gt;</code> and <code>SlabPool&lt;T&gt;</code>). All accesses verify that the owning <code>Arena</code> has not been reset or freed.</p>
+<section class="symbol" id="ArenaSlice.ArenaSlice">
+<h3><span class="kind">constructor</span> ArenaSlice.ArenaSlice</h3>
+<pre class="signature"><code>public ArenaSlice(Arena arena, int count)</code></pre>
+<p>Carves <code>count</code> zero-initialized elements of <code>T</code> from <code>arena</code>.</p>
+</section>
+<section class="symbol" id="ArenaSlice.length">
+<h3><span class="kind">property</span> ArenaSlice.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>Number of elements in this slice.</p>
+</section>
+<section class="symbol" id="ArenaSlice.isValid">
+<h3><span class="kind">method</span> ArenaSlice.isValid</h3>
+<pre class="signature"><code>public bool isValid()</code></pre>
+<p>Reports whether the backing <code>Arena</code> region is still live.</p>
+</section>
+<section class="symbol" id="ArenaSlice.get">
+<h3><span class="kind">method</span> ArenaSlice.get</h3>
+<pre class="signature"><code>public T get(int index)</code></pre>
+<p>Reads the element at <code>index</code>, throwing if the slice is stale or out of bounds.</p>
+</section>
+<section class="symbol" id="ArenaSlice.set">
+<h3><span class="kind">method</span> ArenaSlice.set</h3>
+<pre class="signature"><code>public void set(int index, T value)</code></pre>
+<p>Writes <code>value</code> at <code>index</code>, throwing if the slice is stale or out of bounds.</p>
+</section>
+<section class="symbol" id="ArenaSlice.fill">
+<h3><span class="kind">method</span> ArenaSlice.fill</h3>
+<pre class="signature"><code>public void fill(T value)</code></pre>
+<p>Sets every slot in this slice to <code>value</code>.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.Types · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.Types</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#SemanticValidationState"><code>SemanticValidationState</code></a> <span class="kind">class</span> </li>
+<li><a href="#TypeValidator"><code>TypeValidator</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="SemanticValidationState">
+<h2><span class="kind">class</span> SemanticValidationState</h2>
+<pre class="signature"><code>class SemanticValidationState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SemanticValidationState.analyzed">
+<h3><span class="kind">field</span> SemanticValidationState.analyzed</h3>
+<pre class="signature"><code>public Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.records">
+<h3><span class="kind">field</span> SemanticValidationState.records</h3>
+<pre class="signature"><code>public IValidationRecords? records</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.returnType">
+<h3><span class="kind">field</span> SemanticValidationState.returnType</h3>
+<pre class="signature"><code>public Node? returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.owner">
+<h3><span class="kind">field</span> SemanticValidationState.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.typeParams">
+<h3><span class="kind">field</span> SemanticValidationState.typeParams</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; typeParams</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.constGenericParams">
+<h3><span class="kind">field</span> SemanticValidationState.constGenericParams</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; constGenericParams</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.interfaces">
+<h3><span class="kind">field</span> SemanticValidationState.interfaces</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; interfaces</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.loopDepth">
+<h3><span class="kind">field</span> SemanticValidationState.loopDepth</h3>
+<pre class="signature"><code>public int loopDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.breakDepth">
+<h3><span class="kind">field</span> SemanticValidationState.breakDepth</h3>
+<pre class="signature"><code>public int breakDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.callable">
+<h3><span class="kind">field</span> SemanticValidationState.callable</h3>
+<pre class="signature"><code>public Node? callable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.previousStatement">
+<h3><span class="kind">field</span> SemanticValidationState.previousStatement</h3>
+<pre class="signature"><code>public Node? previousStatement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.standaloneExpression">
+<h3><span class="kind">field</span> SemanticValidationState.standaloneExpression</h3>
+<pre class="signature"><code>public Node? standaloneExpression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.parameterNames">
+<h3><span class="kind">field</span> SemanticValidationState.parameterNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; parameterNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.borrowedBindings">
+<h3><span class="kind">field</span> SemanticValidationState.borrowedBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; borrowedBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.localBindings">
+<h3><span class="kind">field</span> SemanticValidationState.localBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; localBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.weakBindings">
+<h3><span class="kind">field</span> SemanticValidationState.weakBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; weakBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.enumConstantValues">
+<h3><span class="kind">field</span> SemanticValidationState.enumConstantValues</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; enumConstantValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.enumConstantKnown">
+<h3><span class="kind">field</span> SemanticValidationState.enumConstantKnown</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; enumConstantKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.generatedSymbols">
+<h3><span class="kind">field</span> SemanticValidationState.generatedSymbols</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; generatedSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.rawBorrowEffects">
+<h3><span class="kind">field</span> SemanticValidationState.rawBorrowEffects</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; rawBorrowEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.rawBorrowEffectKnown">
+<h3><span class="kind">field</span> SemanticValidationState.rawBorrowEffectKnown</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; rawBorrowEffectKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.rawBorrowVisiting">
+<h3><span class="kind">field</span> SemanticValidationState.rawBorrowVisiting</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; rawBorrowVisiting</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.allowOwnedOpaqueVariable">
+<h3><span class="kind">field</span> SemanticValidationState.allowOwnedOpaqueVariable</h3>
+<pre class="signature"><code>public bool allowOwnedOpaqueVariable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.inParameterDefault">
+<h3><span class="kind">field</span> SemanticValidationState.inParameterDefault</h3>
+<pre class="signature"><code>public bool inParameterDefault</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.globalDeclaration">
+<h3><span class="kind">field</span> SemanticValidationState.globalDeclaration</h3>
+<pre class="signature"><code>public Node? globalDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.initializingVar">
+<h3><span class="kind">field</span> SemanticValidationState.initializingVar</h3>
+<pre class="signature"><code>public string initializingVar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.spawnedLambdas">
+<h3><span class="kind">field</span> SemanticValidationState.spawnedLambdas</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; spawnedLambdas</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.gpuCalls">
+<h3><span class="kind">field</span> SemanticValidationState.gpuCalls</h3>
+<pre class="signature"><code>public GpuTypedCalls gpuCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.activeBorrows">
+<h3><span class="kind">field</span> SemanticValidationState.activeBorrows</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; activeBorrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.borrowerTargets">
+<h3><span class="kind">field</span> SemanticValidationState.borrowerTargets</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; borrowerTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.bindingOrders">
+<h3><span class="kind">field</span> SemanticValidationState.bindingOrders</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; bindingOrders</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.nextBindingOrder">
+<h3><span class="kind">field</span> SemanticValidationState.nextBindingOrder</h3>
+<pre class="signature"><code>public int nextBindingOrder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticValidationState.SemanticValidationState">
+<h3><span class="kind">constructor</span> SemanticValidationState.SemanticValidationState</h3>
+<pre class="signature"><code>public SemanticValidationState(Analyzed analyzed, GpuTypedCalls gpuCalls)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TypeValidator">
+<h2><span class="kind">class</span> TypeValidator</h2>
+<pre class="signature"><code>class TypeValidator implements IGpuArgumentRules</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TypeValidator.state">
+<h3><span class="kind">field</span> TypeValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.operators">
+<h3><span class="kind">field</span> TypeValidator.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.semanticTypes">
+<h3><span class="kind">field</span> TypeValidator.semanticTypes</h3>
+<pre class="signature"><code>private SemanticTypeSystem semanticTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.hostedAbi">
+<h3><span class="kind">field</span> TypeValidator.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.declarationRegistry">
+<h3><span class="kind">field</span> TypeValidator.declarationRegistry</h3>
+<pre class="signature"><code>private DeclarationRegistry declarationRegistry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.expressionTypes">
+<h3><span class="kind">field</span> TypeValidator.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.gpuValues">
+<h3><span class="kind">field</span> TypeValidator.gpuValues</h3>
+<pre class="signature"><code>private GpuValueSemantics gpuValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.TypeValidator">
+<h3><span class="kind">constructor</span> TypeValidator.TypeValidator</h3>
+<pre class="signature"><code>public TypeValidator(SemanticValidationState state, OperatorSemantics operators, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi, GpuValueSemantics gpuValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.canAccessPrivate">
+<h3><span class="kind">method</span> TypeValidator.canAccessPrivate</h3>
+<pre class="signature"><code>public bool canAccessPrivate(string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.enumConstant">
+<h3><span class="kind">method</span> TypeValidator.enumConstant</h3>
+<pre class="signature"><code>public string enumConstant(string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.scalarVoid">
+<h3><span class="kind">method</span> TypeValidator.scalarVoid</h3>
+<pre class="signature"><code>class bool scalarVoid(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.fail">
+<h3><span class="kind">method</span> TypeValidator.fail</h3>
+<pre class="signature"><code>class void fail(string message, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.commaTupleHint">
+<h3><span class="kind">method</span> TypeValidator.commaTupleHint</h3>
+<pre class="signature"><code>class string commaTupleHint(Node? value, Node? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.functionPointerWord">
+<h3><span class="kind">method</span> TypeValidator.functionPointerWord</h3>
+<pre class="signature"><code>public bool functionPointerWord(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nullableFunctionPointer">
+<h3><span class="kind">method</span> TypeValidator.nullableFunctionPointer</h3>
+<pre class="signature"><code>public bool nullableFunctionPointer(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.functionObjectPointerHint">
+<h3><span class="kind">method</span> TypeValidator.functionObjectPointerHint</h3>
+<pre class="signature"><code>public string functionObjectPointerHint(Node? target, Node? source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.anyVoidPointer">
+<h3><span class="kind">method</span> TypeValidator.anyVoidPointer</h3>
+<pre class="signature"><code>private bool anyVoidPointer(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.decayedPointerDepth">
+<h3><span class="kind">method</span> TypeValidator.decayedPointerDepth</h3>
+<pre class="signature"><code>private int decayedPointerDepth(Node target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.failAtName">
+<h3><span class="kind">method</span> TypeValidator.failAtName</h3>
+<pre class="signature"><code>class void failAtName(string message, Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.cloneTypes">
+<h3><span class="kind">method</span> TypeValidator.cloneTypes</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; cloneTypes(Map&lt;string, Node&gt; source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.typeParamSet">
+<h3><span class="kind">method</span> TypeValidator.typeParamSet</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; typeParamSet(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.cloneFlags">
+<h3><span class="kind">method</span> TypeValidator.cloneFlags</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; cloneFlags(Map&lt;string, bool&gt; source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.combinedTypeParams">
+<h3><span class="kind">method</span> TypeValidator.combinedTypeParams</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; combinedTypeParams(Vector&lt;string&gt; classParams, Vector&lt;string&gt; methodParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.formatWrittenType">
+<h3><span class="kind">method</span> TypeValidator.formatWrittenType</h3>
+<pre class="signature"><code>public string formatWrittenType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.formatType">
+<h3><span class="kind">method</span> TypeValidator.formatType</h3>
+<pre class="signature"><code>public string formatType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.sourceText">
+<h3><span class="kind">method</span> TypeValidator.sourceText</h3>
+<pre class="signature"><code>public string sourceText(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.compatible">
+<h3><span class="kind">method</span> TypeValidator.compatible</h3>
+<pre class="signature"><code>public bool compatible(Node target, Node source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.typeContainsParams">
+<h3><span class="kind">method</span> TypeValidator.typeContainsParams</h3>
+<pre class="signature"><code>public bool typeContainsParams(Node? typeExpr, Map&lt;string, bool&gt; typeParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.integralType">
+<h3><span class="kind">method</span> TypeValidator.integralType</h3>
+<pre class="signature"><code>public bool integralType(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.rejectRuntimeInterfaceType">
+<h3><span class="kind">method</span> TypeValidator.rejectRuntimeInterfaceType</h3>
+<pre class="signature"><code>public void rejectRuntimeInterfaceType(Node? typeExpr, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.resolveAliases">
+<h3><span class="kind">method</span> TypeValidator.resolveAliases</h3>
+<pre class="signature"><code>public Node? resolveAliases(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.arrayValueType">
+<h3><span class="kind">method</span> TypeValidator.arrayValueType</h3>
+<pre class="signature"><code>public Node? arrayValueType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.inferType">
+<h3><span class="kind">method</span> TypeValidator.inferType</h3>
+<pre class="signature"><code>public Node? inferType(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.inferRaw">
+<h3><span class="kind">method</span> TypeValidator.inferRaw</h3>
+<pre class="signature"><code>public Node? inferRaw(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.gpuCallForm">
+<h3><span class="kind">method</span> TypeValidator.gpuCallForm</h3>
+<pre class="signature"><code>public string gpuCallForm(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.gpuCallOperation">
+<h3><span class="kind">method</span> TypeValidator.gpuCallOperation</h3>
+<pre class="signature"><code>public GpuCpuOperation? gpuCallOperation(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.gpuArgumentList">
+<h3><span class="kind">method</span> TypeValidator.gpuArgumentList</h3>
+<pre class="signature"><code>public string gpuArgumentList(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.indexResultType">
+<h3><span class="kind">method</span> TypeValidator.indexResultType</h3>
+<pre class="signature"><code>public Node? indexResultType(Node? objectType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.indexedMethod">
+<h3><span class="kind">method</span> TypeValidator.indexedMethod</h3>
+<pre class="signature"><code>private Node? indexedMethod(Node objectType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsThreadStorage">
+<h3><span class="kind">method</span> TypeValidator.containsThreadStorage</h3>
+<pre class="signature"><code>public bool containsThreadStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsRealtimeFunctionStorage">
+<h3><span class="kind">method</span> TypeValidator.containsRealtimeFunctionStorage</h3>
+<pre class="signature"><code>public bool containsRealtimeFunctionStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsRealtimeFunctionStorageInner">
+<h3><span class="kind">method</span> TypeValidator.containsRealtimeFunctionStorageInner</h3>
+<pre class="signature"><code>private bool containsRealtimeFunctionStorageInner(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.directManagedThreadResult">
+<h3><span class="kind">method</span> TypeValidator.directManagedThreadResult</h3>
+<pre class="signature"><code>public bool directManagedThreadResult(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.aggregateTypeMatches">
+<h3><span class="kind">method</span> TypeValidator.aggregateTypeMatches</h3>
+<pre class="signature"><code>private bool aggregateTypeMatches(Node? typeExpr, int query, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsMutexStorage">
+<h3><span class="kind">method</span> TypeValidator.containsMutexStorage</h3>
+<pre class="signature"><code>public bool containsMutexStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsSpanStorage">
+<h3><span class="kind">method</span> TypeValidator.containsSpanStorage</h3>
+<pre class="signature"><code>public bool containsSpanStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsAtomicStorage">
+<h3><span class="kind">method</span> TypeValidator.containsAtomicStorage</h3>
+<pre class="signature"><code>public bool containsAtomicStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.recordName">
+<h3><span class="kind">method</span> TypeValidator.recordName</h3>
+<pre class="signature"><code>class string recordName(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.threadAggregateResultMessage">
+<h3><span class="kind">method</span> TypeValidator.threadAggregateResultMessage</h3>
+<pre class="signature"><code>class string threadAggregateResultMessage()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nonescapingRichEnumReason">
+<h3><span class="kind">method</span> TypeValidator.nonescapingRichEnumReason</h3>
+<pre class="signature"><code>class string nonescapingRichEnumReason()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nonescapingStructReason">
+<h3><span class="kind">method</span> TypeValidator.nonescapingStructReason</h3>
+<pre class="signature"><code>class string nonescapingStructReason()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nonescapingRichEnum">
+<h3><span class="kind">method</span> TypeValidator.nonescapingRichEnum</h3>
+<pre class="signature"><code>public string nonescapingRichEnum(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.payloadBorrowsManagedReference">
+<h3><span class="kind">method</span> TypeValidator.payloadBorrowsManagedReference</h3>
+<pre class="signature"><code>private bool payloadBorrowsManagedReference(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsNonescapingRichEnum">
+<h3><span class="kind">method</span> TypeValidator.containsNonescapingRichEnum</h3>
+<pre class="signature"><code>public string containsNonescapingRichEnum(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nestedAggregateVisit">
+<h3><span class="kind">method</span> TypeValidator.nestedAggregateVisit</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? nestedAggregateVisit(Node canonical, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.aggregateFieldTypes">
+<h3><span class="kind">method</span> TypeValidator.aggregateFieldTypes</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; aggregateFieldTypes(Node canonical)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateNonescapingRichEnumRole">
+<h3><span class="kind">method</span> TypeValidator.validateNonescapingRichEnumRole</h3>
+<pre class="signature"><code>public void validateNonescapingRichEnumRole(Node? canonical, string subject, string role, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.nonescapingStruct">
+<h3><span class="kind">method</span> TypeValidator.nonescapingStruct</h3>
+<pre class="signature"><code>public string nonescapingStruct(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.typeBorrowsManagedReference">
+<h3><span class="kind">method</span> TypeValidator.typeBorrowsManagedReference</h3>
+<pre class="signature"><code>public bool typeBorrowsManagedReference(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.containsNonescapingStruct">
+<h3><span class="kind">method</span> TypeValidator.containsNonescapingStruct</h3>
+<pre class="signature"><code>public string containsNonescapingStruct(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateNonescapingStructRole">
+<h3><span class="kind">method</span> TypeValidator.validateNonescapingStructRole</h3>
+<pre class="signature"><code>public void validateNonescapingStructRole(Node? canonical, string subject, string role, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateWeakType">
+<h3><span class="kind">method</span> TypeValidator.validateWeakType</h3>
+<pre class="signature"><code>public bool validateWeakType(Node? typeExpr, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.isWeakExpression">
+<h3><span class="kind">method</span> TypeValidator.isWeakExpression</h3>
+<pre class="signature"><code>public bool isWeakExpression(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.accessPath">
+<h3><span class="kind">method</span> TypeValidator.accessPath</h3>
+<pre class="signature"><code>class string accessPath(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.appendBorrowedPath">
+<h3><span class="kind">method</span> TypeValidator.appendBorrowedPath</h3>
+<pre class="signature"><code>class void appendBorrowedPath(string path, Vector&lt;string&gt; collected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.collectBorrowedOwners">
+<h3><span class="kind">method</span> TypeValidator.collectBorrowedOwners</h3>
+<pre class="signature"><code>private void collectBorrowedOwners(Node? expression, bool isSpan, Map&lt;string, Node&gt; vars, Vector&lt;string&gt; collected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.cloneActiveBorrows">
+<h3><span class="kind">method</span> TypeValidator.cloneActiveBorrows</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; cloneActiveBorrows()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.cloneBorrowerTargets">
+<h3><span class="kind">method</span> TypeValidator.cloneBorrowerTargets</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;string&gt;&gt; cloneBorrowerTargets()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.cloneBindingOrders">
+<h3><span class="kind">method</span> TypeValidator.cloneBindingOrders</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; cloneBindingOrders()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.clearShadowedBorrow">
+<h3><span class="kind">method</span> TypeValidator.clearShadowedBorrow</h3>
+<pre class="signature"><code>public void clearShadowedBorrow(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.recordParameterOrders">
+<h3><span class="kind">method</span> TypeValidator.recordParameterOrders</h3>
+<pre class="signature"><code>public void recordParameterOrders(Map&lt;string, bool&gt; parameterNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.borrowedOwnersInExpression">
+<h3><span class="kind">method</span> TypeValidator.borrowedOwnersInExpression</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; borrowedOwnersInExpression(Node? expression, bool isSpan, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.recordLocalBorrow">
+<h3><span class="kind">method</span> TypeValidator.recordLocalBorrow</h3>
+<pre class="signature"><code>public void recordLocalBorrow(string name, Node? typeExpr, Node? initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.rejectBorrowedOwnerMutation">
+<h3><span class="kind">method</span> TypeValidator.rejectBorrowedOwnerMutation</h3>
+<pre class="signature"><code>public void rejectBorrowedOwnerMutation(Node? expression, string operation, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.threadAggregateHasManagedReference">
+<h3><span class="kind">method</span> TypeValidator.threadAggregateHasManagedReference</h3>
+<pre class="signature"><code>public bool threadAggregateHasManagedReference(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.threadResultHasUnsizedArray">
+<h3><span class="kind">method</span> TypeValidator.threadResultHasUnsizedArray</h3>
+<pre class="signature"><code>public bool threadResultHasUnsizedArray(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateMutexPayloadsInType">
+<h3><span class="kind">method</span> TypeValidator.validateMutexPayloadsInType</h3>
+<pre class="signature"><code>public void validateMutexPayloadsInType(Node? typeExpr, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateArrayReturn">
+<h3><span class="kind">method</span> TypeValidator.validateArrayReturn</h3>
+<pre class="signature"><code>public void validateArrayReturn(Node callable, string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.managedOwnershipType">
+<h3><span class="kind">method</span> TypeValidator.managedOwnershipType</h3>
+<pre class="signature"><code>public bool managedOwnershipType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.arrayElementType">
+<h3><span class="kind">method</span> TypeValidator.arrayElementType</h3>
+<pre class="signature"><code>public Node arrayElementType(Node arrayType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.contextualAggregateInitializer">
+<h3><span class="kind">method</span> TypeValidator.contextualAggregateInitializer</h3>
+<pre class="signature"><code>public bool contextualAggregateInitializer(Node? initializer)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.binaryOverloadMethod">
+<h3><span class="kind">method</span> TypeValidator.binaryOverloadMethod</h3>
+<pre class="signature"><code>public Node? binaryOverloadMethod(Node? leftType, string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.resolvedBinaryOverloadType">
+<h3><span class="kind">method</span> TypeValidator.resolvedBinaryOverloadType</h3>
+<pre class="signature"><code>public Node resolvedBinaryOverloadType(Node declaredType, Node receiverType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.hasBinaryOverload">
+<h3><span class="kind">method</span> TypeValidator.hasBinaryOverload</h3>
+<pre class="signature"><code>public bool hasBinaryOverload(Node leftType, string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.hasUnaryOverload">
+<h3><span class="kind">method</span> TypeValidator.hasUnaryOverload</h3>
+<pre class="signature"><code>public bool hasUnaryOverload(Node operandType, string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.operatorFailure">
+<h3><span class="kind">method</span> TypeValidator.operatorFailure</h3>
+<pre class="signature"><code>public void operatorFailure(Node expression, Node left, Node right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validatePortableNumericMix">
+<h3><span class="kind">method</span> TypeValidator.validatePortableNumericMix</h3>
+<pre class="signature"><code>public void validatePortableNumericMix(Node site, Node left, Node right, string context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.threadCopySource">
+<h3><span class="kind">method</span> TypeValidator.threadCopySource</h3>
+<pre class="signature"><code>public bool threadCopySource(Node value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.scalarConditionType">
+<h3><span class="kind">method</span> TypeValidator.scalarConditionType</h3>
+<pre class="signature"><code>public bool scalarConditionType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateRealtimeFunctionValue">
+<h3><span class="kind">method</span> TypeValidator.validateRealtimeFunctionValue</h3>
+<pre class="signature"><code>public void validateRealtimeFunctionValue(Node? expected, Node? value, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateTypedInitializer">
+<h3><span class="kind">method</span> TypeValidator.validateTypedInitializer</h3>
+<pre class="signature"><code>public void validateTypedInitializer(Node? expected, Node? initializer, string subject, Map&lt;string, Node&gt; variables, Node? site = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateRecordInitializerArity">
+<h3><span class="kind">method</span> TypeValidator.validateRecordInitializerArity</h3>
+<pre class="signature"><code>public void validateRecordInitializerArity(Node expected, Node initializer, string subject, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.richEnumVariant">
+<h3><span class="kind">method</span> TypeValidator.richEnumVariant</h3>
+<pre class="signature"><code>public Node? richEnumVariant(string enumName, string variantName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.genericClassMap">
+<h3><span class="kind">method</span> TypeValidator.genericClassMap</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; genericClassMap(Node declaration, Vector&lt;Node&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.inferSpecialization">
+<h3><span class="kind">method</span> TypeValidator.inferSpecialization</h3>
+<pre class="signature"><code>public Node? inferSpecialization(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.aliasTypesSame">
+<h3><span class="kind">method</span> TypeValidator.aliasTypesSame</h3>
+<pre class="signature"><code>public bool aliasTypesSame(Node? left, Node? right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.overrideTypesSame">
+<h3><span class="kind">method</span> TypeValidator.overrideTypesSame</h3>
+<pre class="signature"><code>public bool overrideTypesSame(Node? left, Node? right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateTypedefs">
+<h3><span class="kind">method</span> TypeValidator.validateTypedefs</h3>
+<pre class="signature"><code>public void validateTypedefs(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.assignmentDepth">
+<h3><span class="kind">method</span> TypeValidator.assignmentDepth</h3>
+<pre class="signature"><code>public int assignmentDepth(Node typeExpr, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.sameTypeShape">
+<h3><span class="kind">method</span> TypeValidator.sameTypeShape</h3>
+<pre class="signature"><code>public bool sameTypeShape(Node left, Node right, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.callableComponentSameTypeShape">
+<h3><span class="kind">method</span> TypeValidator.callableComponentSameTypeShape</h3>
+<pre class="signature"><code>public bool callableComponentSameTypeShape(Node left, Node right, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.callableAssignmentCompatible">
+<h3><span class="kind">method</span> TypeValidator.callableAssignmentCompatible</h3>
+<pre class="signature"><code>public bool callableAssignmentCompatible(Node target, Node source, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.callableConstLayersMatch">
+<h3><span class="kind">method</span> TypeValidator.callableConstLayersMatch</h3>
+<pre class="signature"><code>public bool callableConstLayersMatch(Node? target, Node? source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.argumentConstLayersMatch">
+<h3><span class="kind">method</span> TypeValidator.argumentConstLayersMatch</h3>
+<pre class="signature"><code>public bool argumentConstLayersMatch(Node? expected, Node argument, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.storageConversionCompatible">
+<h3><span class="kind">method</span> TypeValidator.storageConversionCompatible</h3>
+<pre class="signature"><code>private bool storageConversionCompatible(Node target, Node source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.assignmentCompatible">
+<h3><span class="kind">method</span> TypeValidator.assignmentCompatible</h3>
+<pre class="signature"><code>public bool assignmentCompatible(Node? target, Node? source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.sourceHasToString">
+<h3><span class="kind">method</span> TypeValidator.sourceHasToString</h3>
+<pre class="signature"><code>public bool sourceHasToString(Node? source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.requiresTargetStringConversion">
+<h3><span class="kind">method</span> TypeValidator.requiresTargetStringConversion</h3>
+<pre class="signature"><code>public bool requiresTargetStringConversion(Node? target, Node? source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.tagKeywordMismatch">
+<h3><span class="kind">method</span> TypeValidator.tagKeywordMismatch</h3>
+<pre class="signature"><code>public string tagKeywordMismatch(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.article">
+<h3><span class="kind">method</span> TypeValidator.article</h3>
+<pre class="signature"><code>class string article(string word)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateFormattedValue">
+<h3><span class="kind">method</span> TypeValidator.validateFormattedValue</h3>
+<pre class="signature"><code>public void validateFormattedValue(Node? typeExpr, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateTagKeyword">
+<h3><span class="kind">method</span> TypeValidator.validateTagKeyword</h3>
+<pre class="signature"><code>public void validateTagKeyword(Node? typeExpr, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.explicitCTag">
+<h3><span class="kind">method</span> TypeValidator.explicitCTag</h3>
+<pre class="signature"><code>public bool explicitCTag(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.atomicPayload">
+<h3><span class="kind">method</span> TypeValidator.atomicPayload</h3>
+<pre class="signature"><code>public bool atomicPayload(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.unionMemberBlocker">
+<h3><span class="kind">method</span> TypeValidator.unionMemberBlocker</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unionMemberBlocker(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateUnionMembers">
+<h3><span class="kind">method</span> TypeValidator.validateUnionMembers</h3>
+<pre class="signature"><code>public void validateUnionMembers(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateAnonymousMembers">
+<h3><span class="kind">method</span> TypeValidator.validateAnonymousMembers</h3>
+<pre class="signature"><code>public void validateAnonymousMembers(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.realtimePod">
+<h3><span class="kind">method</span> TypeValidator.realtimePod</h3>
+<pre class="signature"><code>public bool realtimePod(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.flexibleArrayStruct">
+<h3><span class="kind">method</span> TypeValidator.flexibleArrayStruct</h3>
+<pre class="signature"><code>public string flexibleArrayStruct(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateFlexibleArrayValue">
+<h3><span class="kind">method</span> TypeValidator.validateFlexibleArrayValue</h3>
+<pre class="signature"><code>public void validateFlexibleArrayValue(Node? typeExpr, string subject, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.flexibleArrayElement">
+<h3><span class="kind">method</span> TypeValidator.flexibleArrayElement</h3>
+<pre class="signature"><code>public bool flexibleArrayElement(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.hostedOrForeignCValue">
+<h3><span class="kind">method</span> TypeValidator.hostedOrForeignCValue</h3>
+<pre class="signature"><code>private bool hostedOrForeignCValue(Node element)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.flexibleArrayElementWith">
+<h3><span class="kind">method</span> TypeValidator.flexibleArrayElementWith</h3>
+<pre class="signature"><code>private bool flexibleArrayElementWith(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.runtimeTypeBase">
+<h3><span class="kind">method</span> TypeValidator.runtimeTypeBase</h3>
+<pre class="signature"><code>public bool runtimeTypeBase(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.knownDeclarationType">
+<h3><span class="kind">method</span> TypeValidator.knownDeclarationType</h3>
+<pre class="signature"><code>public bool knownDeclarationType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.declaredGenericArity">
+<h3><span class="kind">method</span> TypeValidator.declaredGenericArity</h3>
+<pre class="signature"><code>private int declaredGenericArity(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.variablyModified">
+<h3><span class="kind">method</span> TypeValidator.variablyModified</h3>
+<pre class="signature"><code>public bool variablyModified(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.plainCObject">
+<h3><span class="kind">method</span> TypeValidator.plainCObject</h3>
+<pre class="signature"><code>public bool plainCObject(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.plainCObjectVisiting">
+<h3><span class="kind">method</span> TypeValidator.plainCObjectVisiting</h3>
+<pre class="signature"><code>private bool plainCObjectVisiting(Node? typeExpr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.plainDeclaration">
+<h3><span class="kind">method</span> TypeValidator.plainDeclaration</h3>
+<pre class="signature"><code>public bool plainDeclaration(Node? declared, Node? initializer, bool initializerManaged)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.registerStorageType">
+<h3><span class="kind">method</span> TypeValidator.registerStorageType</h3>
+<pre class="signature"><code>public bool registerStorageType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateDeclarationSpecifiers">
+<h3><span class="kind">method</span> TypeValidator.validateDeclarationSpecifiers</h3>
+<pre class="signature"><code>public void validateDeclarationSpecifiers(Node? typeExpr, string subject, string role, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateTypeNameStorage">
+<h3><span class="kind">method</span> TypeValidator.validateTypeNameStorage</h3>
+<pre class="signature"><code>public void validateTypeNameStorage(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateDeclaredType">
+<h3><span class="kind">method</span> TypeValidator.validateDeclaredType</h3>
+<pre class="signature"><code>public void validateDeclaredType(Node? typeExpr, string subject, string role, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypeValidator.validateAggregateDeclarationTypes">
+<h3><span class="kind">method</span> TypeValidator.validateAggregateDeclarationTypes</h3>
+<pre class="signature"><code>public void validateAggregateDeclarationTypes(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

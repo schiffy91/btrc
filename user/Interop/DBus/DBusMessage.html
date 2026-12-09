@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBusMessage · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li class="current"><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+<ul>
+<li><a href="../../Interop/DBus/DBus.html">DBus</a></li>
+<li><a href="../../Interop/DBus/DBusAddress.html">DBusAddress</a></li>
+<li><a href="../../Interop/DBus/DBusConnection.html">DBusConnection</a></li>
+<li><a href="../../Interop/DBus/DBusMessage.html">DBusMessage</a></li>
+</ul>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DBusMessage</h1>
+<p class="crumbs"><a href="../../Interop/DBus/index.html">Interop.DBus</a></p>
+<pre class="import"><code>import Library.Interop.DBus.DBusMessage;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>D-Bus messages: their header fields, a writer that marshals values into a message to send, and a reader that walks the values of one that arrived.</p>
+<p>A message to send is made by one of the four factories (<code>methodCall</code>, <code>methodReturn</code>, <code>error</code>, <code>signal</code>) and filled through <code>writer()</code>. A message that arrived comes from <code>parse</code>, which checks every length, offset, alignment padding, string, object path and signature in it, and that the body is exactly what its signature describes, before any of it is read; <code>reader()</code> then walks a body known to be well formed. Sent messages are little-endian; received ones may be either. Everything here is pure computation and works on every platform; <code>DBusConnection</code> sends and receives.</p>
+<p>The writer throws on what would make a message a bus refuses, because a bus answers such a message by dropping the connection. The reader never throws: a read of the wrong type returns the zero of the type asked for.</p>
+<h4>Example: A round trip through the wire format</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Interop.DBus.DBusMessage;
+
+DBusMessage call = DBusMessage.methodCall(&quot;org.example.Notes&quot;, &quot;/org/example/Notes&quot;, &quot;org.example.Notes&quot;, &quot;Add&quot;);
+DBusWriter arguments = call.writer();
+arguments.appendString(&quot;buy milk&quot;);
+arguments.appendUInt32(3u);
+Bytes? wire = call.marshal(1u);
+if (wire == null) { return 1; }
+DBusMessage? arrived = DBusMessage.parseBytes(wire);
+if (arrived == null) { return 1; }
+DBusMessage received = arrived;
+if (!received.isMethodCall(&quot;org.example.Notes&quot;, &quot;Add&quot;) || received.signature() != &quot;su&quot;) { return 1; }
+DBusReader values = received.reader();
+string text = values.readString();
+values.next();
+if (text != &quot;buy milk&quot; || values.readUInt32() != 3u || values.next()) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DBusMessageType"><code>DBusMessageType</code></a> <span class="kind">enum</span> The kind of a message, as its header's type byte says.</li>
+<li><a href="#DBusType"><code>DBusType</code></a> <span class="kind">enum</span> The type of the value a reader stands on.</li>
+<li><a href="#IDBusDescriptors"><code>IDBusDescriptors</code></a> <span class="kind">interface</span> The Unix file descriptors that arrived with a message.</li>
+<li><a href="#DBusMessage"><code>DBusMessage</code></a> <span class="kind">class</span> One D-Bus message: a method call, a reply, an error or a signal.</li>
+<li><a href="#DBusReader"><code>DBusReader</code></a> <span class="kind">class</span> A cursor over the values of a received message, or over the values inside one of its containers.</li>
+<li><a href="#DBusWriter"><code>DBusWriter</code></a> <span class="kind">class</span> Appends values to a message being built, or to a container inside it.</li>
+</ul>
+<section class="symbol" id="DBusMessageType">
+<h2><span class="kind">enum</span> DBusMessageType</h2>
+<pre class="signature"><code>enum DBusMessageType</code></pre>
+<p>The kind of a message, as its header's type byte says.</p>
+<section class="symbol" id="DBusMessageType.DBUS_MESSAGE_TYPE_INVALID">
+<h3><span class="kind">value</span> DBusMessageType.DBUS_MESSAGE_TYPE_INVALID</h3>
+<pre class="signature"><code>DBUS_MESSAGE_TYPE_INVALID = 0</code></pre>
+<p>A type this client does not know; the protocol says to ignore it.</p>
+</section>
+<section class="symbol" id="DBusMessageType.DBUS_MESSAGE_TYPE_METHOD_CALL">
+<h3><span class="kind">value</span> DBusMessageType.DBUS_MESSAGE_TYPE_METHOD_CALL</h3>
+<pre class="signature"><code>DBUS_MESSAGE_TYPE_METHOD_CALL = 1</code></pre>
+<p>A call of a method, which may want a reply.</p>
+</section>
+<section class="symbol" id="DBusMessageType.DBUS_MESSAGE_TYPE_METHOD_RETURN">
+<h3><span class="kind">value</span> DBusMessageType.DBUS_MESSAGE_TYPE_METHOD_RETURN</h3>
+<pre class="signature"><code>DBUS_MESSAGE_TYPE_METHOD_RETURN = 2</code></pre>
+<p>The successful reply to a call.</p>
+</section>
+<section class="symbol" id="DBusMessageType.DBUS_MESSAGE_TYPE_ERROR">
+<h3><span class="kind">value</span> DBusMessageType.DBUS_MESSAGE_TYPE_ERROR</h3>
+<pre class="signature"><code>DBUS_MESSAGE_TYPE_ERROR = 3</code></pre>
+<p>The error reply to a call.</p>
+</section>
+<section class="symbol" id="DBusMessageType.DBUS_MESSAGE_TYPE_SIGNAL">
+<h3><span class="kind">value</span> DBusMessageType.DBUS_MESSAGE_TYPE_SIGNAL</h3>
+<pre class="signature"><code>DBUS_MESSAGE_TYPE_SIGNAL = 4</code></pre>
+<p>A signal an object emits.</p>
+</section>
+</section>
+<section class="symbol" id="DBusType">
+<h2><span class="kind">enum</span> DBusType</h2>
+<pre class="signature"><code>enum DBusType</code></pre>
+<p>The type of the value a reader stands on.</p>
+<p>The values are the type codes of a signature (<code>'s'</code> for a string), except that a struct and a dict entry are named by <code>'r'</code> and <code>'e'</code>.</p>
+<section class="symbol" id="DBusType.DBUS_TYPE_INVALID">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_INVALID</h3>
+<pre class="signature"><code>DBUS_TYPE_INVALID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_BYTE">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_BYTE</h3>
+<pre class="signature"><code>DBUS_TYPE_BYTE = 121</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_BOOLEAN">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_BOOLEAN</h3>
+<pre class="signature"><code>DBUS_TYPE_BOOLEAN = 98</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_INT16">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_INT16</h3>
+<pre class="signature"><code>DBUS_TYPE_INT16 = 110</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_UINT16">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_UINT16</h3>
+<pre class="signature"><code>DBUS_TYPE_UINT16 = 113</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_INT32">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_INT32</h3>
+<pre class="signature"><code>DBUS_TYPE_INT32 = 105</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_UINT32">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_UINT32</h3>
+<pre class="signature"><code>DBUS_TYPE_UINT32 = 117</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_INT64">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_INT64</h3>
+<pre class="signature"><code>DBUS_TYPE_INT64 = 120</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_UINT64">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_UINT64</h3>
+<pre class="signature"><code>DBUS_TYPE_UINT64 = 116</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_DOUBLE">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_DOUBLE</h3>
+<pre class="signature"><code>DBUS_TYPE_DOUBLE = 100</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_STRING">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_STRING</h3>
+<pre class="signature"><code>DBUS_TYPE_STRING = 115</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_OBJECT_PATH">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_OBJECT_PATH</h3>
+<pre class="signature"><code>DBUS_TYPE_OBJECT_PATH = 111</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_SIGNATURE">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_SIGNATURE</h3>
+<pre class="signature"><code>DBUS_TYPE_SIGNATURE = 103</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_UNIX_FD">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_UNIX_FD</h3>
+<pre class="signature"><code>DBUS_TYPE_UNIX_FD = 104</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_ARRAY">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_ARRAY</h3>
+<pre class="signature"><code>DBUS_TYPE_ARRAY = 97</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_VARIANT">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_VARIANT</h3>
+<pre class="signature"><code>DBUS_TYPE_VARIANT = 118</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_STRUCT">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_STRUCT</h3>
+<pre class="signature"><code>DBUS_TYPE_STRUCT = 114</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DBusType.DBUS_TYPE_DICT_ENTRY">
+<h3><span class="kind">value</span> DBusType.DBUS_TYPE_DICT_ENTRY</h3>
+<pre class="signature"><code>DBUS_TYPE_DICT_ENTRY = 101</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IDBusDescriptors">
+<h2><span class="kind">interface</span> IDBusDescriptors</h2>
+<pre class="signature"><code>interface IDBusDescriptors</code></pre>
+<p>The Unix file descriptors that arrived with a message.</p>
+<p>A received message owns them; a reader borrows one until that message and its readers have been released.</p>
+<section class="symbol" id="IDBusDescriptors.count">
+<h3><span class="kind">method</span> IDBusDescriptors.count</h3>
+<pre class="signature"><code>int count()</code></pre>
+<p>How many descriptors arrived.</p>
+<h4>Returns</h4>
+<p>the count</p>
+</section>
+<section class="symbol" id="IDBusDescriptors.get">
+<h3><span class="kind">method</span> IDBusDescriptors.get</h3>
+<pre class="signature"><code>int get(int index)</code></pre>
+<p>One descriptor.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>from 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the descriptor, or -1 for an index out of range</p>
+</section>
+</section>
+<section class="symbol" id="DBusMessage">
+<h2><span class="kind">class</span> DBusMessage</h2>
+<pre class="signature"><code>class DBusMessage</code></pre>
+<p>One D-Bus message: a method call, a reply, an error or a signal.</p>
+<p>A built message can be marshalled but not read; a parsed one can be read but not written. Header accessors return &quot;&quot; for a field the message does not carry.</p>
+<h4>Example: Answering a call with an error</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Interop.DBus.DBusMessage;
+
+DBusMessage call = DBusMessage.methodCall(&quot;org.example.Notes&quot;, &quot;/org/example/Notes&quot;, &quot;org.example.Notes&quot;, &quot;Remove&quot;);
+if (call.marshal(7u) == null) { return 1; }
+DBusMessage failure = DBusMessage.error(call, &quot;org.example.Notes.Error.NotFound&quot;, &quot;no such note&quot;);
+Bytes? wire = failure.marshal(8u);
+if (wire == null) { return 1; }
+DBusMessage? arrived = DBusMessage.parseBytes(wire);
+if (arrived == null) { return 1; }
+DBusMessage received = arrived;
+if (!received.isError(&quot;org.example.Notes.Error.NotFound&quot;) || received.replySerial() != 7u) { return 1; }
+if (received.errorMessage() != &quot;no such note&quot; || !received.noReply()) { return 1; }</code></pre>
+<section class="symbol" id="DBusMessage.recordDescriptor">
+<h3><span class="kind">method</span> DBusMessage.recordDescriptor</h3>
+<pre class="signature"><code>public int recordDescriptor(int fd, DBusReader? source)</code></pre>
+<p>Records a borrowed outgoing descriptor. A copied value keeps its reader alive.</p>
+</section>
+<section class="symbol" id="DBusMessage.descriptorCount">
+<h3><span class="kind">method</span> DBusMessage.descriptorCount</h3>
+<pre class="signature"><code>public int descriptorCount()</code></pre>
+<p>How many Unix file descriptors the message carries.</p>
+<h4>Returns</h4>
+<p>the number of attached descriptors</p>
+</section>
+<section class="symbol" id="DBusMessage.descriptorAt">
+<h3><span class="kind">method</span> DBusMessage.descriptorAt</h3>
+<pre class="signature"><code>public int descriptorAt(int index)</code></pre>
+<p>One attached descriptor. The message owns received descriptors and borrows outgoing ones.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>from 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the descriptor, or -1 for an index out of range</p>
+</section>
+<section class="symbol" id="DBusMessage.noReplyFlag">
+<h3><span class="kind">method</span> DBusMessage.noReplyFlag</h3>
+<pre class="signature"><code>class int noReplyFlag()</code></pre>
+<p>The header flag that says no reply is wanted.</p>
+<h4>Returns</h4>
+<p>1, the flag's bit</p>
+</section>
+<section class="symbol" id="DBusMessage.methodCall">
+<h3><span class="kind">method</span> DBusMessage.methodCall</h3>
+<pre class="signature"><code>class DBusMessage methodCall(string destination, string path, string iface, string member)</code></pre>
+<p>Makes a call of a method on an object.</p>
+<p>A name the protocol does not allow throws, since a bus drops a connection that sends one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>destination</code></dt><dd>the bus name to deliver to, such as &quot;org.freedesktop.DBus&quot;; null or empty on a connection that is not a bus</dd>
+<dt><code>path</code></dt><dd>the object path, such as &quot;/org/freedesktop/DBus&quot;</dd>
+<dt><code>iface</code></dt><dd>the interface; null or empty to leave it out</dd>
+<dt><code>member</code></dt><dd>the method's name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the call, with an empty body</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus method call needs a valid object path&quot; for a null or malformed path</li>
+<li>&quot;A D-Bus method call needs a valid member name&quot; for a null or malformed member</li>
+<li>&quot;A D-Bus method call names an invalid interface&quot; or &quot;A D-Bus method call names an invalid destination&quot; for a malformed name</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.methodReturn">
+<h3><span class="kind">method</span> DBusMessage.methodReturn</h3>
+<pre class="signature"><code>class DBusMessage methodReturn(DBusMessage call)</code></pre>
+<p>Makes the successful reply to a call, addressed to its sender.</p>
+<p>The reply asks for no reply of its own.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>call</code></dt><dd>a received call, or a built one that was marshalled</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply, with an empty body</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus reply answers a method call that was received&quot; when <code>call</code> is null, is not a method call or has no serial yet</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.error">
+<h3><span class="kind">method</span> DBusMessage.error</h3>
+<pre class="signature"><code>class DBusMessage error(DBusMessage call, string name, string text)</code></pre>
+<p>Makes the error reply to a call, addressed to its sender.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>call</code></dt><dd>a received call, or a built one that was marshalled</dd>
+<dt><code>name</code></dt><dd>the error, such as &quot;org.freedesktop.DBus.Error.UnknownMethod&quot;</dd>
+<dt><code>text</code></dt><dd>the message for people, written as the one string argument; null leaves the body empty</dd>
+</dl>
+<h4>Returns</h4>
+<p>the error reply</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus error answers a method call that was received&quot; when <code>call</code> is null, is not a method call or has no serial yet</li>
+<li>&quot;A D-Bus error needs a valid error name&quot; for a malformed name</li>
+<li>&quot;A D-Bus string must be UTF-8&quot; when <code>text</code> is not</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.signal">
+<h3><span class="kind">method</span> DBusMessage.signal</h3>
+<pre class="signature"><code>class DBusMessage signal(string path, string iface, string member)</code></pre>
+<p>Makes a signal emitted by an object.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the emitting object's path</dd>
+<dt><code>iface</code></dt><dd>the signal's interface</dd>
+<dt><code>member</code></dt><dd>the signal's name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the signal, with an empty body</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus signal needs a valid object path&quot;, &quot;A D-Bus signal needs a valid interface&quot; or &quot;A D-Bus signal needs a valid member name&quot; for a null or malformed argument</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.type">
+<h3><span class="kind">method</span> DBusMessage.type</h3>
+<pre class="signature"><code>public DBusMessageType type()</code></pre>
+<p>The kind of message.</p>
+<h4>Returns</h4>
+<p>the type; <code>DBUS_MESSAGE_TYPE_INVALID</code> for a received type this client does not know, which the protocol says to ignore</p>
+</section>
+<section class="symbol" id="DBusMessage.serial">
+<h3><span class="kind">method</span> DBusMessage.serial</h3>
+<pre class="signature"><code>public unsigned int serial()</code></pre>
+<p>The message's serial number.</p>
+<h4>Returns</h4>
+<p>the serial it was marshalled or received with; 0 before</p>
+</section>
+<section class="symbol" id="DBusMessage.replySerial">
+<h3><span class="kind">method</span> DBusMessage.replySerial</h3>
+<pre class="signature"><code>public unsigned int replySerial()</code></pre>
+<p>The serial of the call a reply or an error answers.</p>
+<h4>Returns</h4>
+<p>the serial; 0 for a call or a signal</p>
+</section>
+<section class="symbol" id="DBusMessage.path">
+<h3><span class="kind">method</span> DBusMessage.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The object path header field.</p>
+<h4>Returns</h4>
+<p>the path, or &quot;&quot; when the message has none</p>
+</section>
+<section class="symbol" id="DBusMessage.interfaceName">
+<h3><span class="kind">method</span> DBusMessage.interfaceName</h3>
+<pre class="signature"><code>public string interfaceName()</code></pre>
+<p>The interface header field.</p>
+<h4>Returns</h4>
+<p>the interface, or &quot;&quot; when the message has none</p>
+</section>
+<section class="symbol" id="DBusMessage.member">
+<h3><span class="kind">method</span> DBusMessage.member</h3>
+<pre class="signature"><code>public string member()</code></pre>
+<p>The member header field: the method or signal name.</p>
+<h4>Returns</h4>
+<p>the member, or &quot;&quot; when the message has none</p>
+</section>
+<section class="symbol" id="DBusMessage.errorName">
+<h3><span class="kind">method</span> DBusMessage.errorName</h3>
+<pre class="signature"><code>public string errorName()</code></pre>
+<p>The error name header field.</p>
+<h4>Returns</h4>
+<p>the error name, or &quot;&quot; for anything but an error</p>
+</section>
+<section class="symbol" id="DBusMessage.destination">
+<h3><span class="kind">method</span> DBusMessage.destination</h3>
+<pre class="signature"><code>public string destination()</code></pre>
+<p>The destination header field.</p>
+<h4>Returns</h4>
+<p>the bus name, or &quot;&quot; when the message has none</p>
+</section>
+<section class="symbol" id="DBusMessage.sender">
+<h3><span class="kind">method</span> DBusMessage.sender</h3>
+<pre class="signature"><code>public string sender()</code></pre>
+<p>The sender header field, which the bus fills in.</p>
+<h4>Returns</h4>
+<p>the sender's unique name, or &quot;&quot; for a built message</p>
+</section>
+<section class="symbol" id="DBusMessage.signature">
+<h3><span class="kind">method</span> DBusMessage.signature</h3>
+<pre class="signature"><code>public string signature()</code></pre>
+<p>The signature of the body.</p>
+<h4>Returns</h4>
+<p>the types appended or received so far, such as &quot;sa{sv}&quot;; &quot;&quot; for an empty body</p>
+</section>
+<section class="symbol" id="DBusMessage.wireLength">
+<h3><span class="kind">method</span> DBusMessage.wireLength</h3>
+<pre class="signature"><code>public int wireLength()</code></pre>
+<p>The bytes a received message took on the wire.</p>
+<h4>Returns</h4>
+<p>the length; 0 for a built message</p>
+</section>
+<section class="symbol" id="DBusMessage.noReply">
+<h3><span class="kind">method</span> DBusMessage.noReply</h3>
+<pre class="signature"><code>public bool noReply()</code></pre>
+<p>Whether the sender asked for no reply.</p>
+<h4>Returns</h4>
+<p>true when the no-reply flag is set; replies, errors and signals are built with it set</p>
+</section>
+<section class="symbol" id="DBusMessage.setNoReply">
+<h3><span class="kind">method</span> DBusMessage.setNoReply</h3>
+<pre class="signature"><code>public void setNoReply(bool none)</code></pre>
+<p>Sets or clears the no-reply flag of a message being built.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>none</code></dt><dd>true to ask for no reply</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusMessage.isSignal">
+<h3><span class="kind">method</span> DBusMessage.isSignal</h3>
+<pre class="signature"><code>public bool isSignal(string iface, string member)</code></pre>
+<p>Whether the message is a given signal.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>iface</code></dt><dd>the signal's interface</dd>
+<dt><code>member</code></dt><dd>the signal's name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for a signal with exactly that interface and member</p>
+</section>
+<section class="symbol" id="DBusMessage.isMethodCall">
+<h3><span class="kind">method</span> DBusMessage.isMethodCall</h3>
+<pre class="signature"><code>public bool isMethodCall(string iface, string member)</code></pre>
+<p>Whether the message is a call of a given method.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>iface</code></dt><dd>the method's interface; &quot;&quot; matches only a call without one</dd>
+<dt><code>member</code></dt><dd>the method's name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for a call with exactly that interface and member</p>
+</section>
+<section class="symbol" id="DBusMessage.isError">
+<h3><span class="kind">method</span> DBusMessage.isError</h3>
+<pre class="signature"><code>public bool isError(string name)</code></pre>
+<p>Whether the message is a given error.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the error name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for an error reply with exactly that name</p>
+</section>
+<section class="symbol" id="DBusMessage.errorMessage">
+<h3><span class="kind">method</span> DBusMessage.errorMessage</h3>
+<pre class="signature"><code>public string errorMessage()</code></pre>
+<p>The text a received error reply carries.</p>
+<h4>Returns</h4>
+<p>its first argument when that is a string; &quot;&quot; otherwise, and for a message that was not received</p>
+</section>
+<section class="symbol" id="DBusMessage.writer">
+<h3><span class="kind">method</span> DBusMessage.writer</h3>
+<pre class="signature"><code>public DBusWriter writer()</code></pre>
+<p>A writer that appends arguments to the end of a message being built.</p>
+<p>Each call gives a new writer that continues after what was appended before.</p>
+<h4>Returns</h4>
+<p>the writer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A received D-Bus message cannot be written to&quot; for a parsed message</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.reader">
+<h3><span class="kind">method</span> DBusMessage.reader</h3>
+<pre class="signature"><code>public DBusReader reader()</code></pre>
+<p>A reader over the arguments of a message that arrived, standing on the first.</p>
+<h4>Returns</h4>
+<p>the reader</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Only a received D-Bus message can be read; parse what marshal returns to read a message that was built&quot; for a built message</li>
+</ul>
+</section>
+<section class="symbol" id="DBusMessage.writtenBody">
+<h3><span class="kind">method</span> DBusMessage.writtenBody</h3>
+<pre class="signature"><code>public Bytes writtenBody()</code></pre>
+<p>The body being built, which <code>DBusWriter</code> appends to.</p>
+<h4>Returns</h4>
+<p>the bytes, shared with the message</p>
+</section>
+<section class="symbol" id="DBusMessage.receivedBody">
+<h3><span class="kind">method</span> DBusMessage.receivedBody</h3>
+<pre class="signature"><code>public const unsigned char* receivedBody()</code></pre>
+<p>The body that arrived, which <code>DBusReader</code> reads.</p>
+<h4>Returns</h4>
+<p>the bytes, owned by the message; null for a built message</p>
+</section>
+<section class="symbol" id="DBusMessage.isBigEndian">
+<h3><span class="kind">method</span> DBusMessage.isBigEndian</h3>
+<pre class="signature"><code>public bool isBigEndian()</code></pre>
+<p>Whether a received message was marshalled big-endian.</p>
+<h4>Returns</h4>
+<p>false for a built message, which is always little-endian</p>
+</section>
+<section class="symbol" id="DBusMessage.noteSignature">
+<h3><span class="kind">method</span> DBusMessage.noteSignature</h3>
+<pre class="signature"><code>public void noteSignature(string signature)</code></pre>
+<p>Records the body's signature; <code>DBusWriter</code> calls it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>signature</code></dt><dd>the signature so far</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusMessage.noteContainer">
+<h3><span class="kind">method</span> DBusMessage.noteContainer</h3>
+<pre class="signature"><code>public void noteContainer(int change)</code></pre>
+<p>Counts containers opened and closed; <code>DBusWriter</code> calls it, and <code>marshal</code> refuses while one is open.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>change</code></dt><dd>1 when one opens, -1 when one closes</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusMessage.marshal">
+<h3><span class="kind">method</span> DBusMessage.marshal</h3>
+<pre class="signature"><code>public Bytes? marshal(unsigned int serial)</code></pre>
+<p>The message as it goes on the wire under a serial, little-endian.</p>
+<p>On success the message takes <code>serial</code> as its own, so a reply can be built to it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>serial</code></dt><dd>the serial number, not 0; <code>DBusConnection.send</code> picks one</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; null when the message must not be sent: it was received, a container is still open, the serial is 0, its signature breaks the protocol's limits (such as arrays nested more than 32 deep), or the message would exceed 128 MiB</p>
+</section>
+<section class="symbol" id="DBusMessage.frameLength">
+<h3><span class="kind">method</span> DBusMessage.frameLength</h3>
+<pre class="signature"><code>class int frameLength(const unsigned char* data, int available)</code></pre>
+<p>The whole length of the message whose first 16 bytes are at <code>data</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the start of a message</dd>
+<dt><code>available</code></dt><dd>how many bytes <code>data</code> holds; at least 16 are needed</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length in bytes; -1 when fewer than 16 are available or they cannot begin a message this client accepts: an unknown byte order or protocol version, message type 0, serial 0, or a length over 128 MiB</p>
+</section>
+<section class="symbol" id="DBusMessage.fieldText">
+<h3><span class="kind">method</span> DBusMessage.fieldText</h3>
+<pre class="signature"><code>class string? fieldText(const unsigned char* data, int at, char type)</code></pre>
+<p>The text of a validated string, object path or signature header field.</p>
+<p>For <code>parse</code>; it trusts the bytes it is given.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the message</dd>
+<dt><code>at</code></dt><dd>where the field's variant begins</dd>
+<dt><code>type</code></dt><dd>the one-letter signature the variant must hold</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text, or null when the variant holds another type</p>
+</section>
+<section class="symbol" id="DBusMessage.parse">
+<h3><span class="kind">method</span> DBusMessage.parse</h3>
+<pre class="signature"><code>class DBusMessage? parse(const unsigned char* data, int length, IDBusDescriptors? handles = null)</code></pre>
+<p>Parses exactly one whole message from memory, checking all of it.</p>
+<p>Nothing past <code>data[length]</code> is read, and the body is copied, so the buffer may be reused at once. Header fields with codes the protocol does not define are checked and ignored. A message on the reserved <code>org.freedesktop.DBus.Local</code> interface or path is refused, since only a connection's own notifications may use it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the message's bytes</dd>
+<dt><code>length</code></dt><dd>how many bytes; it must be the message's whole length</dd>
+<dt><code>handles</code></dt><dd>the descriptors that arrived with it; their count must match the header's</dd>
+</dl>
+<h4>Returns</h4>
+<p>the message; null when anything in it is malformed, or a required header field is missing</p>
+</section>
+<section class="symbol" id="DBusMessage.parseBytes">
+<h3><span class="kind">method</span> DBusMessage.parseBytes</h3>
+<pre class="signature"><code>class DBusMessage? parseBytes(Bytes wire)</code></pre>
+<p>Parses exactly one whole message held in <code>Bytes</code>, with no descriptors.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>wire</code></dt><dd>the message's bytes, such as what <code>marshal</code> returned</dd>
+</dl>
+<h4>Returns</h4>
+<p>the message, or null when anything in it is malformed</p>
+<p class="see">See also: <a href="../../Interop/DBus/DBusMessage.html#DBusMessage.parse"><code>parse</code></a></p>
+</section>
+</section>
+<section class="symbol" id="DBusReader">
+<h2><span class="kind">class</span> DBusReader</h2>
+<pre class="signature"><code>class DBusReader</code></pre>
+<p>A cursor over the values of a received message, or over the values inside one of its containers.</p>
+<p>It stands on one value at a time: <code>type</code> says which, a <code>read</code> method returns it, <code>recurse</code> opens a container and <code>next</code> moves on. A read of the wrong type returns the zero of the type asked for (0, false, &quot;&quot; or -1 for a descriptor). The reader keeps its message alive.</p>
+<h4>Example: Walking a dictionary of variants</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Interop.DBus.DBusMessage;
+
+DBusMessage signal = DBusMessage.signal(&quot;/org/example/Player&quot;, &quot;org.example.Player&quot;, &quot;Changed&quot;);
+DBusWriter properties = signal.writer().openArray(&quot;{sv}&quot;);
+properties.dictString(&quot;Title&quot;, &quot;Overture&quot;);
+properties.dictInt32(&quot;Track&quot;, 4);
+properties.close();
+Bytes? wire = signal.marshal(1u);
+if (wire == null) { return 1; }
+DBusMessage? arrived = DBusMessage.parseBytes(wire);
+if (arrived == null) { return 1; }
+DBusMessage received = arrived;
+DBusReader top = received.reader();
+if (top.type() != DBUS_TYPE_ARRAY || top.elementSignature() != &quot;{sv}&quot;) { return 1; }
+DBusReader entries = top.recurse();
+int track = 0;
+string title = &quot;&quot;;
+while (entries.type() == DBUS_TYPE_DICT_ENTRY) {
+    DBusReader entry = entries.recurse();
+    string key = entry.readString();
+    entry.next();
+    DBusReader value = entry.recurse();
+    if (key == &quot;Title&quot;) { title = value.readString(); }
+    if (key == &quot;Track&quot;) { track = value.readInt32(); }
+    entries.next();
+}
+if (title != &quot;Overture&quot; || track != 4) { return 1; }</code></pre>
+<section class="symbol" id="DBusReader.DBusReader">
+<h3><span class="kind">constructor</span> DBusReader.DBusReader</h3>
+<pre class="signature"><code>public DBusReader(DBusMessage owner, string types, int at, int end, int position, int limit, bool elements)</code></pre>
+<p>Makes a reader over part of a received body; <code>DBusMessage.reader</code> and <code>recurse</code> call it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the message whose body is read</dd>
+<dt><code>types</code></dt><dd>the signature the reader walks</dd>
+<dt><code>at</code></dt><dd>where in <code>types</code> the first value's type starts</dd>
+<dt><code>end</code></dt><dd>where in <code>types</code> the reader's types end</dd>
+<dt><code>position</code></dt><dd>the body offset of the first value</dd>
+<dt><code>limit</code></dt><dd>the body offset the reader must not pass</dd>
+<dt><code>elements</code></dt><dd>true for an array's reader, whose every value has the type at <code>types[at, end)</code></dd>
+</dl>
+</section>
+<section class="symbol" id="DBusReader.type">
+<h3><span class="kind">method</span> DBusReader.type</h3>
+<pre class="signature"><code>public DBusType type()</code></pre>
+<p>The type of the value the reader stands on.</p>
+<h4>Returns</h4>
+<p>the type; <code>DBUS_TYPE_INVALID</code> past the last value</p>
+</section>
+<section class="symbol" id="DBusReader.signature">
+<h3><span class="kind">method</span> DBusReader.signature</h3>
+<pre class="signature"><code>public string signature()</code></pre>
+<p>The complete signature of the value the reader stands on.</p>
+<h4>Returns</h4>
+<p>the signature, such as &quot;a{sv}&quot;; &quot;&quot; past the last value</p>
+</section>
+<section class="symbol" id="DBusReader.elementSignature">
+<h3><span class="kind">method</span> DBusReader.elementSignature</h3>
+<pre class="signature"><code>public string elementSignature()</code></pre>
+<p>The signature of each element of the array the reader stands on.</p>
+<h4>Returns</h4>
+<p>the element signature, such as &quot;{sv}&quot;; &quot;&quot; when the reader is not on an array</p>
+</section>
+<section class="symbol" id="DBusReader.next">
+<h3><span class="kind">method</span> DBusReader.next</h3>
+<pre class="signature"><code>public bool next()</code></pre>
+<p>Moves to the next value.</p>
+<h4>Returns</h4>
+<p>true when the reader now stands on a value; false when it has moved past the last one or already stood past it</p>
+</section>
+<section class="symbol" id="DBusReader.readByte">
+<h3><span class="kind">method</span> DBusReader.readByte</h3>
+<pre class="signature"><code>public int readByte()</code></pre>
+<p>Reads a byte (<code>y</code>).</p>
+<h4>Returns</h4>
+<p>0 to 255; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readBool">
+<h3><span class="kind">method</span> DBusReader.readBool</h3>
+<pre class="signature"><code>public bool readBool()</code></pre>
+<p>Reads a boolean (<code>b</code>).</p>
+<h4>Returns</h4>
+<p>the value; false at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readInt16">
+<h3><span class="kind">method</span> DBusReader.readInt16</h3>
+<pre class="signature"><code>public int readInt16()</code></pre>
+<p>Reads a signed 16-bit integer (<code>n</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readUInt16">
+<h3><span class="kind">method</span> DBusReader.readUInt16</h3>
+<pre class="signature"><code>public int readUInt16()</code></pre>
+<p>Reads an unsigned 16-bit integer (<code>q</code>).</p>
+<h4>Returns</h4>
+<p>0 to 65535; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readInt32">
+<h3><span class="kind">method</span> DBusReader.readInt32</h3>
+<pre class="signature"><code>public int readInt32()</code></pre>
+<p>Reads a signed 32-bit integer (<code>i</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readUnixFD">
+<h3><span class="kind">method</span> DBusReader.readUnixFD</h3>
+<pre class="signature"><code>public int readUnixFD()</code></pre>
+<p>Reads a Unix file descriptor (<code>h</code>), borrowed from the message.</p>
+<p>The descriptor stays open until the message and its readers are released; duplicate it to keep it longer.</p>
+<h4>Returns</h4>
+<p>the descriptor; -1 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readUInt32">
+<h3><span class="kind">method</span> DBusReader.readUInt32</h3>
+<pre class="signature"><code>public unsigned int readUInt32()</code></pre>
+<p>Reads an unsigned 32-bit integer (<code>u</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readInt64">
+<h3><span class="kind">method</span> DBusReader.readInt64</h3>
+<pre class="signature"><code>public long long readInt64()</code></pre>
+<p>Reads a signed 64-bit integer (<code>x</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readUInt64">
+<h3><span class="kind">method</span> DBusReader.readUInt64</h3>
+<pre class="signature"><code>public unsigned long long readUInt64()</code></pre>
+<p>Reads an unsigned 64-bit integer (<code>t</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readDouble">
+<h3><span class="kind">method</span> DBusReader.readDouble</h3>
+<pre class="signature"><code>public double readDouble()</code></pre>
+<p>Reads a double (<code>d</code>).</p>
+<h4>Returns</h4>
+<p>the value; 0.0 at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readString">
+<h3><span class="kind">method</span> DBusReader.readString</h3>
+<pre class="signature"><code>public string readString()</code></pre>
+<p>Reads a string (<code>s</code>).</p>
+<h4>Returns</h4>
+<p>the string; &quot;&quot; at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readObjectPath">
+<h3><span class="kind">method</span> DBusReader.readObjectPath</h3>
+<pre class="signature"><code>public string readObjectPath()</code></pre>
+<p>Reads an object path (<code>o</code>).</p>
+<h4>Returns</h4>
+<p>the path; &quot;&quot; at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readSignature">
+<h3><span class="kind">method</span> DBusReader.readSignature</h3>
+<pre class="signature"><code>public string readSignature()</code></pre>
+<p>Reads a signature (<code>g</code>).</p>
+<h4>Returns</h4>
+<p>the signature; &quot;&quot; at another type</p>
+</section>
+<section class="symbol" id="DBusReader.readText">
+<h3><span class="kind">method</span> DBusReader.readText</h3>
+<pre class="signature"><code>public string readText()</code></pre>
+<p>Reads a string or an object path, whichever the reader stands on.</p>
+<h4>Returns</h4>
+<p>the text; &quot;&quot; at another type</p>
+</section>
+<section class="symbol" id="DBusReader.recurse">
+<h3><span class="kind">method</span> DBusReader.recurse</h3>
+<pre class="signature"><code>public DBusReader recurse()</code></pre>
+<p>Opens the container the reader stands on.</p>
+<p>The new reader walks an array's elements, a struct's or a dict entry's fields, or a variant's one value. This reader does not move; call <code>next</code> to step over the container.</p>
+<h4>Returns</h4>
+<p>the inner reader; one with nothing to read when the reader is not on a container</p>
+</section>
+</section>
+<section class="symbol" id="DBusWriter">
+<h2><span class="kind">class</span> DBusWriter</h2>
+<pre class="signature"><code>class DBusWriter</code></pre>
+<p>Appends values to a message being built, or to a container inside it.</p>
+<p>A container is opened from the writer it goes into, filled through the writer that returns, and closed by <code>close</code> on that writer before anything else is appended to the first. Values are marshalled little-endian.</p>
+<p>A value that would make the message one a bus refuses is a mistake in the caller and throws: text that is not UTF-8, an object path or a signature that is not well formed, a value that is not of the type its array or variant was opened for, an empty struct, nesting past the protocol's limit. Using a writer while a container opened from it is still open throws &quot;A D-Bus container opened here is not closed yet&quot;, and using one after <code>close</code> throws &quot;This D-Bus container is closed&quot;. Unix descriptor values borrow their handles until the message is sent.</p>
+<h4>Example: Building a struct inside a variant</h4>
+<pre class="example"><code>import Library.Interop.DBus.DBusMessage;
+
+DBusMessage reply = DBusMessage.signal(&quot;/org/example/Window&quot;, &quot;org.example.Window&quot;, &quot;Resized&quot;);
+DBusWriter dictionary = reply.writer().openArray(&quot;{sv}&quot;);
+DBusWriter entry = dictionary.openEntry(&quot;Size&quot;);
+DBusWriter variant = entry.openVariant(&quot;(ii)&quot;);
+DBusWriter size = variant.openStruct();
+size.appendInt32(640);
+size.appendInt32(480);
+size.close();
+variant.close();
+entry.close();
+dictionary.close();
+if (reply.signature() != &quot;a{sv}&quot; || reply.marshal(1u) == null) { return 1; }
+bool refused = false;
+try { reply.writer().openArray(&quot;s&quot;).appendInt32(1); } catch (string message) { refused = true; }
+if (!refused) { return 1; }</code></pre>
+<section class="symbol" id="DBusWriter.DBusWriter">
+<h3><span class="kind">constructor</span> DBusWriter.DBusWriter</h3>
+<pre class="signature"><code>public DBusWriter(DBusMessage message)</code></pre>
+<p>Makes a writer that appends to the end of a message's body; <code>DBusMessage.writer</code> calls it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>the message being built</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusWriter.appendByte">
+<h3><span class="kind">method</span> DBusWriter.appendByte</h3>
+<pre class="signature"><code>public void appendByte(int value)</code></pre>
+<p>Appends a byte (<code>y</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>0 to 255; only the low 8 bits are kept</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusWriter.appendBool">
+<h3><span class="kind">method</span> DBusWriter.appendBool</h3>
+<pre class="signature"><code>public void appendBool(bool value)</code></pre>
+<p>Appends a boolean (<code>b</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendInt16">
+<h3><span class="kind">method</span> DBusWriter.appendInt16</h3>
+<pre class="signature"><code>public void appendInt16(int value)</code></pre>
+<p>Appends a signed 16-bit integer (<code>n</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>-32768 to 32767; only the low 16 bits are kept</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusWriter.appendUInt16">
+<h3><span class="kind">method</span> DBusWriter.appendUInt16</h3>
+<pre class="signature"><code>public void appendUInt16(int value)</code></pre>
+<p>Appends an unsigned 16-bit integer (<code>q</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>0 to 65535; only the low 16 bits are kept</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusWriter.appendInt32">
+<h3><span class="kind">method</span> DBusWriter.appendInt32</h3>
+<pre class="signature"><code>public void appendInt32(int value)</code></pre>
+<p>Appends a signed 32-bit integer (<code>i</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendUInt32">
+<h3><span class="kind">method</span> DBusWriter.appendUInt32</h3>
+<pre class="signature"><code>public void appendUInt32(unsigned int value)</code></pre>
+<p>Appends an unsigned 32-bit integer (<code>u</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendUnixFD">
+<h3><span class="kind">method</span> DBusWriter.appendUnixFD</h3>
+<pre class="signature"><code>public void appendUnixFD(int fd)</code></pre>
+<p>Appends a Unix file descriptor as an h value. Keep it open until each send returns.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid outgoing D-Bus descriptor&quot; for a negative handle or more than 16 attachments</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.appendInt64">
+<h3><span class="kind">method</span> DBusWriter.appendInt64</h3>
+<pre class="signature"><code>public void appendInt64(long long value)</code></pre>
+<p>Appends a signed 64-bit integer (<code>x</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendUInt64">
+<h3><span class="kind">method</span> DBusWriter.appendUInt64</h3>
+<pre class="signature"><code>public void appendUInt64(unsigned long long value)</code></pre>
+<p>Appends an unsigned 64-bit integer (<code>t</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendDouble">
+<h3><span class="kind">method</span> DBusWriter.appendDouble</h3>
+<pre class="signature"><code>public void appendDouble(double value)</code></pre>
+<p>Appends a double (<code>d</code>).</p>
+</section>
+<section class="symbol" id="DBusWriter.appendString">
+<h3><span class="kind">method</span> DBusWriter.appendString</h3>
+<pre class="signature"><code>public void appendString(string value)</code></pre>
+<p>Appends a string (<code>s</code>).</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus string must be UTF-8&quot; for null or text that is not UTF-8</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.appendObjectPath">
+<h3><span class="kind">method</span> DBusWriter.appendObjectPath</h3>
+<pre class="signature"><code>public void appendObjectPath(string value)</code></pre>
+<p>Appends an object path (<code>o</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>a path such as &quot;/org/example/Thing&quot;</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus object path is not well formed&quot; for null or a malformed path</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.appendSignature">
+<h3><span class="kind">method</span> DBusWriter.appendSignature</h3>
+<pre class="signature"><code>public void appendSignature(string value)</code></pre>
+<p>Appends a signature (<code>g</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>a signature such as &quot;a{sv}&quot;</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus signature is not well formed&quot; for null or a malformed signature</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.openArray">
+<h3><span class="kind">method</span> DBusWriter.openArray</h3>
+<pre class="signature"><code>public DBusWriter openArray(string element)</code></pre>
+<p>Opens an array whose every element has one complete type.</p>
+<p>An empty array is opened and closed with nothing appended.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>element</code></dt><dd>the element type, such as &quot;s&quot;, &quot;{sv}&quot; or &quot;(ia{sv})&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the array's writer; append elements to it, then <code>close</code> it</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus array needs one complete element type&quot; when <code>element</code> is null, empty, malformed or more than one type</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.openStruct">
+<h3><span class="kind">method</span> DBusWriter.openStruct</h3>
+<pre class="signature"><code>public DBusWriter openStruct()</code></pre>
+<p>Opens a struct.</p>
+<h4>Returns</h4>
+<p>the struct's writer; append at least one field, then <code>close</code> it</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;D-Bus containers nest too deep&quot; past 64 levels of containers</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.openDictEntry">
+<h3><span class="kind">method</span> DBusWriter.openDictEntry</h3>
+<pre class="signature"><code>public DBusWriter openDictEntry()</code></pre>
+<p>Opens one key and value of a dictionary, as an element of an array of &quot;{..}&quot;.</p>
+<h4>Returns</h4>
+<p>the entry's writer; append the key and the value, then <code>close</code> it</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus dict entry is an element of an array&quot; when this writer is not an array's</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.openVariant">
+<h3><span class="kind">method</span> DBusWriter.openVariant</h3>
+<pre class="signature"><code>public DBusWriter openVariant(string type)</code></pre>
+<p>Opens a variant holding one value of a complete type.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>type</code></dt><dd>the value's type, such as &quot;s&quot; or &quot;(ii)&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the variant's writer; append the one value, then <code>close</code> it</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus variant holds one complete type&quot; when <code>type</code> is null, malformed or more than one type</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.close">
+<h3><span class="kind">method</span> DBusWriter.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes this container; its writer takes no more values and the writer it was opened from takes values again.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Only a D-Bus container is closed&quot; on a message's own writer</li>
+<li>&quot;A D-Bus array's last element is incomplete&quot; when an array's last element lacks part of its type</li>
+<li>&quot;A D-Bus array is too large&quot; past 64 MiB of elements</li>
+<li>&quot;A D-Bus variant was not given its value&quot; when a variant is empty</li>
+<li>&quot;A D-Bus struct needs a field&quot; when a struct is empty</li>
+</ul>
+</section>
+<section class="symbol" id="DBusWriter.variantString">
+<h3><span class="kind">method</span> DBusWriter.variantString</h3>
+<pre class="signature"><code>public void variantString(string value)</code></pre>
+<p>Appends a variant holding a string.</p>
+<p>This and the other <code>variant</code> and <code>dict</code> helpers build the variants and &quot;{sv}&quot; entries that properties and menus are made of.</p>
+</section>
+<section class="symbol" id="DBusWriter.variantObjectPath">
+<h3><span class="kind">method</span> DBusWriter.variantObjectPath</h3>
+<pre class="signature"><code>public void variantObjectPath(string value)</code></pre>
+<p>Appends a variant holding an object path.</p>
+</section>
+<section class="symbol" id="DBusWriter.variantBool">
+<h3><span class="kind">method</span> DBusWriter.variantBool</h3>
+<pre class="signature"><code>public void variantBool(bool value)</code></pre>
+<p>Appends a variant holding a boolean.</p>
+</section>
+<section class="symbol" id="DBusWriter.variantInt32">
+<h3><span class="kind">method</span> DBusWriter.variantInt32</h3>
+<pre class="signature"><code>public void variantInt32(int value)</code></pre>
+<p>Appends a variant holding a signed 32-bit integer.</p>
+</section>
+<section class="symbol" id="DBusWriter.variantUInt32">
+<h3><span class="kind">method</span> DBusWriter.variantUInt32</h3>
+<pre class="signature"><code>public void variantUInt32(unsigned int value)</code></pre>
+<p>Appends a variant holding an unsigned 32-bit integer.</p>
+</section>
+<section class="symbol" id="DBusWriter.openEntry">
+<h3><span class="kind">method</span> DBusWriter.openEntry</h3>
+<pre class="signature"><code>public DBusWriter openEntry(string key)</code></pre>
+<p>Opens a dict entry and appends its string key.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the entry's key</dd>
+</dl>
+<h4>Returns</h4>
+<p>the entry's writer, awaiting the value; <code>close</code> it after</p>
+</section>
+<section class="symbol" id="DBusWriter.dictString">
+<h3><span class="kind">method</span> DBusWriter.dictString</h3>
+<pre class="signature"><code>public void dictString(string key, string value)</code></pre>
+<p>Appends a &quot;{sv}&quot; entry whose variant holds a string.</p>
+</section>
+<section class="symbol" id="DBusWriter.dictObjectPath">
+<h3><span class="kind">method</span> DBusWriter.dictObjectPath</h3>
+<pre class="signature"><code>public void dictObjectPath(string key, string value)</code></pre>
+<p>Appends a &quot;{sv}&quot; entry whose variant holds an object path.</p>
+</section>
+<section class="symbol" id="DBusWriter.dictBool">
+<h3><span class="kind">method</span> DBusWriter.dictBool</h3>
+<pre class="signature"><code>public void dictBool(string key, bool value)</code></pre>
+<p>Appends a &quot;{sv}&quot; entry whose variant holds a boolean.</p>
+</section>
+<section class="symbol" id="DBusWriter.dictInt32">
+<h3><span class="kind">method</span> DBusWriter.dictInt32</h3>
+<pre class="signature"><code>public void dictInt32(string key, int value)</code></pre>
+<p>Appends a &quot;{sv}&quot; entry whose variant holds a signed 32-bit integer.</p>
+</section>
+<section class="symbol" id="DBusWriter.dictUInt32">
+<h3><span class="kind">method</span> DBusWriter.dictUInt32</h3>
+<pre class="signature"><code>public void dictUInt32(string key, unsigned int value)</code></pre>
+<p>Appends a &quot;{sv}&quot; entry whose variant holds an unsigned 32-bit integer.</p>
+</section>
+<section class="symbol" id="DBusWriter.fill">
+<h3><span class="kind">method</span> DBusWriter.fill</h3>
+<pre class="signature"><code>class void fill(DBusWriter copy, DBusReader inner)</code></pre>
+<p>Copies every value a reader has left into a container, then closes the container; <code>appendValue</code> uses it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>copy</code></dt><dd>the open container to fill</dd>
+<dt><code>inner</code></dt><dd>the reader over the values to copy</dd>
+</dl>
+</section>
+<section class="symbol" id="DBusWriter.appendValue">
+<h3><span class="kind">method</span> DBusWriter.appendValue</h3>
+<pre class="signature"><code>public void appendValue(DBusReader source)</code></pre>
+<p>Appends a copy of the value a reader stands on, whatever its type, containers included.</p>
+<p>The reader does not move.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>a reader over a received message A copied Unix descriptor keeps the received message alive.</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A D-Bus value of this type cannot be copied&quot; when the reader stands past the last value</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

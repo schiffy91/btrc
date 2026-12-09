@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raster · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li class="current"><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+<ul>
+<li><a href="../../UI/Fonts/Font.html">Font</a></li>
+<li><a href="../../UI/Fonts/Fonts.html">Fonts</a></li>
+<li><a href="../../UI/Fonts/GUIInt.html">GUIInt</a></li>
+<li><a href="../../UI/Fonts/IFontFace.html">IFontFace</a></li>
+<li><a href="../../UI/Fonts/Linux.Fonts.DefaultTextFont.html">Linux.Fonts.DefaultTextFont</a></li>
+<li><a href="../../UI/Fonts/Linux.Fonts.InstalledFontCatalog.html">Linux.Fonts.InstalledFontCatalog</a></li>
+<li><a href="../../UI/Fonts/Linux.Fonts.SystemTextABI.html">Linux.Fonts.SystemTextABI</a></li>
+<li><a href="../../UI/Fonts/Linux.Fonts.SystemTextFont.html">Linux.Fonts.SystemTextFont</a></li>
+<li><a href="../../UI/Fonts/Raster.html">Raster</a></li>
+<li><a href="../../UI/Fonts/TextRun.html">TextRun</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Raster</h1>
+<p class="crumbs"><a href="../../UI/Fonts/index.html">UI.Fonts</a></p>
+<pre class="import"><code>import Library.UI.Fonts.Raster;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Software surfaces and text painting in packed RGBA pixels.</p>
+<ul class="contents">
+<li><a href="#GUIRasterPixels"><code>GUIRasterPixels</code></a> <span class="kind">struct</span> Borrowed pixels for one synchronous raster operation, packed as uint32 in 0xRRGGBBAA order. Never retain this view.</li>
+<li><a href="#GUIRaster"><code>GUIRaster</code></a> <span class="kind">class</span> Draws rectangles and glyphs into packed UI pixel memory.</li>
+<li><a href="#Surface"><code>Surface</code></a> <span class="kind">class</span> Software pixel surface for offscreen drawing, inspection and PPM output.</li>
+</ul>
+<section class="symbol" id="GUIRasterPixels">
+<h2><span class="kind">struct</span> GUIRasterPixels</h2>
+<pre class="signature"><code>struct GUIRasterPixels</code></pre>
+<p>Borrowed pixels for one synchronous raster operation, packed as uint32 in 0xRRGGBBAA order. Never retain this view.</p>
+<section class="symbol" id="GUIRasterPixels.width">
+<h3><span class="kind">field</span> GUIRasterPixels.width</h3>
+<pre class="signature"><code>int width</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GUIRasterPixels.height">
+<h3><span class="kind">field</span> GUIRasterPixels.height</h3>
+<pre class="signature"><code>int height</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GUIRasterPixels.pixels">
+<h3><span class="kind">field</span> GUIRasterPixels.pixels</h3>
+<pre class="signature"><code>unsigned int* pixels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GUIRaster">
+<h2><span class="kind">class</span> GUIRaster</h2>
+<pre class="signature"><code>class GUIRaster</code></pre>
+<p>Draws rectangles and glyphs into packed UI pixel memory.</p>
+<section class="symbol" id="GUIRaster.glyph">
+<h3><span class="kind">method</span> GUIRaster.glyph</h3>
+<pre class="signature"><code>class unsigned long long glyph(int codepoint)</code></pre>
+<p>One byte per glyph row, top row in the low byte; bit zero is leftmost.</p>
+</section>
+<section class="symbol" id="GUIRaster.packed">
+<h3><span class="kind">method</span> GUIRaster.packed</h3>
+<pre class="signature"><code>class unsigned int packed(RGBA color)</code></pre>
+<p>Packs the RGBA channels in red-to-alpha order into a 32-bit word.</p>
+</section>
+<section class="symbol" id="GUIRaster.advance">
+<h3><span class="kind">method</span> GUIRaster.advance</h3>
+<pre class="signature"><code>class long long advance(long long position, long long distance)</code></pre>
+<p>Advances a coordinate by a nonnegative distance, saturating on overflow.</p>
+</section>
+<section class="symbol" id="GUIRaster.blendChannel">
+<h3><span class="kind">method</span> GUIRaster.blendChannel</h3>
+<pre class="signature"><code>class unsigned int blendChannel(unsigned int source, unsigned int sourceAlpha, unsigned int destination, unsigned int destinationAlpha, unsigned int alphaNumerator)</code></pre>
+<p>Computes one output color channel using straight-alpha composition.</p>
+</section>
+<section class="symbol" id="GUIRaster.blendPixel">
+<h3><span class="kind">method</span> GUIRaster.blendPixel</h3>
+<pre class="signature"><code>class void blendPixel(struct GUIRasterPixels* pixels, int x, int y, unsigned int rgba)</code></pre>
+<p>The pixel view is borrowed only for this synchronous raster operation.</p>
+</section>
+<section class="symbol" id="GUIRaster.rectangle">
+<h3><span class="kind">method</span> GUIRaster.rectangle</h3>
+<pre class="signature"><code>class void rectangle(struct GUIRasterPixels* pixels, long long x, long long y, long long width, long long height, unsigned int rgba, bool blend)</code></pre>
+<p>Clips a rectangle to the pixel buffer and fills or blends its pixels.</p>
+</section>
+<section class="symbol" id="GUIRaster.bitmapText">
+<h3><span class="kind">method</span> GUIRaster.bitmapText</h3>
+<pre class="signature"><code>class void bitmapText(struct GUIRasterPixels* pixels, int x, int y, string text, unsigned int rgba, int scale)</code></pre>
+<p>Draws text with the built-in bitmap font at an integer scale.</p>
+</section>
+<section class="symbol" id="GUIRaster.textWidth">
+<h3><span class="kind">method</span> GUIRaster.textWidth</h3>
+<pre class="signature"><code>class int textWidth(string text, int scale)</code></pre>
+<p>Measures the horizontal extent of the supplied text.</p>
+</section>
+<section class="symbol" id="GUIRaster.textHeight">
+<h3><span class="kind">method</span> GUIRaster.textHeight</h3>
+<pre class="signature"><code>class int textHeight(int scale)</code></pre>
+<p>Returns the height allocated to text at the current scale or font.</p>
+</section>
+<section class="symbol" id="GUIRaster.signedAdvance">
+<h3><span class="kind">method</span> GUIRaster.signedAdvance</h3>
+<pre class="signature"><code>class long long signedAdvance(long long position, long long distance)</code></pre>
+<p>Adds a signed displacement to a coordinate, saturating at either limit.</p>
+</section>
+<section class="symbol" id="GUIRaster.fontPixels">
+<h3><span class="kind">method</span> GUIRaster.fontPixels</h3>
+<pre class="signature"><code>class int fontPixels(long long fixedPoint)</code></pre>
+<p>Converts 26.6 fixed-point font metrics to whole pixels.</p>
+</section>
+<section class="symbol" id="GUIRaster.fontWidth">
+<h3><span class="kind">method</span> GUIRaster.fontWidth</h3>
+<pre class="signature"><code>class int fontWidth(Font font, string text)</code></pre>
+<p>Measures the widest line using the supplied font's advances.</p>
+</section>
+<section class="symbol" id="GUIRaster.fontText">
+<h3><span class="kind">method</span> GUIRaster.fontText</h3>
+<pre class="signature"><code>class void fontText(struct GUIRasterPixels* pixels, Font font, int x, int y, string text, unsigned int rgba)</code></pre>
+<p>Paints text using the supplied face's glyph coverage.</p>
+</section>
+</section>
+<section class="symbol" id="Surface">
+<h2><span class="kind">class</span> Surface</h2>
+<pre class="signature"><code>class Surface</code></pre>
+<p>Software pixel surface for offscreen drawing, inspection and PPM output.</p>
+<h4>Example: Allocate an offscreen pixel surface</h4>
+<pre class="example"><code>import Library.UI.Fonts.Raster;
+import Library.Media.Image;
+
+var surface = Surface(32, 16);
+if (!surface.opened()) { return 1; }
+surface.clear(RGBA(16, 32, 48));</code></pre>
+<section class="symbol" id="Surface.Surface">
+<h3><span class="kind">constructor</span> Surface.Surface</h3>
+<pre class="signature"><code>public Surface(int width, int height)</code></pre>
+<p>Allocates the pixel surface at its requested width and height.</p>
+</section>
+<section class="symbol" id="Surface.opened">
+<h3><span class="kind">method</span> Surface.opened</h3>
+<pre class="signature"><code>public bool opened()</code></pre>
+<p>Reports whether the surface has allocated its pixel storage.</p>
+</section>
+<section class="symbol" id="Surface.width">
+<h3><span class="kind">method</span> Surface.width</h3>
+<pre class="signature"><code>public int width()</code></pre>
+<p>Width of the pixel data in backing pixels.</p>
+</section>
+<section class="symbol" id="Surface.height">
+<h3><span class="kind">method</span> Surface.height</h3>
+<pre class="signature"><code>public int height()</code></pre>
+<p>Height of the pixel data in backing pixels.</p>
+</section>
+<section class="symbol" id="Surface.setFont">
+<h3><span class="kind">method</span> Surface.setFont</h3>
+<pre class="signature"><code>public void setFont(Font? font)</code></pre>
+<p>Null explicitly selects the built-in bitmap font. Like pixel mutation, selection changes belong to this surface's synchronous owner.</p>
+</section>
+<section class="symbol" id="Surface.textWidth">
+<h3><span class="kind">method</span> Surface.textWidth</h3>
+<pre class="signature"><code>public int textWidth(string text, int scale = 1)</code></pre>
+<p>Measures the horizontal extent of the supplied text.</p>
+</section>
+<section class="symbol" id="Surface.textHeight">
+<h3><span class="kind">method</span> Surface.textHeight</h3>
+<pre class="signature"><code>public int textHeight(int scale = 1)</code></pre>
+<p>Returns the height allocated to text at the current scale or font.</p>
+</section>
+<section class="symbol" id="Surface.pixels">
+<h3><span class="kind">method</span> Surface.pixels</h3>
+<pre class="signature"><code>public unsigned int* pixels()</code></pre>
+<p>Synchronous native consumers borrow pixels only until their call returns. Resizing replaces storage; callers must never retain this address.</p>
+</section>
+<section class="symbol" id="Surface.resize">
+<h3><span class="kind">method</span> Surface.resize</h3>
+<pre class="signature"><code>public void resize(int width, int height)</code></pre>
+<p>Reallocates the software surface for the requested dimensions.</p>
+</section>
+<section class="symbol" id="Surface.clear">
+<h3><span class="kind">method</span> Surface.clear</h3>
+<pre class="signature"><code>public void clear(RGBA color)</code></pre>
+<p>Fills the complete surface with the supplied color.</p>
+</section>
+<section class="symbol" id="Surface.fillRect">
+<h3><span class="kind">method</span> Surface.fillRect</h3>
+<pre class="signature"><code>public void fillRect(int x, int y, int width, int height, RGBA color)</code></pre>
+<p>Fills the clipped rectangle with a solid color.</p>
+</section>
+<section class="symbol" id="Surface.blendRect">
+<h3><span class="kind">method</span> Surface.blendRect</h3>
+<pre class="signature"><code>public void blendRect(int x, int y, int width, int height, RGBA color)</code></pre>
+<p>Composites a translucent rectangle over existing surface pixels.</p>
+</section>
+<section class="symbol" id="Surface.text">
+<h3><span class="kind">method</span> Surface.text</h3>
+<pre class="signature"><code>public void text(int x, int y, string text, RGBA color, int scale)</code></pre>
+<p>Paints a string at a pixel position using the selected font or the bitmap fallback.</p>
+</section>
+<section class="symbol" id="Surface.pixel">
+<h3><span class="kind">method</span> Surface.pixel</h3>
+<pre class="signature"><code>public unsigned int pixel(int x, int y)</code></pre>
+<p>Reads the pixel value at the supplied surface coordinates.</p>
+</section>
+<section class="symbol" id="Surface.savePpm">
+<h3><span class="kind">method</span> Surface.savePpm</h3>
+<pre class="signature"><code>public bool savePpm(string path)</code></pre>
+<p>Writes the surface's RGB pixels in PPM format.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

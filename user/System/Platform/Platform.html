@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li class="current"><a href="../../System/Platform/index.html">System.Platform</a>
+<ul>
+<li><a href="../../System/Platform/Locale.html">Locale</a></li>
+<li><a href="../../System/Platform/Platform.html">Platform</a></li>
+</ul>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Platform</h1>
+<p class="crumbs"><a href="../../System/Platform/index.html">System.Platform</a></p>
+<pre class="import"><code>import Library.System.Platform;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Platform probes, process identity and environment access.</p>
+<p>Every member is static: <code>Platform.isWindows()</code>, <code>Environment.get(&quot;HOME&quot;, &quot;&quot;)</code>. The platform probes report the compilation target, not the machine that ran the compiler, so a program cross-compiled for Windows answers true to <code>isWindows()</code> wherever it was built.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Platform;
+
+string separator = Platform.pathSeparator();
+string home = Environment.get(&quot;HOME&quot;, &quot;&quot;);
+if (separator.isEmpty() || Platform.pid() &lt;= 0) { return 1; }
+print(f&quot;running as process {Platform.pid()} with home '{home}'&quot;);</code></pre>
+<ul class="contents">
+<li><a href="#Platform"><code>Platform</code></a> <span class="kind">class</span> Facts about the platform the program was compiled for and the process it runs in.</li>
+<li><a href="#Environment"><code>Environment</code></a> <span class="kind">class</span> The environment variables of the running process.</li>
+</ul>
+<section class="symbol" id="Platform">
+<h2><span class="kind">class</span> Platform</h2>
+<pre class="signature"><code>class Platform</code></pre>
+<p>Facts about the platform the program was compiled for and the process it runs in.</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Environment"><code>Environment</code></a></p>
+<section class="symbol" id="Platform.isMacOS">
+<h3><span class="kind">method</span> Platform.isMacOS</h3>
+<pre class="signature"><code>class bool isMacOS()</code></pre>
+<p>Whether the program was compiled for macOS.</p>
+<h4>Returns</h4>
+<p>true on macOS, false on iOS and everywhere else</p>
+</section>
+<section class="symbol" id="Platform.isLinux">
+<h3><span class="kind">method</span> Platform.isLinux</h3>
+<pre class="signature"><code>class bool isLinux()</code></pre>
+<p>Whether the program was compiled for Linux.</p>
+<h4>Returns</h4>
+<p>true on desktop and server Linux, false on Android</p>
+</section>
+<section class="symbol" id="Platform.isWindows">
+<h3><span class="kind">method</span> Platform.isWindows</h3>
+<pre class="signature"><code>class bool isWindows()</code></pre>
+<p>Whether the program was compiled for Windows.</p>
+<h4>Returns</h4>
+<p>true on Windows</p>
+</section>
+<section class="symbol" id="Platform.isIOS">
+<h3><span class="kind">method</span> Platform.isIOS</h3>
+<pre class="signature"><code>class bool isIOS()</code></pre>
+<p>Whether the program was compiled for iOS or iPadOS.</p>
+<h4>Returns</h4>
+<p>true on a device and in the simulator</p>
+</section>
+<section class="symbol" id="Platform.isAndroid">
+<h3><span class="kind">method</span> Platform.isAndroid</h3>
+<pre class="signature"><code>class bool isAndroid()</code></pre>
+<p>Whether the program was compiled for Android.</p>
+<h4>Returns</h4>
+<p>true on Android</p>
+</section>
+<section class="symbol" id="Platform.isApple">
+<h3><span class="kind">method</span> Platform.isApple</h3>
+<pre class="signature"><code>class bool isApple()</code></pre>
+<p>Whether the platform is one of Apple's: the Darwin kernel and Apple's frameworks.</p>
+<h4>Returns</h4>
+<p>true on macOS and iOS</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Platform.isMacOS"><code>isMacOS</code></a>, <a href="../../System/Platform/Platform.html#Platform.isIOS"><code>isIOS</code></a></p>
+</section>
+<section class="symbol" id="Platform.isMobile">
+<h3><span class="kind">method</span> Platform.isMobile</h3>
+<pre class="signature"><code>class bool isMobile()</code></pre>
+<p>Whether the platform is a phone or tablet system.</p>
+<h4>Returns</h4>
+<p>true on iOS and Android</p>
+</section>
+<section class="symbol" id="Platform.isUnix">
+<h3><span class="kind">method</span> Platform.isUnix</h3>
+<pre class="signature"><code>class bool isUnix()</code></pre>
+<p>Whether the platform has POSIX paths, permissions and process identity.</p>
+<h4>Returns</h4>
+<p>true everywhere but Windows</p>
+</section>
+<section class="symbol" id="Platform.pathSeparator">
+<h3><span class="kind">method</span> Platform.pathSeparator</h3>
+<pre class="signature"><code>class string pathSeparator()</code></pre>
+<p>The character that separates the directories of a path.</p>
+<h4>Returns</h4>
+<p>a backslash on Windows and a slash elsewhere</p>
+</section>
+<section class="symbol" id="Platform.pid">
+<h3><span class="kind">method</span> Platform.pid</h3>
+<pre class="signature"><code>class int pid()</code></pre>
+<p>The id of the running process.</p>
+<h4>Returns</h4>
+<p>the process id, always positive</p>
+</section>
+<section class="symbol" id="Platform.uid">
+<h3><span class="kind">method</span> Platform.uid</h3>
+<pre class="signature"><code>class int uid()</code></pre>
+<p>The real user id of the process.</p>
+<h4>Returns</h4>
+<p>the id of the user who started the process</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always 0: Windows has no POSIX user ids. The value is a placeholder and must never grant privileges; use <code>isRoot</code>.</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Platform.euid"><code>euid</code></a></p>
+</section>
+<section class="symbol" id="Platform.euid">
+<h3><span class="kind">method</span> Platform.euid</h3>
+<pre class="signature"><code>class int euid()</code></pre>
+<p>The effective user id of the process: the identity its permissions are checked against.</p>
+<h4>Returns</h4>
+<p>the effective user id</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always 0: Windows has no POSIX user ids. The value is a placeholder and must never grant privileges; use <code>isRoot</code>.</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Platform.uid"><code>uid</code></a></p>
+</section>
+<section class="symbol" id="Platform.isRoot">
+<h3><span class="kind">method</span> Platform.isRoot</h3>
+<pre class="signature"><code>class bool isRoot()</code></pre>
+<p>Whether the process runs with POSIX root privileges.</p>
+<h4>Returns</h4>
+<p>true when the effective user id is 0 on a Unix platform</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always false: Windows has no POSIX root identity, and an elevated process is not reported as root.</p>
+</section>
+<section class="symbol" id="Platform.hostname">
+<h3><span class="kind">method</span> Platform.hostname</h3>
+<pre class="signature"><code>class string hostname()</code></pre>
+<p>The name of the machine.</p>
+<h4>Returns</h4>
+<p>the host name, or &quot;&quot; when it cannot be read</p>
+</section>
+<section class="symbol" id="Platform.cpuCount">
+<h3><span class="kind">method</span> Platform.cpuCount</h3>
+<pre class="signature"><code>class int cpuCount()</code></pre>
+<p>The number of logical CPU cores currently online on this machine.</p>
+<h4>Returns</h4>
+<p>a positive logical processor count</p>
+</section>
+<section class="symbol" id="Platform.totalMemoryBytes">
+<h3><span class="kind">method</span> Platform.totalMemoryBytes</h3>
+<pre class="signature"><code>class unsigned long long totalMemoryBytes()</code></pre>
+<p>Total physical memory installed on this machine, in bytes.</p>
+<h4>Returns</h4>
+<p>total physical RAM in bytes, or 0 when unavailable</p>
+</section>
+<section class="symbol" id="Platform.openPath">
+<h3><span class="kind">method</span> Platform.openPath</h3>
+<pre class="signature"><code>class bool openPath(string path)</code></pre>
+<p>Opens a local file or directory with the operating system's default handler.</p>
+<p>Passes the path directly to native OS APIs without invoking a shell.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>existing file or directory path to open</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the desktop handler accepted the open request</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Always false: iOS has no desktop file launcher.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Always false: Android requires scoped Activity intents.</p>
+</section>
+<section class="symbol" id="Platform.revealPath">
+<h3><span class="kind">method</span> Platform.revealPath</h3>
+<pre class="signature"><code>class bool revealPath(string path)</code></pre>
+<p>Reveals a local file or directory in the operating system's file manager.</p>
+<p>Passes the path directly to native OS APIs without invoking a shell.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>existing file or directory path to select in the file manager</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the file manager accepted the reveal request</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Always false: iOS has no desktop file manager.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Always false: Android has no desktop file manager.</p>
+</section>
+<section class="symbol" id="Platform.setUmask">
+<h3><span class="kind">method</span> Platform.setUmask</h3>
+<pre class="signature"><code>class int setUmask(int mask)</code></pre>
+<p>Replaces the mask that removes permission bits from the files and directories the process creates.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mask</code></dt><dd>the permission bits to remove, as in <code>0o077</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the mask that was in force before the call</p>
+</section>
+<section class="symbol" id="Platform.disableCoreDumps">
+<h3><span class="kind">method</span> Platform.disableCoreDumps</h3>
+<pre class="signature"><code>class bool disableCoreDumps()</code></pre>
+<p>Stops the system from writing a core file if the process crashes, so secrets held in memory do not reach the disk.</p>
+<h4>Returns</h4>
+<p>whether the limit was lowered</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Changes nothing and returns true: a Windows process has no core-file size limit to lower.</p>
+</section>
+<section class="symbol" id="Platform.setEnv">
+<h3><span class="kind">method</span> Platform.setEnv</h3>
+<pre class="signature"><code>class bool setEnv(string name, string value, bool overwrite = true)</code></pre>
+<p>Sets an environment variable of the running process.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable, non-empty and without &quot;=&quot;</dd>
+<dt><code>value</code></dt><dd>the new value; null sets the empty string</dd>
+<dt><code>overwrite</code></dt><dd>whether to replace a value the variable already has</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the environment now holds the variable</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Environment.set"><code>Environment.set</code></a></p>
+</section>
+<section class="symbol" id="Platform.unsetEnv">
+<h3><span class="kind">method</span> Platform.unsetEnv</h3>
+<pre class="signature"><code>class bool unsetEnv(string name)</code></pre>
+<p>Removes an environment variable of the running process.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable, non-empty and without &quot;=&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the variable is gone</p>
+<p class="see">See also: <a href="../../System/Platform/Platform.html#Environment.unset"><code>Environment.unset</code></a></p>
+</section>
+<section class="symbol" id="Platform.currentDirectory">
+<h3><span class="kind">method</span> Platform.currentDirectory</h3>
+<pre class="signature"><code>class string currentDirectory()</code></pre>
+<p>The working directory of the process.</p>
+<h4>Returns</h4>
+<p>the absolute path, or &quot;&quot; when it cannot be read</p>
+</section>
+<section class="symbol" id="Platform.programName">
+<h3><span class="kind">method</span> Platform.programName</h3>
+<pre class="signature"><code>class string programName()</code></pre>
+<p>The name the program was started under.</p>
+<h4>Returns</h4>
+<p>the invoked program name or the executable's path, or &quot;&quot; when neither is available</p>
+</section>
+<section class="symbol" id="Platform.preferredLanguages">
+<h3><span class="kind">method</span> Platform.preferredLanguages</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; preferredLanguages()</code></pre>
+<p>Ordered BCP-47 tags from OS user settings, most preferred first.</p>
+</section>
+<section class="symbol" id="Platform.preferredLanguage">
+<h3><span class="kind">method</span> Platform.preferredLanguage</h3>
+<pre class="signature"><code>class string preferredLanguage(string fallback = &quot;en&quot;)</code></pre>
+<p>First available tag from <code>preferredLanguages()</code>, or <code>fallback</code> when empty.</p>
+</section>
+</section>
+<section class="symbol" id="Environment">
+<h2><span class="kind">class</span> Environment</h2>
+<pre class="signature"><code>class Environment</code></pre>
+<p>The environment variables of the running process.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Platform;
+
+if (!Environment.set(&quot;BTRC_DOC_EXAMPLE&quot;, &quot;on&quot;)) { return 1; }
+if (Environment.get(&quot;BTRC_DOC_EXAMPLE&quot;, &quot;off&quot;) != &quot;on&quot;) { return 1; }
+if (!Environment.unset(&quot;BTRC_DOC_EXAMPLE&quot;)) { return 1; }
+if (Environment.has(&quot;BTRC_DOC_EXAMPLE&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="Environment.get">
+<h3><span class="kind">method</span> Environment.get</h3>
+<pre class="signature"><code>class string get(string name, string fallback)</code></pre>
+<p>Reads a variable.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable to read</dd>
+<dt><code>fallback</code></dt><dd>what to return when the variable is unset or empty</dd>
+</dl>
+<h4>Returns</h4>
+<p>the variable's value, or <code>fallback</code></p>
+</section>
+<section class="symbol" id="Environment.has">
+<h3><span class="kind">method</span> Environment.has</h3>
+<pre class="signature"><code>class bool has(string name)</code></pre>
+<p>Whether a variable is set to a non-empty value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the variable is unset or empty</p>
+</section>
+<section class="symbol" id="Environment.set">
+<h3><span class="kind">method</span> Environment.set</h3>
+<pre class="signature"><code>class bool set(string name, string value, bool overwrite = true)</code></pre>
+<p>Sets a variable.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable, non-empty and without &quot;=&quot;</dd>
+<dt><code>value</code></dt><dd>the new value; null sets the empty string</dd>
+<dt><code>overwrite</code></dt><dd>whether to replace a value the variable already has</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the environment now holds the variable; false for a name that is null, empty or contains &quot;=&quot;</p>
+</section>
+<section class="symbol" id="Environment.unset">
+<h3><span class="kind">method</span> Environment.unset</h3>
+<pre class="signature"><code>class bool unset(string name)</code></pre>
+<p>Removes a variable.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the variable, non-empty and without &quot;=&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the variable is gone; false for a name that is null, empty or contains &quot;=&quot;</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

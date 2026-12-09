@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.Types · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.Types</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#SemanticTypeSystem"><code>SemanticTypeSystem</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="SemanticTypeSystem">
+<h2><span class="kind">class</span> SemanticTypeSystem</h2>
+<pre class="signature"><code>class SemanticTypeSystem</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SemanticTypeSystem.analyzed">
+<h3><span class="kind">field</span> SemanticTypeSystem.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.SemanticTypeSystem">
+<h3><span class="kind">constructor</span> SemanticTypeSystem.SemanticTypeSystem</h3>
+<pre class="signature"><code>public SemanticTypeSystem(Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.canonical">
+<h3><span class="kind">method</span> SemanticTypeSystem.canonical</h3>
+<pre class="signature"><code>public Node? canonical(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isIdentityTypedef">
+<h3><span class="kind">method</span> SemanticTypeSystem.isIdentityTypedef</h3>
+<pre class="signature"><code>class bool isIdentityTypedef(Node declaration, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.directFunctionPointer">
+<h3><span class="kind">method</span> SemanticTypeSystem.directFunctionPointer</h3>
+<pre class="signature"><code>class Node? directFunctionPointer(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.directFunctionPointerSpecialization">
+<h3><span class="kind">method</span> SemanticTypeSystem.directFunctionPointerSpecialization</h3>
+<pre class="signature"><code>class Node? directFunctionPointerSpecialization(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.callableSpecialization">
+<h3><span class="kind">method</span> SemanticTypeSystem.callableSpecialization</h3>
+<pre class="signature"><code>class Node? callableSpecialization(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.realtimeFunctionPointer">
+<h3><span class="kind">method</span> SemanticTypeSystem.realtimeFunctionPointer</h3>
+<pre class="signature"><code>class bool realtimeFunctionPointer(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.ownedClosureInvokeIsAdmissible">
+<h3><span class="kind">method</span> SemanticTypeSystem.ownedClosureInvokeIsAdmissible</h3>
+<pre class="signature"><code>class bool ownedClosureInvokeIsAdmissible(Node? typeExpr, Analyzed analyzed, Map&lt;string, bool&gt; activeTypeParameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.namedClass">
+<h3><span class="kind">method</span> SemanticTypeSystem.namedClass</h3>
+<pre class="signature"><code>class Node namedClass(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.classReference">
+<h3><span class="kind">method</span> SemanticTypeSystem.classReference</h3>
+<pre class="signature"><code>class Node classReference(Node? t)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.upgradeConcreteTypeGenericArgs">
+<h3><span class="kind">method</span> SemanticTypeSystem.upgradeConcreteTypeGenericArgs</h3>
+<pre class="signature"><code>class void upgradeConcreteTypeGenericArgs(Node? t, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isDecimalDigits">
+<h3><span class="kind">method</span> SemanticTypeSystem.isDecimalDigits</h3>
+<pre class="signature"><code>class bool isDecimalDigits(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.parseDecimalLong">
+<h3><span class="kind">method</span> SemanticTypeSystem.parseDecimalLong</h3>
+<pre class="signature"><code>class long long parseDecimalLong(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isValidValueGenericBase">
+<h3><span class="kind">method</span> SemanticTypeSystem.isValidValueGenericBase</h3>
+<pre class="signature"><code>class bool isValidValueGenericBase(string base, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isValidValueGenericType">
+<h3><span class="kind">method</span> SemanticTypeSystem.isValidValueGenericType</h3>
+<pre class="signature"><code>class bool isValidValueGenericType(Node? typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.valueGenericInRange">
+<h3><span class="kind">method</span> SemanticTypeSystem.valueGenericInRange</h3>
+<pre class="signature"><code>class bool valueGenericInRange(string base, long long val, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.charLiteralConstValue">
+<h3><span class="kind">method</span> SemanticTypeSystem.charLiteralConstValue</h3>
+<pre class="signature"><code>class long long charLiteralConstValue(string raw)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.tryEvalConstGenericExprWithError">
+<h3><span class="kind">method</span> SemanticTypeSystem.tryEvalConstGenericExprWithError</h3>
+<pre class="signature"><code>class bool tryEvalConstGenericExprWithError(Node? expr, Analyzed a, Vector&lt;long long&gt; outVal, Vector&lt;string&gt; outErr, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.tryEvalConstGenericExpr">
+<h3><span class="kind">method</span> SemanticTypeSystem.tryEvalConstGenericExpr</h3>
+<pre class="signature"><code>class bool tryEvalConstGenericExpr(Node? expr, Analyzed a, Vector&lt;long long&gt; outVal, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.findValueGenericParam">
+<h3><span class="kind">method</span> SemanticTypeSystem.findValueGenericParam</h3>
+<pre class="signature"><code>class Node? findValueGenericParam(Node ownerDecl, string paramName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.normalizeValueGenericArgsChecked">
+<h3><span class="kind">method</span> SemanticTypeSystem.normalizeValueGenericArgsChecked</h3>
+<pre class="signature"><code>class void normalizeValueGenericArgsChecked(Node? t, Analyzed a, Map&lt;string, bool&gt; unresolved, bool reportErrors)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.normalizeValueGenericArgs">
+<h3><span class="kind">method</span> SemanticTypeSystem.normalizeValueGenericArgs</h3>
+<pre class="signature"><code>class void normalizeValueGenericArgs(Node? t, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.upgradeTypeGenericArgs">
+<h3><span class="kind">method</span> SemanticTypeSystem.upgradeTypeGenericArgs</h3>
+<pre class="signature"><code>class void upgradeTypeGenericArgs(Node? t, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.primitive">
+<h3><span class="kind">method</span> SemanticTypeSystem.primitive</h3>
+<pre class="signature"><code>class Node primitive(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isCIntegerIdentifier">
+<h3><span class="kind">method</span> SemanticTypeSystem.isCIntegerIdentifier</h3>
+<pre class="signature"><code>class bool isCIntegerIdentifier(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isCOpaqueValueIdentifier">
+<h3><span class="kind">method</span> SemanticTypeSystem.isCOpaqueValueIdentifier</h3>
+<pre class="signature"><code>class bool isCOpaqueValueIdentifier(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isString">
+<h3><span class="kind">method</span> SemanticTypeSystem.isString</h3>
+<pre class="signature"><code>class bool isString(Node? t)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.stringMethodResult">
+<h3><span class="kind">method</span> SemanticTypeSystem.stringMethodResult</h3>
+<pre class="signature"><code>class Node? stringMethodResult(string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.isComparisonOperator">
+<h3><span class="kind">method</span> SemanticTypeSystem.isComparisonOperator</h3>
+<pre class="signature"><code>class bool isComparisonOperator(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.predefinedIdentifier">
+<h3><span class="kind">method</span> SemanticTypeSystem.predefinedIdentifier</h3>
+<pre class="signature"><code>class Node? predefinedIdentifier(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.stringResultIsTracked">
+<h3><span class="kind">method</span> SemanticTypeSystem.stringResultIsTracked</h3>
+<pre class="signature"><code>class bool stringResultIsTracked(string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.mutexPayloadFor">
+<h3><span class="kind">method</span> SemanticTypeSystem.mutexPayloadFor</h3>
+<pre class="signature"><code>class Node? mutexPayloadFor(Analyzed analyzed, Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolvedStructName">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolvedStructName</h3>
+<pre class="signature"><code>class string resolvedStructName(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordDeclarators">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordDeclarators</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; recordDeclarators(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordKeyword">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordKeyword</h3>
+<pre class="signature"><code>class string recordKeyword(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordKeywordTitle">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordKeywordTitle</h3>
+<pre class="signature"><code>class string recordKeywordTitle(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordTagName">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordTagName</h3>
+<pre class="signature"><code>class string recordTagName(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordIsFlat">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordIsFlat</h3>
+<pre class="signature"><code>class bool recordIsFlat(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordMembers">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordMembers</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; recordMembers(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordFields">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordFields</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; recordFields(Node record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.appendRecordFields">
+<h3><span class="kind">method</span> SemanticTypeSystem.appendRecordFields</h3>
+<pre class="signature"><code>class void appendRecordFields(Node record, Vector&lt;Node&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordMemberPath">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordMemberPath</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt;? recordMemberPath(Node record, string fieldName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.recordMember">
+<h3><span class="kind">method</span> SemanticTypeSystem.recordMember</h3>
+<pre class="signature"><code>class Node? recordMember(Node record, string fieldName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.flexibleArrayMember">
+<h3><span class="kind">method</span> SemanticTypeSystem.flexibleArrayMember</h3>
+<pre class="signature"><code>class bool flexibleArrayMember(Node member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.flexibleArrayField">
+<h3><span class="kind">method</span> SemanticTypeSystem.flexibleArrayField</h3>
+<pre class="signature"><code>class Node? flexibleArrayField(Node? record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.flexibleArrayValueStruct">
+<h3><span class="kind">method</span> SemanticTypeSystem.flexibleArrayValueStruct</h3>
+<pre class="signature"><code>class string flexibleArrayValueStruct(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.memberRecord">
+<h3><span class="kind">method</span> SemanticTypeSystem.memberRecord</h3>
+<pre class="signature"><code>class Node? memberRecord(Node? memberType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.hasDesignators">
+<h3><span class="kind">method</span> SemanticTypeSystem.hasDesignators</h3>
+<pre class="signature"><code>class bool hasDesignators(Node initializer)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.planInitializerSlots">
+<h3><span class="kind">method</span> SemanticTypeSystem.planInitializerSlots</h3>
+<pre class="signature"><code>class SemanticInitializerPlan planInitializerSlots(Node record, Node initializer, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.planArrayInitializerSlots">
+<h3><span class="kind">method</span> SemanticTypeSystem.planArrayInitializerSlots</h3>
+<pre class="signature"><code>class SemanticInitializerPlan planArrayInitializerSlots(Node target, Node initializer, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.nextNestedInitializerSlot">
+<h3><span class="kind">method</span> SemanticTypeSystem.nextNestedInitializerSlot</h3>
+<pre class="signature"><code>class SemanticInitializerSlot? nextNestedInitializerSlot(Node target, SemanticInitializerSlot slot, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.hasInitializerIndexValue">
+<h3><span class="kind">method</span> SemanticTypeSystem.hasInitializerIndexValue</h3>
+<pre class="signature"><code>class bool hasInitializerIndexValue(Node step, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerIndexValue">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerIndexValue</h3>
+<pre class="signature"><code>class long long initializerIndexValue(Node step, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.checkInitializerSlot">
+<h3><span class="kind">method</span> SemanticTypeSystem.checkInitializerSlot</h3>
+<pre class="signature"><code>class void checkInitializerSlot(Node record, SemanticInitializerSlot slot, Vector&lt;SemanticInitializerSlot&gt; previous, Vector&lt;SemanticInitializerProblem&gt; problems, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerPathConflict">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerPathConflict</h3>
+<pre class="signature"><code>class string initializerPathConflict(Node record, SemanticInitializerSlot previous, SemanticInitializerSlot current, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerMemberName">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerMemberName</h3>
+<pre class="signature"><code>class string initializerMemberName(SemanticInitializerSlot slot, int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.sameNode">
+<h3><span class="kind">method</span> SemanticTypeSystem.sameNode</h3>
+<pre class="signature"><code>class bool sameNode(Node left, Node right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.zeroFilledMembers">
+<h3><span class="kind">method</span> SemanticTypeSystem.zeroFilledMembers</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; zeroFilledMembers(Node record, SemanticInitializerPlan plan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.memberPosition">
+<h3><span class="kind">method</span> SemanticTypeSystem.memberPosition</h3>
+<pre class="signature"><code>class int memberPosition(Vector&lt;Node&gt; members, Node member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.designatedSlot">
+<h3><span class="kind">method</span> SemanticTypeSystem.designatedSlot</h3>
+<pre class="signature"><code>class SemanticInitializerSlot? designatedSlot(Node record, Node element, Vector&lt;Node&gt; parts, Analyzed analyzed, Vector&lt;SemanticInitializerProblem&gt; problems)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerArrayBound">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerArrayBound</h3>
+<pre class="signature"><code>class long long initializerArrayBound(Node typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerStorageName">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerStorageName</h3>
+<pre class="signature"><code>class string initializerStorageName(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerSlotType">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerSlotType</h3>
+<pre class="signature"><code>class Node? initializerSlotType(SemanticInitializerPlan plan, Node element)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerSlots">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerSlots</h3>
+<pre class="signature"><code>class SemanticInitializerPlan initializerSlots(Node record, Node initializer, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.initializerLeafSlots">
+<h3><span class="kind">method</span> SemanticTypeSystem.initializerLeafSlots</h3>
+<pre class="signature"><code>class Vector&lt;SemanticInitializerSlot&gt; initializerLeafSlots(Node record, Node initializer, Analyzed analyzed, Vector&lt;SemanticInitializerProblem&gt;? problems = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.structFieldFor">
+<h3><span class="kind">method</span> SemanticTypeSystem.structFieldFor</h3>
+<pre class="signature"><code>class Node? structFieldFor(Node? typeExpr, string fieldName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typedefSemanticFail">
+<h3><span class="kind">method</span> SemanticTypeSystem.typedefSemanticFail</h3>
+<pre class="signature"><code>class void typedefSemanticFail(string message, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.composeTypedefType">
+<h3><span class="kind">method</span> SemanticTypeSystem.composeTypedefType</h3>
+<pre class="signature"><code>class Node composeTypedefType(Node useType, Node originalType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.fixedArrayAliasBase">
+<h3><span class="kind">method</span> SemanticTypeSystem.fixedArrayAliasBase</h3>
+<pre class="signature"><code>class Node? fixedArrayAliasBase(Node typeExpr, Map&lt;string, Node&gt; typedefs, Map&lt;string, bool&gt; seen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolveOuterTypedefTypeInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolveOuterTypedefTypeInner</h3>
+<pre class="signature"><code>class Node? resolveOuterTypedefTypeInner(Node? typeExpr, Map&lt;string, Node&gt; typedefs, Map&lt;string, bool&gt; visited, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolveOuterTypedefType">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolveOuterTypedefType</h3>
+<pre class="signature"><code>class Node? resolveOuterTypedefType(Node? typeExpr, Map&lt;string, Node&gt; typedefs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeWithoutOuterStorageThroughTypedefInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeWithoutOuterStorageThroughTypedefInner</h3>
+<pre class="signature"><code>class Node? typeWithoutOuterStorageThroughTypedefInner(Node? typeExpr, Map&lt;string, Node&gt; typedefs, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeWithoutOuterStorageThroughTypedef">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeWithoutOuterStorageThroughTypedef</h3>
+<pre class="signature"><code>class Node? typeWithoutOuterStorageThroughTypedef(Node? typeExpr, Map&lt;string, Node&gt; typedefs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolveTypedefType">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolveTypedefType</h3>
+<pre class="signature"><code>class Node? resolveTypedefType(Node? typeExpr, Map&lt;string, Node&gt; typedefs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.qualifierAppliedStorageLayers">
+<h3><span class="kind">method</span> SemanticTypeSystem.qualifierAppliedStorageLayers</h3>
+<pre class="signature"><code>class int qualifierAppliedStorageLayers(Node typeExpr, Node? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.volatilePointerLayers">
+<h3><span class="kind">method</span> SemanticTypeSystem.volatilePointerLayers</h3>
+<pre class="signature"><code>class int volatilePointerLayers(Node typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeVolatileAtDepthInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeVolatileAtDepthInner</h3>
+<pre class="signature"><code>class bool typeVolatileAtDepthInner(Node? typeExpr, Analyzed analyzed, int depth, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeVolatileAtDepth">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeVolatileAtDepth</h3>
+<pre class="signature"><code>class bool typeVolatileAtDepth(Node? typeExpr, Analyzed analyzed, int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeConstAtDepthInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeConstAtDepthInner</h3>
+<pre class="signature"><code>class bool typeConstAtDepthInner(Node? typeExpr, Map&lt;string, Node&gt; typedefs, int depth, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeConstAtDepth">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeConstAtDepth</h3>
+<pre class="signature"><code>class bool typeConstAtDepth(Node? typeExpr, Map&lt;string, Node&gt; typedefs, int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeVolatileQualifiesObject">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeVolatileQualifiesObject</h3>
+<pre class="signature"><code>class bool typeVolatileQualifiesObject(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeEffectiveOuterVolatile">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeEffectiveOuterVolatile</h3>
+<pre class="signature"><code>class bool typeEffectiveOuterVolatile(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeEffectiveOuterVolatileInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeEffectiveOuterVolatileInner</h3>
+<pre class="signature"><code>class bool typeEffectiveOuterVolatileInner(Node? typeExpr, Analyzed analyzed, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeEffectiveOuterConst">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeEffectiveOuterConst</h3>
+<pre class="signature"><code>class bool typeEffectiveOuterConst(Node? typeExpr, Map&lt;string, Node&gt; typedefs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeVolatileMaxDepthInner">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeVolatileMaxDepthInner</h3>
+<pre class="signature"><code>class int typeVolatileMaxDepthInner(Node? typeExpr, Analyzed analyzed, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.typeVolatileMaxDepth">
+<h3><span class="kind">method</span> SemanticTypeSystem.typeVolatileMaxDepth</h3>
+<pre class="signature"><code>class int typeVolatileMaxDepth(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.genericSubstitutionReferenceShape">
+<h3><span class="kind">method</span> SemanticTypeSystem.genericSubstitutionReferenceShape</h3>
+<pre class="signature"><code>class bool genericSubstitutionReferenceShape(Node typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.substituteConstGenericExpr">
+<h3><span class="kind">method</span> SemanticTypeSystem.substituteConstGenericExpr</h3>
+<pre class="signature"><code>class Node substituteConstGenericExpr(Node expr, Map&lt;string, long long&gt; valueEnv)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolveGenericType">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolveGenericType</h3>
+<pre class="signature"><code>class Node resolveGenericType(Node? typeExpr, Map&lt;string, Node&gt; substitutions, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.resolveGeneric">
+<h3><span class="kind">method</span> SemanticTypeSystem.resolveGeneric</h3>
+<pre class="signature"><code>public Node resolveGeneric(Node? typeExpr, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.genericTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.genericTypeMap</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; genericTypeMap(Analyzed analyzed, Node instanceType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.parentArgumentsOf">
+<h3><span class="kind">method</span> SemanticTypeSystem.parentArgumentsOf</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; parentArgumentsOf(Analyzed analyzed, string className, Vector&lt;Node&gt; classArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.ancestorTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.ancestorTypeMap</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; ancestorTypeMap(Analyzed analyzed, string className, Vector&lt;Node&gt; classArgs, string ancestorName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.memberTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.memberTypeMap</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; memberTypeMap(Analyzed analyzed, Node receiverType, string memberName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.methodTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.methodTypeMap</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; methodTypeMap(Analyzed analyzed, Node receiverType, string methodName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.staticMethodValueType">
+<h3><span class="kind">method</span> SemanticTypeSystem.staticMethodValueType</h3>
+<pre class="signature"><code>class Node staticMethodValueType(Analyzed analyzed, Node method, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.methodCallTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.methodCallTypeMap</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; methodCallTypeMap(Analyzed analyzed, Node call, Node method, Map&lt;string, Node&gt; classArguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.callTypeMap">
+<h3><span class="kind">method</span> SemanticTypeSystem.callTypeMap</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; callTypeMap(Node call, Node method, Map&lt;string, Node&gt; classArguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.genericMember">
+<h3><span class="kind">method</span> SemanticTypeSystem.genericMember</h3>
+<pre class="signature"><code>class Node? genericMember(Analyzed analyzed, string base, string member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.rawIndexedPointer">
+<h3><span class="kind">method</span> SemanticTypeSystem.rawIndexedPointer</h3>
+<pre class="signature"><code>class bool rawIndexedPointer(Node objectType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.indexedMethod">
+<h3><span class="kind">method</span> SemanticTypeSystem.indexedMethod</h3>
+<pre class="signature"><code>class Node? indexedMethod(Node objectType, string name, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.indexResultType">
+<h3><span class="kind">method</span> SemanticTypeSystem.indexResultType</h3>
+<pre class="signature"><code>class Node? indexResultType(Node? objectType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.genericParameterSet">
+<h3><span class="kind">method</span> SemanticTypeSystem.genericParameterSet</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; genericParameterSet(Vector&lt;string&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.genericParameterBinding">
+<h3><span class="kind">method</span> SemanticTypeSystem.genericParameterBinding</h3>
+<pre class="signature"><code>class Node? genericParameterBinding(Node actual, Node declared)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.unifyGenericParameter">
+<h3><span class="kind">method</span> SemanticTypeSystem.unifyGenericParameter</h3>
+<pre class="signature"><code>class void unifyGenericParameter(Node? declared, Node? actual, Map&lt;string, bool&gt; parameters, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SemanticTypeSystem.tupleIndex">
+<h3><span class="kind">method</span> SemanticTypeSystem.tupleIndex</h3>
+<pre class="signature"><code>class int tupleIndex(string field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

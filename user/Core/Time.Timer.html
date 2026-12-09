@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time.Timer · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Time.Timer</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Time.Timer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The monotonic clock, timeout deadlines, a stopwatch and thread sleeps.</p>
+<p>Every reading here comes from <code>CLOCK_MONOTONIC</code>, which only moves forward and does not change when someone sets the system time. It measures intervals and never tells the date; use <code>DateTime</code> for that. <code>MonotonicClock</code> gives millisecond readings and deadlines for timeouts, <code>Timer</code> is a stopwatch, and <code>Timer.sleep</code> pauses the calling thread.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Time.Timer;
+
+long long deadline = MonotonicClock.deadlineAfter(60000LL);
+if (!MonotonicClock.before(deadline)) { return 1; }
+Timer timer = Timer();
+timer.start();
+Timer.sleepMillis(5);
+timer.stop();
+if (timer.elapsedMillis() &lt; 4.0f) { return 1; }
+if (MonotonicClock.remaining(-1LL) != 0LL) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#MonotonicClock"><code>MonotonicClock</code></a> <span class="kind">class</span> Monotonic milliseconds and deadlines, the clock behind every timeout in the library.</li>
+<li><a href="#btrcBlockingGuardAllowedDepth"><code>btrcBlockingGuardAllowedDepth</code></a> <span class="kind">variable</span> Atomic nesting depth of scopes where <code>BlockingGuard</code> waives dynamic blocking checks.</li>
+<li><a href="#BlockingGuard"><code>BlockingGuard</code></a> <span class="kind">class</span> Process-wide hook allowing runtime watchdogs (such as <code>UIWatchdog</code>) to reject synchronous blocking operations dynamically on protected threads without introducing reverse dependencies into <code>Library.Core</code>.</li>
+<li><a href="#Timer"><code>Timer</code></a> <span class="kind">class</span> A stopwatch on the monotonic clock, with nanosecond readings.</li>
+</ul>
+<section class="symbol" id="MonotonicClock">
+<h2><span class="kind">class</span> MonotonicClock</h2>
+<pre class="signature"><code>class MonotonicClock</code></pre>
+<p>Monotonic milliseconds and deadlines, the clock behind every timeout in the library.</p>
+<p>A reading the clock cannot give (an error, or a negative or out-of-range value) is -1. A deadline built from -1 is -1, and -1 counts as already expired, so a wait fails closed. Sums that would pass <code>LLONG_MAX</code> stop there instead of overflowing. Every member is static.</p>
+<p class="see">See also: <a href="../Core/Time.Timer.html#Timer"><code>Timer</code></a></p>
+<section class="symbol" id="MonotonicClock.millisecondsFrom">
+<h3><span class="kind">method</span> MonotonicClock.millisecondsFrom</h3>
+<pre class="signature"><code>class long long millisecondsFrom(uintmax_t seconds, long nanoseconds)</code></pre>
+<p>Converts a reading in seconds and nanoseconds to whole milliseconds, rounding down.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seconds</code></dt><dd>the whole seconds</dd>
+<dt><code>nanoseconds</code></dt><dd>the fraction, 0 to 999999999</dd>
+</dl>
+<h4>Returns</h4>
+<p>the milliseconds; -1 when <code>nanoseconds</code> is out of range; <code>LLONG_MAX</code> when the result does not fit</p>
+</section>
+<section class="symbol" id="MonotonicClock.milliseconds">
+<h3><span class="kind">method</span> MonotonicClock.milliseconds</h3>
+<pre class="signature"><code>class long long milliseconds()</code></pre>
+<p>The current monotonic time in milliseconds.</p>
+<p>The zero point is unspecified, so only differences between readings mean anything.</p>
+<h4>Returns</h4>
+<p>the reading; -1 when the clock cannot be read</p>
+</section>
+<section class="symbol" id="MonotonicClock.nanoseconds">
+<h3><span class="kind">method</span> MonotonicClock.nanoseconds</h3>
+<pre class="signature"><code>class long long nanoseconds()</code></pre>
+<p>The current monotonic time in nanoseconds.</p>
+<p>The zero point is unspecified, so only differences between readings mean anything.</p>
+<h4>Returns</h4>
+<p>the reading; -1 when the clock cannot be read or the reading does not fit in a <code>long long</code></p>
+</section>
+<section class="symbol" id="MonotonicClock.deadline">
+<h3><span class="kind">method</span> MonotonicClock.deadline</h3>
+<pre class="signature"><code>class long long deadline(long long now, long long durationMilliseconds)</code></pre>
+<p>The deadline a duration after a given reading.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>now</code></dt><dd>a reading from <code>milliseconds</code>; -1 gives the expired deadline -1</dd>
+<dt><code>durationMilliseconds</code></dt><dd>the duration; a negative one counts as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>now</code> plus the duration, saturated at <code>LLONG_MAX</code></p>
+</section>
+<section class="symbol" id="MonotonicClock.deadlineAfter">
+<h3><span class="kind">method</span> MonotonicClock.deadlineAfter</h3>
+<pre class="signature"><code>class long long deadlineAfter(long long durationMilliseconds)</code></pre>
+<p>The deadline a duration from now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>durationMilliseconds</code></dt><dd>the duration; a negative one counts as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the deadline; the expired -1 when the clock cannot be read</p>
+<p class="see">See also: <a href="../Core/Time.Timer.html#MonotonicClock.deadline"><code>deadline</code></a></p>
+</section>
+<section class="symbol" id="MonotonicClock.remaining">
+<h3><span class="kind">method</span> MonotonicClock.remaining</h3>
+<pre class="signature"><code>class long long remaining(long long deadline)</code></pre>
+<p>The milliseconds left before a deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a value from <code>deadline</code> or <code>deadlineAfter</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the time left; 0 once the deadline has passed, for the expired deadline -1, and when the clock cannot be read</p>
+</section>
+<section class="symbol" id="MonotonicClock.before">
+<h3><span class="kind">method</span> MonotonicClock.before</h3>
+<pre class="signature"><code>class bool before(long long deadline)</code></pre>
+<p>Whether a deadline is still in the future.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a value from <code>deadline</code> or <code>deadlineAfter</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>true while <code>remaining(deadline)</code> is above 0</p>
+</section>
+</section>
+<section class="symbol" id="btrcBlockingGuardAllowedDepth">
+<h2><span class="kind">variable</span> btrcBlockingGuardAllowedDepth</h2>
+<pre class="signature"><code>static Atomic&lt;int&gt; btrcBlockingGuardAllowedDepth</code></pre>
+<p>Atomic nesting depth of scopes where <code>BlockingGuard</code> waives dynamic blocking checks.</p>
+</section>
+<section class="symbol" id="BlockingGuard">
+<h2><span class="kind">class</span> BlockingGuard</h2>
+<pre class="signature"><code>class BlockingGuard</code></pre>
+<p>Process-wide hook allowing runtime watchdogs (such as <code>UIWatchdog</code>) to reject synchronous blocking operations dynamically on protected threads without introducing reverse dependencies into <code>Library.Core</code>.</p>
+<p>When no checker is installed, <code>check</code> performs a single null check and returns immediately.</p>
+<section class="symbol" id="BlockingGuard.setChecker">
+<h3><span class="kind">method</span> BlockingGuard.setChecker</h3>
+<pre class="signature"><code>class void setChecker(CFunction&lt;void, string&gt;? checker)</code></pre>
+<p>Installs or clears the callback invoked before blocking operations.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>checker</code></dt><dd>callback receiving the blocking operation name, or null to disable</dd>
+</dl>
+</section>
+<section class="symbol" id="BlockingGuard.enterAllowed">
+<h3><span class="kind">method</span> BlockingGuard.enterAllowed</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void enterAllowed()</code></pre>
+<p>Enters a scoped waiver allowing intentional blocking operations (such as QA report I/O or idle observation windows).</p>
+</section>
+<section class="symbol" id="BlockingGuard.leaveAllowed">
+<h3><span class="kind">method</span> BlockingGuard.leaveAllowed</h3>
+<pre class="signature"><code>@noThrow @alloc(none) class void leaveAllowed()</code></pre>
+<p>Leaves a scoped waiver previously opened by <code>enterAllowed</code>.</p>
+</section>
+<section class="symbol" id="BlockingGuard.check">
+<h3><span class="kind">method</span> BlockingGuard.check</h3>
+<pre class="signature"><code>class void check(string operation)</code></pre>
+<p>Runs the installed blocking checker, if any, for <code>operation</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>operation</code></dt><dd>descriptive label of the blocking stdlib operation</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="Timer">
+<h2><span class="kind">class</span> Timer</h2>
+<pre class="signature"><code>class Timer</code></pre>
+<p>A stopwatch on the monotonic clock, with nanosecond readings.</p>
+<p>Call <code>start</code>, then read <code>elapsed</code> or <code>elapsedMillis</code> while it runs or after <code>stop</code>. The class methods <code>sleep</code> and <code>sleepMillis</code> pause the calling thread.</p>
+<p class="see">See also: <a href="../Core/Time.Timer.html#MonotonicClock"><code>MonotonicClock</code></a></p>
+<section class="symbol" id="Timer.Timer">
+<h3><span class="kind">constructor</span> Timer.Timer</h3>
+<pre class="signature"><code>public Timer()</code></pre>
+<p>Creates a stopped timer that has measured nothing; <code>elapsed</code> is 0.</p>
+</section>
+<section class="symbol" id="Timer.start">
+<h3><span class="kind">method</span> Timer.start</h3>
+<pre class="signature"><code>public void start()</code></pre>
+<p>Starts timing from now, discarding any earlier measurement.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read monotonic clock&quot; when the clock cannot be read</li>
+</ul>
+</section>
+<section class="symbol" id="Timer.stop">
+<h3><span class="kind">method</span> Timer.stop</h3>
+<pre class="signature"><code>public void stop()</code></pre>
+<p>Stops timing, so <code>elapsed</code> reports the time from <code>start</code> to this call.</p>
+<p>Call <code>start</code> first: a timer that was never started measures from the clock's zero point.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read monotonic clock&quot; when the clock cannot be read</li>
+</ul>
+</section>
+<section class="symbol" id="Timer.elapsed">
+<h3><span class="kind">method</span> Timer.elapsed</h3>
+<pre class="signature"><code>public float elapsed()</code></pre>
+<p>The measured time in seconds.</p>
+<p>While the timer runs it measures up to now; after <code>stop</code>, up to the stop. The <code>float</code> result has about seven significant digits.</p>
+<h4>Returns</h4>
+<p>the seconds; 0 for a timer that never ran</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read monotonic clock&quot; when the timer runs and the clock cannot be read</li>
+<li>&quot;monotonic clock moved backwards&quot; when the end reading is earlier than the start</li>
+</ul>
+</section>
+<section class="symbol" id="Timer.elapsedMillis">
+<h3><span class="kind">method</span> Timer.elapsedMillis</h3>
+<pre class="signature"><code>public float elapsedMillis()</code></pre>
+<p>The measured time in milliseconds.</p>
+<p>While the timer runs it measures up to now; after <code>stop</code>, up to the stop.</p>
+<h4>Returns</h4>
+<p>the milliseconds; 0 for a timer that never ran</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read monotonic clock&quot; when the timer runs and the clock cannot be read</li>
+<li>&quot;monotonic clock moved backwards&quot; when the end reading is earlier than the start</li>
+</ul>
+</section>
+<section class="symbol" id="Timer.reset">
+<h3><span class="kind">method</span> Timer.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Stops the timer and clears its measurement, so <code>elapsed</code> returns 0.</p>
+</section>
+<section class="symbol" id="Timer.sleep">
+<h3><span class="kind">method</span> Timer.sleep</h3>
+<pre class="signature"><code>@blocking(threadWait) class void sleep(double seconds)</code></pre>
+<p>Pauses the calling thread for a number of seconds, fractions included.</p>
+<p>A sleep interrupted by a signal resumes for the time that is left.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seconds</code></dt><dd>how long to sleep; NaN, an infinity, 0 or less, and 2147483647 or more return at once without sleeping</dd>
+</dl>
+</section>
+<section class="symbol" id="Timer.sleepMillis">
+<h3><span class="kind">method</span> Timer.sleepMillis</h3>
+<pre class="signature"><code>@blocking(threadWait) class void sleepMillis(int ms)</code></pre>
+<p>Pauses the calling thread for a number of milliseconds.</p>
+<p>A sleep interrupted by a signal resumes for the time that is left.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ms</code></dt><dd>how long to sleep; 0 or less returns at once</dd>
+</dl>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

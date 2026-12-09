@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptBytecode · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptBytecode</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptBytecode;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Stack-based bytecode instructions, compiled chunks, functions, and disassembler.</p>
+<p><code>ScriptChunk</code> holds a flat instruction stream paired with a constant pool and child <code>ScriptFunction</code> table. <code>disassemble()</code> formats any chunk and its functions into a human-readable instruction listing for debugging and tests.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptValue;
+
+ScriptChunk chunk = ScriptChunk(&quot;&lt;demo&gt;&quot;);
+int c = chunk.addConstant(ScriptValue.makeInt(42LL));
+chunk.emit(OP_CONST, c, 1);
+chunk.emit(OP_HALT, 0, 1);
+if (chunk.instructionCount() != 2) { return 1; }
+if (!chunk.disassemble().contains(&quot;OP_CONST&quot;)) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ScriptOpcode"><code>ScriptOpcode</code></a> <span class="kind">enum</span> Bytecode opcodes executed by <code>ScriptVM</code>.</li>
+<li><a href="#ScriptFunction"><code>ScriptFunction</code></a> <span class="kind">class</span> A compiled script function owning its bytecode chunk and signature metadata.</li>
+<li><a href="#ScriptChunk"><code>ScriptChunk</code></a> <span class="kind">class</span> A compiled bytecode unit containing instructions, source lines, constants, and child functions.</li>
+</ul>
+<section class="symbol" id="ScriptOpcode">
+<h2><span class="kind">enum</span> ScriptOpcode</h2>
+<pre class="signature"><code>enum ScriptOpcode</code></pre>
+<p>Bytecode opcodes executed by <code>ScriptVM</code>.</p>
+<section class="symbol" id="ScriptOpcode.OP_CONST">
+<h3><span class="kind">value</span> ScriptOpcode.OP_CONST</h3>
+<pre class="signature"><code>OP_CONST = 0</code></pre>
+<p>Push constant at operand index onto the stack.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_NULL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_NULL</h3>
+<pre class="signature"><code>OP_NULL = 1</code></pre>
+<p>Push <code>null</code> onto the stack.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_TRUE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_TRUE</h3>
+<pre class="signature"><code>OP_TRUE = 2</code></pre>
+<p>Push <code>true</code> onto the stack.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_FALSE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_FALSE</h3>
+<pre class="signature"><code>OP_FALSE = 3</code></pre>
+<p>Push <code>false</code> onto the stack.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_POP">
+<h3><span class="kind">value</span> ScriptOpcode.OP_POP</h3>
+<pre class="signature"><code>OP_POP = 4</code></pre>
+<p>Discard the top stack value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_DUP">
+<h3><span class="kind">value</span> ScriptOpcode.OP_DUP</h3>
+<pre class="signature"><code>OP_DUP = 5</code></pre>
+<p>Duplicate the top stack value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_GET_LOCAL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_GET_LOCAL</h3>
+<pre class="signature"><code>OP_GET_LOCAL = 6</code></pre>
+<p>Push local variable at frame slot index.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_SET_LOCAL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_SET_LOCAL</h3>
+<pre class="signature"><code>OP_SET_LOCAL = 7</code></pre>
+<p>Store top of stack into local variable at frame slot index (leaving value on stack).</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_GET_GLOBAL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_GET_GLOBAL</h3>
+<pre class="signature"><code>OP_GET_GLOBAL = 8</code></pre>
+<p>Push global (or captured closure) variable named by constant index.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_SET_GLOBAL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_SET_GLOBAL</h3>
+<pre class="signature"><code>OP_SET_GLOBAL = 9</code></pre>
+<p>Update existing global (or captured closure) variable named by constant index (leaving value on stack).</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_DEFINE_GLOBAL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_DEFINE_GLOBAL</h3>
+<pre class="signature"><code>OP_DEFINE_GLOBAL = 10</code></pre>
+<p>Pop top of stack and define global variable named by constant index.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_ADD">
+<h3><span class="kind">value</span> ScriptOpcode.OP_ADD</h3>
+<pre class="signature"><code>OP_ADD = 11</code></pre>
+<p>Add two numbers or concatenate strings.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_SUB">
+<h3><span class="kind">value</span> ScriptOpcode.OP_SUB</h3>
+<pre class="signature"><code>OP_SUB = 12</code></pre>
+<p>Subtract two numbers.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_MUL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_MUL</h3>
+<pre class="signature"><code>OP_MUL = 13</code></pre>
+<p>Multiply two numbers.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_DIV">
+<h3><span class="kind">value</span> ScriptOpcode.OP_DIV</h3>
+<pre class="signature"><code>OP_DIV = 14</code></pre>
+<p>Divide two numbers.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_MOD">
+<h3><span class="kind">value</span> ScriptOpcode.OP_MOD</h3>
+<pre class="signature"><code>OP_MOD = 15</code></pre>
+<p>Compute remainder of two numbers.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_NEG">
+<h3><span class="kind">value</span> ScriptOpcode.OP_NEG</h3>
+<pre class="signature"><code>OP_NEG = 16</code></pre>
+<p>Unary arithmetic negation.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_NOT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_NOT</h3>
+<pre class="signature"><code>OP_NOT = 17</code></pre>
+<p>Unary logical negation.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_EQ">
+<h3><span class="kind">value</span> ScriptOpcode.OP_EQ</h3>
+<pre class="signature"><code>OP_EQ = 18</code></pre>
+<p>Structural equality comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_NEQ">
+<h3><span class="kind">value</span> ScriptOpcode.OP_NEQ</h3>
+<pre class="signature"><code>OP_NEQ = 19</code></pre>
+<p>Structural inequality comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_LT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_LT</h3>
+<pre class="signature"><code>OP_LT = 20</code></pre>
+<p>Less-than comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_LTE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_LTE</h3>
+<pre class="signature"><code>OP_LTE = 21</code></pre>
+<p>Less-than-or-equal comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_GT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_GT</h3>
+<pre class="signature"><code>OP_GT = 22</code></pre>
+<p>Greater-than comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_GTE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_GTE</h3>
+<pre class="signature"><code>OP_GTE = 23</code></pre>
+<p>Greater-than-or-equal comparison.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_JUMP">
+<h3><span class="kind">value</span> ScriptOpcode.OP_JUMP</h3>
+<pre class="signature"><code>OP_JUMP = 24</code></pre>
+<p>Unconditional jump to target instruction pointer.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_JUMP_IF_FALSE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_JUMP_IF_FALSE</h3>
+<pre class="signature"><code>OP_JUMP_IF_FALSE = 25</code></pre>
+<p>Jump to target instruction pointer when top of stack is falsy (peeks stack).</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_LOOP">
+<h3><span class="kind">value</span> ScriptOpcode.OP_LOOP</h3>
+<pre class="signature"><code>OP_LOOP = 26</code></pre>
+<p>Backward loop jump to target instruction pointer.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_CALL">
+<h3><span class="kind">value</span> ScriptOpcode.OP_CALL</h3>
+<pre class="signature"><code>OP_CALL = 27</code></pre>
+<p>Call function value with <code>operand</code> arguments.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_CALL_METHOD">
+<h3><span class="kind">value</span> ScriptOpcode.OP_CALL_METHOD</h3>
+<pre class="signature"><code>OP_CALL_METHOD = 28</code></pre>
+<p>Invoke method named by <code>operand</code> on receiver with <code>extraOperand</code> arguments.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_RETURN">
+<h3><span class="kind">value</span> ScriptOpcode.OP_RETURN</h3>
+<pre class="signature"><code>OP_RETURN = 29</code></pre>
+<p>Return top of stack from the current call frame.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_MAKE_ARRAY">
+<h3><span class="kind">value</span> ScriptOpcode.OP_MAKE_ARRAY</h3>
+<pre class="signature"><code>OP_MAKE_ARRAY = 30</code></pre>
+<p>Pop <code>operand</code> elements and push a new array value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_MAKE_OBJECT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_MAKE_OBJECT</h3>
+<pre class="signature"><code>OP_MAKE_OBJECT = 31</code></pre>
+<p>Pop <code>operand</code> key/value pairs and push a new object value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_INDEX_GET">
+<h3><span class="kind">value</span> ScriptOpcode.OP_INDEX_GET</h3>
+<pre class="signature"><code>OP_INDEX_GET = 32</code></pre>
+<p>Pop index and container, then push element value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_INDEX_SET">
+<h3><span class="kind">value</span> ScriptOpcode.OP_INDEX_SET</h3>
+<pre class="signature"><code>OP_INDEX_SET = 33</code></pre>
+<p>Pop value, index, and container; assign element and push value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_FIELD_GET">
+<h3><span class="kind">value</span> ScriptOpcode.OP_FIELD_GET</h3>
+<pre class="signature"><code>OP_FIELD_GET = 34</code></pre>
+<p>Pop container and push property named by constant index.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_FIELD_SET">
+<h3><span class="kind">value</span> ScriptOpcode.OP_FIELD_SET</h3>
+<pre class="signature"><code>OP_FIELD_SET = 35</code></pre>
+<p>Pop value and container; set property named by constant index and push value.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_TRY_PUSH">
+<h3><span class="kind">value</span> ScriptOpcode.OP_TRY_PUSH</h3>
+<pre class="signature"><code>OP_TRY_PUSH = 36</code></pre>
+<p>Register an exception handler targeting catch IP at <code>operand</code>.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_TRY_POP">
+<h3><span class="kind">value</span> ScriptOpcode.OP_TRY_POP</h3>
+<pre class="signature"><code>OP_TRY_POP = 37</code></pre>
+<p>Pop the innermost active exception handler.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_THROW">
+<h3><span class="kind">value</span> ScriptOpcode.OP_THROW</h3>
+<pre class="signature"><code>OP_THROW = 38</code></pre>
+<p>Pop value and throw it to the innermost active exception handler or host.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_PRINT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_PRINT</h3>
+<pre class="signature"><code>OP_PRINT = 39</code></pre>
+<p>Pop <code>operand</code> arguments, append formatted output line, and push <code>null</code>.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_LEN">
+<h3><span class="kind">value</span> ScriptOpcode.OP_LEN</h3>
+<pre class="signature"><code>OP_LEN = 40</code></pre>
+<p>Pop value and push its integer length.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_HALT">
+<h3><span class="kind">value</span> ScriptOpcode.OP_HALT</h3>
+<pre class="signature"><code>OP_HALT = 41</code></pre>
+<p>Halt VM execution and return top of stack (or <code>null</code> when empty).</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_MAKE_CLOSURE">
+<h3><span class="kind">value</span> ScriptOpcode.OP_MAKE_CLOSURE</h3>
+<pre class="signature"><code>OP_MAKE_CLOSURE = 42</code></pre>
+<p>Create a closure from function constant <code>operand</code> capturing <code>extraOperand</code> values from stack.</p>
+</section>
+<section class="symbol" id="ScriptOpcode.OP_DUP2">
+<h3><span class="kind">value</span> ScriptOpcode.OP_DUP2</h3>
+<pre class="signature"><code>OP_DUP2 = 43</code></pre>
+<p>Duplicate the top two stack values (<code>a, b -&gt; a, b, a, b</code>).</p>
+</section>
+</section>
+<section class="symbol" id="ScriptFunction">
+<h2><span class="kind">class</span> ScriptFunction</h2>
+<pre class="signature"><code>class ScriptFunction</code></pre>
+<p>A compiled script function owning its bytecode chunk and signature metadata.</p>
+<section class="symbol" id="ScriptFunction.ScriptFunction">
+<h3><span class="kind">constructor</span> ScriptFunction.ScriptFunction</h3>
+<pre class="signature"><code>public ScriptFunction(string name, int arity, ScriptChunk chunk)</code></pre>
+<p>Creates a compiled script function container.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>display name of the function</dd>
+<dt><code>arity</code></dt><dd>declared parameter count</dd>
+<dt><code>chunk</code></dt><dd>compiled bytecode chunk for the function body</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptFunction.name">
+<h3><span class="kind">method</span> ScriptFunction.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the function name.</p>
+<h4>Returns</h4>
+<p>function display name</p>
+</section>
+<section class="symbol" id="ScriptFunction.arity">
+<h3><span class="kind">method</span> ScriptFunction.arity</h3>
+<pre class="signature"><code>public int arity()</code></pre>
+<p>Returns the declared parameter count.</p>
+<h4>Returns</h4>
+<p>number of parameters</p>
+</section>
+<section class="symbol" id="ScriptFunction.chunk">
+<h3><span class="kind">method</span> ScriptFunction.chunk</h3>
+<pre class="signature"><code>public ScriptChunk chunk()</code></pre>
+<p>Returns the bytecode chunk for this function's body.</p>
+<h4>Returns</h4>
+<p>the function's <code>ScriptChunk</code></p>
+</section>
+<section class="symbol" id="ScriptFunction.addParamName">
+<h3><span class="kind">method</span> ScriptFunction.addParamName</h3>
+<pre class="signature"><code>public void addParamName(string paramName)</code></pre>
+<p>Records a parameter name in declaration order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>paramName</code></dt><dd>parameter identifier</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptFunction.paramCount">
+<h3><span class="kind">method</span> ScriptFunction.paramCount</h3>
+<pre class="signature"><code>public int paramCount()</code></pre>
+<p>Returns the number of recorded parameter names.</p>
+<h4>Returns</h4>
+<p>parameter count</p>
+</section>
+<section class="symbol" id="ScriptFunction.paramNameAt">
+<h3><span class="kind">method</span> ScriptFunction.paramNameAt</h3>
+<pre class="signature"><code>public string paramNameAt(int index)</code></pre>
+<p>Returns the parameter name at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based parameter index</dd>
+</dl>
+<h4>Returns</h4>
+<p>parameter identifier</p>
+</section>
+<section class="symbol" id="ScriptFunction.addCaptureName">
+<h3><span class="kind">method</span> ScriptFunction.addCaptureName</h3>
+<pre class="signature"><code>public void addCaptureName(string captureName)</code></pre>
+<p>Records a captured lexical variable name for closures.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>captureName</code></dt><dd>identifier captured from an enclosing scope</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptFunction.captureCount">
+<h3><span class="kind">method</span> ScriptFunction.captureCount</h3>
+<pre class="signature"><code>public int captureCount()</code></pre>
+<p>Returns the number of captured lexical variables.</p>
+<h4>Returns</h4>
+<p>captured variable count</p>
+</section>
+<section class="symbol" id="ScriptFunction.captureNameAt">
+<h3><span class="kind">method</span> ScriptFunction.captureNameAt</h3>
+<pre class="signature"><code>public string captureNameAt(int index)</code></pre>
+<p>Returns the captured variable name at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based capture index</dd>
+</dl>
+<h4>Returns</h4>
+<p>captured variable identifier</p>
+</section>
+</section>
+<section class="symbol" id="ScriptChunk">
+<h2><span class="kind">class</span> ScriptChunk</h2>
+<pre class="signature"><code>class ScriptChunk</code></pre>
+<p>A compiled bytecode unit containing instructions, source lines, constants, and child functions.</p>
+<section class="symbol" id="ScriptChunk.ScriptChunk">
+<h3><span class="kind">constructor</span> ScriptChunk.ScriptChunk</h3>
+<pre class="signature"><code>public ScriptChunk(string name = &quot;&lt;script&gt;&quot;)</code></pre>
+<p>Creates an empty bytecode chunk named <code>name</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>human-readable chunk label (for example <code>&quot;&lt;script&gt;&quot;</code> or a function name)</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptChunk.name">
+<h3><span class="kind">method</span> ScriptChunk.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the human-readable chunk label.</p>
+<h4>Returns</h4>
+<p>chunk name</p>
+</section>
+<section class="symbol" id="ScriptChunk.instructionCount">
+<h3><span class="kind">method</span> ScriptChunk.instructionCount</h3>
+<pre class="signature"><code>public int instructionCount()</code></pre>
+<p>Returns the number of bytecode instructions in this chunk.</p>
+<h4>Returns</h4>
+<p>instruction count</p>
+</section>
+<section class="symbol" id="ScriptChunk.emit">
+<h3><span class="kind">method</span> ScriptChunk.emit</h3>
+<pre class="signature"><code>public int emit(ScriptOpcode op, int operand, int line)</code></pre>
+<p>Appends a single-operand instruction and returns its instruction index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>op</code></dt><dd>opcode to emit</dd>
+<dt><code>operand</code></dt><dd>primary integer operand (0 when unused)</dd>
+<dt><code>line</code></dt><dd>1-based source line number</dd>
+</dl>
+<h4>Returns</h4>
+<p>emitted instruction index</p>
+</section>
+<section class="symbol" id="ScriptChunk.emitPair">
+<h3><span class="kind">method</span> ScriptChunk.emitPair</h3>
+<pre class="signature"><code>public int emitPair(ScriptOpcode op, int operand, int extraOperand, int line)</code></pre>
+<p>Appends a two-operand instruction and returns its instruction index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>op</code></dt><dd>opcode to emit</dd>
+<dt><code>operand</code></dt><dd>primary integer operand</dd>
+<dt><code>extraOperand</code></dt><dd>secondary integer operand</dd>
+<dt><code>line</code></dt><dd>1-based source line number</dd>
+</dl>
+<h4>Returns</h4>
+<p>emitted instruction index</p>
+</section>
+<section class="symbol" id="ScriptChunk.patchOperand">
+<h3><span class="kind">method</span> ScriptChunk.patchOperand</h3>
+<pre class="signature"><code>public void patchOperand(int ip, int operand)</code></pre>
+<p>Updates the primary operand of a previously emitted instruction (for jump patching).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ip</code></dt><dd>instruction index to patch</dd>
+<dt><code>operand</code></dt><dd>new primary operand value</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptChunk.popLastInstruction">
+<h3><span class="kind">method</span> ScriptChunk.popLastInstruction</h3>
+<pre class="signature"><code>public void popLastInstruction()</code></pre>
+<p>Removes the most recently emitted instruction from this chunk.</p>
+<p>Used by the single-pass compiler when rewriting a load instruction into a store.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the chunk contains no instructions</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptChunk.opcodeAt">
+<h3><span class="kind">method</span> ScriptChunk.opcodeAt</h3>
+<pre class="signature"><code>public ScriptOpcode opcodeAt(int ip)</code></pre>
+<p>Returns the opcode stored at instruction pointer <code>ip</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ip</code></dt><dd>zero-based instruction index</dd>
+</dl>
+<h4>Returns</h4>
+<p>opcode value</p>
+</section>
+<section class="symbol" id="ScriptChunk.operandAt">
+<h3><span class="kind">method</span> ScriptChunk.operandAt</h3>
+<pre class="signature"><code>public int operandAt(int ip)</code></pre>
+<p>Returns the primary operand stored at instruction pointer <code>ip</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ip</code></dt><dd>zero-based instruction index</dd>
+</dl>
+<h4>Returns</h4>
+<p>primary integer operand</p>
+</section>
+<section class="symbol" id="ScriptChunk.extraOperandAt">
+<h3><span class="kind">method</span> ScriptChunk.extraOperandAt</h3>
+<pre class="signature"><code>public int extraOperandAt(int ip)</code></pre>
+<p>Returns the secondary operand stored at instruction pointer <code>ip</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ip</code></dt><dd>zero-based instruction index</dd>
+</dl>
+<h4>Returns</h4>
+<p>secondary integer operand</p>
+</section>
+<section class="symbol" id="ScriptChunk.lineAt">
+<h3><span class="kind">method</span> ScriptChunk.lineAt</h3>
+<pre class="signature"><code>public int lineAt(int ip)</code></pre>
+<p>Returns the 1-based source line associated with instruction pointer <code>ip</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ip</code></dt><dd>zero-based instruction index</dd>
+</dl>
+<h4>Returns</h4>
+<p>source line number</p>
+</section>
+<section class="symbol" id="ScriptChunk.addConstant">
+<h3><span class="kind">method</span> ScriptChunk.addConstant</h3>
+<pre class="signature"><code>public int addConstant(ScriptValue value)</code></pre>
+<p>Adds <code>value</code> to the constant pool and returns its index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>constant value to store</dd>
+</dl>
+<h4>Returns</h4>
+<p>constant pool index</p>
+</section>
+<section class="symbol" id="ScriptChunk.addStringConstant">
+<h3><span class="kind">method</span> ScriptChunk.addStringConstant</h3>
+<pre class="signature"><code>public int addStringConstant(string text)</code></pre>
+<p>Adds or reuses a string constant in the constant pool and returns its index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>string literal or identifier name</dd>
+</dl>
+<h4>Returns</h4>
+<p>constant pool index</p>
+</section>
+<section class="symbol" id="ScriptChunk.constantCount">
+<h3><span class="kind">method</span> ScriptChunk.constantCount</h3>
+<pre class="signature"><code>public int constantCount()</code></pre>
+<p>Returns the number of constants stored in this chunk.</p>
+<h4>Returns</h4>
+<p>constant count</p>
+</section>
+<section class="symbol" id="ScriptChunk.constantAt">
+<h3><span class="kind">method</span> ScriptChunk.constantAt</h3>
+<pre class="signature"><code>public ScriptValue constantAt(int index)</code></pre>
+<p>Reads the constant at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based constant index</dd>
+</dl>
+<h4>Returns</h4>
+<p>stored <code>ScriptValue</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>index</code> is out of bounds</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptChunk.addFunction">
+<h3><span class="kind">method</span> ScriptChunk.addFunction</h3>
+<pre class="signature"><code>public int addFunction(ScriptFunction fn)</code></pre>
+<p>Registers a compiled <code>ScriptFunction</code> in this chunk's function table and returns its index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fn</code></dt><dd>compiled function object</dd>
+</dl>
+<h4>Returns</h4>
+<p>zero-based function table index</p>
+</section>
+<section class="symbol" id="ScriptChunk.functionCount">
+<h3><span class="kind">method</span> ScriptChunk.functionCount</h3>
+<pre class="signature"><code>public int functionCount()</code></pre>
+<p>Returns the number of compiled functions registered on this chunk.</p>
+<h4>Returns</h4>
+<p>function count</p>
+</section>
+<section class="symbol" id="ScriptChunk.functionAt">
+<h3><span class="kind">method</span> ScriptChunk.functionAt</h3>
+<pre class="signature"><code>public ScriptFunction functionAt(int index)</code></pre>
+<p>Reads the compiled <code>ScriptFunction</code> at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based function table index</dd>
+</dl>
+<h4>Returns</h4>
+<p>stored <code>ScriptFunction</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>index</code> is out of bounds</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptChunk.opcodeName">
+<h3><span class="kind">method</span> ScriptChunk.opcodeName</h3>
+<pre class="signature"><code>class string opcodeName(ScriptOpcode op)</code></pre>
+<p>Returns the canonical mnemonic name of <code>op</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>op</code></dt><dd>opcode enum value</dd>
+</dl>
+<h4>Returns</h4>
+<p>mnemonic string such as <code>&quot;OP_CONST&quot;</code></p>
+</section>
+<section class="symbol" id="ScriptChunk.disassemble">
+<h3><span class="kind">method</span> ScriptChunk.disassemble</h3>
+<pre class="signature"><code>public string disassemble()</code></pre>
+<p>Formats this chunk and all child functions into a readable bytecode disassembly.</p>
+<h4>Returns</h4>
+<p>multi-line disassembly listing</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

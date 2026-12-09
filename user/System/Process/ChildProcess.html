@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChildProcess · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li class="current"><a href="../../System/Process/index.html">System.Process</a>
+<ul>
+<li><a href="../../System/Process/ChildProcess.html">ChildProcess</a></li>
+<li><a href="../../System/Process/Command.html">Command</a></li>
+<li><a href="../../System/Process/PipeProcess.html">PipeProcess</a></li>
+<li><a href="../../System/Process/Process.html">Process</a></li>
+<li><a href="../../System/Process/ShellWords.html">ShellWords</a></li>
+</ul>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ChildProcess</h1>
+<p class="crumbs"><a href="../../System/Process/index.html">System.Process</a></p>
+<pre class="import"><code>import Library.System.Process.ChildProcess;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Starting a child from an argument vector: <code>ChildProcess.run</code> runs one to completion and captures its output, <code>UnixShell</code> runs a <code>/bin/sh</code> command line, and <code>BackgroundProcess</code> keeps a handle to a child that runs alongside the caller.</p>
+<p>A program name that holds a <code>/</code> is a path, taken relative to the child's working directory; any other name is looked up on the <code>PATH</code> the child will have, and on <code>/usr/bin:/bin</code> when that is unset. Each child starts in a new process group with every descriptor above stderr closed, except the ones it is explicitly given. <code>ChildProcess.run</code> reads stdout and stderr as they become ready and feeds stdin from memory, so no pipe can fill up and stall the child.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers cannot spawn OS child processes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+ExecResult echoed = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;cat&quot;], stdinData=&quot;piped text&quot;);
+if (!echoed.ok() || echoed.stdout() != &quot;piped text&quot;) { return 1; }
+ExecResult flood = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;yes&quot;], maxStdoutBytes=1000);
+if (flood.code != 125 || !flood.captureExceeded || flood.capturedStdoutBytes != 1000) { return 1; }
+ExecResult slow = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;exec sleep 5&quot;], timeoutMilliseconds=100);
+if (slow.code != 124 || !slow.wasTimedOut()) { return 1; }
+if (ChildProcess.findExecutable(&quot;no-such-program&quot;, &quot;&quot;, [], []) != null) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ProcessStatus"><code>ProcessStatus</code></a> <span class="kind">class</span> How a waited-for process ended: its exit code, or the signal that ended it.</li>
+<li><a href="#ChildProcessCapture"><code>ChildProcessCapture</code></a> <span class="kind">class</span> One descriptor being read into memory, up to a byte limit.</li>
+<li><a href="#ChildProcess"><code>ChildProcess</code></a> <span class="kind">class</span> Runs a program to completion from an argument vector, and the checks and helpers that launch uses.</li>
+<li><a href="#UnixShell"><code>UnixShell</code></a> <span class="kind">class</span> Runs command lines through <code>/bin/sh -c</code>, with optional logging and redaction of a secret.</li>
+<li><a href="#BackgroundProcess"><code>BackgroundProcess</code></a> <span class="kind">class</span> A handle to a child that runs alongside the caller.</li>
+</ul>
+<section class="symbol" id="ProcessStatus">
+<h2><span class="kind">class</span> ProcessStatus</h2>
+<pre class="signature"><code>class ProcessStatus</code></pre>
+<p>How a waited-for process ended: its exit code, or the signal that ended it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+
+BackgroundProcess failing = BackgroundProcess.start(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;exit 3&quot;]);
+failing.wait();
+ProcessStatus? status = failing.tryWait();
+if (status == null || status.code() != 3 || status.ok() || status.terminatingSignal() != 0) { return 1; }</code></pre>
+<section class="symbol" id="ProcessStatus.raw">
+<h3><span class="kind">field</span> ProcessStatus.raw</h3>
+<pre class="signature"><code>public int raw</code></pre>
+<p>The status as the system reported it: the <code>waitpid</code> status word on Unix, the exit code on Windows.</p>
+</section>
+<section class="symbol" id="ProcessStatus.ProcessStatus">
+<h3><span class="kind">constructor</span> ProcessStatus.ProcessStatus</h3>
+<pre class="signature"><code>public ProcessStatus(int raw)</code></pre>
+<p>Wraps a raw status.</p>
+</section>
+<section class="symbol" id="ProcessStatus.code">
+<h3><span class="kind">method</span> ProcessStatus.code</h3>
+<pre class="signature"><code>public int code()</code></pre>
+<p>The process's exit code.</p>
+<h4>Returns</h4>
+<p>the exit status; 128 + N when signal N ended the process; 127 for the raw value -1 that a failed wait leaves</p>
+</section>
+<section class="symbol" id="ProcessStatus.terminatingSignal">
+<h3><span class="kind">method</span> ProcessStatus.terminatingSignal</h3>
+<pre class="signature"><code>public int terminatingSignal()</code></pre>
+<p>The signal that ended the process.</p>
+<p><code>code</code> alone cannot tell signal N from an exit status of 128 + N.</p>
+<h4>Returns</h4>
+<p>the signal number; 0 when the process exited by itself</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always 0: a Windows status is the exit code alone, with no signal to decode.</p>
+</section>
+<section class="symbol" id="ProcessStatus.ok">
+<h3><span class="kind">method</span> ProcessStatus.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the process exited with code 0.</p>
+<h4>Returns</h4>
+<p>false for any other code and for a process a signal ended</p>
+</section>
+</section>
+<section class="symbol" id="ChildProcessCapture">
+<h2><span class="kind">class</span> ChildProcessCapture</h2>
+<pre class="signature"><code>class ChildProcessCapture</code></pre>
+<p>One descriptor being read into memory, up to a byte limit.</p>
+<p>Call <code>readReady</code> when <code>poll</code> reports the descriptor readable: it reads once, so a caller can watch several captures without one blocking the others. On a descriptor that is not ready, <code>readReady</code> blocks. Bytes past the limit are read and dropped, and the capture stays open so the writer is not stalled.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> The Windows provider reads no descriptors: <code>readReady</code> marks the capture failed and closed without reading, and <code>closeCapture</code> leaves the descriptor open.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+
+int descriptors[2];
+if (ChildProcess.openPipe(descriptors) != 0) { return 1; }
+ChildProcessCapture capture = ChildProcessCapture(descriptors[0], 4);
+if ((long long)write(descriptors[1], &quot;hello&quot;, 5) != 5LL) { return 1; }
+close(descriptors[1]);
+while (capture.open) { capture.readReady(); }
+if (capture.text() != &quot;hell&quot; || !capture.exceeded || capture.failed) { return 1; }</code></pre>
+<section class="symbol" id="ChildProcessCapture.descriptor">
+<h3><span class="kind">field</span> ChildProcessCapture.descriptor</h3>
+<pre class="signature"><code>public int descriptor</code></pre>
+<p>The descriptor being read; -1 once the capture is closed.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.limit">
+<h3><span class="kind">field</span> ChildProcessCapture.limit</h3>
+<pre class="signature"><code>public int limit</code></pre>
+<p>The most bytes <code>buffer</code> keeps.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.open">
+<h3><span class="kind">field</span> ChildProcessCapture.open</h3>
+<pre class="signature"><code>public bool open</code></pre>
+<p>Whether the descriptor is still being read.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.failed">
+<h3><span class="kind">field</span> ChildProcessCapture.failed</h3>
+<pre class="signature"><code>public bool failed</code></pre>
+<p>Whether a read failed; the capture is then closed.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.exceeded">
+<h3><span class="kind">field</span> ChildProcessCapture.exceeded</h3>
+<pre class="signature"><code>public bool exceeded</code></pre>
+<p>Whether more than <code>limit</code> bytes arrived.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.buffer">
+<h3><span class="kind">field</span> ChildProcessCapture.buffer</h3>
+<pre class="signature"><code>public Bytes buffer</code></pre>
+<p>The bytes kept so far.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.ChildProcessCapture">
+<h3><span class="kind">constructor</span> ChildProcessCapture.ChildProcessCapture</h3>
+<pre class="signature"><code>public ChildProcessCapture(int descriptor, int limit = 8388608)</code></pre>
+<p>Starts capturing a descriptor, which the capture then owns and closes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>the descriptor to read; a negative one gives a capture that is already closed</dd>
+<dt><code>limit</code></dt><dd>the most bytes to keep, clamped to 0 through 2147483646</dd>
+</dl>
+</section>
+<section class="symbol" id="ChildProcessCapture.readReady">
+<h3><span class="kind">method</span> ChildProcessCapture.readReady</h3>
+<pre class="signature"><code>public void readReady()</code></pre>
+<p>Reads one chunk of up to 4096 bytes from the descriptor.</p>
+<p>At end of file, or after a read error (which also sets <code>failed</code>), it closes the capture. Does nothing once the capture is closed.</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.text">
+<h3><span class="kind">method</span> ChildProcessCapture.text</h3>
+<pre class="signature"><code>public string text()</code></pre>
+<p>The bytes kept so far, as text.</p>
+<h4>Returns</h4>
+<p>a copy of <code>buffer</code>; <code>string</code> operations stop at an embedded NUL</p>
+</section>
+<section class="symbol" id="ChildProcessCapture.closeCapture">
+<h3><span class="kind">method</span> ChildProcessCapture.closeCapture</h3>
+<pre class="signature"><code>public void closeCapture()</code></pre>
+<p>Closes the descriptor and stops capturing.</p>
+<p>Calling it again does nothing.</p>
+</section>
+</section>
+<section class="symbol" id="ChildProcess">
+<h2><span class="kind">class</span> ChildProcess</h2>
+<pre class="signature"><code>class ChildProcess</code></pre>
+<p>Runs a program to completion from an argument vector, and the checks and helpers that launch uses.</p>
+<p>Every member is static.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+ExecResult path = ChildProcess.run(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;echo $PATH&quot;], environment=[&quot;PATH=/bin:/usr/bin&quot;], stderr=COMMAND_OUTPUT_SUPPRESS);
+if (path.trimmed() != &quot;/bin:/usr/bin&quot;) { return 1; }
+if (ChildProcess.findExecutable(&quot;sh&quot;, &quot;&quot;, [&quot;PATH=/bin:/usr/bin&quot;], []) != &quot;/bin/sh&quot;) { return 1; }
+if (ChildProcess.render(&quot;ls&quot;, [&quot;a b&quot;]) != &quot;ls 'a b'&quot;) { return 1; }
+if (!ChildProcess.assignmentHasName(&quot;HOME=/root&quot;, &quot;HOME&quot;)) { return 1; }
+if (ChildProcess.descriptorCloseBound() &lt; 3) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Process/Process.html"><code>Process</code></a></p>
+<section class="symbol" id="ChildProcess.openPipe">
+<h3><span class="kind">method</span> ChildProcess.openPipe</h3>
+<pre class="signature"><code>class int openPipe(int* descriptors)</code></pre>
+<p>Opens a pipe whose two descriptors are close-on-exec and above stderr.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptors</code></dt><dd>two ints: [0] receives the read end and [1] the write end, both -1 on failure</dd>
+</dl>
+<h4>Returns</h4>
+<p>0, or -1 when the pipe cannot be made</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Always returns -1: the Windows provider has no POSIX pipes.</p>
+</section>
+<section class="symbol" id="ChildProcess.closePipe">
+<h3><span class="kind">method</span> ChildProcess.closePipe</h3>
+<pre class="signature"><code>class void closePipe(int* descriptors)</code></pre>
+<p>Closes both ends of a pipe from <code>openPipe</code> and sets them to -1.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptors</code></dt><dd>two ints; an entry that is already -1 is skipped</dd>
+</dl>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Sets both entries to -1 and closes nothing: the Windows provider has no POSIX pipes.</p>
+</section>
+<section class="symbol" id="ChildProcess.validateArguments">
+<h3><span class="kind">method</span> ChildProcess.validateArguments</h3>
+<pre class="signature"><code>class void validateArguments(Vector&lt;string&gt; arguments)</code></pre>
+<p>Checks an argument vector before a launch.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;child arguments must be a valid vector&quot; for a null vector</li>
+<li>&quot;too many child arguments&quot; for more than 2147483645 entries</li>
+<li>&quot;child arguments cannot contain null&quot; when an entry is null</li>
+</ul>
+</section>
+<section class="symbol" id="ChildProcess.validateEnvironment">
+<h3><span class="kind">method</span> ChildProcess.validateEnvironment</h3>
+<pre class="signature"><code>class void validateEnvironment(Vector&lt;string&gt; environment, Vector&lt;string&gt; unsetEnvironment)</code></pre>
+<p>Checks a child's environment overrides and unsets before a launch.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries, each name a POSIX variable name, at most one per name</dd>
+<dt><code>unsetEnvironment</code></dt><dd>names to remove, none of them also set</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;child environment vectors must be valid vectors&quot; for a null vector</li>
+<li>&quot;child environment overrides cannot contain null&quot; or &quot;child environment unsets cannot contain null&quot; for a null entry</li>
+<li>&quot;invalid environment assignment: &lt;entry&gt;&quot; for an entry with no name before &quot;=&quot;</li>
+<li>&quot;invalid environment variable name: &lt;name&gt;&quot; for a name that is not a POSIX variable name</li>
+<li>&quot;child environment variable cannot be both set and unset&quot; or &quot;duplicate child environment override&quot; for a name given twice</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A name may hold any character but &quot;=&quot;, and names are compared without regard to case, as Windows compares them.</p>
+</section>
+<section class="symbol" id="ChildProcess.findExecutable">
+<h3><span class="kind">method</span> ChildProcess.findExecutable</h3>
+<pre class="signature"><code>class string? findExecutable(string executable, string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [])</code></pre>
+<p>The file <code>run</code> would execute for a program name.</p>
+<p>A name that holds a <code>/</code> is returned as a path, relative names joined to the working directory, without checking that the file exists. Any other name is looked up on the child's <code>PATH</code>, whose empty and relative entries are taken relative to the working directory, and the first executable file wins.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program name or path</dd>
+<dt><code>cwd</code></dt><dd>the child's working directory; &quot;&quot; for the current one</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries the child would get, which may replace <code>PATH</code></dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the child would not inherit; unsetting <code>PATH</code> searches <code>/usr/bin:/bin</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the path; null when no <code>PATH</code> directory holds an executable file of that name, or the current directory cannot be read</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;executable cannot be empty&quot; for a null or empty <code>executable</code></li>
+<li>the messages of <code>validateEnvironment</code> for a bad entry</li>
+</ul>
+</section>
+<section class="symbol" id="ChildProcess.assignmentHasName">
+<h3><span class="kind">method</span> ChildProcess.assignmentHasName</h3>
+<pre class="signature"><code>class bool assignmentHasName(string assignment, string name)</code></pre>
+<p>Whether an environment entry <code>NAME=value</code> sets a given variable.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>assignment</code></dt><dd>the entry, such as &quot;HOME=/root&quot;</dd>
+<dt><code>name</code></dt><dd>the variable name</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when either is null or <code>name</code> is &quot;&quot;</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Compares names without regard to case, as Windows does.</p>
+</section>
+<section class="symbol" id="ChildProcess.descriptorCloseBound">
+<h3><span class="kind">method</span> ChildProcess.descriptorCloseBound</h3>
+<pre class="signature"><code>class int descriptorCloseBound()</code></pre>
+<p>Returns the upper descriptor bound to close after a fork. The bound is between 3 and 1048576. On macOS, an unlimited or very large limit uses kern.maxfilesperproc when available.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the descriptor limit cannot be read</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Windows has no fork or RLIMIT_NOFILE.</p>
+</section>
+<section class="symbol" id="ChildProcess.failure">
+<h3><span class="kind">method</span> ChildProcess.failure</h3>
+<pre class="signature"><code>class ExecResult failure(string command, string message)</code></pre>
+<p>A result for a child that could not be started: code 127, no output.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>command</code></dt><dd>the command line to report</dd>
+<dt><code>message</code></dt><dd>the reason, stored in <code>err</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ChildProcess.validOutputs">
+<h3><span class="kind">method</span> ChildProcess.validOutputs</h3>
+<pre class="signature"><code>class bool validOutputs(CommandOutput stdout, CommandOutput stderr)</code></pre>
+<p>Whether <code>run</code> accepts a pair of output modes.</p>
+<h4>Returns</h4>
+<p>false when either mode is out of range, when stdout is <code>COMMAND_OUTPUT_COMBINE</code>, or when stderr is combined into a stdout that is not collected</p>
+</section>
+<section class="symbol" id="ChildProcess.render">
+<h3><span class="kind">method</span> ChildProcess.render</h3>
+<pre class="signature"><code>class string render(string executable, Vector&lt;string&gt; arguments)</code></pre>
+<p>A program and its arguments as one POSIX shell line, for logs and <code>ExecResult.command</code>.</p>
+<h4>Returns</h4>
+<p>each word quoted with <code>ShellWords.quote</code>, joined by spaces</p>
+</section>
+<section class="symbol" id="ChildProcess.run">
+<h3><span class="kind">method</span> ChildProcess.run</h3>
+<pre class="signature"><code>class ExecResult run(string executable, Vector&lt;string&gt; arguments, string cwd = &quot;&quot;, Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = &quot;&quot;, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, int executableDescriptor = -1, Vector&lt;ChildDescriptorMapping&gt; descriptorMappings = [], int workingDirectoryDescriptor = -1, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, Bytes? stdinBytes = null, bool check = false)</code></pre>
+<p>Runs a program to completion and returns its exit code and captured output.</p>
+<p>Blocks until the child exits and every captured stream closes, so a descendant that keeps the child's stdout or stderr open keeps the run waiting until it closes them or the timeout fires. The child's <code>argv[0]</code> is <code>executable</code> as given. A timeout or a capture limit kills the child's whole process group with <code>SIGKILL</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>cwd</code></dt><dd>the child's working directory; &quot;&quot; for the current one</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries that replace or add to the inherited environment</dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the child does not inherit</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long the child may run before it is killed and the code is 124; 0 for no limit</dd>
+<dt><code>maxStdoutBytes</code></dt><dd>the most stdout bytes to keep, up to 2147483646; more kills the child and the code is 125</dd>
+<dt><code>maxStderrBytes</code></dt><dd>the same limit for stderr</dd>
+<dt><code>stdinData</code></dt><dd>text written to the child's stdin, which is then closed</dd>
+<dt><code>stdout</code></dt><dd>where the child's stdout goes</dd>
+<dt><code>stderr</code></dt><dd>where the child's stderr goes</dd>
+<dt><code>executableDescriptor</code></dt><dd>an open descriptor of the program file, executed with <code>fexecve</code> instead of looking <code>executable</code> up; -1 for none</dd>
+<dt><code>descriptorMappings</code></dt><dd>parent descriptors the child keeps under other numbers</dd>
+<dt><code>workingDirectoryDescriptor</code></dt><dd>an open directory descriptor the child enters instead of <code>cwd</code>; -1 for none</dd>
+<dt><code>foreground</code></dt><dd>whether the child takes over the controlling terminal's foreground while it runs; it then inherits stdin unless stdin data is given, and without a controlling terminal it runs as usual</dd>
+<dt><code>stdinMode</code></dt><dd>what the child reads when no stdin data is given</dd>
+<dt><code>stdinBytes</code></dt><dd>bytes written to the child's stdin instead of <code>stdinData</code></dd>
+<dt><code>check</code></dt><dd>whether to throw, as <code>ExecResult.check</code> does, when the code is not 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result; code 127 with the reason in <code>err</code> when the child could not be started</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;executable cannot be empty&quot; for a null or empty <code>executable</code></li>
+<li>&quot;executable descriptor cannot be negative&quot; or &quot;working directory descriptor cannot be negative&quot; for a descriptor below -1</li>
+<li>&quot;working directory path and descriptor cannot both be set&quot;</li>
+<li>&quot;timeoutMilliseconds cannot be negative&quot; or &quot;child capture limits are outside the supported range&quot; for a bad limit</li>
+<li>&quot;invalid child output mode combination&quot; when <code>validOutputs</code> rejects <code>stdout</code> and <code>stderr</code></li>
+<li>&quot;stdinData and stdinBytes cannot both be set&quot;, &quot;invalid child stdin mode&quot; or &quot;stdinData cannot be combined with CHILD_STDIN_INHERIT&quot;</li>
+<li>&quot;child descriptor mappings must be a valid vector&quot;, or a message naming the bad source or target, for an invalid mapping</li>
+<li>the messages of <code>validateArguments</code> and <code>validateEnvironment</code> for a bad entry</li>
+<li>&quot;Command failed (&lt;code&gt;): ...&quot; when <code>check</code> is true and the code is not 0</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> <code>executableDescriptor</code>, <code>workingDirectoryDescriptor</code> and <code>descriptorMappings</code> need Linux: with any of them set the result is code 127 with &quot;process descriptor capabilities require native Linux&quot; or &quot;executable descriptor is invalid or unsupported&quot;. Pass paths instead.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Runs only on the MinGW (<code>windows-gnu</code>) targets; on <code>windows-msvc</code> every call returns code 127 with &quot;the launch seam is qualified only for the MinGW (gnu) rows&quot;. The descriptor parameters and <code>foreground</code> return code 127 because a Windows child gets only its three standard handles and a console has no foreground handoff. A batch file is refused, since no <code>cmd.exe</code> is inserted; run its interpreter instead. <code>terminatingSignal</code> is always 0.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+</section>
+</section>
+<section class="symbol" id="UnixShell">
+<h2><span class="kind">class</span> UnixShell</h2>
+<pre class="signature"><code>class UnixShell</code></pre>
+<p>Runs command lines through <code>/bin/sh -c</code>, with optional logging and redaction of a secret.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+
+UnixShell shell = UnixShell();
+ExecResult sum = shell.run(&quot;echo $((2 + 3))&quot;, logFailure=false);
+if (!sum.ok() || sum.trimmed() != &quot;5&quot;) { return 1; }
+ExecResult failed = shell.run(&quot;echo token=abc123; exit 1&quot;, logFailure=false, redactSubstring=&quot;abc123&quot;);
+if (failed.code != 1 || failed.command != &quot;echo token=***; exit 1&quot;) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Process/Process.html#Process.shell"><code>Process.shell</code></a></p>
+<section class="symbol" id="UnixShell.UnixShell">
+<h3><span class="kind">constructor</span> UnixShell.UnixShell</h3>
+<pre class="signature"><code>public UnixShell()</code></pre>
+<p>Makes a shell runner; it holds no state.</p>
+</section>
+<section class="symbol" id="UnixShell.logError">
+<h3><span class="kind">method</span> UnixShell.logError</h3>
+<pre class="signature"><code>class void logError(string message)</code></pre>
+<p>Writes a line to the process's stderr.</p>
+</section>
+<section class="symbol" id="UnixShell.run">
+<h3><span class="kind">method</span> UnixShell.run</h3>
+<pre class="signature"><code>public ExecResult run(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = true, bool throwOnFailure = false, string redactSubstring = &quot;&quot;, string stdin = &quot;&quot;, string cwd = &quot;&quot;, Vector&lt;string&gt; env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false, Bytes? stdinBytes = null)</code></pre>
+<p>Runs a command line through <code>/bin/sh -c</code> and returns its result.</p>
+<p>Blocks until the shell exits. The shell inherits the caller's stdin unless <code>stdin</code> or <code>stdinBytes</code> is given. Output modes, limits and the timeout work as in <code>ChildProcess.run</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>command</code></dt><dd>the command line, passed to the shell unchanged</dd>
+<dt><code>stdout</code></dt><dd>where the shell's stdout goes</dd>
+<dt><code>stderr</code></dt><dd>where the shell's stderr goes; merged into stdout by default</dd>
+<dt><code>logCommand</code></dt><dd>whether to log &quot;LOG: &lt;command&gt;&quot; to stderr first</dd>
+<dt><code>logFailure</code></dt><dd>whether to log &quot;Command failed (&lt;code&gt;): &lt;command&gt;&quot; to stderr when the code is not 0; on by default here, unlike in <code>Process.shell</code></dd>
+<dt><code>throwOnFailure</code></dt><dd>whether to throw when the code is not 0; the failure is then logged too</dd>
+<dt><code>redactSubstring</code></dt><dd>a secret to replace with &quot;***&quot;, with its shell-quoted forms, in the logs and the result's <code>command</code></dd>
+<dt><code>stdin</code></dt><dd>text written to the shell's stdin</dd>
+<dt><code>env</code></dt><dd><code>NAME=value</code> entries that replace or add to the shell's environment</dd>
+<dt><code>stdinBytes</code></dt><dd>bytes written to the shell's stdin instead of <code>stdin</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, whose <code>command</code> is the redacted command line</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;shell command cannot be null&quot; for a null <code>command</code></li>
+<li>&quot;Command failed (&lt;code&gt;): &lt;command&gt;&quot; when <code>throwOnFailure</code> is true and the code is not 0</li>
+<li>the messages <code>ChildProcess.run</code> throws for an invalid option</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Returns code 127 with &quot;UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector&quot;.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundProcess">
+<h2><span class="kind">class</span> BackgroundProcess</h2>
+<pre class="signature"><code>class BackgroundProcess</code></pre>
+<p>A handle to a child that runs alongside the caller.</p>
+<p>The child starts in its own process group. <code>terminate</code>, <code>kill</code> and <code>stop</code> signal the child alone, not the rest of its group. Unless it was started with <code>killOnDrop</code>, the child keeps running after the handle is gone, and it is not reaped. One thread should use a handle at a time.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: the Unix provider starts children with <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot start a child process.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+
+BackgroundProcess sleeper = BackgroundProcess.start(&quot;/bin/sh&quot;, [&quot;-c&quot;, &quot;exec sleep 5&quot;], stdinMode=CHILD_STDIN_NULL);
+if (!sleeper.running()) { return 1; }
+sleeper.stop(1000);
+if (sleeper.running() || sleeper.code() != 143) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Process/Process.html#Process.start"><code>Process.start</code></a></p>
+<section class="symbol" id="BackgroundProcess.start">
+<h3><span class="kind">method</span> BackgroundProcess.start</h3>
+<pre class="signature"><code>class BackgroundProcess start(string executable, Vector&lt;string&gt; arguments = [], Vector&lt;string&gt; environment = [], Vector&lt;string&gt; unsetEnvironment = [], string cwd = &quot;&quot;, CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false)</code></pre>
+<p>Starts a program and returns once it has been executed.</p>
+<p>The child's <code>argv[0]</code> is the path the program was found at.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the program: a path, or a name looked up on the child's <code>PATH</code></dd>
+<dt><code>arguments</code></dt><dd>the arguments after the program name</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries that replace or add to the inherited environment</dd>
+<dt><code>unsetEnvironment</code></dt><dd>names the child does not inherit</dd>
+<dt><code>cwd</code></dt><dd>the child's working directory; &quot;&quot; for the current one</dd>
+<dt><code>stdout</code></dt><dd><code>COMMAND_OUTPUT_STREAM</code> to share the caller's stdout or <code>COMMAND_OUTPUT_SUPPRESS</code> to discard it</dd>
+<dt><code>stderr</code></dt><dd><code>STREAM</code>, <code>SUPPRESS</code>, or <code>COMMAND_OUTPUT_COMBINE</code> to send it wherever stdout goes</dd>
+<dt><code>stdinMode</code></dt><dd>whether the child reads the caller's stdin or <code>/dev/null</code></dd>
+<dt><code>killOnDrop</code></dt><dd>whether destroying the handle before the child was reaped kills the child's process group with <code>SIGKILL</code> and reaps it, and whether OS parent-death cleanup (<code>PR_SET_PDEATHSIG</code> on Linux, <code>kqueue</code> <code>EVFILT_PROC</code> on macOS, <code>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</code> on Windows) terminates the child if the parent crashes or receives <code>SIGKILL</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the handle</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;executable cannot be empty&quot; for a null or empty <code>executable</code></li>
+<li>&quot;BackgroundProcess output must be STREAM, SUPPRESS, or COMBINE&quot; for a mode it does not take</li>
+<li>&quot;Cannot find &lt;executable&gt;&quot; when the program is not found</li>
+<li>&quot;Cannot start &lt;path&gt;: &lt;reason&gt;&quot; when it cannot be executed</li>
+<li>&quot;Cannot allocate child process arguments&quot;, &quot;Cannot open /dev/null for background process&quot; or &quot;Cannot open /dev/null for background process stdin&quot; when the system runs out of a resource</li>
+<li>the messages of <code>ChildProcess.validateArguments</code> and <code>ChildProcess.validateEnvironment</code> for a bad entry</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.pid">
+<h3><span class="kind">method</span> BackgroundProcess.pid</h3>
+<pre class="signature"><code>public int pid()</code></pre>
+<p>The child's process id, which is also its process group id.</p>
+<h4>Returns</h4>
+<p>the id</p>
+</section>
+<section class="symbol" id="BackgroundProcess.code">
+<h3><span class="kind">method</span> BackgroundProcess.code</h3>
+<pre class="signature"><code>public int code()</code></pre>
+<p>The child's exit code, once it has been reaped.</p>
+<p><code>running</code>, <code>tryWait</code>, <code>wait</code>, <code>waitUntil</code> and <code>stop</code> reap a child that has exited.</p>
+<h4>Returns</h4>
+<p>the code, 128 + N when signal N ended the child; -1 while it has not been reaped</p>
+</section>
+<section class="symbol" id="BackgroundProcess.running">
+<h3><span class="kind">method</span> BackgroundProcess.running</h3>
+<pre class="signature"><code>public bool running()</code></pre>
+<p>Whether the child is still running, reaping it without blocking if it has exited.</p>
+<h4>Returns</h4>
+<p>false once the child has exited</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot wait for child &lt;pid&gt;: &lt;reason&gt;&quot; when <code>waitpid</code> fails, as when something else reaped the child</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.isRunning">
+<h3><span class="kind">method</span> BackgroundProcess.isRunning</h3>
+<pre class="signature"><code>public bool isRunning()</code></pre>
+<p>Whether the child is still running; the same as <code>running</code>.</p>
+<h4>Returns</h4>
+<p>false once the child has exited</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>running</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.tryWait">
+<h3><span class="kind">method</span> BackgroundProcess.tryWait</h3>
+<pre class="signature"><code>public ProcessStatus? tryWait()</code></pre>
+<p>How the child ended, without blocking.</p>
+<h4>Returns</h4>
+<p>the status once the child has exited and been reaped; null while it runs</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>running</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.wait">
+<h3><span class="kind">method</span> BackgroundProcess.wait</h3>
+<pre class="signature"><code>public int wait()</code></pre>
+<p>Blocks until the child exits, and reaps it.</p>
+<h4>Returns</h4>
+<p>the exit code, as <code>code</code> reports it</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>running</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.waitUntil">
+<h3><span class="kind">method</span> BackgroundProcess.waitUntil</h3>
+<pre class="signature"><code>public bool waitUntil(long long deadline)</code></pre>
+<p>Waits for the child to exit, checking every 10 milliseconds until a deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the child has exited; false when the deadline passed first</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>running</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.terminate">
+<h3><span class="kind">method</span> BackgroundProcess.terminate</h3>
+<pre class="signature"><code>public void terminate()</code></pre>
+<p>Asks the child to stop by sending it <code>SIGTERM</code>, if it is still running.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot signal child &lt;pid&gt;: &lt;reason&gt;&quot; when the signal cannot be sent for a reason other than the child being gone</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.kill">
+<h3><span class="kind">method</span> BackgroundProcess.kill</h3>
+<pre class="signature"><code>public void kill()</code></pre>
+<p>Ends the child with <code>SIGKILL</code>, if it is still running.</p>
+<p>It does not reap the child; <code>wait</code> does.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot signal child &lt;pid&gt;: &lt;reason&gt;&quot; when the signal cannot be sent for a reason other than the child being gone</li>
+</ul>
+</section>
+<section class="symbol" id="BackgroundProcess.stop">
+<h3><span class="kind">method</span> BackgroundProcess.stop</h3>
+<pre class="signature"><code>public void stop(int graceMilliseconds = 2000)</code></pre>
+<p>Stops the child: <code>SIGTERM</code>, then <code>SIGKILL</code> if it has not exited within the grace period, and reaps it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>graceMilliseconds</code></dt><dd>how long to wait after <code>SIGTERM</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>what <code>running</code> and <code>terminate</code> throw</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

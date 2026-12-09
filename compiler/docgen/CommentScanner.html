@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommentScanner · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>CommentScanner</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The lexical layer of btrcdoc.</p>
+<p><code>CommentScanner</code> splits one source file into the code tokens declarations are read from and the documentation comment blocks written beside them, by the rules the compilers' lexers follow (docs/design/doc-comments.md). <code>DocTagReader</code> then reads one block's text into its description and tags.</p>
+<ul class="contents">
+<li><a href="#SourceTokenKind"><code>SourceTokenKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#SourceToken"><code>SourceToken</code></a> <span class="kind">class</span> One code token: a word, a number, a string or character literal, a single punctuation character, or an <code>@annotation</code>.</li>
+<li><a href="#DocBlock"><code>DocBlock</code></a> <span class="kind">class</span> One block of <code>///</code> or <code>//!</code> lines: the lines of one kind between two tokens.</li>
+<li><a href="#ScannedSource"><code>ScannedSource</code></a> <span class="kind">class</span> What <code>CommentScanner</code> found in one file.</li>
+<li><a href="#CommentScanner"><code>CommentScanner</code></a> <span class="kind">class</span> Scans one source text. A scanner is used once.</li>
+<li><a href="#DocTagKind"><code>DocTagKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#DocTag"><code>DocTag</code></a> <span class="kind">class</span> One structured tag of a documentation comment.</li>
+<li><a href="#DocSegment"><code>DocSegment</code></a> <span class="kind">class</span> One part of a description: a paragraph of prose or a fenced code block.</li>
+<li><a href="#DocSyntaxProblem"><code>DocSyntaxProblem</code></a> <span class="kind">class</span> A violation of the tag grammar, at its source line.</li>
+<li><a href="#DocComment"><code>DocComment</code></a> <span class="kind">class</span> A documentation block read into its description and tags.</li>
+<li><a href="#DocTagReader"><code>DocTagReader</code></a> <span class="kind">class</span> Reads a block's text by the tag grammar of docs/design/doc-comments.md.</li>
+</ul>
+<section class="symbol" id="SourceTokenKind">
+<h2><span class="kind">enum</span> SourceTokenKind</h2>
+<pre class="signature"><code>enum SourceTokenKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SourceTokenKind.SOURCE_WORD">
+<h3><span class="kind">value</span> SourceTokenKind.SOURCE_WORD</h3>
+<pre class="signature"><code>SOURCE_WORD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceTokenKind.SOURCE_NUMBER">
+<h3><span class="kind">value</span> SourceTokenKind.SOURCE_NUMBER</h3>
+<pre class="signature"><code>SOURCE_NUMBER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceTokenKind.SOURCE_TEXT">
+<h3><span class="kind">value</span> SourceTokenKind.SOURCE_TEXT</h3>
+<pre class="signature"><code>SOURCE_TEXT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceTokenKind.SOURCE_SYMBOL">
+<h3><span class="kind">value</span> SourceTokenKind.SOURCE_SYMBOL</h3>
+<pre class="signature"><code>SOURCE_SYMBOL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceTokenKind.SOURCE_ANNOTATION">
+<h3><span class="kind">value</span> SourceTokenKind.SOURCE_ANNOTATION</h3>
+<pre class="signature"><code>SOURCE_ANNOTATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SourceToken">
+<h2><span class="kind">class</span> SourceToken</h2>
+<pre class="signature"><code>class SourceToken</code></pre>
+<p>One code token: a word, a number, a string or character literal, a single punctuation character, or an <code>@annotation</code>.</p>
+<section class="symbol" id="SourceToken.kind">
+<h3><span class="kind">field</span> SourceToken.kind</h3>
+<pre class="signature"><code>public SourceTokenKind kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.text">
+<h3><span class="kind">field</span> SourceToken.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.line">
+<h3><span class="kind">field</span> SourceToken.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.col">
+<h3><span class="kind">field</span> SourceToken.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.SourceToken">
+<h3><span class="kind">constructor</span> SourceToken.SourceToken</h3>
+<pre class="signature"><code>public SourceToken(SourceTokenKind kind, string text, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.isWord">
+<h3><span class="kind">method</span> SourceToken.isWord</h3>
+<pre class="signature"><code>public bool isWord(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceToken.isSymbol">
+<h3><span class="kind">method</span> SourceToken.isSymbol</h3>
+<pre class="signature"><code>public bool isSymbol(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocBlock">
+<h2><span class="kind">class</span> DocBlock</h2>
+<pre class="signature"><code>class DocBlock</code></pre>
+<p>One block of <code>///</code> or <code>//!</code> lines: the lines of one kind between two tokens.</p>
+<section class="symbol" id="DocBlock.isModule">
+<h3><span class="kind">field</span> DocBlock.isModule</h3>
+<pre class="signature"><code>public bool isModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocBlock.text">
+<h3><span class="kind">field</span> DocBlock.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>The lines joined by &quot;\n&quot;, markers removed.</p>
+</section>
+<section class="symbol" id="DocBlock.lines">
+<h3><span class="kind">field</span> DocBlock.lines</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; lines</code></pre>
+<p>The source line of each line of <code>text</code>.</p>
+</section>
+<section class="symbol" id="DocBlock.line">
+<h3><span class="kind">field</span> DocBlock.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocBlock.col">
+<h3><span class="kind">field</span> DocBlock.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocBlock.anchor">
+<h3><span class="kind">field</span> DocBlock.anchor</h3>
+<pre class="signature"><code>public int anchor</code></pre>
+<p>The index of the token that follows the block.</p>
+</section>
+<section class="symbol" id="DocBlock.claimed">
+<h3><span class="kind">field</span> DocBlock.claimed</h3>
+<pre class="signature"><code>public bool claimed</code></pre>
+<p>Whether a declaration took the block.</p>
+</section>
+<section class="symbol" id="DocBlock.DocBlock">
+<h3><span class="kind">constructor</span> DocBlock.DocBlock</h3>
+<pre class="signature"><code>public DocBlock(bool isModule, string text, int line, int col, int anchor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ScannedSource">
+<h2><span class="kind">class</span> ScannedSource</h2>
+<pre class="signature"><code>class ScannedSource</code></pre>
+<p>What <code>CommentScanner</code> found in one file.</p>
+<section class="symbol" id="ScannedSource.path">
+<h3><span class="kind">field</span> ScannedSource.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScannedSource.tokens">
+<h3><span class="kind">field</span> ScannedSource.tokens</h3>
+<pre class="signature"><code>public Vector&lt;SourceToken&gt; tokens</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScannedSource.blocks">
+<h3><span class="kind">field</span> ScannedSource.blocks</h3>
+<pre class="signature"><code>public Vector&lt;DocBlock&gt; blocks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScannedSource.ScannedSource">
+<h3><span class="kind">constructor</span> ScannedSource.ScannedSource</h3>
+<pre class="signature"><code>public ScannedSource(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ScannedSource.claim">
+<h3><span class="kind">method</span> ScannedSource.claim</h3>
+<pre class="signature"><code>public DocBlock? claim(int index)</code></pre>
+<p>The <code>///</code> block written directly before token <code>index</code>, marked as taken.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>the first token of a declaration</dd>
+</dl>
+<h4>Returns</h4>
+<p>the block, or null when the declaration has none</p>
+</section>
+<section class="symbol" id="ScannedSource.moduleBlock">
+<h3><span class="kind">method</span> ScannedSource.moduleBlock</h3>
+<pre class="signature"><code>public DocBlock? moduleBlock()</code></pre>
+<p>Every <code>//!</code> block of the file as one block, or null when there is none.</p>
+</section>
+</section>
+<section class="symbol" id="CommentScanner">
+<h2><span class="kind">class</span> CommentScanner</h2>
+<pre class="signature"><code>class CommentScanner</code></pre>
+<p>Scans one source text. A scanner is used once.</p>
+<section class="symbol" id="CommentScanner.source">
+<h3><span class="kind">field</span> CommentScanner.source</h3>
+<pre class="signature"><code>private string source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.length">
+<h3><span class="kind">field</span> CommentScanner.length</h3>
+<pre class="signature"><code>private int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.pos">
+<h3><span class="kind">field</span> CommentScanner.pos</h3>
+<pre class="signature"><code>private int pos</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.line">
+<h3><span class="kind">field</span> CommentScanner.line</h3>
+<pre class="signature"><code>private int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.col">
+<h3><span class="kind">field</span> CommentScanner.col</h3>
+<pre class="signature"><code>private int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.result">
+<h3><span class="kind">field</span> CommentScanner.result</h3>
+<pre class="signature"><code>private ScannedSource result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.CommentScanner">
+<h3><span class="kind">constructor</span> CommentScanner.CommentScanner</h3>
+<pre class="signature"><code>public CommentScanner(string source, string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.scan">
+<h3><span class="kind">method</span> CommentScanner.scan</h3>
+<pre class="signature"><code>public ScannedSource scan()</code></pre>
+<h4>Returns</h4>
+<p>the tokens and documentation blocks of the source</p>
+</section>
+<section class="symbol" id="CommentScanner.peek">
+<h3><span class="kind">method</span> CommentScanner.peek</h3>
+<pre class="signature"><code>private char peek(int offset)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.advance">
+<h3><span class="kind">method</span> CommentScanner.advance</h3>
+<pre class="signature"><code>private void advance()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.atLineStart">
+<h3><span class="kind">method</span> CommentScanner.atLineStart</h3>
+<pre class="signature"><code>private bool atLineStart()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.lineComment">
+<h3><span class="kind">method</span> CommentScanner.lineComment</h3>
+<pre class="signature"><code>private void lineComment()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.record">
+<h3><span class="kind">method</span> CommentScanner.record</h3>
+<pre class="signature"><code>private void record(bool isModule, string raw, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.blockComment">
+<h3><span class="kind">method</span> CommentScanner.blockComment</h3>
+<pre class="signature"><code>private void blockComment()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.directive">
+<h3><span class="kind">method</span> CommentScanner.directive</h3>
+<pre class="signature"><code>private void directive()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.literal">
+<h3><span class="kind">method</span> CommentScanner.literal</h3>
+<pre class="signature"><code>private void literal(char quote, int line, int col, int start)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.word">
+<h3><span class="kind">method</span> CommentScanner.word</h3>
+<pre class="signature"><code>private void word(SourceTokenKind kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CommentScanner.number">
+<h3><span class="kind">method</span> CommentScanner.number</h3>
+<pre class="signature"><code>private void number()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocTagKind">
+<h2><span class="kind">enum</span> DocTagKind</h2>
+<pre class="signature"><code>enum DocTagKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DocTagKind.DOC_TAG_PARAM">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_PARAM</h3>
+<pre class="signature"><code>DOC_TAG_PARAM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagKind.DOC_TAG_RETURNS">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_RETURNS</h3>
+<pre class="signature"><code>DOC_TAG_RETURNS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagKind.DOC_TAG_THROWS">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_THROWS</h3>
+<pre class="signature"><code>DOC_TAG_THROWS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagKind.DOC_TAG_SEE">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_SEE</h3>
+<pre class="signature"><code>DOC_TAG_SEE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagKind.DOC_TAG_EXAMPLE">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_EXAMPLE</h3>
+<pre class="signature"><code>DOC_TAG_EXAMPLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagKind.DOC_TAG_PLATFORM">
+<h3><span class="kind">value</span> DocTagKind.DOC_TAG_PLATFORM</h3>
+<pre class="signature"><code>DOC_TAG_PLATFORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocTag">
+<h2><span class="kind">class</span> DocTag</h2>
+<pre class="signature"><code>class DocTag</code></pre>
+<p>One structured tag of a documentation comment.</p>
+<section class="symbol" id="DocTag.kind">
+<h3><span class="kind">field</span> DocTag.kind</h3>
+<pre class="signature"><code>public DocTagKind kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTag.name">
+<h3><span class="kind">field</span> DocTag.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The parameter of <code>@param</code>, the symbol of <code>@see</code>, the platform of <code>@platform</code>, or the title of <code>@example</code>.</p>
+</section>
+<section class="symbol" id="DocTag.level">
+<h3><span class="kind">field</span> DocTag.level</h3>
+<pre class="signature"><code>public string level</code></pre>
+<p>The support level of <code>@platform</code>.</p>
+</section>
+<section class="symbol" id="DocTag.text">
+<h3><span class="kind">field</span> DocTag.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>The description, the reason, or the example's code.</p>
+</section>
+<section class="symbol" id="DocTag.runnable">
+<h3><span class="kind">field</span> DocTag.runnable</h3>
+<pre class="signature"><code>public bool runnable</code></pre>
+<p>Whether an <code>@example</code> is run as well as compiled.</p>
+</section>
+<section class="symbol" id="DocTag.line">
+<h3><span class="kind">field</span> DocTag.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTag.DocTag">
+<h3><span class="kind">constructor</span> DocTag.DocTag</h3>
+<pre class="signature"><code>public DocTag(DocTagKind kind, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocSegment">
+<h2><span class="kind">class</span> DocSegment</h2>
+<pre class="signature"><code>class DocSegment</code></pre>
+<p>One part of a description: a paragraph of prose or a fenced code block.</p>
+<section class="symbol" id="DocSegment.isCode">
+<h3><span class="kind">field</span> DocSegment.isCode</h3>
+<pre class="signature"><code>public bool isCode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSegment.text">
+<h3><span class="kind">field</span> DocSegment.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSegment.DocSegment">
+<h3><span class="kind">constructor</span> DocSegment.DocSegment</h3>
+<pre class="signature"><code>public DocSegment(bool isCode, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocSyntaxProblem">
+<h2><span class="kind">class</span> DocSyntaxProblem</h2>
+<pre class="signature"><code>class DocSyntaxProblem</code></pre>
+<p>A violation of the tag grammar, at its source line.</p>
+<section class="symbol" id="DocSyntaxProblem.line">
+<h3><span class="kind">field</span> DocSyntaxProblem.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSyntaxProblem.message">
+<h3><span class="kind">field</span> DocSyntaxProblem.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocSyntaxProblem.DocSyntaxProblem">
+<h3><span class="kind">constructor</span> DocSyntaxProblem.DocSyntaxProblem</h3>
+<pre class="signature"><code>public DocSyntaxProblem(int line, string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DocComment">
+<h2><span class="kind">class</span> DocComment</h2>
+<pre class="signature"><code>class DocComment</code></pre>
+<p>A documentation block read into its description and tags.</p>
+<section class="symbol" id="DocComment.isModule">
+<h3><span class="kind">field</span> DocComment.isModule</h3>
+<pre class="signature"><code>public bool isModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.line">
+<h3><span class="kind">field</span> DocComment.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.summary">
+<h3><span class="kind">field</span> DocComment.summary</h3>
+<pre class="signature"><code>public string summary</code></pre>
+<p>The first paragraph, on one line.</p>
+</section>
+<section class="symbol" id="DocComment.description">
+<h3><span class="kind">field</span> DocComment.description</h3>
+<pre class="signature"><code>public Vector&lt;DocSegment&gt; description</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.tags">
+<h3><span class="kind">field</span> DocComment.tags</h3>
+<pre class="signature"><code>public Vector&lt;DocTag&gt; tags</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.problems">
+<h3><span class="kind">field</span> DocComment.problems</h3>
+<pre class="signature"><code>public Vector&lt;DocSyntaxProblem&gt; problems</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.DocComment">
+<h3><span class="kind">constructor</span> DocComment.DocComment</h3>
+<pre class="signature"><code>public DocComment(bool isModule, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocComment.tagsOf">
+<h3><span class="kind">method</span> DocComment.tagsOf</h3>
+<pre class="signature"><code>public Vector&lt;DocTag&gt; tagsOf(DocTagKind kind)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>the kind of tag wanted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the tags of that kind, in source order</p>
+</section>
+<section class="symbol" id="DocComment.isEmpty">
+<h3><span class="kind">method</span> DocComment.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<h4>Returns</h4>
+<p>whether the block says anything at all</p>
+</section>
+</section>
+<section class="symbol" id="DocTagReader">
+<h2><span class="kind">class</span> DocTagReader</h2>
+<pre class="signature"><code>class DocTagReader</code></pre>
+<p>Reads a block's text by the tag grammar of docs/design/doc-comments.md.</p>
+<section class="symbol" id="DocTagReader.block">
+<h3><span class="kind">field</span> DocTagReader.block</h3>
+<pre class="signature"><code>private DocBlock block</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.lines">
+<h3><span class="kind">field</span> DocTagReader.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.comment">
+<h3><span class="kind">field</span> DocTagReader.comment</h3>
+<pre class="signature"><code>private DocComment comment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.DocTagReader">
+<h3><span class="kind">constructor</span> DocTagReader.DocTagReader</h3>
+<pre class="signature"><code>public DocTagReader(DocBlock block)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.read">
+<h3><span class="kind">method</span> DocTagReader.read</h3>
+<pre class="signature"><code>class DocComment read(DocBlock block)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.platforms">
+<h3><span class="kind">method</span> DocTagReader.platforms</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; platforms()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.levels">
+<h3><span class="kind">method</span> DocTagReader.levels</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; levels()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.sourceLine">
+<h3><span class="kind">method</span> DocTagReader.sourceLine</h3>
+<pre class="signature"><code>private int sourceLine(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.problem">
+<h3><span class="kind">method</span> DocTagReader.problem</h3>
+<pre class="signature"><code>private void problem(int index, string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.opensFence">
+<h3><span class="kind">method</span> DocTagReader.opensFence</h3>
+<pre class="signature"><code>class bool opensFence(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.tagName">
+<h3><span class="kind">method</span> DocTagReader.tagName</h3>
+<pre class="signature"><code>class string tagName(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.parse">
+<h3><span class="kind">method</span> DocTagReader.parse</h3>
+<pre class="signature"><code>private DocComment parse()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.describe">
+<h3><span class="kind">method</span> DocTagReader.describe</h3>
+<pre class="signature"><code>private void describe(Vector&lt;string&gt; lines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.oneLine">
+<h3><span class="kind">method</span> DocTagReader.oneLine</h3>
+<pre class="signature"><code>class string oneLine(string text)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>prose that may span lines</dd>
+</dl>
+<h4>Returns</h4>
+<p>the words of <code>text</code> separated by single spaces</p>
+</section>
+<section class="symbol" id="DocTagReader.prose">
+<h3><span class="kind">method</span> DocTagReader.prose</h3>
+<pre class="signature"><code>private string prose(int start, int end, string rest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.firstWord">
+<h3><span class="kind">method</span> DocTagReader.firstWord</h3>
+<pre class="signature"><code>class string firstWord(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.afterFirstWord">
+<h3><span class="kind">method</span> DocTagReader.afterFirstWord</h3>
+<pre class="signature"><code>class string afterFirstWord(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.tag">
+<h3><span class="kind">method</span> DocTagReader.tag</h3>
+<pre class="signature"><code>private void tag(int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.platform">
+<h3><span class="kind">method</span> DocTagReader.platform</h3>
+<pre class="signature"><code>private void platform(int start, int end, string rest)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DocTagReader.example">
+<h3><span class="kind">method</span> DocTagReader.example</h3>
+<pre class="signature"><code>private void example(int start, int end, string title)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

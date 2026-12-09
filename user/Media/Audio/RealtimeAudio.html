@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealtimeAudio · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li class="current"><a href="../../Media/Audio/index.html">Media.Audio</a>
+<ul>
+<li><a href="../../Media/Audio/Audio.html">Audio</a></li>
+<li><a href="../../Media/Audio/AudioDevice.html">AudioDevice</a></li>
+<li><a href="../../Media/Audio/RealtimeAudio.html">RealtimeAudio</a></li>
+<li><a href="../../Media/Audio/RealtimeAudioRouter.html">RealtimeAudioRouter</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RealtimeAudio</h1>
+<p class="crumbs"><a href="../../Media/Audio/index.html">Media.Audio</a></p>
+<pre class="import"><code>import Library.Media.Audio.RealtimeAudio;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The realtime audio callback contract: the block a device passes to a program, the program itself, and allocation-free helpers for interleaved samples.</p>
+<p>A <code>RealtimeAudioProgram</code> pairs a named <code>@realtime</code> function with a context pointer. A device session calls the function once per block with the context, an <code>AudioBlockView</code> holding the block's clocks and sizes, and two spans: the block's input samples and the output samples it must fill. The samples are interleaved 32-bit floats, so frame <code>f</code> of channel <code>c</code> is at <code>f * channels + c</code>. The spans are borrowed for the call only, and btrc refuses to keep them in a field, a global, a capture or a return value.</p>
+<p>The function runs on the device's thread. <code>@realtime</code> makes the compiler reject anything on its path that could allocate, lock or block, and the members of this package that may be called there are <code>@realtime</code> too.</p>
+<p>The program does not own its context. Whoever made the program keeps the context alive until the session's <code>drain</code> has completed: <code>suspend</code> only stops new calls, and <code>drain</code> is the barrier after which no call can touch it.</p>
+<h4>Example: Calling a program the way a device does</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+
+@realtime void half(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) {
+	size_t count = outputs.length;
+	for (size_t index = 0u; index &lt; count; index++) { outputs.trySet(index, 0.5f); }
+}
+
+int main() {
+	var program = RealtimeAudioProgram(half, null);
+	RealtimeAudioProcess process = program.invokePointer();
+	struct AudioBlockView block = {0, 2, 2, 0ULL, 0ULL, 1ULL, 0ULL, (uint)AUDIO_BLOCK_CONTINUOUS};
+	const float noInput[1] = {0.0f};
+	float output[4];
+	process(program.context(), block, Span(noInput, (size_t)0), Span(output));
+	return output[3] == 0.5f ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#AudioBlockFlags"><code>AudioBlockFlags</code></a> <span class="kind">enum</span> Bits in <code>AudioBlockView.flags</code> that mark a block that does not follow on from the one before.</li>
+<li><a href="#AudioBlockView"><code>AudioBlockView</code></a> <span class="kind">struct</span> The clocks and sizes of one callback block, passed by value.</li>
+<li><a href="#RealtimeAudioInputSamples"><code>RealtimeAudioInputSamples</code></a> <span class="kind">typedef</span> The interleaved input samples of one block: read-only and borrowed for the call.</li>
+<li><a href="#RealtimeAudioOutputSamples"><code>RealtimeAudioOutputSamples</code></a> <span class="kind">typedef</span> The interleaved output samples one block must fill, borrowed for the call.</li>
+<li><a href="#RealtimeAudioProcess"><code>RealtimeAudioProcess</code></a> <span class="kind">typedef</span> The callback a device calls once per block: the program's context, the block, its input and its output.</li>
+<li><a href="#RealtimeAudioFormat"><code>RealtimeAudioFormat</code></a> <span class="kind">class</span> The sample rate and channel count of one side of a callback.</li>
+<li><a href="#RealtimeAudioProgram"><code>RealtimeAudioProgram</code></a> <span class="kind">class</span> A realtime callback and the context it is called with: what a device session runs.</li>
+<li><a href="#RealtimeAudioSamples"><code>RealtimeAudioSamples</code></a> <span class="kind">class</span> Allocation-free helpers for interleaved sample blocks, safe to call from the realtime callback.</li>
+</ul>
+<section class="symbol" id="AudioBlockFlags">
+<h2><span class="kind">enum</span> AudioBlockFlags</h2>
+<pre class="signature"><code>enum AudioBlockFlags</code></pre>
+<p>Bits in <code>AudioBlockView.flags</code> that mark a block that does not follow on from the one before.</p>
+<section class="symbol" id="AudioBlockFlags.AUDIO_BLOCK_CONTINUOUS">
+<h3><span class="kind">value</span> AudioBlockFlags.AUDIO_BLOCK_CONTINUOUS</h3>
+<pre class="signature"><code>AUDIO_BLOCK_CONTINUOUS = 0</code></pre>
+<p>No flag: the block continues the previous one.</p>
+</section>
+<section class="symbol" id="AudioBlockFlags.AUDIO_BLOCK_INPUT_DISCONTINUITY">
+<h3><span class="kind">value</span> AudioBlockFlags.AUDIO_BLOCK_INPUT_DISCONTINUITY</h3>
+<pre class="signature"><code>AUDIO_BLOCK_INPUT_DISCONTINUITY = 1</code></pre>
+<p>The input samples do not continue the previous block's: the first block after start, a capture overrun or failed read, or a jump in input frames.</p>
+</section>
+<section class="symbol" id="AudioBlockFlags.AUDIO_BLOCK_OUTPUT_DISCONTINUITY">
+<h3><span class="kind">value</span> AudioBlockFlags.AUDIO_BLOCK_OUTPUT_DISCONTINUITY</h3>
+<pre class="signature"><code>AUDIO_BLOCK_OUTPUT_DISCONTINUITY = 2</code></pre>
+<p>The output timeline does not continue the previous block's: the first block after start, a playback underrun, or a jump in output frames.</p>
+</section>
+</section>
+<section class="symbol" id="AudioBlockView">
+<h2><span class="kind">struct</span> AudioBlockView</h2>
+<pre class="signature"><code>struct AudioBlockView</code></pre>
+<p>The clocks and sizes of one callback block, passed by value.</p>
+<p>The input span holds <code>frameCount * inputChannelCount</code> samples and the output span <code>frameCount * outputChannelCount</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+
+struct AudioBlockView block = {1, 2, 128, 4096ULL, 4096ULL, 1ULL, 0ULL, (uint)AUDIO_BLOCK_INPUT_DISCONTINUITY};
+bool inputBroke = (block.flags &amp; (uint)AUDIO_BLOCK_INPUT_DISCONTINUITY) != 0u;
+size_t outputSamples = (size_t)block.frameCount * (size_t)block.outputChannelCount;
+if (!inputBroke || outputSamples != (size_t)256) { return 1; }</code></pre>
+<section class="symbol" id="AudioBlockView.inputChannelCount">
+<h3><span class="kind">field</span> AudioBlockView.inputChannelCount</h3>
+<pre class="signature"><code>int inputChannelCount</code></pre>
+<p>Input channels in the block; 0 for an output-only session.</p>
+</section>
+<section class="symbol" id="AudioBlockView.outputChannelCount">
+<h3><span class="kind">field</span> AudioBlockView.outputChannelCount</h3>
+<pre class="signature"><code>int outputChannelCount</code></pre>
+<p>Output channels in the block.</p>
+</section>
+<section class="symbol" id="AudioBlockView.frameCount">
+<h3><span class="kind">field</span> AudioBlockView.frameCount</h3>
+<pre class="signature"><code>int frameCount</code></pre>
+<p>Frames in the block.</p>
+</section>
+<section class="symbol" id="AudioBlockView.inputDeviceFrame">
+<h3><span class="kind">field</span> AudioBlockView.inputDeviceFrame</h3>
+<pre class="signature"><code>unsigned long long inputDeviceFrame</code></pre>
+<p>The device frame of the block's first input sample, increasing within one <code>streamEpoch</code>.</p>
+</section>
+<section class="symbol" id="AudioBlockView.outputDeviceFrame">
+<h3><span class="kind">field</span> AudioBlockView.outputDeviceFrame</h3>
+<pre class="signature"><code>unsigned long long outputDeviceFrame</code></pre>
+<p>The device frame of the block's first output sample, increasing within one <code>streamEpoch</code>.</p>
+</section>
+<section class="symbol" id="AudioBlockView.streamEpoch">
+<h3><span class="kind">field</span> AudioBlockView.streamEpoch</h3>
+<pre class="signature"><code>unsigned long long streamEpoch</code></pre>
+<p>Identifies one run of the stream; frame numbers from different epochs do not compare.</p>
+</section>
+<section class="symbol" id="AudioBlockView.hostTimeNanoseconds">
+<h3><span class="kind">field</span> AudioBlockView.hostTimeNanoseconds</h3>
+<pre class="signature"><code>unsigned long long hostTimeNanoseconds</code></pre>
+<p>The host clock at the block in nanoseconds, or 0 when the device gave none.</p>
+</section>
+<section class="symbol" id="AudioBlockView.flags">
+<h3><span class="kind">field</span> AudioBlockView.flags</h3>
+<pre class="signature"><code>uint flags</code></pre>
+<p><code>AudioBlockFlags</code> bits.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioInputSamples">
+<h2><span class="kind">typedef</span> RealtimeAudioInputSamples</h2>
+<pre class="signature"><code>typedef Span&lt;const float&gt; RealtimeAudioInputSamples</code></pre>
+<p>The interleaved input samples of one block: read-only and borrowed for the call.</p>
+</section>
+<section class="symbol" id="RealtimeAudioOutputSamples">
+<h2><span class="kind">typedef</span> RealtimeAudioOutputSamples</h2>
+<pre class="signature"><code>typedef Span&lt;float&gt; RealtimeAudioOutputSamples</code></pre>
+<p>The interleaved output samples one block must fill, borrowed for the call.</p>
+</section>
+<section class="symbol" id="RealtimeAudioProcess">
+<h2><span class="kind">typedef</span> RealtimeAudioProcess</h2>
+<pre class="signature"><code>typedef RealtimeFunction&lt; void, void*, struct AudioBlockView, RealtimeAudioInputSamples, RealtimeAudioOutputSamples &gt; RealtimeAudioProcess</code></pre>
+<p>The callback a device calls once per block: the program's context, the block, its input and its output.</p>
+<p>Only a named <code>@realtime</code> function can be one.</p>
+</section>
+<section class="symbol" id="RealtimeAudioFormat">
+<h2><span class="kind">class</span> RealtimeAudioFormat</h2>
+<pre class="signature"><code>class RealtimeAudioFormat</code></pre>
+<p>The sample rate and channel count of one side of a callback.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+
+var stereo = RealtimeAudioFormat(48000, 2);
+if (stereo != RealtimeAudioFormat(48000, 2) || stereo.channels() != 2 || stereo.sampleRate() != 48000) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioFormat.RealtimeAudioFormat">
+<h3><span class="kind">constructor</span> RealtimeAudioFormat.RealtimeAudioFormat</h3>
+<pre class="signature"><code>public RealtimeAudioFormat(int sampleRate, int channels)</code></pre>
+<p>Makes a format.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sampleRate</code></dt><dd>hertz, 1 to 768000</dd>
+<dt><code>channels</code></dt><dd>1 to 256</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime audio format&quot; when either is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioFormat.sampleRate">
+<h3><span class="kind">method</span> RealtimeAudioFormat.sampleRate</h3>
+<pre class="signature"><code>public int sampleRate()</code></pre>
+<p>The sample rate.</p>
+<h4>Returns</h4>
+<p>hertz</p>
+</section>
+<section class="symbol" id="RealtimeAudioFormat.channels">
+<h3><span class="kind">method</span> RealtimeAudioFormat.channels</h3>
+<pre class="signature"><code>public int channels()</code></pre>
+<p>The number of interleaved channels.</p>
+<h4>Returns</h4>
+<p>1 to 256</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioProgram">
+<h2><span class="kind">class</span> RealtimeAudioProgram</h2>
+<pre class="signature"><code>class RealtimeAudioProgram</code></pre>
+<p>A realtime callback and the context it is called with: what a device session runs.</p>
+<p>The program holds the function and the context pointer and owns neither: its maker keeps the context alive until the session's <code>drain</code> completes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+
+@realtime void silent(void* context, struct AudioBlockView block, Span&lt;const float&gt; inputs, Span&lt;float&gt; outputs) { RealtimeAudioSamples.silence(outputs); }
+
+int main() {
+	var program = RealtimeAudioProgram(silent, null);
+	return program.context() == null ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="RealtimeAudioProgram.RealtimeAudioProgram">
+<h3><span class="kind">constructor</span> RealtimeAudioProgram.RealtimeAudioProgram</h3>
+<pre class="signature"><code>public RealtimeAudioProgram(RealtimeAudioProcess process, void* context)</code></pre>
+<p>Pairs a callback with its context.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>process</code></dt><dd>a named <code>@realtime</code> function</dd>
+<dt><code>context</code></dt><dd>passed to every call as its first argument; may be null</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;realtime audio program requires a process callback&quot; when <code>process</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeAudioProgram.invokePointer">
+<h3><span class="kind">method</span> RealtimeAudioProgram.invokePointer</h3>
+<pre class="signature"><code>public RealtimeAudioProcess invokePointer()</code></pre>
+<p>The callback.</p>
+<p>Providers and composing programs call it; it is safe to call from <code>@realtime</code> code.</p>
+<h4>Returns</h4>
+<p>the function given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeAudioProgram.context">
+<h3><span class="kind">method</span> RealtimeAudioProgram.context</h3>
+<pre class="signature"><code>public void* context()</code></pre>
+<p>The context passed to every call.</p>
+<h4>Returns</h4>
+<p>the pointer given to the constructor, possibly null</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAudioSamples">
+<h2><span class="kind">class</span> RealtimeAudioSamples</h2>
+<pre class="signature"><code>class RealtimeAudioSamples</code></pre>
+<p>Allocation-free helpers for interleaved sample blocks, safe to call from the realtime callback.</p>
+<p>Frame <code>f</code> of channel <code>c</code> is at <code>f * channels + c</code>. Every helper checks its indices through the spans and stops at the first sample that would fall outside them, keeping what it wrote before.</p>
+<h4>Example: Picking two of three channels</h4>
+<pre class="example"><code>import Library.Media.Audio.RealtimeAudio;
+
+const float device[6] = {0.1f, 0.2f, 0.3f, 1.1f, 1.2f, 1.3f};
+const int chosen[2] = {0, 2};
+float selected[4];
+RealtimeAudioSamples.gather(Span(device), 3, Span(chosen), Span(selected), 2);
+if (selected[0] != 0.1f || selected[1] != 0.3f || selected[2] != 1.1f || selected[3] != 1.3f) { return 1; }
+
+float physical[6] = {9.0f, 9.0f, 9.0f, 9.0f, 9.0f, 9.0f};
+const float pair[4] = {0.5f, 0.6f, 0.7f, 0.8f};
+RealtimeAudioSamples.scatter(Span(pair), Span(chosen), Span(physical), 3, 2);
+if (physical[0] != 0.5f || physical[1] != 9.0f || physical[2] != 0.6f || physical[5] != 0.8f) { return 1; }
+RealtimeAudioSamples.silence(Span(physical));
+if (physical[1] != 0.0f) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeAudioSamples.silence">
+<h3><span class="kind">method</span> RealtimeAudioSamples.silence</h3>
+<pre class="signature"><code>@realtime class void silence(Span&lt;float&gt; samples)</code></pre>
+<p>Writes 0 to every sample of <code>samples</code>.</p>
+</section>
+<section class="symbol" id="RealtimeAudioSamples.gather">
+<h3><span class="kind">method</span> RealtimeAudioSamples.gather</h3>
+<pre class="signature"><code>@realtime class void gather(Span&lt;const float&gt; physical, int physicalChannels, Span&lt;const int&gt; channels, Span&lt;float&gt; selected, int frames)</code></pre>
+<p>Copies the device channels listed in <code>channels</code> out of an interleaved block into a dense block with <code>channels.length</code> channels, in that order.</p>
+<p>Copies nothing when <code>physicalChannels</code> or <code>frames</code> is 0 or less. Stops at the first index in <code>channels</code> outside 0 to <code>physicalChannels</code> - 1, or the first sample outside a span.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>physical</code></dt><dd>the device's block, <code>frames * physicalChannels</code> samples</dd>
+<dt><code>physicalChannels</code></dt><dd>the device block's channel count</dd>
+<dt><code>channels</code></dt><dd>the device channels to copy, in the order to copy them</dd>
+<dt><code>selected</code></dt><dd>receives <code>frames * channels.length</code> samples</dd>
+</dl>
+</section>
+<section class="symbol" id="RealtimeAudioSamples.scatter">
+<h3><span class="kind">method</span> RealtimeAudioSamples.scatter</h3>
+<pre class="signature"><code>@realtime class void scatter(Span&lt;const float&gt; selected, Span&lt;const int&gt; channels, Span&lt;float&gt; physical, int physicalChannels, int frames)</code></pre>
+<p>Writes a dense block with <code>channels.length</code> channels into the device channels listed in <code>channels</code>; other device channels keep their samples.</p>
+<p>Writes nothing when <code>physicalChannels</code> or <code>frames</code> is 0 or less. Stops at the first index in <code>channels</code> outside 0 to <code>physicalChannels</code> - 1, or the first sample outside a span.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>selected</code></dt><dd>the dense block, <code>frames * channels.length</code> samples</dd>
+<dt><code>channels</code></dt><dd>the device channel each dense channel goes to</dd>
+<dt><code>physical</code></dt><dd>the device's block, <code>frames * physicalChannels</code> samples</dd>
+<dt><code>physicalChannels</code></dt><dd>the device block's channel count</dd>
+</dl>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

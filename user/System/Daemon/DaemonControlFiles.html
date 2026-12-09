@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DaemonControlFiles · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li class="current"><a href="../../System/Daemon/index.html">System.Daemon</a>
+<ul>
+<li><a href="../../System/Daemon/Daemon.html">Daemon</a></li>
+<li><a href="../../System/Daemon/DaemonControl.html">DaemonControl</a></li>
+<li><a href="../../System/Daemon/DaemonControlFiles.html">DaemonControlFiles</a></li>
+<li><a href="../../System/Daemon/DaemonControlProtocol.html">DaemonControlProtocol</a></li>
+</ul>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DaemonControlFiles</h1>
+<p class="crumbs"><a href="../../System/Daemon/index.html">System.Daemon</a></p>
+<pre class="import"><code>import Library.System.Daemon.DaemonControlFiles;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The checks and file operations the Unix daemon controller trusts its control files and logs through: private directories, owner-only files, and no symbolic link as the last component of a path.</p>
+<p>A private directory is a real directory owned by the effective user with mode exactly <code>0700</code>. An owner-only file is a regular file owned by the effective user, with one link and mode exactly <code>0600</code>. Every operation on a file first requires its parent to be a private directory, and reports failure as false or &quot;&quot; instead of throwing. Applications use <code>DaemonController</code>; this module is exported beneath it.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Unix only: it calls the POSIX helpers in <code>Unix/PosixDaemon.h</code>, whose binding the package selects only for Android, iOS, Linux and macOS. The Windows controller keeps its control files in a native store that checks handles, owners and access control lists instead.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControlFiles;
+import Library.System.FileSystem;
+
+string state = FileSystem.tempDir(&quot;daemon-files-&quot;);
+if (state.isEmpty()) { return 1; }
+string control = PathTools.join(state, &quot;worker.control&quot;);
+bool ok = DaemonControlFiles.canonicalPrivateDirectory(state) &amp;&amp; DaemonControlFiles.absent(control);
+ok = ok &amp;&amp; DaemonControlFiles.create(control, &quot;hello\n&quot;) &amp;&amp; !DaemonControlFiles.create(control, &quot;again\n&quot;);
+ok = ok &amp;&amp; DaemonControlFiles.read(control) == &quot;hello\n&quot; &amp;&amp; DaemonControlFiles.canonicalFilePath(control).endsWith(&quot;/worker.control&quot;);
+ok = ok &amp;&amp; DaemonControlFiles.remove(control) &amp;&amp; DaemonControlFiles.absent(control);
+FileSystem.removeRecursive(state);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DaemonControlFiles"><code>DaemonControlFiles</code></a> <span class="kind">class</span> Owner-only checks and file operations for daemon control files and logs.</li>
+</ul>
+<section class="symbol" id="DaemonControlFiles">
+<h2><span class="kind">class</span> DaemonControlFiles</h2>
+<pre class="signature"><code>class DaemonControlFiles</code></pre>
+<p>Owner-only checks and file operations for daemon control files and logs.</p>
+<p>Every member is static.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControlFiles;
+import Library.System.FileSystem;
+
+string state = FileSystem.tempDir(&quot;daemon-log-&quot;);
+if (state.isEmpty()) { return 1; }
+string log = PathTools.join(state, &quot;worker.log&quot;);
+bool ok = DaemonControlFiles.safeLogPath(log) &amp;&amp; DaemonControlFiles.prepareLog(log) &amp;&amp; DaemonControlFiles.safeLogPath(log);
+ok = ok &amp;&amp; !DaemonControlFiles.secureParent(&quot;relative.log&quot;);
+FileSystem.removeRecursive(state);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="DaemonControlFiles.ownedDirectory">
+<h3><span class="kind">method</span> DaemonControlFiles.ownedDirectory</h3>
+<pre class="signature"><code>class bool ownedDirectory(string path, unsigned int mask, unsigned int required)</code></pre>
+<p>Whether a path is a directory owned by the effective user whose permission bits, masked by <code>mask</code>, equal <code>required</code>.</p>
+<p>The path's last component must not be a symbolic link, and the directory must be the one its real path leads to.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>an absolute path</dd>
+<dt><code>mask</code></dt><dd>the permission bits to compare, as in <code>0o777u</code></dd>
+<dt><code>required</code></dt><dd>the value the masked bits must have</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a relative path, for anything else at the path, and when it cannot be inspected</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.canonicalPrivateDirectory">
+<h3><span class="kind">method</span> DaemonControlFiles.canonicalPrivateDirectory</h3>
+<pre class="signature"><code>class bool canonicalPrivateDirectory(string path)</code></pre>
+<p>Whether a path is a private directory: owned by the effective user, mode exactly <code>0700</code>.</p>
+<h4>Returns</h4>
+<p>false otherwise, and for a relative path</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.ownedHome">
+<h3><span class="kind">method</span> DaemonControlFiles.ownedHome</h3>
+<pre class="signature"><code>class bool ownedHome(string path)</code></pre>
+<p>Whether a path is a home directory the default state directory may sit in: owned by the effective user and writable by nobody else.</p>
+<p>It may be readable by the group and by others.</p>
+<h4>Returns</h4>
+<p>false otherwise, and for a relative path</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.createPrivateDirectory">
+<h3><span class="kind">method</span> DaemonControlFiles.createPrivateDirectory</h3>
+<pre class="signature"><code>class bool createPrivateDirectory(string path)</code></pre>
+<p>Creates a private directory, or accepts one already there.</p>
+<p>The parent must exist; nothing above the directory is created.</p>
+<h4>Returns</h4>
+<p>whether a private directory is now at the path; false for an existing directory that is not private</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.ensureDefaultDirectory">
+<h3><span class="kind">method</span> DaemonControlFiles.ensureDefaultDirectory</h3>
+<pre class="signature"><code>class bool ensureDefaultDirectory()</code></pre>
+<p>Creates <code>DaemonControlPaths.defaultDirectory()</code>, and <code>$HOME/.btrc</code> above it when the default is under <code>HOME</code>, as private directories.</p>
+<h4>Returns</h4>
+<p>false when <code>HOME</code> is writable by others or a directory cannot be made private</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.secureParent">
+<h3><span class="kind">method</span> DaemonControlFiles.secureParent</h3>
+<pre class="signature"><code>class bool secureParent(string path)</code></pre>
+<p>Whether a path's parent is a private directory.</p>
+<p>It never creates anything, so <code>status</code> and <code>stop</code> leave the filesystem as they found it.</p>
+<h4>Returns</h4>
+<p>false for a relative path</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.prepareParent">
+<h3><span class="kind">method</span> DaemonControlFiles.prepareParent</h3>
+<pre class="signature"><code>class bool prepareParent(string path)</code></pre>
+<p>Prepares the directory a control record or log will go in, as <code>start</code> does: creates the default state directories when the path is in them, then requires a private parent.</p>
+<h4>Returns</h4>
+<p>whether the parent is now a private directory</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.canonicalFilePath">
+<h3><span class="kind">method</span> DaemonControlFiles.canonicalFilePath</h3>
+<pre class="signature"><code>class string canonicalFilePath(string path)</code></pre>
+<p>The path with its parent replaced by the parent's real path, so later opens do not pass through symbolic links above it.</p>
+<p>The parent itself must be a private directory, not a link to one.</p>
+<h4>Returns</h4>
+<p>the canonical path; &quot;&quot; when the parent is not private, the last component is empty, &quot;.&quot; or &quot;..&quot;, or the real path cannot be read</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.read">
+<h3><span class="kind">method</span> DaemonControlFiles.read</h3>
+<pre class="signature"><code>class string read(string path)</code></pre>
+<p>Reads a small owner-only file.</p>
+<h4>Returns</h4>
+<p>the text up to its first NUL; &quot;&quot; unless the parent is private and the file is owner-only and holds 1 to 128 bytes</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.create">
+<h3><span class="kind">method</span> DaemonControlFiles.create</h3>
+<pre class="signature"><code>class bool create(string path, string content)</code></pre>
+<p>Creates an owner-only file with the given text and flushes it to disk.</p>
+<p>It never replaces or follows an existing entry. A file that could not be written whole is removed again.</p>
+<h4>Returns</h4>
+<p>false when the parent is not private, something already exists at the path, <code>content</code> is null, or writing fails</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.remove">
+<h3><span class="kind">method</span> DaemonControlFiles.remove</h3>
+<pre class="signature"><code>class bool remove(string path)</code></pre>
+<p>Removes an owner-only file.</p>
+<h4>Returns</h4>
+<p>true when the file is gone, or was never there; false when the parent is not private or the entry is not an owner-only file</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.prepareLog">
+<h3><span class="kind">method</span> DaemonControlFiles.prepareLog</h3>
+<pre class="signature"><code>class bool prepareLog(string path)</code></pre>
+<p>Creates a log as an owner-only file for appending, or checks the one already there.</p>
+<h4>Returns</h4>
+<p>whether an owner-only regular file is now at the path; false when the parent is not private</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.absent">
+<h3><span class="kind">method</span> DaemonControlFiles.absent</h3>
+<pre class="signature"><code>class bool absent(string path)</code></pre>
+<p>Whether nothing at all is at a path, not even a dangling symbolic link.</p>
+<h4>Returns</h4>
+<p>false when something is there and also when the path cannot be inspected for another reason, such as a permission error</p>
+</section>
+<section class="symbol" id="DaemonControlFiles.safeLogPath">
+<h3><span class="kind">method</span> DaemonControlFiles.safeLogPath</h3>
+<pre class="signature"><code>class bool safeLogPath(string path)</code></pre>
+<p>Whether a log path can be used: nothing is there yet, or an owner-only file in a private directory is.</p>
+<h4>Returns</h4>
+<p>false for anything else at the path</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

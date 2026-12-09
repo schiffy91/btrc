@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UITemplate · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li class="current"><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+<ul>
+<li><a href="../../UI/Declarative/Declarative.html">Declarative</a></li>
+<li><a href="../../UI/Declarative/UI.html">UI</a></li>
+<li><a href="../../UI/Declarative/UIBindings.html">UIBindings</a></li>
+<li><a href="../../UI/Declarative/UINode.html">UINode</a></li>
+<li><a href="../../UI/Declarative/UITemplate.html">UITemplate</a></li>
+<li><a href="../../UI/Declarative/UIWindow.html">UIWindow</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UITemplate</h1>
+<p class="crumbs"><a href="../../UI/Declarative/index.html">UI.Declarative</a></p>
+<pre class="import"><code>import Library.UI.Declarative.UITemplate;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>JSON declarative UI template parser, reactive bindings and modification-time file cache.</p>
+<ul class="contents">
+<li><a href="#UITemplateBindings"><code>UITemplateBindings</code></a> <span class="kind">class</span> Registry of named reactive <code>StateCell</code> bindings and action callbacks resolved by <code>UITemplate.build</code>.</li>
+<li><a href="#UITemplateTextSegment"><code>UITemplateTextSegment</code></a> <span class="kind">class</span> One pre-parsed segment of a template text string: either literal text or a <code>{name}</code> binding.</li>
+<li><a href="#UITemplateTextProvider"><code>UITemplateTextProvider</code></a> <span class="kind">class</span> Evaluates pre-parsed template text segments inside <code>ReactiveScope</code> so bound cells patch in O(1).</li>
+<li><a href="#UITemplateBoolCellProvider"><code>UITemplateBoolCellProvider</code></a> <span class="kind">class</span> Reads a bound <code>StateCell&lt;bool&gt;</code> inside <code>ReactiveScope</code> for template visibility, progress or enabled flags.</li>
+<li><a href="#UITemplateNode"><code>UITemplateNode</code></a> <span class="kind">class</span> Typed AST node produced once by parsing a JSON declarative UI template.</li>
+<li><a href="#UITemplate"><code>UITemplate</code></a> <span class="kind">class</span> Parsed declarative UI template that builds <code>UIWindowSpec</code> or <code>IUINode</code> trees without reparsing JSON.</li>
+<li><a href="#UITemplateCacheEntry"><code>UITemplateCacheEntry</code></a> <span class="kind">class</span> Cached template record paired with the file snapshot active when it was parsed.</li>
+<li><a href="#UITemplateCache"><code>UITemplateCache</code></a> <span class="kind">class</span> Runtime file cache that parses JSON templates once per file version and auto-invalidates on change.</li>
+</ul>
+<section class="symbol" id="UITemplateBindings">
+<h2><span class="kind">class</span> UITemplateBindings</h2>
+<pre class="signature"><code>class UITemplateBindings</code></pre>
+<p>Registry of named reactive <code>StateCell</code> bindings and action callbacks resolved by <code>UITemplate.build</code>.</p>
+<h4>Example: Bind reactive state and an action to a JSON template</h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+@state double volume = 0.8;
+var bindings = UITemplateBindings()
+	.bindDouble(&quot;volume&quot;, volume)
+	.onAction(&quot;reset&quot;, () =&gt; { volume = 0.8; });
+var tpl = UITemplate.parse(&quot;{\&quot;type\&quot;:\&quot;window\&quot;,\&quot;title\&quot;:\&quot;Mixer\&quot;,\&quot;width\&quot;:360,\&quot;height\&quot;:180,\&quot;dark\&quot;:true,\&quot;body\&quot;:{\&quot;type\&quot;:\&quot;column\&quot;,\&quot;gap\&quot;:12,\&quot;pad\&quot;:20,\&quot;children\&quot;:[{\&quot;type\&quot;:\&quot;label\&quot;,\&quot;text\&quot;:\&quot;Volume: {volume:%}\&quot;,\&quot;fontSize\&quot;:20,\&quot;bold\&quot;:true},{\&quot;type\&quot;:\&quot;slider\&quot;,\&quot;min\&quot;:0,\&quot;max\&quot;:1,\&quot;bind\&quot;:\&quot;volume\&quot;},{\&quot;type\&quot;:\&quot;button\&quot;,\&quot;title\&quot;:\&quot;Reset\&quot;,\&quot;onClick\&quot;:\&quot;reset\&quot;}]}}&quot;);
+var spec = tpl.build(bindings);
+if (spec.title() != &quot;Mixer&quot; || !spec.isDark()) { return 1; }</code></pre>
+<section class="symbol" id="UITemplateBindings.UITemplateBindings">
+<h3><span class="kind">constructor</span> UITemplateBindings.UITemplateBindings</h3>
+<pre class="signature"><code>public UITemplateBindings()</code></pre>
+<p>Creates an empty template binding registry.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.bindDouble">
+<h3><span class="kind">method</span> UITemplateBindings.bindDouble</h3>
+<pre class="signature"><code>public UITemplateBindings bindDouble(string name, StateCell&lt;double&gt; cell)</code></pre>
+<p>Registers a named <code>StateCell&lt;double&gt;</code> for slider bindings and text interpolation.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.bindString">
+<h3><span class="kind">method</span> UITemplateBindings.bindString</h3>
+<pre class="signature"><code>public UITemplateBindings bindString(string name, StateCell&lt;string&gt; cell)</code></pre>
+<p>Registers a named <code>StateCell&lt;string&gt;</code> for text-field bindings and text interpolation.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.bindBool">
+<h3><span class="kind">method</span> UITemplateBindings.bindBool</h3>
+<pre class="signature"><code>public UITemplateBindings bindBool(string name, StateCell&lt;bool&gt; cell)</code></pre>
+<p>Registers a named <code>StateCell&lt;bool&gt;</code> for progress, visibility, enabled and text interpolation.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.bindInt">
+<h3><span class="kind">method</span> UITemplateBindings.bindInt</h3>
+<pre class="signature"><code>public UITemplateBindings bindInt(string name, StateCell&lt;int&gt; cell)</code></pre>
+<p>Registers a named <code>StateCell&lt;int&gt;</code> for selection bindings and text interpolation.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.onAction">
+<h3><span class="kind">method</span> UITemplateBindings.onAction</h3>
+<pre class="signature"><code>public UITemplateBindings onAction(string name, IUIAction action)</code></pre>
+<p>Registers a named <code>IUIAction</code> callback for <code>onClick</code> and <code>onClose</code> bindings.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.doubleCell">
+<h3><span class="kind">method</span> UITemplateBindings.doubleCell</h3>
+<pre class="signature"><code>public StateCell&lt;double&gt;? doubleCell(string name)</code></pre>
+<p>Looks up a registered <code>StateCell&lt;double&gt;</code>, or null when absent.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.stringCell">
+<h3><span class="kind">method</span> UITemplateBindings.stringCell</h3>
+<pre class="signature"><code>public StateCell&lt;string&gt;? stringCell(string name)</code></pre>
+<p>Looks up a registered <code>StateCell&lt;string&gt;</code>, or null when absent.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.boolCell">
+<h3><span class="kind">method</span> UITemplateBindings.boolCell</h3>
+<pre class="signature"><code>public StateCell&lt;bool&gt;? boolCell(string name)</code></pre>
+<p>Looks up a registered <code>StateCell&lt;bool&gt;</code>, or null when absent.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.intCell">
+<h3><span class="kind">method</span> UITemplateBindings.intCell</h3>
+<pre class="signature"><code>public StateCell&lt;int&gt;? intCell(string name)</code></pre>
+<p>Looks up a registered <code>StateCell&lt;int&gt;</code>, or null when absent.</p>
+</section>
+<section class="symbol" id="UITemplateBindings.action">
+<h3><span class="kind">method</span> UITemplateBindings.action</h3>
+<pre class="signature"><code>public IUIAction? action(string name)</code></pre>
+<p>Looks up a registered <code>IUIAction</code>, or null when absent.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateTextSegment">
+<h2><span class="kind">class</span> UITemplateTextSegment</h2>
+<pre class="signature"><code>class UITemplateTextSegment</code></pre>
+<p>One pre-parsed segment of a template text string: either literal text or a <code>{name}</code> binding.</p>
+<section class="symbol" id="UITemplateTextSegment.isBinding">
+<h3><span class="kind">field</span> UITemplateTextSegment.isBinding</h3>
+<pre class="signature"><code>public bool isBinding</code></pre>
+<p>True when this segment resolves a named state cell rather than literal text.</p>
+</section>
+<section class="symbol" id="UITemplateTextSegment.value">
+<h3><span class="kind">field</span> UITemplateTextSegment.value</h3>
+<pre class="signature"><code>public string value</code></pre>
+<p>Literal text or state cell binding name.</p>
+</section>
+<section class="symbol" id="UITemplateTextSegment.format">
+<h3><span class="kind">field</span> UITemplateTextSegment.format</h3>
+<pre class="signature"><code>public string format</code></pre>
+<p>Optional format modifier (<code>&quot;&quot;</code> or <code>&quot;%&quot;</code> for percentage formatting of doubles).</p>
+</section>
+<section class="symbol" id="UITemplateTextSegment.UITemplateTextSegment">
+<h3><span class="kind">constructor</span> UITemplateTextSegment.UITemplateTextSegment</h3>
+<pre class="signature"><code>public UITemplateTextSegment(bool isBinding, string value, string format = &quot;&quot;)</code></pre>
+<p>Creates a literal or binding text segment.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateTextProvider">
+<h2><span class="kind">class</span> UITemplateTextProvider</h2>
+<pre class="signature"><code>class UITemplateTextProvider implements IStringProvider</code></pre>
+<p>Evaluates pre-parsed template text segments inside <code>ReactiveScope</code> so bound cells patch in O(1).</p>
+<section class="symbol" id="UITemplateTextProvider.UITemplateTextProvider">
+<h3><span class="kind">constructor</span> UITemplateTextProvider.UITemplateTextProvider</h3>
+<pre class="signature"><code>public UITemplateTextProvider(Vector&lt;UITemplateTextSegment&gt; segments, UITemplateBindings bindings)</code></pre>
+<p>Creates a reactive text provider over pre-parsed template segments.</p>
+</section>
+<section class="symbol" id="UITemplateTextProvider.get">
+<h3><span class="kind">method</span> UITemplateTextProvider.get</h3>
+<pre class="signature"><code>public string get()</code></pre>
+<p>Evaluates every literal and bound cell segment and returns the formatted string.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateBoolCellProvider">
+<h2><span class="kind">class</span> UITemplateBoolCellProvider</h2>
+<pre class="signature"><code>class UITemplateBoolCellProvider implements IBoolProvider</code></pre>
+<p>Reads a bound <code>StateCell&lt;bool&gt;</code> inside <code>ReactiveScope</code> for template visibility, progress or enabled flags.</p>
+<section class="symbol" id="UITemplateBoolCellProvider.UITemplateBoolCellProvider">
+<h3><span class="kind">constructor</span> UITemplateBoolCellProvider.UITemplateBoolCellProvider</h3>
+<pre class="signature"><code>public UITemplateBoolCellProvider(StateCell&lt;bool&gt; cell, bool invert = false)</code></pre>
+<p>Creates a boolean provider tracking <code>cell</code>, optionally negated.</p>
+</section>
+<section class="symbol" id="UITemplateBoolCellProvider.get">
+<h3><span class="kind">method</span> UITemplateBoolCellProvider.get</h3>
+<pre class="signature"><code>public bool get()</code></pre>
+<p>Reads the bound boolean cell and tracks it in any active <code>ReactiveScope</code>.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateNode">
+<h2><span class="kind">class</span> UITemplateNode</h2>
+<pre class="signature"><code>class UITemplateNode</code></pre>
+<p>Typed AST node produced once by parsing a JSON declarative UI template.</p>
+<section class="symbol" id="UITemplateNode.kind">
+<h3><span class="kind">field</span> UITemplateNode.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p>Widget kind (<code>window</code>, <code>column</code>, <code>row</code>, <code>panel</code>, <code>scrollView</code>, <code>label</code>, <code>button</code>, <code>slider</code>, <code>textField</code>, <code>progress</code>, <code>select</code>, <code>spacer</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.id">
+<h3><span class="kind">field</span> UITemplateNode.id</h3>
+<pre class="signature"><code>public string id</code></pre>
+<p>Optional lookup identifier.</p>
+</section>
+<section class="symbol" id="UITemplateNode.title">
+<h3><span class="kind">field</span> UITemplateNode.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title for <code>window</code> or <code>button</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.text">
+<h3><span class="kind">field</span> UITemplateNode.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>Raw text for <code>label</code> or <code>textField</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.placeholder">
+<h3><span class="kind">field</span> UITemplateNode.placeholder</h3>
+<pre class="signature"><code>public string placeholder</code></pre>
+<p>Placeholder text for <code>textField</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.bind">
+<h3><span class="kind">field</span> UITemplateNode.bind</h3>
+<pre class="signature"><code>public string bind</code></pre>
+<p>State cell binding name for <code>slider</code>, <code>textField</code>, <code>progress</code>, <code>select</code> or <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.actionName">
+<h3><span class="kind">field</span> UITemplateNode.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p>Action callback name for <code>button</code> (<code>onClick</code>) or <code>window</code> (<code>onClose</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.symbol">
+<h3><span class="kind">field</span> UITemplateNode.symbol</h3>
+<pre class="signature"><code>public string symbol</code></pre>
+<p>Optional system symbol name for <code>button</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.role">
+<h3><span class="kind">field</span> UITemplateNode.role</h3>
+<pre class="signature"><code>public string role</code></pre>
+<p>Button semantic role (<code>default</code>, <code>primary</code>, <code>destructive</code>, <code>subtle</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.align">
+<h3><span class="kind">field</span> UITemplateNode.align</h3>
+<pre class="signature"><code>public string align</code></pre>
+<p>Alignment keyword (<code>leading</code>, <code>center</code>, <code>trailing</code>, <code>start</code>, <code>end</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.toolTip">
+<h3><span class="kind">field</span> UITemplateNode.toolTip</h3>
+<pre class="signature"><code>public string toolTip</code></pre>
+<p>Tooltip text.</p>
+</section>
+<section class="symbol" id="UITemplateNode.accessibilityLabel">
+<h3><span class="kind">field</span> UITemplateNode.accessibilityLabel</h3>
+<pre class="signature"><code>public string accessibilityLabel</code></pre>
+<p>Accessibility label text.</p>
+</section>
+<section class="symbol" id="UITemplateNode.visibleBind">
+<h3><span class="kind">field</span> UITemplateNode.visibleBind</h3>
+<pre class="signature"><code>public string visibleBind</code></pre>
+<p>Optional visibility cell binding name.</p>
+</section>
+<section class="symbol" id="UITemplateNode.enabledBind">
+<h3><span class="kind">field</span> UITemplateNode.enabledBind</h3>
+<pre class="signature"><code>public string enabledBind</code></pre>
+<p>Optional enabled cell binding name.</p>
+</section>
+<section class="symbol" id="UITemplateNode.textSegments">
+<h3><span class="kind">field</span> UITemplateNode.textSegments</h3>
+<pre class="signature"><code>public Vector&lt;UITemplateTextSegment&gt; textSegments</code></pre>
+<p>Pre-parsed text interpolation segments for <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.hasTextBindings">
+<h3><span class="kind">field</span> UITemplateNode.hasTextBindings</h3>
+<pre class="signature"><code>public bool hasTextBindings</code></pre>
+<p>Whether <code>textSegments</code> contains at least one <code>{name}</code> binding.</p>
+</section>
+<section class="symbol" id="UITemplateNode.items">
+<h3><span class="kind">field</span> UITemplateNode.items</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; items</code></pre>
+<p>Static option titles for <code>select</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.width">
+<h3><span class="kind">field</span> UITemplateNode.width</h3>
+<pre class="signature"><code>public double width</code></pre>
+<p>Logical width (window, spacer or explicit node width).</p>
+</section>
+<section class="symbol" id="UITemplateNode.height">
+<h3><span class="kind">field</span> UITemplateNode.height</h3>
+<pre class="signature"><code>public double height</code></pre>
+<p>Logical height (window, spacer or explicit node height).</p>
+</section>
+<section class="symbol" id="UITemplateNode.hasSize">
+<h3><span class="kind">field</span> UITemplateNode.hasSize</h3>
+<pre class="signature"><code>public bool hasSize</code></pre>
+<p>Whether explicit <code>width</code>/<code>height</code> was provided.</p>
+</section>
+<section class="symbol" id="UITemplateNode.minWidth">
+<h3><span class="kind">field</span> UITemplateNode.minWidth</h3>
+<pre class="signature"><code>public double minWidth</code></pre>
+<p>Minimum logical width for <code>window</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.minHeight">
+<h3><span class="kind">field</span> UITemplateNode.minHeight</h3>
+<pre class="signature"><code>public double minHeight</code></pre>
+<p>Minimum logical height for <code>window</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.hasMinSize">
+<h3><span class="kind">field</span> UITemplateNode.hasMinSize</h3>
+<pre class="signature"><code>public bool hasMinSize</code></pre>
+<p>Whether <code>minWidth</code>/<code>minHeight</code> was provided.</p>
+</section>
+<section class="symbol" id="UITemplateNode.gap">
+<h3><span class="kind">field</span> UITemplateNode.gap</h3>
+<pre class="signature"><code>public double gap</code></pre>
+<p>Stack spacing (<code>gap</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.pad">
+<h3><span class="kind">field</span> UITemplateNode.pad</h3>
+<pre class="signature"><code>public double pad</code></pre>
+<p>Uniform padding (<code>pad</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.cornerRadius">
+<h3><span class="kind">field</span> UITemplateNode.cornerRadius</h3>
+<pre class="signature"><code>public double cornerRadius</code></pre>
+<p>Panel or background corner radius.</p>
+</section>
+<section class="symbol" id="UITemplateNode.borderWidth">
+<h3><span class="kind">field</span> UITemplateNode.borderWidth</h3>
+<pre class="signature"><code>public double borderWidth</code></pre>
+<p>Panel border stroke width.</p>
+</section>
+<section class="symbol" id="UITemplateNode.minValue">
+<h3><span class="kind">field</span> UITemplateNode.minValue</h3>
+<pre class="signature"><code>public double minValue</code></pre>
+<p>Slider minimum value.</p>
+</section>
+<section class="symbol" id="UITemplateNode.maxValue">
+<h3><span class="kind">field</span> UITemplateNode.maxValue</h3>
+<pre class="signature"><code>public double maxValue</code></pre>
+<p>Slider maximum value.</p>
+</section>
+<section class="symbol" id="UITemplateNode.step">
+<h3><span class="kind">field</span> UITemplateNode.step</h3>
+<pre class="signature"><code>public double step</code></pre>
+<p>Slider step increment.</p>
+</section>
+<section class="symbol" id="UITemplateNode.initialNumber">
+<h3><span class="kind">field</span> UITemplateNode.initialNumber</h3>
+<pre class="signature"><code>public double initialNumber</code></pre>
+<p>Static slider initial value.</p>
+</section>
+<section class="symbol" id="UITemplateNode.hasInitialNumber">
+<h3><span class="kind">field</span> UITemplateNode.hasInitialNumber</h3>
+<pre class="signature"><code>public bool hasInitialNumber</code></pre>
+<p>Whether static slider value was explicitly provided.</p>
+</section>
+<section class="symbol" id="UITemplateNode.selectedIndex">
+<h3><span class="kind">field</span> UITemplateNode.selectedIndex</h3>
+<pre class="signature"><code>public int selectedIndex</code></pre>
+<p>Static initial selection index for <code>select</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.fontSize">
+<h3><span class="kind">field</span> UITemplateNode.fontSize</h3>
+<pre class="signature"><code>public double fontSize</code></pre>
+<p>Font size in points.</p>
+</section>
+<section class="symbol" id="UITemplateNode.hasFont">
+<h3><span class="kind">field</span> UITemplateNode.hasFont</h3>
+<pre class="signature"><code>public bool hasFont</code></pre>
+<p>Whether font size was explicitly provided.</p>
+</section>
+<section class="symbol" id="UITemplateNode.bold">
+<h3><span class="kind">field</span> UITemplateNode.bold</h3>
+<pre class="signature"><code>public bool bold</code></pre>
+<p>Bold font flag for <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.mono">
+<h3><span class="kind">field</span> UITemplateNode.mono</h3>
+<pre class="signature"><code>public bool mono</code></pre>
+<p>Monospaced digits flag for <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.secondary">
+<h3><span class="kind">field</span> UITemplateNode.secondary</h3>
+<pre class="signature"><code>public bool secondary</code></pre>
+<p>Secondary text style flag for <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.wrap">
+<h3><span class="kind">field</span> UITemplateNode.wrap</h3>
+<pre class="signature"><code>public bool wrap</code></pre>
+<p>Multiline wrapping flag for <code>label</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.dark">
+<h3><span class="kind">field</span> UITemplateNode.dark</h3>
+<pre class="signature"><code>public bool dark</code></pre>
+<p>Dark appearance flag for <code>window</code> or <code>panel</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.light">
+<h3><span class="kind">field</span> UITemplateNode.light</h3>
+<pre class="signature"><code>public bool light</code></pre>
+<p>Light appearance flag for <code>window</code> or <code>panel</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.primary">
+<h3><span class="kind">field</span> UITemplateNode.primary</h3>
+<pre class="signature"><code>public bool primary</code></pre>
+<p>Primary button shortcut flag.</p>
+</section>
+<section class="symbol" id="UITemplateNode.borderless">
+<h3><span class="kind">field</span> UITemplateNode.borderless</h3>
+<pre class="signature"><code>public bool borderless</code></pre>
+<p>Borderless flag for <code>textField</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.running">
+<h3><span class="kind">field</span> UITemplateNode.running</h3>
+<pre class="signature"><code>public bool running</code></pre>
+<p>Static running flag for <code>progress</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.hidden">
+<h3><span class="kind">field</span> UITemplateNode.hidden</h3>
+<pre class="signature"><code>public bool hidden</code></pre>
+<p>Static hidden flag when <code>&quot;visible&quot;: false</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.disabled">
+<h3><span class="kind">field</span> UITemplateNode.disabled</h3>
+<pre class="signature"><code>public bool disabled</code></pre>
+<p>Static disabled flag when <code>&quot;enabled&quot;: false</code>.</p>
+</section>
+<section class="symbol" id="UITemplateNode.contentWidth">
+<h3><span class="kind">field</span> UITemplateNode.contentWidth</h3>
+<pre class="signature"><code>public double contentWidth</code></pre>
+<p>Scroll view logical content width.</p>
+</section>
+<section class="symbol" id="UITemplateNode.contentHeight">
+<h3><span class="kind">field</span> UITemplateNode.contentHeight</h3>
+<pre class="signature"><code>public double contentHeight</code></pre>
+<p>Scroll view logical content height.</p>
+</section>
+<section class="symbol" id="UITemplateNode.color">
+<h3><span class="kind">field</span> UITemplateNode.color</h3>
+<pre class="signature"><code>public RGBA? color</code></pre>
+<p>Foreground/text/indicator RGBA color.</p>
+</section>
+<section class="symbol" id="UITemplateNode.fill">
+<h3><span class="kind">field</span> UITemplateNode.fill</h3>
+<pre class="signature"><code>public RGBA? fill</code></pre>
+<p>Background or panel fill RGBA color.</p>
+</section>
+<section class="symbol" id="UITemplateNode.borderColor">
+<h3><span class="kind">field</span> UITemplateNode.borderColor</h3>
+<pre class="signature"><code>public RGBA? borderColor</code></pre>
+<p>Panel border RGBA color.</p>
+</section>
+<section class="symbol" id="UITemplateNode.accentColor">
+<h3><span class="kind">field</span> UITemplateNode.accentColor</h3>
+<pre class="signature"><code>public RGBA? accentColor</code></pre>
+<p>Slider accent RGBA color.</p>
+</section>
+<section class="symbol" id="UITemplateNode.trackColor">
+<h3><span class="kind">field</span> UITemplateNode.trackColor</h3>
+<pre class="signature"><code>public RGBA? trackColor</code></pre>
+<p>Slider track RGBA color.</p>
+</section>
+<section class="symbol" id="UITemplateNode.child">
+<h3><span class="kind">field</span> UITemplateNode.child</h3>
+<pre class="signature"><code>public UITemplateNode? child</code></pre>
+<p>Optional single child node (<code>window.body</code>, <code>panel.child</code>, <code>scrollView.child</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.children">
+<h3><span class="kind">field</span> UITemplateNode.children</h3>
+<pre class="signature"><code>public Vector&lt;UITemplateNode&gt; children</code></pre>
+<p>Ordered child nodes (<code>column</code>, <code>row</code>, <code>panel</code>, <code>window</code>).</p>
+</section>
+<section class="symbol" id="UITemplateNode.UITemplateNode">
+<h3><span class="kind">constructor</span> UITemplateNode.UITemplateNode</h3>
+<pre class="signature"><code>public UITemplateNode(string kind)</code></pre>
+<p>Creates a template AST node of the given widget kind.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplate">
+<h2><span class="kind">class</span> UITemplate</h2>
+<pre class="signature"><code>class UITemplate</code></pre>
+<p>Parsed declarative UI template that builds <code>UIWindowSpec</code> or <code>IUINode</code> trees without reparsing JSON.</p>
+<section class="symbol" id="UITemplate.parse">
+<h3><span class="kind">method</span> UITemplate.parse</h3>
+<pre class="signature"><code>class UITemplate parse(string jsonText)</code></pre>
+<p>Parses a JSON declarative UI template string into a reusable <code>UITemplate</code> AST.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the JSON is malformed, not an object or contains an unsupported node type</li>
+</ul>
+</section>
+<section class="symbol" id="UITemplate.root">
+<h3><span class="kind">method</span> UITemplate.root</h3>
+<pre class="signature"><code>public UITemplateNode root()</code></pre>
+<p>Root AST node of this parsed template.</p>
+</section>
+<section class="symbol" id="UITemplate.isWindow">
+<h3><span class="kind">method</span> UITemplate.isWindow</h3>
+<pre class="signature"><code>public bool isWindow()</code></pre>
+<p>Reports whether the template root describes a top-level <code>window</code>.</p>
+</section>
+<section class="symbol" id="UITemplate.build">
+<h3><span class="kind">method</span> UITemplate.build</h3>
+<pre class="signature"><code>public UIWindowSpec build(UITemplateBindings bindings)</code></pre>
+<p>Builds a ready-to-mount <code>UIWindowSpec</code> from this template and <code>bindings</code>.</p>
+<p>When the template root is a view node rather than a <code>window</code>, wraps it in a default 480x320 window specification.</p>
+</section>
+<section class="symbol" id="UITemplate.buildWindow">
+<h3><span class="kind">method</span> UITemplate.buildWindow</h3>
+<pre class="signature"><code>public UIWindowSpec buildWindow(UITemplateBindings bindings)</code></pre>
+<p>Builds a <code>UIWindowSpec</code> from a <code>window</code>-rooted template.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the template root is not a <code>window</code></li>
+</ul>
+</section>
+<section class="symbol" id="UITemplate.buildNode">
+<h3><span class="kind">method</span> UITemplate.buildNode</h3>
+<pre class="signature"><code>public IUINode buildNode(UITemplateBindings bindings)</code></pre>
+<p>Builds a declarative <code>IUINode</code> subtree from this template and <code>bindings</code>.</p>
+<p>When the root is a <code>window</code>, returns its body node.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateCacheEntry">
+<h2><span class="kind">class</span> UITemplateCacheEntry</h2>
+<pre class="signature"><code>class UITemplateCacheEntry</code></pre>
+<p>Cached template record paired with the file snapshot active when it was parsed.</p>
+<section class="symbol" id="UITemplateCacheEntry.template">
+<h3><span class="kind">field</span> UITemplateCacheEntry.template</h3>
+<pre class="signature"><code>public UITemplate template</code></pre>
+<p>Parsed template AST.</p>
+</section>
+<section class="symbol" id="UITemplateCacheEntry.snapshot">
+<h3><span class="kind">field</span> UITemplateCacheEntry.snapshot</h3>
+<pre class="signature"><code>public FileSnapshot snapshot</code></pre>
+<p>File metadata snapshot (size, device, inode, mtime/ctime nanoseconds) used to detect changes.</p>
+</section>
+<section class="symbol" id="UITemplateCacheEntry.UITemplateCacheEntry">
+<h3><span class="kind">constructor</span> UITemplateCacheEntry.UITemplateCacheEntry</h3>
+<pre class="signature"><code>public UITemplateCacheEntry(UITemplate template, FileSnapshot snapshot)</code></pre>
+<p>Pairs a parsed template with its inspected file snapshot.</p>
+</section>
+</section>
+<section class="symbol" id="UITemplateCache">
+<h2><span class="kind">class</span> UITemplateCache</h2>
+<pre class="signature"><code>class UITemplateCache</code></pre>
+<p>Runtime file cache that parses JSON templates once per file version and auto-invalidates on change.</p>
+<h4>Example: Cache a template file and invalidate on change</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.UI.Declarative;
+
+string dir = FileSystem.tempDir(&quot;ui-tpl-doc-&quot;);
+if (dir.isEmpty()) { return 1; }
+string path = PathTools.join(dir, &quot;view.json&quot;);
+FileSystem.writeText(path, &quot;{\&quot;type\&quot;:\&quot;label\&quot;,\&quot;text\&quot;:\&quot;One\&quot;}&quot;);
+var cache = UITemplateCache();
+var first = cache.load(path);
+var second = cache.load(path);
+bool ok = first.root().text == &quot;One&quot; &amp;&amp; second.root().text == &quot;One&quot; &amp;&amp; cache.hitCount() == 1 &amp;&amp; cache.parseCount() == 1;
+cache.invalidate(path);
+ok = ok &amp;&amp; !cache.contains(path);
+FileSystem.removeRecursive(dir);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="UITemplateCache.UITemplateCache">
+<h3><span class="kind">constructor</span> UITemplateCache.UITemplateCache</h3>
+<pre class="signature"><code>public UITemplateCache()</code></pre>
+<p>Creates an empty template cache.</p>
+</section>
+<section class="symbol" id="UITemplateCache.load">
+<h3><span class="kind">method</span> UITemplateCache.load</h3>
+<pre class="signature"><code>public UITemplate load(string path)</code></pre>
+<p>Loads and parses <code>path</code>, returning the cached AST when the file snapshot is unchanged.</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>path</code> is missing, unreadable or contains invalid template JSON</li>
+</ul>
+</section>
+<section class="symbol" id="UITemplateCache.contains">
+<h3><span class="kind">method</span> UITemplateCache.contains</h3>
+<pre class="signature"><code>public bool contains(string path)</code></pre>
+<p>Reports whether <code>path</code> is currently cached.</p>
+</section>
+<section class="symbol" id="UITemplateCache.invalidate">
+<h3><span class="kind">method</span> UITemplateCache.invalidate</h3>
+<pre class="signature"><code>public void invalidate(string path)</code></pre>
+<p>Removes a single cached path so the next <code>load</code> re-reads and re-parses from disk.</p>
+</section>
+<section class="symbol" id="UITemplateCache.clear">
+<h3><span class="kind">method</span> UITemplateCache.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Evicts all cached templates.</p>
+</section>
+<section class="symbol" id="UITemplateCache.size">
+<h3><span class="kind">method</span> UITemplateCache.size</h3>
+<pre class="signature"><code>public int size()</code></pre>
+<p>Number of cached template entries currently stored.</p>
+</section>
+<section class="symbol" id="UITemplateCache.hitCount">
+<h3><span class="kind">method</span> UITemplateCache.hitCount</h3>
+<pre class="signature"><code>public int hitCount()</code></pre>
+<p>Number of <code>load</code> calls satisfied directly from cache without reparsing.</p>
+</section>
+<section class="symbol" id="UITemplateCache.missCount">
+<h3><span class="kind">method</span> UITemplateCache.missCount</h3>
+<pre class="signature"><code>public int missCount()</code></pre>
+<p>Number of <code>load</code> calls that missed or invalidated stale entries.</p>
+</section>
+<section class="symbol" id="UITemplateCache.parseCount">
+<h3><span class="kind">method</span> UITemplateCache.parseCount</h3>
+<pre class="signature"><code>public int parseCount()</code></pre>
+<p>Total number of JSON template parses executed by this cache.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

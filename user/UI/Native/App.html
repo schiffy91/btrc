@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>App</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.App;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Portable native input records and provider-reported touch capabilities for the user-interface executor.</p>
+<ul class="contents">
+<li><a href="#AppErrorCode"><code>AppErrorCode</code></a> <span class="kind">enum</span> Portable input-event and application-error values. Native application lifecycle and windows are owned by Library.UI.Native.</li>
+<li><a href="#AppError"><code>AppError</code></a> <span class="kind">class</span> Platform-independent UI error code and a message supplied by the provider.</li>
+<li><a href="#AppKeyModifiers"><code>AppKeyModifiers</code></a> <span class="kind">class</span> Snapshot of the modifiers held during a native input event.</li>
+<li><a href="#AppPointerAction"><code>AppPointerAction</code></a> <span class="kind">enum</span> Describes the phase of a native pointer interaction.</li>
+<li><a href="#AppPointerButton"><code>AppPointerButton</code></a> <span class="kind">enum</span> Mouse button associated with a pointer event.</li>
+<li><a href="#AppPointerEvent"><code>AppPointerEvent</code></a> <span class="kind">class</span> Native pointer action with a button, logical position, click count and modifiers.</li>
+<li><a href="#AppScrollPhase"><code>AppScrollPhase</code></a> <span class="kind">enum</span> Lifecycle phase of direct or momentum-driven scrolling.</li>
+<li><a href="#AppGesturePhase"><code>AppGesturePhase</code></a> <span class="kind">enum</span> Lifecycle phase of a recognized native gesture.</li>
+<li><a href="#AppMagnifyEvent"><code>AppMagnifyEvent</code></a> <span class="kind">class</span> Native magnification change anchored at a logical position in a view.</li>
+<li><a href="#AppScrollEvent"><code>AppScrollEvent</code></a> <span class="kind">class</span> Wheel or trackpad movement with precise deltas and direct and momentum phases.</li>
+<li><a href="#AppTouchPhase"><code>AppTouchPhase</code></a> <span class="kind">enum</span> One finger's state in a touch frame. MOVED, STATIONARY and the touch's last frame (ENDED or CANCELLED) all keep the id BEGAN gave it; ids are never reused within a frame stream.</li>
+<li><a href="#AppTouchKind"><code>AppTouchKind</code></a> <span class="kind">enum</span> Indirect touches lie on a surface apart from the screen, such as a trackpad, so their positions are the surface's and not the view's. Direct touches lie on the screen, over the view.</li>
+<li><a href="#AppTouch"><code>AppTouch</code></a> <span class="kind">class</span> Positions put the origin at the surface's top-left. The normalized pair runs from 0 to 1 across the surface; x and y are the same position in points of that surface (an indirect touch's digitizer, or the view for a direct touch).</li>
+<li><a href="#AppTouchGestureKind"><code>AppTouchGestureKind</code></a> <span class="kind">enum</span> Distinguishes the native touch recognizer that produced a gesture.</li>
+<li><a href="#AppTouchGesture"><code>AppTouchGesture</code></a> <span class="kind">class</span> Compositor measurements when individual trackpad contacts are unavailable. The origin is the pointer at begin. Translation is cumulative logical points, scale is relative to begin, and rotation is cumulative counterclockwise radians.</li>
+<li><a href="#AppTouchEvent"><code>AppTouchEvent</code></a> <span class="kind">class</span> Every touch on one view's surface at one instant, including those that end in this frame. The timestamp is monotonic seconds; the surface size is in points.</li>
+<li><a href="#AppTouchCapability"><code>AppTouchCapability</code></a> <span class="kind">class</span> Which touch streams the provider delivers through IView.onTouch. A provider that delivers none says why in <code>limitation</code>; its subscriptions are accepted and never called.</li>
+<li><a href="#AppKeyAction"><code>AppKeyAction</code></a> <span class="kind">enum</span> Distinguishes key presses and releases in native input.</li>
+<li><a href="#AppKeyCode"><code>AppKeyCode</code></a> <span class="kind">enum</span> Portable identity used by shortcuts and keyboard handlers.</li>
+<li><a href="#AppScanCodeSet"><code>AppScanCodeSet</code></a> <span class="kind">enum</span> Physical key identity supplied by the host. XKB uses the hardware keycode reported by GDK. AT set 1 includes the E0/E1 prefix in the high byte. USB usages refer to the keyboard/keypad page (0x07).</li>
+<li><a href="#AppScanCode"><code>AppScanCode</code></a> <span class="kind">class</span> Hardware key position paired with the platform's scan-code namespace.</li>
+<li><a href="#AppKeyboardEvent"><code>AppKeyboardEvent</code></a> <span class="kind">class</span> Keyboard action carrying its portable key, native scan code and modifiers.</li>
+</ul>
+<section class="symbol" id="AppErrorCode">
+<h2><span class="kind">enum</span> AppErrorCode</h2>
+<pre class="signature"><code>enum AppErrorCode</code></pre>
+<p>Portable input-event and application-error values. Native application lifecycle and windows are owned by Library.UI.Native.</p>
+<section class="symbol" id="AppErrorCode.APP_ERROR_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> AppErrorCode.APP_ERROR_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>APP_ERROR_INVALID_ARGUMENT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppErrorCode.APP_ERROR_NOT_MAIN_THREAD">
+<h3><span class="kind">value</span> AppErrorCode.APP_ERROR_NOT_MAIN_THREAD</h3>
+<pre class="signature"><code>APP_ERROR_NOT_MAIN_THREAD = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppErrorCode.APP_ERROR_BACKEND_UNAVAILABLE">
+<h3><span class="kind">value</span> AppErrorCode.APP_ERROR_BACKEND_UNAVAILABLE</h3>
+<pre class="signature"><code>APP_ERROR_BACKEND_UNAVAILABLE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppErrorCode.APP_ERROR_INTERNAL">
+<h3><span class="kind">value</span> AppErrorCode.APP_ERROR_INTERNAL</h3>
+<pre class="signature"><code>APP_ERROR_INTERNAL = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppError">
+<h2><span class="kind">class</span> AppError</h2>
+<pre class="signature"><code>class AppError</code></pre>
+<p>Platform-independent UI error code and a message supplied by the provider.</p>
+<section class="symbol" id="AppError.code">
+<h3><span class="kind">field</span> AppError.code</h3>
+<pre class="signature"><code>public AppErrorCode code</code></pre>
+<p>Machine-readable code for this result.</p>
+</section>
+<section class="symbol" id="AppError.message">
+<h3><span class="kind">field</span> AppError.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p>Readable diagnostic supplied with the result.</p>
+</section>
+<section class="symbol" id="AppError.AppError">
+<h3><span class="kind">constructor</span> AppError.AppError</h3>
+<pre class="signature"><code>public AppError(AppErrorCode code, string message)</code></pre>
+<p>Pairs the portable error code with the provider's message.</p>
+</section>
+</section>
+<section class="symbol" id="AppKeyModifiers">
+<h2><span class="kind">class</span> AppKeyModifiers</h2>
+<pre class="signature"><code>class AppKeyModifiers</code></pre>
+<p>Snapshot of the modifiers held during a native input event.</p>
+<section class="symbol" id="AppKeyModifiers.shift">
+<h3><span class="kind">field</span> AppKeyModifiers.shift</h3>
+<pre class="signature"><code>public bool shift</code></pre>
+<p>Whether Shift was held.</p>
+</section>
+<section class="symbol" id="AppKeyModifiers.control">
+<h3><span class="kind">field</span> AppKeyModifiers.control</h3>
+<pre class="signature"><code>public bool control</code></pre>
+<p>Whether Control was held.</p>
+</section>
+<section class="symbol" id="AppKeyModifiers.alt">
+<h3><span class="kind">field</span> AppKeyModifiers.alt</h3>
+<pre class="signature"><code>public bool alt</code></pre>
+<p>Whether Alt or Option was held.</p>
+</section>
+<section class="symbol" id="AppKeyModifiers.command">
+<h3><span class="kind">field</span> AppKeyModifiers.command</h3>
+<pre class="signature"><code>public bool command</code></pre>
+<p>Command invoked when the tray row is activated.</p>
+</section>
+<section class="symbol" id="AppKeyModifiers.AppKeyModifiers">
+<h3><span class="kind">constructor</span> AppKeyModifiers.AppKeyModifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers(bool shift, bool control, bool alt, bool command)</code></pre>
+<p>Captures which of Shift, Control, Alt and Command are held.</p>
+</section>
+</section>
+<section class="symbol" id="AppPointerAction">
+<h2><span class="kind">enum</span> AppPointerAction</h2>
+<pre class="signature"><code>enum AppPointerAction</code></pre>
+<p>Describes the phase of a native pointer interaction.</p>
+<section class="symbol" id="AppPointerAction.APP_POINTER_MOVED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_MOVED</h3>
+<pre class="signature"><code>APP_POINTER_MOVED = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_PRESSED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_PRESSED</h3>
+<pre class="signature"><code>APP_POINTER_PRESSED = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_RELEASED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_RELEASED</h3>
+<pre class="signature"><code>APP_POINTER_RELEASED = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_ENTERED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_ENTERED</h3>
+<pre class="signature"><code>APP_POINTER_ENTERED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_EXITED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_EXITED</h3>
+<pre class="signature"><code>APP_POINTER_EXITED = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_DRAGGED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_DRAGGED</h3>
+<pre class="signature"><code>APP_POINTER_DRAGGED = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerAction.APP_POINTER_CANCELLED">
+<h3><span class="kind">value</span> AppPointerAction.APP_POINTER_CANCELLED</h3>
+<pre class="signature"><code>APP_POINTER_CANCELLED = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppPointerButton">
+<h2><span class="kind">enum</span> AppPointerButton</h2>
+<pre class="signature"><code>enum AppPointerButton</code></pre>
+<p>Mouse button associated with a pointer event.</p>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_NONE">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_NONE</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_PRIMARY">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_PRIMARY</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_PRIMARY = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_SECONDARY">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_SECONDARY</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_SECONDARY = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_MIDDLE">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_MIDDLE</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_MIDDLE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_OTHER">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_OTHER</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_OTHER = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_BACK">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_BACK</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_BACK = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppPointerButton.APP_POINTER_BUTTON_FORWARD">
+<h3><span class="kind">value</span> AppPointerButton.APP_POINTER_BUTTON_FORWARD</h3>
+<pre class="signature"><code>APP_POINTER_BUTTON_FORWARD = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppPointerEvent">
+<h2><span class="kind">class</span> AppPointerEvent</h2>
+<pre class="signature"><code>class AppPointerEvent</code></pre>
+<p>Native pointer action with a button, logical position, click count and modifiers.</p>
+<section class="symbol" id="AppPointerEvent.action">
+<h3><span class="kind">field</span> AppPointerEvent.action</h3>
+<pre class="signature"><code>public AppPointerAction action</code></pre>
+<p>Action that produced the event.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.button">
+<h3><span class="kind">field</span> AppPointerEvent.button</h3>
+<pre class="signature"><code>public AppPointerButton button</code></pre>
+<p>Pointer button associated with the action.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.logicalX">
+<h3><span class="kind">field</span> AppPointerEvent.logicalX</h3>
+<pre class="signature"><code>public double logicalX</code></pre>
+<p>Horizontal pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.logicalY">
+<h3><span class="kind">field</span> AppPointerEvent.logicalY</h3>
+<pre class="signature"><code>public double logicalY</code></pre>
+<p>Vertical pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.modifiers">
+<h3><span class="kind">field</span> AppPointerEvent.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.clickCount">
+<h3><span class="kind">field</span> AppPointerEvent.clickCount</h3>
+<pre class="signature"><code>public int clickCount</code></pre>
+<p>Number of consecutive clicks reported by the provider.</p>
+</section>
+<section class="symbol" id="AppPointerEvent.AppPointerEvent">
+<h3><span class="kind">constructor</span> AppPointerEvent.AppPointerEvent</h3>
+<pre class="signature"><code>public AppPointerEvent(AppPointerAction action, AppPointerButton button, double logicalX, double logicalY, AppKeyModifiers modifiers, int clickCount = 1)</code></pre>
+<p>Captures the button action and position, with modifiers and a click count.</p>
+</section>
+</section>
+<section class="symbol" id="AppScrollPhase">
+<h2><span class="kind">enum</span> AppScrollPhase</h2>
+<pre class="signature"><code>enum AppScrollPhase</code></pre>
+<p>Lifecycle phase of direct or momentum-driven scrolling.</p>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_NONE">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_NONE</h3>
+<pre class="signature"><code>APP_SCROLL_NONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_BEGAN">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_BEGAN</h3>
+<pre class="signature"><code>APP_SCROLL_BEGAN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_CHANGED">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_CHANGED</h3>
+<pre class="signature"><code>APP_SCROLL_CHANGED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_ENDED">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_ENDED</h3>
+<pre class="signature"><code>APP_SCROLL_ENDED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_CANCELLED">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_CANCELLED</h3>
+<pre class="signature"><code>APP_SCROLL_CANCELLED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_MAY_BEGIN">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_MAY_BEGIN</h3>
+<pre class="signature"><code>APP_SCROLL_MAY_BEGIN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScrollPhase.APP_SCROLL_STATIONARY">
+<h3><span class="kind">value</span> AppScrollPhase.APP_SCROLL_STATIONARY</h3>
+<pre class="signature"><code>APP_SCROLL_STATIONARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppGesturePhase">
+<h2><span class="kind">enum</span> AppGesturePhase</h2>
+<pre class="signature"><code>enum AppGesturePhase</code></pre>
+<p>Lifecycle phase of a recognized native gesture.</p>
+<section class="symbol" id="AppGesturePhase.APP_GESTURE_NONE">
+<h3><span class="kind">value</span> AppGesturePhase.APP_GESTURE_NONE</h3>
+<pre class="signature"><code>APP_GESTURE_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppGesturePhase.APP_GESTURE_BEGAN">
+<h3><span class="kind">value</span> AppGesturePhase.APP_GESTURE_BEGAN</h3>
+<pre class="signature"><code>APP_GESTURE_BEGAN = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppGesturePhase.APP_GESTURE_CHANGED">
+<h3><span class="kind">value</span> AppGesturePhase.APP_GESTURE_CHANGED</h3>
+<pre class="signature"><code>APP_GESTURE_CHANGED = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppGesturePhase.APP_GESTURE_ENDED">
+<h3><span class="kind">value</span> AppGesturePhase.APP_GESTURE_ENDED</h3>
+<pre class="signature"><code>APP_GESTURE_ENDED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppGesturePhase.APP_GESTURE_CANCELLED">
+<h3><span class="kind">value</span> AppGesturePhase.APP_GESTURE_CANCELLED</h3>
+<pre class="signature"><code>APP_GESTURE_CANCELLED = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppMagnifyEvent">
+<h2><span class="kind">class</span> AppMagnifyEvent</h2>
+<pre class="signature"><code>class AppMagnifyEvent</code></pre>
+<p>Native magnification change anchored at a logical position in a view.</p>
+<section class="symbol" id="AppMagnifyEvent.magnification">
+<h3><span class="kind">field</span> AppMagnifyEvent.magnification</h3>
+<pre class="signature"><code>public double magnification</code></pre>
+<p>Magnification change reported for this gesture update.</p>
+</section>
+<section class="symbol" id="AppMagnifyEvent.logicalX">
+<h3><span class="kind">field</span> AppMagnifyEvent.logicalX</h3>
+<pre class="signature"><code>public double logicalX</code></pre>
+<p>Horizontal pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppMagnifyEvent.logicalY">
+<h3><span class="kind">field</span> AppMagnifyEvent.logicalY</h3>
+<pre class="signature"><code>public double logicalY</code></pre>
+<p>Vertical pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppMagnifyEvent.phase">
+<h3><span class="kind">field</span> AppMagnifyEvent.phase</h3>
+<pre class="signature"><code>public AppGesturePhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="AppMagnifyEvent.modifiers">
+<h3><span class="kind">field</span> AppMagnifyEvent.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="AppMagnifyEvent.AppMagnifyEvent">
+<h3><span class="kind">constructor</span> AppMagnifyEvent.AppMagnifyEvent</h3>
+<pre class="signature"><code>public AppMagnifyEvent(double magnification, double logicalX = 0.0, double logicalY = 0.0, AppGesturePhase phase = APP_GESTURE_NONE, AppKeyModifiers? modifiers = null)</code></pre>
+<p>Captures a magnification delta, its logical anchor and native gesture phase.</p>
+</section>
+</section>
+<section class="symbol" id="AppScrollEvent">
+<h2><span class="kind">class</span> AppScrollEvent</h2>
+<pre class="signature"><code>class AppScrollEvent</code></pre>
+<p>Wheel or trackpad movement with precise deltas and direct and momentum phases.</p>
+<section class="symbol" id="AppScrollEvent.deltaX">
+<h3><span class="kind">field</span> AppScrollEvent.deltaX</h3>
+<pre class="signature"><code>public double deltaX</code></pre>
+<p>Horizontal scrolling delta reported by the input device.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.deltaY">
+<h3><span class="kind">field</span> AppScrollEvent.deltaY</h3>
+<pre class="signature"><code>public double deltaY</code></pre>
+<p>Vertical scrolling delta reported by the input device.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.logicalX">
+<h3><span class="kind">field</span> AppScrollEvent.logicalX</h3>
+<pre class="signature"><code>public double logicalX</code></pre>
+<p>Horizontal pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.logicalY">
+<h3><span class="kind">field</span> AppScrollEvent.logicalY</h3>
+<pre class="signature"><code>public double logicalY</code></pre>
+<p>Vertical pointer position in view-local logical coordinates.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.precise">
+<h3><span class="kind">field</span> AppScrollEvent.precise</h3>
+<pre class="signature"><code>public bool precise</code></pre>
+<p>Whether the provider reports high-resolution scrolling deltas.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.phase">
+<h3><span class="kind">field</span> AppScrollEvent.phase</h3>
+<pre class="signature"><code>public AppScrollPhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.momentumPhase">
+<h3><span class="kind">field</span> AppScrollEvent.momentumPhase</h3>
+<pre class="signature"><code>public AppScrollPhase momentumPhase</code></pre>
+<p>Phase of inertial scrolling after direct input.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.modifiers">
+<h3><span class="kind">field</span> AppScrollEvent.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="AppScrollEvent.AppScrollEvent">
+<h3><span class="kind">constructor</span> AppScrollEvent.AppScrollEvent</h3>
+<pre class="signature"><code>public AppScrollEvent(double deltaX, double deltaY, double logicalX = 0.0, double logicalY = 0.0, bool precise = false, AppScrollPhase phase = APP_SCROLL_NONE, AppScrollPhase momentumPhase = APP_SCROLL_NONE, AppKeyModifiers? modifiers = null)</code></pre>
+<p>Captures wheel deltas and location, including precise input and momentum phases when supplied.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchPhase">
+<h2><span class="kind">enum</span> AppTouchPhase</h2>
+<pre class="signature"><code>enum AppTouchPhase</code></pre>
+<p>One finger's state in a touch frame. MOVED, STATIONARY and the touch's last frame (ENDED or CANCELLED) all keep the id BEGAN gave it; ids are never reused within a frame stream.</p>
+<section class="symbol" id="AppTouchPhase.APP_TOUCH_BEGAN">
+<h3><span class="kind">value</span> AppTouchPhase.APP_TOUCH_BEGAN</h3>
+<pre class="signature"><code>APP_TOUCH_BEGAN = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchPhase.APP_TOUCH_MOVED">
+<h3><span class="kind">value</span> AppTouchPhase.APP_TOUCH_MOVED</h3>
+<pre class="signature"><code>APP_TOUCH_MOVED = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchPhase.APP_TOUCH_STATIONARY">
+<h3><span class="kind">value</span> AppTouchPhase.APP_TOUCH_STATIONARY</h3>
+<pre class="signature"><code>APP_TOUCH_STATIONARY = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchPhase.APP_TOUCH_ENDED">
+<h3><span class="kind">value</span> AppTouchPhase.APP_TOUCH_ENDED</h3>
+<pre class="signature"><code>APP_TOUCH_ENDED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchPhase.APP_TOUCH_CANCELLED">
+<h3><span class="kind">value</span> AppTouchPhase.APP_TOUCH_CANCELLED</h3>
+<pre class="signature"><code>APP_TOUCH_CANCELLED = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchKind">
+<h2><span class="kind">enum</span> AppTouchKind</h2>
+<pre class="signature"><code>enum AppTouchKind</code></pre>
+<p>Indirect touches lie on a surface apart from the screen, such as a trackpad, so their positions are the surface's and not the view's. Direct touches lie on the screen, over the view.</p>
+<section class="symbol" id="AppTouchKind.APP_TOUCH_INDIRECT">
+<h3><span class="kind">value</span> AppTouchKind.APP_TOUCH_INDIRECT</h3>
+<pre class="signature"><code>APP_TOUCH_INDIRECT = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchKind.APP_TOUCH_DIRECT">
+<h3><span class="kind">value</span> AppTouchKind.APP_TOUCH_DIRECT</h3>
+<pre class="signature"><code>APP_TOUCH_DIRECT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouch">
+<h2><span class="kind">class</span> AppTouch</h2>
+<pre class="signature"><code>class AppTouch</code></pre>
+<p>Positions put the origin at the surface's top-left. The normalized pair runs from 0 to 1 across the surface; x and y are the same position in points of that surface (an indirect touch's digitizer, or the view for a direct touch).</p>
+<h4>Example: Identify a touch in a frame</h4>
+<pre class="example"><code>import Library.UI.Native.App;
+
+var point = AppTouch(7LL, APP_TOUCH_BEGAN, 0.5, 0.25, 64.0, 16.0);
+var frame = AppTouchEvent(1.0, [point], 128.0, 64.0);
+if (frame.activeCount() != 1 || frame.find(7LL) == null) { return 1; }</code></pre>
+<section class="symbol" id="AppTouch.id">
+<h3><span class="kind">field</span> AppTouch.id</h3>
+<pre class="signature"><code>public long long id</code></pre>
+<p>Identifier used to distinguish this item from others in the model.</p>
+</section>
+<section class="symbol" id="AppTouch.phase">
+<h3><span class="kind">field</span> AppTouch.phase</h3>
+<pre class="signature"><code>public AppTouchPhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="AppTouch.kind">
+<h3><span class="kind">field</span> AppTouch.kind</h3>
+<pre class="signature"><code>public AppTouchKind kind</code></pre>
+<p>Discriminator identifying which form of this record is active.</p>
+</section>
+<section class="symbol" id="AppTouch.normalizedX">
+<h3><span class="kind">field</span> AppTouch.normalizedX</h3>
+<pre class="signature"><code>public double normalizedX</code></pre>
+<p>Horizontal touch position normalized to the device surface.</p>
+</section>
+<section class="symbol" id="AppTouch.normalizedY">
+<h3><span class="kind">field</span> AppTouch.normalizedY</h3>
+<pre class="signature"><code>public double normalizedY</code></pre>
+<p>Vertical touch position normalized to the device surface.</p>
+</section>
+<section class="symbol" id="AppTouch.x">
+<h3><span class="kind">field</span> AppTouch.x</h3>
+<pre class="signature"><code>public double x</code></pre>
+<p>Horizontal position in points of the touch surface.</p>
+</section>
+<section class="symbol" id="AppTouch.y">
+<h3><span class="kind">field</span> AppTouch.y</h3>
+<pre class="signature"><code>public double y</code></pre>
+<p>Vertical position in points of the touch surface.</p>
+</section>
+<section class="symbol" id="AppTouch.AppTouch">
+<h3><span class="kind">constructor</span> AppTouch.AppTouch</h3>
+<pre class="signature"><code>public AppTouch(long long id, AppTouchPhase phase, double normalizedX, double normalizedY, double x, double y, AppTouchKind kind = APP_TOUCH_INDIRECT)</code></pre>
+<p>Records an identified contact in normalized and surface coordinates.</p>
+</section>
+<section class="symbol" id="AppTouch.isActive">
+<h3><span class="kind">method</span> AppTouch.isActive</h3>
+<pre class="signature"><code>public bool isActive()</code></pre>
+<p>Still on the surface after this frame.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchGestureKind">
+<h2><span class="kind">enum</span> AppTouchGestureKind</h2>
+<pre class="signature"><code>enum AppTouchGestureKind</code></pre>
+<p>Distinguishes the native touch recognizer that produced a gesture.</p>
+<section class="symbol" id="AppTouchGestureKind.APP_TOUCH_GESTURE_SWIPE">
+<h3><span class="kind">value</span> AppTouchGestureKind.APP_TOUCH_GESTURE_SWIPE</h3>
+<pre class="signature"><code>APP_TOUCH_GESTURE_SWIPE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchGestureKind.APP_TOUCH_GESTURE_PINCH">
+<h3><span class="kind">value</span> AppTouchGestureKind.APP_TOUCH_GESTURE_PINCH</h3>
+<pre class="signature"><code>APP_TOUCH_GESTURE_PINCH = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppTouchGestureKind.APP_TOUCH_GESTURE_HOLD">
+<h3><span class="kind">value</span> AppTouchGestureKind.APP_TOUCH_GESTURE_HOLD</h3>
+<pre class="signature"><code>APP_TOUCH_GESTURE_HOLD = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchGesture">
+<h2><span class="kind">class</span> AppTouchGesture</h2>
+<pre class="signature"><code>class AppTouchGesture</code></pre>
+<p>Compositor measurements when individual trackpad contacts are unavailable. The origin is the pointer at begin. Translation is cumulative logical points, scale is relative to begin, and rotation is cumulative counterclockwise radians.</p>
+<section class="symbol" id="AppTouchGesture.kind">
+<h3><span class="kind">field</span> AppTouchGesture.kind</h3>
+<pre class="signature"><code>public AppTouchGestureKind kind</code></pre>
+<p>Discriminator identifying which form of this record is active.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.phase">
+<h3><span class="kind">field</span> AppTouchGesture.phase</h3>
+<pre class="signature"><code>public AppGesturePhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.fingers">
+<h3><span class="kind">field</span> AppTouchGesture.fingers</h3>
+<pre class="signature"><code>public int fingers</code></pre>
+<p>Number of fingers participating in the gesture.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.originX">
+<h3><span class="kind">field</span> AppTouchGesture.originX</h3>
+<pre class="signature"><code>public double originX</code></pre>
+<p>Horizontal origin of the recognized gesture.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.originY">
+<h3><span class="kind">field</span> AppTouchGesture.originY</h3>
+<pre class="signature"><code>public double originY</code></pre>
+<p>Vertical origin of the recognized gesture.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.translationX">
+<h3><span class="kind">field</span> AppTouchGesture.translationX</h3>
+<pre class="signature"><code>public double translationX</code></pre>
+<p>Horizontal displacement since the gesture began.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.translationY">
+<h3><span class="kind">field</span> AppTouchGesture.translationY</h3>
+<pre class="signature"><code>public double translationY</code></pre>
+<p>Vertical displacement since the gesture began.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.scale">
+<h3><span class="kind">field</span> AppTouchGesture.scale</h3>
+<pre class="signature"><code>public double scale</code></pre>
+<p>Ratio of the current touch separation to its starting separation.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.rotation">
+<h3><span class="kind">field</span> AppTouchGesture.rotation</h3>
+<pre class="signature"><code>public double rotation</code></pre>
+<p>Angular displacement of the recognized gesture.</p>
+</section>
+<section class="symbol" id="AppTouchGesture.AppTouchGesture">
+<h3><span class="kind">constructor</span> AppTouchGesture.AppTouchGesture</h3>
+<pre class="signature"><code>public AppTouchGesture(AppTouchGestureKind kind, AppGesturePhase phase, int fingers, double x, double y, double dx, double dy, double scale, double rotation)</code></pre>
+<p>Records a native gesture's origin, translation, scale and rotation.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchEvent">
+<h2><span class="kind">class</span> AppTouchEvent</h2>
+<pre class="signature"><code>class AppTouchEvent</code></pre>
+<p>Every touch on one view's surface at one instant, including those that end in this frame. The timestamp is monotonic seconds; the surface size is in points.</p>
+<section class="symbol" id="AppTouchEvent.timestamp">
+<h3><span class="kind">field</span> AppTouchEvent.timestamp</h3>
+<pre class="signature"><code>public double timestamp</code></pre>
+<p>Time assigned to the input sample by the provider.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.gesture">
+<h3><span class="kind">field</span> AppTouchEvent.gesture</h3>
+<pre class="signature"><code>public AppTouchGesture? gesture</code></pre>
+<p>Present for a compositor gesture. In this case touches is empty.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.touches">
+<h3><span class="kind">field</span> AppTouchEvent.touches</h3>
+<pre class="signature"><code>public Vector&lt;AppTouch&gt; touches</code></pre>
+<p>Touch samples included in the current frame.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.surfaceWidth">
+<h3><span class="kind">field</span> AppTouchEvent.surfaceWidth</h3>
+<pre class="signature"><code>public double surfaceWidth</code></pre>
+<p>Width of the touch surface used to interpret coordinates.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.surfaceHeight">
+<h3><span class="kind">field</span> AppTouchEvent.surfaceHeight</h3>
+<pre class="signature"><code>public double surfaceHeight</code></pre>
+<p>Height of the touch surface used to interpret coordinates.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.modifiers">
+<h3><span class="kind">field</span> AppTouchEvent.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.AppTouchEvent">
+<h3><span class="kind">constructor</span> AppTouchEvent.AppTouchEvent</h3>
+<pre class="signature"><code>public AppTouchEvent(double timestamp, Vector&lt;AppTouch&gt; touches, double surfaceWidth, double surfaceHeight, AppKeyModifiers? modifiers = null, AppTouchGesture? gesture = null)</code></pre>
+<p>Groups touches at a timestamp with surface geometry and an optional native gesture.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.activeCount">
+<h3><span class="kind">method</span> AppTouchEvent.activeCount</h3>
+<pre class="signature"><code>public int activeCount()</code></pre>
+<p>Counts touches that remain active in this frame.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.find">
+<h3><span class="kind">method</span> AppTouchEvent.find</h3>
+<pre class="signature"><code>public AppTouch? find(long long id)</code></pre>
+<p>Finds the touch with the supplied identity in this frame.</p>
+</section>
+<section class="symbol" id="AppTouchEvent.isCancelled">
+<h3><span class="kind">method</span> AppTouchEvent.isCancelled</h3>
+<pre class="signature"><code>public bool isCancelled()</code></pre>
+<p>True when a touch of this frame was cancelled: the system or the provider took the sequence away rather than the fingers lifting.</p>
+</section>
+</section>
+<section class="symbol" id="AppTouchCapability">
+<h2><span class="kind">class</span> AppTouchCapability</h2>
+<pre class="signature"><code>class AppTouchCapability</code></pre>
+<p>Which touch streams the provider delivers through IView.onTouch. A provider that delivers none says why in <code>limitation</code>; its subscriptions are accepted and never called.</p>
+<section class="symbol" id="AppTouchCapability.indirect">
+<h3><span class="kind">field</span> AppTouchCapability.indirect</h3>
+<pre class="signature"><code>public bool indirect</code></pre>
+<p>Whether the provider reports indirect touch input.</p>
+</section>
+<section class="symbol" id="AppTouchCapability.direct">
+<h3><span class="kind">field</span> AppTouchCapability.direct</h3>
+<pre class="signature"><code>public bool direct</code></pre>
+<p>Whether the provider reports direct contact with the display.</p>
+</section>
+<section class="symbol" id="AppTouchCapability.limitation">
+<h3><span class="kind">field</span> AppTouchCapability.limitation</h3>
+<pre class="signature"><code>public string limitation</code></pre>
+<p>Description of any input restriction reported by the provider.</p>
+</section>
+<section class="symbol" id="AppTouchCapability.AppTouchCapability">
+<h3><span class="kind">constructor</span> AppTouchCapability.AppTouchCapability</h3>
+<pre class="signature"><code>public AppTouchCapability(bool indirect, bool direct, string limitation = &quot;&quot;)</code></pre>
+<p>Describes support for direct and indirect touch and a provider-specific limitation.</p>
+</section>
+</section>
+<section class="symbol" id="AppKeyAction">
+<h2><span class="kind">enum</span> AppKeyAction</h2>
+<pre class="signature"><code>enum AppKeyAction</code></pre>
+<p>Distinguishes key presses and releases in native input.</p>
+<section class="symbol" id="AppKeyAction.APP_KEY_PRESSED">
+<h3><span class="kind">value</span> AppKeyAction.APP_KEY_PRESSED</h3>
+<pre class="signature"><code>APP_KEY_PRESSED = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyAction.APP_KEY_REPEATED">
+<h3><span class="kind">value</span> AppKeyAction.APP_KEY_REPEATED</h3>
+<pre class="signature"><code>APP_KEY_REPEATED = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyAction.APP_KEY_RELEASED">
+<h3><span class="kind">value</span> AppKeyAction.APP_KEY_RELEASED</h3>
+<pre class="signature"><code>APP_KEY_RELEASED = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppKeyCode">
+<h2><span class="kind">enum</span> AppKeyCode</h2>
+<pre class="signature"><code>enum AppKeyCode</code></pre>
+<p>Portable identity used by shortcuts and keyboard handlers.</p>
+<section class="symbol" id="AppKeyCode.APP_KEY_UNKNOWN">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_UNKNOWN</h3>
+<pre class="signature"><code>APP_KEY_UNKNOWN = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_ESCAPE">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_ESCAPE</h3>
+<pre class="signature"><code>APP_KEY_ESCAPE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_ENTER">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_ENTER</h3>
+<pre class="signature"><code>APP_KEY_ENTER = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_SPACE">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_SPACE</h3>
+<pre class="signature"><code>APP_KEY_SPACE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_LEFT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_LEFT</h3>
+<pre class="signature"><code>APP_KEY_LEFT = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_RIGHT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_RIGHT</h3>
+<pre class="signature"><code>APP_KEY_RIGHT = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_UP">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_UP</h3>
+<pre class="signature"><code>APP_KEY_UP = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_DOWN">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_DOWN</h3>
+<pre class="signature"><code>APP_KEY_DOWN = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_TAB">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_TAB</h3>
+<pre class="signature"><code>APP_KEY_TAB = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_BACKSPACE">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_BACKSPACE</h3>
+<pre class="signature"><code>APP_KEY_BACKSPACE = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_A">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_A</h3>
+<pre class="signature"><code>APP_KEY_A = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_D">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_D</h3>
+<pre class="signature"><code>APP_KEY_D = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_S">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_S</h3>
+<pre class="signature"><code>APP_KEY_S = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_W">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_W</h3>
+<pre class="signature"><code>APP_KEY_W = 13</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_LEFT_SHIFT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_LEFT_SHIFT</h3>
+<pre class="signature"><code>APP_KEY_LEFT_SHIFT = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_RIGHT_SHIFT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_RIGHT_SHIFT</h3>
+<pre class="signature"><code>APP_KEY_RIGHT_SHIFT = 15</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_LEFT_ALT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_LEFT_ALT</h3>
+<pre class="signature"><code>APP_KEY_LEFT_ALT = 16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_RIGHT_ALT">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_RIGHT_ALT</h3>
+<pre class="signature"><code>APP_KEY_RIGHT_ALT = 17</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_C">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_C</h3>
+<pre class="signature"><code>APP_KEY_C = 18</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_V">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_V</h3>
+<pre class="signature"><code>APP_KEY_V = 19</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_X">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_X</h3>
+<pre class="signature"><code>APP_KEY_X = 20</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_HOME">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_HOME</h3>
+<pre class="signature"><code>APP_KEY_HOME = 21</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_END">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_END</h3>
+<pre class="signature"><code>APP_KEY_END = 22</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_DELETE">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_DELETE</h3>
+<pre class="signature"><code>APP_KEY_DELETE = 23</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_Z">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_Z</h3>
+<pre class="signature"><code>APP_KEY_Z = 24</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_Q">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_Q</h3>
+<pre class="signature"><code>APP_KEY_Q = 25</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_LEFT_BRACKET">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_LEFT_BRACKET</h3>
+<pre class="signature"><code>APP_KEY_LEFT_BRACKET = 26</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_RIGHT_BRACKET">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_RIGHT_BRACKET</h3>
+<pre class="signature"><code>APP_KEY_RIGHT_BRACKET = 27</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_B">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_B</h3>
+<pre class="signature"><code>APP_KEY_B = 28</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_E">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_E</h3>
+<pre class="signature"><code>APP_KEY_E = 29</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_F">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_F</h3>
+<pre class="signature"><code>APP_KEY_F = 30</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_G">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_G</h3>
+<pre class="signature"><code>APP_KEY_G = 31</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_H">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_H</h3>
+<pre class="signature"><code>APP_KEY_H = 32</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_I">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_I</h3>
+<pre class="signature"><code>APP_KEY_I = 33</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_J">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_J</h3>
+<pre class="signature"><code>APP_KEY_J = 34</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_K">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_K</h3>
+<pre class="signature"><code>APP_KEY_K = 35</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_L">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_L</h3>
+<pre class="signature"><code>APP_KEY_L = 36</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_M">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_M</h3>
+<pre class="signature"><code>APP_KEY_M = 37</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_N">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_N</h3>
+<pre class="signature"><code>APP_KEY_N = 38</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_O">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_O</h3>
+<pre class="signature"><code>APP_KEY_O = 39</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_P">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_P</h3>
+<pre class="signature"><code>APP_KEY_P = 40</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_R">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_R</h3>
+<pre class="signature"><code>APP_KEY_R = 41</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_T">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_T</h3>
+<pre class="signature"><code>APP_KEY_T = 42</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_U">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_U</h3>
+<pre class="signature"><code>APP_KEY_U = 43</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_Y">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_Y</h3>
+<pre class="signature"><code>APP_KEY_Y = 44</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_0">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_0</h3>
+<pre class="signature"><code>APP_KEY_0 = 45</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_1">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_1</h3>
+<pre class="signature"><code>APP_KEY_1 = 46</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_2">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_2</h3>
+<pre class="signature"><code>APP_KEY_2 = 47</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_3">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_3</h3>
+<pre class="signature"><code>APP_KEY_3 = 48</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_4">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_4</h3>
+<pre class="signature"><code>APP_KEY_4 = 49</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_5">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_5</h3>
+<pre class="signature"><code>APP_KEY_5 = 50</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_6">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_6</h3>
+<pre class="signature"><code>APP_KEY_6 = 51</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_7">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_7</h3>
+<pre class="signature"><code>APP_KEY_7 = 52</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_8">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_8</h3>
+<pre class="signature"><code>APP_KEY_8 = 53</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_9">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_9</h3>
+<pre class="signature"><code>APP_KEY_9 = 54</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_MINUS">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_MINUS</h3>
+<pre class="signature"><code>APP_KEY_MINUS = 55</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_EQUAL">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_EQUAL</h3>
+<pre class="signature"><code>APP_KEY_EQUAL = 56</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_COMMA">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_COMMA</h3>
+<pre class="signature"><code>APP_KEY_COMMA = 57</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_PERIOD">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_PERIOD</h3>
+<pre class="signature"><code>APP_KEY_PERIOD = 58</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_SLASH">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_SLASH</h3>
+<pre class="signature"><code>APP_KEY_SLASH = 59</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_PAGE_UP">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_PAGE_UP</h3>
+<pre class="signature"><code>APP_KEY_PAGE_UP = 60</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_PAGE_DOWN">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_PAGE_DOWN</h3>
+<pre class="signature"><code>APP_KEY_PAGE_DOWN = 61</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppKeyCode.APP_KEY_BACKSLASH">
+<h3><span class="kind">value</span> AppKeyCode.APP_KEY_BACKSLASH</h3>
+<pre class="signature"><code>APP_KEY_BACKSLASH = 62</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppScanCodeSet">
+<h2><span class="kind">enum</span> AppScanCodeSet</h2>
+<pre class="signature"><code>enum AppScanCodeSet</code></pre>
+<p>Physical key identity supplied by the host. XKB uses the hardware keycode reported by GDK. AT set 1 includes the E0/E1 prefix in the high byte. USB usages refer to the keyboard/keypad page (0x07).</p>
+<section class="symbol" id="AppScanCodeSet.APP_SCAN_MAC_VIRTUAL">
+<h3><span class="kind">value</span> AppScanCodeSet.APP_SCAN_MAC_VIRTUAL</h3>
+<pre class="signature"><code>APP_SCAN_MAC_VIRTUAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScanCodeSet.APP_SCAN_XKB">
+<h3><span class="kind">value</span> AppScanCodeSet.APP_SCAN_XKB</h3>
+<pre class="signature"><code>APP_SCAN_XKB</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScanCodeSet.APP_SCAN_AT_SET1">
+<h3><span class="kind">value</span> AppScanCodeSet.APP_SCAN_AT_SET1</h3>
+<pre class="signature"><code>APP_SCAN_AT_SET1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScanCodeSet.APP_SCAN_USB_KEYBOARD">
+<h3><span class="kind">value</span> AppScanCodeSet.APP_SCAN_USB_KEYBOARD</h3>
+<pre class="signature"><code>APP_SCAN_USB_KEYBOARD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AppScanCodeSet.APP_SCAN_LINUX_EVDEV">
+<h3><span class="kind">value</span> AppScanCodeSet.APP_SCAN_LINUX_EVDEV</h3>
+<pre class="signature"><code>APP_SCAN_LINUX_EVDEV</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="AppScanCode">
+<h2><span class="kind">class</span> AppScanCode</h2>
+<pre class="signature"><code>class AppScanCode</code></pre>
+<p>Hardware key position paired with the platform's scan-code namespace.</p>
+<section class="symbol" id="AppScanCode.set">
+<h3><span class="kind">field</span> AppScanCode.set</h3>
+<pre class="signature"><code>public AppScanCodeSet set</code></pre>
+<p>Native scan-code namespace used to interpret the hardware key code.</p>
+</section>
+<section class="symbol" id="AppScanCode.code">
+<h3><span class="kind">field</span> AppScanCode.code</h3>
+<pre class="signature"><code>public int code</code></pre>
+<p>Hardware key code within the named scan-code set.</p>
+</section>
+<section class="symbol" id="AppScanCode.AppScanCode">
+<h3><span class="kind">constructor</span> AppScanCode.AppScanCode</h3>
+<pre class="signature"><code>public AppScanCode(AppScanCodeSet set, int code)</code></pre>
+<p>Pairs a platform scan-code set with its native hardware code.</p>
+</section>
+</section>
+<section class="symbol" id="AppKeyboardEvent">
+<h2><span class="kind">class</span> AppKeyboardEvent</h2>
+<pre class="signature"><code>class AppKeyboardEvent</code></pre>
+<p>Keyboard action carrying its portable key, native scan code and modifiers.</p>
+<section class="symbol" id="AppKeyboardEvent.action">
+<h3><span class="kind">field</span> AppKeyboardEvent.action</h3>
+<pre class="signature"><code>public AppKeyAction action</code></pre>
+<p>Action that produced the event.</p>
+</section>
+<section class="symbol" id="AppKeyboardEvent.key">
+<h3><span class="kind">field</span> AppKeyboardEvent.key</h3>
+<pre class="signature"><code>public AppKeyCode key</code></pre>
+<p>Portable key identity used for keyboard dispatch.</p>
+</section>
+<section class="symbol" id="AppKeyboardEvent.modifiers">
+<h3><span class="kind">field</span> AppKeyboardEvent.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="AppKeyboardEvent.scanCode">
+<h3><span class="kind">field</span> AppKeyboardEvent.scanCode</h3>
+<pre class="signature"><code>public AppScanCode? scanCode</code></pre>
+<p>Provider-reported hardware key position.</p>
+</section>
+<section class="symbol" id="AppKeyboardEvent.textEditing">
+<h3><span class="kind">field</span> AppKeyboardEvent.textEditing</h3>
+<pre class="signature"><code>public bool textEditing</code></pre>
+<p>True when the focused text editor owns editing and composition for this key.</p>
+</section>
+<section class="symbol" id="AppKeyboardEvent.AppKeyboardEvent">
+<h3><span class="kind">constructor</span> AppKeyboardEvent.AppKeyboardEvent</h3>
+<pre class="signature"><code>public AppKeyboardEvent(AppKeyAction action, AppKeyCode key, AppKeyModifiers modifiers, AppScanCode? scanCode = null)</code></pre>
+<p>Captures a portable key action, held modifiers and optional hardware scan code.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPURenderPipeline · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPURenderPipeline</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPURenderPipeline;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Raster state and pipelines assembled from typed vertex and fragment shaders.</p>
+<ul class="contents">
+<li><a href="#GPUBlend"><code>GPUBlend</code></a> <span class="kind">enum</span> Source and destination blend operation for a color attachment.</li>
+<li><a href="#GPUCompare"><code>GPUCompare</code></a> <span class="kind">enum</span> Comparison applied to an incoming depth value.</li>
+<li><a href="#GPUTopology"><code>GPUTopology</code></a> <span class="kind">enum</span> How a draw groups consecutive vertices into primitives.</li>
+<li><a href="#GPUCullMode"><code>GPUCullMode</code></a> <span class="kind">enum</span> Which triangle faces, if any, are discarded before rasterization.</li>
+<li><a href="#GPURenderState"><code>GPURenderState</code></a> <span class="kind">class</span> The fixed-function state of a render pipeline: one colorTarget call per color target of the pixel shader, in order, and the depth, primitive and sample settings. Each call returns the state, so calls chain.</li>
+<li><a href="#GPURenderPipeline"><code>GPURenderPipeline</code></a> <span class="kind">class</span> A vertex and a pixel shader with fixed-function state, compiled for one device. Written GPURenderPipeline&lt;vertexFunction, pixelFunction&gt; where a draw needs to know the shaders (gpu-native.md, 2.10); the compiler checks that refinement and erases it.</li>
+</ul>
+<section class="symbol" id="GPUBlend">
+<h2><span class="kind">enum</span> GPUBlend</h2>
+<pre class="signature"><code>enum GPUBlend</code></pre>
+<p>Source and destination blend operation for a color attachment.</p>
+<section class="symbol" id="GPUBlend.GPU_BLEND_NONE">
+<h3><span class="kind">value</span> GPUBlend.GPU_BLEND_NONE</h3>
+<pre class="signature"><code>GPU_BLEND_NONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBlend.GPU_BLEND_ALPHA">
+<h3><span class="kind">value</span> GPUBlend.GPU_BLEND_ALPHA</h3>
+<pre class="signature"><code>GPU_BLEND_ALPHA</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBlend.GPU_BLEND_PREMULTIPLIED">
+<h3><span class="kind">value</span> GPUBlend.GPU_BLEND_PREMULTIPLIED</h3>
+<pre class="signature"><code>GPU_BLEND_PREMULTIPLIED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBlend.GPU_BLEND_ADDITIVE">
+<h3><span class="kind">value</span> GPUBlend.GPU_BLEND_ADDITIVE</h3>
+<pre class="signature"><code>GPU_BLEND_ADDITIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUCompare">
+<h2><span class="kind">enum</span> GPUCompare</h2>
+<pre class="signature"><code>enum GPUCompare</code></pre>
+<p>Comparison applied to an incoming depth value.</p>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_NEVER">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_NEVER</h3>
+<pre class="signature"><code>GPU_COMPARE_NEVER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_LESS">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_LESS</h3>
+<pre class="signature"><code>GPU_COMPARE_LESS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_EQUAL">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_EQUAL</h3>
+<pre class="signature"><code>GPU_COMPARE_EQUAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_LESS_EQUAL">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_LESS_EQUAL</h3>
+<pre class="signature"><code>GPU_COMPARE_LESS_EQUAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_GREATER">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_GREATER</h3>
+<pre class="signature"><code>GPU_COMPARE_GREATER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_NOT_EQUAL">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_NOT_EQUAL</h3>
+<pre class="signature"><code>GPU_COMPARE_NOT_EQUAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_GREATER_EQUAL">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_GREATER_EQUAL</h3>
+<pre class="signature"><code>GPU_COMPARE_GREATER_EQUAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCompare.GPU_COMPARE_ALWAYS">
+<h3><span class="kind">value</span> GPUCompare.GPU_COMPARE_ALWAYS</h3>
+<pre class="signature"><code>GPU_COMPARE_ALWAYS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUTopology">
+<h2><span class="kind">enum</span> GPUTopology</h2>
+<pre class="signature"><code>enum GPUTopology</code></pre>
+<p>How a draw groups consecutive vertices into primitives.</p>
+<section class="symbol" id="GPUTopology.GPU_TOPOLOGY_TRIANGLE_LIST">
+<h3><span class="kind">value</span> GPUTopology.GPU_TOPOLOGY_TRIANGLE_LIST</h3>
+<pre class="signature"><code>GPU_TOPOLOGY_TRIANGLE_LIST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTopology.GPU_TOPOLOGY_TRIANGLE_STRIP">
+<h3><span class="kind">value</span> GPUTopology.GPU_TOPOLOGY_TRIANGLE_STRIP</h3>
+<pre class="signature"><code>GPU_TOPOLOGY_TRIANGLE_STRIP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTopology.GPU_TOPOLOGY_LINE_LIST">
+<h3><span class="kind">value</span> GPUTopology.GPU_TOPOLOGY_LINE_LIST</h3>
+<pre class="signature"><code>GPU_TOPOLOGY_LINE_LIST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUTopology.GPU_TOPOLOGY_POINT_LIST">
+<h3><span class="kind">value</span> GPUTopology.GPU_TOPOLOGY_POINT_LIST</h3>
+<pre class="signature"><code>GPU_TOPOLOGY_POINT_LIST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUCullMode">
+<h2><span class="kind">enum</span> GPUCullMode</h2>
+<pre class="signature"><code>enum GPUCullMode</code></pre>
+<p>Which triangle faces, if any, are discarded before rasterization.</p>
+<section class="symbol" id="GPUCullMode.GPU_CULL_NONE">
+<h3><span class="kind">value</span> GPUCullMode.GPU_CULL_NONE</h3>
+<pre class="signature"><code>GPU_CULL_NONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCullMode.GPU_CULL_FRONT">
+<h3><span class="kind">value</span> GPUCullMode.GPU_CULL_FRONT</h3>
+<pre class="signature"><code>GPU_CULL_FRONT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUCullMode.GPU_CULL_BACK">
+<h3><span class="kind">value</span> GPUCullMode.GPU_CULL_BACK</h3>
+<pre class="signature"><code>GPU_CULL_BACK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPURenderState">
+<h2><span class="kind">class</span> GPURenderState</h2>
+<pre class="signature"><code>class GPURenderState</code></pre>
+<p>The fixed-function state of a render pipeline: one colorTarget call per color target of the pixel shader, in order, and the depth, primitive and sample settings. Each call returns the state, so calls chain.</p>
+<h4>Example: Describe an opaque color target</h4>
+<pre class="example"><code>import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUTexture;
+
+var state = GPURenderState().colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE);
+state.cull(GPU_CULL_BACK);</code></pre>
+<section class="symbol" id="GPURenderState.GPURenderState">
+<h3><span class="kind">constructor</span> GPURenderState.GPURenderState</h3>
+<pre class="signature"><code>public GPURenderState()</code></pre>
+<p>Creates a render configuration with the standard topology, blend, depth and multisample defaults.</p>
+</section>
+<section class="symbol" id="GPURenderState.colorTarget">
+<h3><span class="kind">method</span> GPURenderState.colorTarget</h3>
+<pre class="signature"><code>public GPURenderState colorTarget(GPUTextureFormat format, GPUBlend blend = GPU_BLEND_ALPHA)</code></pre>
+<p>Adds a color attachment format and its blend operation. Returns this state for further configuration.</p>
+</section>
+<section class="symbol" id="GPURenderState.depth">
+<h3><span class="kind">method</span> GPURenderState.depth</h3>
+<pre class="signature"><code>public GPURenderState depth(GPUTextureFormat format, GPUCompare compare = GPU_COMPARE_LESS, bool write = true)</code></pre>
+<p>Selects the depth attachment format, comparison and write mask.</p>
+</section>
+<section class="symbol" id="GPURenderState.topology">
+<h3><span class="kind">method</span> GPURenderState.topology</h3>
+<pre class="signature"><code>public GPURenderState topology(GPUTopology topology)</code></pre>
+<p>Selects the primitive topology assembled from vertex indices.</p>
+</section>
+<section class="symbol" id="GPURenderState.cull">
+<h3><span class="kind">method</span> GPURenderState.cull</h3>
+<pre class="signature"><code>public GPURenderState cull(GPUCullMode mode, bool frontCounterClockwise = true)</code></pre>
+<p>Winding is judged as the triangle appears on the target.</p>
+</section>
+<section class="symbol" id="GPURenderState.samples">
+<h3><span class="kind">method</span> GPURenderState.samples</h3>
+<pre class="signature"><code>public GPURenderState samples(int sampleCount)</code></pre>
+<p>The sample count of every attachment the pipeline draws into.</p>
+</section>
+<section class="symbol" id="GPURenderState.driverDescriptor">
+<h3><span class="kind">method</span> GPURenderState.driverDescriptor</h3>
+<pre class="signature"><code>public BtrcGpuRenderPipelineDescriptor driverDescriptor(GPUVertexShader vertex, GPUPixelShader pixel)</code></pre>
+<p>For GPURenderPipeline: the driver record for two shaders.</p>
+</section>
+</section>
+<section class="symbol" id="GPURenderPipeline">
+<h2><span class="kind">class</span> GPURenderPipeline</h2>
+<pre class="signature"><code>class GPURenderPipeline</code></pre>
+<p>A vertex and a pixel shader with fixed-function state, compiled for one device. Written GPURenderPipeline&lt;vertexFunction, pixelFunction&gt; where a draw needs to know the shaders (gpu-native.md, 2.10); the compiler checks that refinement and erases it.</p>
+<section class="symbol" id="GPURenderPipeline.create">
+<h3><span class="kind">method</span> GPURenderPipeline.create</h3>
+<pre class="signature"><code>class GPURenderPipeline create(GPUDevice device, GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state)</code></pre>
+<p>Blocks while the backend compiles.</p>
+</section>
+<section class="symbol" id="GPURenderPipeline.device">
+<h3><span class="kind">method</span> GPURenderPipeline.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPURenderPipeline.isOpen">
+<h3><span class="kind">method</span> GPURenderPipeline.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPURenderPipeline.driverPipeline">
+<h3><span class="kind">method</span> GPURenderPipeline.driverPipeline</h3>
+<pre class="signature"><code>public BtrcGpuPipeline* driverPipeline()</code></pre>
+<p>Borrows the compiled native graphics pipeline while it remains open.</p>
+</section>
+<section class="symbol" id="GPURenderPipeline.close">
+<h3><span class="kind">method</span> GPURenderPipeline.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Idempotent; safe while submitted draws still use the pipeline.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

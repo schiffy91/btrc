@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X25519 · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>X25519</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.X25519;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>X25519 (RFC 7748): Diffie-Hellman on Curve25519.</p>
+<p>Secret scalars, public keys and shared secrets are all 32 bytes. The scalar is clamped as RFC 7748 requires, so any 32 bytes are a valid secret. The Montgomery ladder runs the same field operations for every scalar and chooses with masked swaps, so neither its timing nor its memory accesses depend on the scalar.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.X25519;
+
+// RFC 7748 section 6.1: Alice and Bob reach the same secret.
+Bytes? alice = Bytes.fromHex(&quot;77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a&quot;);
+Bytes? bob = Bytes.fromHex(&quot;5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb&quot;);
+if (alice == null || bob == null) { return 1; }
+Bytes alicePublic = X25519.publicKeyBytes(alice);
+if (alicePublic.toHex() != &quot;8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a&quot;) { return 1; }
+Bytes? aliceShared = X25519.multiplyBytes(alice, X25519.publicKeyBytes(bob));
+Bytes? bobShared = X25519.multiplyBytes(bob, alicePublic);
+if (aliceShared == null || bobShared == null || aliceShared != bobShared) { return 1; }
+if (aliceShared.toHex() != &quot;4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742&quot;) { return 1; }
+// A point of small order gives no usable secret.
+if (X25519.multiplyBytes(alice, Bytes.zeros(32)) != null) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#X25519"><code>X25519</code></a> <span class="kind">class</span> X25519 key agreement on raw buffers and on <code>Bytes</code>.</li>
+</ul>
+<section class="symbol" id="X25519">
+<h2><span class="kind">class</span> X25519</h2>
+<pre class="signature"><code>class X25519</code></pre>
+<p>X25519 key agreement on raw buffers and on <code>Bytes</code>.</p>
+<p>Every member is static and keeps no state between calls. The clamped scalar and the ladder state are wiped before each call returns.</p>
+<section class="symbol" id="X25519.multiply">
+<h3><span class="kind">method</span> X25519.multiply</h3>
+<pre class="signature"><code>class bool multiply(unsigned char* out, unsigned char* scalar, unsigned char* point)</code></pre>
+<p>Computes <code>scalar</code> times <code>point</code>: the shared secret of a secret scalar and a peer's public key.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 32 bytes, written even when the call returns false</dd>
+<dt><code>scalar</code></dt><dd>the 32-byte secret; it is clamped on a copy</dd>
+<dt><code>point</code></dt><dd>the peer's 32-byte public key; its top bit is ignored</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the result is all zero, which a point of small order gives: such a peer key yields a secret the peer did not contribute to, so it must not be used</p>
+</section>
+<section class="symbol" id="X25519.publicKey">
+<h3><span class="kind">method</span> X25519.publicKey</h3>
+<pre class="signature"><code>class void publicKey(unsigned char* out, unsigned char* scalar)</code></pre>
+<p>Writes the public key of a secret scalar: the scalar times the base point 9.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 32 bytes</dd>
+<dt><code>scalar</code></dt><dd>the 32-byte secret</dd>
+</dl>
+</section>
+<section class="symbol" id="X25519.publicKeyBytes">
+<h3><span class="kind">method</span> X25519.publicKeyBytes</h3>
+<pre class="signature"><code>class Bytes publicKeyBytes(Bytes scalar)</code></pre>
+<p>The public key of a secret scalar.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>scalar</code></dt><dd>the 32-byte secret</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> of 32 bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>scalar</code> is null or not 32 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="X25519.multiplyBytes">
+<h3><span class="kind">method</span> X25519.multiplyBytes</h3>
+<pre class="signature"><code>class Bytes? multiplyBytes(Bytes scalar, Bytes point)</code></pre>
+<p>The shared secret of a secret scalar and a peer's public key.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>scalar</code></dt><dd>the 32-byte secret</dd>
+<dt><code>point</code></dt><dd>the peer's 32-byte public key</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> of 32 bytes; null when an argument is null or not 32 bytes, or the peer key has small order</p>
+<p class="see">See also: <a href="../../Crypto/Primitives/X25519.html#X25519.multiply"><code>multiply</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li class="current"><a href="../Testing/index.html">Testing</a>
+<ul>
+<li><a href="../Testing/Expect.html">Expect</a></li>
+<li><a href="../Testing/QA.html">QA</a></li>
+<li><a href="../Testing/Testing.html">Testing</a></li>
+</ul>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>QA</h1>
+<p class="crumbs"><a href="../Testing/index.html">Testing</a></p>
+<pre class="import"><code>import Library.Testing.QA;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Declarative state-graph, user-journey, seeded monkey, and performance/resource QA harness.</p>
+<p><code>QASuite</code> unifies four complementary verification layers in one portable package with zero UI dependencies, so CLI tools, engines, daemons, and graphical applications can share the same verification contract:</p>
+<p>1. **Graph-based state testing**: declare states with optional runtime predicates, directed transitions (including global <code>&quot;*&quot;</code> sources and state-preserving <code>&quot;*&quot;</code> targets), and global invariants. Automatic BFS exploration traverses every reachable state and directed edge, reporting exact <code>stateCoveragePct</code> and <code>edgeCoveragePct</code>. 2. **User-journey simulation**: declare multi-step named flows with repeat cycles to verify realistic workflows and catch leak or stall regressions. 3. **State-aware seeded monkey fuzzing**: run deterministic xorshift64* weighted random walks over transitions valid in the current state, capturing a seed and minimal reproduction trace on any failure. 4. **Performance and resource budgets**: measure p50/p95/p99/max step stalls, view-switch latency, continuous loop FPS, real OS idle CPU %, and process RSS growth in MB, exporting deterministic JSON reports.</p>
+<h4>Example: Declarative state-graph, journey, and monkey verification with arrow lambdas</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+import Library.Testing.QA;
+
+int main() {
+	@state string screen = &quot;grid&quot;;
+	@state double zoom = 1.0;
+
+	var report = QASuite(&quot;GalleryQA&quot;)
+		.budget(QABudget().maxStallMs(50.0).maxP95Ms(25.0).maxViewSwitchMs(25.0).minSustainedFps(60.0))
+		.state(&quot;grid&quot;, () =&gt; screen == &quot;grid&quot;)
+		.state(&quot;viewer&quot;, () =&gt; screen == &quot;viewer&quot;)
+		.transition(&quot;grid&quot;, &quot;viewer&quot;, &quot;open_photo&quot;, () =&gt; { screen = &quot;viewer&quot;; zoom = 1.0; }, QA_ACTION_VIEW_SWITCH)
+		.transition(&quot;viewer&quot;, &quot;*&quot;, &quot;zoom_toggle&quot;, () =&gt; { zoom = zoom &gt; 1.5 ? 1.0 : 2.0; }, QA_ACTION_INTERACTION, 2)
+		.transition(&quot;viewer&quot;, &quot;grid&quot;, &quot;escape&quot;, () =&gt; { screen = &quot;grid&quot;; zoom = 1.0; }, QA_ACTION_VIEW_SWITCH)
+		.invariant(&quot;zoom_bounds&quot;, () =&gt; zoom &gt;= 1.0 &amp;&amp; zoom &lt;= 4.0)
+		.journey(&quot;open_zoom_close&quot;, [&quot;open_photo&quot;, &quot;zoom_toggle&quot;, &quot;escape&quot;], 3)
+		.benchmarkLoop(&quot;scrub_frames&quot;, 30, () =&gt; { zoom = zoom &gt;= 2.0 ? 1.0 : zoom + 0.05; })
+		.monkey(42ULL, 40)
+		.exploreAllEdges(true)
+		.run();
+
+	report.assertPassed();
+	if (report.stateCoveragePct &lt; 100.0 || report.edgeCoveragePct &lt; 100.0) { return 1; }
+	var doc = JSONValue.parse(report.toJson());
+	return (!doc.isError() &amp;&amp; doc.get(&quot;passed&quot;).asBool()) ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#QAActionKind"><code>QAActionKind</code></a> <span class="kind">enum</span> Categorizes a transition or benchmark action inside <code>QASuite</code>.</li>
+<li><a href="#IQAAction"><code>IQAAction</code></a> <span class="kind">interface</span> Single-abstract-method action callback executed by <code>QASuite</code> transitions and benchmarks.</li>
+<li><a href="#IQAStateCheck"><code>IQAStateCheck</code></a> <span class="kind">interface</span> Single-abstract-method predicate verifying that the system under test is in a declared state.</li>
+<li><a href="#IQAInvariantCheck"><code>IQAInvariantCheck</code></a> <span class="kind">interface</span> Single-abstract-method invariant checked after every transition, journey step, and monkey step.</li>
+<li><a href="#IQAWatchdogSource"><code>IQAWatchdogSource</code></a> <span class="kind">interface</span> Optional counter callback supplying external watchdog trip totals (such as <code>UIWatchdog</code>).</li>
+<li><a href="#QAProcessMetrics"><code>QAProcessMetrics</code></a> <span class="kind">class</span> Cross-platform process CPU time and resident memory (RSS) probes backed by native OS APIs.</li>
+<li><a href="#QABudget"><code>QABudget</code></a> <span class="kind">class</span> Fluent performance, coverage, CPU, RSS, and stability budget enforced by <code>QASuite</code>.</li>
+<li><a href="#QAStateNode"><code>QAStateNode</code></a> <span class="kind">class</span> Named node in a <code>QASuite</code> state graph with an optional runtime predicate.</li>
+<li><a href="#QATransitionEdge"><code>QATransitionEdge</code></a> <span class="kind">class</span> Directed edge in a <code>QASuite</code> state graph representing one executable action.</li>
+<li><a href="#QAInvariantRule"><code>QAInvariantRule</code></a> <span class="kind">class</span> Named invariant evaluated after every transition, journey step, and monkey step.</li>
+<li><a href="#QAJourneySpec"><code>QAJourneySpec</code></a> <span class="kind">class</span> Declarative multi-step user journey specification with optional repeat cycles.</li>
+<li><a href="#QABenchmarkLoopSpec"><code>QABenchmarkLoopSpec</code></a> <span class="kind">class</span> Continuous loop benchmark specification measuring sustained FPS and frame p95 latency.</li>
+<li><a href="#QAIdleCheckSpec"><code>QAIdleCheckSpec</code></a> <span class="kind">class</span> Idle CPU monitoring window specification.</li>
+<li><a href="#QAStepRecord"><code>QAStepRecord</code></a> <span class="kind">class</span> Single step telemetry entry recorded in <code>QAReport.recentTrace</code>.</li>
+<li><a href="#QAReport"><code>QAReport</code></a> <span class="kind">class</span> Comprehensive coverage, latency, FPS, CPU, RSS, stability, and trace report produced by <code>QASuite</code>.</li>
+<li><a href="#QASuite"><code>QASuite</code></a> <span class="kind">class</span> Declarative builder and executor for state-graph exploration, user journeys, seeded monkey fuzzing, benchmarks, and idle CPU checks.</li>
+</ul>
+<section class="symbol" id="QAActionKind">
+<h2><span class="kind">enum</span> QAActionKind</h2>
+<pre class="signature"><code>enum QAActionKind</code></pre>
+<p>Categorizes a transition or benchmark action inside <code>QASuite</code>.</p>
+<section class="symbol" id="QAActionKind.QA_ACTION_TRANSITION">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_TRANSITION</h3>
+<pre class="signature"><code>QA_ACTION_TRANSITION</code></pre>
+<p>General state transition.</p>
+</section>
+<section class="symbol" id="QAActionKind.QA_ACTION_VIEW_SWITCH">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_VIEW_SWITCH</h3>
+<pre class="signature"><code>QA_ACTION_VIEW_SWITCH</code></pre>
+<p>View, route, or screen switch checked against <code>maxViewSwitchMs</code>.</p>
+</section>
+<section class="symbol" id="QAActionKind.QA_ACTION_INTERACTION">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_INTERACTION</h3>
+<pre class="signature"><code>QA_ACTION_INTERACTION</code></pre>
+<p>In-state user interaction such as click, scroll, drag, or zoom.</p>
+</section>
+<section class="symbol" id="QAActionKind.QA_ACTION_BENCHMARK">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_BENCHMARK</h3>
+<pre class="signature"><code>QA_ACTION_BENCHMARK</code></pre>
+<p>Single frame inside a continuous <code>benchmarkLoop</code>.</p>
+</section>
+<section class="symbol" id="QAActionKind.QA_ACTION_IDLE">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_IDLE</h3>
+<pre class="signature"><code>QA_ACTION_IDLE</code></pre>
+<p>Idle CPU observation window.</p>
+</section>
+<section class="symbol" id="QAActionKind.QA_ACTION_CUSTOM">
+<h3><span class="kind">value</span> QAActionKind.QA_ACTION_CUSTOM</h3>
+<pre class="signature"><code>QA_ACTION_CUSTOM</code></pre>
+<p>Application-defined custom action.</p>
+</section>
+</section>
+<section class="symbol" id="IQAAction">
+<h2><span class="kind">interface</span> IQAAction</h2>
+<pre class="signature"><code>interface IQAAction</code></pre>
+<p>Single-abstract-method action callback executed by <code>QASuite</code> transitions and benchmarks.</p>
+<section class="symbol" id="IQAAction.run">
+<h3><span class="kind">method</span> IQAAction.run</h3>
+<pre class="signature"><code>void run()</code></pre>
+<p>Executes the action body.</p>
+</section>
+</section>
+<section class="symbol" id="IQAStateCheck">
+<h2><span class="kind">interface</span> IQAStateCheck</h2>
+<pre class="signature"><code>interface IQAStateCheck</code></pre>
+<p>Single-abstract-method predicate verifying that the system under test is in a declared state.</p>
+<section class="symbol" id="IQAStateCheck.matches">
+<h3><span class="kind">method</span> IQAStateCheck.matches</h3>
+<pre class="signature"><code>bool matches()</code></pre>
+<p>Returns true when the application's live state matches this graph node.</p>
+</section>
+</section>
+<section class="symbol" id="IQAInvariantCheck">
+<h2><span class="kind">interface</span> IQAInvariantCheck</h2>
+<pre class="signature"><code>interface IQAInvariantCheck</code></pre>
+<p>Single-abstract-method invariant checked after every transition, journey step, and monkey step.</p>
+<section class="symbol" id="IQAInvariantCheck.holds">
+<h3><span class="kind">method</span> IQAInvariantCheck.holds</h3>
+<pre class="signature"><code>bool holds()</code></pre>
+<p>Returns true when the invariant holds.</p>
+</section>
+</section>
+<section class="symbol" id="IQAWatchdogSource">
+<h2><span class="kind">interface</span> IQAWatchdogSource</h2>
+<pre class="signature"><code>interface IQAWatchdogSource</code></pre>
+<p>Optional counter callback supplying external watchdog trip totals (such as <code>UIWatchdog</code>).</p>
+<section class="symbol" id="IQAWatchdogSource.tripCount">
+<h3><span class="kind">method</span> IQAWatchdogSource.tripCount</h3>
+<pre class="signature"><code>int tripCount()</code></pre>
+<p>Returns the cumulative number of watchdog stall or violation trips observed so far.</p>
+</section>
+</section>
+<section class="symbol" id="QAProcessMetrics">
+<h2><span class="kind">class</span> QAProcessMetrics</h2>
+<pre class="signature"><code>class QAProcessMetrics</code></pre>
+<p>Cross-platform process CPU time and resident memory (RSS) probes backed by native OS APIs.</p>
+<section class="symbol" id="QAProcessMetrics.cpuNanos">
+<h3><span class="kind">method</span> QAProcessMetrics.cpuNanos</h3>
+<pre class="signature"><code>class long long cpuNanos()</code></pre>
+<p>Returns cumulative process CPU time (user plus system across threads) in nanoseconds, or -1 if unavailable.</p>
+<h4>Returns</h4>
+<p>process CPU nanoseconds, or -1 when the target cannot report CPU time</p>
+</section>
+<section class="symbol" id="QAProcessMetrics.rssBytes">
+<h3><span class="kind">method</span> QAProcessMetrics.rssBytes</h3>
+<pre class="signature"><code>class long long rssBytes()</code></pre>
+<p>Returns current process resident set size (RSS) in bytes, or 0 if unavailable.</p>
+<h4>Returns</h4>
+<p>resident memory footprint in bytes</p>
+</section>
+<section class="symbol" id="QAProcessMetrics.rssMb">
+<h3><span class="kind">method</span> QAProcessMetrics.rssMb</h3>
+<pre class="signature"><code>class double rssMb()</code></pre>
+<p>Returns current process resident set size (RSS) in mebibytes (MiB).</p>
+<h4>Returns</h4>
+<p>resident memory footprint in MiB</p>
+</section>
+</section>
+<section class="symbol" id="QABudget">
+<h2><span class="kind">class</span> QABudget</h2>
+<pre class="signature"><code>class QABudget</code></pre>
+<p>Fluent performance, coverage, CPU, RSS, and stability budget enforced by <code>QASuite</code>.</p>
+<section class="symbol" id="QABudget.maxStallMillis">
+<h3><span class="kind">field</span> QABudget.maxStallMillis</h3>
+<pre class="signature"><code>public double maxStallMillis</code></pre>
+<p>Hard ceiling in milliseconds for any single transition, interaction, or benchmark frame.</p>
+</section>
+<section class="symbol" id="QABudget.maxP95Millis">
+<h3><span class="kind">field</span> QABudget.maxP95Millis</h3>
+<pre class="signature"><code>public double maxP95Millis</code></pre>
+<p>Ceiling in milliseconds for 95th-percentile step latency.</p>
+</section>
+<section class="symbol" id="QABudget.maxViewSwitchMillis">
+<h3><span class="kind">field</span> QABudget.maxViewSwitchMillis</h3>
+<pre class="signature"><code>public double maxViewSwitchMillis</code></pre>
+<p>Ceiling in milliseconds for any <code>QA_ACTION_VIEW_SWITCH</code> transition.</p>
+</section>
+<section class="symbol" id="QABudget.minSustainedFpsValue">
+<h3><span class="kind">field</span> QABudget.minSustainedFpsValue</h3>
+<pre class="signature"><code>public double minSustainedFpsValue</code></pre>
+<p>Minimum achievable sustained frames per second required for <code>benchmarkLoop</code>.</p>
+</section>
+<section class="symbol" id="QABudget.maxFrameP95Millis">
+<h3><span class="kind">field</span> QABudget.maxFrameP95Millis</h3>
+<pre class="signature"><code>public double maxFrameP95Millis</code></pre>
+<p>Ceiling in milliseconds for 95th-percentile frame latency in <code>benchmarkLoop</code>.</p>
+</section>
+<section class="symbol" id="QABudget.maxIdleCpuPercent">
+<h3><span class="kind">field</span> QABudget.maxIdleCpuPercent</h3>
+<pre class="signature"><code>public double maxIdleCpuPercent</code></pre>
+<p>Maximum allowed process CPU percentage during <code>idleCheck</code> windows.</p>
+</section>
+<section class="symbol" id="QABudget.maxRssGrowthMegabytes">
+<h3><span class="kind">field</span> QABudget.maxRssGrowthMegabytes</h3>
+<pre class="signature"><code>public double maxRssGrowthMegabytes</code></pre>
+<p>Maximum allowed peak RSS growth in MiB across the suite run.</p>
+</section>
+<section class="symbol" id="QABudget.fullEdgeCoverageRequired">
+<h3><span class="kind">field</span> QABudget.fullEdgeCoverageRequired</h3>
+<pre class="signature"><code>public bool fullEdgeCoverageRequired</code></pre>
+<p>When true, any uncovered state or directed transition edge fails the suite.</p>
+</section>
+<section class="symbol" id="QABudget.maxAllowedExceptions">
+<h3><span class="kind">field</span> QABudget.maxAllowedExceptions</h3>
+<pre class="signature"><code>public int maxAllowedExceptions</code></pre>
+<p>Maximum allowed caught exceptions across the run (default 0).</p>
+</section>
+<section class="symbol" id="QABudget.maxAllowedWatchdogTrips">
+<h3><span class="kind">field</span> QABudget.maxAllowedWatchdogTrips</h3>
+<pre class="signature"><code>public int maxAllowedWatchdogTrips</code></pre>
+<p>Maximum allowed watchdog trips reported by an attached <code>IQAWatchdogSource</code> (default 0).</p>
+</section>
+<section class="symbol" id="QABudget.QABudget">
+<h3><span class="kind">constructor</span> QABudget.QABudget</h3>
+<pre class="signature"><code>public QABudget()</code></pre>
+<p>Creates a budget initialized with interactive 60+ fps, low-idle-CPU, and 100% edge-coverage defaults.</p>
+</section>
+<section class="symbol" id="QABudget.maxStallMs">
+<h3><span class="kind">method</span> QABudget.maxStallMs</h3>
+<pre class="signature"><code>public QABudget maxStallMs(double ms)</code></pre>
+<p>Sets the maximum allowed single-step stall duration in milliseconds (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ms</code></dt><dd>per-step ceiling in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxP95Ms">
+<h3><span class="kind">method</span> QABudget.maxP95Ms</h3>
+<pre class="signature"><code>public QABudget maxP95Ms(double ms)</code></pre>
+<p>Sets the maximum allowed 95th-percentile step duration in milliseconds (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ms</code></dt><dd>p95 latency ceiling in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxViewSwitchMs">
+<h3><span class="kind">method</span> QABudget.maxViewSwitchMs</h3>
+<pre class="signature"><code>public QABudget maxViewSwitchMs(double ms)</code></pre>
+<p>Sets the maximum allowed view-switch transition duration in milliseconds (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ms</code></dt><dd>view-switch ceiling in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.minSustainedFps">
+<h3><span class="kind">method</span> QABudget.minSustainedFps</h3>
+<pre class="signature"><code>public QABudget minSustainedFps(double fps)</code></pre>
+<p>Sets the minimum sustained frames per second required by <code>benchmarkLoop</code> (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fps</code></dt><dd>minimum achievable frames per second</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxFrameP95Ms">
+<h3><span class="kind">method</span> QABudget.maxFrameP95Ms</h3>
+<pre class="signature"><code>public QABudget maxFrameP95Ms(double ms)</code></pre>
+<p>Sets the maximum allowed 95th-percentile frame duration for <code>benchmarkLoop</code> (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ms</code></dt><dd>frame p95 ceiling in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxIdleCpuPct">
+<h3><span class="kind">method</span> QABudget.maxIdleCpuPct</h3>
+<pre class="signature"><code>public QABudget maxIdleCpuPct(double pct)</code></pre>
+<p>Sets the maximum allowed process CPU percentage during <code>idleCheck</code> (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pct</code></dt><dd>maximum idle CPU percentage (0 to 100+ across cores)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxRssGrowthMb">
+<h3><span class="kind">method</span> QABudget.maxRssGrowthMb</h3>
+<pre class="signature"><code>public QABudget maxRssGrowthMb(double mb)</code></pre>
+<p>Sets the maximum allowed RSS growth in MiB across the run (0 disables).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mb</code></dt><dd>maximum resident memory growth in MiB</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.requireFullEdgeCoverage">
+<h3><span class="kind">method</span> QABudget.requireFullEdgeCoverage</h3>
+<pre class="signature"><code>public QABudget requireFullEdgeCoverage(bool required)</code></pre>
+<p>Sets whether 100% state and transition edge coverage is required to pass.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>required</code></dt><dd>true to fail on any uncovered state or directed edge</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxExceptions">
+<h3><span class="kind">method</span> QABudget.maxExceptions</h3>
+<pre class="signature"><code>public QABudget maxExceptions(int count)</code></pre>
+<p>Sets the maximum number of caught exceptions tolerated before failing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>maximum allowed exceptions</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+<section class="symbol" id="QABudget.maxWatchdogTrips">
+<h3><span class="kind">method</span> QABudget.maxWatchdogTrips</h3>
+<pre class="signature"><code>public QABudget maxWatchdogTrips(int count)</code></pre>
+<p>Sets the maximum number of external watchdog trips tolerated before failing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>maximum allowed watchdog trips</dd>
+</dl>
+<h4>Returns</h4>
+<p>this budget for fluent chaining</p>
+</section>
+</section>
+<section class="symbol" id="QAStateNode">
+<h2><span class="kind">class</span> QAStateNode</h2>
+<pre class="signature"><code>class QAStateNode</code></pre>
+<p>Named node in a <code>QASuite</code> state graph with an optional runtime predicate.</p>
+<section class="symbol" id="QAStateNode.name">
+<h3><span class="kind">field</span> QAStateNode.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Unique state identifier within the suite.</p>
+</section>
+<section class="symbol" id="QAStateNode.check">
+<h3><span class="kind">field</span> QAStateNode.check</h3>
+<pre class="signature"><code>public IQAStateCheck? check</code></pre>
+<p>Optional runtime verification predicate confirming the app is in this state.</p>
+</section>
+<section class="symbol" id="QAStateNode.QAStateNode">
+<h3><span class="kind">constructor</span> QAStateNode.QAStateNode</h3>
+<pre class="signature"><code>public QAStateNode(string name, IQAStateCheck? check = null)</code></pre>
+<p>Creates a state graph node.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty state identifier</dd>
+<dt><code>check</code></dt><dd>optional runtime state predicate</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="QATransitionEdge">
+<h2><span class="kind">class</span> QATransitionEdge</h2>
+<pre class="signature"><code>class QATransitionEdge</code></pre>
+<p>Directed edge in a <code>QASuite</code> state graph representing one executable action.</p>
+<section class="symbol" id="QATransitionEdge.fromState">
+<h3><span class="kind">field</span> QATransitionEdge.fromState</h3>
+<pre class="signature"><code>public string fromState</code></pre>
+<p>Source state name, or <code>&quot;*&quot;</code> when valid from any state.</p>
+</section>
+<section class="symbol" id="QATransitionEdge.toState">
+<h3><span class="kind">field</span> QATransitionEdge.toState</h3>
+<pre class="signature"><code>public string toState</code></pre>
+<p>Expected target state name, or <code>&quot;*&quot;</code> when the action preserves the current state.</p>
+</section>
+<section class="symbol" id="QATransitionEdge.actionName">
+<h3><span class="kind">field</span> QATransitionEdge.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p>Descriptive name of the transition action.</p>
+</section>
+<section class="symbol" id="QATransitionEdge.action">
+<h3><span class="kind">field</span> QATransitionEdge.action</h3>
+<pre class="signature"><code>public IQAAction action</code></pre>
+<p>Executable action callback.</p>
+</section>
+<section class="symbol" id="QATransitionEdge.kind">
+<h3><span class="kind">field</span> QATransitionEdge.kind</h3>
+<pre class="signature"><code>public QAActionKind kind</code></pre>
+<p>Classification controlling specialized latency checks (such as view switches).</p>
+</section>
+<section class="symbol" id="QATransitionEdge.weight">
+<h3><span class="kind">field</span> QATransitionEdge.weight</h3>
+<pre class="signature"><code>public int weight</code></pre>
+<p>Relative selection frequency for seeded monkey fuzzing.</p>
+</section>
+<section class="symbol" id="QATransitionEdge.QATransitionEdge">
+<h3><span class="kind">constructor</span> QATransitionEdge.QATransitionEdge</h3>
+<pre class="signature"><code>public QATransitionEdge(string fromState, string toState, string actionName, IQAAction action, QAActionKind kind = QA_ACTION_TRANSITION, int weight = 1)</code></pre>
+<p>Creates a directed transition edge.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fromState</code></dt><dd>source state name or <code>&quot;*&quot;</code></dd>
+<dt><code>toState</code></dt><dd>target state name or <code>&quot;*&quot;</code></dd>
+<dt><code>actionName</code></dt><dd>descriptive action name</dd>
+<dt><code>action</code></dt><dd>callback performing the transition</dd>
+<dt><code>kind</code></dt><dd>action category</dd>
+<dt><code>weight</code></dt><dd>positive selection weight for monkey fuzzing</dd>
+</dl>
+</section>
+<section class="symbol" id="QATransitionEdge.describe">
+<h3><span class="kind">method</span> QATransitionEdge.describe</h3>
+<pre class="signature"><code>public string describe()</code></pre>
+<p>Returns the canonical human-readable description of this directed edge.</p>
+<h4>Returns</h4>
+<p>string formatted as <code>fromState --(actionName)--&gt; toState</code></p>
+</section>
+<section class="symbol" id="QATransitionEdge.kindName">
+<h3><span class="kind">method</span> QATransitionEdge.kindName</h3>
+<pre class="signature"><code>class string kindName(QAActionKind kind)</code></pre>
+<p>Returns the canonical lowercase string name for a <code>QAActionKind</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>action category</dd>
+</dl>
+<h4>Returns</h4>
+<p>stable snake-case label suitable for logs and JSON output</p>
+</section>
+</section>
+<section class="symbol" id="QAInvariantRule">
+<h2><span class="kind">class</span> QAInvariantRule</h2>
+<pre class="signature"><code>class QAInvariantRule</code></pre>
+<p>Named invariant evaluated after every transition, journey step, and monkey step.</p>
+<section class="symbol" id="QAInvariantRule.name">
+<h3><span class="kind">field</span> QAInvariantRule.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Human-readable invariant name reported on violation.</p>
+</section>
+<section class="symbol" id="QAInvariantRule.check">
+<h3><span class="kind">field</span> QAInvariantRule.check</h3>
+<pre class="signature"><code>public IQAInvariantCheck check</code></pre>
+<p>Predicate returning true while the invariant holds.</p>
+</section>
+<section class="symbol" id="QAInvariantRule.QAInvariantRule">
+<h3><span class="kind">constructor</span> QAInvariantRule.QAInvariantRule</h3>
+<pre class="signature"><code>public QAInvariantRule(string name, IQAInvariantCheck check)</code></pre>
+<p>Creates a named invariant rule.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty invariant label</dd>
+<dt><code>check</code></dt><dd>invariant predicate</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="QAJourneySpec">
+<h2><span class="kind">class</span> QAJourneySpec</h2>
+<pre class="signature"><code>class QAJourneySpec</code></pre>
+<p>Declarative multi-step user journey specification with optional repeat cycles.</p>
+<section class="symbol" id="QAJourneySpec.name">
+<h3><span class="kind">field</span> QAJourneySpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Descriptive name of the user journey.</p>
+</section>
+<section class="symbol" id="QAJourneySpec.actionSequence">
+<h3><span class="kind">field</span> QAJourneySpec.actionSequence</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; actionSequence</code></pre>
+<p>Ordered transition action names forming one cycle of the journey.</p>
+</section>
+<section class="symbol" id="QAJourneySpec.repeat">
+<h3><span class="kind">field</span> QAJourneySpec.repeat</h3>
+<pre class="signature"><code>public int repeat</code></pre>
+<p>Number of times to repeat <code>actionSequence</code> for regression and leak detection.</p>
+</section>
+<section class="symbol" id="QAJourneySpec.QAJourneySpec">
+<h3><span class="kind">constructor</span> QAJourneySpec.QAJourneySpec</h3>
+<pre class="signature"><code>public QAJourneySpec(string name, Vector&lt;string&gt; actionSequence, int repeat = 1)</code></pre>
+<p>Creates a user-journey specification.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty journey name</dd>
+<dt><code>actionSequence</code></dt><dd>ordered list of transition action names</dd>
+<dt><code>repeat</code></dt><dd>positive repeat count</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec">
+<h2><span class="kind">class</span> QABenchmarkLoopSpec</h2>
+<pre class="signature"><code>class QABenchmarkLoopSpec</code></pre>
+<p>Continuous loop benchmark specification measuring sustained FPS and frame p95 latency.</p>
+<section class="symbol" id="QABenchmarkLoopSpec.name">
+<h3><span class="kind">field</span> QABenchmarkLoopSpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Descriptive name of the benchmark loop.</p>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec.frames">
+<h3><span class="kind">field</span> QABenchmarkLoopSpec.frames</h3>
+<pre class="signature"><code>public int frames</code></pre>
+<p>Positive number of consecutive frames to execute.</p>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec.stepFrame">
+<h3><span class="kind">field</span> QABenchmarkLoopSpec.stepFrame</h3>
+<pre class="signature"><code>public IQAAction stepFrame</code></pre>
+<p>Callback executed once per frame.</p>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec.minFps">
+<h3><span class="kind">field</span> QABenchmarkLoopSpec.minFps</h3>
+<pre class="signature"><code>public double minFps</code></pre>
+<p>Optional per-loop minimum sustained FPS override; negative inherits <code>QABudget.minSustainedFpsValue</code>, 0 disables.</p>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec.maxP95Ms">
+<h3><span class="kind">field</span> QABenchmarkLoopSpec.maxP95Ms</h3>
+<pre class="signature"><code>public double maxP95Ms</code></pre>
+<p>Optional per-loop maximum frame p95 latency override in milliseconds; negative inherits <code>QABudget.maxFrameP95Millis</code>, 0 disables.</p>
+</section>
+<section class="symbol" id="QABenchmarkLoopSpec.QABenchmarkLoopSpec">
+<h3><span class="kind">constructor</span> QABenchmarkLoopSpec.QABenchmarkLoopSpec</h3>
+<pre class="signature"><code>public QABenchmarkLoopSpec(string name, int frames, IQAAction stepFrame, double minFps = -1.0, double maxP95Ms = -1.0)</code></pre>
+<p>Creates a continuous benchmark loop specification.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty benchmark name</dd>
+<dt><code>frames</code></dt><dd>positive frame count</dd>
+<dt><code>stepFrame</code></dt><dd>per-frame callback</dd>
+<dt><code>minFps</code></dt><dd>optional minimum sustained FPS override; negative inherits the suite budget, 0 disables</dd>
+<dt><code>maxP95Ms</code></dt><dd>optional maximum frame p95 override in milliseconds; negative inherits the suite budget, 0 disables</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="QAIdleCheckSpec">
+<h2><span class="kind">class</span> QAIdleCheckSpec</h2>
+<pre class="signature"><code>class QAIdleCheckSpec</code></pre>
+<p>Idle CPU monitoring window specification.</p>
+<section class="symbol" id="QAIdleCheckSpec.name">
+<h3><span class="kind">field</span> QAIdleCheckSpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Descriptive name of the idle window.</p>
+</section>
+<section class="symbol" id="QAIdleCheckSpec.durationMs">
+<h3><span class="kind">field</span> QAIdleCheckSpec.durationMs</h3>
+<pre class="signature"><code>public int durationMs</code></pre>
+<p>Wall-clock idle window duration in milliseconds.</p>
+</section>
+<section class="symbol" id="QAIdleCheckSpec.QAIdleCheckSpec">
+<h3><span class="kind">constructor</span> QAIdleCheckSpec.QAIdleCheckSpec</h3>
+<pre class="signature"><code>public QAIdleCheckSpec(string name, int durationMs = 1000)</code></pre>
+<p>Creates an idle CPU check specification.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty check label</dd>
+<dt><code>durationMs</code></dt><dd>positive observation duration in milliseconds</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="QAStepRecord">
+<h2><span class="kind">class</span> QAStepRecord</h2>
+<pre class="signature"><code>class QAStepRecord</code></pre>
+<p>Single step telemetry entry recorded in <code>QAReport.recentTrace</code>.</p>
+<section class="symbol" id="QAStepRecord.stepIndex">
+<h3><span class="kind">field</span> QAStepRecord.stepIndex</h3>
+<pre class="signature"><code>public int stepIndex</code></pre>
+<p>Zero-based sequential step index across the suite.</p>
+</section>
+<section class="symbol" id="QAStepRecord.phase">
+<h3><span class="kind">field</span> QAStepRecord.phase</h3>
+<pre class="signature"><code>public string phase</code></pre>
+<p>Execution phase label (such as <code>&quot;explore&quot;</code>, <code>&quot;journey:...&quot;</code>, <code>&quot;monkey&quot;</code>, or <code>&quot;benchmark:...&quot;</code>).</p>
+</section>
+<section class="symbol" id="QAStepRecord.fromState">
+<h3><span class="kind">field</span> QAStepRecord.fromState</h3>
+<pre class="signature"><code>public string fromState</code></pre>
+<p>State active immediately before this step.</p>
+</section>
+<section class="symbol" id="QAStepRecord.toState">
+<h3><span class="kind">field</span> QAStepRecord.toState</h3>
+<pre class="signature"><code>public string toState</code></pre>
+<p>Expected or observed state after this step.</p>
+</section>
+<section class="symbol" id="QAStepRecord.actionName">
+<h3><span class="kind">field</span> QAStepRecord.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p>Executed action name.</p>
+</section>
+<section class="symbol" id="QAStepRecord.kind">
+<h3><span class="kind">field</span> QAStepRecord.kind</h3>
+<pre class="signature"><code>public QAActionKind kind</code></pre>
+<p>Action classification.</p>
+</section>
+<section class="symbol" id="QAStepRecord.durationMs">
+<h3><span class="kind">field</span> QAStepRecord.durationMs</h3>
+<pre class="signature"><code>public double durationMs</code></pre>
+<p>Measured wall-clock execution time in milliseconds.</p>
+</section>
+<section class="symbol" id="QAStepRecord.threw">
+<h3><span class="kind">field</span> QAStepRecord.threw</h3>
+<pre class="signature"><code>public bool threw</code></pre>
+<p>True when the action threw an exception.</p>
+</section>
+<section class="symbol" id="QAStepRecord.errorMessage">
+<h3><span class="kind">field</span> QAStepRecord.errorMessage</h3>
+<pre class="signature"><code>public string errorMessage</code></pre>
+<p>Exception message when <code>threw</code> is true, or empty string.</p>
+</section>
+<section class="symbol" id="QAStepRecord.QAStepRecord">
+<h3><span class="kind">constructor</span> QAStepRecord.QAStepRecord</h3>
+<pre class="signature"><code>public QAStepRecord(int stepIndex, string phase, string fromState, string toState, string actionName, QAActionKind kind, double durationMs, bool threw = false, string errorMessage = &quot;&quot;)</code></pre>
+<p>Records one measured QA step.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stepIndex</code></dt><dd>zero-based sequential step index</dd>
+<dt><code>phase</code></dt><dd>execution phase label</dd>
+<dt><code>fromState</code></dt><dd>source state name</dd>
+<dt><code>toState</code></dt><dd>target state name</dd>
+<dt><code>actionName</code></dt><dd>executed action name</dd>
+<dt><code>kind</code></dt><dd>action category</dd>
+<dt><code>durationMs</code></dt><dd>elapsed wall-clock milliseconds</dd>
+<dt><code>threw</code></dt><dd>whether the step threw</dd>
+<dt><code>errorMessage</code></dt><dd>caught error message when <code>threw</code> is true</dd>
+</dl>
+</section>
+<section class="symbol" id="QAStepRecord.format">
+<h3><span class="kind">method</span> QAStepRecord.format</h3>
+<pre class="signature"><code>public string format()</code></pre>
+<p>Formats this step record as a single human-readable trace line.</p>
+<h4>Returns</h4>
+<p>trace line with step index, phase, state edge, duration, and any error</p>
+</section>
+<section class="symbol" id="QAStepRecord.toJsonValue">
+<h3><span class="kind">method</span> QAStepRecord.toJsonValue</h3>
+<pre class="signature"><code>public JSONValue toJsonValue()</code></pre>
+<p>Serializes this step record into a deterministic <code>JSONValue</code> object.</p>
+<h4>Returns</h4>
+<p>JSON representation of the step</p>
+</section>
+</section>
+<section class="symbol" id="QAReport">
+<h2><span class="kind">class</span> QAReport</h2>
+<pre class="signature"><code>class QAReport</code></pre>
+<p>Comprehensive coverage, latency, FPS, CPU, RSS, stability, and trace report produced by <code>QASuite</code>.</p>
+<section class="symbol" id="QAReport.suiteName">
+<h3><span class="kind">field</span> QAReport.suiteName</h3>
+<pre class="signature"><code>public string suiteName</code></pre>
+<p>Name of the suite that generated this report.</p>
+</section>
+<section class="symbol" id="QAReport.statesCovered">
+<h3><span class="kind">field</span> QAReport.statesCovered</h3>
+<pre class="signature"><code>public int statesCovered</code></pre>
+<p>Number of declared graph states reached and verified.</p>
+</section>
+<section class="symbol" id="QAReport.totalStates">
+<h3><span class="kind">field</span> QAReport.totalStates</h3>
+<pre class="signature"><code>public int totalStates</code></pre>
+<p>Total number of declared graph states.</p>
+</section>
+<section class="symbol" id="QAReport.stateCoveragePct">
+<h3><span class="kind">field</span> QAReport.stateCoveragePct</h3>
+<pre class="signature"><code>public double stateCoveragePct</code></pre>
+<p>Percentage of declared states covered (0.0 to 100.0).</p>
+</section>
+<section class="symbol" id="QAReport.edgesCovered">
+<h3><span class="kind">field</span> QAReport.edgesCovered</h3>
+<pre class="signature"><code>public int edgesCovered</code></pre>
+<p>Number of declared directed transition edges successfully traversed.</p>
+</section>
+<section class="symbol" id="QAReport.totalEdges">
+<h3><span class="kind">field</span> QAReport.totalEdges</h3>
+<pre class="signature"><code>public int totalEdges</code></pre>
+<p>Total number of declared directed transition edges.</p>
+</section>
+<section class="symbol" id="QAReport.edgeCoveragePct">
+<h3><span class="kind">field</span> QAReport.edgeCoveragePct</h3>
+<pre class="signature"><code>public double edgeCoveragePct</code></pre>
+<p>Percentage of declared transition edges covered (0.0 to 100.0).</p>
+</section>
+<section class="symbol" id="QAReport.uncoveredEdges">
+<h3><span class="kind">field</span> QAReport.uncoveredEdges</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; uncoveredEdges</code></pre>
+<p>Descriptions of any transition edges not successfully covered.</p>
+</section>
+<section class="symbol" id="QAReport.uncoveredStates">
+<h3><span class="kind">field</span> QAReport.uncoveredStates</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; uncoveredStates</code></pre>
+<p>Names of any declared states not reached during exploration.</p>
+</section>
+<section class="symbol" id="QAReport.journeysPassed">
+<h3><span class="kind">field</span> QAReport.journeysPassed</h3>
+<pre class="signature"><code>public int journeysPassed</code></pre>
+<p>Number of declared user journeys that completed without failure.</p>
+</section>
+<section class="symbol" id="QAReport.totalJourneys">
+<h3><span class="kind">field</span> QAReport.totalJourneys</h3>
+<pre class="signature"><code>public int totalJourneys</code></pre>
+<p>Total number of declared user journeys.</p>
+</section>
+<section class="symbol" id="QAReport.monkeySteps">
+<h3><span class="kind">field</span> QAReport.monkeySteps</h3>
+<pre class="signature"><code>public int monkeySteps</code></pre>
+<p>Number of seeded monkey steps executed.</p>
+</section>
+<section class="symbol" id="QAReport.seed">
+<h3><span class="kind">field</span> QAReport.seed</h3>
+<pre class="signature"><code>public unsigned long long seed</code></pre>
+<p>Deterministic 64-bit seed used for monkey fuzzing.</p>
+</section>
+<section class="symbol" id="QAReport.totalSteps">
+<h3><span class="kind">field</span> QAReport.totalSteps</h3>
+<pre class="signature"><code>public int totalSteps</code></pre>
+<p>Total timed steps executed across exploration, journeys, and monkey fuzzing.</p>
+</section>
+<section class="symbol" id="QAReport.p50Ms">
+<h3><span class="kind">field</span> QAReport.p50Ms</h3>
+<pre class="signature"><code>public double p50Ms</code></pre>
+<p>Median (50th-percentile) step duration in milliseconds.</p>
+</section>
+<section class="symbol" id="QAReport.p95Ms">
+<h3><span class="kind">field</span> QAReport.p95Ms</h3>
+<pre class="signature"><code>public double p95Ms</code></pre>
+<p>95th-percentile step duration in milliseconds.</p>
+</section>
+<section class="symbol" id="QAReport.p99Ms">
+<h3><span class="kind">field</span> QAReport.p99Ms</h3>
+<pre class="signature"><code>public double p99Ms</code></pre>
+<p>99th-percentile step duration in milliseconds.</p>
+</section>
+<section class="symbol" id="QAReport.maxStallMs">
+<h3><span class="kind">field</span> QAReport.maxStallMs</h3>
+<pre class="signature"><code>public double maxStallMs</code></pre>
+<p>Longest single-step stall observed in milliseconds.</p>
+</section>
+<section class="symbol" id="QAReport.worstAction">
+<h3><span class="kind">field</span> QAReport.worstAction</h3>
+<pre class="signature"><code>public string worstAction</code></pre>
+<p>Name of the action responsible for <code>maxStallMs</code>.</p>
+</section>
+<section class="symbol" id="QAReport.maxViewSwitchMs">
+<h3><span class="kind">field</span> QAReport.maxViewSwitchMs</h3>
+<pre class="signature"><code>public double maxViewSwitchMs</code></pre>
+<p>Longest <code>QA_ACTION_VIEW_SWITCH</code> duration observed in milliseconds.</p>
+</section>
+<section class="symbol" id="QAReport.worstViewSwitch">
+<h3><span class="kind">field</span> QAReport.worstViewSwitch</h3>
+<pre class="signature"><code>public string worstViewSwitch</code></pre>
+<p>Name of the view-switch action responsible for <code>maxViewSwitchMs</code>.</p>
+</section>
+<section class="symbol" id="QAReport.benchmarkFps">
+<h3><span class="kind">field</span> QAReport.benchmarkFps</h3>
+<pre class="signature"><code>public double benchmarkFps</code></pre>
+<p>Minimum achievable sustained FPS measured across registered benchmark loops.</p>
+</section>
+<section class="symbol" id="QAReport.benchmarkFrameP95Ms">
+<h3><span class="kind">field</span> QAReport.benchmarkFrameP95Ms</h3>
+<pre class="signature"><code>public double benchmarkFrameP95Ms</code></pre>
+<p>Worst 95th-percentile frame latency in milliseconds across registered benchmark loops.</p>
+</section>
+<section class="symbol" id="QAReport.benchmarkFrameMaxMs">
+<h3><span class="kind">field</span> QAReport.benchmarkFrameMaxMs</h3>
+<pre class="signature"><code>public double benchmarkFrameMaxMs</code></pre>
+<p>Maximum single-frame duration in milliseconds across registered benchmark loops.</p>
+</section>
+<section class="symbol" id="QAReport.benchmarkFrames">
+<h3><span class="kind">field</span> QAReport.benchmarkFrames</h3>
+<pre class="signature"><code>public int benchmarkFrames</code></pre>
+<p>Total benchmark frames executed across registered benchmark loops.</p>
+</section>
+<section class="symbol" id="QAReport.idleCpuPct">
+<h3><span class="kind">field</span> QAReport.idleCpuPct</h3>
+<pre class="signature"><code>public double idleCpuPct</code></pre>
+<p>Peak observed process CPU percentage across registered <code>idleCheck</code> windows.</p>
+</section>
+<section class="symbol" id="QAReport.idleChecked">
+<h3><span class="kind">field</span> QAReport.idleChecked</h3>
+<pre class="signature"><code>public bool idleChecked</code></pre>
+<p>True when at least one <code>idleCheck</code> window executed.</p>
+</section>
+<section class="symbol" id="QAReport.startRssMb">
+<h3><span class="kind">field</span> QAReport.startRssMb</h3>
+<pre class="signature"><code>public double startRssMb</code></pre>
+<p>Process RSS in MiB sampled at the start of the suite run.</p>
+</section>
+<section class="symbol" id="QAReport.peakRssMb">
+<h3><span class="kind">field</span> QAReport.peakRssMb</h3>
+<pre class="signature"><code>public double peakRssMb</code></pre>
+<p>Peak process RSS in MiB observed during the suite run.</p>
+</section>
+<section class="symbol" id="QAReport.endRssMb">
+<h3><span class="kind">field</span> QAReport.endRssMb</h3>
+<pre class="signature"><code>public double endRssMb</code></pre>
+<p>Process RSS in MiB sampled at the end of the suite run.</p>
+</section>
+<section class="symbol" id="QAReport.rssGrowthMb">
+<h3><span class="kind">field</span> QAReport.rssGrowthMb</h3>
+<pre class="signature"><code>public double rssGrowthMb</code></pre>
+<p>Net peak RSS growth in MiB (<code>peakRssMb - startRssMb</code>, clamped &gt;= 0).</p>
+</section>
+<section class="symbol" id="QAReport.exceptions">
+<h3><span class="kind">field</span> QAReport.exceptions</h3>
+<pre class="signature"><code>public int exceptions</code></pre>
+<p>Total caught exceptions across all suite phases.</p>
+</section>
+<section class="symbol" id="QAReport.invariantFailures">
+<h3><span class="kind">field</span> QAReport.invariantFailures</h3>
+<pre class="signature"><code>public int invariantFailures</code></pre>
+<p>Total invariant check failures across all suite phases.</p>
+</section>
+<section class="symbol" id="QAReport.watchdogTrips">
+<h3><span class="kind">field</span> QAReport.watchdogTrips</h3>
+<pre class="signature"><code>public int watchdogTrips</code></pre>
+<p>Total watchdog trips observed from an attached <code>IQAWatchdogSource</code>.</p>
+</section>
+<section class="symbol" id="QAReport.passed">
+<h3><span class="kind">field</span> QAReport.passed</h3>
+<pre class="signature"><code>public bool passed</code></pre>
+<p>True when every coverage, invariant, stability, performance, CPU, and memory budget passed.</p>
+</section>
+<section class="symbol" id="QAReport.failures">
+<h3><span class="kind">field</span> QAReport.failures</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; failures</code></pre>
+<p>Human-readable budget failure diagnostics.</p>
+</section>
+<section class="symbol" id="QAReport.recentTrace">
+<h3><span class="kind">field</span> QAReport.recentTrace</h3>
+<pre class="signature"><code>public Vector&lt;QAStepRecord&gt; recentTrace</code></pre>
+<p>Sliding window of up to the last 25 executed steps for instant triage.</p>
+</section>
+<section class="symbol" id="QAReport.slowestSteps">
+<h3><span class="kind">field</span> QAReport.slowestSteps</h3>
+<pre class="signature"><code>public Vector&lt;QAStepRecord&gt; slowestSteps</code></pre>
+<p>Up to the 5 slowest timed steps observed across the suite, sorted descending by <code>durationMs</code>.</p>
+</section>
+<section class="symbol" id="QAReport.minimalRepro">
+<h3><span class="kind">field</span> QAReport.minimalRepro</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; minimalRepro</code></pre>
+<p>Ordered minimal action sequence leading to the first observed failure.</p>
+</section>
+<section class="symbol" id="QAReport.QAReport">
+<h3><span class="kind">constructor</span> QAReport.QAReport</h3>
+<pre class="signature"><code>public QAReport(string suiteName = &quot;&quot;, unsigned long long seed = 0ULL)</code></pre>
+<p>Creates an empty passing report for a suite.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>suiteName</code></dt><dd>name of the owning <code>QASuite</code></dd>
+<dt><code>seed</code></dt><dd>deterministic monkey seed</dd>
+</dl>
+</section>
+<section class="symbol" id="QAReport.recordFailure">
+<h3><span class="kind">method</span> QAReport.recordFailure</h3>
+<pre class="signature"><code>public void recordFailure(string reason)</code></pre>
+<p>Records a failure reason and marks the report as failed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>reason</code></dt><dd>human-readable budget or contract violation diagnostic</dd>
+</dl>
+</section>
+<section class="symbol" id="QAReport.captureReproIfEmpty">
+<h3><span class="kind">method</span> QAReport.captureReproIfEmpty</h3>
+<pre class="signature"><code>public void captureReproIfEmpty(Vector&lt;string&gt; sequence)</code></pre>
+<p>Records <code>sequence</code> as the minimal reproduction path when none has been captured yet.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>sequence</code></dt><dd>ordered action names leading to the failure</dd>
+</dl>
+</section>
+<section class="symbol" id="QAReport.appendTrace">
+<h3><span class="kind">method</span> QAReport.appendTrace</h3>
+<pre class="signature"><code>public void appendTrace(QAStepRecord record)</code></pre>
+<p>Appends a step record to <code>recentTrace</code>, retaining at most the last 25 entries.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>record</code></dt><dd>step telemetry to record</dd>
+</dl>
+</section>
+<section class="symbol" id="QAReport.recordSlowStep">
+<h3><span class="kind">method</span> QAReport.recordSlowStep</h3>
+<pre class="signature"><code>public void recordSlowStep(QAStepRecord record)</code></pre>
+<p>Considers <code>record</code> for <code>slowestSteps</code>, retaining up to the 5 slowest steps sorted descending by <code>durationMs</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>record</code></dt><dd>step telemetry to rank by duration</dd>
+</dl>
+<h4>Example: Inspect slowest steps captured on a report</h4>
+<pre class="example"><code>import Library.Testing.QA;
+
+int main() {
+	var report = QAReport(&quot;Demo&quot;);
+	report.recordSlowStep(QAStepRecord(0, &quot;explore&quot;, &quot;a&quot;, &quot;b&quot;, &quot;fast&quot;, QA_ACTION_TRANSITION, 0.5));
+	report.recordSlowStep(QAStepRecord(1, &quot;explore&quot;, &quot;b&quot;, &quot;a&quot;, &quot;slow&quot;, QA_ACTION_TRANSITION, 4.2));
+	return (report.slowestSteps.length == 2 &amp;&amp; report.slowestSteps.get(0).actionName == &quot;slow&quot;) ? 0 : 1;
+}</code></pre>
+</section>
+<section class="symbol" id="QAReport.toJson">
+<h3><span class="kind">method</span> QAReport.toJson</h3>
+<pre class="signature"><code>public string toJson()</code></pre>
+<p>Serializes the full report as deterministic pretty-printed JSON using <code>Library.Core.Data.JSON</code>.</p>
+<h4>Returns</h4>
+<p>deterministic JSON string</p>
+</section>
+<section class="symbol" id="QAReport.writeJson">
+<h3><span class="kind">method</span> QAReport.writeJson</h3>
+<pre class="signature"><code>@ui(allowBlocking) public void writeJson(string path)</code></pre>
+<p>Writes <code>toJson()</code> to <code>path</code> on disk.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>destination file path for the JSON report</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>path</code> is empty or the file cannot be written</li>
+</ul>
+</section>
+<section class="symbol" id="QAReport.summary">
+<h3><span class="kind">method</span> QAReport.summary</h3>
+<pre class="signature"><code>public string summary()</code></pre>
+<p>Formats a concise one-line human-readable pass/fail summary.</p>
+<h4>Returns</h4>
+<p>pass/fail summary covering coverage, journeys, monkey seed, stall, FPS, CPU, and RSS</p>
+</section>
+<section class="symbol" id="QAReport.assertPassed">
+<h3><span class="kind">method</span> QAReport.assertPassed</h3>
+<pre class="signature"><code>public void assertPassed()</code></pre>
+<p>Throws a detailed diagnostic with seed, failures, minimal reproduction path, and recent trace if <code>!passed</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>detailed diagnostic string when any budget or contract failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="QASuite">
+<h2><span class="kind">class</span> QASuite</h2>
+<pre class="signature"><code>class QASuite</code></pre>
+<p>Declarative builder and executor for state-graph exploration, user journeys, seeded monkey fuzzing, benchmarks, and idle CPU checks.</p>
+<section class="symbol" id="QASuite.QASuite">
+<h3><span class="kind">constructor</span> QASuite.QASuite</h3>
+<pre class="signature"><code>public QASuite(string name)</code></pre>
+<p>Creates a new declarative QA suite with default interactive budgets and automatic BFS edge exploration enabled.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty suite identifier used in summaries and JSON reports</dd>
+</dl>
+</section>
+<section class="symbol" id="QASuite.budget">
+<h3><span class="kind">method</span> QASuite.budget</h3>
+<pre class="signature"><code>public QASuite budget(QABudget budget)</code></pre>
+<p>Sets the budget thresholds enforced when the suite runs.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>budget</code></dt><dd>budget configuration object</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>budget</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.watchdog">
+<h3><span class="kind">method</span> QASuite.watchdog</h3>
+<pre class="signature"><code>public QASuite watchdog(IQAWatchdogSource? source)</code></pre>
+<p>Attaches an optional external watchdog trip counter (such as <code>UIWatchdog</code>).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>callback returning cumulative watchdog trips</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+</section>
+<section class="symbol" id="QASuite.state">
+<h3><span class="kind">method</span> QASuite.state</h3>
+<pre class="signature"><code>public QASuite state(string name, IQAStateCheck? check = null)</code></pre>
+<p>Declares a named state node in the state graph, optionally paired with a runtime verification predicate.</p>
+<p>The first declared state becomes the default initial state unless <code>initialState</code> overrides it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty unique state name (must not be <code>&quot;*&quot;</code>)</dd>
+<dt><code>check</code></dt><dd>optional runtime predicate confirming the app is in <code>name</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty, <code>&quot;*&quot;</code>, or already declared</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.initialState">
+<h3><span class="kind">method</span> QASuite.initialState</h3>
+<pre class="signature"><code>public QASuite initialState(string name)</code></pre>
+<p>Sets the starting state for graph exploration, journeys, and monkey fuzzing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>name of a state declared via <code>state</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty or <code>&quot;*&quot;</code></li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.transition">
+<h3><span class="kind">method</span> QASuite.transition</h3>
+<pre class="signature"><code>public QASuite transition(string fromState, string toState, string actionName, IQAAction action, QAActionKind kind = QA_ACTION_TRANSITION, int weight = 1)</code></pre>
+<p>Declares a directed edge in the state graph.</p>
+<p>Pass <code>fromState = &quot;*&quot;</code> for global actions valid from any state, and <code>toState = &quot;*&quot;</code> for self-loops that keep the current state unchanged.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fromState</code></dt><dd>source state name or <code>&quot;*&quot;</code></dd>
+<dt><code>toState</code></dt><dd>target state name or <code>&quot;*&quot;</code></dd>
+<dt><code>actionName</code></dt><dd>non-empty action name referenced by journeys and reports</dd>
+<dt><code>action</code></dt><dd>callback executing the transition</dd>
+<dt><code>kind</code></dt><dd>action classification (default <code>QA_ACTION_TRANSITION</code>)</dd>
+<dt><code>weight</code></dt><dd>relative selection frequency for monkey fuzzing (default 1, must be positive)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when names are empty, <code>action</code> is null, or <code>weight</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.invariant">
+<h3><span class="kind">method</span> QASuite.invariant</h3>
+<pre class="signature"><code>public QASuite invariant(string name, IQAInvariantCheck check)</code></pre>
+<p>Registers a global invariant checked initially and after every transition, journey step, and monkey step.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty invariant label</dd>
+<dt><code>check</code></dt><dd>predicate returning true when the invariant holds</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty or <code>check</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.journey">
+<h3><span class="kind">method</span> QASuite.journey</h3>
+<pre class="signature"><code>public QASuite journey(string name, Vector&lt;string&gt; actionSequence, int repeat = 1)</code></pre>
+<p>Registers a named multi-step user journey repeated <code>repeat</code> times.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty journey name</dd>
+<dt><code>actionSequence</code></dt><dd>ordered list of transition action names</dd>
+<dt><code>repeat</code></dt><dd>positive repeat count (default 1)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty, <code>actionSequence</code> is empty, or <code>repeat</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.benchmarkLoop">
+<h3><span class="kind">method</span> QASuite.benchmarkLoop</h3>
+<pre class="signature"><code>public QASuite benchmarkLoop(string name, int frames, IQAAction stepFrame, double minFps = -1.0, double maxP95Ms = -1.0)</code></pre>
+<p>Registers a continuous loop benchmark measuring frame p95, max stall, and achievable FPS.</p>
+<p>Optional <code>minFps</code> and <code>maxP95Ms</code> override the suite <code>QABudget</code> for this loop alone (negative values inherit the suite budget; 0 disables the check).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty benchmark name</dd>
+<dt><code>frames</code></dt><dd>positive number of consecutive frames to step</dd>
+<dt><code>stepFrame</code></dt><dd>callback invoked once per frame</dd>
+<dt><code>minFps</code></dt><dd>optional minimum sustained FPS override (default -1.0 inherits suite budget; 0 disables)</dd>
+<dt><code>maxP95Ms</code></dt><dd>optional maximum frame p95 latency override in ms (default -1.0 inherits suite budget; 0 disables)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty, <code>frames</code> is not positive, <code>stepFrame</code> is null, or overrides are not finite</li>
+</ul>
+<h4>Example: Override FPS and p95 latency budgets for one benchmark loop</h4>
+<pre class="example"><code>import Library.Testing.QA;
+
+int main() {
+	@state int ticks = 0;
+	var report = QASuite(&quot;LoopBudget&quot;)
+		.budget(QABudget().requireFullEdgeCoverage(false))
+		.benchmarkLoop(&quot;fast_tick&quot;, 20, () =&gt; { ticks = ticks + 1; }, 30.0, 25.0)
+		.runNonBlocking();
+	return (report.passed &amp;&amp; ticks == 20) ? 0 : 1;
+}</code></pre>
+</section>
+<section class="symbol" id="QASuite.idleCheck">
+<h3><span class="kind">method</span> QASuite.idleCheck</h3>
+<pre class="signature"><code>public QASuite idleCheck(string name, int durationMs = 1000)</code></pre>
+<p>Registers an idle CPU observation window measuring real process CPU percentage over <code>durationMs</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>non-empty idle check label</dd>
+<dt><code>durationMs</code></dt><dd>positive observation duration in milliseconds (default 1000)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>name</code> is empty or <code>durationMs</code> is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.monkey">
+<h3><span class="kind">method</span> QASuite.monkey</h3>
+<pre class="signature"><code>public QASuite monkey(unsigned long long seed, int steps = 200)</code></pre>
+<p>Configures state-aware seeded monkey fuzzing over transitions valid from the active state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seed</code></dt><dd>deterministic 64-bit xorshift64* seed</dd>
+<dt><code>steps</code></dt><dd>number of randomized steps to run (default 200; 0 disables)</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>steps</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="QASuite.exploreAllEdges">
+<h3><span class="kind">method</span> QASuite.exploreAllEdges</h3>
+<pre class="signature"><code>public QASuite exploreAllEdges(bool enable = true)</code></pre>
+<p>Enables or disables automatic BFS exploration covering every reachable state and directed edge.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>enable</code></dt><dd>true to run BFS all-edges exploration before journeys and monkey fuzzing</dd>
+</dl>
+<h4>Returns</h4>
+<p>this suite for fluent chaining</p>
+</section>
+<section class="symbol" id="QASuite.runNonBlocking">
+<h3><span class="kind">method</span> QASuite.runNonBlocking</h3>
+<pre class="signature"><code>public QAReport runNonBlocking()</code></pre>
+<p>Executes graph exploration, user journeys, seeded monkey fuzzing, and benchmark loops without blocking sleeps.</p>
+<p>Unlike <code>run</code>, this method skips <code>idleCheck</code> sleeps so it remains safe to invoke directly from <code>@ui</code> executor callbacks.</p>
+<h4>Returns</h4>
+<p>populated <code>QAReport</code> with coverage, timings, FPS, RSS growth, and budget verdict</p>
+</section>
+<section class="symbol" id="QASuite.run">
+<h3><span class="kind">method</span> QASuite.run</h3>
+<pre class="signature"><code>public QAReport run()</code></pre>
+<p>Executes all configured phases (BFS exploration, journeys, monkey fuzzing, benchmark loops, and idle CPU checks).</p>
+<h4>Returns</h4>
+<p>populated <code>QAReport</code> with coverage, timings, FPS, idle CPU %, RSS growth, and budget verdict</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

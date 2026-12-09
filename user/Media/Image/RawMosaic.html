@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RawMosaic · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RawMosaic</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.RawMosaic;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A camera sensor's colour-filter-array samples and the colour metadata needed to develop them, laid out for GPU upload.</p>
+<p>The module holds data and decodes nothing. A program fills a <code>RawMosaic</code> from a RAW file, for example from tiles read with <code>JPEG.decodeLossless16</code>, and a demosaicing pass reads it.</p>
+<ul class="contents">
+<li><a href="#BayerPattern"><code>BayerPattern</code></a> <span class="kind">enum</span> The colours of a sensor's top-left 2 x 2 filter tile, read left to right along the top row and then the second.</li>
+<li><a href="#RawMosaic"><code>RawMosaic</code></a> <span class="kind">class</span> One plane of raw sensor samples, with the black and white levels, white balance and colour matrices that developing it needs.</li>
+</ul>
+<section class="symbol" id="BayerPattern">
+<h2><span class="kind">enum</span> BayerPattern</h2>
+<pre class="signature"><code>enum BayerPattern</code></pre>
+<p>The colours of a sensor's top-left 2 x 2 filter tile, read left to right along the top row and then the second.</p>
+<section class="symbol" id="BayerPattern.BAYER_RGGB">
+<h3><span class="kind">value</span> BayerPattern.BAYER_RGGB</h3>
+<pre class="signature"><code>BAYER_RGGB = 0</code></pre>
+<p>Red, green; green, blue.</p>
+</section>
+<section class="symbol" id="BayerPattern.BAYER_BGGR">
+<h3><span class="kind">value</span> BayerPattern.BAYER_BGGR</h3>
+<pre class="signature"><code>BAYER_BGGR = 1</code></pre>
+<p>Blue, green; green, red.</p>
+</section>
+<section class="symbol" id="BayerPattern.BAYER_GRBG">
+<h3><span class="kind">value</span> BayerPattern.BAYER_GRBG</h3>
+<pre class="signature"><code>BAYER_GRBG = 2</code></pre>
+<p>Green, red; blue, green.</p>
+</section>
+<section class="symbol" id="BayerPattern.BAYER_GBRG">
+<h3><span class="kind">value</span> BayerPattern.BAYER_GBRG</h3>
+<pre class="signature"><code>BAYER_GBRG = 3</code></pre>
+<p>Green, blue; red, green.</p>
+</section>
+<section class="symbol" id="BayerPattern.BAYER_NONE">
+<h3><span class="kind">value</span> BayerPattern.BAYER_NONE</h3>
+<pre class="signature"><code>BAYER_NONE = 4</code></pre>
+<p>No Bayer filter, as on a monochrome sensor.</p>
+</section>
+<section class="symbol" id="BayerPattern.CFA_XTRANS_6X6">
+<h3><span class="kind">value</span> BayerPattern.CFA_XTRANS_6X6</h3>
+<pre class="signature"><code>CFA_XTRANS_6X6 = 5</code></pre>
+<p>A six-by-six X-Trans color filter array.</p>
+</section>
+</section>
+<section class="symbol" id="RawMosaic">
+<h2><span class="kind">class</span> RawMosaic</h2>
+<pre class="signature"><code>class RawMosaic</code></pre>
+<p>One plane of raw sensor samples, with the black and white levels, white balance and colour matrices that developing it needs.</p>
+<p><code>samples</code> is laid out for a 16-bit unsigned integer texture (<code>R16Uint</code>), so a GPU pass can demosaic it directly. The constructor sets neutral defaults: black levels 0, a white level of <code>2^bitDepth - 1</code>, an as-shot neutral of 1, 1, 1, identity colour matrices, the illuminants D65 (21) and Standard A (17), and orientation 1. The fields are public and not validated; only <code>sampleAt</code> and <code>setSample</code> check coordinates.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.RawMosaic;
+
+RawMosaic mosaic = RawMosaic(4, 2, 12, BAYER_GRBG);
+mosaic.setSample(3, 1, (unsigned short)4095);
+mosaic.setBlackLevels(256.0f, 256.0f, 256.0f, 256.0f);
+if (mosaic.whiteLevel != 4095.0f || mosaic.sampleAt(3, 1) != 4095 || mosaic.samples.length != 8) { return 1; }
+if (mosaic.colorMatrix1.get(4) != 1.0f || mosaic.calibrationIlluminant1 != 21 || mosaic.blackLevel.get(2) != 256.0f) { return 1; }</code></pre>
+<section class="symbol" id="RawMosaic.width">
+<h3><span class="kind">field</span> RawMosaic.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The sensor's width in samples.</p>
+</section>
+<section class="symbol" id="RawMosaic.height">
+<h3><span class="kind">field</span> RawMosaic.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The sensor's height in samples.</p>
+</section>
+<section class="symbol" id="RawMosaic.bitDepth">
+<h3><span class="kind">field</span> RawMosaic.bitDepth</h3>
+<pre class="signature"><code>public int bitDepth</code></pre>
+<p>The significant bits of each sample, 8 to 16.</p>
+</section>
+<section class="symbol" id="RawMosaic.cfaPattern">
+<h3><span class="kind">field</span> RawMosaic.cfaPattern</h3>
+<pre class="signature"><code>public BayerPattern cfaPattern</code></pre>
+<p>The colours of the top-left 2 x 2 filter tile.</p>
+</section>
+<section class="symbol" id="RawMosaic.samples">
+<h3><span class="kind">field</span> RawMosaic.samples</h3>
+<pre class="signature"><code>public Array&lt;unsigned short&gt; samples</code></pre>
+<p>The samples, <code>width * height</code> 16-bit values, top row first.</p>
+</section>
+<section class="symbol" id="RawMosaic.blackLevel">
+<h3><span class="kind">field</span> RawMosaic.blackLevel</h3>
+<pre class="signature"><code>public Array&lt;float&gt; blackLevel</code></pre>
+<p>The black level of each colour of the filter tile, in the order red, green on red rows, green on blue rows, blue.</p>
+</section>
+<section class="symbol" id="RawMosaic.whiteLevel">
+<h3><span class="kind">field</span> RawMosaic.whiteLevel</h3>
+<pre class="signature"><code>public float whiteLevel</code></pre>
+<p>The sample value at which the sensor saturates.</p>
+</section>
+<section class="symbol" id="RawMosaic.asShotNeutral">
+<h3><span class="kind">field</span> RawMosaic.asShotNeutral</h3>
+<pre class="signature"><code>public Array&lt;float&gt; asShotNeutral</code></pre>
+<p>The camera's white balance at capture, as DNG's <code>AsShotNeutral</code>: one value each for red, green and blue.</p>
+</section>
+<section class="symbol" id="RawMosaic.colorMatrix1">
+<h3><span class="kind">field</span> RawMosaic.colorMatrix1</h3>
+<pre class="signature"><code>public Array&lt;float&gt; colorMatrix1</code></pre>
+<p>The XYZ-to-camera matrix for the first calibration illuminant, as DNG's <code>ColorMatrix1</code>: 9 floats, row by row.</p>
+</section>
+<section class="symbol" id="RawMosaic.colorMatrix2">
+<h3><span class="kind">field</span> RawMosaic.colorMatrix2</h3>
+<pre class="signature"><code>public Array&lt;float&gt; colorMatrix2</code></pre>
+<p>The XYZ-to-camera matrix for the second calibration illuminant, as DNG's <code>ColorMatrix2</code>: 9 floats, row by row.</p>
+</section>
+<section class="symbol" id="RawMosaic.calibrationIlluminant1">
+<h3><span class="kind">field</span> RawMosaic.calibrationIlluminant1</h3>
+<pre class="signature"><code>public int calibrationIlluminant1</code></pre>
+<p>The EXIF light-source code of <code>colorMatrix1</code>'s illuminant; 21 (D65) by default.</p>
+</section>
+<section class="symbol" id="RawMosaic.calibrationIlluminant2">
+<h3><span class="kind">field</span> RawMosaic.calibrationIlluminant2</h3>
+<pre class="signature"><code>public int calibrationIlluminant2</code></pre>
+<p>The EXIF light-source code of <code>colorMatrix2</code>'s illuminant; 17 (Standard light A) by default.</p>
+</section>
+<section class="symbol" id="RawMosaic.orientation">
+<h3><span class="kind">field</span> RawMosaic.orientation</h3>
+<pre class="signature"><code>public int orientation</code></pre>
+<p>The EXIF orientation of the image, 1 to 8.</p>
+</section>
+<section class="symbol" id="RawMosaic.xtransPattern">
+<h3><span class="kind">field</span> RawMosaic.xtransPattern</h3>
+<pre class="signature"><code>public Array&lt;int&gt; xtransPattern</code></pre>
+<p>The 6x6 X-Trans color filter pattern, row-major in 36 entries: 0 is red, 1 green and 2 blue.</p>
+</section>
+<section class="symbol" id="RawMosaic.RawMosaic">
+<h3><span class="kind">constructor</span> RawMosaic.RawMosaic</h3>
+<pre class="signature"><code>public RawMosaic(int width, int height, int bitDepth = 14, BayerPattern cfaPattern = BAYER_RGGB)</code></pre>
+<p>Makes a mosaic of zero samples with neutral metadata.</p>
+<p>The mosaic may hold up to 2,147,483,647 samples. Larger dimensions throw.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bitDepth</code></dt><dd>the significant bits of each sample, 8 to 16</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid RawMosaic dimensions or bit depth&quot; when a side is 0 or less or <code>bitDepth</code> is outside 8..16</li>
+</ul>
+</section>
+<section class="symbol" id="RawMosaic.sampleAt">
+<h3><span class="kind">method</span> RawMosaic.sampleAt</h3>
+<pre class="signature"><code>public unsigned short sampleAt(int x, int y)</code></pre>
+<p>One sample.</p>
+<h4>Returns</h4>
+<p>the sample's value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RawMosaic sample out of bounds&quot; when (x, y) is outside the mosaic</li>
+</ul>
+</section>
+<section class="symbol" id="RawMosaic.setSample">
+<h3><span class="kind">method</span> RawMosaic.setSample</h3>
+<pre class="signature"><code>public void setSample(int x, int y, unsigned short value)</code></pre>
+<p>Replaces one sample.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RawMosaic sample out of bounds&quot; when (x, y) is outside the mosaic</li>
+</ul>
+</section>
+<section class="symbol" id="RawMosaic.setBlackLevels">
+<h3><span class="kind">method</span> RawMosaic.setBlackLevels</h3>
+<pre class="signature"><code>public void setBlackLevels(float r, float gr, float gb, float b)</code></pre>
+<p>Sets the black level of each colour of the filter tile.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>gr</code></dt><dd>the level of green on red rows</dd>
+<dt><code>gb</code></dt><dd>the level of green on blue rows</dd>
+</dl>
+</section>
+<section class="symbol" id="RawMosaic.setAsShotNeutral">
+<h3><span class="kind">method</span> RawMosaic.setAsShotNeutral</h3>
+<pre class="signature"><code>public void setAsShotNeutral(float r, float g, float b)</code></pre>
+<p>Sets the camera's white balance at capture, one value each for red, green and blue.</p>
+</section>
+<section class="symbol" id="RawMosaic.xtransColorAt">
+<h3><span class="kind">method</span> RawMosaic.xtransColorAt</h3>
+<pre class="signature"><code>public int xtransColorAt(int x, int y)</code></pre>
+<p>Returns the filter color at a pixel of the X-Trans pattern, which repeats every six pixels in both directions.</p>
+</section>
+<section class="symbol" id="RawMosaic.setXTransPattern">
+<h3><span class="kind">method</span> RawMosaic.setXTransPattern</h3>
+<pre class="signature"><code>public void setXTransPattern(Array&lt;int&gt; pattern36)</code></pre>
+<p>Sets the X-Trans pattern from 36 entries, each 0, 1 or 2. Throws otherwise.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LspCatalogEmitter · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>LspCatalogEmitter</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The documentation strings of the LSP builtin catalog.</p>
+<p>The editor catalog (<code>src/devex/lsp/catalog/generated.py</code>) carries one <code>doc</code> string per builtin member. <code>LspCatalogEmitter</code> writes the strings that come from <code>///</code> comments: the summary of every documented public member of every class in an exported module. The catalog generator reads the file it writes beside <code>src/language/builtins_docs.toml</code>.</p>
+<ul class="contents">
+<li><a href="#CatalogEntry"><code>CatalogEntry</code></a> <span class="kind">class</span> One <code>[[members]]</code> row of the catalog file.</li>
+<li><a href="#LspCatalogEmitter"><code>LspCatalogEmitter</code></a> <span class="kind">class</span> Renders a model's member summaries as the catalog's TOML file.</li>
+</ul>
+<section class="symbol" id="CatalogEntry">
+<h2><span class="kind">class</span> CatalogEntry</h2>
+<pre class="signature"><code>class CatalogEntry</code></pre>
+<p>One <code>[[members]]</code> row of the catalog file.</p>
+<section class="symbol" id="CatalogEntry.type">
+<h3><span class="kind">field</span> CatalogEntry.type</h3>
+<pre class="signature"><code>public string type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CatalogEntry.name">
+<h3><span class="kind">field</span> CatalogEntry.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CatalogEntry.doc">
+<h3><span class="kind">field</span> CatalogEntry.doc</h3>
+<pre class="signature"><code>public string doc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CatalogEntry.CatalogEntry">
+<h3><span class="kind">constructor</span> CatalogEntry.CatalogEntry</h3>
+<pre class="signature"><code>public CatalogEntry(string type, string name, string doc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CatalogEntry.before">
+<h3><span class="kind">method</span> CatalogEntry.before</h3>
+<pre class="signature"><code>public bool before(CatalogEntry other)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the entry to compare with</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether this entry sorts before <code>other</code></p>
+</section>
+</section>
+<section class="symbol" id="LspCatalogEmitter">
+<h2><span class="kind">class</span> LspCatalogEmitter</h2>
+<pre class="signature"><code>class LspCatalogEmitter</code></pre>
+<p>Renders a model's member summaries as the catalog's TOML file.</p>
+<section class="symbol" id="LspCatalogEmitter.model">
+<h3><span class="kind">field</span> LspCatalogEmitter.model</h3>
+<pre class="signature"><code>private DocModel model</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LspCatalogEmitter.LspCatalogEmitter">
+<h3><span class="kind">constructor</span> LspCatalogEmitter.LspCatalogEmitter</h3>
+<pre class="signature"><code>public LspCatalogEmitter(DocModel model)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LspCatalogEmitter.entries">
+<h3><span class="kind">method</span> LspCatalogEmitter.entries</h3>
+<pre class="signature"><code>public Vector&lt;CatalogEntry&gt; entries()</code></pre>
+<h4>Returns</h4>
+<p>the documented members, sorted by type then name, each once</p>
+</section>
+<section class="symbol" id="LspCatalogEmitter.add">
+<h3><span class="kind">method</span> LspCatalogEmitter.add</h3>
+<pre class="signature"><code>private void add(Vector&lt;CatalogEntry&gt; entries, string type, DocSymbol member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LspCatalogEmitter.quoted">
+<h3><span class="kind">method</span> LspCatalogEmitter.quoted</h3>
+<pre class="signature"><code>class string quoted(string text)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>any text</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>text</code> as a TOML basic string, quotes included</p>
+</section>
+<section class="symbol" id="LspCatalogEmitter.render">
+<h3><span class="kind">method</span> LspCatalogEmitter.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<h4>Returns</h4>
+<p>the text of the catalog file</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

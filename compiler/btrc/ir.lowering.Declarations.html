@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Declarations · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Declarations</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#TupleShapeScan"><code>TupleShapeScan</code></a> <span class="kind">class</span> </li>
+<li><a href="#DeclarationLowerer"><code>DeclarationLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="TupleShapeScan">
+<h2><span class="kind">class</span> TupleShapeScan</h2>
+<pre class="signature"><code>class TupleShapeScan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TupleShapeScan.seen">
+<h3><span class="kind">field</span> TupleShapeScan.seen</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; seen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.order">
+<h3><span class="kind">field</span> TupleShapeScan.order</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; order</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.tupleTypes">
+<h3><span class="kind">field</span> TupleShapeScan.tupleTypes</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; tupleTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.substitutions">
+<h3><span class="kind">field</span> TupleShapeScan.substitutions</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; substitutions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.unbound">
+<h3><span class="kind">field</span> TupleShapeScan.unbound</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; unbound</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.varTypes">
+<h3><span class="kind">field</span> TupleShapeScan.varTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; varTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.TupleShapeScan">
+<h3><span class="kind">constructor</span> TupleShapeScan.TupleShapeScan</h3>
+<pre class="signature"><code>public TupleShapeScan()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.bindUnbound">
+<h3><span class="kind">method</span> TupleShapeScan.bindUnbound</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; bindUnbound(Vector&lt;string&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleShapeScan.namesUnbound">
+<h3><span class="kind">method</span> TupleShapeScan.namesUnbound</h3>
+<pre class="signature"><code>public bool namesUnbound(Node t)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DeclarationLowerer">
+<h2><span class="kind">class</span> DeclarationLowerer</h2>
+<pre class="signature"><code>class DeclarationLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DeclarationLowerer.analyzed">
+<h3><span class="kind">field</span> DeclarationLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.hostedAbi">
+<h3><span class="kind">field</span> DeclarationLowerer.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.semanticDeclarations">
+<h3><span class="kind">field</span> DeclarationLowerer.semanticDeclarations</h3>
+<pre class="signature"><code>private DeclarationRegistry semanticDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.managedValues">
+<h3><span class="kind">field</span> DeclarationLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.cycles">
+<h3><span class="kind">field</span> DeclarationLowerer.cycles</h3>
+<pre class="signature"><code>private CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.slotAdapters">
+<h3><span class="kind">field</span> DeclarationLowerer.slotAdapters</h3>
+<pre class="signature"><code>private TypedSlotAdapters slotAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.callableValues">
+<h3><span class="kind">field</span> DeclarationLowerer.callableValues</h3>
+<pre class="signature"><code>private CallableValueSemantics callableValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.callableBoundaries">
+<h3><span class="kind">field</span> DeclarationLowerer.callableBoundaries</h3>
+<pre class="signature"><code>private CallableBoundaryPolicy callableBoundaries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.context">
+<h3><span class="kind">field</span> DeclarationLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.managedLifetime">
+<h3><span class="kind">field</span> DeclarationLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.managedTypes">
+<h3><span class="kind">field</span> DeclarationLowerer.managedTypes</h3>
+<pre class="signature"><code>private ManagedTypeLowerer managedTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.cycleBoundaries">
+<h3><span class="kind">field</span> DeclarationLowerer.cycleBoundaries</h3>
+<pre class="signature"><code>private CycleBoundaryLowerer cycleBoundaries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.cycleReturns">
+<h3><span class="kind">field</span> DeclarationLowerer.cycleReturns</h3>
+<pre class="signature"><code>private CycleReturnBoundaryLowerer cycleReturns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.cTypes">
+<h3><span class="kind">field</span> DeclarationLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.functions">
+<h3><span class="kind">field</span> DeclarationLowerer.functions</h3>
+<pre class="signature"><code>private FunctionLowerer functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.expressions">
+<h3><span class="kind">field</span> DeclarationLowerer.expressions</h3>
+<pre class="signature"><code>private ExpressionLowerer expressions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.nativeC">
+<h3><span class="kind">field</span> DeclarationLowerer.nativeC</h3>
+<pre class="signature"><code>private CNativeLowerer nativeC</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.nativeCpp">
+<h3><span class="kind">field</span> DeclarationLowerer.nativeCpp</h3>
+<pre class="signature"><code>private CppNativeLowerer nativeCpp</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.nativeJava">
+<h3><span class="kind">field</span> DeclarationLowerer.nativeJava</h3>
+<pre class="signature"><code>private JavaNativeLowerer nativeJava</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.nativeObjc">
+<h3><span class="kind">field</span> DeclarationLowerer.nativeObjc</h3>
+<pre class="signature"><code>private ObjcNativeLowerer nativeObjc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.DeclarationLowerer">
+<h3><span class="kind">constructor</span> DeclarationLowerer.DeclarationLowerer</h3>
+<pre class="signature"><code>public DeclarationLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry semanticDeclarations, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, CTypeLowerer cTypes, FunctionLowerer functions, ExpressionLowerer expressions, CNativeLowerer nativeC, CppNativeLowerer nativeCpp, JavaNativeLowerer nativeJava, ObjcNativeLowerer nativeObjc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lexicalBindingCName">
+<h3><span class="kind">method</span> DeclarationLowerer.lexicalBindingCName</h3>
+<pre class="signature"><code>private string lexicalBindingCName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.compactPackDirective">
+<h3><span class="kind">method</span> DeclarationLowerer.compactPackDirective</h3>
+<pre class="signature"><code>private string compactPackDirective(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.packPushAlignment">
+<h3><span class="kind">method</span> DeclarationLowerer.packPushAlignment</h3>
+<pre class="signature"><code>private int packPushAlignment(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.packPop">
+<h3><span class="kind">method</span> DeclarationLowerer.packPop</h3>
+<pre class="signature"><code>private bool packPop(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.isPackPragma">
+<h3><span class="kind">method</span> DeclarationLowerer.isPackPragma</h3>
+<pre class="signature"><code>private bool isPackPragma(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.supportedPackAlignment">
+<h3><span class="kind">method</span> DeclarationLowerer.supportedPackAlignment</h3>
+<pre class="signature"><code>private bool supportedPackAlignment(int alignment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.packAlignments">
+<h3><span class="kind">method</span> DeclarationLowerer.packAlignments</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; packAlignments(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitNativeDeclaration">
+<h3><span class="kind">method</span> DeclarationLowerer.emitNativeDeclaration</h3>
+<pre class="signature"><code>private void emitNativeDeclaration(FeNativeImportedDeclaration imported, IRModule m, Map&lt;string, bool&gt; nativeAdapters, Map&lt;string, bool&gt; nativeConstants)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitDeclaration">
+<h3><span class="kind">method</span> DeclarationLowerer.emitDeclaration</h3>
+<pre class="signature"><code>private void emitDeclaration(Node d, IRModule m, Map&lt;string, bool&gt; externallyDefinedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lowerTypedefDef">
+<h3><span class="kind">method</span> DeclarationLowerer.lowerTypedefDef</h3>
+<pre class="signature"><code>public IRTypedefDef lowerTypedefDef(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitTypedefs">
+<h3><span class="kind">method</span> DeclarationLowerer.emitTypedefs</h3>
+<pre class="signature"><code>public void emitTypedefs(Node program, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitEnums">
+<h3><span class="kind">method</span> DeclarationLowerer.emitEnums</h3>
+<pre class="signature"><code>public void emitEnums(Node prog, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitDeclarations">
+<h3><span class="kind">method</span> DeclarationLowerer.emitDeclarations</h3>
+<pre class="signature"><code>public void emitDeclarations(Node prog, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitStructDefinitions">
+<h3><span class="kind">method</span> DeclarationLowerer.emitStructDefinitions</h3>
+<pre class="signature"><code>public void emitStructDefinitions(Node prog, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitEnumDecl">
+<h3><span class="kind">method</span> DeclarationLowerer.emitEnumDecl</h3>
+<pre class="signature"><code>public void emitEnumDecl(Node d, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitRichEnumDecl">
+<h3><span class="kind">method</span> DeclarationLowerer.emitRichEnumDecl</h3>
+<pre class="signature"><code>public void emitRichEnumDecl(Node d, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.enumToStringFn">
+<h3><span class="kind">method</span> DeclarationLowerer.enumToStringFn</h3>
+<pre class="signature"><code>public IRFunction enumToStringFn(string name, Vector&lt;Node&gt; items, bool rich)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitStructDecl">
+<h3><span class="kind">method</span> DeclarationLowerer.emitStructDecl</h3>
+<pre class="signature"><code>public void emitStructDecl(Node d, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.recordFields">
+<h3><span class="kind">method</span> DeclarationLowerer.recordFields</h3>
+<pre class="signature"><code>private Vector&lt;IRStructField&gt; recordFields(Node record, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGlobalVar">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGlobalVar</h3>
+<pre class="signature"><code>public void emitGlobalVar(Node d, IRModule m, bool forceExternal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitPreprocessor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitPreprocessor</h3>
+<pre class="signature"><code>public void emitPreprocessor(Node d, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.parentSymbol">
+<h3><span class="kind">method</span> DeclarationLowerer.parentSymbol</h3>
+<pre class="signature"><code>private string parentSymbol(Node decl, Vector&lt;Node&gt; classArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.ancestorSymbol">
+<h3><span class="kind">method</span> DeclarationLowerer.ancestorSymbol</h3>
+<pre class="signature"><code>private string ancestorSymbol(string childName, Vector&lt;Node&gt; childArgs, string ancestorName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.constructorHasSuperCall">
+<h3><span class="kind">method</span> DeclarationLowerer.constructorHasSuperCall</h3>
+<pre class="signature"><code>private bool constructorHasSuperCall(Node? ctor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.constructorHasLeadingSuper">
+<h3><span class="kind">method</span> DeclarationLowerer.constructorHasLeadingSuper</h3>
+<pre class="signature"><code>private bool constructorHasLeadingSuper(Node? ctor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendParentFieldsRecursive">
+<h3><span class="kind">method</span> DeclarationLowerer.appendParentFieldsRecursive</h3>
+<pre class="signature"><code>private void appendParentFieldsRecursive(string cls, Vector&lt;Node&gt; clsArgs, IRStructDef sd, Map&lt;string, bool&gt; visited)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGenericInstance">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGenericInstance</h3>
+<pre class="signature"><code>public void emitGenericInstance(GenInstance inst, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitReferencedInterfaces">
+<h3><span class="kind">method</span> DeclarationLowerer.emitReferencedInterfaces</h3>
+<pre class="signature"><code>public void emitReferencedInterfaces(Node program, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectCallees">
+<h3><span class="kind">method</span> DeclarationLowerer.collectCallees</h3>
+<pre class="signature"><code>private void collectCallees(IRNode? root, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitInterface">
+<h3><span class="kind">method</span> DeclarationLowerer.emitInterface</h3>
+<pre class="signature"><code>private void emitInterface(string name, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitInterfaceBindings">
+<h3><span class="kind">method</span> DeclarationLowerer.emitInterfaceBindings</h3>
+<pre class="signature"><code>private int emitInterfaceBindings(string emittedName, Node declaration, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitClassDecl">
+<h3><span class="kind">method</span> DeclarationLowerer.emitClassDecl</h3>
+<pre class="signature"><code>public void emitClassDecl(Node decl, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitClassStruct">
+<h3><span class="kind">method</span> DeclarationLowerer.emitClassStruct</h3>
+<pre class="signature"><code>public void emitClassStruct(Node decl, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitMethodForwardDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.emitMethodForwardDecls</h3>
+<pre class="signature"><code>public void emitMethodForwardDecls(Node decl, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitConstructor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitConstructor</h3>
+<pre class="signature"><code>public void emitConstructor(Node decl, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitAllocatingConstructor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitAllocatingConstructor</h3>
+<pre class="signature"><code>private void emitAllocatingConstructor(Node decl, Node? ctor, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.ctorVarTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.ctorVarTypes</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; ctorVarTypes(Node decl, Node? ctor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.classIsUi">
+<h3><span class="kind">method</span> DeclarationLowerer.classIsUi</h3>
+<pre class="signature"><code>private bool classIsUi(string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.classNeedsWeakDetach">
+<h3><span class="kind">method</span> DeclarationLowerer.classNeedsWeakDetach</h3>
+<pre class="signature"><code>private bool classNeedsWeakDetach(string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitDestructor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitDestructor</h3>
+<pre class="signature"><code>public bool emitDestructor(Node decl, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitVisitor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitVisitor</h3>
+<pre class="signature"><code>public void emitVisitor(string name, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitFieldReleases">
+<h3><span class="kind">method</span> DeclarationLowerer.emitFieldReleases</h3>
+<pre class="signature"><code>public bool emitFieldReleases(string cls, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lowerArrayFieldBound">
+<h3><span class="kind">method</span> DeclarationLowerer.lowerArrayFieldBound</h3>
+<pre class="signature"><code>private IRNode lowerArrayFieldBound(Node arraySize)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lowerGenericArrayFieldBounds">
+<h3><span class="kind">method</span> DeclarationLowerer.lowerGenericArrayFieldBounds</h3>
+<pre class="signature"><code>private Map&lt;string, IRNode&gt; lowerGenericArrayFieldBounds(GenInstance inst)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lowerMethod">
+<h3><span class="kind">method</span> DeclarationLowerer.lowerMethod</h3>
+<pre class="signature"><code>public IRFunction lowerMethod(Node decl, Node method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitAutoPropertyStore">
+<h3><span class="kind">method</span> DeclarationLowerer.emitAutoPropertyStore</h3>
+<pre class="signature"><code>private void emitAutoPropertyStore(Node propertyType, IRNode target, IRNode value, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitAutoStaticPropertyStore">
+<h3><span class="kind">method</span> DeclarationLowerer.emitAutoStaticPropertyStore</h3>
+<pre class="signature"><code>private void emitAutoStaticPropertyStore(Node propertyType, IRNode target, IRNode value, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitProperty">
+<h3><span class="kind">method</span> DeclarationLowerer.emitProperty</h3>
+<pre class="signature"><code>public void emitProperty(Node decl, Node prop, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitInheritedMethods">
+<h3><span class="kind">method</span> DeclarationLowerer.emitInheritedMethods</h3>
+<pre class="signature"><code>public void emitInheritedMethods(Node decl, Map&lt;string, bool&gt; ownMethods, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGenericInheritedMethods">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGenericInheritedMethods</h3>
+<pre class="signature"><code>private void emitGenericInheritedMethods(GenInstance inst, Node decl, Map&lt;string, bool&gt; ownMethods, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGenericInheritedProperties">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGenericInheritedProperties</h3>
+<pre class="signature"><code>private void emitGenericInheritedProperties(GenInstance inst, Node decl, Map&lt;string, bool&gt; ownProperties, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendEnumToStringForwardDecl">
+<h3><span class="kind">method</span> DeclarationLowerer.appendEnumToStringForwardDecl</h3>
+<pre class="signature"><code>public void appendEnumToStringForwardDecl(Node declaration, Vector&lt;IRFunctionDecl&gt; destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendRichEnumForwardDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.appendRichEnumForwardDecls</h3>
+<pre class="signature"><code>public void appendRichEnumForwardDecls(Node declaration, Vector&lt;IRFunctionDecl&gt; destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitForwardDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.emitForwardDecls</h3>
+<pre class="signature"><code>public void emitForwardDecls(Node prog, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.tupleScanGlobals">
+<h3><span class="kind">method</span> DeclarationLowerer.tupleScanGlobals</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; tupleScanGlobals()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.cloneTupleScanVars">
+<h3><span class="kind">method</span> DeclarationLowerer.cloneTupleScanVars</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; cloneTupleScanVars(Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.bindCallableTupleParams">
+<h3><span class="kind">method</span> DeclarationLowerer.bindCallableTupleParams</h3>
+<pre class="signature"><code>private void bindCallableTupleParams(Node callable, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitTupleStructs">
+<h3><span class="kind">method</span> DeclarationLowerer.emitTupleStructs</h3>
+<pre class="signature"><code>public void emitTupleStructs(Node prog, IRModule m)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.canonicalTupleShapes">
+<h3><span class="kind">method</span> DeclarationLowerer.canonicalTupleShapes</h3>
+<pre class="signature"><code>private TupleShapeScan canonicalTupleShapes(TupleShapeScan discovered)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectClassTupleTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.collectClassTupleTypes</h3>
+<pre class="signature"><code>private void collectClassTupleTypes(Node declaration, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectTupleTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.collectTupleTypes</h3>
+<pre class="signature"><code>public void collectTupleTypes(Node? t, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.recordTupleShapes">
+<h3><span class="kind">method</span> DeclarationLowerer.recordTupleShapes</h3>
+<pre class="signature"><code>private void recordTupleShapes(Node t, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectTupleTypesBody">
+<h3><span class="kind">method</span> DeclarationLowerer.collectTupleTypesBody</h3>
+<pre class="signature"><code>public void collectTupleTypesBody(Node? n, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.pushTupleList">
+<h3><span class="kind">method</span> DeclarationLowerer.pushTupleList</h3>
+<pre class="signature"><code>private void pushTupleList(Vector&lt;Node&gt; nodes, Vector&lt;Node&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectTupleNode">
+<h3><span class="kind">method</span> DeclarationLowerer.collectTupleNode</h3>
+<pre class="signature"><code>private void collectTupleNode(Node n, Vector&lt;Node&gt; pending, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectSignatureTupleTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.collectSignatureTupleTypes</h3>
+<pre class="signature"><code>private void collectSignatureTupleTypes(Node callable, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.collectTupleTypesList">
+<h3><span class="kind">method</span> DeclarationLowerer.collectTupleTypesList</h3>
+<pre class="signature"><code>private void collectTupleTypesList(Vector&lt;Node&gt; nodes, TupleShapeScan scan)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitInheritedPropertyForwardDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.emitInheritedPropertyForwardDecls</h3>
+<pre class="signature"><code>private void emitInheritedPropertyForwardDecls(Node declaration, Map&lt;string, bool&gt; ownProperties, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitInheritedProperties">
+<h3><span class="kind">method</span> DeclarationLowerer.emitInheritedProperties</h3>
+<pre class="signature"><code>private void emitInheritedProperties(Node declaration, Map&lt;string, bool&gt; ownProperties, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.genericPropertyVarTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.genericPropertyVarTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; genericPropertyVarTypes(GenInstance instance, Node property, Map&lt;string, Node&gt; typeMap, bool includeValue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGenericPropertyForwardDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGenericPropertyForwardDecls</h3>
+<pre class="signature"><code>private void emitGenericPropertyForwardDecls(GenInstance instance, Node member, Map&lt;string, Node&gt; typeMap, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitGenericProperties">
+<h3><span class="kind">method</span> DeclarationLowerer.emitGenericProperties</h3>
+<pre class="signature"><code>private void emitGenericProperties(GenInstance instance, Node member, Map&lt;string, Node&gt; typeMap, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.buildDestructorHook">
+<h3><span class="kind">method</span> DeclarationLowerer.buildDestructorHook</h3>
+<pre class="signature"><code>private IRFunction buildDestructorHook(string ownerName, Vector&lt;IRNode&gt; body, string selfTypeName = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.genericInitializerVarTypes">
+<h3><span class="kind">method</span> DeclarationLowerer.genericInitializerVarTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; genericInitializerVarTypes(GenInstance instance, Node? constructor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.instanceInitializerFieldType">
+<h3><span class="kind">method</span> DeclarationLowerer.instanceInitializerFieldType</h3>
+<pre class="signature"><code>private Node instanceInitializerFieldType(Node field, bool generic, Map&lt;string, Node&gt; typeMap)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.rejectInstanceArrayDefaultAtCodegen">
+<h3><span class="kind">method</span> DeclarationLowerer.rejectInstanceArrayDefaultAtCodegen</h3>
+<pre class="signature"><code>private void rejectInstanceArrayDefaultAtCodegen(Node field, Node fieldType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendFieldInitialization">
+<h3><span class="kind">method</span> DeclarationLowerer.appendFieldInitialization</h3>
+<pre class="signature"><code>private void appendFieldInitialization(string owner, Node declaration, Node? constructor, Vector&lt;IRNode&gt; fieldStatements, bool isStatic, bool hasSuperCall, IRModule m, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.parametersShadowFieldInitializers">
+<h3><span class="kind">method</span> DeclarationLowerer.parametersShadowFieldInitializers</h3>
+<pre class="signature"><code>private bool parametersShadowFieldInitializers(Node declaration, Node? constructor, bool hasSuperCall = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendInheritedFieldInitializersFor">
+<h3><span class="kind">method</span> DeclarationLowerer.appendInheritedFieldInitializersFor</h3>
+<pre class="signature"><code>private void appendInheritedFieldInitializersFor(Node declaration, Vector&lt;Node&gt; classArgs, Map&lt;string, Node&gt; variables, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.appendInstanceFieldInitializers">
+<h3><span class="kind">method</span> DeclarationLowerer.appendInstanceFieldInitializers</h3>
+<pre class="signature"><code>private void appendInstanceFieldInitializers(Node declaration, Map&lt;string, Node&gt; variables, bool generic, Map&lt;string, Node&gt; typeMap, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorSpace">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorSpace</h3>
+<pre class="signature"><code>private bool preprocessorSpace(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorIdentifierStart">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorIdentifierStart</h3>
+<pre class="signature"><code>private bool preprocessorIdentifierStart(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorIdentifierPart">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorIdentifierPart</h3>
+<pre class="signature"><code>private bool preprocessorIdentifierPart(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorTrigraphSuffix">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorTrigraphSuffix</h3>
+<pre class="signature"><code>private bool preprocessorTrigraphSuffix(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.containsPreprocessorTrigraph">
+<h3><span class="kind">method</span> DeclarationLowerer.containsPreprocessorTrigraph</h3>
+<pre class="signature"><code>private bool containsPreprocessorTrigraph(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorTrimLeft">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorTrimLeft</h3>
+<pre class="signature"><code>private string preprocessorTrimLeft(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorTrim">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorTrim</h3>
+<pre class="signature"><code>private string preprocessorTrim(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.preprocessorFail">
+<h3><span class="kind">method</span> DeclarationLowerer.preprocessorFail</h3>
+<pre class="signature"><code>private void preprocessorFail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.validPreprocessorIdentifier">
+<h3><span class="kind">method</span> DeclarationLowerer.validPreprocessorIdentifier</h3>
+<pre class="signature"><code>private bool validPreprocessorIdentifier(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.validIncludeHeader">
+<h3><span class="kind">method</span> DeclarationLowerer.validIncludeHeader</h3>
+<pre class="signature"><code>private bool validIncludeHeader(string header)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.requireSystemInclude">
+<h3><span class="kind">method</span> DeclarationLowerer.requireSystemInclude</h3>
+<pre class="signature"><code>public void requireSystemInclude(IRModule module, string header)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.addStandardPreprocessorDecls">
+<h3><span class="kind">method</span> DeclarationLowerer.addStandardPreprocessorDecls</h3>
+<pre class="signature"><code>public void addStandardPreprocessorDecls(IRModule module, Map&lt;string, string&gt; nativeDefines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.parseIncludeDirective">
+<h3><span class="kind">method</span> DeclarationLowerer.parseIncludeDirective</h3>
+<pre class="signature"><code>private IRPreprocessorDecl parseIncludeDirective(string payload, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.parseMacroParameters">
+<h3><span class="kind">method</span> DeclarationLowerer.parseMacroParameters</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; parseMacroParameters(string value, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.parseMacroDirective">
+<h3><span class="kind">method</span> DeclarationLowerer.parseMacroDirective</h3>
+<pre class="signature"><code>private IRPreprocessorDecl parseMacroDirective(string payload, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.undefName">
+<h3><span class="kind">method</span> DeclarationLowerer.undefName</h3>
+<pre class="signature"><code>private string undefName(string payload, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.lowerPreprocessorDirective">
+<h3><span class="kind">method</span> DeclarationLowerer.lowerPreprocessorDirective</h3>
+<pre class="signature"><code>private void lowerPreprocessorDirective(string sourceText, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitClassStaticFields">
+<h3><span class="kind">method</span> DeclarationLowerer.emitClassStaticFields</h3>
+<pre class="signature"><code>private void emitClassStaticFields(Node declaration, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.emitClassStaticFieldsFor">
+<h3><span class="kind">method</span> DeclarationLowerer.emitClassStaticFieldsFor</h3>
+<pre class="signature"><code>private void emitClassStaticFieldsFor(Node declaration, string emittedName, bool generic, Map&lt;string, Node&gt; typeMap, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.field">
+<h3><span class="kind">method</span> DeclarationLowerer.field</h3>
+<pre class="signature"><code>private IRStructField field(Node member, string storage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.genericField">
+<h3><span class="kind">method</span> DeclarationLowerer.genericField</h3>
+<pre class="signature"><code>private IRStructField genericField(Node member, string storage, Map&lt;string, Node&gt; typeMap)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationLowerer.resolvedField">
+<h3><span class="kind">method</span> DeclarationLowerer.resolvedField</h3>
+<pre class="signature"><code>private IRStructField resolvedField(Node fieldType, string storage, bool generic, Map&lt;string, Node&gt; typeMap)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

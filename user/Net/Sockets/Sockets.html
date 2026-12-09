@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sockets · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li class="current"><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+<ul>
+<li><a href="../../Net/Sockets/IPv4Address.html">IPv4Address</a></li>
+<li><a href="../../Net/Sockets/Sockets.html">Sockets</a></li>
+<li><a href="../../Net/Sockets/TCPListener.html">TCPListener</a></li>
+<li><a href="../../Net/Sockets/TCPStream.html">TCPStream</a></li>
+</ul>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Sockets</h1>
+<p class="crumbs"><a href="../../Net/Sockets/index.html">Net.Sockets</a></p>
+<pre class="import"><code>import Library.Net.Sockets;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>IPv4 addresses and TCP connections, imported as one group.</p>
+<p><code>import Library.Net.Sockets;</code> brings in <code>IPv4Address</code>, <code>TCPListener</code> and <code>TCPStream</code>. A program that only handles addresses imports <code>Library.Net.Sockets.IPv4Address</code>, which has no socket code and builds on every target.</p>
+<h4>Example: A request and a reply over loopback</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.Sockets;
+
+TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+TCPStream client = TCPStream.connect(IPv4Address.loopback(), listener.port(), 2000);
+TCPStream? server = listener.accept(2000);
+if (server == null) { return 1; }
+if (!client.writeBytes(Bytes.fromString(&quot;ping&quot;), 2000) || !client.finishWriting()) { return 1; }
+Bytes? request = server.readExactBytes(4, 2000);
+if (request == null || request.toString() != &quot;ping&quot;) { return 1; }
+if (!server.writeBytes(Bytes.fromString(&quot;pong&quot;), 2000)) { return 1; }
+Bytes? reply = client.readExactBytes(4, 2000);
+if (reply == null || reply.toString() != &quot;pong&quot;) { return 1; }
+client.close();
+server.close();
+listener.close();</code></pre>
+<ul class="contents">
+<li><a href="#SocketPrimitives"><code>SocketPrimitives</code></a> <span class="kind">class</span> Socket operations on raw handles, for code that keeps its own sockets instead of <code>TCPStream</code> and <code>TCPListener</code> objects.</li>
+</ul>
+<section class="symbol" id="SocketPrimitives">
+<h2><span class="kind">class</span> SocketPrimitives</h2>
+<pre class="signature"><code>class SocketPrimitives</code></pre>
+<p>Socket operations on raw handles, for code that keeps its own sockets instead of <code>TCPStream</code> and <code>TCPListener</code> objects.</p>
+<p><code>Library.Net.HTTP</code> uses these for its server and its first-party client transports. A handle is a file descriptor on the Unix systems and a token of the Windows provider's socket registry on Windows; either way it is valid only for these calls and the classes of this package. Handles from <code>openListener</code> and <code>acceptConnection</code> are nonblocking and not inherited by child processes, and the caller closes them with <code>closeConnection</code>.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A handle is a registry token, not a Winsock <code>SOCKET</code>, so it cannot be passed to other Windows APIs.</p>
+<h4>Example: A raw listener and one connection</h4>
+<pre class="example"><code>import Library.Core.Time.Timer;
+import Library.Net.Sockets;
+
+int listener = SocketPrimitives.openListener(0, false);
+if (listener &lt; 0) { return 1; }
+int port = SocketPrimitives.localPort(listener);
+TCPStream client = TCPStream.connect(IPv4Address.loopback(), port, 2000);
+int connection = SocketPrimitives.acceptConnection(listener, MonotonicClock.deadlineAfter(2000LL));
+bool ok = port &gt; 0 &amp;&amp; connection &gt;= 0;
+SocketPrimitives.closeConnection(connection);
+SocketPrimitives.closeConnection(listener);
+client.close();
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="SocketPrimitives.openListener">
+<h3><span class="kind">method</span> SocketPrimitives.openListener</h3>
+<pre class="signature"><code>class int openListener(int port, bool bindAny)</code></pre>
+<p>Opens a listening socket on 127.0.0.1 or on every local address.</p>
+<p>The backlog is 64 connections.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>port</code></dt><dd>the port, or 0 to let the system choose one</dd>
+<dt><code>bindAny</code></dt><dd>true to listen on 0.0.0.0, false for 127.0.0.1 only</dd>
+</dl>
+<h4>Returns</h4>
+<p>the listener's handle, or -1 when the port is outside 0 to 65535 or the socket cannot be opened, bound or put in listening state</p>
+</section>
+<section class="symbol" id="SocketPrimitives.acceptConnection">
+<h3><span class="kind">method</span> SocketPrimitives.acceptConnection</h3>
+<pre class="signature"><code>class int acceptConnection(int listener, long long deadline)</code></pre>
+<p>Waits for the next connection on a listener.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>listener</code></dt><dd>a handle from <code>openListener</code></dd>
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline; one already past still takes a connection that is waiting</dd>
+</dl>
+<h4>Returns</h4>
+<p>the connection's handle, or -1 when none arrived before the deadline or accepting failed</p>
+</section>
+<section class="symbol" id="SocketPrimitives.closeConnection">
+<h3><span class="kind">method</span> SocketPrimitives.closeConnection</h3>
+<pre class="signature"><code>class void closeConnection(int descriptor)</code></pre>
+<p>Shuts a socket down in both directions and closes it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>the handle; a negative one is ignored</dd>
+</dl>
+</section>
+<section class="symbol" id="SocketPrimitives.shutdownSend">
+<h3><span class="kind">method</span> SocketPrimitives.shutdownSend</h3>
+<pre class="signature"><code>class bool shutdownSend(int descriptor)</code></pre>
+<p>Tells the peer no more bytes are coming; it reads end of input after everything already sent.</p>
+<h4>Returns</h4>
+<p>false for a negative handle or when the system refuses</p>
+</section>
+<section class="symbol" id="SocketPrimitives.localPort">
+<h3><span class="kind">method</span> SocketPrimitives.localPort</h3>
+<pre class="signature"><code>class int localPort(int descriptor)</code></pre>
+<p>The local port a listener or connection is bound to.</p>
+<h4>Returns</h4>
+<p>the port, or -1 for a negative or unknown handle</p>
+</section>
+<section class="symbol" id="SocketPrimitives.waitFor">
+<h3><span class="kind">method</span> SocketPrimitives.waitFor</h3>
+<pre class="signature"><code>class bool waitFor(int descriptor, short events, long long deadline)</code></pre>
+<p>Waits until a socket is ready for <code>events</code> or the deadline passes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>events</code></dt><dd>a poll mask: 1 for readable, 4 for writable, or both</dd>
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline; one already past still checks once without waiting</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the socket became ready, false at the deadline or on failure</p>
+</section>
+<section class="symbol" id="SocketPrimitives.configureDescriptor">
+<h3><span class="kind">method</span> SocketPrimitives.configureDescriptor</h3>
+<pre class="signature"><code>class bool configureDescriptor(int descriptor)</code></pre>
+<p>Makes a socket nonblocking and not inherited by child processes.</p>
+<h4>Returns</h4>
+<p>whether that succeeded; on Windows, whether the handle is an open socket of the registry, which already has both properties</p>
+</section>
+<section class="symbol" id="SocketPrimitives.receiveChunk">
+<h3><span class="kind">method</span> SocketPrimitives.receiveChunk</h3>
+<pre class="signature"><code>class int receiveChunk(int descriptor, Bytes into, int maximum)</code></pre>
+<p>Receives what has arrived, without waiting, and appends it to <code>into</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximum</code></dt><dd>the most bytes to take; at most 16384 are taken</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, 0 when the peer closed, -1 when nothing has arrived yet, or -2 on failure or bad arguments</p>
+</section>
+<section class="symbol" id="SocketPrimitives.sendSlice">
+<h3><span class="kind">method</span> SocketPrimitives.sendSlice</h3>
+<pre class="signature"><code>class int sendSlice(int descriptor, Bytes data, int offset, int length)</code></pre>
+<p>Sends what the socket accepts now from <code>length</code> bytes of <code>data</code> at <code>offset</code>, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>length</code></dt><dd>how many bytes to offer; at most 16384 are offered</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes sent, -1 when the socket cannot take any now, or -2 on failure or when the slice is not inside <code>data</code></p>
+</section>
+<section class="symbol" id="SocketPrimitives.sendStringSlice">
+<h3><span class="kind">method</span> SocketPrimitives.sendStringSlice</h3>
+<pre class="signature"><code>class int sendStringSlice(int descriptor, string text, int offset, int length)</code></pre>
+<p>Sends what the socket accepts now from <code>length</code> bytes of <code>text</code> at <code>offset</code>, without waiting.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>length</code></dt><dd>how many bytes to offer; at most 16384 are offered</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes sent, -1 when the socket cannot take any now, or -2 on failure or bad arguments</p>
+</section>
+<section class="symbol" id="SocketPrimitives.liveSockets">
+<h3><span class="kind">method</span> SocketPrimitives.liveSockets</h3>
+<pre class="signature"><code>class int liveSockets()</code></pre>
+<p>How many sockets the Windows provider's registry holds open, for leak checks.</p>
+<h4>Returns</h4>
+<p>the count on Windows; always 0 on the Unix systems, which keep no registry</p>
+</section>
+<section class="symbol" id="SocketPrimitives.socketStartups">
+<h3><span class="kind">method</span> SocketPrimitives.socketStartups</h3>
+<pre class="signature"><code>class int socketStartups()</code></pre>
+<p>How many times the Windows provider started Winsock.</p>
+<h4>Returns</h4>
+<p>the <code>WSAStartup</code> count on Windows; always 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="SocketPrimitives.socketCleanups">
+<h3><span class="kind">method</span> SocketPrimitives.socketCleanups</h3>
+<pre class="signature"><code>class int socketCleanups()</code></pre>
+<p>How many times the Windows provider shut Winsock down again.</p>
+<h4>Returns</h4>
+<p>the <code>WSACleanup</code> count on Windows; always 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="SocketPrimitives.isInheritable">
+<h3><span class="kind">method</span> SocketPrimitives.isInheritable</h3>
+<pre class="signature"><code>class bool isInheritable(int descriptor)</code></pre>
+<p>Whether a child process would inherit the socket.</p>
+<h4>Returns</h4>
+<p>the handle's inherit flag on Windows; always false on the Unix systems, which do not check</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

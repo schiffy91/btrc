@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPURenderPass · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPURenderPass</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPURenderPass;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Color and depth attachments and the draw commands that write to them.</p>
+<ul class="contents">
+<li><a href="#GPULoadAction"><code>GPULoadAction</code></a> <span class="kind">enum</span> How a render attachment's initial contents are treated when the pass begins.</li>
+<li><a href="#GPUIndexFormat"><code>GPUIndexFormat</code></a> <span class="kind">enum</span> Width of the unsigned indices in an indexed draw.</li>
+<li><a href="#GPURenderTargets"><code>GPURenderTargets</code></a> <span class="kind">class</span> The attachments of one render pass: color targets in order, an optional MSAA resolve of the last one added, and an optional depth target. Each call returns the targets, so calls chain. The textures are held until the pass ends.</li>
+<li><a href="#GPURenderPass"><code>GPURenderPass</code></a> <span class="kind">class</span> The open render pass of a GPUCommandBatch, from beginRenderPass until end(). The viewport starts as the whole target.</li>
+</ul>
+<section class="symbol" id="GPULoadAction">
+<h2><span class="kind">enum</span> GPULoadAction</h2>
+<pre class="signature"><code>enum GPULoadAction</code></pre>
+<p>How a render attachment's initial contents are treated when the pass begins.</p>
+<section class="symbol" id="GPULoadAction.GPU_LOAD_CLEAR">
+<h3><span class="kind">value</span> GPULoadAction.GPU_LOAD_CLEAR</h3>
+<pre class="signature"><code>GPU_LOAD_CLEAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPULoadAction.GPU_LOAD_KEEP">
+<h3><span class="kind">value</span> GPULoadAction.GPU_LOAD_KEEP</h3>
+<pre class="signature"><code>GPU_LOAD_KEEP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPULoadAction.GPU_LOAD_DISCARD">
+<h3><span class="kind">value</span> GPULoadAction.GPU_LOAD_DISCARD</h3>
+<pre class="signature"><code>GPU_LOAD_DISCARD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUIndexFormat">
+<h2><span class="kind">enum</span> GPUIndexFormat</h2>
+<pre class="signature"><code>enum GPUIndexFormat</code></pre>
+<p>Width of the unsigned indices in an indexed draw.</p>
+<section class="symbol" id="GPUIndexFormat.GPU_INDEX_UINT16">
+<h3><span class="kind">value</span> GPUIndexFormat.GPU_INDEX_UINT16</h3>
+<pre class="signature"><code>GPU_INDEX_UINT16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUIndexFormat.GPU_INDEX_UINT32">
+<h3><span class="kind">value</span> GPUIndexFormat.GPU_INDEX_UINT32</h3>
+<pre class="signature"><code>GPU_INDEX_UINT32</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPURenderTargets">
+<h2><span class="kind">class</span> GPURenderTargets</h2>
+<pre class="signature"><code>class GPURenderTargets</code></pre>
+<p>The attachments of one render pass: color targets in order, an optional MSAA resolve of the last one added, and an optional depth target. Each call returns the targets, so calls chain. The textures are held until the pass ends.</p>
+<h4>Example: Clear an offscreen color target</h4>
+<pre class="example"><code>import Library.GPU.GPURenderPass;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+var device = GPUDevice.openForCompute();
+var texture = GPUTexture2D.create(device, 64, 32, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET);
+var targets = GPURenderTargets().color(texture, GPU_LOAD_CLEAR, 0.0, 0.5, 1.0, 1.0);</code></pre>
+<section class="symbol" id="GPURenderTargets.GPURenderTargets">
+<h3><span class="kind">constructor</span> GPURenderTargets.GPURenderTargets</h3>
+<pre class="signature"><code>public GPURenderTargets()</code></pre>
+<p>Starts with an empty attachment descriptor.</p>
+</section>
+<section class="symbol" id="GPURenderTargets.color">
+<h3><span class="kind">method</span> GPURenderTargets.color</h3>
+<pre class="signature"><code>public GPURenderTargets color(GPUTexture2D target, GPULoadAction load = GPU_LOAD_CLEAR, double red = 0.0, double green = 0.0, double blue = 0.0, double alpha = 1.0)</code></pre>
+<p>Adds a two-dimensional color target with its load action and clear color.</p>
+</section>
+<section class="symbol" id="GPURenderTargets.colorLayer">
+<h3><span class="kind">method</span> GPURenderTargets.colorLayer</h3>
+<pre class="signature"><code>public GPURenderTargets colorLayer(GPUTexture2DArray target, int layer, GPULoadAction load = GPU_LOAD_CLEAR, double red = 0.0, double green = 0.0, double blue = 0.0, double alpha = 1.0)</code></pre>
+<p>Selects one array layer as a color target with its load action and clear color.</p>
+</section>
+<section class="symbol" id="GPURenderTargets.resolveInto">
+<h3><span class="kind">method</span> GPURenderTargets.resolveInto</h3>
+<pre class="signature"><code>public GPURenderTargets resolveInto(GPUTexture2D target)</code></pre>
+<p>The last color target added is multisampled and resolves into <code>target</code>, its single-sample twin; the multisampled texels are then discarded.</p>
+</section>
+<section class="symbol" id="GPURenderTargets.depthStencil">
+<h3><span class="kind">method</span> GPURenderTargets.depthStencil</h3>
+<pre class="signature"><code>public GPURenderTargets depthStencil(GPUTexture2D target, GPULoadAction load = GPU_LOAD_CLEAR, double depth = 1.0, int stencil = 0)</code></pre>
+<p>Adds a depth/stencil attachment and the values used when clearing it.</p>
+</section>
+<section class="symbol" id="GPURenderTargets.driverDescriptor">
+<h3><span class="kind">method</span> GPURenderTargets.driverDescriptor</h3>
+<pre class="signature"><code>public BtrcGpuRenderPassDescriptor driverDescriptor()</code></pre>
+<p>Returns the current attachment or pipeline description by value for a native driver call.</p>
+</section>
+</section>
+<section class="symbol" id="GPURenderPass">
+<h2><span class="kind">class</span> GPURenderPass</h2>
+<pre class="signature"><code>class GPURenderPass</code></pre>
+<p>The open render pass of a GPUCommandBatch, from beginRenderPass until end(). The viewport starts as the whole target.</p>
+<section class="symbol" id="GPURenderPass.driverBegin">
+<h3><span class="kind">method</span> GPURenderPass.driverBegin</h3>
+<pre class="signature"><code>class GPURenderPass driverBegin(GPUDevice device, BtrcGpuBatch* batch, GPURenderTargets targets)</code></pre>
+<p>For GPUCommandBatch: begins the pass in its driver batch.</p>
+</section>
+<section class="symbol" id="GPURenderPass.isOpen">
+<h3><span class="kind">method</span> GPURenderPass.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPURenderPass.setViewport">
+<h3><span class="kind">method</span> GPURenderPass.setViewport</h3>
+<pre class="signature"><code>public void setViewport(double x, double y, double width, double height, double minDepth = 0.0, double maxDepth = 1.0)</code></pre>
+<p>Sets the pixel viewport and the minimum and maximum depth used for subsequent draws.</p>
+</section>
+<section class="symbol" id="GPURenderPass.setScissor">
+<h3><span class="kind">method</span> GPURenderPass.setScissor</h3>
+<pre class="signature"><code>public void setScissor(int x, int y, int width, int height)</code></pre>
+<p>Clips subsequent draws to the specified rectangle in attachment pixels.</p>
+</section>
+<section class="symbol" id="GPURenderPass.setStencilReference">
+<h3><span class="kind">method</span> GPURenderPass.setStencilReference</h3>
+<pre class="signature"><code>public void setStencilReference(int reference)</code></pre>
+<p>Sets the reference value for subsequent stencil comparisons.</p>
+</section>
+<section class="symbol" id="GPURenderPass.setVertexBuffer">
+<h3><span class="kind">method</span> GPURenderPass.setVertexBuffer</h3>
+<pre class="signature"><code>public void setVertexBuffer(int index, IGPUBuffer buffer, long byteOffset = 0)</code></pre>
+<p>The buffer feeds the <code>index</code>th <code>@vertexInput</code> parameter.</p>
+</section>
+<section class="symbol" id="GPURenderPass.setIndexBuffer">
+<h3><span class="kind">method</span> GPURenderPass.setIndexBuffer</h3>
+<pre class="signature"><code>public void setIndexBuffer(IGPUBuffer buffer, GPUIndexFormat format, long byteOffset = 0)</code></pre>
+<p>Binds an index buffer at a byte offset and selects the unsigned index width.</p>
+</section>
+<section class="symbol" id="GPURenderPass.draw">
+<h3><span class="kind">method</span> GPURenderPass.draw</h3>
+<pre class="signature"><code>public void draw(GPURenderPipeline pipeline, int vertexCount, int instanceCount, GPUArguments arguments)</code></pre>
+<p>Typed GPU calls, render form (gpu-native.md, 2.10): the arguments after the declared ones bind the pipeline's vertex and pixel parameters.</p>
+</section>
+<section class="symbol" id="GPURenderPass.drawIndexed">
+<h3><span class="kind">method</span> GPURenderPass.drawIndexed</h3>
+<pre class="signature"><code>public void drawIndexed(GPURenderPipeline pipeline, int indexCount, int instanceCount, int firstIndex, int baseVertex, GPUArguments arguments)</code></pre>
+<p>Records an indexed draw using the bound index buffer, base vertex and shader arguments.</p>
+</section>
+<section class="symbol" id="GPURenderPass.drawIndirect">
+<h3><span class="kind">method</span> GPURenderPass.drawIndirect</h3>
+<pre class="signature"><code>public void drawIndirect(GPURenderPipeline pipeline, IGPUBuffer draws, long byteOffset, int drawCount, GPUArguments arguments)</code></pre>
+<p><code>drawCount</code> draws of four uint words each (vertex count, instance count, first vertex, first instance), packed from <code>byteOffset</code>.</p>
+</section>
+<section class="symbol" id="GPURenderPass.drawIndexedIndirect">
+<h3><span class="kind">method</span> GPURenderPass.drawIndexedIndirect</h3>
+<pre class="signature"><code>public void drawIndexedIndirect(GPURenderPipeline pipeline, IGPUBuffer draws, long byteOffset, int drawCount, GPUArguments arguments)</code></pre>
+<p><code>drawCount</code> draws of five words each (index count, instance count, first index, base vertex, first instance), packed from <code>byteOffset</code>.</p>
+</section>
+<section class="symbol" id="GPURenderPass.end">
+<h3><span class="kind">method</span> GPURenderPass.end</h3>
+<pre class="signature"><code>public void end()</code></pre>
+<p>Ends the pass. Idempotent; the batch's submit ends an open pass.</p>
+</section>
+<section class="symbol" id="GPURenderPass.device">
+<h3><span class="kind">method</span> GPURenderPass.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPURenderPass.driverBatch">
+<h3><span class="kind">method</span> GPURenderPass.driverBatch</h3>
+<pre class="signature"><code>public BtrcGpuBatch* driverBatch()</code></pre>
+<p>For the legacy WGSL-string classes: the batch while the pass is open.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

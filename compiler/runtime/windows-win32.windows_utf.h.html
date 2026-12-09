@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>windows-win32.windows_utf.h · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li class="current"><a href="../runtime/index.html">runtime</a>
+<ul>
+<li><a href="../runtime/core.arc.c.html">core.arc.c</a></li>
+<li><a href="../runtime/core.arc.h.html">core.arc.h</a></li>
+<li><a href="../runtime/core.btrc_gpu_backend_defaults.h.html">core.btrc_gpu_backend_defaults.h</a></li>
+<li><a href="../runtime/core.btrc_rt.h.html">core.btrc_rt.h</a></li>
+<li><a href="../runtime/core.core.c.html">core.core.c</a></li>
+<li><a href="../runtime/core.cycles.c.html">core.cycles.c</a></li>
+<li><a href="../runtime/core.errors.c.html">core.errors.c</a></li>
+<li><a href="../runtime/core.gpu.c.html">core.gpu.c</a></li>
+<li><a href="../runtime/core.mutex.c.html">core.mutex.c</a></li>
+<li><a href="../runtime/core.os.c.html">core.os.c</a></li>
+<li><a href="../runtime/core.process.c.html">core.process.c</a></li>
+<li><a href="../runtime/core.strings.c.html">core.strings.c</a></li>
+<li><a href="../runtime/core.threads.c.html">core.threads.c</a></li>
+<li><a href="../runtime/gpu.btrc_gpu.c.html">gpu.btrc_gpu.c</a></li>
+<li><a href="../runtime/gpu.btrc_gpu_backend_access.h.html">gpu.btrc_gpu_backend_access.h</a></li>
+<li><a href="../runtime/gpu.btrc_gpu_backends.h.html">gpu.btrc_gpu_backends.h</a></li>
+<li><a href="../runtime/gpu.btrc_gpu_driver.h.html">gpu.btrc_gpu_driver.h</a></li>
+<li><a href="../runtime/gpu.btrc_gpu_spirv_fuse.c.html">gpu.btrc_gpu_spirv_fuse.c</a></li>
+<li><a href="../runtime/gpu.btrc_gpu_spirv_fuse.h.html">gpu.btrc_gpu_spirv_fuse.h</a></li>
+<li><a href="../runtime/gpu.gpu_telemetry_bridge.h.html">gpu.gpu_telemetry_bridge.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_compat.h.html">windows-posix.btrc_win_compat.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_errors.h.html">windows-posix.btrc_win_errors.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_match_bytes.h.html">windows-posix.btrc_win_match_bytes.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_realpath.h.html">windows-posix.btrc_win_realpath.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_regex_atom.h.html">windows-posix.btrc_win_regex_atom.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_regex_compile.h.html">windows-posix.btrc_win_regex_compile.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_regex_exec.h.html">windows-posix.btrc_win_regex_exec.h</a></li>
+<li><a href="../runtime/windows-posix.btrc_win_regex_literal.h.html">windows-posix.btrc_win_regex_literal.h</a></li>
+<li><a href="../runtime/windows-posix.fnmatch.h.html">windows-posix.fnmatch.h</a></li>
+<li><a href="../runtime/windows-posix.glob.h.html">windows-posix.glob.h</a></li>
+<li><a href="../runtime/windows-posix.regex.h.html">windows-posix.regex.h</a></li>
+<li><a href="../runtime/windows-posix.sys.file.h.html">windows-posix.sys.file.h</a></li>
+<li><a href="../runtime/windows-win32.windows_bootstrap.h.html">windows-win32.windows_bootstrap.h</a></li>
+<li><a href="../runtime/windows-win32.windows_daemon_handshake.h.html">windows-win32.windows_daemon_handshake.h</a></li>
+<li><a href="../runtime/windows-win32.windows_daemon_image.c.html">windows-win32.windows_daemon_image.c</a></li>
+<li><a href="../runtime/windows-win32.windows_daemon_image.h.html">windows-win32.windows_daemon_image.h</a></li>
+<li><a href="../runtime/windows-win32.windows_daemon_protocol.h.html">windows-win32.windows_daemon_protocol.h</a></li>
+<li><a href="../runtime/windows-win32.windows_daemon_transfer.h.html">windows-win32.windows_daemon_transfer.h</a></li>
+<li><a href="../runtime/windows-win32.windows_file_identity.h.html">windows-win32.windows_file_identity.h</a></li>
+<li><a href="../runtime/windows-win32.windows_filesystem.h.html">windows-win32.windows_filesystem.h</a></li>
+<li><a href="../runtime/windows-win32.windows_os.c.html">windows-win32.windows_os.c</a></li>
+<li><a href="../runtime/windows-win32.windows_os.h.html">windows-win32.windows_os.h</a></li>
+<li><a href="../runtime/windows-win32.windows_os_services.h.html">windows-win32.windows_os_services.h</a></li>
+<li><a href="../runtime/windows-win32.windows_security.h.html">windows-win32.windows_security.h</a></li>
+<li><a href="../runtime/windows-win32.windows_utf.h.html">windows-win32.windows_utf.h</a></li>
+</ul>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>windows-win32.windows_utf.h</h1>
+<p class="crumbs"><a href="../runtime/index.html">runtime</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

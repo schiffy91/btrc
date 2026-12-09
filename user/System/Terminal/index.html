@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System.Terminal · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li class="current"><a href="../../System/Terminal/index.html">System.Terminal</a>
+<ul>
+<li><a href="../../System/Terminal/Console.html">Console</a></li>
+<li><a href="../../System/Terminal/PTYProcess.html">PTYProcess</a></li>
+<li><a href="../../System/Terminal/Terminal.html">Terminal</a></li>
+<li><a href="../../System/Terminal/TerminalPasswordInput.html">TerminalPasswordInput</a></li>
+</ul>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>System.Terminal</h1>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge partial" title="Web: partial">Web</span></p>
+<p>Terminal input and output: lines, prompts, hidden passwords, raw keys, the terminal's size and colours, and child processes on a pseudo-terminal.</p>
+<p><code>Console</code> writes to standard output and standard error. <code>Terminal</code> reads lines and keys from standard input and describes the terminal on standard output. <code>TerminalPasswordInput</code> reads a password with the echo off and restores the terminal even when interrupted. These three have one provider for the Unix platforms (termios, ioctl and the C library) and one for Windows (the Win32 console API). <code>PTYProcess</code> runs a child on a pseudo-terminal, on Linux and macOS only; import it on its own, since <code>Library.System.Terminal</code> does not bring it in.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../System/Terminal/Console.html">Console</a></td><td>Plain text output to standard output and standard error.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Terminal/PTYProcess.html">PTYProcess</a></td><td>A child process with a controlling pseudo-terminal, driven with deadlines.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell unsupported" title="iOS: unsupported">unsupported</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="../../System/Terminal/Terminal.html">Terminal</a></td><td>Line input, prompts and hidden password prompts on standard input, the visible size of the terminal on standard output, ANSI colour output and raw key input.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Terminal/TerminalPasswordInput.html">TerminalPasswordInput</a></td><td>Hidden password input that leaves the terminal as it found it, even when the user presses Ctrl-C.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>Console</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Windows.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td class="none">none</td></tr>
+<tr><td><code>Terminal</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Windows.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td><code>Unix.TerminalProvider</code></td><td class="none">none</td></tr>
+<tr><td><code>TerminalPasswordInput</code></td><td><code>Unix.TerminalPasswordInputProvider</code></td><td><code>Unix.TerminalPasswordInputProvider</code></td><td><code>Windows.TerminalPasswordInputProvider</code></td><td><code>Unix.TerminalPasswordInputProvider</code></td><td><code>Unix.TerminalPasswordInputProvider</code></td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>Unix.TerminalProvider</code></td><td><code>Unix/PosixTerminal.h</code></td><td>c</td><td>Linux, macOS, iOS, Android</td></tr>
+<tr><td><code>Unix.TerminalPasswordInputProvider</code></td><td><code>Unix/PosixTerminal.h</code></td><td>c</td><td>Linux, macOS, iOS, Android</td></tr>
+<tr><td><code>Windows.ConsoleInput</code></td><td><code>Windows/Win32Terminal.h</code></td><td>c</td><td>Windows</td></tr>
+<tr><td><code>Windows.TerminalProvider</code></td><td><code>Windows/Win32Terminal.h</code></td><td>c</td><td>Windows</td></tr>
+<tr><td><code>Windows.TerminalPasswordInputProvider</code></td><td><code>Windows/Win32Terminal.h</code></td><td>c</td><td>Windows</td></tr>
+<tr><td><code>PTYProcess</code></td><td><code>Unix/PTY.h</code></td><td>c</td><td>Linux, macOS, Android</td></tr>
+<tr><td><code>PTYProcess</code></td><td><code>Windows/ConPTY.h</code></td><td>c</td><td>Windows</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Terminal/Console.html"><code>System.Terminal.Console</code></a> <strong>unsupported</strong> Browsers have no OS TTY console or pseudoterminal device.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Terminal/PTYProcess.html"><code>System.Terminal.PTYProcess</code></a> <strong>partial</strong> Uses Windows ConPTY (<code>CreatePseudoConsole</code> / <code>ResizePseudoConsole</code> / <code>ClosePseudoConsole</code>, Windows 10 1809+); <code>echoDisabled</code> always returns false because the pseudoconsole manages child console mode.</li>
+<li class="unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <a href="../../System/Terminal/PTYProcess.html"><code>System.Terminal.PTYProcess</code></a> <strong>unsupported</strong> The iOS app sandbox forbids creating child processes and pseudo-terminals.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Terminal/Terminal.html"><code>System.Terminal.Terminal</code></a> <strong>unsupported</strong> Browsers have no OS pseudoterminal or raw TTY control.</li>
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Terminal/TerminalPasswordInput.html"><code>System.Terminal.TerminalPasswordInput</code></a> <strong>unsupported</strong> Browsers have no OS TTY echo control for terminal password prompts.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Terminal/TerminalPasswordInput.html#TerminalPasswordInput.signalReadDescriptor"><code>TerminalPasswordInput.signalReadDescriptor</code></a> <strong>partial</strong> Always -1: the Windows prompt uses a console control handler and has no self-pipe.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Terminal/TerminalPasswordInput.html#TerminalPasswordInput.signalWriteDescriptor"><code>TerminalPasswordInput.signalWriteDescriptor</code></a> <strong>partial</strong> Always -1: the Windows prompt uses a console control handler and has no self-pipe.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

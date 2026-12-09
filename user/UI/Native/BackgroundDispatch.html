@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BackgroundDispatch · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BackgroundDispatch</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.BackgroundDispatch;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Offloads blocking work from <code>@ui</code> handlers onto a managed worker pool and delivers completions on the UI executor.</p>
+<p><code>GUI.dispatchBackground</code> and <code>GUI.dispatchBackgroundValue</code> let <code>@ui</code> code run <code>@blocking(...)</code> tasks without stalling the main thread. Task bodies run on a worker thread (where blocking I/O, heavy codecs, and waits are permitted), while completion callbacks implement <code>@ui</code> interfaces so the compiler proves they remain non-blocking on the UI executor.</p>
+<ul class="contents">
+<li><a href="#IBackgroundWork"><code>IBackgroundWork</code></a> <span class="kind">interface</span> A unit of background computation executed off the UI thread.</li>
+<li><a href="#IBackgroundCompletion"><code>IBackgroundCompletion</code></a> <span class="kind">interface</span> Receives completion or failure of an <code>IBackgroundWork</code> on the UI executor.</li>
+<li><a href="#IBackgroundErrorHandler"><code>IBackgroundErrorHandler</code></a> <span class="kind">interface</span> Receives errors from a <code>GUI.dispatchBackgroundValue</code> task on the UI executor.</li>
+<li><a href="#BackgroundDispatchHandle"><code>BackgroundDispatchHandle</code></a> <span class="kind">class</span> Cancellation handle returned by <code>GUI.dispatchBackground*</code> calls.</li>
+<li><a href="#BackgroundTaskBox"><code>BackgroundTaskBox</code></a> <span class="kind">class</span> Internal typed box allowing <code>GUIBackgroundValueAction&lt;T&gt;</code> to hold both scalar and managed results.</li>
+<li><a href="#IBackgroundUICompletion"><code>IBackgroundUICompletion</code></a> <span class="kind">interface</span> Internal UI-thread-owned completion entry kept off worker threads.</li>
+<li><a href="#IBackgroundDispatchAction"><code>IBackgroundDispatchAction</code></a> <span class="kind">interface</span> Internal worker/UI pair executed by <code>BackgroundDispatchJob</code>.</li>
+<li><a href="#BackgroundDispatchWakeState"><code>BackgroundDispatchWakeState</code></a> <span class="kind">class</span> Thread-safe wakeup state shared between worker threads and <code>GUIBackgroundDispatcher</code>.</li>
+<li><a href="#BackgroundDispatchJob"><code>BackgroundDispatchJob</code></a> <span class="kind">class</span> Internal worker-to-UI job payload submitted to <code>BackgroundJobExecutor</code>.</li>
+<li><a href="#GUIBackgroundWorkUICompletion"><code>GUIBackgroundWorkUICompletion</code></a> <span class="kind">class</span> UI-thread-only completion holder for <code>GUIBackgroundWorkAction</code>.</li>
+<li><a href="#GUIBackgroundWorkAction"><code>GUIBackgroundWorkAction</code></a> <span class="kind">class</span> Internal worker action connecting <code>IBackgroundWork</code> to <code>IBackgroundCompletion</code>.</li>
+<li><a href="#GUIBackgroundValueUICompletion"><code>GUIBackgroundValueUICompletion</code></a> <span class="kind">class</span> UI-thread-only completion holder for <code>GUIBackgroundValueAction&lt;T&gt;</code>.</li>
+<li><a href="#GUIBackgroundValueAction"><code>GUIBackgroundValueAction</code></a> <span class="kind">class</span> Internal typed worker action connecting <code>CFunction&lt;T&gt;</code> work to a UI completion callback.</li>
+<li><a href="#guiBackgroundWorkerAction"><code>guiBackgroundWorkerAction</code></a> <span class="kind">function</span> Worker entrypoint for <code>GUIBackgroundDispatcher</code>. Runs off the UI thread.</li>
+<li><a href="#IGUIBackgroundShutdown"><code>IGUIBackgroundShutdown</code></a> <span class="kind">interface</span> Internal shutdown hook so <code>GUI.close()</code> tears down any active background dispatcher without forcing unused concurrency code into minimal targets.</li>
+<li><a href="#GUIBackgroundSlot"><code>GUIBackgroundSlot</code></a> <span class="kind">class</span> Package-private slot holding the active application's lazy background dispatcher.</li>
+<li><a href="#GUIBackgroundDispatcher"><code>GUIBackgroundDispatcher</code></a> <span class="kind">class</span> Application-owned worker pool and UI-publisher bridge backing <code>GUI.dispatchBackground*</code>.</li>
+</ul>
+<section class="symbol" id="IBackgroundWork">
+<h2><span class="kind">interface</span> IBackgroundWork</h2>
+<pre class="signature"><code>interface IBackgroundWork</code></pre>
+<p>A unit of background computation executed off the UI thread.</p>
+<p>Implementations may hold typed input and output fields and perform <code>@blocking(...)</code> operations such as filesystem I/O, image decoding, compression, or ML passes inside <code>run()</code>.</p>
+<section class="symbol" id="IBackgroundWork.run">
+<h3><span class="kind">method</span> IBackgroundWork.run</h3>
+<pre class="signature"><code>void run()</code></pre>
+<p>Runs the background computation on a worker thread.</p>
+</section>
+</section>
+<section class="symbol" id="IBackgroundCompletion">
+<h2><span class="kind">interface</span> IBackgroundCompletion</h2>
+<pre class="signature"><code>interface IBackgroundCompletion</code></pre>
+<p>Receives completion or failure of an <code>IBackgroundWork</code> on the UI executor.</p>
+<p>Both methods are marked <code>@ui</code>, so every implementation is statically checked to remain non-blocking on the main thread.</p>
+<section class="symbol" id="IBackgroundCompletion.onComplete">
+<h3><span class="kind">method</span> IBackgroundCompletion.onComplete</h3>
+<pre class="signature"><code>@ui void onComplete()</code></pre>
+<p>Invoked on the UI executor after the background work finishes normally.</p>
+</section>
+<section class="symbol" id="IBackgroundCompletion.onError">
+<h3><span class="kind">method</span> IBackgroundCompletion.onError</h3>
+<pre class="signature"><code>@ui void onError(string error)</code></pre>
+<p>Invoked on the UI executor when the background work throws an error.</p>
+</section>
+</section>
+<section class="symbol" id="IBackgroundErrorHandler">
+<h2><span class="kind">interface</span> IBackgroundErrorHandler</h2>
+<pre class="signature"><code>interface IBackgroundErrorHandler</code></pre>
+<p>Receives errors from a <code>GUI.dispatchBackgroundValue</code> task on the UI executor.</p>
+<section class="symbol" id="IBackgroundErrorHandler.onError">
+<h3><span class="kind">method</span> IBackgroundErrorHandler.onError</h3>
+<pre class="signature"><code>@ui void onError(string error)</code></pre>
+<p>Invoked on the UI executor when a background value task throws an error.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle">
+<h2><span class="kind">class</span> BackgroundDispatchHandle</h2>
+<pre class="signature"><code>class BackgroundDispatchHandle implements ICallbackRegistration</code></pre>
+<p>Cancellation handle returned by <code>GUI.dispatchBackground*</code> calls.</p>
+<p>Cancelling the handle prevents its UI completion callback from running and asks the underlying worker job to stop if it has not started yet.</p>
+<section class="symbol" id="BackgroundDispatchHandle.BackgroundDispatchHandle">
+<h3><span class="kind">constructor</span> BackgroundDispatchHandle.BackgroundDispatchHandle</h3>
+<pre class="signature"><code>public BackgroundDispatchHandle()</code></pre>
+<p>Creates an open dispatch handle.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle.isCancelled">
+<h3><span class="kind">method</span> BackgroundDispatchHandle.isCancelled</h3>
+<pre class="signature"><code>public bool isCancelled()</code></pre>
+<p>Reports whether cancellation has been requested.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle.markCompleted">
+<h3><span class="kind">method</span> BackgroundDispatchHandle.markCompleted</h3>
+<pre class="signature"><code>public void markCompleted()</code></pre>
+<p>Marks the dispatch as finished on the UI thread.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle.isOpen">
+<h3><span class="kind">method</span> BackgroundDispatchHandle.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the job is still pending delivery and not cancelled.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle.cancel">
+<h3><span class="kind">method</span> BackgroundDispatchHandle.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Requests cancellation so the UI completion callback will not run.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchHandle.pollCompletion">
+<h3><span class="kind">method</span> BackgroundDispatchHandle.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports cancellation completion status.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundTaskBox">
+<h2><span class="kind">class</span> BackgroundTaskBox</h2>
+<pre class="signature"><code>class BackgroundTaskBox&lt;T&gt;</code></pre>
+<p>Internal typed box allowing <code>GUIBackgroundValueAction&lt;T&gt;</code> to hold both scalar and managed results.</p>
+<section class="symbol" id="BackgroundTaskBox.value">
+<h3><span class="kind">field</span> BackgroundTaskBox.value</h3>
+<pre class="signature"><code>public T value</code></pre>
+<p>The stored return value.</p>
+</section>
+<section class="symbol" id="BackgroundTaskBox.BackgroundTaskBox">
+<h3><span class="kind">constructor</span> BackgroundTaskBox.BackgroundTaskBox</h3>
+<pre class="signature"><code>public BackgroundTaskBox(T value)</code></pre>
+<p>Wraps <code>value</code> in a managed box.</p>
+</section>
+</section>
+<section class="symbol" id="IBackgroundUICompletion">
+<h2><span class="kind">interface</span> IBackgroundUICompletion</h2>
+<pre class="signature"><code>interface IBackgroundUICompletion</code></pre>
+<p>Internal UI-thread-owned completion entry kept off worker threads.</p>
+<section class="symbol" id="IBackgroundUICompletion.deliver">
+<h3><span class="kind">method</span> IBackgroundUICompletion.deliver</h3>
+<pre class="signature"><code>@ui void deliver()</code></pre>
+<p>Delivers the worker result or error on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="IBackgroundDispatchAction">
+<h2><span class="kind">interface</span> IBackgroundDispatchAction</h2>
+<pre class="signature"><code>interface IBackgroundDispatchAction</code></pre>
+<p>Internal worker/UI pair executed by <code>BackgroundDispatchJob</code>.</p>
+<section class="symbol" id="IBackgroundDispatchAction.runOnWorker">
+<h3><span class="kind">method</span> IBackgroundDispatchAction.runOnWorker</h3>
+<pre class="signature"><code>void runOnWorker()</code></pre>
+<p>Executes the task on a worker thread.</p>
+</section>
+<section class="symbol" id="IBackgroundDispatchAction.deliverOnUI">
+<h3><span class="kind">method</span> IBackgroundDispatchAction.deliverOnUI</h3>
+<pre class="signature"><code>@ui void deliverOnUI()</code></pre>
+<p>Delivers the result or error on the UI executor.</p>
+</section>
+<section class="symbol" id="IBackgroundDispatchAction.detachCompletion">
+<h3><span class="kind">method</span> IBackgroundDispatchAction.detachCompletion</h3>
+<pre class="signature"><code>IBackgroundUICompletion? detachCompletion()</code></pre>
+<p>Detaches any UI-bound completion object so worker threads never retain or drop it.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState">
+<h2><span class="kind">class</span> BackgroundDispatchWakeState</h2>
+<pre class="signature"><code>class BackgroundDispatchWakeState</code></pre>
+<p>Thread-safe wakeup state shared between worker threads and <code>GUIBackgroundDispatcher</code>.</p>
+<section class="symbol" id="BackgroundDispatchWakeState.BackgroundDispatchWakeState">
+<h3><span class="kind">constructor</span> BackgroundDispatchWakeState.BackgroundDispatchWakeState</h3>
+<pre class="signature"><code>public BackgroundDispatchWakeState()</code></pre>
+<p>Creates fresh wakeup counters starting at generation 1.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.recordQueueDrop">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.recordQueueDrop</h3>
+<pre class="signature"><code>public void recordQueueDrop()</code></pre>
+<p>Records that a worker finished a job whose ready queue was already closed or full.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.clearWakeNeeded">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.clearWakeNeeded</h3>
+<pre class="signature"><code>public void clearWakeNeeded()</code></pre>
+<p>Clears the pending-drain flag before the UI thread scans the ready queue.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.isWakeNeeded">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.isWakeNeeded</h3>
+<pre class="signature"><code>public bool isWakeNeeded()</code></pre>
+<p>Reports whether a worker pushed work after the last <code>clearWakeNeeded</code> call.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.publishFailureCount">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.publishFailureCount</h3>
+<pre class="signature"><code>public int publishFailureCount()</code></pre>
+<p>Returns the number of terminal <code>tryPublish</code> failures observed on workers.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.queueDropCount">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.queueDropCount</h3>
+<pre class="signature"><code>public int queueDropCount()</code></pre>
+<p>Returns the number of worker completions dropped because the ready queue closed.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchWakeState.notifyUI">
+<h3><span class="kind">method</span> BackgroundDispatchWakeState.notifyUI</h3>
+<pre class="signature"><code>public bool notifyUI(IApplicationPublisher publisher)</code></pre>
+<p>Publishes a coalesced wakeup to <code>publisher</code>, retrying out-of-order <code>PUBLISH_STALE</code> races.</p>
+</section>
+</section>
+<section class="symbol" id="BackgroundDispatchJob">
+<h2><span class="kind">class</span> BackgroundDispatchJob</h2>
+<pre class="signature"><code>class BackgroundDispatchJob extends BackgroundJobWork</code></pre>
+<p>Internal worker-to-UI job payload submitted to <code>BackgroundJobExecutor</code>.</p>
+<section class="symbol" id="BackgroundDispatchJob.handle">
+<h3><span class="kind">field</span> BackgroundDispatchJob.handle</h3>
+<pre class="signature"><code>public BackgroundDispatchHandle handle</code></pre>
+<p>Handle controlling cooperative cancellation of this job.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.readyQueue">
+<h3><span class="kind">field</span> BackgroundDispatchJob.readyQueue</h3>
+<pre class="signature"><code>public ConcurrentQueue&lt;BackgroundDispatchJob&gt; readyQueue</code></pre>
+<p>Queue into which the worker pushes this job once completed.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.publisher">
+<h3><span class="kind">field</span> BackgroundDispatchJob.publisher</h3>
+<pre class="signature"><code>public IApplicationPublisher publisher</code></pre>
+<p>Publisher used to wake the UI executor from the worker thread.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.sequence">
+<h3><span class="kind">field</span> BackgroundDispatchJob.sequence</h3>
+<pre class="signature"><code>public long long sequence</code></pre>
+<p>Monotonic sequence number assigned when the job was submitted.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.BackgroundDispatchJob">
+<h3><span class="kind">constructor</span> BackgroundDispatchJob.BackgroundDispatchJob</h3>
+<pre class="signature"><code>public BackgroundDispatchJob(IBackgroundDispatchAction action, BackgroundDispatchHandle handle, ConcurrentQueue&lt;BackgroundDispatchJob&gt; readyQueue, IApplicationPublisher publisher, long long sequence)</code></pre>
+<p>Initializes shared worker-to-UI delivery plumbing for a background job.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.jobId">
+<h3><span class="kind">method</span> BackgroundDispatchJob.jobId</h3>
+<pre class="signature"><code>public unsigned long long jobId()</code></pre>
+<p>Returns the monotonic 64-bit unsigned identifier for this job.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.action">
+<h3><span class="kind">method</span> BackgroundDispatchJob.action</h3>
+<pre class="signature"><code>public IBackgroundDispatchAction action()</code></pre>
+<p>Returns the underlying worker action payload.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.detachUICompletion">
+<h3><span class="kind">method</span> BackgroundDispatchJob.detachUICompletion</h3>
+<pre class="signature"><code>public IBackgroundUICompletion? detachUICompletion()</code></pre>
+<p>Detaches any UI-bound completion object before the job crosses onto a worker thread.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.attachWakeState">
+<h3><span class="kind">method</span> BackgroundDispatchJob.attachWakeState</h3>
+<pre class="signature"><code>public void attachWakeState(BackgroundDispatchWakeState wakeState)</code></pre>
+<p>Attaches the dispatcher's shared thread-safe wakeup state before worker submission.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.markWorkerCancelled">
+<h3><span class="kind">method</span> BackgroundDispatchJob.markWorkerCancelled</h3>
+<pre class="signature"><code>public void markWorkerCancelled(bool cancelled)</code></pre>
+<p>Marks whether the worker observed cancellation before or after running.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.wasCancelledOnWorker">
+<h3><span class="kind">method</span> BackgroundDispatchJob.wasCancelledOnWorker</h3>
+<pre class="signature"><code>public bool wasCancelledOnWorker()</code></pre>
+<p>Reports whether the worker observed cancellation for this job.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.recordQueueDrop">
+<h3><span class="kind">method</span> BackgroundDispatchJob.recordQueueDrop</h3>
+<pre class="signature"><code>public void recordQueueDrop()</code></pre>
+<p>Records a ready-queue push failure observed on a worker thread.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.notifyUI">
+<h3><span class="kind">method</span> BackgroundDispatchJob.notifyUI</h3>
+<pre class="signature"><code>public bool notifyUI()</code></pre>
+<p>Wakes the UI executor after pushing this completed job onto <code>readyQueue</code>.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.runOnWorker">
+<h3><span class="kind">method</span> BackgroundDispatchJob.runOnWorker</h3>
+<pre class="signature"><code>public void runOnWorker()</code></pre>
+<p>Executes the action on a worker thread.</p>
+</section>
+<section class="symbol" id="BackgroundDispatchJob.deliverOnUI">
+<h3><span class="kind">method</span> BackgroundDispatchJob.deliverOnUI</h3>
+<pre class="signature"><code>@ui public void deliverOnUI()</code></pre>
+<p>Delivers the result or error on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundWorkUICompletion">
+<h2><span class="kind">class</span> GUIBackgroundWorkUICompletion</h2>
+<pre class="signature"><code>class GUIBackgroundWorkUICompletion implements IBackgroundUICompletion</code></pre>
+<p>UI-thread-only completion holder for <code>GUIBackgroundWorkAction</code>.</p>
+<section class="symbol" id="GUIBackgroundWorkUICompletion.GUIBackgroundWorkUICompletion">
+<h3><span class="kind">constructor</span> GUIBackgroundWorkUICompletion.GUIBackgroundWorkUICompletion</h3>
+<pre class="signature"><code>public GUIBackgroundWorkUICompletion(GUIBackgroundWorkAction action, IBackgroundCompletion completion)</code></pre>
+<p>Stores <code>completion</code> for exclusive retention, invocation, and destruction on the UI thread.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkUICompletion.deliver">
+<h3><span class="kind">method</span> GUIBackgroundWorkUICompletion.deliver</h3>
+<pre class="signature"><code>@ui public void deliver()</code></pre>
+<p>Invokes <code>onComplete</code> or <code>onError</code> on the UI executor from the worker action's captured state.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction">
+<h2><span class="kind">class</span> GUIBackgroundWorkAction</h2>
+<pre class="signature"><code>class GUIBackgroundWorkAction implements IBackgroundDispatchAction</code></pre>
+<p>Internal worker action connecting <code>IBackgroundWork</code> to <code>IBackgroundCompletion</code>.</p>
+<section class="symbol" id="GUIBackgroundWorkAction.GUIBackgroundWorkAction">
+<h3><span class="kind">constructor</span> GUIBackgroundWorkAction.GUIBackgroundWorkAction</h3>
+<pre class="signature"><code>public GUIBackgroundWorkAction(IBackgroundWork work, IBackgroundCompletion completion, BackgroundDispatchHandle handle)</code></pre>
+<p>Creates a background action pairing <code>work</code> with <code>completion</code>.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.handle">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.handle</h3>
+<pre class="signature"><code>public BackgroundDispatchHandle handle()</code></pre>
+<p>Returns the cancellation handle for this work action.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.failed">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p>Reports whether <code>runOnWorker()</code> threw an error.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.error">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.error</h3>
+<pre class="signature"><code>public string error()</code></pre>
+<p>Returns the captured error string when <code>failed()</code> is true.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.detachCompletion">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.detachCompletion</h3>
+<pre class="signature"><code>public IBackgroundUICompletion? detachCompletion()</code></pre>
+<p>Detaches <code>_completion</code> on the UI thread so worker threads never retain or drop it.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.runOnWorker">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.runOnWorker</h3>
+<pre class="signature"><code>public void runOnWorker()</code></pre>
+<p>Runs <code>work.run()</code> on the worker thread and captures any thrown error.</p>
+</section>
+<section class="symbol" id="GUIBackgroundWorkAction.deliverOnUI">
+<h3><span class="kind">method</span> GUIBackgroundWorkAction.deliverOnUI</h3>
+<pre class="signature"><code>@ui public void deliverOnUI()</code></pre>
+<p>Invokes <code>completion.onComplete</code> or <code>completion.onError</code> on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundValueUICompletion">
+<h2><span class="kind">class</span> GUIBackgroundValueUICompletion</h2>
+<pre class="signature"><code>class GUIBackgroundValueUICompletion&lt;T&gt; implements IBackgroundUICompletion</code></pre>
+<p>UI-thread-only completion holder for <code>GUIBackgroundValueAction&lt;T&gt;</code>.</p>
+<section class="symbol" id="GUIBackgroundValueUICompletion.GUIBackgroundValueUICompletion">
+<h3><span class="kind">constructor</span> GUIBackgroundValueUICompletion.GUIBackgroundValueUICompletion</h3>
+<pre class="signature"><code>public GUIBackgroundValueUICompletion(GUIBackgroundValueAction&lt;T&gt; action, CFunction&lt;void, T&gt; onComplete, IBackgroundErrorHandler? onError)</code></pre>
+<p>Stores <code>onComplete</code> and optional <code>onError</code> for exclusive UI-thread ownership.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueUICompletion.deliver">
+<h3><span class="kind">method</span> GUIBackgroundValueUICompletion.deliver</h3>
+<pre class="signature"><code>@ui public void deliver()</code></pre>
+<p>Invokes <code>onComplete</code> or <code>onError</code> on the UI executor with the worker's captured result.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction">
+<h2><span class="kind">class</span> GUIBackgroundValueAction</h2>
+<pre class="signature"><code>class GUIBackgroundValueAction&lt;T&gt; implements IBackgroundDispatchAction</code></pre>
+<p>Internal typed worker action connecting <code>CFunction&lt;T&gt;</code> work to a UI completion callback.</p>
+<section class="symbol" id="GUIBackgroundValueAction.GUIBackgroundValueAction">
+<h3><span class="kind">constructor</span> GUIBackgroundValueAction.GUIBackgroundValueAction</h3>
+<pre class="signature"><code>public GUIBackgroundValueAction(CFunction&lt;T&gt; work, CFunction&lt;void, T&gt; onComplete, IBackgroundErrorHandler? onError, BackgroundDispatchHandle handle)</code></pre>
+<p>Creates a typed background action pairing <code>work</code> with <code>onComplete</code> and optional <code>onError</code>.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.handle">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.handle</h3>
+<pre class="signature"><code>public BackgroundDispatchHandle handle()</code></pre>
+<p>Returns the cancellation handle for this typed work action.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.failed">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p>Reports whether <code>runOnWorker()</code> threw an error.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.error">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.error</h3>
+<pre class="signature"><code>public string error()</code></pre>
+<p>Returns the captured error string when <code>failed()</code> is true.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.takeResult">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.takeResult</h3>
+<pre class="signature"><code>public BackgroundTaskBox&lt;T&gt;? takeResult()</code></pre>
+<p>Takes the boxed worker result and clears it from the action.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.detachCompletion">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.detachCompletion</h3>
+<pre class="signature"><code>public IBackgroundUICompletion? detachCompletion()</code></pre>
+<p>Detaches <code>_onError</code> and <code>_onComplete</code> on the UI thread so worker threads never retain or drop UI handlers.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.runOnWorker">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.runOnWorker</h3>
+<pre class="signature"><code>public void runOnWorker()</code></pre>
+<p>Invokes <code>work()</code> on the worker thread and captures its return value or thrown error.</p>
+</section>
+<section class="symbol" id="GUIBackgroundValueAction.deliverOnUI">
+<h3><span class="kind">method</span> GUIBackgroundValueAction.deliverOnUI</h3>
+<pre class="signature"><code>@ui public void deliverOnUI()</code></pre>
+<p>Delivers the computed value or error on the UI executor.</p>
+</section>
+</section>
+<section class="symbol" id="guiBackgroundWorkerAction">
+<h2><span class="kind">function</span> guiBackgroundWorkerAction</h2>
+<pre class="signature"><code>BackgroundJobCompletionKind guiBackgroundWorkerAction(BackgroundJobWork rawWork, BackgroundJobCancellation cancellation)</code></pre>
+<p>Worker entrypoint for <code>GUIBackgroundDispatcher</code>. Runs off the UI thread.</p>
+</section>
+<section class="symbol" id="IGUIBackgroundShutdown">
+<h2><span class="kind">interface</span> IGUIBackgroundShutdown</h2>
+<pre class="signature"><code>interface IGUIBackgroundShutdown</code></pre>
+<p>Internal shutdown hook so <code>GUI.close()</code> tears down any active background dispatcher without forcing unused concurrency code into minimal targets.</p>
+<section class="symbol" id="IGUIBackgroundShutdown.shutdown">
+<h3><span class="kind">method</span> IGUIBackgroundShutdown.shutdown</h3>
+<pre class="signature"><code>void shutdown()</code></pre>
+<p>Shuts down the active background dispatcher and joins its worker threads.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundSlot">
+<h2><span class="kind">class</span> GUIBackgroundSlot</h2>
+<pre class="signature"><code>class GUIBackgroundSlot</code></pre>
+<p>Package-private slot holding the active application's lazy background dispatcher.</p>
+<section class="symbol" id="GUIBackgroundSlot.active">
+<h3><span class="kind">field</span> GUIBackgroundSlot.active</h3>
+<pre class="signature"><code>class IGUIBackgroundShutdown? active</code></pre>
+<p>Active shutdown hook for the initialized application, or null when unused.</p>
+</section>
+<section class="symbol" id="GUIBackgroundSlot.shutdown">
+<h3><span class="kind">method</span> GUIBackgroundSlot.shutdown</h3>
+<pre class="signature"><code>class void shutdown()</code></pre>
+<p>Tears down the active background dispatcher when <code>GUI.close()</code> runs.</p>
+</section>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher">
+<h2><span class="kind">class</span> GUIBackgroundDispatcher</h2>
+<pre class="signature"><code>class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBackgroundShutdown</code></pre>
+<p>Application-owned worker pool and UI-publisher bridge backing <code>GUI.dispatchBackground*</code>.</p>
+<section class="symbol" id="GUIBackgroundDispatcher.instance">
+<h3><span class="kind">field</span> GUIBackgroundDispatcher.instance</h3>
+<pre class="signature"><code>class GUIBackgroundDispatcher? instance</code></pre>
+<p>Active background dispatcher instance for the initialized application, or null when idle.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.setDefaultWorkerCount">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.setDefaultWorkerCount</h3>
+<pre class="signature"><code>class void setDefaultWorkerCount(int workerCount)</code></pre>
+<p>Configures the worker thread count used for newly created dispatchers (1..16, or 0 for automatic sizing).</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.resolveWorkerCount">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.resolveWorkerCount</h3>
+<pre class="signature"><code>class int resolveWorkerCount(int requested = 0)</code></pre>
+<p>Computes the worker thread count for a new dispatcher from explicit override, environment, or hardware cores.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.GUIBackgroundDispatcher">
+<h3><span class="kind">constructor</span> GUIBackgroundDispatcher.GUIBackgroundDispatcher</h3>
+<pre class="signature"><code>public GUIBackgroundDispatcher(IApplication application, int workerCount = 0)</code></pre>
+<p>Creates and attaches a background dispatcher for <code>application</code>.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.require">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.require</h3>
+<pre class="signature"><code>class GUIBackgroundDispatcher require(IApplication application)</code></pre>
+<p>Returns the active dispatcher for <code>application</code>, shutting down any prior dispatcher on application change.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.workerCount">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.workerCount</h3>
+<pre class="signature"><code>public int workerCount()</code></pre>
+<p>Returns the number of worker threads owned by this dispatcher.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.pendingCompletionCount">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.pendingCompletionCount</h3>
+<pre class="signature"><code>public int pendingCompletionCount()</code></pre>
+<p>Returns the number of UI-bound completions currently waiting on the UI thread.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.publishFailureCount">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.publishFailureCount</h3>
+<pre class="signature"><code>public int publishFailureCount()</code></pre>
+<p>Returns the number of terminal <code>tryPublish</code> failures observed on worker threads.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.readyQueue">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.readyQueue</h3>
+<pre class="signature"><code>public ConcurrentQueue&lt;BackgroundDispatchJob&gt; readyQueue()</code></pre>
+<p>Returns the ready completion queue used by worker threads.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.publisher">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.publisher</h3>
+<pre class="signature"><code>public IApplicationPublisher publisher()</code></pre>
+<p>Returns the UI wake publisher used by worker threads.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.nextSequence">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.nextSequence</h3>
+<pre class="signature"><code>public long long nextSequence()</code></pre>
+<p>Allocates the next strictly increasing publication sequence number.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.submit">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.submit</h3>
+<pre class="signature"><code>public void submit(BackgroundDispatchJob job)</code></pre>
+<p>Submits <code>job</code> to the worker pool without blocking the UI thread.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.deliver">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.deliver</h3>
+<pre class="signature"><code>public void deliver(ApplicationPublication publication)</code></pre>
+<p>Drains completed background jobs on the UI executor and invokes their <code>@ui</code> completion callbacks.</p>
+</section>
+<section class="symbol" id="GUIBackgroundDispatcher.shutdown">
+<h3><span class="kind">method</span> GUIBackgroundDispatcher.shutdown</h3>
+<pre class="signature"><code>public void shutdown()</code></pre>
+<p>Cancels pending jobs, closes the worker pool, and drops remaining UI completions strictly on the UI thread.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

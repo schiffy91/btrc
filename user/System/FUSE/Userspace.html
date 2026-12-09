@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Userspace · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li class="current"><a href="../../System/FUSE/index.html">System.FUSE</a>
+<ul>
+<li><a href="../../System/FUSE/FUSE.html">FUSE</a></li>
+<li><a href="../../System/FUSE/IUserspaceFileSystem.html">IUserspaceFileSystem</a></li>
+<li><a href="../../System/FUSE/Userspace.html">Userspace</a></li>
+<li><a href="../../System/FUSE/UserspaceForwarding.html">UserspaceForwarding</a></li>
+<li><a href="../../System/FUSE/UserspaceMemory.html">UserspaceMemory</a></li>
+<li><a href="../../System/FUSE/UserspaceRequest.html">UserspaceRequest</a></li>
+</ul>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Userspace</h1>
+<p class="crumbs"><a href="../../System/FUSE/index.html">System.FUSE</a></p>
+<pre class="import"><code>import Library.System.FUSE.Userspace;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Mounting a file system that this process serves.</p>
+<p><code>Userspace.mount</code> puts an <code>IUserspaceFileSystem</code> on a directory. From then on, reads and directory lookups on the mount reach that implementation. Linux and macOS also route writes to filesystems implementing <code>IUserspaceWriter</code>. Windows serves a read-only ProjFS projection.</p>
+<p>A mount is served by a loop on one thread. <code>UserspaceMount.serve</code> runs that loop until the mount is gone; to serve it beside other work, wait until <code>UserspaceMount.handle</code> is readable and call <code>step</code>. The file system's methods run inside <code>step</code>.</p>
+<p>The Linux provider speaks the kernel's FUSE protocol itself on <code>/dev/fuse</code> (no libfuse is linked), refuses a kernel older than protocol 7.36, and mounts with mount(2), which needs <code>CAP_SYS_ADMIN</code>.</p>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> FSKit on macOS 15.4 or later requires the signed, enabled BTRC FSKit extension. See the package README for deployment and cache semantics.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> ProjFS on NTFS projects directories and read-only files. The optional Windows Projected File System feature must be enabled.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> iOS gives apps no userspace mount API.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> Android app processes lack the CAP_SYS_ADMIN capability needed by mount(2).</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers have no kernel userspace filesystem mount interface.</p>
+<h4>Example: Serving a file system in memory until it is unmounted</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceMemory;
+
+if (!Userspace.supported()) { return 0; }
+string directory = FileSystem.tempDir(&quot;scratch-&quot;);
+UserspaceOptions options = UserspaceOptions();
+options.name = &quot;scratch&quot;;
+UserspaceMount mount = Userspace.mount(UserspaceMemory(), directory, options);
+mount.serve();
+FileSystem.removeRecursive(directory);</code></pre>
+<ul class="contents">
+<li><a href="#UserspaceMount"><code>UserspaceMount</code></a> <span class="kind">class</span> A mounted file system; dropping it unmounts.</li>
+<li><a href="#Userspace"><code>Userspace</code></a> <span class="kind">class</span> Mounts file systems this process serves.</li>
+</ul>
+<section class="symbol" id="UserspaceMount">
+<h2><span class="kind">class</span> UserspaceMount</h2>
+<pre class="signature"><code>class UserspaceMount</code></pre>
+<p>A mounted file system; dropping it unmounts.</p>
+<p><code>Userspace.mount</code> makes one. <code>close</code>, or the destructor, detaches the mount and closes the device. Serve it from one thread: requests are read, and the file system's methods called, by whichever thread calls <code>step</code>.</p>
+<h4>Example: Serving beside other work, until five seconds pass without a request</h4>
+<pre class="example"><code>import Library.Net.Sockets;
+import Library.System.FileSystem;
+import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceMemory;
+
+string directory = FileSystem.tempDir(&quot;served-&quot;);
+UserspaceMount mount = Userspace.mount(UserspaceMemory(), directory, UserspaceOptions());
+int idle = 0;
+while (mount.isOpen() &amp;&amp; idle &lt; 50) {
+	if (!PollSet.waitReadable(mount.handle(), 100)) {
+		idle++;
+		continue;
+	}
+	idle = 0;
+	if (!mount.step()) { break; }
+}
+mount.close();
+FileSystem.removeRecursive(directory);</code></pre>
+<section class="symbol" id="UserspaceMount.UserspaceMount">
+<h3><span class="kind">constructor</span> UserspaceMount.UserspaceMount</h3>
+<pre class="signature"><code>public UserspaceMount(IUserspaceMount mount)</code></pre>
+<p>Takes ownership of a provider's mount. <code>Userspace.mount</code> calls it.</p>
+</section>
+<section class="symbol" id="UserspaceMount.handle">
+<h3><span class="kind">method</span> UserspaceMount.handle</h3>
+<pre class="signature"><code>public int handle()</code></pre>
+<p>The descriptor that becomes readable when a request waits.</p>
+<h4>Returns</h4>
+<p>the provider readiness handle, or -1 after <code>close</code></p>
+</section>
+<section class="symbol" id="UserspaceMount.step">
+<h3><span class="kind">method</span> UserspaceMount.step</h3>
+<pre class="signature"><code>public bool step()</code></pre>
+<p>Takes one request and calls the file system with it.</p>
+<p>Blocks until a request arrives, so call it when <code>handle</code> is readable to avoid waiting. The handshake and the kernel's <code>forget</code> messages are served here too.</p>
+<h4>Returns</h4>
+<p>false once the mount has been closed or unmounted; true otherwise, also when the read was interrupted</p>
+</section>
+<section class="symbol" id="UserspaceMount.serve">
+<h3><span class="kind">method</span> UserspaceMount.serve</h3>
+<pre class="signature"><code>public void serve()</code></pre>
+<p>Serves requests until the mount is gone.</p>
+<p>Blocks the calling thread until the directory is unmounted, for example with <code>umount</code>.</p>
+</section>
+<section class="symbol" id="UserspaceMount.isOpen">
+<h3><span class="kind">method</span> UserspaceMount.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the mount is still in place.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, or once <code>step</code> found the mount gone</p>
+</section>
+<section class="symbol" id="UserspaceMount.passthrough">
+<h3><span class="kind">method</span> UserspaceMount.passthrough</h3>
+<pre class="signature"><code>public bool passthrough()</code></pre>
+<p>Whether the kernel agreed to read and write passed-through files directly.</p>
+<p>The answer is known once <code>step</code> has served the first request, the handshake.</p>
+<h4>Returns</h4>
+<p>true when <code>UserspaceOptions.passthrough</code> was asked for and the kernel agreed; false before the handshake</p>
+</section>
+<section class="symbol" id="UserspaceMount.forgetName">
+<h3><span class="kind">method</span> UserspaceMount.forgetName</h3>
+<pre class="signature"><code>public void forgetName(long parent, string name)</code></pre>
+<p>Tells the kernel to forget what it remembers of <code>name</code> in the directory <code>parent</code>.</p>
+<p>Use it when a name changed without passing through the mount. It does nothing before the handshake or after <code>close</code>, and a name the kernel does not remember is no error.</p>
+</section>
+<section class="symbol" id="UserspaceMount.forgetContents">
+<h3><span class="kind">method</span> UserspaceMount.forgetContents</h3>
+<pre class="signature"><code>public void forgetContents(long node, long offset, long length)</code></pre>
+<p>Tells the kernel to forget a node's cached contents, or only its attributes.</p>
+<p>It does nothing before the handshake or after <code>close</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>where the forgotten range starts, or below 0 to forget only the attributes</dd>
+<dt><code>length</code></dt><dd>how many bytes to forget, or 0 for everything from <code>offset</code></dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceMount.close">
+<h3><span class="kind">method</span> UserspaceMount.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Unmounts the directory and closes the device; calling it again does nothing.</p>
+<p>Linux detaches lazily. macOS can report that the volume is busy.</p>
+</section>
+</section>
+<section class="symbol" id="Userspace">
+<h2><span class="kind">class</span> Userspace</h2>
+<pre class="signature"><code>class Userspace</code></pre>
+<p>Mounts file systems this process serves.</p>
+<p>Every member is static.</p>
+<p class="see">See also: <a href="../../System/FUSE/Userspace.html#UserspaceMount"><code>UserspaceMount</code></a></p>
+<section class="symbol" id="Userspace.root">
+<h3><span class="kind">method</span> Userspace.root</h3>
+<pre class="signature"><code>class long root()</code></pre>
+<p>The node of the mounted directory itself.</p>
+<h4>Returns</h4>
+<p>1</p>
+</section>
+<section class="symbol" id="Userspace.supported">
+<h3><span class="kind">method</span> Userspace.supported</h3>
+<pre class="signature"><code>class bool supported()</code></pre>
+<p>Whether this target can mount a file system at all.</p>
+<h4>Returns</h4>
+<p>true on Linux, on macOS with the FSKit service enabled, and on Windows with ProjFS installed</p>
+</section>
+<section class="symbol" id="Userspace.mount">
+<h3><span class="kind">method</span> Userspace.mount</h3>
+<pre class="signature"><code>class UserspaceMount mount(IUserspaceFileSystem files, string directory, UserspaceOptions options)</code></pre>
+<p>Mounts <code>files</code> at <code>directory</code>.</p>
+<p>Opens <code>/dev/fuse</code>, detaches a dead mount left at <code>directory</code> by a file system that died, and mounts with mount(2), <code>nosuid</code> and <code>nodev</code>. The kernel's first request, the handshake, is served by the first <code>step</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>files</code></dt><dd>the file system; the mount keeps it, and asks once which of the other interfaces it implements</dd>
+<dt><code>directory</code></dt><dd>an existing directory to mount on</dd>
+<dt><code>options</code></dt><dd>how to mount</dd>
+</dl>
+<h4>Returns</h4>
+<p>the mount</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;No memory for the filesystem's request buffer&quot; when the request buffer, a little over 1 MiB, cannot be allocated</li>
+<li>&quot;Cannot open /dev/fuse: &lt;reason&gt;&quot; when the device is missing or the process may not open it</li>
+<li>&quot;Cannot mount a filesystem at &lt;directory&gt;: &lt;reason&gt;&quot; when mount(2) fails, for example without <code>CAP_SYS_ADMIN</code>, or when <code>options.name</code> is longer than 90 bytes</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

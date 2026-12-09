@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageCodec · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ImageCodec</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.ImageCodec;</code></pre>
+<p class="badges"><span class="badge partial" title="Linux: partial">Linux</span><span class="badge partial" title="macOS: partial">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Photographs decoded to linear float or 8-bit sRGB, encoded to the common formats, and segmented into a foreground matte, through the platform's own codecs where it has them.</p>
+<p>On macOS and iOS the provider uses ImageIO, CoreGraphics and Vision. It decodes any format ImageIO reads (JPEG, HEIC, PNG, TIFF, GIF and camera RAW among them), turns the image upright from its EXIF orientation, converts its colour to sRGB for 8-bit output and to extended linear sRGB or Rec. 2020 for float, returns an HDR gain map when the file has one, encodes HEIC, and segments subjects with Vision. Importing the module there links ImageIO, CoreGraphics, CoreFoundation, CoreVideo, Foundation and Vision.</p>
+<p>On Linux, Windows and Android the provider uses btrc's own codecs through <code>PortableEncodedImageDecoder</code>, <code>PNG</code>, <code>JPEG</code> and a linear TIFF codec; each member says what changes. Every member is static and synchronous, and decoding and encoding throw when they fail.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> WebAssembly browser builds have no native platform image codec provider in this package.</p>
+<ul class="contents">
+<li><a href="#MaskProvenance"><code>MaskProvenance</code></a> <span class="kind">enum</span> Identifies which segmentation engine produced a foreground mask.</li>
+<li><a href="#ForegroundMask"><code>ForegroundMask</code></a> <span class="kind">class</span> Foreground segmentation matte paired with its dimensions and engine provenance.</li>
+<li><a href="#ImageExportFormat"><code>ImageExportFormat</code></a> <span class="kind">enum</span> The file formats <code>ImageCodec.encode</code> writes.</li>
+<li><a href="#HDRGainMap"><code>HDRGainMap</code></a> <span class="kind">class</span> An HDR gain map found in a photo: one byte per pixel that, with <code>headroom</code>, tells a renderer how far above SDR white each region may be shown.</li>
+<li><a href="#DecodedPhoto"><code>DecodedPhoto</code></a> <span class="kind">class</span> The result of <code>ImageCodec.decodeLinear</code>: a linear float image and what is known about the original.</li>
+<li><a href="#ImageCodec"><code>ImageCodec</code></a> <span class="kind">class</span> Photograph decoding, encoding and foreground segmentation through the platform's codecs.</li>
+</ul>
+<section class="symbol" id="MaskProvenance">
+<h2><span class="kind">enum</span> MaskProvenance</h2>
+<pre class="signature"><code>enum MaskProvenance</code></pre>
+<p>Identifies which segmentation engine produced a foreground mask.</p>
+<section class="symbol" id="MaskProvenance.MASK_PROVENANCE_APPLE_VISION">
+<h3><span class="kind">value</span> MaskProvenance.MASK_PROVENANCE_APPLE_VISION</h3>
+<pre class="signature"><code>MASK_PROVENANCE_APPLE_VISION = 0</code></pre>
+<p>Learned ML foreground or person segmentation from Apple Vision.</p>
+</section>
+<section class="symbol" id="MaskProvenance.MASK_PROVENANCE_BORDER_HEURISTIC">
+<h3><span class="kind">value</span> MaskProvenance.MASK_PROVENANCE_BORDER_HEURISTIC</h3>
+<pre class="signature"><code>MASK_PROVENANCE_BORDER_HEURISTIC = 1</code></pre>
+<p>Deterministic border-colour and centre-weighted saliency fallback.</p>
+</section>
+</section>
+<section class="symbol" id="ForegroundMask">
+<h2><span class="kind">class</span> ForegroundMask</h2>
+<pre class="signature"><code>class ForegroundMask</code></pre>
+<p>Foreground segmentation matte paired with its dimensions and engine provenance.</p>
+<section class="symbol" id="ForegroundMask.pixels">
+<h3><span class="kind">field</span> ForegroundMask.pixels</h3>
+<pre class="signature"><code>public Bytes pixels</code></pre>
+<p>Matte samples, <code>width * height</code> bytes, from 0 (background) to 255 (foreground).</p>
+</section>
+<section class="symbol" id="ForegroundMask.width">
+<h3><span class="kind">field</span> ForegroundMask.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>Width of the matte in pixels.</p>
+</section>
+<section class="symbol" id="ForegroundMask.height">
+<h3><span class="kind">field</span> ForegroundMask.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>Height of the matte in pixels.</p>
+</section>
+<section class="symbol" id="ForegroundMask.provenance">
+<h3><span class="kind">field</span> ForegroundMask.provenance</h3>
+<pre class="signature"><code>public MaskProvenance provenance</code></pre>
+<p>Engine that produced <code>pixels</code>, distinguishing hardware ML from the border heuristic.</p>
+</section>
+<section class="symbol" id="ForegroundMask.ForegroundMask">
+<h3><span class="kind">constructor</span> ForegroundMask.ForegroundMask</h3>
+<pre class="signature"><code>public ForegroundMask(Bytes pixels, int width, int height, MaskProvenance provenance)</code></pre>
+<p>Pairs matte bytes with their dimensions and segmentation provenance.</p>
+</section>
+<section class="symbol" id="ForegroundMask.isHardwareML">
+<h3><span class="kind">method</span> ForegroundMask.isHardwareML</h3>
+<pre class="signature"><code>public bool isHardwareML()</code></pre>
+<p>Reports whether a learned hardware ML model produced this matte.</p>
+</section>
+</section>
+<section class="symbol" id="ImageExportFormat">
+<h2><span class="kind">enum</span> ImageExportFormat</h2>
+<pre class="signature"><code>enum ImageExportFormat</code></pre>
+<p>The file formats <code>ImageCodec.encode</code> writes.</p>
+<section class="symbol" id="ImageExportFormat.IMAGE_EXPORT_JPEG">
+<h3><span class="kind">value</span> ImageExportFormat.IMAGE_EXPORT_JPEG</h3>
+<pre class="signature"><code>IMAGE_EXPORT_JPEG = 0</code></pre>
+<p>Baseline JPEG: 8-bit sRGB, no alpha.</p>
+</section>
+<section class="symbol" id="ImageExportFormat.IMAGE_EXPORT_HEIC">
+<h3><span class="kind">value</span> ImageExportFormat.IMAGE_EXPORT_HEIC</h3>
+<pre class="signature"><code>IMAGE_EXPORT_HEIC = 1</code></pre>
+<p>HEIC: 8-bit sRGB, no alpha. Only macOS and iOS write it.</p>
+</section>
+<section class="symbol" id="ImageExportFormat.IMAGE_EXPORT_PNG">
+<h3><span class="kind">value</span> ImageExportFormat.IMAGE_EXPORT_PNG</h3>
+<pre class="signature"><code>IMAGE_EXPORT_PNG = 2</code></pre>
+<p>PNG: 8-bit sRGB with alpha.</p>
+</section>
+<section class="symbol" id="ImageExportFormat.IMAGE_EXPORT_TIFF16">
+<h3><span class="kind">value</span> ImageExportFormat.IMAGE_EXPORT_TIFF16</h3>
+<pre class="signature"><code>IMAGE_EXPORT_TIFF16 = 3</code></pre>
+<p>TIFF with 16 bits per channel of linear RGBA.</p>
+</section>
+</section>
+<section class="symbol" id="HDRGainMap">
+<h2><span class="kind">class</span> HDRGainMap</h2>
+<pre class="signature"><code>class HDRGainMap</code></pre>
+<p>An HDR gain map found in a photo: one byte per pixel that, with <code>headroom</code>, tells a renderer how far above SDR white each region may be shown.</p>
+<p>Only the macOS and iOS provider reads gain maps.</p>
+<pre><code>import Library.Core.Bytes;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+
+HDRGainMap gain = HDRGainMap(2, 1, 4.0, Bytes.zeros(2));
+DecodedPhoto photo = DecodedPhoto(FloatImage(4, 2), 4, 2, 1, false, gain);
+if (photo.gainMap == null || photo.gainMap.pixels.length != 2) { return 1; }</code></pre>
+<section class="symbol" id="HDRGainMap.width">
+<h3><span class="kind">field</span> HDRGainMap.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The gain map's width in pixels, which need not be the photo's.</p>
+</section>
+<section class="symbol" id="HDRGainMap.height">
+<h3><span class="kind">field</span> HDRGainMap.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The gain map's height in pixels, which need not be the photo's.</p>
+</section>
+<section class="symbol" id="HDRGainMap.headroom">
+<h3><span class="kind">field</span> HDRGainMap.headroom</h3>
+<pre class="signature"><code>public double headroom</code></pre>
+<p>The headroom the file states for the map; 2.0 when it states none.</p>
+</section>
+<section class="symbol" id="HDRGainMap.pixels">
+<h3><span class="kind">field</span> HDRGainMap.pixels</h3>
+<pre class="signature"><code>public Bytes pixels</code></pre>
+<p>The map's samples, <code>width * height</code> bytes, one per pixel, top row first.</p>
+</section>
+<section class="symbol" id="HDRGainMap.HDRGainMap">
+<h3><span class="kind">constructor</span> HDRGainMap.HDRGainMap</h3>
+<pre class="signature"><code>public HDRGainMap(int width, int height, double headroom, Bytes pixels)</code></pre>
+<p>Pairs a gain map's samples with its size and headroom.</p>
+</section>
+</section>
+<section class="symbol" id="DecodedPhoto">
+<h2><span class="kind">class</span> DecodedPhoto</h2>
+<pre class="signature"><code>class DecodedPhoto</code></pre>
+<p>The result of <code>ImageCodec.decodeLinear</code>: a linear float image and what is known about the original.</p>
+<pre><code>import Library.Core.Bytes;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.Pixels;
+
+Image image = Image(32, 16);
+image.fill(RGBA(255, 128, 0));
+Bytes png = ImageCodec.encode(FloatImage.fromRGBA8(image), IMAGE_EXPORT_PNG);
+DecodedPhoto photo = ImageCodec.decodeLinear(png, 8);
+if (photo.image.width != 8 || photo.image.height != 4 || photo.originalWidth != 32) { return 1; }
+if (photo.orientation != 1 || photo.gainMap != null) { return 1; }</code></pre>
+<section class="symbol" id="DecodedPhoto.image">
+<h3><span class="kind">field</span> DecodedPhoto.image</h3>
+<pre class="signature"><code>public FloatImage image</code></pre>
+<p>The pixels: straight linear RGBA32F, scaled down when <code>maxEdge</code> asked for it.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.originalWidth">
+<h3><span class="kind">field</span> DecodedPhoto.originalWidth</h3>
+<pre class="signature"><code>public int originalWidth</code></pre>
+<p>The width of the full-size image, before any scaling: upright on macOS and iOS and for portable TIFF. Other portable formats report stored dimensions.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.originalHeight">
+<h3><span class="kind">field</span> DecodedPhoto.originalHeight</h3>
+<pre class="signature"><code>public int originalHeight</code></pre>
+<p>The height of the full-size image, before any scaling: upright on macOS and iOS and for portable TIFF. Other portable formats report stored dimensions.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.orientation">
+<h3><span class="kind">field</span> DecodedPhoto.orientation</h3>
+<pre class="signature"><code>public int orientation</code></pre>
+<p>The EXIF orientation the file declares, 1 to 8, already applied to <code>image</code> on macOS and iOS and for portable TIFF. Other portable formats report 1.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.isWideGamut">
+<h3><span class="kind">field</span> DecodedPhoto.isWideGamut</h3>
+<pre class="signature"><code>public bool isWideGamut</code></pre>
+<p>Whether the decoded float pixels use linear Rec. 2020 primaries.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.gainMap">
+<h3><span class="kind">field</span> DecodedPhoto.gainMap</h3>
+<pre class="signature"><code>public HDRGainMap? gainMap</code></pre>
+<p>The photo's HDR gain map, or null when it has none or the provider does not read gain maps.</p>
+</section>
+<section class="symbol" id="DecodedPhoto.DecodedPhoto">
+<h3><span class="kind">constructor</span> DecodedPhoto.DecodedPhoto</h3>
+<pre class="signature"><code>public DecodedPhoto(FloatImage image, int originalWidth, int originalHeight, int orientation, bool isWideGamut, HDRGainMap? gainMap = null)</code></pre>
+<p>Collects the results of a decode; <code>ImageCodec.decodeLinear</code> makes these.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>gainMap</code></dt><dd>the gain map, or null</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ImageCodec">
+<h2><span class="kind">class</span> ImageCodec</h2>
+<pre class="signature"><code>class ImageCodec</code></pre>
+<p>Photograph decoding, encoding and foreground segmentation through the platform's codecs.</p>
+<pre><code>import Library.Core.Bytes;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.Pixels;
+
+Image image = Image(32, 16);
+image.fill(RGBA(255, 128, 0));
+Bytes png = ImageCodec.encode(FloatImage.fromRGBA8(image), IMAGE_EXPORT_PNG);
+if (!ImageCodec.decodeRGBA8(png).diff(image, 1).matches()) { return 1; }
+DecodedPhoto thumbnail = ImageCodec.decodeLinear(png, 8);
+if (thumbnail.image.width != 8 || thumbnail.image.height != 4) { return 1; }
+if (ImageCodec.segmentForegroundMask(image, 4, 4).length != 16) { return 1; }</code></pre>
+<section class="symbol" id="ImageCodec.supportsHEIC">
+<h3><span class="kind">method</span> ImageCodec.supportsHEIC</h3>
+<pre class="signature"><code>class bool supportsHEIC()</code></pre>
+<p>Whether this platform decodes and encodes HEIC.</p>
+<h4>Returns</h4>
+<p>true on macOS and iOS, false elsewhere</p>
+</section>
+<section class="symbol" id="ImageCodec.decodeLinear">
+<h3><span class="kind">method</span> ImageCodec.decodeLinear</h3>
+<pre class="signature"><code>@blocking(compute) class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge = 0, bool linearRec2020 = false)</code></pre>
+<p>Decodes a photo to straight, scene-referred linear RGBA32F.</p>
+<p>On macOS and iOS ImageIO decodes any format it reads, turns the image upright from its EXIF orientation, and converts its colour to extended linear sRGB, or extended linear Rec. 2020 when asked; extended means values may fall outside 0..1. A camera RAW file is decoded at its full bit depth and scaled in float, and an HDR gain map comes back in <code>gainMap</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>encoded</code></dt><dd>the file's bytes</dd>
+<dt><code>maxEdge</code></dt><dd>when above 0, the longest side the result may have; a larger image is scaled down, keeping its aspect ratio, and a smaller one is left as it is</dd>
+<dt><code>linearRec2020</code></dt><dd>true for Rec. 2020 primaries instead of sRGB</dd>
+</dl>
+<h4>Returns</h4>
+<p>the decoded photo</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ImageCodec.decodeLinear received empty input&quot; on macOS and iOS when <code>encoded</code> is null or empty</li>
+<li>&quot;Apple ImageIO failed to decode linear image&quot; on macOS and iOS when ImageIO cannot decode the bytes</li>
+<li>a decode error on Linux, Windows and Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF formats, exceed the limit of 256 MiB, 32,768 pixels a side or 250 million pixels, or decoding fails</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.</p>
+</section>
+<section class="symbol" id="ImageCodec.decodeRGBA8">
+<h3><span class="kind">method</span> ImageCodec.decodeRGBA8</h3>
+<pre class="signature"><code>@blocking(compute) class Image decodeRGBA8(Bytes encoded, int maxEdge = 0)</code></pre>
+<p>Decodes a photo to straight 8-bit sRGB RGBA.</p>
+<p>On macOS and iOS the image is turned upright from its EXIF orientation, its colour is converted to sRGB, and <code>maxEdge</code> is met by ImageIO's thumbnail scaling; when ImageIO cannot make a thumbnail, the full-size image comes back.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxEdge</code></dt><dd>when above 0, the longest side the result may have; a larger image is scaled down, keeping its aspect ratio, and a smaller one is left as it is</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ImageCodec.decodeRGBA8 received empty input&quot; on macOS and iOS when <code>encoded</code> is null or empty</li>
+<li>&quot;Apple ImageIO failed to decode RGBA8 image&quot; on macOS and iOS when ImageIO cannot decode the bytes</li>
+<li>a decode error on Linux, Windows and Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF formats, exceed the limit of 256 MiB, 32,768 pixels a side or 250 million pixels, or decoding fails</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="macOS: partial">macOS</span> <strong>partial</strong> Pixels pass through a premultiplied 8-bit bitmap, so a partly transparent pixel's colour is rounded (more coarsely the lower its alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Use <code>PNG.decode</code> where exact stored values matter.</p>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Pixels pass through a premultiplied 8-bit bitmap, so a partly transparent pixel's colour is rounded (more coarsely the lower its alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Use <code>PNG.decode</code> where exact stored values matter.</p>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF orientation is applied. JPEG orientation is ignored (read it with <code>JPEGHeader.inspect</code> and apply it with <code>Image.oriented</code>), colour profiles are ignored, and scaling is nearest neighbour.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF orientation is applied. JPEG orientation is ignored (read it with <code>JPEGHeader.inspect</code> and apply it with <code>Image.oriented</code>), colour profiles are ignored, and scaling is nearest neighbour.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF orientation is applied. JPEG orientation is ignored (read it with <code>JPEGHeader.inspect</code> and apply it with <code>Image.oriented</code>), colour profiles are ignored, and scaling is nearest neighbour.</p>
+</section>
+<section class="symbol" id="ImageCodec.encode">
+<h3><span class="kind">method</span> ImageCodec.encode</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes encode(FloatImage image, ImageExportFormat format, int quality = 90)</code></pre>
+<p>Encodes a linear RGBA32F image as JPEG, HEIC, PNG or 16-bit linear TIFF.</p>
+<p>Every channel is clamped to 0..1 first. JPEG, HEIC and PNG get the sRGB curve and 8 bits per channel, and JPEG and HEIC drop alpha; TIFF16 keeps linear values, alpha included, at 16 bits per channel. On macOS and iOS ImageIO writes the file, and <code>quality</code> divided by 100, clamped to 0.01..1, sets the JPEG or HEIC compression.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>quality</code></dt><dd>1 to 100, for JPEG and HEIC; PNG and TIFF ignore it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ImageCodec.encode requires a non-empty FloatImage&quot; when <code>image</code> is null or empty</li>
+<li>&quot;Apple ImageIO failed to encode image&quot; on macOS and iOS when ImageIO cannot write the file</li>
+<li>&quot;HEIC export is only supported on Apple platforms&quot; on Linux, Windows and Android for <code>IMAGE_EXPORT_HEIC</code></li>
+<li>&quot;JPEG quality must be between 1 and 100&quot; on Linux, Windows and Android when a JPEG's <code>quality</code> is out of range</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> No HEIC. JPEG and PNG come from btrc's own encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the files carry no colour profile, and a JPEG <code>quality</code> outside 1..100 throws instead of being clamped.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> No HEIC. JPEG and PNG come from btrc's own encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the files carry no colour profile, and a JPEG <code>quality</code> outside 1..100 throws instead of being clamped.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> No HEIC. JPEG and PNG come from btrc's own encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the files carry no colour profile, and a JPEG <code>quality</code> outside 1..100 throws instead of being clamped.</p>
+</section>
+<section class="symbol" id="ImageCodec.segmentForegroundMask">
+<h3><span class="kind">method</span> ImageCodec.segmentForegroundMask</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes segmentForegroundMask(Image image, int outWidth = 0, int outHeight = 0)</code></pre>
+<p>Estimates which pixels belong to the photo's foreground subject, as an 8-bit matte.</p>
+<p>On macOS and iOS it asks Vision for a foreground instance mask (macOS 14 and iOS 17 or later), then for a person segmentation (macOS 12 and iOS 15 or later), and falls back to a heuristic when neither finds anything. The heuristic scores each pixel by its colour distance from the average border colour plus a weight toward the centre, so it separates a subject only from a fairly plain background.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>image</code></dt><dd>straight RGBA in sRGB</dd>
+<dt><code>outWidth</code></dt><dd>the matte's width; 0 or less uses the image's</dd>
+<dt><code>outHeight</code></dt><dd>the matte's height; 0 or less uses the image's</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>outWidth * outHeight</code> bytes (the image's size where those are 0 or less), one per pixel from 0 (background) to 255 (foreground), top row first; for an empty image, no bytes on macOS and iOS and that many zero bytes elsewhere</p>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> Always the border-and-centre heuristic, with no learned segmentation, so expect a usable matte only for a subject in front of a plain background.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always the border-and-centre heuristic, with no learned segmentation, so expect a usable matte only for a subject in front of a plain background.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Always the border-and-centre heuristic, with no learned segmentation, so expect a usable matte only for a subject in front of a plain background.</p>
+</section>
+<section class="symbol" id="ImageCodec.segmentForegroundMaskWithProvenance">
+<h3><span class="kind">method</span> ImageCodec.segmentForegroundMaskWithProvenance</h3>
+<pre class="signature"><code>@blocking(compute) class ForegroundMask segmentForegroundMaskWithProvenance(Image image, int outWidth = 0, int outHeight = 0)</code></pre>
+<p>Segments a foreground matte and reports whether hardware ML or the fallback border heuristic produced it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>image</code></dt><dd>straight RGBA in sRGB</dd>
+<dt><code>outWidth</code></dt><dd>the matte's width; 0 or less uses the image's</dd>
+<dt><code>outHeight</code></dt><dd>the matte's height; 0 or less uses the image's</dd>
+</dl>
+<h4>Returns</h4>
+<p>a <code>ForegroundMask</code> holding the matte bytes, dimensions and <code>MaskProvenance</code></p>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> Always reports <code>MASK_PROVENANCE_BORDER_HEURISTIC</code>.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Always reports <code>MASK_PROVENANCE_BORDER_HEURISTIC</code>.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Always reports <code>MASK_PROVENANCE_BORDER_HEURISTIC</code>.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

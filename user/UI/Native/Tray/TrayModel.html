@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrayModel · btrc library reference</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-root="../../../">
+<header class="top">
+<a class="brand" href="../../../index.html">btrc library reference</a>
+<nav><a href="../../../guides/index.html">Guides</a><a href="../../../index.html">Packages</a><a href="../../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../../guides/language.html">The language</a></li>
+<li><a href="../../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../../UI/Native/index.html">UI.Native</a>
+</li>
+<li class="current"><a href="../../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+<ul>
+<li><a href="../../../UI/Native/Tray/ITray.html">ITray</a></li>
+<li><a href="../../../UI/Native/Tray/Tray.html">Tray</a></li>
+<li><a href="../../../UI/Native/Tray/TrayModel.html">TrayModel</a></li>
+</ul>
+</li>
+<li><a href="../../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TrayModel</h1>
+<p class="crumbs"><a href="../../../UI/Native/Tray/index.html">UI.Native.Tray</a></p>
+<pre class="import"><code>import Library.UI.Native.Tray.TrayModel;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Configures desktop tray icons, menu commands, status text and attention indicators.</p>
+<ul class="contents">
+<li><a href="#TrayCommand"><code>TrayCommand</code></a> <span class="kind">class</span> Structured command specifying an executable and argument vector without shell interpolation.</li>
+<li><a href="#TrayItem"><code>TrayItem</code></a> <span class="kind">class</span> One command, status row, check item or submenu in a tray model.</li>
+<li><a href="#Tray"><code>Tray</code></a> <span class="kind">class</span> Desktop tray icon, menu entries, click command and attention settings.</li>
+<li><a href="#TraySignal"><code>TraySignal</code></a> <span class="kind">class</span> Signals used to request termination of a running tray loop.</li>
+</ul>
+<section class="symbol" id="TrayCommand">
+<h2><span class="kind">class</span> TrayCommand</h2>
+<pre class="signature"><code>class TrayCommand</code></pre>
+<p>Structured command specifying an executable and argument vector without shell interpolation.</p>
+<section class="symbol" id="TrayCommand.executable">
+<h3><span class="kind">field</span> TrayCommand.executable</h3>
+<pre class="signature"><code>public string executable</code></pre>
+<p>Executable path or program name resolved without invoking a shell.</p>
+</section>
+<section class="symbol" id="TrayCommand.args">
+<h3><span class="kind">field</span> TrayCommand.args</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; args</code></pre>
+<p>Argument vector passed directly to the spawned process.</p>
+</section>
+<section class="symbol" id="TrayCommand.TrayCommand">
+<h3><span class="kind">constructor</span> TrayCommand.TrayCommand</h3>
+<pre class="signature"><code>public TrayCommand(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Creates a structured tray command with <code>executable</code> and <code>args</code>.</p>
+</section>
+<section class="symbol" id="TrayCommand.isEmpty">
+<h3><span class="kind">method</span> TrayCommand.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Reports whether the command has no executable configured.</p>
+</section>
+<section class="symbol" id="TrayCommand.clone">
+<h3><span class="kind">method</span> TrayCommand.clone</h3>
+<pre class="signature"><code>public TrayCommand clone()</code></pre>
+<p>Returns an independent copy of this command and its argument vector.</p>
+</section>
+<section class="symbol" id="TrayCommand.parseArgv">
+<h3><span class="kind">method</span> TrayCommand.parseArgv</h3>
+<pre class="signature"><code>class TrayCommand? parseArgv(string raw)</code></pre>
+<p>Splits a simple command string into an argv vector without invoking a shell.</p>
+<p>Supports whitespace separation and single or double quotes with backslash escaping inside double quotes. Returns null for empty input or unclosed quotes.</p>
+</section>
+</section>
+<section class="symbol" id="TrayItem">
+<h2><span class="kind">class</span> TrayItem</h2>
+<pre class="signature"><code>class TrayItem</code></pre>
+<p>One command, status row, check item or submenu in a tray model.</p>
+<section class="symbol" id="TrayItem.label">
+<h3><span class="kind">field</span> TrayItem.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="TrayItem.command">
+<h3><span class="kind">field</span> TrayItem.command</h3>
+<pre class="signature"><code>public string command</code></pre>
+<p>Legacy command string invoked when the tray row is activated.</p>
+</section>
+<section class="symbol" id="TrayItem.commandArgv">
+<h3><span class="kind">field</span> TrayItem.commandArgv</h3>
+<pre class="signature"><code>public TrayCommand? commandArgv</code></pre>
+<p>Structured argv command invoked when the tray row is activated, bypassing shell parsing.</p>
+</section>
+<section class="symbol" id="TrayItem.enabled">
+<h3><span class="kind">field</span> TrayItem.enabled</h3>
+<pre class="signature"><code>public bool enabled</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+<section class="symbol" id="TrayItem.parentId">
+<h3><span class="kind">field</span> TrayItem.parentId</h3>
+<pre class="signature"><code>public int parentId</code></pre>
+<p>Identifier of the submenu containing this row.</p>
+</section>
+<section class="symbol" id="TrayItem.isSubmenu">
+<h3><span class="kind">field</span> TrayItem.isSubmenu</h3>
+<pre class="signature"><code>public bool isSubmenu</code></pre>
+<p>Whether the row opens a child menu.</p>
+</section>
+<section class="symbol" id="TrayItem.isRadio">
+<h3><span class="kind">field</span> TrayItem.isRadio</h3>
+<pre class="signature"><code>public bool isRadio</code></pre>
+<p>Whether the row represents a radio choice.</p>
+</section>
+<section class="symbol" id="TrayItem.stateCommand">
+<h3><span class="kind">field</span> TrayItem.stateCommand</h3>
+<pre class="signature"><code>public string stateCommand</code></pre>
+<p>Legacy command string used to determine whether this tray item is checked.</p>
+</section>
+<section class="symbol" id="TrayItem.stateCommandArgv">
+<h3><span class="kind">field</span> TrayItem.stateCommandArgv</h3>
+<pre class="signature"><code>public TrayCommand? stateCommandArgv</code></pre>
+<p>Structured argv command used to determine whether this tray item is checked.</p>
+</section>
+<section class="symbol" id="TrayItem.textCommand">
+<h3><span class="kind">field</span> TrayItem.textCommand</h3>
+<pre class="signature"><code>public string textCommand</code></pre>
+<p>Legacy command string used to refresh the displayed status text.</p>
+</section>
+<section class="symbol" id="TrayItem.textCommandArgv">
+<h3><span class="kind">field</span> TrayItem.textCommandArgv</h3>
+<pre class="signature"><code>public TrayCommand? textCommandArgv</code></pre>
+<p>Structured argv command used to refresh the displayed status text.</p>
+</section>
+<section class="symbol" id="TrayItem.TrayItem">
+<h3><span class="kind">constructor</span> TrayItem.TrayItem</h3>
+<pre class="signature"><code>public TrayItem(string label, string command)</code></pre>
+<p>Creates an enabled tray row with a displayed label and activation command.</p>
+</section>
+<section class="symbol" id="TrayItem.fromArgv">
+<h3><span class="kind">method</span> TrayItem.fromArgv</h3>
+<pre class="signature"><code>class TrayItem fromArgv(string label, string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Creates an enabled tray row with a structured argv activation command.</p>
+</section>
+<section class="symbol" id="TrayItem.withStateArgv">
+<h3><span class="kind">method</span> TrayItem.withStateArgv</h3>
+<pre class="signature"><code>public TrayItem withStateArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Attaches a structured argv state probe command to this item.</p>
+</section>
+<section class="symbol" id="TrayItem.withTextArgv">
+<h3><span class="kind">method</span> TrayItem.withTextArgv</h3>
+<pre class="signature"><code>public TrayItem withTextArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Attaches a structured argv status-text probe command to this item.</p>
+</section>
+<section class="symbol" id="TrayItem.hasStateCommand">
+<h3><span class="kind">method</span> TrayItem.hasStateCommand</h3>
+<pre class="signature"><code>public bool hasStateCommand()</code></pre>
+<p>Reports whether this item defines either a structured or legacy state probe command.</p>
+</section>
+<section class="symbol" id="TrayItem.hasTextCommand">
+<h3><span class="kind">method</span> TrayItem.hasTextCommand</h3>
+<pre class="signature"><code>public bool hasTextCommand()</code></pre>
+<p>Reports whether this item defines either a structured or legacy status-text probe command.</p>
+</section>
+<section class="symbol" id="TrayItem.disabled">
+<h3><span class="kind">method</span> TrayItem.disabled</h3>
+<pre class="signature"><code>public TrayItem disabled()</code></pre>
+<p>Marks the tray item unavailable for activation.</p>
+</section>
+</section>
+<section class="symbol" id="Tray">
+<h2><span class="kind">class</span> Tray</h2>
+<pre class="signature"><code>class Tray</code></pre>
+<p>Desktop tray icon, menu entries, click command and attention settings.</p>
+<h4>Example: Build a quit menu item</h4>
+<pre class="example"><code>import Library.UI.Native.Tray.TrayModel;
+
+var model = Tray(&quot;Clock&quot;).tip(&quot;Local time&quot;).item(&quot;Quit&quot;, TraySignal.quit());
+if (model.items.length != 1) { return 1; }</code></pre>
+<section class="symbol" id="Tray.title">
+<h3><span class="kind">field</span> Tray.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="Tray.tooltip">
+<h3><span class="kind">field</span> Tray.tooltip</h3>
+<pre class="signature"><code>public string tooltip</code></pre>
+<p>Hover text for the tray icon.</p>
+</section>
+<section class="symbol" id="Tray.iconPath">
+<h3><span class="kind">field</span> Tray.iconPath</h3>
+<pre class="signature"><code>public string iconPath</code></pre>
+<p>Path to the tray's normal icon.</p>
+</section>
+<section class="symbol" id="Tray.clickCommand">
+<h3><span class="kind">field</span> Tray.clickCommand</h3>
+<pre class="signature"><code>public string clickCommand</code></pre>
+<p>Legacy command string invoked by a primary click on the tray icon.</p>
+</section>
+<section class="symbol" id="Tray.clickCommandArgv">
+<h3><span class="kind">field</span> Tray.clickCommandArgv</h3>
+<pre class="signature"><code>public TrayCommand? clickCommandArgv</code></pre>
+<p>Structured argv command invoked by a primary click on the tray icon.</p>
+</section>
+<section class="symbol" id="Tray.items">
+<h3><span class="kind">field</span> Tray.items</h3>
+<pre class="signature"><code>public Vector&lt;TrayItem&gt; items</code></pre>
+<p>Menu rows in display order.</p>
+</section>
+<section class="symbol" id="Tray.attentionCommands">
+<h3><span class="kind">field</span> Tray.attentionCommands</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; attentionCommands</code></pre>
+<p>Legacy commands used to determine when the tray should request attention.</p>
+</section>
+<section class="symbol" id="Tray.attentionCommandsArgv">
+<h3><span class="kind">field</span> Tray.attentionCommandsArgv</h3>
+<pre class="signature"><code>public Vector&lt;TrayCommand&gt; attentionCommandsArgv</code></pre>
+<p>Structured argv commands used to determine when the tray should request attention.</p>
+</section>
+<section class="symbol" id="Tray.attentionIconPath">
+<h3><span class="kind">field</span> Tray.attentionIconPath</h3>
+<pre class="signature"><code>public string attentionIconPath</code></pre>
+<p>Path to the alternate attention icon.</p>
+</section>
+<section class="symbol" id="Tray.attentionSeconds">
+<h3><span class="kind">field</span> Tray.attentionSeconds</h3>
+<pre class="signature"><code>public int attentionSeconds</code></pre>
+<p>Interval in seconds used for checking the attention condition.</p>
+</section>
+<section class="symbol" id="Tray.Tray">
+<h3><span class="kind">constructor</span> Tray.Tray</h3>
+<pre class="signature"><code>public Tray(string title)</code></pre>
+<p>Starts an empty tray model with its title and default icon settings.</p>
+</section>
+<section class="symbol" id="Tray.hasClickCommand">
+<h3><span class="kind">method</span> Tray.hasClickCommand</h3>
+<pre class="signature"><code>public bool hasClickCommand()</code></pre>
+<p>Reports whether a primary click command is configured via argv or legacy string.</p>
+</section>
+<section class="symbol" id="Tray.hasAttentionCommands">
+<h3><span class="kind">method</span> Tray.hasAttentionCommands</h3>
+<pre class="signature"><code>public bool hasAttentionCommands()</code></pre>
+<p>Reports whether any attention probe command is configured.</p>
+</section>
+<section class="symbol" id="Tray.icon">
+<h3><span class="kind">method</span> Tray.icon</h3>
+<pre class="signature"><code>public Tray icon(string path)</code></pre>
+<p>Configures the file used as the normal tray icon.</p>
+</section>
+<section class="symbol" id="Tray.tip">
+<h3><span class="kind">method</span> Tray.tip</h3>
+<pre class="signature"><code>public Tray tip(string text)</code></pre>
+<p>Sets the hover text displayed for the tray icon.</p>
+</section>
+<section class="symbol" id="Tray.onClick">
+<h3><span class="kind">method</span> Tray.onClick</h3>
+<pre class="signature"><code>public Tray onClick(string command)</code></pre>
+<p>What a click on the icon itself runs. With one, a host that tells the two clicks apart (Linux) opens the menu on the secondary click only. macOS opens a status item's menu on every click, so the command is not used there: give it a menu item as well.</p>
+</section>
+<section class="symbol" id="Tray.onClickArgv">
+<h3><span class="kind">method</span> Tray.onClickArgv</h3>
+<pre class="signature"><code>public Tray onClickArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Sets a structured argv command invoked by a primary click without shell interpolation.</p>
+</section>
+<section class="symbol" id="Tray.item">
+<h3><span class="kind">method</span> Tray.item</h3>
+<pre class="signature"><code>public Tray item(string label, string command)</code></pre>
+<p>Adds a labeled command to the tray menu.</p>
+</section>
+<section class="symbol" id="Tray.itemArgv">
+<h3><span class="kind">method</span> Tray.itemArgv</h3>
+<pre class="signature"><code>public Tray itemArgv(string label, string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a labeled structured argv command to the tray menu without shell interpolation.</p>
+</section>
+<section class="symbol" id="Tray.checkItem">
+<h3><span class="kind">method</span> Tray.checkItem</h3>
+<pre class="signature"><code>public Tray checkItem(string label, string command, string stateCommand, bool radio = false)</code></pre>
+<p>A checkable item: the mark mirrors stateCommand's exit status (0 = on), probed when the menu is realized and again after each activation.</p>
+</section>
+<section class="symbol" id="Tray.checkItemArgv">
+<h3><span class="kind">method</span> Tray.checkItemArgv</h3>
+<pre class="signature"><code>public Tray checkItemArgv(string label, string executable, Vector&lt;string&gt; args, string stateExecutable, Vector&lt;string&gt; stateArgs = [], bool radio = false)</code></pre>
+<p>Adds a checkable menu item whose activation and state probe run via structured argv.</p>
+</section>
+<section class="symbol" id="Tray.radioItem">
+<h3><span class="kind">method</span> Tray.radioItem</h3>
+<pre class="signature"><code>public Tray radioItem(string label, string command, string stateCommand)</code></pre>
+<p>Radio state is supplied by one mutually exclusive external setting.</p>
+</section>
+<section class="symbol" id="Tray.radioItemArgv">
+<h3><span class="kind">method</span> Tray.radioItemArgv</h3>
+<pre class="signature"><code>public Tray radioItemArgv(string label, string executable, Vector&lt;string&gt; args, string stateExecutable, Vector&lt;string&gt; stateArgs = [])</code></pre>
+<p>Adds a mutually exclusive radio menu item driven by structured argv commands.</p>
+</section>
+<section class="symbol" id="Tray.status">
+<h3><span class="kind">method</span> Tray.status</h3>
+<pre class="signature"><code>public Tray status(string label, string command, string attentionCommand = &quot;&quot;)</code></pre>
+<p>A line of status: <code>label: </code> and the first line <code>command</code> prints, or the label alone when it prints nothing. The command runs when the tray is shown and again each time the menu that holds the line opens; choosing the line does nothing. With an attentionCommand the icon also asks for attention while that command exits 0 (see attention).</p>
+</section>
+<section class="symbol" id="Tray.statusArgv">
+<h3><span class="kind">method</span> Tray.statusArgv</h3>
+<pre class="signature"><code>public Tray statusArgv(string label, string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a status line whose output is probed via a structured argv command without shell interpolation.</p>
+</section>
+<section class="symbol" id="Tray.attention">
+<h3><span class="kind">method</span> Tray.attention</h3>
+<pre class="signature"><code>public Tray attention(string command)</code></pre>
+<p>The icon asks for attention while <code>command</code> exits 0, and stops when it no longer does. Every such command of the tray is asked when the tray is shown, every attentionSeconds while it runs, when a menu opens and after an item is chosen; one that exits 0 is enough.</p>
+</section>
+<section class="symbol" id="Tray.attentionArgv">
+<h3><span class="kind">method</span> Tray.attentionArgv</h3>
+<pre class="signature"><code>public Tray attentionArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a structured argv attention probe command that runs without shell interpolation.</p>
+</section>
+<section class="symbol" id="Tray.attentionIcon">
+<h3><span class="kind">method</span> Tray.attentionIcon</h3>
+<pre class="signature"><code>public Tray attentionIcon(string path)</code></pre>
+<p>The icon to show while the tray asks for attention.</p>
+</section>
+<section class="symbol" id="Tray.add">
+<h3><span class="kind">method</span> Tray.add</h3>
+<pre class="signature"><code>public Tray add(TrayItem item)</code></pre>
+<p>Appends a configured item to the tray menu.</p>
+</section>
+<section class="symbol" id="Tray.submenu">
+<h3><span class="kind">method</span> Tray.submenu</h3>
+<pre class="signature"><code>public Tray submenu(string label, Tray menu)</code></pre>
+<p>Appends another tray's entries as a labeled submenu.</p>
+</section>
+</section>
+<section class="symbol" id="TraySignal">
+<h2><span class="kind">class</span> TraySignal</h2>
+<pre class="signature"><code>class TraySignal</code></pre>
+<p>Signals used to request termination of a running tray loop.</p>
+<section class="symbol" id="TraySignal.quit">
+<h3><span class="kind">method</span> TraySignal.quit</h3>
+<pre class="signature"><code>class string quit()</code></pre>
+<p>Returns the reserved tray command that asks the native event loop to exit.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../../assets/search-index.js"></script>
+<script src="../../../assets/search.js"></script>
+</body>
+</html>

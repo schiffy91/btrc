@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bytes.Bytes · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Bytes.Bytes</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Bytes.Bytes;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A binary-safe byte buffer that carries its own length.</p>
+<p><code>Bytes</code> holds any byte values, embedded NUL included, which <code>string</code> cannot: a <code>string</code> ends at its first NUL. Offsets are byte offsets, every value read is unsigned (0 to 255) and every value written keeps only its low 8 bits. Reading or writing outside the current length throws; only the <code>append</code> family, <code>resize</code> and <code>resetZeros</code> make a buffer longer.</p>
+<p>The integer readers and writers name their width and byte order: <code>readU32LE</code> reads four bytes little-endian and <code>appendU16BE</code> writes two bytes big-endian. A buffer holds at most 2147483646 bytes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+
+Bytes packet = Bytes();
+packet.appendU16BE(0xCAFE);
+packet.appendU32LE(7u);
+packet.appendBytes(Bytes.fromString(&quot;ok&quot;));
+if (packet.length != 8 || packet.toHex() != &quot;cafe070000006f6b&quot;) { return 1; }
+if (packet.readU16BE(0) != 0xCAFE || packet.readU32LE(2) != 7u) { return 1; }
+if (packet.slice(-2, packet.length).toString() != &quot;ok&quot;) { return 1; }
+Bytes? prefix = Bytes.fromHex(&quot;CAFE&quot;);
+if (prefix == null || !packet.startsWith(prefix)) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ByteOrder"><code>ByteOrder</code></a> <span class="kind">enum</span> Byte order of multibyte samples in a buffer.</li>
+<li><a href="#Bytes"><code>Bytes</code></a> <span class="kind">class</span> A growable byte buffer that carries its own length.</li>
+<li><a href="#PackedSample"><code>PackedSample</code></a> <span class="kind">class</span> Scalar interpretations used by packed byte readers.</li>
+</ul>
+<section class="symbol" id="ByteOrder">
+<h2><span class="kind">enum</span> ByteOrder</h2>
+<pre class="signature"><code>enum ByteOrder</code></pre>
+<p>Byte order of multibyte samples in a buffer.</p>
+<section class="symbol" id="ByteOrder.LITTLE_ENDIAN_ORDER">
+<h3><span class="kind">value</span> ByteOrder.LITTLE_ENDIAN_ORDER</h3>
+<pre class="signature"><code>LITTLE_ENDIAN_ORDER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ByteOrder.BIG_ENDIAN_ORDER">
+<h3><span class="kind">value</span> ByteOrder.BIG_ENDIAN_ORDER</h3>
+<pre class="signature"><code>BIG_ENDIAN_ORDER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Bytes">
+<h2><span class="kind">class</span> Bytes</h2>
+<pre class="signature"><code>class Bytes</code></pre>
+<p>A growable byte buffer that carries its own length.</p>
+<p><code>Bytes</code> is a class, so assignment and parameter passing share one buffer; <code>slice</code> makes an independent copy. <code>length</code> is the byte count. The storage is released when the last reference goes away, or earlier with <code>free</code>. Capacity doubles as the buffer grows, so appending one byte at a time costs amortized O(1). <code>==</code> and <code>!=</code> compare contents.</p>
+<p class="see">See also: <a href="../Core/Bytes.Base64.html#Base64"><code>Base64</code></a></p>
+<section class="symbol" id="Bytes.Bytes">
+<h3><span class="kind">constructor</span> Bytes.Bytes</h3>
+<pre class="signature"><code>public Bytes()</code></pre>
+<p>Creates an empty buffer; nothing is allocated until a byte is stored.</p>
+</section>
+<section class="symbol" id="Bytes.reserve">
+<h3><span class="kind">method</span> Bytes.reserve</h3>
+<pre class="signature"><code>public void reserve(int need)</code></pre>
+<p>Ensures the backing allocation can hold at least <code>need</code> bytes without reallocating.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>need</code></dt><dd>minimum capacity in bytes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes capacity overflow&quot; when <code>need</code> is negative or above 2147483646</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.capacity">
+<h3><span class="kind">property</span> Bytes.capacity</h3>
+<pre class="signature"><code>public int capacity</code></pre>
+<p>Allocated backing capacity in bytes.</p>
+</section>
+<section class="symbol" id="Bytes.isEmpty">
+<h3><span class="kind">method</span> Bytes.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the buffer holds no bytes.</p>
+<h4>Returns</h4>
+<p>true when <code>length</code> is 0</p>
+</section>
+<section class="symbol" id="Bytes.clear">
+<h3><span class="kind">method</span> Bytes.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Sets the length to 0 and keeps the allocated capacity.</p>
+<p>The old bytes stay in memory until they are overwritten; call <code>wipe</code> first when the buffer held a secret.</p>
+</section>
+<section class="symbol" id="Bytes.resetZeros">
+<h3><span class="kind">method</span> Bytes.resetZeros</h3>
+<pre class="signature"><code>public void resetZeros(int count)</code></pre>
+<p>Replaces the contents with <code>count</code> zero bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the new length</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when <code>count</code> is negative or above 2147483646</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.resize">
+<h3><span class="kind">method</span> Bytes.resize</h3>
+<pre class="signature"><code>public void resize(int newLength)</code></pre>
+<p>Changes the length, filling any new bytes with zero.</p>
+<p>Shrinking keeps the capacity, and the bytes past the new length stay in memory until they are overwritten.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>newLength</code></dt><dd>the new length</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when <code>newLength</code> is negative or above 2147483646</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.fill">
+<h3><span class="kind">method</span> Bytes.fill</h3>
+<pre class="signature"><code>public void fill(int value, int start = 0, int count = -1)</code></pre>
+<p>Sets a range of bytes to one value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the byte to store; only its low 8 bits are used</dd>
+<dt><code>start</code></dt><dd>the first offset to set, from 0 to <code>length</code></dd>
+<dt><code>count</code></dt><dd>how many bytes to set; -1 sets every byte from <code>start</code> to the end</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes fill start out of bounds&quot; or &quot;Bytes fill count out of bounds&quot; when the range does not fit inside the buffer</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.wipe">
+<h3><span class="kind">method</span> Bytes.wipe</h3>
+<pre class="signature"><code>public void wipe()</code></pre>
+<p>Overwrites the entire allocation using volatile stores and leaves the length unchanged. This also clears bytes retained after a shrink. Copies in previously freed allocations are out of reach.</p>
+</section>
+<section class="symbol" id="Bytes.zeros">
+<h3><span class="kind">method</span> Bytes.zeros</h3>
+<pre class="signature"><code>class Bytes zeros(int count)</code></pre>
+<p>A new buffer of <code>count</code> zero bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the length of the new buffer</dd>
+</dl>
+<h4>Returns</h4>
+<p>the buffer; empty when <code>count</code> is 0 or negative</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when <code>count</code> is above 2147483646</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.get">
+<h3><span class="kind">method</span> Bytes.get</h3>
+<pre class="signature"><code>public int get(int i)</code></pre>
+<p>The byte at an offset, as an unsigned value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>the offset, from 0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte, 0 to 255</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes index out of bounds&quot; with the index and length when <code>i</code> is outside the buffer</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.set">
+<h3><span class="kind">method</span> Bytes.set</h3>
+<pre class="signature"><code>public void set(int i, int b)</code></pre>
+<p>Replaces the byte at an offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>the offset, from 0 to <code>length - 1</code></dd>
+<dt><code>b</code></dt><dd>the new byte; only its low 8 bits are stored</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes index out of bounds&quot; with the index and length when <code>i</code> is outside the buffer</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.append">
+<h3><span class="kind">method</span> Bytes.append</h3>
+<pre class="signature"><code>public void append(int b)</code></pre>
+<p>Adds one byte at the end.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>b</code></dt><dd>the byte; only its low 8 bits are stored</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer already holds 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.push">
+<h3><span class="kind">method</span> Bytes.push</h3>
+<pre class="signature"><code>public void push(int b)</code></pre>
+<p>Adds one byte at the end, exactly as <code>append</code> does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>b</code></dt><dd>the byte; only its low 8 bits are stored</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer is full</li>
+</ul>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.append"><code>append</code></a></p>
+</section>
+<section class="symbol" id="Bytes.readU16LE">
+<h3><span class="kind">method</span> Bytes.readU16LE</h3>
+<pre class="signature"><code>public int readU16LE(int offset)</code></pre>
+<p>Reads an unsigned 16-bit integer stored little-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 2 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU16LE out of bounds&quot; when fewer than 2 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU16BE">
+<h3><span class="kind">method</span> Bytes.readU16BE</h3>
+<pre class="signature"><code>public int readU16BE(int offset)</code></pre>
+<p>Reads an unsigned 16-bit integer stored big-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 2 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU16BE out of bounds&quot; when fewer than 2 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU32LE">
+<h3><span class="kind">method</span> Bytes.readU32LE</h3>
+<pre class="signature"><code>public unsigned int readU32LE(int offset)</code></pre>
+<p>Reads an unsigned 32-bit integer stored little-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 4 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 32-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU32LE out of bounds&quot; when fewer than 4 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU32BE">
+<h3><span class="kind">method</span> Bytes.readU32BE</h3>
+<pre class="signature"><code>public unsigned int readU32BE(int offset)</code></pre>
+<p>Reads an unsigned 32-bit integer stored big-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 4 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 32-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU32BE out of bounds&quot; when fewer than 4 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU64LE">
+<h3><span class="kind">method</span> Bytes.readU64LE</h3>
+<pre class="signature"><code>public unsigned long long readU64LE(int offset)</code></pre>
+<p>Reads an unsigned 64-bit integer stored little-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 8 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 64-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU64LE out of bounds&quot; when fewer than 8 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU64BE">
+<h3><span class="kind">method</span> Bytes.readU64BE</h3>
+<pre class="signature"><code>public unsigned long long readU64BE(int offset)</code></pre>
+<p>Reads an unsigned 64-bit integer stored big-endian at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 8 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 64-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes readU64BE out of bounds&quot; when fewer than 8 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU16BE">
+<h3><span class="kind">method</span> Bytes.loadU16BE</h3>
+<pre class="signature"><code>public int loadU16BE(long long offset)</code></pre>
+<p>Reads an unsigned 16-bit integer stored big-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU16BE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 2 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU16BE offset is out of bounds&quot; when fewer than 2 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU16LE">
+<h3><span class="kind">method</span> Bytes.loadU16LE</h3>
+<pre class="signature"><code>public int loadU16LE(long long offset)</code></pre>
+<p>Reads an unsigned 16-bit integer stored little-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU16LE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 2 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, 0 to 65535</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU16LE offset is out of bounds&quot; when fewer than 2 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU32BE">
+<h3><span class="kind">method</span> Bytes.loadU32BE</h3>
+<pre class="signature"><code>public uint loadU32BE(long long offset)</code></pre>
+<p>Reads an unsigned 32-bit integer stored big-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU32BE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 4 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 32-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU32BE offset is out of bounds&quot; when fewer than 4 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU32LE">
+<h3><span class="kind">method</span> Bytes.loadU32LE</h3>
+<pre class="signature"><code>public uint loadU32LE(long long offset)</code></pre>
+<p>Reads an unsigned 32-bit integer stored little-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU32LE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 4 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 32-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU32LE offset is out of bounds&quot; when fewer than 4 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU64BE">
+<h3><span class="kind">method</span> Bytes.loadU64BE</h3>
+<pre class="signature"><code>public unsigned long long loadU64BE(long long offset)</code></pre>
+<p>Reads an unsigned 64-bit integer stored big-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU64BE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 8 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 64-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU64BE offset is out of bounds&quot; when fewer than 8 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.loadU64LE">
+<h3><span class="kind">method</span> Bytes.loadU64LE</h3>
+<pre class="signature"><code>public unsigned long long loadU64LE(long long offset)</code></pre>
+<p>Reads an unsigned 64-bit integer stored little-endian at <code>offset</code>, with one range check and a direct load. Unlike <code>readU64LE</code> it takes a <code>long long</code> offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the offset of the first of its 8 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value as an unsigned 64-bit integer</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes loadU64LE offset is out of bounds&quot; when fewer than 8 bytes start at <code>offset</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.readU16Into">
+<h3><span class="kind">method</span> Bytes.readU16Into</h3>
+<pre class="signature"><code>public void readU16Into(int offset, Array&lt;unsigned short&gt; target, int targetOffset, int count, ByteOrder order)</code></pre>
+<p>Reads count unsigned 16-bit samples into target, starting at targetOffset.</p>
+</section>
+<section class="symbol" id="Bytes.readU32Into">
+<h3><span class="kind">method</span> Bytes.readU32Into</h3>
+<pre class="signature"><code>public void readU32Into(int offset, Array&lt;uint&gt; target, int targetOffset, int count, ByteOrder order)</code></pre>
+<p>Reads count unsigned 32-bit samples into target, starting at targetOffset.</p>
+</section>
+<section class="symbol" id="Bytes.readF16Into">
+<h3><span class="kind">method</span> Bytes.readF16Into</h3>
+<pre class="signature"><code>public void readF16Into(int offset, Array&lt;float&gt; target, int targetOffset, int count, ByteOrder order)</code></pre>
+<p>Widens count binary16 samples into target.</p>
+</section>
+<section class="symbol" id="Bytes.readF32Into">
+<h3><span class="kind">method</span> Bytes.readF32Into</h3>
+<pre class="signature"><code>public void readF32Into(int offset, Array&lt;float&gt; target, int targetOffset, int count, ByteOrder order)</code></pre>
+<p>Reinterprets count binary32 samples into target, preserving their bits.</p>
+</section>
+<section class="symbol" id="Bytes.appendU16LE">
+<h3><span class="kind">method</span> Bytes.appendU16LE</h3>
+<pre class="signature"><code>public void appendU16LE(int value)</code></pre>
+<p>Appends the low 16 bits of <code>value</code> as two bytes, least significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.appendU16BE">
+<h3><span class="kind">method</span> Bytes.appendU16BE</h3>
+<pre class="signature"><code>public void appendU16BE(int value)</code></pre>
+<p>Appends the low 16 bits of <code>value</code> as two bytes, most significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.appendU32LE">
+<h3><span class="kind">method</span> Bytes.appendU32LE</h3>
+<pre class="signature"><code>public void appendU32LE(unsigned int value)</code></pre>
+<p>Appends <code>value</code> as four bytes, least significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.appendU32BE">
+<h3><span class="kind">method</span> Bytes.appendU32BE</h3>
+<pre class="signature"><code>public void appendU32BE(unsigned int value)</code></pre>
+<p>Appends <code>value</code> as four bytes, most significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.appendU64LE">
+<h3><span class="kind">method</span> Bytes.appendU64LE</h3>
+<pre class="signature"><code>public void appendU64LE(unsigned long long value)</code></pre>
+<p>Appends <code>value</code> as eight bytes, least significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.appendU64BE">
+<h3><span class="kind">method</span> Bytes.appendU64BE</h3>
+<pre class="signature"><code>public void appendU64BE(unsigned long long value)</code></pre>
+<p>Appends <code>value</code> as eight bytes, most significant first.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the buffer would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.toHex">
+<h3><span class="kind">method</span> Bytes.toHex</h3>
+<pre class="signature"><code>public string toHex()</code></pre>
+<p>The bytes as lowercase hexadecimal text, two digits per byte.</p>
+<h4>Returns</h4>
+<p>the text; &quot;&quot; for an empty buffer</p>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.fromHex"><code>fromHex</code></a></p>
+</section>
+<section class="symbol" id="Bytes.hexValue">
+<h3><span class="kind">method</span> Bytes.hexValue</h3>
+<pre class="signature"><code>class int hexValue(char ch)</code></pre>
+<p>The value of one hexadecimal digit.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ch</code></dt><dd>a character to read as a digit</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 to 15 for <code>0</code>-<code>9</code>, <code>a</code>-<code>f</code> and <code>A</code>-<code>F</code>; -1 for any other character</p>
+</section>
+<section class="symbol" id="Bytes.fromHex">
+<h3><span class="kind">method</span> Bytes.fromHex</h3>
+<pre class="signature"><code>class Bytes? fromHex(string hex)</code></pre>
+<p>Decodes hexadecimal text into a new buffer.</p>
+<p>Upper- and lowercase digits are both accepted. Spaces and separators are not.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>hex</code></dt><dd>two digits per byte</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes, empty for &quot;&quot;; null when <code>hex</code> is null, has an odd length or holds a character that is not a hex digit</p>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.toHex"><code>toHex</code></a></p>
+</section>
+<section class="symbol" id="Bytes.appendBytes">
+<h3><span class="kind">method</span> Bytes.appendBytes</h3>
+<pre class="signature"><code>public void appendBytes(Bytes other)</code></pre>
+<p>Appends a copy of every byte of another buffer.</p>
+<p>A buffer may be appended to itself, which doubles it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the bytes to copy; null or empty appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the result would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.rawPointer">
+<h3><span class="kind">method</span> Bytes.rawPointer</h3>
+<pre class="signature"><code>public char* rawPointer()</code></pre>
+<p>The address of the backing storage, for passing to C.</p>
+<p>The pointer is borrowed and meant for reading. Any call that grows the buffer may move the storage, and <code>free</code> releases it, so do not keep it across those calls or past the buffer's lifetime.</p>
+<h4>Returns</h4>
+<p>the address of the first byte; null when no storage has been allocated yet</p>
+</section>
+<section class="symbol" id="Bytes.appendRaw">
+<h3><span class="kind">method</span> Bytes.appendRaw</h3>
+<pre class="signature"><code>public void appendRaw(char* p, int n)</code></pre>
+<p>Appends <code>n</code> bytes copied from C memory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>p</code></dt><dd>the first byte to copy; it may point into this buffer. Null appends nothing</dd>
+<dt><code>n</code></dt><dd>how many bytes to copy; 0 or less appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when the result would pass 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.slice">
+<h3><span class="kind">method</span> Bytes.slice</h3>
+<pre class="signature"><code>public Bytes slice(int start, int end)</code></pre>
+<p>A copy of the bytes from <code>start</code> up to, not including, <code>end</code>.</p>
+<p>A negative index counts back from the end, so <code>slice(-4, -1)</code> copies three of the last four bytes. Bounds outside the buffer are clamped to it instead of throwing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>start</code></dt><dd>the first offset to copy</dd>
+<dt><code>end</code></dt><dd>the offset after the last byte to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new buffer; empty when the range holds no bytes</p>
+</section>
+<section class="symbol" id="Bytes.appendSlice">
+<h3><span class="kind">method</span> Bytes.appendSlice</h3>
+<pre class="signature"><code>public void appendSlice(Bytes other, int start, int count)</code></pre>
+<p>Appends a copy of <code>count</code> bytes of <code>other</code>, starting at <code>start</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the source; null appends nothing</dd>
+<dt><code>start</code></dt><dd>the offset in <code>other</code> of the first byte to copy</dd>
+<dt><code>count</code></dt><dd>how many bytes to copy; 0 or less appends nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes slice out of bounds&quot; when the range is not inside <code>other</code></li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.copyInto">
+<h3><span class="kind">method</span> Bytes.copyInto</h3>
+<pre class="signature"><code>public void copyInto(int srcOffset, Bytes dst, int dstOffset, int count)</code></pre>
+<p>Copies <code>count</code> bytes of this buffer over bytes that <code>dst</code> already holds.</p>
+<p>Neither buffer grows. The two ranges may overlap, including when <code>dst</code> is this buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>srcOffset</code></dt><dd>the offset in this buffer of the first byte to copy</dd>
+<dt><code>dst</code></dt><dd>the buffer to write into</dd>
+<dt><code>dstOffset</code></dt><dd>the offset in <code>dst</code> to write the first byte at</dd>
+<dt><code>count</code></dt><dd>how many bytes to copy; 0 or less copies nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes copyInto destination is null&quot; when <code>dst</code> is null</li>
+<li>&quot;Bytes copyInto out of bounds&quot; when either range passes the end of its buffer</li>
+</ul>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.copyFrom"><code>copyFrom</code></a></p>
+</section>
+<section class="symbol" id="Bytes.copyFrom">
+<h3><span class="kind">method</span> Bytes.copyFrom</h3>
+<pre class="signature"><code>public void copyFrom(int dstOffset, Bytes src, int srcOffset, int count)</code></pre>
+<p>Copies <code>count</code> bytes of <code>src</code> over bytes that this buffer already holds.</p>
+<p>Neither buffer grows. The two ranges may overlap, including when <code>src</code> is this buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>dstOffset</code></dt><dd>the offset in this buffer to write the first byte at</dd>
+<dt><code>src</code></dt><dd>the buffer to read from</dd>
+<dt><code>srcOffset</code></dt><dd>the offset in <code>src</code> of the first byte to copy</dd>
+<dt><code>count</code></dt><dd>how many bytes to copy; 0 or less copies nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes copyFrom source is null&quot; when <code>src</code> is null</li>
+<li>&quot;Bytes copyFrom out of bounds&quot; when either range passes the end of its buffer</li>
+</ul>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.copyInto"><code>copyInto</code></a></p>
+</section>
+<section class="symbol" id="Bytes.startsWith">
+<h3><span class="kind">method</span> Bytes.startsWith</h3>
+<pre class="signature"><code>public bool startsWith(Bytes prefix)</code></pre>
+<p>Whether the buffer begins with the bytes of <code>prefix</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the bytes to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for an empty prefix; false for a null prefix or one longer than this buffer</p>
+</section>
+<section class="symbol" id="Bytes.matchesBytes">
+<h3><span class="kind">method</span> Bytes.matchesBytes</h3>
+<pre class="signature"><code>public bool matchesBytes(int offset, Bytes other, int otherOffset = 0, int count = -1)</code></pre>
+<p>Whether a range of this buffer holds the same bytes as a range of <code>other</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>where the range starts in this buffer</dd>
+<dt><code>other</code></dt><dd>the buffer to compare with</dd>
+<dt><code>otherOffset</code></dt><dd>where the range starts in <code>other</code></dd>
+<dt><code>count</code></dt><dd>how many bytes to compare; -1 compares the rest of <code>other</code> from <code>otherOffset</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the ranges match, including when they are empty; false when <code>other</code> is null or either range is outside its buffer</p>
+</section>
+<section class="symbol" id="Bytes.findByte">
+<h3><span class="kind">method</span> Bytes.findByte</h3>
+<pre class="signature"><code>public int findByte(int value, int start = 0)</code></pre>
+<p>The offset of the first byte equal to <code>value</code>, searching from <code>start</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the byte to find; only its low 8 bits are compared</dd>
+<dt><code>start</code></dt><dd>where the search begins; a negative start searches from 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset, or -1 when no byte at or after <code>start</code> matches</p>
+</section>
+<section class="symbol" id="Bytes.matchesSlice">
+<h3><span class="kind">method</span> Bytes.matchesSlice</h3>
+<pre class="signature"><code>public bool matchesSlice(string text, int offset, int count)</code></pre>
+<p>Whether the whole buffer equals <code>count</code> bytes of <code>text</code> starting at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the string to compare with</dd>
+<dt><code>offset</code></dt><dd>the byte offset in <code>text</code> where the comparison starts</dd>
+<dt><code>count</code></dt><dd>how many bytes of <code>text</code> to compare</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when <code>text</code> is null, <code>length</code> is not <code>count</code>, or the range passes the end of <code>text</code></p>
+</section>
+<section class="symbol" id="Bytes.equals">
+<h3><span class="kind">method</span> Bytes.equals</h3>
+<pre class="signature"><code>public bool equals(Bytes? other)</code></pre>
+<p>Whether both buffers hold the same bytes; <code>==</code> compares the same way.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the buffer to compare with</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the lengths and every byte match; false when <code>other</code> is null</p>
+</section>
+<section class="symbol" id="Bytes.isNulFreeUtf8">
+<h3><span class="kind">method</span> Bytes.isNulFreeUtf8</h3>
+<pre class="signature"><code>public bool isNulFreeUtf8()</code></pre>
+<p>Whether the bytes are well-formed UTF-8 that contains no NUL byte.</p>
+<p>Check this before turning external data into a <code>string</code> with <code>toStringLossy</code>: when it holds, the string loses nothing. Overlong forms, surrogates, values above U+10FFFF and truncated sequences fail, as in <code>UTF8.width</code>. Runs of ASCII are checked eight bytes at a time.</p>
+<h4>Returns</h4>
+<p>true for an empty buffer</p>
+<p class="see">See also: <a href="../Core/Text.Strings.html#UTF8.width"><code>UTF8.width</code></a></p>
+</section>
+<section class="symbol" id="Bytes.toString">
+<h3><span class="kind">method</span> Bytes.toString</h3>
+<pre class="signature"><code>public string toString()</code></pre>
+<p>The bytes up to the first NUL, as a new string.</p>
+<p>Everything from the first NUL on is left out; <code>toStringLossy</code> copies every byte.</p>
+<h4>Returns</h4>
+<p>the text; &quot;&quot; for an empty buffer or one that starts with NUL</p>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.toStringLossy"><code>toStringLossy</code></a></p>
+</section>
+<section class="symbol" id="Bytes.toStringLossy">
+<h3><span class="kind">method</span> Bytes.toStringLossy</h3>
+<pre class="signature"><code>public string toStringLossy()</code></pre>
+<p>Every byte, copied into a new string with a NUL added at the end.</p>
+<p>Embedded NUL bytes are copied too, but <code>string</code> operations stop at the first one. Use it for a NUL-terminated copy of binary data, or for text that <code>isNulFreeUtf8</code> accepted.</p>
+<h4>Returns</h4>
+<p>the copy; &quot;&quot; for an empty buffer</p>
+<p class="see">See also: <a href="../Core/Bytes.Bytes.html#Bytes.isNulFreeUtf8"><code>isNulFreeUtf8</code></a></p>
+</section>
+<section class="symbol" id="Bytes.fromString">
+<h3><span class="kind">method</span> Bytes.fromString</h3>
+<pre class="signature"><code>class Bytes fromString(string s)</code></pre>
+<p>A new buffer holding the bytes of a string, without its terminating NUL.</p>
+<p>A <code>string</code> ends at its first NUL, so this copies text, not arbitrary binary data.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the text to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; empty when <code>s</code> is null or &quot;&quot;</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes source string exceeds supported range&quot; when <code>s</code> is longer than 2147483646 bytes</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.fromRaw">
+<h3><span class="kind">method</span> Bytes.fromRaw</h3>
+<pre class="signature"><code>class Bytes fromRaw(char* p, int n)</code></pre>
+<p>A new buffer holding <code>n</code> bytes copied from C memory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>p</code></dt><dd>the first byte to copy</dd>
+<dt><code>n</code></dt><dd>how many bytes to copy</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; empty when <code>p</code> is null or <code>n</code> is 0 or less</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Bytes length overflow&quot; when <code>n</code> is above 2147483646</li>
+</ul>
+</section>
+<section class="symbol" id="Bytes.free">
+<h3><span class="kind">method</span> Bytes.free</h3>
+<pre class="signature"><code>public void free()</code></pre>
+<p>Releases the storage now instead of when the last reference goes away.</p>
+<p>The buffer stays usable and is empty afterwards; a second call does nothing. The released bytes are not wiped, so call <code>wipe</code> first when they held a secret.</p>
+</section>
+</section>
+<section class="symbol" id="PackedSample">
+<h2><span class="kind">class</span> PackedSample</h2>
+<pre class="signature"><code>class PackedSample</code></pre>
+<p>Scalar interpretations used by packed byte readers.</p>
+<section class="symbol" id="PackedSample.unsigned16">
+<h3><span class="kind">method</span> PackedSample.unsigned16</h3>
+<pre class="signature"><code>class unsigned short unsigned16(uint word)</code></pre>
+<p>Reads the low 16 bits of a word as an unsigned integer.</p>
+</section>
+<section class="symbol" id="PackedSample.unsigned32">
+<h3><span class="kind">method</span> PackedSample.unsigned32</h3>
+<pre class="signature"><code>class uint unsigned32(uint word)</code></pre>
+<p>Returns the word unchanged, as an unsigned 32-bit integer.</p>
+</section>
+<section class="symbol" id="PackedSample.binary16">
+<h3><span class="kind">method</span> PackedSample.binary16</h3>
+<pre class="signature"><code>class float binary16(uint word)</code></pre>
+<p>Reads the low 16 bits of a word as an IEEE half-precision float.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

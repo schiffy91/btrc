@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloatImage · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FloatImage</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.FloatImage;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Linear RGBA32F images, and a floating-point comparison of two of them for tests.</p>
+<p>A <code>FloatImage</code> holds scene-referred linear light, so its values are not limited to 0..1; <code>ImageCodec.decodeLinear</code> on macOS and iOS returns values outside that range for bright or wide-gamut colours. Converting to and from an 8-bit <code>Image</code> applies or removes the sRGB transfer curve, and converting to 8 or 16 bits clamps.</p>
+<ul class="contents">
+<li><a href="#FloatImageDiff"><code>FloatImageDiff</code></a> <span class="kind">class</span> The difference between two float images, channel by channel, for tests.</li>
+<li><a href="#FloatImage"><code>FloatImage</code></a> <span class="kind">class</span> A linear RGBA32F image: four floats per pixel, in the order red, green, blue, alpha, top row first.</li>
+</ul>
+<section class="symbol" id="FloatImageDiff">
+<h2><span class="kind">class</span> FloatImageDiff</h2>
+<pre class="signature"><code>class FloatImageDiff</code></pre>
+<p>The difference between two float images, channel by channel, for tests.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.FloatImage;
+
+FloatImage a = FloatImage(2, 2);
+FloatImage b = FloatImage(2, 2);
+b.setPixel(1, 1, 0.01f, 0.0f, 0.0f, 0.0f);
+FloatImageDiff diff = FloatImageDiff.compare(a, b);
+if (!diff.comparable || diff.pixelCount != 4 || !diff.matches(0.02) || diff.matches(0.001)) { return 1; }
+if (FloatImageDiff.compare(a, FloatImage(1, 1)).comparable) { return 1; }</code></pre>
+<section class="symbol" id="FloatImageDiff.comparable">
+<h3><span class="kind">field</span> FloatImageDiff.comparable</h3>
+<pre class="signature"><code>public bool comparable</code></pre>
+<p>Whether the images could be compared: false when one was null or their sizes differed.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.error">
+<h3><span class="kind">field</span> FloatImageDiff.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>&quot;float image dimensions differ&quot; when the images could not be compared, otherwise &quot;&quot;.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.pixelCount">
+<h3><span class="kind">field</span> FloatImageDiff.pixelCount</h3>
+<pre class="signature"><code>public int pixelCount</code></pre>
+<p>How many pixels were compared.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.maxAbsDiff">
+<h3><span class="kind">field</span> FloatImageDiff.maxAbsDiff</h3>
+<pre class="signature"><code>public double maxAbsDiff</code></pre>
+<p>The largest absolute difference in any one channel.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.meanAbsError">
+<h3><span class="kind">field</span> FloatImageDiff.meanAbsError</h3>
+<pre class="signature"><code>public double meanAbsError</code></pre>
+<p>The mean absolute difference over every channel of every pixel.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.psnr">
+<h3><span class="kind">field</span> FloatImageDiff.psnr</h3>
+<pre class="signature"><code>public double psnr</code></pre>
+<p>The peak signal-to-noise ratio in decibels for a peak of 1.0; 999 when the images are identical or empty.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.FloatImageDiff">
+<h3><span class="kind">constructor</span> FloatImageDiff.FloatImageDiff</h3>
+<pre class="signature"><code>public FloatImageDiff(bool comparable, string error, int pixelCount, double maxAbsDiff, double meanAbsError, double psnr)</code></pre>
+<p>Records the figures of a comparison; <code>compare</code> makes these.</p>
+</section>
+<section class="symbol" id="FloatImageDiff.matches">
+<h3><span class="kind">method</span> FloatImageDiff.matches</h3>
+<pre class="signature"><code>public bool matches(double tolerance)</code></pre>
+<p>Whether the images were compared and no channel differs by more than <code>tolerance</code>.</p>
+<h4>Returns</h4>
+<p>false when <code>comparable</code> is false</p>
+</section>
+<section class="symbol" id="FloatImageDiff.compare">
+<h3><span class="kind">method</span> FloatImageDiff.compare</h3>
+<pre class="signature"><code>class FloatImageDiff compare(FloatImage a, FloatImage b)</code></pre>
+<p>Compares two float images channel by channel, alpha included.</p>
+<h4>Returns</h4>
+<p>the figures, or a result that is not comparable when either image is null or their sizes differ</p>
+</section>
+</section>
+<section class="symbol" id="FloatImage">
+<h2><span class="kind">class</span> FloatImage</h2>
+<pre class="signature"><code>class FloatImage</code></pre>
+<p>A linear RGBA32F image: four floats per pixel, in the order red, green, blue, alpha, top row first.</p>
+<p>Alpha is straight. A new image is all zeros, transparent black. The size follows the rules of <code>Image.validDimensions</code>, except that one side may be 0 whatever the other is, which makes an empty image. Each pixel getter and setter checks both coordinates.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.FloatImage;
+import Library.Media.Image.Pixels;
+
+Image srgb = Image(2, 1);
+srgb.setRGBA(0, 0, 255, 128, 0);
+FloatImage linear = FloatImage.fromRGBA8(srgb);
+if (linear.red(0, 0) != 1.0f || linear.green(0, 0) &lt; 0.21f || linear.green(0, 0) &gt; 0.22f || linear.alpha(1, 0) != 0.0f) { return 1; }
+if (!linear.toRGBA8().diff(srgb).exact()) { return 1; }</code></pre>
+<section class="symbol" id="FloatImage.width">
+<h3><span class="kind">field</span> FloatImage.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The number of columns; it may be 0.</p>
+</section>
+<section class="symbol" id="FloatImage.height">
+<h3><span class="kind">field</span> FloatImage.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The number of rows; it may be 0.</p>
+</section>
+<section class="symbol" id="FloatImage.pixels">
+<h3><span class="kind">field</span> FloatImage.pixels</h3>
+<pre class="signature"><code>public Array&lt;float&gt; pixels</code></pre>
+<p>The pixels as <code>width * height * 4</code> floats, in the order red, green, blue, alpha, top row first.</p>
+</section>
+<section class="symbol" id="FloatImage.FloatImage">
+<h3><span class="kind">constructor</span> FloatImage.FloatImage</h3>
+<pre class="signature"><code>public FloatImage(int width, int height)</code></pre>
+<p>Makes a transparent black image of the given size.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid FloatImage dimensions&quot; when a side is negative, or both are positive and the size fails <code>Image.validDimensions</code></li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.srgbToLinear">
+<h3><span class="kind">method</span> FloatImage.srgbToLinear</h3>
+<pre class="signature"><code>class float srgbToLinear(float c)</code></pre>
+<p>Removes the sRGB transfer curve from one channel value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>c</code></dt><dd>an sRGB-encoded value, normally 0 to 1</dd>
+</dl>
+<h4>Returns</h4>
+<p>the linear value; 0 for 0 or less, and above 1 for a value above 1</p>
+</section>
+<section class="symbol" id="FloatImage.linearToSrgb">
+<h3><span class="kind">method</span> FloatImage.linearToSrgb</h3>
+<pre class="signature"><code>class float linearToSrgb(float c)</code></pre>
+<p>Applies the sRGB transfer curve to one linear value, clamping it to 0..1.</p>
+<h4>Returns</h4>
+<p>the encoded value, 0 to 1</p>
+</section>
+<section class="symbol" id="FloatImage.fromRGBA8">
+<h3><span class="kind">method</span> FloatImage.fromRGBA8</h3>
+<pre class="signature"><code>class FloatImage fromRGBA8(Image image, bool decodeSRGB = true)</code></pre>
+<p>Converts an 8-bit image to float.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>decodeSRGB</code></dt><dd>true to remove the sRGB curve from red, green and blue; false to scale them to 0..1 as they are. Alpha is always scaled linearly.</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new float image of the same size</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage.fromRGBA8 requires a valid Image&quot; when <code>image</code> is null or empty</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.isEmpty">
+<h3><span class="kind">method</span> FloatImage.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the image has no pixels.</p>
+<h4>Returns</h4>
+<p>true when either side is 0</p>
+</section>
+<section class="symbol" id="FloatImage.setPixel">
+<h3><span class="kind">method</span> FloatImage.setPixel</h3>
+<pre class="signature"><code>public void setPixel(int x, int y, float r, float g, float b, float a = 1.0f)</code></pre>
+<p>Replaces one pixel.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>a</code></dt><dd>the alpha; the default 1 is opaque</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage pixel index out of bounds&quot; when the pixel is outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.red">
+<h3><span class="kind">method</span> FloatImage.red</h3>
+<pre class="signature"><code>public float red(int x, int y)</code></pre>
+<p>The red value of one pixel.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage pixel index out of bounds&quot; for coordinates outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.green">
+<h3><span class="kind">method</span> FloatImage.green</h3>
+<pre class="signature"><code>public float green(int x, int y)</code></pre>
+<p>The green value of one pixel.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage pixel index out of bounds&quot; for coordinates outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.blue">
+<h3><span class="kind">method</span> FloatImage.blue</h3>
+<pre class="signature"><code>public float blue(int x, int y)</code></pre>
+<p>The blue value of one pixel.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage pixel index out of bounds&quot; for coordinates outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.alpha">
+<h3><span class="kind">method</span> FloatImage.alpha</h3>
+<pre class="signature"><code>public float alpha(int x, int y)</code></pre>
+<p>The alpha of one pixel.</p>
+<h4>Returns</h4>
+<p>the value</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FloatImage pixel index out of bounds&quot; for coordinates outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.toRGBA8">
+<h3><span class="kind">method</span> FloatImage.toRGBA8</h3>
+<pre class="signature"><code>public Image toRGBA8(bool encodeSRGB = true)</code></pre>
+<p>Converts to an 8-bit image, clamping each channel to 0..1 and rounding.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>encodeSRGB</code></dt><dd>true to apply the sRGB curve to red, green and blue first; alpha is always scaled linearly</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image of the same size</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dimensions out of range: &lt;width&gt; x &lt;height&gt;&quot; when one side is 0 and the other is not</li>
+</ul>
+</section>
+<section class="symbol" id="FloatImage.toU16Linear">
+<h3><span class="kind">method</span> FloatImage.toU16Linear</h3>
+<pre class="signature"><code>public Array&lt;unsigned short&gt; toU16Linear()</code></pre>
+<p>The pixels as 16-bit integers, each value clamped to 0..1 and scaled to 0..65,535, with no transfer curve.</p>
+<h4>Returns</h4>
+<p>a new array of <code>width * height * 4</code> values, in the order of <code>pixels</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

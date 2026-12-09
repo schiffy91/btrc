@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections.Set · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Collections.Set</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Collections.Set;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p><code>Set&lt;T&gt;</code>, a hash set of distinct elements.</p>
+<p>The set uses the same table as <code>Map</code>: open addressing with linear probing over a power-of-two number of slots, starting at 16 and doubling when an insert would take it past 75% full. Elements compare like <code>==</code>: strings by content, numbers by value and objects by identity, and hash as <code>Map</code> keys do. <code>add</code>, <code>contains</code> and <code>remove</code> are O(1) on average and O(n) in the worst case. The set operations (<code>unite</code>, <code>intersect</code>, <code>subtract</code>, <code>symmetricDifference</code>) return new sets and leave both inputs unchanged.</p>
+<p>Iteration order is the table's slot order: stable while the set is unchanged, but unspecified and not insertion order.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Set;
+
+Set&lt;string&gt; seen = Set();
+seen.add(&quot;a&quot;);
+seen.add(&quot;b&quot;);
+seen.add(&quot;a&quot;);
+if (seen.length != 2 || !seen.contains(&quot;b&quot;)) { return 1; }
+Set&lt;string&gt; other = Set();
+other.add(&quot;b&quot;);
+other.add(&quot;c&quot;);
+if (seen.unite(other).length != 3 || seen.intersect(other).length != 1) { return 1; }
+if (!seen.subtract(other).contains(&quot;a&quot;) || !other.isSubsetOf(seen.unite(other))) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Set"><code>Set</code></a> <span class="kind">class</span> An unordered collection of distinct <code>T</code> with hashed lookup.</li>
+</ul>
+<section class="symbol" id="Set">
+<h2><span class="kind">class</span> Set</h2>
+<pre class="signature"><code>class Set&lt;T&gt; implements Iterable</code></pre>
+<p>An unordered collection of distinct <code>T</code> with hashed lookup.</p>
+<p>A set is an object: assigning it shares the same table, and <code>copy</code> makes an independent one. It holds a reference to every element it stores and drops it when the element is removed or the set is cleared. A set does no locking: guard one that several threads use.</p>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map"><code>Map</code></a></p>
+<section class="symbol" id="Set.Set">
+<h3><span class="kind">constructor</span> Set.Set</h3>
+<pre class="signature"><code>public Set()</code></pre>
+<p>Creates an empty set with 16 slots.</p>
+</section>
+<section class="symbol" id="Set.resize">
+<h3><span class="kind">method</span> Set.resize</h3>
+<pre class="signature"><code>public void resize()</code></pre>
+<p>Doubles the number of slots and re-inserts every element, in O(capacity).</p>
+<p><code>add</code> calls this on its own when the table reaches 75% full.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Set capacity overflow&quot; when the table already has more than 1073741823 slots, or &quot;Set allocation size overflow&quot; when the doubled table does not fit in the address space</li>
+</ul>
+</section>
+<section class="symbol" id="Set.add">
+<h3><span class="kind">method</span> Set.add</h3>
+<pre class="signature"><code>public void add(T key)</code></pre>
+<p>Adds an element; adding one the set already holds changes nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the element; the set keeps a reference to it when it is new</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>the errors of <code>resize</code> when the table must grow and cannot</li>
+</ul>
+</section>
+<section class="symbol" id="Set.contains">
+<h3><span class="kind">method</span> Set.contains</h3>
+<pre class="signature"><code>public bool contains(T key)</code></pre>
+<p>Whether the set holds an element equal to <code>key</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the element to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the element is present</p>
+</section>
+<section class="symbol" id="Set.has">
+<h3><span class="kind">method</span> Set.has</h3>
+<pre class="signature"><code>public bool has(T key)</code></pre>
+<p>Whether the set holds an element equal to <code>key</code>; the same as <code>contains</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the element to look for</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the element is present</p>
+</section>
+<section class="symbol" id="Set.remove">
+<h3><span class="kind">method</span> Set.remove</h3>
+<pre class="signature"><code>public void remove(T key)</code></pre>
+<p>Removes the element equal to <code>key</code>, if there is one.</p>
+<p>The later elements of its probe cluster are re-inserted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the element to remove; a missing element changes nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="Set.free">
+<h3><span class="kind">method</span> Set.free</h3>
+<pre class="signature"><code>public void free()</code></pre>
+<p>Drops every element and shrinks the table back to 16 slots.</p>
+<p>The set stays usable. The destructor releases the elements on its own, so an explicit call is only needed to return memory early.</p>
+<p class="see">See also: <a href="../Core/Collections.Set.html#Set.clear"><code>clear</code></a></p>
+</section>
+<section class="symbol" id="Set.clear">
+<h3><span class="kind">method</span> Set.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every element and keeps the current number of slots.</p>
+<p class="see">See also: <a href="../Core/Collections.Set.html#Set.free"><code>free</code></a></p>
+</section>
+<section class="symbol" id="Set.isEmpty">
+<h3><span class="kind">method</span> Set.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether the set has no elements.</p>
+<h4>Returns</h4>
+<p>true when <code>length</code> is 0</p>
+</section>
+<section class="symbol" id="Set.longestProbeRun">
+<h3><span class="kind">method</span> Set.longestProbeRun</h3>
+<pre class="signature"><code>public int longestProbeRun()</code></pre>
+<p>The longest circular run of occupied slots in the table, a measure of how well the elements spread.</p>
+<p>Lookups for elements in a run probe through it, so a long run means slow lookups. Meant for tests and tuning; it scans the whole table.</p>
+<h4>Returns</h4>
+<p>the run length in slots, 0 for an empty set, at most the capacity</p>
+</section>
+<section class="symbol" id="Set.unite">
+<h3><span class="kind">method</span> Set.unite</h3>
+<pre class="signature"><code>public Set&lt;T&gt; unite(Set&lt;T&gt; other)</code></pre>
+<p>A new set with every element of this set and of <code>other</code>: the union.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the set to combine with</dd>
+</dl>
+<h4>Returns</h4>
+<p>the union</p>
+</section>
+<section class="symbol" id="Set.intersect">
+<h3><span class="kind">method</span> Set.intersect</h3>
+<pre class="signature"><code>public Set&lt;T&gt; intersect(Set&lt;T&gt; other)</code></pre>
+<p>A new set with the elements this set and <code>other</code> both hold: the intersection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the set to intersect with</dd>
+</dl>
+<h4>Returns</h4>
+<p>the common elements; empty when there are none</p>
+</section>
+<section class="symbol" id="Set.subtract">
+<h3><span class="kind">method</span> Set.subtract</h3>
+<pre class="signature"><code>public Set&lt;T&gt; subtract(Set&lt;T&gt; other)</code></pre>
+<p>A new set with the elements of this set that <code>other</code> lacks: the difference.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the elements to leave out</dd>
+</dl>
+<h4>Returns</h4>
+<p>this set minus <code>other</code></p>
+</section>
+<section class="symbol" id="Set.isSubsetOf">
+<h3><span class="kind">method</span> Set.isSubsetOf</h3>
+<pre class="signature"><code>public bool isSubsetOf(Set&lt;T&gt; other)</code></pre>
+<p>Whether every element of this set is also in <code>other</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the possible superset</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when nothing is missing from <code>other</code>; true for an empty set</p>
+</section>
+<section class="symbol" id="Set.isSupersetOf">
+<h3><span class="kind">method</span> Set.isSupersetOf</h3>
+<pre class="signature"><code>public bool isSupersetOf(Set&lt;T&gt; other)</code></pre>
+<p>Whether this set holds every element of <code>other</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the possible subset</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when nothing in <code>other</code> is missing from this set</p>
+</section>
+<section class="symbol" id="Set.symmetricDifference">
+<h3><span class="kind">method</span> Set.symmetricDifference</h3>
+<pre class="signature"><code>public Set&lt;T&gt; symmetricDifference(Set&lt;T&gt; other)</code></pre>
+<p>A new set with the elements that are in exactly one of this set and <code>other</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>the set to compare with</dd>
+</dl>
+<h4>Returns</h4>
+<p>the symmetric difference</p>
+</section>
+<section class="symbol" id="Set.toVector">
+<h3><span class="kind">method</span> Set.toVector</h3>
+<pre class="signature"><code>public Vector&lt;T&gt; toVector()</code></pre>
+<p>A new vector of the elements, in table order.</p>
+<h4>Returns</h4>
+<p>the elements; empty for an empty set</p>
+</section>
+<section class="symbol" id="Set.copy">
+<h3><span class="kind">method</span> Set.copy</h3>
+<pre class="signature"><code>public Set&lt;T&gt; copy()</code></pre>
+<p>A new set with the same elements.</p>
+<p>The copy is shallow: object elements are shared, not cloned.</p>
+<h4>Returns</h4>
+<p>the copy</p>
+</section>
+<section class="symbol" id="Set.filter">
+<h3><span class="kind">method</span> Set.filter</h3>
+<pre class="signature"><code>public Set&lt;T&gt; filter(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>A new set with the elements <code>pred</code> accepts.</p>
+<p><code>pred</code> is a plain function pointer, so the lambda cannot capture local variables.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>returns true for an element to keep</dd>
+</dl>
+<h4>Returns</h4>
+<p>the kept elements</p>
+</section>
+<section class="symbol" id="Set.any">
+<h3><span class="kind">method</span> Set.any</h3>
+<pre class="signature"><code>public bool any(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>Whether <code>pred</code> accepts at least one element; stops at the first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>the test</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when some element passes; false for an empty set</p>
+</section>
+<section class="symbol" id="Set.all">
+<h3><span class="kind">method</span> Set.all</h3>
+<pre class="signature"><code>public bool all(__fn_ptr&lt;bool, T&gt; pred)</code></pre>
+<p>Whether <code>pred</code> accepts every element; stops at the first rejection.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pred</code></dt><dd>the test</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when no element fails; true for an empty set</p>
+</section>
+<section class="symbol" id="Set.forEach">
+<h3><span class="kind">method</span> Set.forEach</h3>
+<pre class="signature"><code>public void forEach(__fn_ptr&lt;void, T&gt; fn)</code></pre>
+<p>Calls <code>fn</code> on each element, in table order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>fn</code></dt><dd>the function to call</dd>
+</dl>
+</section>
+<section class="symbol" id="Set.iterLen">
+<h3><span class="kind">method</span> Set.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of elements.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="Set.iterGet">
+<h3><span class="kind">method</span> Set.iterGet</h3>
+<pre class="signature"><code>public T iterGet(int n)</code></pre>
+<p>The <code>n</code>th element in table order, found by counting from the first slot: O(capacity) per call.</p>
+<p>A <code>for</code> loop over a <code>Set</code> walks the slots directly instead of calling this method, so it stays O(capacity) in all.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>n</code></dt><dd>an element position in <code>0..length-1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the element at that position</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Set iterGet: index out of bounds&quot; when <code>n</code> is not a position</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

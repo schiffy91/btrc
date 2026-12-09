@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileTree · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FileTree</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.FileTree;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Bounded, deterministic snapshots of a directory tree, and the cache revisions computed from them.</p>
+<p><code>FileTreeSnapshot</code> walks a tree through exact <code>DirectoryHandle</code>s and owns every handle it opens. Each <code>advance()</code> does one bounded piece of work: one directory read, validation, open, close or state change. When the walk completes it yields a <code>FileRevision</code> that changes whenever a name, an entry's metadata or the tree's shape changes, so it can key a cache.</p>
+<p>A revision is a 63-bit FNV-1a hash, not cryptographic and not an authorization token. Work that was started for an old revision should still check exact snapshots before it publishes anything.</p>
+<ul class="contents">
+<li><a href="#FileRevision"><code>FileRevision</code></a> <span class="kind">class</span> A stable, non-cryptographic identity for some file-system state, used as a cache key.</li>
+<li><a href="#FileRevisionBuilder"><code>FileRevisionBuilder</code></a> <span class="kind">class</span> Builds a <code>FileRevision</code> from a sequence of bytes, texts, numbers and snapshots.</li>
+<li><a href="#FileTreeLimits"><code>FileTreeLimits</code></a> <span class="kind">class</span> The budgets a <code>FileTreeSnapshot</code> enforces.</li>
+<li><a href="#FileTreeSnapshotOpen"><code>FileTreeSnapshotOpen</code></a> <span class="kind">class</span> A <code>FileTreeSnapshot</code> that opened, or the error that stopped it.</li>
+<li><a href="#FileTreeSnapshotStepKind"><code>FileTreeSnapshotStepKind</code></a> <span class="kind">enum</span> What one <code>FileTreeSnapshot.advance()</code> did.</li>
+<li><a href="#FileTreeSnapshotStep"><code>FileTreeSnapshotStep</code></a> <span class="kind">class</span> One step of a tree walk: progress, the final revision, or a failure.</li>
+<li><a href="#FileTreeSnapshotFrame"><code>FileTreeSnapshotFrame</code></a> <span class="kind">class</span> One open directory of a walk in progress: its handle, depth and sorted entries.</li>
+<li><a href="#FileTreeSnapshot"><code>FileTreeSnapshot</code></a> <span class="kind">class</span> A bounded, deterministic walk of a directory tree that yields a <code>FileRevision</code> of it.</li>
+</ul>
+<section class="symbol" id="FileRevision">
+<h2><span class="kind">class</span> FileRevision</h2>
+<pre class="signature"><code>class FileRevision</code></pre>
+<p>A stable, non-cryptographic identity for some file-system state, used as a cache key.</p>
+<p>Two revisions are equal when their values are, so <code>==</code> and <code>!=</code> compare values.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileTree.html#FileRevisionBuilder"><code>FileRevisionBuilder</code></a></p>
+<section class="symbol" id="FileRevision.FileRevision">
+<h3><span class="kind">constructor</span> FileRevision.FileRevision</h3>
+<pre class="signature"><code>public FileRevision(long long value)</code></pre>
+<p>Wraps a revision value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the value, from <code>FileRevisionBuilder.revision</code> or a cache</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision cannot be negative&quot; for a negative value</li>
+</ul>
+</section>
+<section class="symbol" id="FileRevision.fromSnapshot">
+<h3><span class="kind">method</span> FileRevision.fromSnapshot</h3>
+<pre class="signature"><code>class FileRevision fromSnapshot(FileSnapshot snapshot)</code></pre>
+<p>The revision of one entry's snapshot.</p>
+<h4>Returns</h4>
+<p>the revision of the snapshot's <code>cacheToken()</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision snapshot is null&quot; when <code>snapshot</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="FileRevision.value">
+<h3><span class="kind">method</span> FileRevision.value</h3>
+<pre class="signature"><code>public long long value()</code></pre>
+<p>The revision as a number, for storing or printing.</p>
+<h4>Returns</h4>
+<p>a value from 0 to 2^63 - 1</p>
+</section>
+<section class="symbol" id="FileRevision.equals">
+<h3><span class="kind">method</span> FileRevision.equals</h3>
+<pre class="signature"><code>public bool equals(FileRevision? other)</code></pre>
+<p>Whether two revisions are equal.</p>
+<h4>Returns</h4>
+<p>as <code>==</code></p>
+</section>
+</section>
+<section class="symbol" id="FileRevisionBuilder">
+<h2><span class="kind">class</span> FileRevisionBuilder</h2>
+<pre class="signature"><code>class FileRevisionBuilder</code></pre>
+<p>Builds a <code>FileRevision</code> from a sequence of bytes, texts, numbers and snapshots.</p>
+<p>The hash is 64-bit FNV-1a, starting from 1469598103934665603 with the prime 1099511628211, and the revision is its low 63 bits. The algorithm is part of every stored cache identity, so it is fixed and written out here. Feed values in the same order to get the same revision.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem.FileTree;
+
+FileRevisionBuilder left = FileRevisionBuilder();
+left.appendTerminatedText(&quot;schema&quot;);
+left.appendU64(3ULL);
+FileRevisionBuilder right = FileRevisionBuilder();
+right.appendTerminatedText(&quot;schema&quot;);
+right.appendU64(3ULL);
+FileRevisionBuilder other = FileRevisionBuilder();
+other.appendTerminatedText(&quot;schema&quot;);
+other.appendU64(4ULL);
+if (left.revision() != right.revision() || left.revision() == other.revision()) { return 1; }</code></pre>
+<section class="symbol" id="FileRevisionBuilder.FileRevisionBuilder">
+<h3><span class="kind">constructor</span> FileRevisionBuilder.FileRevisionBuilder</h3>
+<pre class="signature"><code>public FileRevisionBuilder()</code></pre>
+<p>Starts an empty builder.</p>
+</section>
+<section class="symbol" id="FileRevisionBuilder.append">
+<h3><span class="kind">method</span> FileRevisionBuilder.append</h3>
+<pre class="signature"><code>public void append(Bytes bytes)</code></pre>
+<p>Adds bytes to the hash.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision bytes are null&quot; when <code>bytes</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="FileRevisionBuilder.appendSnapshot">
+<h3><span class="kind">method</span> FileRevisionBuilder.appendSnapshot</h3>
+<pre class="signature"><code>public void appendSnapshot(FileSnapshot snapshot)</code></pre>
+<p>Adds a snapshot's <code>cacheToken()</code> to the hash.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision snapshot is null&quot; when <code>snapshot</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="FileRevisionBuilder.appendTerminatedText">
+<h3><span class="kind">method</span> FileRevisionBuilder.appendTerminatedText</h3>
+<pre class="signature"><code>public void appendTerminatedText(string text)</code></pre>
+<p>Adds text followed by a NUL byte, so &quot;ab&quot; then &quot;c&quot; differs from &quot;a&quot; then &quot;bc&quot;.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision text is null&quot; when <code>text</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="FileRevisionBuilder.appendU64">
+<h3><span class="kind">method</span> FileRevisionBuilder.appendU64</h3>
+<pre class="signature"><code>public void appendU64(unsigned long long value)</code></pre>
+<p>Adds a number as eight little-endian bytes.</p>
+</section>
+<section class="symbol" id="FileRevisionBuilder.revision">
+<h3><span class="kind">method</span> FileRevisionBuilder.revision</h3>
+<pre class="signature"><code>public FileRevision revision()</code></pre>
+<p>The revision of everything added so far; adding more afterwards is allowed.</p>
+<h4>Returns</h4>
+<p>the revision</p>
+</section>
+</section>
+<section class="symbol" id="FileTreeLimits">
+<h2><span class="kind">class</span> FileTreeLimits</h2>
+<pre class="signature"><code>class FileTreeLimits</code></pre>
+<p>The budgets a <code>FileTreeSnapshot</code> enforces.</p>
+<p>A walk that would exceed one fails with <code>FS_RESOURCE_EXHAUSTED</code>; it never skips the excess.</p>
+<section class="symbol" id="FileTreeLimits.FileTreeLimits">
+<h3><span class="kind">constructor</span> FileTreeLimits.FileTreeLimits</h3>
+<pre class="signature"><code>public FileTreeLimits(int maximumDepth, int maximumEntries, int maximumNameBytes, int maximumPathBytes)</code></pre>
+<p>Sets the budgets.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumDepth</code></dt><dd>how many directory levels below the root may be entered; 0 allows files directly in the root only</dd>
+<dt><code>maximumEntries</code></dt><dd>how many entries the whole tree may hold, files and directories together</dd>
+<dt><code>maximumNameBytes</code></dt><dd>the longest entry name, in bytes</dd>
+<dt><code>maximumPathBytes</code></dt><dd>the longest path, the root's included, in bytes</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid file tree limits&quot; when a depth or entry budget is negative or a length budget is not positive</li>
+</ul>
+</section>
+<section class="symbol" id="FileTreeLimits.maximumDepth">
+<h3><span class="kind">method</span> FileTreeLimits.maximumDepth</h3>
+<pre class="signature"><code>public int maximumDepth()</code></pre>
+<p>How many levels below the root may be entered.</p>
+<h4>Returns</h4>
+<p>the depth budget</p>
+</section>
+<section class="symbol" id="FileTreeLimits.maximumEntries">
+<h3><span class="kind">method</span> FileTreeLimits.maximumEntries</h3>
+<pre class="signature"><code>public int maximumEntries()</code></pre>
+<p>How many entries the tree may hold.</p>
+<h4>Returns</h4>
+<p>the entry budget</p>
+</section>
+<section class="symbol" id="FileTreeLimits.maximumNameBytes">
+<h3><span class="kind">method</span> FileTreeLimits.maximumNameBytes</h3>
+<pre class="signature"><code>public int maximumNameBytes()</code></pre>
+<p>The longest entry name allowed.</p>
+<h4>Returns</h4>
+<p>the length in bytes</p>
+</section>
+<section class="symbol" id="FileTreeLimits.maximumPathBytes">
+<h3><span class="kind">method</span> FileTreeLimits.maximumPathBytes</h3>
+<pre class="signature"><code>public int maximumPathBytes()</code></pre>
+<p>The longest path allowed.</p>
+<h4>Returns</h4>
+<p>the length in bytes</p>
+</section>
+</section>
+<section class="symbol" id="FileTreeSnapshotOpen">
+<h2><span class="kind">class</span> FileTreeSnapshotOpen</h2>
+<pre class="signature"><code>class FileTreeSnapshotOpen</code></pre>
+<p>A <code>FileTreeSnapshot</code> that opened, or the error that stopped it.</p>
+<section class="symbol" id="FileTreeSnapshotOpen.Ok">
+<h3><span class="kind">method</span> FileTreeSnapshotOpen.Ok</h3>
+<pre class="signature"><code>class FileTreeSnapshotOpen Ok(FileTreeSnapshot value)</code></pre>
+<p>Wraps an open snapshot as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotOpen.Err">
+<h3><span class="kind">method</span> FileTreeSnapshotOpen.Err</h3>
+<pre class="signature"><code>class FileTreeSnapshotOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed open.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotOpen.ok">
+<h3><span class="kind">method</span> FileTreeSnapshotOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the open succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the snapshot</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotOpen.value">
+<h3><span class="kind">method</span> FileTreeSnapshotOpen.value</h3>
+<pre class="signature"><code>public FileTreeSnapshot value()</code></pre>
+<p>The open snapshot.</p>
+<h4>Returns</h4>
+<p>the snapshot</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileTreeSnapshotOpen failed&quot; when the open failed</li>
+</ul>
+</section>
+<section class="symbol" id="FileTreeSnapshotOpen.error">
+<h3><span class="kind">method</span> FileTreeSnapshotOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the open failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileTreeSnapshotOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileTreeSnapshotStepKind">
+<h2><span class="kind">enum</span> FileTreeSnapshotStepKind</h2>
+<pre class="signature"><code>enum FileTreeSnapshotStepKind</code></pre>
+<p>What one <code>FileTreeSnapshot.advance()</code> did.</p>
+<section class="symbol" id="FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_ADVANCED">
+<h3><span class="kind">value</span> FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_ADVANCED</h3>
+<pre class="signature"><code>FILE_TREE_SNAPSHOT_ADVANCED = 0</code></pre>
+<p>Work was done and more remains.</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_COMPLETE">
+<h3><span class="kind">value</span> FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_COMPLETE</h3>
+<pre class="signature"><code>FILE_TREE_SNAPSHOT_COMPLETE = 1</code></pre>
+<p>The walk is complete; the step holds the revision.</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_FAILED">
+<h3><span class="kind">value</span> FileTreeSnapshotStepKind.FILE_TREE_SNAPSHOT_FAILED</h3>
+<pre class="signature"><code>FILE_TREE_SNAPSHOT_FAILED = 2</code></pre>
+<p>The walk failed and every handle is closed.</p>
+</section>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep">
+<h2><span class="kind">class</span> FileTreeSnapshotStep</h2>
+<pre class="signature"><code>class FileTreeSnapshotStep</code></pre>
+<p>One step of a tree walk: progress, the final revision, or a failure.</p>
+<section class="symbol" id="FileTreeSnapshotStep.Advanced">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.Advanced</h3>
+<pre class="signature"><code>class FileTreeSnapshotStep Advanced()</code></pre>
+<p>The step for work done with more to do.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.Complete">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.Complete</h3>
+<pre class="signature"><code>class FileTreeSnapshotStep Complete(FileRevision revision)</code></pre>
+<p>Wraps the revision of a completed walk.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.Failed">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.Failed</h3>
+<pre class="signature"><code>class FileTreeSnapshotStep Failed(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed step.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.kind">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.kind</h3>
+<pre class="signature"><code>public FileTreeSnapshotStepKind kind()</code></pre>
+<p>Which of the three steps this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.ok">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the walk has not failed.</p>
+<h4>Returns</h4>
+<p>true for progress and for completion</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.revision">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.revision</h3>
+<pre class="signature"><code>public FileRevision revision()</code></pre>
+<p>The revision of the completed tree.</p>
+<h4>Returns</h4>
+<p>the revision</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file tree snapshot is not complete&quot; unless the walk completed</li>
+</ul>
+</section>
+<section class="symbol" id="FileTreeSnapshotStep.error">
+<h3><span class="kind">method</span> FileTreeSnapshotStep.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the walk failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file tree snapshot step succeeded&quot; unless the walk failed</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame">
+<h2><span class="kind">class</span> FileTreeSnapshotFrame</h2>
+<pre class="signature"><code>class FileTreeSnapshotFrame</code></pre>
+<p>One open directory of a walk in progress: its handle, depth and sorted entries.</p>
+<p>Package plumbing for <code>FileTreeSnapshot</code>; it does no I/O itself.</p>
+<section class="symbol" id="FileTreeSnapshotFrame.FileTreeSnapshotFrame">
+<h3><span class="kind">constructor</span> FileTreeSnapshotFrame.FileTreeSnapshotFrame</h3>
+<pre class="signature"><code>public FileTreeSnapshotFrame(DirectoryHandle directory, int depth)</code></pre>
+<p>Starts a frame for an open directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>depth</code></dt><dd>the directory's level below the root, 0 for the root</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid file tree snapshot frame&quot; for a null or closed handle or a negative depth</li>
+</ul>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.directory">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.directory</h3>
+<pre class="signature"><code>public DirectoryHandle directory()</code></pre>
+<p>The frame's directory.</p>
+<h4>Returns</h4>
+<p>the handle the frame was made with</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.depth">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.depth</h3>
+<pre class="signature"><code>public int depth()</code></pre>
+<p>The directory's level below the root.</p>
+<h4>Returns</h4>
+<p>the depth, 0 for the root</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.reading">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.reading</h3>
+<pre class="signature"><code>public bool reading()</code></pre>
+<p>Whether the directory's entries are still being read.</p>
+<h4>Returns</h4>
+<p>false after <code>finishReading</code></p>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.finishReading">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.finishReading</h3>
+<pre class="signature"><code>public void finishReading()</code></pre>
+<p>Marks the directory's listing as complete.</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.hasEntry">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.hasEntry</h3>
+<pre class="signature"><code>public bool hasEntry()</code></pre>
+<p>Whether a read entry is still to be visited.</p>
+<h4>Returns</h4>
+<p>true while <code>nextEntry</code> has one to give</p>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.nextEntry">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.nextEntry</h3>
+<pre class="signature"><code>public DirectoryEntry nextEntry()</code></pre>
+<p>The next entry to visit, in byte order of the names.</p>
+<h4>Returns</h4>
+<p>the entry</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file tree entry is unavailable&quot; when every entry was visited</li>
+</ul>
+</section>
+<section class="symbol" id="FileTreeSnapshotFrame.insert">
+<h3><span class="kind">method</span> FileTreeSnapshotFrame.insert</h3>
+<pre class="signature"><code>public void insert(DirectoryEntry entry)</code></pre>
+<p>Adds a read entry, keeping the entries sorted by name in byte order.</p>
+</section>
+</section>
+<section class="symbol" id="FileTreeSnapshot">
+<h2><span class="kind">class</span> FileTreeSnapshot</h2>
+<pre class="signature"><code>class FileTreeSnapshot</code></pre>
+<p>A bounded, deterministic walk of a directory tree that yields a <code>FileRevision</code> of it.</p>
+<p>Each directory is listed in full first, then its entries are visited in byte order of their names, so the same tree always gives the same revision. The revision covers the root's snapshot and, for every entry, its name and a fresh snapshot, so it changes when an entry is added, removed, renamed, written or has its mode changed. A copy of the tree elsewhere has a different revision, because snapshots include device and inode.</p>
+<p>Before each step the directory being walked is checked against the version it was opened at, and once more when it is finished; a change fails the walk with <code>FS_CHANGED</code>. The tree may hold only regular files and directories: a symbolic link or any other kind fails it with <code>FS_UNSUPPORTED</code>. After the walk completes or fails, every handle is closed and <code>advance()</code> keeps returning that same result.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileTree;
+
+string directory = FileSystem.tempDir(&quot;tree-&quot;);
+if (directory.isEmpty()) { return 1; }
+bool ok = FileSystem.mkdir(PathTools.join(directory, &quot;src&quot;), 0o700) == 0;
+ok = ok &amp;&amp; FileSystem.writeText(PathTools.join(directory, &quot;src/main.txt&quot;), &quot;v1&quot;);
+FileTreeLimits limits = FileTreeLimits(8, 1000, 255, 4096);
+long long first = -1LL;
+long long second = -2LL;
+for (int round = 0; round &lt; 2 &amp;&amp; ok; round++) {
+	FileTreeSnapshotOpen opened = FileSystem.openFileTreeSnapshot(directory, limits);
+	if (!opened.ok()) { ok = false; break; }
+	FileTreeSnapshot tree = opened.value();
+	FileTreeSnapshotStep step = tree.advance();
+	while (step.kind() == FILE_TREE_SNAPSHOT_ADVANCED) { step = tree.advance(); }
+	ok = step.kind() == FILE_TREE_SNAPSHOT_COMPLETE;
+	if (ok &amp;&amp; round == 0) { first = step.revision().value(); }
+	if (ok &amp;&amp; round == 1) { second = step.revision().value(); }
+}
+FileSystem.removeRecursive(directory);
+if (!ok || first != second) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openFileTreeSnapshot"><code>FileSystem.openFileTreeSnapshot</code></a></p>
+<section class="symbol" id="FileTreeSnapshot.takeOwnership">
+<h3><span class="kind">method</span> FileTreeSnapshot.takeOwnership</h3>
+<pre class="signature"><code>class FileTreeSnapshotOpen takeOwnership(DirectoryHandle root, FileTreeLimits limits)</code></pre>
+<p>Starts a walk at a directory that is already open, taking ownership of its handle.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>root</code></dt><dd>the open root directory; it is closed when the walk ends, and at once when the call fails</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot, or <code>FS_INVALID_ARGUMENT</code> for a null or closed root, null limits, or a root path that is empty or longer than <code>limits.maximumPathBytes()</code></p>
+</section>
+<section class="symbol" id="FileTreeSnapshot.open">
+<h3><span class="kind">method</span> FileTreeSnapshot.open</h3>
+<pre class="signature"><code>class FileTreeSnapshotOpen open(string path, FileTreeLimits limits)</code></pre>
+<p>Opens the directory at <code>path</code> and starts a walk of it.</p>
+<h4>Returns</h4>
+<p>the snapshot, or <code>FS_INVALID_ARGUMENT</code> for a null or empty path, null limits or a path over the length budget, and the errors of <code>DirectoryHandle.openExact</code></p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openFileTreeSnapshot"><code>FileSystem.openFileTreeSnapshot</code></a></p>
+</section>
+<section class="symbol" id="FileTreeSnapshot.advance">
+<h3><span class="kind">method</span> FileTreeSnapshot.advance</h3>
+<pre class="signature"><code>public FileTreeSnapshotStep advance()</code></pre>
+<p>Does the next bounded piece of the walk.</p>
+<h4>Returns</h4>
+<p>progress; the revision once the walk is complete; or the error, after which every handle is closed: <code>FS_CHANGED</code> when a directory changed, <code>FS_UNSUPPORTED</code> for a link or another unsupported entry, and <code>FS_RESOURCE_EXHAUSTED</code> when a budget would be exceeded</p>
+</section>
+<section class="symbol" id="FileTreeSnapshot.close">
+<h3><span class="kind">method</span> FileTreeSnapshot.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Stops the walk and closes every handle it holds.</p>
+<h4>Returns</h4>
+<p><code>FS_ALREADY_CLOSED</code> after completion, failure or an earlier <code>close</code>; otherwise closed, or the first close error</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

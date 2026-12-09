@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data.JSON · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Data.JSON</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Data.JSON;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>JSON (RFC 8259) as a tree of <code>JSONValue</code> nodes: parse text, read it with safe defaults, build trees in code and write them back out.</p>
+<p><code>JSONValue.parse</code> accepts strict JSON only: no comments, trailing commas, single quotes, <code>NaN</code> or leading zeros. Malformed input never throws or crashes; it returns an error value that <code>isError</code> reports. Every accessor has a safe default, so a chain such as <code>doc.get(&quot;a&quot;).at(0).asInt()</code> gives 0 when any step is missing.</p>
+<p>A tree is reference counted. A parent holds its children, so releasing the root releases the whole tree. Accessors such as <code>get</code>, <code>at</code> and <code>elements</code> return the stored child itself, not a copy, so changing it changes the tree.</p>
+<p>Numbers are stored as C doubles, so integers are exact up to 2^53. Objects keep their keys in insertion order, and output is deterministic.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+
+JSONValue doc = JSONValue.parse(&quot;{\&quot;name\&quot;: \&quot;btrc\&quot;, \&quot;tags\&quot;: [\&quot;c11\&quot;, \&quot;arc\&quot;], \&quot;stars\&quot;: 42}&quot;);
+if (doc.isError() || !doc.isObject()) { return 1; }
+if (doc.get(&quot;name&quot;).asString() != &quot;btrc&quot; || doc.get(&quot;stars&quot;).asInt() != 42) { return 1; }
+if (doc.get(&quot;tags&quot;).length != 2 || doc.get(&quot;tags&quot;).at(1).asString() != &quot;arc&quot;) { return 1; }
+if (!doc.get(&quot;missing&quot;).isNull() || !JSONValue.parse(&quot;[1,]&quot;).isError()) { return 1; }
+
+JSONValue out = JSONValue.makeObject();
+out.set(&quot;ok&quot;, JSONValue.makeBool(true));
+JSONValue values = JSONValue.makeArray();
+values.push(JSONValue.makeInt(1));
+values.push(JSONValue.makeFloat(2.5));
+out.set(&quot;values&quot;, values);
+if (out.stringify() != &quot;{\&quot;ok\&quot;:true,\&quot;values\&quot;:[1,2.5]}&quot;) { return 1; }
+if (out.stringifyPretty() != &quot;{\n  \&quot;ok\&quot;: true,\n  \&quot;values\&quot;: [\n    1,\n    2.5\n  ]\n}&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#localeconv"><code>localeconv</code></a> <span class="kind">function</span> The C library's <code>localeconv</code>, declared for the number helpers, which read the current locale's decimal point so that JSON numbers always use <code>.</code>.</li>
+<li><a href="#JSONKind"><code>JSONKind</code></a> <span class="kind">enum</span> Which of the JSON types a <code>JSONValue</code> holds.</li>
+<li><a href="#JSONValue"><code>JSONValue</code></a> <span class="kind">class</span> One node of a JSON tree: null, a boolean, a number, a string, an array or an object, or the error sentinel that <code>parse</code> returns for malformed input.</li>
+<li><a href="#JSONParser"><code>JSONParser</code></a> <span class="kind">class</span> The recursive-descent cursor that <code>JSONValue.parse</code> drives over the source text.</li>
+<li><a href="#JSONNum"><code>JSONNum</code></a> <span class="kind">class</span> The number and UTF-8 helpers that JSON parsing and writing use.</li>
+</ul>
+<section class="symbol" id="localeconv">
+<h2><span class="kind">function</span> localeconv</h2>
+<pre class="signature"><code>extern struct lconv* localeconv()</code></pre>
+<p>The C library's <code>localeconv</code>, declared for the number helpers, which read the current locale's decimal point so that JSON numbers always use <code>.</code>.</p>
+<h4>Returns</h4>
+<p>the C library's description of the current locale's number formatting</p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONNum"><code>JSONNum</code></a></p>
+</section>
+<section class="symbol" id="JSONKind">
+<h2><span class="kind">enum</span> JSONKind</h2>
+<pre class="signature"><code>enum JSONKind</code></pre>
+<p>Which of the JSON types a <code>JSONValue</code> holds.</p>
+<p>The values are 0 through 6, so comparisons against those integers hold.</p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.kind"><code>JSONValue.kind</code></a></p>
+<section class="symbol" id="JSONKind.JSON_NULL">
+<h3><span class="kind">value</span> JSONKind.JSON_NULL</h3>
+<pre class="signature"><code>JSON_NULL = 0</code></pre>
+<p>The JSON literal <code>null</code>.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_BOOL">
+<h3><span class="kind">value</span> JSONKind.JSON_BOOL</h3>
+<pre class="signature"><code>JSON_BOOL = 1</code></pre>
+<p><code>true</code> or <code>false</code>.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_NUMBER">
+<h3><span class="kind">value</span> JSONKind.JSON_NUMBER</h3>
+<pre class="signature"><code>JSON_NUMBER = 2</code></pre>
+<p>A number, stored as a double.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_STRING">
+<h3><span class="kind">value</span> JSONKind.JSON_STRING</h3>
+<pre class="signature"><code>JSON_STRING = 3</code></pre>
+<p>A string, stored decoded.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_ARRAY">
+<h3><span class="kind">value</span> JSONKind.JSON_ARRAY</h3>
+<pre class="signature"><code>JSON_ARRAY = 4</code></pre>
+<p>An ordered list of values.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_OBJECT">
+<h3><span class="kind">value</span> JSONKind.JSON_OBJECT</h3>
+<pre class="signature"><code>JSON_OBJECT = 5</code></pre>
+<p>Members with string keys, in insertion order.</p>
+</section>
+<section class="symbol" id="JSONKind.JSON_ERROR">
+<h3><span class="kind">value</span> JSONKind.JSON_ERROR</h3>
+<pre class="signature"><code>JSON_ERROR = 6</code></pre>
+<p>The sentinel <code>JSONValue.parse</code> returns for malformed input. It answers true to <code>isNull</code> and is written out as <code>null</code>.</p>
+</section>
+</section>
+<section class="symbol" id="JSONValue">
+<h2><span class="kind">class</span> JSONValue</h2>
+<pre class="signature"><code>class JSONValue</code></pre>
+<p>One node of a JSON tree: null, a boolean, a number, a string, an array or an object, or the error sentinel that <code>parse</code> returns for malformed input.</p>
+<p>Make values with the <code>make</code> factories or <code>parse</code>, read them with the <code>as</code> accessors, which return a default for the wrong kind, and build arrays and objects with <code>push</code> and <code>set</code>. A node holds its children by reference count, so releasing the root releases the whole tree.</p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONKind"><code>JSONKind</code></a></p>
+<section class="symbol" id="JSONValue.JSONValue">
+<h3><span class="kind">constructor</span> JSONValue.JSONValue</h3>
+<pre class="signature"><code>public JSONValue()</code></pre>
+<p>A JSON null.</p>
+<p>The factories such as <code>makeObject</code> say which kind they make, so code reads better with them.</p>
+</section>
+<section class="symbol" id="JSONValue.makeNull">
+<h3><span class="kind">method</span> JSONValue.makeNull</h3>
+<pre class="signature"><code>class JSONValue makeNull()</code></pre>
+<p>A new JSON null.</p>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_NULL</code></p>
+</section>
+<section class="symbol" id="JSONValue.makeError">
+<h3><span class="kind">method</span> JSONValue.makeError</h3>
+<pre class="signature"><code>class JSONValue makeError()</code></pre>
+<p>A new error sentinel, the value <code>parse</code> returns for malformed input.</p>
+<p>It answers true to both <code>isError</code> and <code>isNull</code>, and is written out as <code>null</code>.</p>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_ERROR</code></p>
+</section>
+<section class="symbol" id="JSONValue.makeBool">
+<h3><span class="kind">method</span> JSONValue.makeBool</h3>
+<pre class="signature"><code>class JSONValue makeBool(bool b)</code></pre>
+<p>A new JSON boolean.</p>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_BOOL</code></p>
+</section>
+<section class="symbol" id="JSONValue.makeInt">
+<h3><span class="kind">method</span> JSONValue.makeInt</h3>
+<pre class="signature"><code>class JSONValue makeInt(int n)</code></pre>
+<p>A new JSON integer.</p>
+<h4>Returns</h4>
+<p>a number for which <code>isInt</code> is true, written without a decimal point</p>
+</section>
+<section class="symbol" id="JSONValue.makeFloat">
+<h3><span class="kind">method</span> JSONValue.makeFloat</h3>
+<pre class="signature"><code>class JSONValue makeFloat(double d)</code></pre>
+<p>A new JSON number from a double.</p>
+<p>The value is written with up to 17 significant digits, enough for <code>parse</code> to read back the same double: 2.5 is written <code>2.5</code>, 0.1 is written <code>0.10000000000000001</code>, and 2.0 is written <code>2</code>. <code>isInt</code> is false even for a whole number.</p>
+<h4>Returns</h4>
+<p>the number; the error sentinel when <code>d</code> is NaN or infinite, which JSON cannot represent</p>
+</section>
+<section class="symbol" id="JSONValue.makeIntegral">
+<h3><span class="kind">method</span> JSONValue.makeIntegral</h3>
+<pre class="signature"><code>class JSONValue makeIntegral(double d)</code></pre>
+<p>Stores a whole number outside the range of <code>int</code> as a double.</p>
+<h4>Returns</h4>
+<p>the JSON error value for a nonfinite number</p>
+<h4>Throws</h4>
+<ul>
+<li>for a fractional value</li>
+</ul>
+</section>
+<section class="symbol" id="JSONValue.makeString">
+<h3><span class="kind">method</span> JSONValue.makeString</h3>
+<pre class="signature"><code>class JSONValue makeString(string s)</code></pre>
+<p>A new JSON string.</p>
+<p>The text is stored as given and escaped only when written out.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>s</code></dt><dd>the decoded text; null stores &quot;&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_STRING</code></p>
+</section>
+<section class="symbol" id="JSONValue.makeArray">
+<h3><span class="kind">method</span> JSONValue.makeArray</h3>
+<pre class="signature"><code>class JSONValue makeArray()</code></pre>
+<p>A new, empty JSON array.</p>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_ARRAY</code></p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.push"><code>push</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.makeObject">
+<h3><span class="kind">method</span> JSONValue.makeObject</h3>
+<pre class="signature"><code>class JSONValue makeObject()</code></pre>
+<p>A new, empty JSON object.</p>
+<h4>Returns</h4>
+<p>a value whose <code>kind</code> is <code>JSON_OBJECT</code></p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.set"><code>set</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.push">
+<h3><span class="kind">method</span> JSONValue.push</h3>
+<pre class="signature"><code>public void push(JSONValue child)</code></pre>
+<p>Appends a reference to <code>child</code> to this array.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array</li>
+</ul>
+</section>
+<section class="symbol" id="JSONValue.set">
+<h3><span class="kind">method</span> JSONValue.set</h3>
+<pre class="signature"><code>public void set(string key, JSONValue value)</code></pre>
+<p>Adds an object member or replaces its value in place. New keys retain insertion order.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an object</li>
+</ul>
+</section>
+<section class="symbol" id="JSONValue.kind">
+<h3><span class="kind">method</span> JSONValue.kind</h3>
+<pre class="signature"><code>public JSONKind kind()</code></pre>
+<p>Which JSON type this value holds.</p>
+<h4>Returns</h4>
+<p>the kind; <code>JSON_ERROR</code> for the parse error sentinel</p>
+</section>
+<section class="symbol" id="JSONValue.isNull">
+<h3><span class="kind">method</span> JSONValue.isNull</h3>
+<pre class="signature"><code>public bool isNull()</code></pre>
+<p>Whether the value is JSON null or the error sentinel.</p>
+<p>The sentinel counts as null so that code checking only <code>isNull</code> stays safe; use <code>isError</code> to tell the two apart.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_NULL</code> and <code>JSON_ERROR</code></p>
+</section>
+<section class="symbol" id="JSONValue.isError">
+<h3><span class="kind">method</span> JSONValue.isError</h3>
+<pre class="signature"><code>public bool isError()</code></pre>
+<p>Whether the value is the error sentinel that <code>parse</code> returns for malformed input.</p>
+<h4>Returns</h4>
+<p>true only for <code>JSON_ERROR</code></p>
+</section>
+<section class="symbol" id="JSONValue.isBool">
+<h3><span class="kind">method</span> JSONValue.isBool</h3>
+<pre class="signature"><code>public bool isBool()</code></pre>
+<p>Whether the value is <code>true</code> or <code>false</code>.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_BOOL</code></p>
+</section>
+<section class="symbol" id="JSONValue.isNumber">
+<h3><span class="kind">method</span> JSONValue.isNumber</h3>
+<pre class="signature"><code>public bool isNumber()</code></pre>
+<p>Whether the value is a number, integral or not.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_NUMBER</code></p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.isInt"><code>isInt</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.isString">
+<h3><span class="kind">method</span> JSONValue.isString</h3>
+<pre class="signature"><code>public bool isString()</code></pre>
+<p>Whether the value is a string.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_STRING</code></p>
+</section>
+<section class="symbol" id="JSONValue.isArray">
+<h3><span class="kind">method</span> JSONValue.isArray</h3>
+<pre class="signature"><code>public bool isArray()</code></pre>
+<p>Whether the value is an array.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_ARRAY</code></p>
+</section>
+<section class="symbol" id="JSONValue.isObject">
+<h3><span class="kind">method</span> JSONValue.isObject</h3>
+<pre class="signature"><code>public bool isObject()</code></pre>
+<p>Whether the value is an object.</p>
+<h4>Returns</h4>
+<p>true for <code>JSON_OBJECT</code></p>
+</section>
+<section class="symbol" id="JSONValue.isInt">
+<h3><span class="kind">method</span> JSONValue.isInt</h3>
+<pre class="signature"><code>public bool isInt()</code></pre>
+<p>Whether the value is an integer number: parsed from a token with no fraction or exponent, or made by <code>makeInt</code> or <code>makeIntegral</code>.</p>
+<p><code>1.0</code> and <code>1e2</code> parse as numbers for which this is false.</p>
+<h4>Returns</h4>
+<p>true for an integral number</p>
+</section>
+<section class="symbol" id="JSONValue.asBool">
+<h3><span class="kind">method</span> JSONValue.asBool</h3>
+<pre class="signature"><code>public bool asBool()</code></pre>
+<p>The value of a boolean.</p>
+<h4>Returns</h4>
+<p>the boolean, or false when the value is not a boolean</p>
+</section>
+<section class="symbol" id="JSONValue.asInt">
+<h3><span class="kind">method</span> JSONValue.asInt</h3>
+<pre class="signature"><code>public int asInt()</code></pre>
+<p>The value of a number as an <code>int</code>, truncated toward zero.</p>
+<h4>Returns</h4>
+<p>the integer part; 0 when the value is not a number or lies outside the 32-bit range</p>
+</section>
+<section class="symbol" id="JSONValue.asFloat">
+<h3><span class="kind">method</span> JSONValue.asFloat</h3>
+<pre class="signature"><code>public double asFloat()</code></pre>
+<p>The value of a number as a double.</p>
+<h4>Returns</h4>
+<p>the number, or 0.0 when the value is not a number</p>
+</section>
+<section class="symbol" id="JSONValue.asString">
+<h3><span class="kind">method</span> JSONValue.asString</h3>
+<pre class="signature"><code>public string asString()</code></pre>
+<p>The decoded text of a string.</p>
+<p>Numbers and other kinds are not converted.</p>
+<h4>Returns</h4>
+<p>the text, or &quot;&quot; when the value is not a string</p>
+</section>
+<section class="symbol" id="JSONValue.length">
+<h3><span class="kind">property</span> JSONValue.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of elements of an array or members of an object, and 0 for every other kind.</p>
+</section>
+<section class="symbol" id="JSONValue.at">
+<h3><span class="kind">method</span> JSONValue.at</h3>
+<pre class="signature"><code>public JSONValue at(int i)</code></pre>
+<p>The element at an index of an array.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>i</code></dt><dd>the zero-based index</dd>
+</dl>
+<h4>Returns</h4>
+<p>the stored element itself, not a copy; a new JSON null when the index is out of range or the value is not an array</p>
+</section>
+<section class="symbol" id="JSONValue.get">
+<h3><span class="kind">method</span> JSONValue.get</h3>
+<pre class="signature"><code>public JSONValue get(string key)</code></pre>
+<p>The value of an object member.</p>
+<p>A missing key and a member whose value is <code>null</code> both give a null value; use <code>has</code> to tell them apart.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the member name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the stored value itself, not a copy; a new JSON null when the key is absent or the value is not an object</p>
+</section>
+<section class="symbol" id="JSONValue.has">
+<h3><span class="kind">method</span> JSONValue.has</h3>
+<pre class="signature"><code>public bool has(string key)</code></pre>
+<p>Whether an object has a member with this key.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the member name</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the key is absent, null, or the value is not an object</p>
+</section>
+<section class="symbol" id="JSONValue.elements">
+<h3><span class="kind">method</span> JSONValue.elements</h3>
+<pre class="signature"><code>public Vector&lt;JSONValue&gt; elements()</code></pre>
+<p>The elements of an array, in order.</p>
+<p>The vector is new, but it holds the stored elements themselves, so changing an element changes the tree.</p>
+<h4>Returns</h4>
+<p>the elements; empty when the value is not an array</p>
+</section>
+<section class="symbol" id="JSONValue.keys">
+<h3><span class="kind">method</span> JSONValue.keys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; keys()</code></pre>
+<p>The keys of an object, in insertion order.</p>
+<h4>Returns</h4>
+<p>a new vector of the keys; empty when the value is not an object</p>
+</section>
+<section class="symbol" id="JSONValue.parse">
+<h3><span class="kind">method</span> JSONValue.parse</h3>
+<pre class="signature"><code>class JSONValue parse(string text)</code></pre>
+<p>Parses one JSON document.</p>
+<p>The grammar is strict RFC 8259. Comments, trailing commas, single quotes, unquoted keys, <code>NaN</code>, <code>Infinity</code>, a leading <code>+</code> and leading zeros are all errors, and so are a key repeated within one object, arrays and objects nested more than 512 deep, a number too large for a double, a raw control byte inside a string, and anything but whitespace (space, tab, <code>\n</code>, <code>\r</code>) after the value. The text ends at its first NUL byte.</p>
+<p>String escapes are decoded. A <code>\u</code> surrogate pair becomes one code point, an unpaired surrogate becomes U+FFFD, and <code>\u0000</code> is dropped because a string ends at NUL. Other bytes are copied as they are, so malformed UTF-8 is kept until the value is written out. The work is linear in the length of the text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the JSON text</dd>
+</dl>
+<h4>Returns</h4>
+<p>the root of a new tree; the error sentinel, which <code>isError</code> reports, for malformed input or null</p>
+</section>
+<section class="symbol" id="JSONValue.stringify">
+<h3><span class="kind">method</span> JSONValue.stringify</h3>
+<pre class="signature"><code>public string stringify()</code></pre>
+<p>Writes the value as compact JSON, with no whitespace.</p>
+<p>Object members follow insertion order, so the output is deterministic. Null and the error sentinel are written <code>null</code>. Integral numbers within the signed 64-bit range are written without a decimal point, and other numbers with up to 17 significant digits, so parsing the output gives back the same doubles. Strings are escaped as <code>encodeString</code> describes.</p>
+<h4>Returns</h4>
+<p>the JSON text</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when arrays and objects nest more than 512 levels deep</li>
+</ul>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.stringifyPretty"><code>stringifyPretty</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.stringifyPretty">
+<h3><span class="kind">method</span> JSONValue.stringifyPretty</h3>
+<pre class="signature"><code>public string stringifyPretty(int indentWidth = 2)</code></pre>
+<p>Writes the value as indented, human-readable JSON with no trailing newline.</p>
+<p>Each array element and object member goes on its own line, indented by <code>indentWidth</code> spaces per level, and a key is followed by <code>&quot;: &quot;</code>. Empty arrays and objects are written <code>[]</code> and <code>{}</code>. Numbers and strings are written as <code>stringify</code> writes them.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>indentWidth</code></dt><dd>spaces per nesting level; a negative width is treated as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the JSON text</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when arrays and objects nest more than 512 levels deep, or when the indentation of a line would exceed 2147483646 spaces</li>
+</ul>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.document"><code>document</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.document">
+<h3><span class="kind">method</span> JSONValue.document</h3>
+<pre class="signature"><code>public string document(int indentWidth = 2)</code></pre>
+<p>Writes the value in file form: <code>stringifyPretty(indentWidth)</code> followed by one newline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>indentWidth</code></dt><dd>spaces per nesting level; a negative width is treated as 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>the JSON text ending in <code>\n</code></p>
+<h4>Throws</h4>
+<ul>
+<li>a string when arrays and objects nest more than 512 levels deep, or when the indentation of a line would exceed 2147483646 spaces</li>
+</ul>
+</section>
+<section class="symbol" id="JSONValue.encodeString">
+<h3><span class="kind">method</span> JSONValue.encodeString</h3>
+<pre class="signature"><code>class string encodeString(string text)</code></pre>
+<p>Escapes text for use inside a JSON string literal, without the surrounding quotes.</p>
+<p><code>&quot;</code> and <code>\</code> are escaped, <code>\n</code>, <code>\r</code>, <code>\t</code>, backspace and form feed use their short escapes, and every other byte below 0x20 becomes <code>\u00XX</code>. <code>/</code> is not escaped. Well-formed UTF-8 is kept byte for byte, and each malformed byte becomes one U+FFFD.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the text to escape; null gives &quot;&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the escaped text</p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONValue.appendEncodedString"><code>appendEncodedString</code></a></p>
+</section>
+<section class="symbol" id="JSONValue.appendEncodedString">
+<h3><span class="kind">method</span> JSONValue.appendEncodedString</h3>
+<pre class="signature"><code>class void appendEncodedString(StringBuilder output, string text)</code></pre>
+<p>Appends text to a builder escaped as <code>encodeString</code> escapes it, without the surrounding quotes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>output</code></dt><dd>the builder to append to; null appends nothing</dd>
+<dt><code>text</code></dt><dd>the text to escape; null appends nothing</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="JSONParser">
+<h2><span class="kind">class</span> JSONParser</h2>
+<pre class="signature"><code>class JSONParser</code></pre>
+<p>The recursive-descent cursor that <code>JSONValue.parse</code> drives over the source text.</p>
+<p>Most code calls <code>JSONValue.parse</code> instead, which also rejects trailing text. On the first malformed token a parse method sets <code>ok</code> to false and returns what it has; <code>ok</code> never becomes true again, so check it after each call.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.JSON;
+
+// Read a value and then inspect what follows it.
+JSONParser parser = JSONParser(&quot;[1, 2] tail&quot;);
+JSONValue list = parser.parseValue();
+if (!parser.ok || list.length != 2) { return 1; }
+parser.skipWs();
+if (parser.pos != 7) { return 1; }</code></pre>
+<section class="symbol" id="JSONParser.text">
+<h3><span class="kind">field</span> JSONParser.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>The text being parsed.</p>
+</section>
+<section class="symbol" id="JSONParser.pos">
+<h3><span class="kind">field</span> JSONParser.pos</h3>
+<pre class="signature"><code>public int pos</code></pre>
+<p>The byte offset of the next byte to read.</p>
+</section>
+<section class="symbol" id="JSONParser.length">
+<h3><span class="kind">field</span> JSONParser.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The byte length of <code>text</code>.</p>
+</section>
+<section class="symbol" id="JSONParser.ok">
+<h3><span class="kind">field</span> JSONParser.ok</h3>
+<pre class="signature"><code>public bool ok</code></pre>
+<p>False once a malformed token has been seen.</p>
+</section>
+<section class="symbol" id="JSONParser.depth">
+<h3><span class="kind">field</span> JSONParser.depth</h3>
+<pre class="signature"><code>public int depth</code></pre>
+<p>How many arrays and objects are open at <code>pos</code>; parsing fails past 512.</p>
+</section>
+<section class="symbol" id="JSONParser.JSONParser">
+<h3><span class="kind">constructor</span> JSONParser.JSONParser</h3>
+<pre class="signature"><code>public JSONParser(string text)</code></pre>
+<p>A cursor at the start of <code>text</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the JSON text; it is read up to its first NUL byte</dd>
+</dl>
+</section>
+<section class="symbol" id="JSONParser.skipWs">
+<h3><span class="kind">method</span> JSONParser.skipWs</h3>
+<pre class="signature"><code>public void skipWs()</code></pre>
+<p>Moves <code>pos</code> past JSON whitespace: space, tab, <code>\n</code> and <code>\r</code>.</p>
+</section>
+<section class="symbol" id="JSONParser.parseValue">
+<h3><span class="kind">method</span> JSONParser.parseValue</h3>
+<pre class="signature"><code>public JSONValue parseValue()</code></pre>
+<p>Reads one value of any kind at <code>pos</code>, after skipping whitespace.</p>
+<p>Text after the value is left for the caller.</p>
+<h4>Returns</h4>
+<p>the value; on failure <code>ok</code> is false and the result is the error sentinel or the array or object read so far</p>
+</section>
+<section class="symbol" id="JSONParser.parseObject">
+<h3><span class="kind">method</span> JSONParser.parseObject</h3>
+<pre class="signature"><code>public JSONValue parseObject()</code></pre>
+<p>Reads an object whose <code>{</code> is at <code>pos</code>.</p>
+<p>A key that repeats within the object is an error.</p>
+<h4>Returns</h4>
+<p>the object; on failure <code>ok</code> is false and the object holds the members read so far</p>
+</section>
+<section class="symbol" id="JSONParser.parseArray">
+<h3><span class="kind">method</span> JSONParser.parseArray</h3>
+<pre class="signature"><code>public JSONValue parseArray()</code></pre>
+<p>Reads an array whose <code>[</code> is at <code>pos</code>.</p>
+<h4>Returns</h4>
+<p>the array; on failure <code>ok</code> is false and the array holds the elements read so far</p>
+</section>
+<section class="symbol" id="JSONParser.parseStringValue">
+<h3><span class="kind">method</span> JSONParser.parseStringValue</h3>
+<pre class="signature"><code>public JSONValue parseStringValue()</code></pre>
+<p>Reads a string whose opening quote is at <code>pos</code> as a JSON string value.</p>
+<h4>Returns</h4>
+<p>the string value, or the error sentinel on failure</p>
+<p class="see">See also: <a href="../Core/Data.JSON.html#JSONParser.readString"><code>readString</code></a></p>
+</section>
+<section class="symbol" id="JSONParser.readString">
+<h3><span class="kind">method</span> JSONParser.readString</h3>
+<pre class="signature"><code>public string readString()</code></pre>
+<p>Reads and decodes a quoted string whose opening quote is at <code>pos</code>, leaving <code>pos</code> after the closing quote.</p>
+<p>Escapes are decoded as <code>JSONValue.parse</code> describes. An unterminated string, an unknown escape, a bad <code>\u</code> escape or a raw byte below 0x20 is an error.</p>
+<h4>Returns</h4>
+<p>the decoded text; on failure <code>ok</code> is false and the result is the text decoded so far</p>
+</section>
+<section class="symbol" id="JSONParser.readHex4">
+<h3><span class="kind">method</span> JSONParser.readHex4</h3>
+<pre class="signature"><code>public int readHex4()</code></pre>
+<p>Reads the four hex digits after the <code>u</code> of a <code>\u</code> escape, with <code>pos</code> on the <code>u</code>.</p>
+<p><code>pos</code> is left on the last digit, so the caller's next step moves past it.</p>
+<h4>Returns</h4>
+<p>the value, 0 to 0xFFFF; 0 with <code>ok</code> false when a digit is missing or not hex</p>
+</section>
+<section class="symbol" id="JSONParser.parseBool">
+<h3><span class="kind">method</span> JSONParser.parseBool</h3>
+<pre class="signature"><code>public JSONValue parseBool()</code></pre>
+<p>Reads the literal <code>true</code> or <code>false</code> at <code>pos</code>.</p>
+<h4>Returns</h4>
+<p>the boolean, or the error sentinel with <code>ok</code> false</p>
+</section>
+<section class="symbol" id="JSONParser.parseNull">
+<h3><span class="kind">method</span> JSONParser.parseNull</h3>
+<pre class="signature"><code>public JSONValue parseNull()</code></pre>
+<p>Reads the literal <code>null</code> at <code>pos</code>.</p>
+<h4>Returns</h4>
+<p>JSON null, or the error sentinel with <code>ok</code> false</p>
+</section>
+<section class="symbol" id="JSONParser.matchLiteral">
+<h3><span class="kind">method</span> JSONParser.matchLiteral</h3>
+<pre class="signature"><code>public bool matchLiteral(string word)</code></pre>
+<p>Moves past <code>word</code> when the text at <code>pos</code> starts with it.</p>
+<p>The byte after the word is not examined, and <code>ok</code> is not changed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>word</code></dt><dd>the exact bytes to expect</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the word matched; false with <code>pos</code> unchanged otherwise</p>
+</section>
+<section class="symbol" id="JSONParser.parseNumber">
+<h3><span class="kind">method</span> JSONParser.parseNumber</h3>
+<pre class="signature"><code>public JSONValue parseNumber()</code></pre>
+<p>Reads a number at <code>pos</code> with the JSON grammar: an optional <code>-</code>, an integer part without leading zeros, an optional fraction and an optional exponent.</p>
+<h4>Returns</h4>
+<p>the number, integral when the token has no fraction or exponent; the error sentinel with <code>ok</code> false when the token is malformed or too large for a double</p>
+</section>
+</section>
+<section class="symbol" id="JSONNum">
+<h2><span class="kind">class</span> JSONNum</h2>
+<pre class="signature"><code>class JSONNum</code></pre>
+<p>The number and UTF-8 helpers that JSON parsing and writing use.</p>
+<p>Both number helpers work the same in any C locale: JSON always uses <code>.</code> as its decimal point, and neither helper changes the process locale.</p>
+<section class="symbol" id="JSONNum.toDouble">
+<h3><span class="kind">method</span> JSONNum.toDouble</h3>
+<pre class="signature"><code>class double toDouble(string token)</code></pre>
+<p>Converts a JSON number token to a double.</p>
+<p>The token is not validated; <code>JSONParser.parseNumber</code> checks the grammar first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>token</code></dt><dd>the number text, such as <code>-12.5e3</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the value; 0 when the token does not start with a number, and infinity when it is too large for a double</p>
+</section>
+<section class="symbol" id="JSONNum.format">
+<h3><span class="kind">method</span> JSONNum.format</h3>
+<pre class="signature"><code>class string format(double value, bool isInt)</code></pre>
+<p>Formats a number for JSON output.</p>
+<p>An integral value within the signed 64-bit range is written without a decimal point, truncating any fraction. Every other value uses C's <code>%.17g</code>, so parsing the text gives back the same double.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the number</dd>
+<dt><code>isInt</code></dt><dd>whether to write it as an integer when it fits in 64 bits</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text; <code>null</code> when <code>value</code> is NaN or infinite</p>
+</section>
+<section class="symbol" id="JSONNum.utf8">
+<h3><span class="kind">method</span> JSONNum.utf8</h3>
+<pre class="signature"><code>class string utf8(int cp)</code></pre>
+<p>Encodes a Unicode code point as UTF-8.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>cp</code></dt><dd>the code point</dd>
+</dl>
+<h4>Returns</h4>
+<p>one to four bytes; &quot;&quot; for U+0000, because a string ends at NUL; the bytes of U+FFFD for a negative value, a surrogate, or a value above U+10FFFF</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

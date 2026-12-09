@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.Storage · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.Storage</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#StaticInitializerCategory"><code>StaticInitializerCategory</code></a> <span class="kind">enum</span> </li>
+<li><a href="#StorageValidator"><code>StorageValidator</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="StaticInitializerCategory">
+<h2><span class="kind">enum</span> StaticInitializerCategory</h2>
+<pre class="signature"><code>enum StaticInitializerCategory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="StaticInitializerCategory.STATIC_INITIALIZER_INVALID">
+<h3><span class="kind">value</span> StaticInitializerCategory.STATIC_INITIALIZER_INVALID</h3>
+<pre class="signature"><code>STATIC_INITIALIZER_INVALID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StaticInitializerCategory.STATIC_INITIALIZER_INTEGER">
+<h3><span class="kind">value</span> StaticInitializerCategory.STATIC_INITIALIZER_INTEGER</h3>
+<pre class="signature"><code>STATIC_INITIALIZER_INTEGER = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StaticInitializerCategory.STATIC_INITIALIZER_ARITHMETIC">
+<h3><span class="kind">value</span> StaticInitializerCategory.STATIC_INITIALIZER_ARITHMETIC</h3>
+<pre class="signature"><code>STATIC_INITIALIZER_ARITHMETIC = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StaticInitializerCategory.STATIC_INITIALIZER_ADDRESS">
+<h3><span class="kind">value</span> StaticInitializerCategory.STATIC_INITIALIZER_ADDRESS</h3>
+<pre class="signature"><code>STATIC_INITIALIZER_ADDRESS = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="StorageValidator">
+<h2><span class="kind">class</span> StorageValidator</h2>
+<pre class="signature"><code>class StorageValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="StorageValidator.state">
+<h3><span class="kind">field</span> StorageValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.operators">
+<h3><span class="kind">field</span> StorageValidator.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.types">
+<h3><span class="kind">field</span> StorageValidator.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.constants">
+<h3><span class="kind">field</span> StorageValidator.constants</h3>
+<pre class="signature"><code>private ConstantValidator constants</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.gpuValues">
+<h3><span class="kind">field</span> StorageValidator.gpuValues</h3>
+<pre class="signature"><code>private GpuValueSemantics gpuValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.StorageValidator">
+<h3><span class="kind">constructor</span> StorageValidator.StorageValidator</h3>
+<pre class="signature"><code>public StorageValidator(SemanticValidationState state, OperatorSemantics operators, TypeValidator types, ConstantValidator constants, GpuValueSemantics gpuValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.charArrayStringInitializer">
+<h3><span class="kind">method</span> StorageValidator.charArrayStringInitializer</h3>
+<pre class="signature"><code>public bool charArrayStringInitializer(Node? expected, Node? value, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.stringInitializerByteLength">
+<h3><span class="kind">method</span> StorageValidator.stringInitializerByteLength</h3>
+<pre class="signature"><code>public int stringInitializerByteLength(Node value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateCharArrayInitializer">
+<h3><span class="kind">method</span> StorageValidator.validateCharArrayInitializer</h3>
+<pre class="signature"><code>public void validateCharArrayInitializer(Node? expected, Node? value, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateCharArrayElements">
+<h3><span class="kind">method</span> StorageValidator.validateCharArrayElements</h3>
+<pre class="signature"><code>public void validateCharArrayElements(Node? expected, Node? initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateCharArrayElement">
+<h3><span class="kind">method</span> StorageValidator.validateCharArrayElement</h3>
+<pre class="signature"><code>private void validateCharArrayElement(Node expected, Node initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.staticArrayDesignator">
+<h3><span class="kind">method</span> StorageValidator.staticArrayDesignator</h3>
+<pre class="signature"><code>public bool staticArrayDesignator(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.namesFileScope">
+<h3><span class="kind">method</span> StorageValidator.namesFileScope</h3>
+<pre class="signature"><code>private bool namesFileScope(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.staticAddressOperand">
+<h3><span class="kind">method</span> StorageValidator.staticAddressOperand</h3>
+<pre class="signature"><code>public bool staticAddressOperand(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.knownNumericZero">
+<h3><span class="kind">method</span> StorageValidator.knownNumericZero</h3>
+<pre class="signature"><code>public bool knownNumericZero(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.staticInitializerCategory">
+<h3><span class="kind">method</span> StorageValidator.staticInitializerCategory</h3>
+<pre class="signature"><code>public StaticInitializerCategory staticInitializerCategory(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateInferredStaticStorage">
+<h3><span class="kind">method</span> StorageValidator.validateInferredStaticStorage</h3>
+<pre class="signature"><code>public void validateInferredStaticStorage(Node declaration, Node? inferred, bool isGlobal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateStaticFloatConversion">
+<h3><span class="kind">method</span> StorageValidator.validateStaticFloatConversion</h3>
+<pre class="signature"><code>public void validateStaticFloatConversion(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.floatCastProblem">
+<h3><span class="kind">method</span> StorageValidator.floatCastProblem</h3>
+<pre class="signature"><code>private string floatCastProblem(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.floatingConstantSpelling">
+<h3><span class="kind">method</span> StorageValidator.floatingConstantSpelling</h3>
+<pre class="signature"><code>private string floatingConstantSpelling(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.floatingConstantValue">
+<h3><span class="kind">method</span> StorageValidator.floatingConstantValue</h3>
+<pre class="signature"><code>private double floatingConstantValue(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.staticInitializer">
+<h3><span class="kind">method</span> StorageValidator.staticInitializer</h3>
+<pre class="signature"><code>public bool staticInitializer(Node? expression, Node? expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateMethodAccess">
+<h3><span class="kind">method</span> StorageValidator.validateMethodAccess</h3>
+<pre class="signature"><code>private void validateMethodAccess(string className, Node method, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.collectClassStorageSeen">
+<h3><span class="kind">method</span> StorageValidator.collectClassStorageSeen</h3>
+<pre class="signature"><code>public void collectClassStorageSeen(string className, Analyzed analyzed, Map&lt;string, bool&gt; output, Map&lt;string, bool&gt; visited)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.collectClassStorage">
+<h3><span class="kind">method</span> StorageValidator.collectClassStorage</h3>
+<pre class="signature"><code>public void collectClassStorage(string className, Analyzed analyzed, Map&lt;string, bool&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.inheritedClassMember">
+<h3><span class="kind">method</span> StorageValidator.inheritedClassMember</h3>
+<pre class="signature"><code>public Node? inheritedClassMember(string className, string memberName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.anyClassDeclaration">
+<h3><span class="kind">method</span> StorageValidator.anyClassDeclaration</h3>
+<pre class="signature"><code>public Node? anyClassDeclaration(string className, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateOwnClassStorage">
+<h3><span class="kind">method</span> StorageValidator.validateOwnClassStorage</h3>
+<pre class="signature"><code>public void validateOwnClassStorage(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateInheritedMemberKind">
+<h3><span class="kind">method</span> StorageValidator.validateInheritedMemberKind</h3>
+<pre class="signature"><code>public void validateInheritedMemberKind(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateInheritedClassStorage">
+<h3><span class="kind">method</span> StorageValidator.validateInheritedClassStorage</h3>
+<pre class="signature"><code>public void validateInheritedClassStorage(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateClassStorage">
+<h3><span class="kind">method</span> StorageValidator.validateClassStorage</h3>
+<pre class="signature"><code>public void validateClassStorage(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isLvalue">
+<h3><span class="kind">method</span> StorageValidator.isLvalue</h3>
+<pre class="signature"><code>public bool isLvalue(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.temporaryManagedType">
+<h3><span class="kind">method</span> StorageValidator.temporaryManagedType</h3>
+<pre class="signature"><code>public bool temporaryManagedType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.hasTemporaryManagedOwner">
+<h3><span class="kind">method</span> StorageValidator.hasTemporaryManagedOwner</h3>
+<pre class="signature"><code>public bool hasTemporaryManagedOwner(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isLifetimeStableStorage">
+<h3><span class="kind">method</span> StorageValidator.isLifetimeStableStorage</h3>
+<pre class="signature"><code>public bool isLifetimeStableStorage(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.targetHasConstReceiver">
+<h3><span class="kind">method</span> StorageValidator.targetHasConstReceiver</h3>
+<pre class="signature"><code>public bool targetHasConstReceiver(Node? target, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateTargetReceiverMutability">
+<h3><span class="kind">method</span> StorageValidator.validateTargetReceiverMutability</h3>
+<pre class="signature"><code>public void validateTargetReceiverMutability(Node? target, Map&lt;string, Node&gt; vars, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.readOnlyNativeGlobal">
+<h3><span class="kind">method</span> StorageValidator.readOnlyNativeGlobal</h3>
+<pre class="signature"><code>public bool readOnlyNativeGlobal(Node? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateNativeGlobalAddress">
+<h3><span class="kind">method</span> StorageValidator.validateNativeGlobalAddress</h3>
+<pre class="signature"><code>public void validateNativeGlobalAddress(Node target, Map&lt;string, Node&gt; vars, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.currentArrayParameterTarget">
+<h3><span class="kind">method</span> StorageValidator.currentArrayParameterTarget</h3>
+<pre class="signature"><code>public bool currentArrayParameterTarget(Node target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.aggregateArrayBacking">
+<h3><span class="kind">method</span> StorageValidator.aggregateArrayBacking</h3>
+<pre class="signature"><code>public bool aggregateArrayBacking(Node? initializer)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayParameterValueType">
+<h3><span class="kind">method</span> StorageValidator.arrayParameterValueType</h3>
+<pre class="signature"><code>public Node? arrayParameterValueType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.parameterBindingType">
+<h3><span class="kind">method</span> StorageValidator.parameterBindingType</h3>
+<pre class="signature"><code>public Node? parameterBindingType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayTargetMember">
+<h3><span class="kind">method</span> StorageValidator.arrayTargetMember</h3>
+<pre class="signature"><code>public Node? arrayTargetMember(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.flexibleArrayTarget">
+<h3><span class="kind">method</span> StorageValidator.flexibleArrayTarget</h3>
+<pre class="signature"><code>public string flexibleArrayTarget(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.structArrayFieldTarget">
+<h3><span class="kind">method</span> StorageValidator.structArrayFieldTarget</h3>
+<pre class="signature"><code>public bool structArrayFieldTarget(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.pointerBackedArrayTarget">
+<h3><span class="kind">method</span> StorageValidator.pointerBackedArrayTarget</h3>
+<pre class="signature"><code>public bool pointerBackedArrayTarget(Node? expression, Node? inferredType, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.assignmentTargetValueType">
+<h3><span class="kind">method</span> StorageValidator.assignmentTargetValueType</h3>
+<pre class="signature"><code>public Node? assignmentTargetValueType(Node? expression, Node? inferredType, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayFieldValueType">
+<h3><span class="kind">method</span> StorageValidator.arrayFieldValueType</h3>
+<pre class="signature"><code>public Node? arrayFieldValueType(Node field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.inferredBindingValueType">
+<h3><span class="kind">method</span> StorageValidator.inferredBindingValueType</h3>
+<pre class="signature"><code>public Node? inferredBindingValueType(Node? inferredType, Node? initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayTargetHasCapacity">
+<h3><span class="kind">method</span> StorageValidator.arrayTargetHasCapacity</h3>
+<pre class="signature"><code>public bool arrayTargetHasCapacity(Node? expression, Node? inferredType, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.heapCollectionHasCapacity">
+<h3><span class="kind">method</span> StorageValidator.heapCollectionHasCapacity</h3>
+<pre class="signature"><code>public bool heapCollectionHasCapacity(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateThreadVariableOwner">
+<h3><span class="kind">method</span> StorageValidator.validateThreadVariableOwner</h3>
+<pre class="signature"><code>public void validateThreadVariableOwner(Node declaration, Node? typeExpr, bool isGlobal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateArrayBound">
+<h3><span class="kind">method</span> StorageValidator.validateArrayBound</h3>
+<pre class="signature"><code>public void validateArrayBound(Node typeExpr, string subject, string context, Node site, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateNonescapingVariable">
+<h3><span class="kind">method</span> StorageValidator.validateNonescapingVariable</h3>
+<pre class="signature"><code>public void validateNonescapingVariable(Node declaration, Node? type, bool isGlobal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateVariableStorage">
+<h3><span class="kind">method</span> StorageValidator.validateVariableStorage</h3>
+<pre class="signature"><code>public void validateVariableStorage(Node declaration, bool isGlobal, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.structTypeName">
+<h3><span class="kind">method</span> StorageValidator.structTypeName</h3>
+<pre class="signature"><code>class string structTypeName(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.structContainsConst">
+<h3><span class="kind">method</span> StorageValidator.structContainsConst</h3>
+<pre class="signature"><code>public bool structContainsConst(Node? typeExpr, Analyzed analyzed, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateMutableTarget">
+<h3><span class="kind">method</span> StorageValidator.validateMutableTarget</h3>
+<pre class="signature"><code>public void validateMutableTarget(Node? targetType, Node site, bool allowArrayObjectWrite)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validatePropertyMutation">
+<h3><span class="kind">method</span> StorageValidator.validatePropertyMutation</h3>
+<pre class="signature"><code>public void validatePropertyMutation(Node target, bool requireGetter, bool allowGetterStorage, Map&lt;string, Node&gt; vars, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.lvalueMember">
+<h3><span class="kind">method</span> StorageValidator.lvalueMember</h3>
+<pre class="signature"><code>public Node? lvalueMember(Node receiverType, string member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isPropertyProjection">
+<h3><span class="kind">method</span> StorageValidator.isPropertyProjection</h3>
+<pre class="signature"><code>public bool isPropertyProjection(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.propertyDispatchProjection">
+<h3><span class="kind">method</span> StorageValidator.propertyDispatchProjection</h3>
+<pre class="signature"><code>public bool propertyDispatchProjection(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rawLvaluePointer">
+<h3><span class="kind">method</span> StorageValidator.rawLvaluePointer</h3>
+<pre class="signature"><code>public bool rawLvaluePointer(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isProtocolIndexProjection">
+<h3><span class="kind">method</span> StorageValidator.isProtocolIndexProjection</h3>
+<pre class="signature"><code>public bool isProtocolIndexProjection(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isVirtualUpdateTarget">
+<h3><span class="kind">method</span> StorageValidator.isVirtualUpdateTarget</h3>
+<pre class="signature"><code>public bool isVirtualUpdateTarget(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.referenceReceiver">
+<h3><span class="kind">method</span> StorageValidator.referenceReceiver</h3>
+<pre class="signature"><code>public bool referenceReceiver(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.identifierStorage">
+<h3><span class="kind">method</span> StorageValidator.identifierStorage</h3>
+<pre class="signature"><code>public bool identifierStorage(string name, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.staticFieldProjection">
+<h3><span class="kind">method</span> StorageValidator.staticFieldProjection</h3>
+<pre class="signature"><code>public bool staticFieldProjection(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.isAddressableStorage">
+<h3><span class="kind">method</span> StorageValidator.isAddressableStorage</h3>
+<pre class="signature"><code>public bool isAddressableStorage(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.indexedMethod">
+<h3><span class="kind">method</span> StorageValidator.indexedMethod</h3>
+<pre class="signature"><code>class Node? indexedMethod(Node objectType, string name, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.indexedMethodInState">
+<h3><span class="kind">method</span> StorageValidator.indexedMethodInState</h3>
+<pre class="signature"><code>public Node? indexedMethodInState(Node objectType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validIndexedGetter">
+<h3><span class="kind">method</span> StorageValidator.validIndexedGetter</h3>
+<pre class="signature"><code>class bool validIndexedGetter(Node? method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validIndexedSetter">
+<h3><span class="kind">method</span> StorageValidator.validIndexedSetter</h3>
+<pre class="signature"><code>class bool validIndexedSetter(Node? method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.resolvedIndexedType">
+<h3><span class="kind">method</span> StorageValidator.resolvedIndexedType</h3>
+<pre class="signature"><code>class Node resolvedIndexedType(Node declared, Node objectType, string methodName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rawIndexedPointer">
+<h3><span class="kind">method</span> StorageValidator.rawIndexedPointer</h3>
+<pre class="signature"><code>class bool rawIndexedPointer(Node objectType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rawIndexedPointerInState">
+<h3><span class="kind">method</span> StorageValidator.rawIndexedPointerInState</h3>
+<pre class="signature"><code>public bool rawIndexedPointerInState(Node objectType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.indexResultTypeInState">
+<h3><span class="kind">method</span> StorageValidator.indexResultTypeInState</h3>
+<pre class="signature"><code>public Node? indexResultTypeInState(Node? objectType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.indexParameterType">
+<h3><span class="kind">method</span> StorageValidator.indexParameterType</h3>
+<pre class="signature"><code>public Node? indexParameterType(Node objectType, Node method, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.indexedSetterValueType">
+<h3><span class="kind">method</span> StorageValidator.indexedSetterValueType</h3>
+<pre class="signature"><code>public Node? indexedSetterValueType(Node? target, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateIndex">
+<h3><span class="kind">method</span> StorageValidator.validateIndex</h3>
+<pre class="signature"><code>public void validateIndex(Node expression, Map&lt;string, Node&gt; vars, bool requireGetter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateIndexedMutation">
+<h3><span class="kind">method</span> StorageValidator.validateIndexedMutation</h3>
+<pre class="signature"><code>public void validateIndexedMutation(Node target, bool requireGetter, Map&lt;string, Node&gt; vars, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.qualifierDeclaredType">
+<h3><span class="kind">method</span> StorageValidator.qualifierDeclaredType</h3>
+<pre class="signature"><code>public Node? qualifierDeclaredType(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.qualifierRawIndex">
+<h3><span class="kind">method</span> StorageValidator.qualifierRawIndex</h3>
+<pre class="signature"><code>public bool qualifierRawIndex(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.qualifierIndexResult">
+<h3><span class="kind">method</span> StorageValidator.qualifierIndexResult</h3>
+<pre class="signature"><code>public Node? qualifierIndexResult(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.qualifierOperatorResult">
+<h3><span class="kind">method</span> StorageValidator.qualifierOperatorResult</h3>
+<pre class="signature"><code>public Node? qualifierOperatorResult(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.declaredQualifierAtDepth">
+<h3><span class="kind">method</span> StorageValidator.declaredQualifierAtDepth</h3>
+<pre class="signature"><code>public bool declaredQualifierAtDepth(Node? declared, int depth, bool constant)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.expressionQualifierAtDepth">
+<h3><span class="kind">method</span> StorageValidator.expressionQualifierAtDepth</h3>
+<pre class="signature"><code>public bool expressionQualifierAtDepth(Node? expression, int depth, Map&lt;string, Node&gt; vars, bool constant = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.expressionVolatileMaxDepth">
+<h3><span class="kind">method</span> StorageValidator.expressionVolatileMaxDepth</h3>
+<pre class="signature"><code>public int expressionVolatileMaxDepth(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateReferenceQualifiers">
+<h3><span class="kind">method</span> StorageValidator.validateReferenceQualifiers</h3>
+<pre class="signature"><code>public void validateReferenceQualifiers(Node? target, Node? value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rejectNonescapingRichEnumStore">
+<h3><span class="kind">method</span> StorageValidator.rejectNonescapingRichEnumStore</h3>
+<pre class="signature"><code>private void rejectNonescapingRichEnumStore(Node expression, Node? canonicalTarget, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rejectNonescapingSpanStore">
+<h3><span class="kind">method</span> StorageValidator.rejectNonescapingSpanStore</h3>
+<pre class="signature"><code>private void rejectNonescapingSpanStore(Node expression, Node? canonicalTarget)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.rejectNonescapingStructStore">
+<h3><span class="kind">method</span> StorageValidator.rejectNonescapingStructStore</h3>
+<pre class="signature"><code>private void rejectNonescapingStructStore(Node expression, Node? canonicalTarget, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.validateAssignment">
+<h3><span class="kind">method</span> StorageValidator.validateAssignment</h3>
+<pre class="signature"><code>public void validateAssignment(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.borrowedSelfProjection">
+<h3><span class="kind">method</span> StorageValidator.borrowedSelfProjection</h3>
+<pre class="signature"><code>public bool borrowedSelfProjection(Node? source, string targetName, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.managedRebindSourceNeedsOwner">
+<h3><span class="kind">method</span> StorageValidator.managedRebindSourceNeedsOwner</h3>
+<pre class="signature"><code>public bool managedRebindSourceNeedsOwner(Node? source, Node? target, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayProjectionRepresentedType">
+<h3><span class="kind">method</span> StorageValidator.arrayProjectionRepresentedType</h3>
+<pre class="signature"><code>private Node? arrayProjectionRepresentedType(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StorageValidator.arrayProjectionEmbedsBacking">
+<h3><span class="kind">method</span> StorageValidator.arrayProjectionEmbedsBacking</h3>
+<pre class="signature"><code>public bool arrayProjectionEmbedsBacking(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

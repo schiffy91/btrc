@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TLS13Records · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li class="current"><a href="../../Net/TLS/index.html">Net.TLS</a>
+<ul>
+<li><a href="../../Net/TLS/ClientStream.html">ClientStream</a></li>
+<li><a href="../../Net/TLS/TLS.html">TLS</a></li>
+<li><a href="../../Net/TLS/TLS13Keys.html">TLS13Keys</a></li>
+<li><a href="../../Net/TLS/TLS13Records.html">TLS13Records</a></li>
+<li><a href="../../Net/TLS/TLSStream.html">TLSStream</a></li>
+</ul>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TLS13Records</h1>
+<p class="crumbs"><a href="../../Net/TLS/index.html">Net.TLS</a></p>
+<pre class="import"><code>import Library.Net.TLS.TLS13Records;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>TLS 1.3 record protection (RFC 8446, sections 5.2 to 5.5 and 7.2): one direction of a connection's encrypted records under one traffic secret.</p>
+<p>Each direction keeps its own sequence number, which restarts at 0 for each new traffic key. This is pure computation over <code>Library.Crypto</code>, the same on every target.</p>
+<ul class="contents">
+<li><a href="#TLS13_RECORD_LIMIT"><code>TLS13_RECORD_LIMIT</code></a> <span class="kind">variable</span> How many records one traffic key may protect in one direction: 2^24.</li>
+<li><a href="#TLS13Plaintext"><code>TLS13Plaintext</code></a> <span class="kind">class</span> The content of one record after <code>TLS13Records.open</code> removed its protection and padding.</li>
+<li><a href="#TLS13Records"><code>TLS13Records</code></a> <span class="kind">class</span> One direction of TLS 1.3 record protection under one traffic secret: sealing outgoing records or opening incoming ones.</li>
+</ul>
+<section class="symbol" id="TLS13_RECORD_LIMIT">
+<h2><span class="kind">variable</span> TLS13_RECORD_LIMIT</h2>
+<pre class="signature"><code>const unsigned long long TLS13_RECORD_LIMIT</code></pre>
+<p>How many records one traffic key may protect in one direction: 2^24.</p>
+<p>The last of them is reserved for the <code>KeyUpdate</code> that replaces the key; see <code>TLS13Records.needsWriteUpdate</code>.</p>
+</section>
+<section class="symbol" id="TLS13Plaintext">
+<h2><span class="kind">class</span> TLS13Plaintext</h2>
+<pre class="signature"><code>class TLS13Plaintext</code></pre>
+<p>The content of one record after <code>TLS13Records.open</code> removed its protection and padding.</p>
+<section class="symbol" id="TLS13Plaintext.contentType">
+<h3><span class="kind">field</span> TLS13Plaintext.contentType</h3>
+<pre class="signature"><code>public int contentType</code></pre>
+<p>The record's real content type: 21 (alert), 22 (handshake) or 23 (application data).</p>
+</section>
+<section class="symbol" id="TLS13Plaintext.content">
+<h3><span class="kind">field</span> TLS13Plaintext.content</h3>
+<pre class="signature"><code>public Bytes content</code></pre>
+<p>The content, without padding or the content-type byte.</p>
+</section>
+<section class="symbol" id="TLS13Plaintext.TLS13Plaintext">
+<h3><span class="kind">constructor</span> TLS13Plaintext.TLS13Plaintext</h3>
+<pre class="signature"><code>public TLS13Plaintext(int contentType, Bytes content)</code></pre>
+<p>Pairs a content type with its content.</p>
+</section>
+</section>
+<section class="symbol" id="TLS13Records">
+<h2><span class="kind">class</span> TLS13Records</h2>
+<pre class="signature"><code>class TLS13Records</code></pre>
+<p>One direction of TLS 1.3 record protection under one traffic secret: sealing outgoing records or opening incoming ones.</p>
+<p>The cipher suite decides the AEAD: 0x1301 is AES-128-GCM with SHA-256, 0x1302 AES-256-GCM with SHA-384, 0x1303 ChaCha20-Poly1305 with SHA-256. The write key and IV are derived from the secret with HKDF-Expand-Label, and each record's nonce is the IV combined with the sequence number, so a record that is replayed, reordered, dropped or altered fails to open.</p>
+<p>A record that fails to open, and a failed encryption or key derivation, close the object for good: it wipes the secret, key and IV, and every later <code>seal</code> or <code>open</code> returns null. Arguments that <code>seal</code> refuses leave it open. <code>close</code> and the destructor wipe the keys too.</p>
+<h4>Example: Sealing a record and opening it</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.TLS.TLS13Records;
+
+Bytes secret = Bytes.zeros(32);
+TLS13Records? writer = TLS13Records.create(0x1301, secret, true);
+TLS13Records? reader = TLS13Records.create(0x1301, secret, false);
+if (writer == null || reader == null) { return 1; }
+Bytes? wire = writer.seal(23, Bytes.fromString(&quot;hello&quot;), 3);
+if (wire == null || wire.length != 5 + 5 + 1 + 3 + 16) { return 1; }
+TLS13Plaintext? clear = reader.open(wire);
+if (clear == null || clear.contentType != 23 || clear.content.toString() != &quot;hello&quot;) { return 1; }
+if (reader.open(wire) != null) { return 1; }</code></pre>
+<section class="symbol" id="TLS13Records.create">
+<h3><span class="kind">method</span> TLS13Records.create</h3>
+<pre class="signature"><code>class TLS13Records? create(int suite, Bytes trafficSecret, bool writing)</code></pre>
+<p>Starts one direction under a traffic secret, at sequence number 0.</p>
+<p>The secret is copied; the caller may wipe its own copy.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>suite</code></dt><dd>the cipher suite: 0x1301, 0x1302 or 0x1303</dd>
+<dt><code>trafficSecret</code></dt><dd>the traffic secret: 48 bytes for 0x1302, 32 for the others</dd>
+<dt><code>writing</code></dt><dd>true to seal records, false to open them</dd>
+</dl>
+<h4>Returns</h4>
+<p>the protection state, or null for another suite, a secret of the wrong length, or a failed key derivation</p>
+</section>
+<section class="symbol" id="TLS13Records.close">
+<h3><span class="kind">method</span> TLS13Records.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Wipes the secret, key and IV and stops the direction.</p>
+<p>Every later <code>seal</code>, <code>open</code> and <code>updateKey</code> fails.</p>
+</section>
+<section class="symbol" id="TLS13Records.needsWriteUpdate">
+<h3><span class="kind">method</span> TLS13Records.needsWriteUpdate</h3>
+<pre class="signature"><code>public bool needsWriteUpdate()</code></pre>
+<p>Whether the writer must send a <code>KeyUpdate</code> now.</p>
+<p>The last record a traffic key may protect is reserved for the authenticated <code>KeyUpdate</code>, so this turns true once 2^24 - 1 records were sealed.</p>
+<h4>Returns</h4>
+<p>false for a reader or a closed object</p>
+</section>
+<section class="symbol" id="TLS13Records.updateKey">
+<h3><span class="kind">method</span> TLS13Records.updateKey</h3>
+<pre class="signature"><code>public bool updateKey()</code></pre>
+<p>Moves to the next traffic secret, as a <code>KeyUpdate</code> requires, and restarts the sequence number at 0.</p>
+<p>Call it after sending or receiving the <code>KeyUpdate</code> under the old key. The next secret is HKDF-Expand-Label(secret, &quot;traffic upd&quot;, &quot;&quot;, hash size), and the key and IV are derived from it again.</p>
+<h4>Returns</h4>
+<p>false when the object is closed or a derivation fails, which closes it</p>
+</section>
+<section class="symbol" id="TLS13Records.contentAllowed">
+<h3><span class="kind">method</span> TLS13Records.contentAllowed</h3>
+<pre class="signature"><code>class bool contentAllowed(int contentType, int length)</code></pre>
+<p>Whether a protected record may carry this content type and length.</p>
+<h4>Returns</h4>
+<p>true for application data (23) of any length, and for alerts (21) and handshake messages (22) that are not empty; false for every other type, including change-cipher-spec (20)</p>
+</section>
+<section class="symbol" id="TLS13Records.seal">
+<h3><span class="kind">method</span> TLS13Records.seal</h3>
+<pre class="signature"><code>public Bytes? seal(int contentType, Bytes content, int padding = 0)</code></pre>
+<p>Protects one record and advances the sequence number.</p>
+<p>The record is the five-byte header (type 23, version 0x0303, the length), then the content, its real type and <code>padding</code> zero bytes, encrypted with the header as additional data, and the 16-byte tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>contentType</code></dt><dd>21, 22 or 23 (see <code>contentAllowed</code>)</dd>
+<dt><code>content</code></dt><dd>at most 16384 bytes</dd>
+<dt><code>padding</code></dt><dd>zero bytes to add, so that content and padding together are at most 16384 bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the whole record, or null when this is a reader or closed, the key is used up, the type, content or padding is not allowed, or encryption fails (which closes the object)</p>
+</section>
+<section class="symbol" id="TLS13Records.recordOverflowed">
+<h3><span class="kind">method</span> TLS13Records.recordOverflowed</h3>
+<pre class="signature"><code>public bool recordOverflowed()</code></pre>
+<p>Whether the last failed <code>open</code> was for a record that is too long.</p>
+<p>A caller uses it to choose its alert: <code>record_overflow</code> when true, <code>bad_record_mac</code> or <code>decode_error</code> otherwise.</p>
+<h4>Returns</h4>
+<p>true after <code>open</code> refused a record longer than 16645 bytes, or one whose content was longer than 16384 bytes</p>
+</section>
+<section class="symbol" id="TLS13Records.open">
+<h3><span class="kind">method</span> TLS13Records.open</h3>
+<pre class="signature"><code>public TLS13Plaintext? open(Bytes wire)</code></pre>
+<p>Checks and decrypts one whole record and advances the sequence number.</p>
+<p>The record must be at most 16645 bytes (otherwise the overflow flag is set) and at least 22, with outer type 23, version 0x0303 and a length field equal to the bytes that follow the header. It must authenticate under the current key and sequence number with the header as additional data. Trailing zero padding is removed; what remains must end in an allowed content type (see <code>contentAllowed</code>), and the content before it must be at most 16384 bytes (otherwise the overflow flag is set). A record that fails any check closes the object.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>wire</code></dt><dd>one record, header included</dd>
+</dl>
+<h4>Returns</h4>
+<p>the content and its real type, or null when this is a writer or closed, the key is used up, or the record fails a check</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

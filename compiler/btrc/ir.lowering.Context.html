@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Context · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Context</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#DeclarationOwnershipScope"><code>DeclarationOwnershipScope</code></a> <span class="kind">class</span> </li>
+<li><a href="#LoweringProgramFacts"><code>LoweringProgramFacts</code></a> <span class="kind">class</span> </li>
+<li><a href="#ExpressionOverride"><code>ExpressionOverride</code></a> <span class="kind">class</span> </li>
+<li><a href="#LoweringContext"><code>LoweringContext</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="DeclarationOwnershipScope">
+<h2><span class="kind">class</span> DeclarationOwnershipScope</h2>
+<pre class="signature"><code>class DeclarationOwnershipScope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DeclarationOwnershipScope.owner">
+<h3><span class="kind">field</span> DeclarationOwnershipScope.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationOwnershipScope.functions">
+<h3><span class="kind">field</span> DeclarationOwnershipScope.functions</h3>
+<pre class="signature"><code>public int functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationOwnershipScope.globals">
+<h3><span class="kind">field</span> DeclarationOwnershipScope.globals</h3>
+<pre class="signature"><code>public int globals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationOwnershipScope.previousForeign">
+<h3><span class="kind">field</span> DeclarationOwnershipScope.previousForeign</h3>
+<pre class="signature"><code>public bool previousForeign</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationOwnershipScope.instance">
+<h3><span class="kind">field</span> DeclarationOwnershipScope.instance</h3>
+<pre class="signature"><code>public bool instance</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclarationOwnershipScope.DeclarationOwnershipScope">
+<h3><span class="kind">constructor</span> DeclarationOwnershipScope.DeclarationOwnershipScope</h3>
+<pre class="signature"><code>public DeclarationOwnershipScope(string owner, int functions, int globals, bool previousForeign)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="LoweringProgramFacts">
+<h2><span class="kind">class</span> LoweringProgramFacts</h2>
+<pre class="signature"><code>class LoweringProgramFacts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LoweringProgramFacts.errorDefinitions">
+<h3><span class="kind">field</span> LoweringProgramFacts.errorDefinitions</h3>
+<pre class="signature"><code>public Map&lt;string, IRFunction&gt; errorDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.sourceConfigured">
+<h3><span class="kind">field</span> LoweringProgramFacts.sourceConfigured</h3>
+<pre class="signature"><code>public bool sourceConfigured</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.sourceFile">
+<h3><span class="kind">field</span> LoweringProgramFacts.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.stdlibLineCount">
+<h3><span class="kind">field</span> LoweringProgramFacts.stdlibLineCount</h3>
+<pre class="signature"><code>public int stdlibLineCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.sourceFiles">
+<h3><span class="kind">field</span> LoweringProgramFacts.sourceFiles</h3>
+<pre class="signature"><code>public Map&lt;int, string&gt; sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.sourceLines">
+<h3><span class="kind">field</span> LoweringProgramFacts.sourceLines</h3>
+<pre class="signature"><code>public Map&lt;int, int&gt; sourceLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.reachabilityComputed">
+<h3><span class="kind">field</span> LoweringProgramFacts.reachabilityComputed</h3>
+<pre class="signature"><code>public bool reachabilityComputed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.reachability">
+<h3><span class="kind">field</span> LoweringProgramFacts.reachability</h3>
+<pre class="signature"><code>public StdlibReachability? reachability</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.alignmentsComputed">
+<h3><span class="kind">field</span> LoweringProgramFacts.alignmentsComputed</h3>
+<pre class="signature"><code>public bool alignmentsComputed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.packAlignments">
+<h3><span class="kind">field</span> LoweringProgramFacts.packAlignments</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; packAlignments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringProgramFacts.LoweringProgramFacts">
+<h3><span class="kind">constructor</span> LoweringProgramFacts.LoweringProgramFacts</h3>
+<pre class="signature"><code>public LoweringProgramFacts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ExpressionOverride">
+<h2><span class="kind">class</span> ExpressionOverride</h2>
+<pre class="signature"><code>class ExpressionOverride</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ExpressionOverride.value">
+<h3><span class="kind">field</span> ExpressionOverride.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionOverride.effectiveType">
+<h3><span class="kind">field</span> ExpressionOverride.effectiveType</h3>
+<pre class="signature"><code>public Node? effectiveType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionOverride.ExpressionOverride">
+<h3><span class="kind">constructor</span> ExpressionOverride.ExpressionOverride</h3>
+<pre class="signature"><code>public ExpressionOverride(IRNode value, Node? effectiveType = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="LoweringContext">
+<h2><span class="kind">class</span> LoweringContext</h2>
+<pre class="signature"><code>class LoweringContext</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LoweringContext.temporaryNameState">
+<h3><span class="kind">field</span> LoweringContext.temporaryNameState</h3>
+<pre class="signature"><code>private IRTemporaryNames temporaryNameState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.helperReferences">
+<h3><span class="kind">field</span> LoweringContext.helperReferences</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; helperReferences</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceVisibleHelpers">
+<h3><span class="kind">field</span> LoweringContext.sourceVisibleHelpers</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; sourceVisibleHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.localDeclarations">
+<h3><span class="kind">field</span> LoweringContext.localDeclarations</h3>
+<pre class="signature"><code>private Vector&lt;IRNode&gt; localDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverrides">
+<h3><span class="kind">field</span> LoweringContext.expressionOverrides</h3>
+<pre class="signature"><code>private Map&lt;string, ExpressionOverride&gt; expressionOverrides</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hostedConversions">
+<h3><span class="kind">field</span> LoweringContext.hostedConversions</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; hostedConversions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.packAlignments">
+<h3><span class="kind">field</span> LoweringContext.packAlignments</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; packAlignments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.debug">
+<h3><span class="kind">field</span> LoweringContext.debug</h3>
+<pre class="signature"><code>public bool debug</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.consultedSources">
+<h3><span class="kind">field</span> LoweringContext.consultedSources</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; consultedSources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.stampFunctionSources">
+<h3><span class="kind">method</span> LoweringContext.stampFunctionSources</h3>
+<pre class="signature"><code>public void stampFunctionSources(IRModule m, int from, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.borrowedLocalBindings">
+<h3><span class="kind">field</span> LoweringContext.borrowedLocalBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; borrowedLocalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.weakLocalBindings">
+<h3><span class="kind">field</span> LoweringContext.weakLocalBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; weakLocalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceLexicalBindings">
+<h3><span class="kind">field</span> LoweringContext.sourceLexicalBindings</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; sourceLexicalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.arrayCapacities">
+<h3><span class="kind">field</span> LoweringContext.arrayCapacities</h3>
+<pre class="signature"><code>public Map&lt;string, IRNode&gt; arrayCapacities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.tryDepth">
+<h3><span class="kind">field</span> LoweringContext.tryDepth</h3>
+<pre class="signature"><code>public int tryDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.tryCatchDepth">
+<h3><span class="kind">field</span> LoweringContext.tryCatchDepth</h3>
+<pre class="signature"><code>public int tryCatchDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.currentClass">
+<h3><span class="kind">field</span> LoweringContext.currentClass</h3>
+<pre class="signature"><code>public string currentClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.reachability">
+<h3><span class="kind">field</span> LoweringContext.reachability</h3>
+<pre class="signature"><code>public StdlibReachability? reachability</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.diagnosticLine">
+<h3><span class="kind">field</span> LoweringContext.diagnosticLine</h3>
+<pre class="signature"><code>public int diagnosticLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.currentPropertyBacking">
+<h3><span class="kind">field</span> LoweringContext.currentPropertyBacking</h3>
+<pre class="signature"><code>public string currentPropertyBacking</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.currentReturnCType">
+<h3><span class="kind">field</span> LoweringContext.currentReturnCType</h3>
+<pre class="signature"><code>public string currentReturnCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.currentReturnType">
+<h3><span class="kind">field</span> LoweringContext.currentReturnType</h3>
+<pre class="signature"><code>public Node? currentReturnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.currentReturnOwned">
+<h3><span class="kind">field</span> LoweringContext.currentReturnOwned</h3>
+<pre class="signature"><code>public bool currentReturnOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.genericBody">
+<h3><span class="kind">field</span> LoweringContext.genericBody</h3>
+<pre class="signature"><code>public bool genericBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.batchExplicitReleases">
+<h3><span class="kind">field</span> LoweringContext.batchExplicitReleases</h3>
+<pre class="signature"><code>public bool batchExplicitReleases</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hasBatchedCycleRelease">
+<h3><span class="kind">field</span> LoweringContext.hasBatchedCycleRelease</h3>
+<pre class="signature"><code>public bool hasBatchedCycleRelease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.collectionEdgeKeeps">
+<h3><span class="kind">field</span> LoweringContext.collectionEdgeKeeps</h3>
+<pre class="signature"><code>public bool collectionEdgeKeeps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.activeTypeMap">
+<h3><span class="kind">field</span> LoweringContext.activeTypeMap</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; activeTypeMap</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.callDefaultTypeDepth">
+<h3><span class="kind">field</span> LoweringContext.callDefaultTypeDepth</h3>
+<pre class="signature"><code>public int callDefaultTypeDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.unevaluatedDepth">
+<h3><span class="kind">field</span> LoweringContext.unevaluatedDepth</h3>
+<pre class="signature"><code>public int unevaluatedDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.defaultArgumentHelpers">
+<h3><span class="kind">field</span> LoweringContext.defaultArgumentHelpers</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; defaultArgumentHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.defaultDeclarationDepth">
+<h3><span class="kind">field</span> LoweringContext.defaultDeclarationDepth</h3>
+<pre class="signature"><code>public int defaultDeclarationDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.defaultFunctionName">
+<h3><span class="kind">field</span> LoweringContext.defaultFunctionName</h3>
+<pre class="signature"><code>public string defaultFunctionName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.ownershipEpoch">
+<h3><span class="kind">field</span> LoweringContext.ownershipEpoch</h3>
+<pre class="signature"><code>public int ownershipEpoch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceFile">
+<h3><span class="kind">field</span> LoweringContext.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.stdlibLineCount">
+<h3><span class="kind">field</span> LoweringContext.stdlibLineCount</h3>
+<pre class="signature"><code>public int stdlibLineCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceFiles">
+<h3><span class="kind">field</span> LoweringContext.sourceFiles</h3>
+<pre class="signature"><code>public Map&lt;int, string&gt; sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceLines">
+<h3><span class="kind">field</span> LoweringContext.sourceLines</h3>
+<pre class="signature"><code>public Map&lt;int, int&gt; sourceLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.module">
+<h3><span class="kind">field</span> LoweringContext.module</h3>
+<pre class="signature"><code>public IRModule? module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.enumInitializer">
+<h3><span class="kind">field</span> LoweringContext.enumInitializer</h3>
+<pre class="signature"><code>public bool enumInitializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.enumOwner">
+<h3><span class="kind">field</span> LoweringContext.enumOwner</h3>
+<pre class="signature"><code>public string enumOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.enumMembers">
+<h3><span class="kind">field</span> LoweringContext.enumMembers</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; enumMembers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.moduleUnits">
+<h3><span class="kind">field</span> LoweringContext.moduleUnits</h3>
+<pre class="signature"><code>public bool moduleUnits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.ownedGroup">
+<h3><span class="kind">field</span> LoweringContext.ownedGroup</h3>
+<pre class="signature"><code>public string ownedGroup</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.foreignBody">
+<h3><span class="kind">field</span> LoweringContext.foreignBody</h3>
+<pre class="signature"><code>public bool foreignBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.declarationsElsewhere">
+<h3><span class="kind">field</span> LoweringContext.declarationsElsewhere</h3>
+<pre class="signature"><code>public bool declarationsElsewhere</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.groupOfFile">
+<h3><span class="kind">field</span> LoweringContext.groupOfFile</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; groupOfFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.definitionOwners">
+<h3><span class="kind">field</span> LoweringContext.definitionOwners</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; definitionOwners</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.instanceDefinitions">
+<h3><span class="kind">field</span> LoweringContext.instanceDefinitions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; instanceDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.localDefinitions">
+<h3><span class="kind">field</span> LoweringContext.localDefinitions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; localDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.LoweringContext">
+<h3><span class="kind">constructor</span> LoweringContext.LoweringContext</h3>
+<pre class="signature"><code>public LoweringContext()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.configureModuleUnit">
+<h3><span class="kind">method</span> LoweringContext.configureModuleUnit</h3>
+<pre class="signature"><code>public void configureModuleUnit(string ownedGroup, Map&lt;string, string&gt; groupOfFile, bool declarationsElsewhere)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.groupOfLine">
+<h3><span class="kind">method</span> LoweringContext.groupOfLine</h3>
+<pre class="signature"><code>public string groupOfLine(int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.beginOwnership">
+<h3><span class="kind">method</span> LoweringContext.beginOwnership</h3>
+<pre class="signature"><code>public DeclarationOwnershipScope beginOwnership(IRModule m, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.endOwnership">
+<h3><span class="kind">method</span> LoweringContext.endOwnership</h3>
+<pre class="signature"><code>public void endOwnership(IRModule m, DeclarationOwnershipScope scope)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.configureSource">
+<h3><span class="kind">method</span> LoweringContext.configureSource</h3>
+<pre class="signature"><code>public void configureSource(string sourceFile, int stdlibLineCount, Vector&lt;FeLine&gt; userLines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.shareSource">
+<h3><span class="kind">method</span> LoweringContext.shareSource</h3>
+<pre class="signature"><code>public void shareSource(LoweringProgramFacts facts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.freshTemporary">
+<h3><span class="kind">method</span> LoweringContext.freshTemporary</h3>
+<pre class="signature"><code>public string freshTemporary(string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.temporaryNames">
+<h3><span class="kind">method</span> LoweringContext.temporaryNames</h3>
+<pre class="signature"><code>public IRTemporaryNames temporaryNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.bindModule">
+<h3><span class="kind">method</span> LoweringContext.bindModule</h3>
+<pre class="signature"><code>public void bindModule(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.activeModule">
+<h3><span class="kind">method</span> LoweringContext.activeModule</h3>
+<pre class="signature"><code>public IRModule activeModule()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.consultSource">
+<h3><span class="kind">method</span> LoweringContext.consultSource</h3>
+<pre class="signature"><code>public void consultSource(string file)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceFileForLine">
+<h3><span class="kind">method</span> LoweringContext.sourceFileForLine</h3>
+<pre class="signature"><code>public string sourceFileForLine(int combinedLine)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceLineFor">
+<h3><span class="kind">method</span> LoweringContext.sourceLineFor</h3>
+<pre class="signature"><code>public int sourceLineFor(int combinedLine)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceCName">
+<h3><span class="kind">method</span> LoweringContext.sourceCName</h3>
+<pre class="signature"><code>public string sourceCName(string sourceName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceCNameActive">
+<h3><span class="kind">method</span> LoweringContext.sourceCNameActive</h3>
+<pre class="signature"><code>public bool sourceCNameActive(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.bindSourceName">
+<h3><span class="kind">method</span> LoweringContext.bindSourceName</h3>
+<pre class="signature"><code>public void bindSourceName(string sourceName, string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.activateSourceName">
+<h3><span class="kind">method</span> LoweringContext.activateSourceName</h3>
+<pre class="signature"><code>public void activateSourceName(string sourceName, string preferredCName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.snapshotSourceBindings">
+<h3><span class="kind">method</span> LoweringContext.snapshotSourceBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; snapshotSourceBindings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreSourceBindings">
+<h3><span class="kind">method</span> LoweringContext.restoreSourceBindings</h3>
+<pre class="signature"><code>public void restoreSourceBindings(Vector&lt;string&gt; snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.snapshotArrayCapacities">
+<h3><span class="kind">method</span> LoweringContext.snapshotArrayCapacities</h3>
+<pre class="signature"><code>public Map&lt;string, IRNode&gt; snapshotArrayCapacities()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreArrayCapacities">
+<h3><span class="kind">method</span> LoweringContext.restoreArrayCapacities</h3>
+<pre class="signature"><code>public void restoreArrayCapacities(Map&lt;string, IRNode&gt; snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.snapshotBorrowedBindings">
+<h3><span class="kind">method</span> LoweringContext.snapshotBorrowedBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; snapshotBorrowedBindings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreBorrowedBindings">
+<h3><span class="kind">method</span> LoweringContext.restoreBorrowedBindings</h3>
+<pre class="signature"><code>public void restoreBorrowedBindings(Vector&lt;string&gt; snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.snapshotWeakBindings">
+<h3><span class="kind">method</span> LoweringContext.snapshotWeakBindings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; snapshotWeakBindings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreWeakBindings">
+<h3><span class="kind">method</span> LoweringContext.restoreWeakBindings</h3>
+<pre class="signature"><code>public void restoreWeakBindings(Vector&lt;string&gt; snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.ownershipEnvironment">
+<h3><span class="kind">method</span> LoweringContext.ownershipEnvironment</h3>
+<pre class="signature"><code>public OwnershipOperandEnvironment ownershipEnvironment(Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.referenceHelper">
+<h3><span class="kind">method</span> LoweringContext.referenceHelper</h3>
+<pre class="signature"><code>public void referenceHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.configureSourceVisibleHelpers">
+<h3><span class="kind">method</span> LoweringContext.configureSourceVisibleHelpers</h3>
+<pre class="signature"><code>public void configureSourceVisibleHelpers(Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.sourceHelperVisible">
+<h3><span class="kind">method</span> LoweringContext.sourceHelperVisible</h3>
+<pre class="signature"><code>public bool sourceHelperVisible(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.beginFunction">
+<h3><span class="kind">method</span> LoweringContext.beginFunction</h3>
+<pre class="signature"><code>public void beginFunction()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.recordLocal">
+<h3><span class="kind">method</span> LoweringContext.recordLocal</h3>
+<pre class="signature"><code>public void recordLocal(IRNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.forgetLastLocal">
+<h3><span class="kind">method</span> LoweringContext.forgetLastLocal</h3>
+<pre class="signature"><code>public void forgetLastLocal()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.snapshotFunctionLocals">
+<h3><span class="kind">method</span> LoweringContext.snapshotFunctionLocals</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; snapshotFunctionLocals()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreFunctionLocals">
+<h3><span class="kind">method</span> LoweringContext.restoreFunctionLocals</h3>
+<pre class="signature"><code>public void restoreFunctionLocals(Vector&lt;IRNode&gt; snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hasExpressionOverride">
+<h3><span class="kind">method</span> LoweringContext.hasExpressionOverride</h3>
+<pre class="signature"><code>public bool hasExpressionOverride(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hasExpressionOverrideKey">
+<h3><span class="kind">method</span> LoweringContext.hasExpressionOverrideKey</h3>
+<pre class="signature"><code>public bool hasExpressionOverrideKey(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverride">
+<h3><span class="kind">method</span> LoweringContext.expressionOverride</h3>
+<pre class="signature"><code>public IRNode expressionOverride(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverrideForKey">
+<h3><span class="kind">method</span> LoweringContext.expressionOverrideForKey</h3>
+<pre class="signature"><code>public IRNode expressionOverrideForKey(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverrideCount">
+<h3><span class="kind">method</span> LoweringContext.expressionOverrideCount</h3>
+<pre class="signature"><code>public int expressionOverrideCount()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.setExpressionOverrideKey">
+<h3><span class="kind">method</span> LoweringContext.setExpressionOverrideKey</h3>
+<pre class="signature"><code>public void setExpressionOverrideKey(string key, IRNode value, Node? effectiveType = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverrideType">
+<h3><span class="kind">method</span> LoweringContext.expressionOverrideType</h3>
+<pre class="signature"><code>public Node? expressionOverrideType(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.expressionOverrideStateForKey">
+<h3><span class="kind">method</span> LoweringContext.expressionOverrideStateForKey</h3>
+<pre class="signature"><code>public ExpressionOverride expressionOverrideStateForKey(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.restoreExpressionOverrideKey">
+<h3><span class="kind">method</span> LoweringContext.restoreExpressionOverrideKey</h3>
+<pre class="signature"><code>public void restoreExpressionOverrideKey(string key, ExpressionOverride previous)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.removeExpressionOverrideKey">
+<h3><span class="kind">method</span> LoweringContext.removeExpressionOverrideKey</h3>
+<pre class="signature"><code>public void removeExpressionOverrideKey(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hasHostedConversion">
+<h3><span class="kind">method</span> LoweringContext.hasHostedConversion</h3>
+<pre class="signature"><code>public bool hasHostedConversion(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.hostedConversion">
+<h3><span class="kind">method</span> LoweringContext.hostedConversion</h3>
+<pre class="signature"><code>public string hostedConversion(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.setHostedConversion">
+<h3><span class="kind">method</span> LoweringContext.setHostedConversion</h3>
+<pre class="signature"><code>public void setHostedConversion(Node call, string mode)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LoweringContext.removeHostedConversion">
+<h3><span class="kind">method</span> LoweringContext.removeHostedConversion</h3>
+<pre class="signature"><code>public void removeHostedConversion(Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

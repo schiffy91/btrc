@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPEG · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>JPEG</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.JPEG;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>JPEG decoding and encoding written in btrc, the same on every platform.</p>
+<p><code>JPEG.decode</code> reads 8-bit sequential and progressive DCT frames with Huffman or arithmetic coding and restart intervals, in grayscale, YCbCr, RGB, CMYK or Adobe YCCK. It reconstructs samples with an integer inverse transform and interpolates two-fold chroma subsampling at the sample centres. Lossless (<code>SOF3</code>) Huffman frames of 2 to 8 bits decode too, with all seven predictors and point transforms. Colour is converted without an ICC profile. Invalid data and unsupported coding processes throw.</p>
+<p><code>JPEG.encode</code> writes a baseline JFIF file in full-resolution (4:4:4) YCbCr with the example tables of ITU-T T.81 Annex K, scaled by quality. <code>JPEGHeader.inspect</code> reads the dimensions, EXIF orientation and ICC profile without decoding pixels, and <code>JPEGPhoto</code> decodes once to make several upright thumbnails. <code>JPEG.decodeLossless16</code> and <code>JPEG.encodeLossless16</code> read and write the 2- to 16-bit lossless frames of camera RAW tiles.</p>
+<ul class="contents">
+<li><a href="#JPEGDctComponent"><code>JPEGDctComponent</code></a> <span class="kind">class</span> One color component of a JPEG as quantized DCT coefficients, before any inverse transform.</li>
+<li><a href="#JPEGDctImage"><code>JPEGDctImage</code></a> <span class="kind">class</span> A JPEG decoded to quantized DCT blocks, one <code>JPEGDctComponent</code> per color component.</li>
+<li><a href="#JPEG"><code>JPEG</code></a> <span class="kind">class</span> JPEG decoding and encoding.</li>
+<li><a href="#JPEGHeader"><code>JPEGHeader</code></a> <span class="kind">class</span> A JPEG's display dimensions, EXIF orientation and ICC profile, read without decoding pixels.</li>
+<li><a href="#JPEGPhoto"><code>JPEGPhoto</code></a> <span class="kind">class</span> A JPEG decoded once and kept in memory, to make several thumbnails from one decode.</li>
+</ul>
+<section class="symbol" id="JPEGDctComponent">
+<h2><span class="kind">class</span> JPEGDctComponent</h2>
+<pre class="signature"><code>class JPEGDctComponent</code></pre>
+<p>One color component of a JPEG as quantized DCT coefficients, before any inverse transform.</p>
+<section class="symbol" id="JPEGDctComponent.id">
+<h3><span class="kind">field</span> JPEGDctComponent.id</h3>
+<pre class="signature"><code>public int id</code></pre>
+<p>The component identifier from the frame header.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.hSample">
+<h3><span class="kind">field</span> JPEGDctComponent.hSample</h3>
+<pre class="signature"><code>public int hSample</code></pre>
+<p>The horizontal sampling factor.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.vSample">
+<h3><span class="kind">field</span> JPEGDctComponent.vSample</h3>
+<pre class="signature"><code>public int vSample</code></pre>
+<p>The vertical sampling factor.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.blocksWide">
+<h3><span class="kind">field</span> JPEGDctComponent.blocksWide</h3>
+<pre class="signature"><code>public int blocksWide</code></pre>
+<p>The number of 8x8 blocks in each row, padded to whole MCUs.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.blocksHigh">
+<h3><span class="kind">field</span> JPEGDctComponent.blocksHigh</h3>
+<pre class="signature"><code>public int blocksHigh</code></pre>
+<p>The number of block rows, padded to whole MCUs.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.visibleWidth">
+<h3><span class="kind">field</span> JPEGDctComponent.visibleWidth</h3>
+<pre class="signature"><code>public int visibleWidth</code></pre>
+<p>The component width in samples that lie inside the image.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.visibleHeight">
+<h3><span class="kind">field</span> JPEGDctComponent.visibleHeight</h3>
+<pre class="signature"><code>public int visibleHeight</code></pre>
+<p>The component height in samples that lie inside the image.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.quantTable">
+<h3><span class="kind">field</span> JPEGDctComponent.quantTable</h3>
+<pre class="signature"><code>public Array&lt;int&gt; quantTable</code></pre>
+<p>The 64 quantization steps in zig-zag order, matching <code>packedCoefficients</code>.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.packedCoefficients">
+<h3><span class="kind">field</span> JPEGDctComponent.packedCoefficients</h3>
+<pre class="signature"><code>public Array&lt;unsigned int&gt; packedCoefficients</code></pre>
+<p>The coefficients, 32 words per block. Each word packs two signed 16-bit zig-zag values: the low half is entry 2i and the high half entry 2i+1.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.JPEGDctComponent">
+<h3><span class="kind">constructor</span> JPEGDctComponent.JPEGDctComponent</h3>
+<pre class="signature"><code>public JPEGDctComponent(int id, int hSample, int vSample, int blocksWide, int blocksHigh, int visibleWidth, int visibleHeight, Array&lt;int&gt; quantTable, Array&lt;unsigned int&gt; packedCoefficients)</code></pre>
+<p>Creates a component from its header values, quantization table and packed coefficients.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.coefficientAt">
+<h3><span class="kind">method</span> JPEGDctComponent.coefficientAt</h3>
+<pre class="signature"><code>public int coefficientAt(int blockX, int blockY, int zigzagIndex)</code></pre>
+<p>Returns the quantized coefficient at a zig-zag index of one block. Throws when the block or index is out of range or the storage is too small.</p>
+</section>
+<section class="symbol" id="JPEGDctComponent.slicePackedBlockRows">
+<h3><span class="kind">method</span> JPEGDctComponent.slicePackedBlockRows</h3>
+<pre class="signature"><code>public Array&lt;unsigned int&gt; slicePackedBlockRows(int startBlockRow, int blockRowCount)</code></pre>
+<p>Returns the packed words of <code>blockRowCount</code> complete block rows from <code>startBlockRow</code>, for uploading a strip at a time. Throws when the rows lie outside the component.</p>
+</section>
+</section>
+<section class="symbol" id="JPEGDctImage">
+<h2><span class="kind">class</span> JPEGDctImage</h2>
+<pre class="signature"><code>class JPEGDctImage</code></pre>
+<p>A JPEG decoded to quantized DCT blocks, one <code>JPEGDctComponent</code> per color component.</p>
+<section class="symbol" id="JPEGDctImage.width">
+<h3><span class="kind">field</span> JPEGDctImage.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The image width in pixels.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.height">
+<h3><span class="kind">field</span> JPEGDctImage.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The image height in pixels.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.maxH">
+<h3><span class="kind">field</span> JPEGDctImage.maxH</h3>
+<pre class="signature"><code>public int maxH</code></pre>
+<p>The largest horizontal sampling factor of any component.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.maxV">
+<h3><span class="kind">field</span> JPEGDctImage.maxV</h3>
+<pre class="signature"><code>public int maxV</code></pre>
+<p>The largest vertical sampling factor of any component.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.mcuColumns">
+<h3><span class="kind">field</span> JPEGDctImage.mcuColumns</h3>
+<pre class="signature"><code>public int mcuColumns</code></pre>
+<p>The number of MCUs in each row.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.mcuRows">
+<h3><span class="kind">field</span> JPEGDctImage.mcuRows</h3>
+<pre class="signature"><code>public int mcuRows</code></pre>
+<p>The number of MCU rows.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.jfif">
+<h3><span class="kind">field</span> JPEGDctImage.jfif</h3>
+<pre class="signature"><code>public bool jfif</code></pre>
+<p>True when the file carries a JFIF marker.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.adobeTransform">
+<h3><span class="kind">field</span> JPEGDctImage.adobeTransform</h3>
+<pre class="signature"><code>public int adobeTransform</code></pre>
+<p>The Adobe APP14 transform: 0 for RGB or CMYK, 1 for YCbCr, 2 for YCCK, or -1 when there is no Adobe marker.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.isRgb">
+<h3><span class="kind">field</span> JPEGDctImage.isRgb</h3>
+<pre class="signature"><code>public bool isRgb</code></pre>
+<p>True for a three-component image stored as RGB, matching <code>JPEGReader.raster()</code>.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.components">
+<h3><span class="kind">field</span> JPEGDctImage.components</h3>
+<pre class="signature"><code>public Vector&lt;JPEGDctComponent&gt; components</code></pre>
+<p>The components in frame order.</p>
+</section>
+<section class="symbol" id="JPEGDctImage.JPEGDctImage">
+<h3><span class="kind">constructor</span> JPEGDctImage.JPEGDctImage</h3>
+<pre class="signature"><code>public JPEGDctImage(int width, int height, int maxH, int maxV, int mcuColumns, int mcuRows, bool jfif, int adobeTransform, bool isRgb, Vector&lt;JPEGDctComponent&gt; components)</code></pre>
+<p>Creates an image from its frame values and components.</p>
+</section>
+</section>
+<section class="symbol" id="JPEG">
+<h2><span class="kind">class</span> JPEG</h2>
+<pre class="signature"><code>class JPEG</code></pre>
+<p>JPEG decoding and encoding.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
+
+Image image = Image(16, 16);
+image.fill(RGBA(200, 60, 20));
+Bytes jpeg = JPEG.encode(image, 90);
+Image decoded = JPEG.decode(jpeg);
+// JPEG is lossy: compare with a tolerance.
+if (decoded.width != 16 || !decoded.diff(image, 6).matches()) { return 1; }</code></pre>
+<section class="symbol" id="JPEG.decode">
+<h3><span class="kind">method</span> JPEG.decode</h3>
+<pre class="signature"><code>@blocking(compute) class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null)</code></pre>
+<p>Decodes a JPEG to an opaque RGBA image in its stored orientation.</p>
+<p>The EXIF orientation is not applied: read it with <code>JPEGHeader.inspect</code> and apply it with <code>Image.oriented</code>. A lossless frame's samples keep their stored values, so samples of fewer than 8 bits are not scaled up to 0..255.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxPixels</code></dt><dd>the most pixels to accept</dd>
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing temporary quantization buffers</dd>
+<dt><code>scratch</code></dt><dd>optional owner-thread <code>Arena</code> for reusing coefficient and sample planes</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image whose every pixel has alpha 255</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;JPEG exceeds pixel limit&quot; when the frame has more than <code>maxPixels</code> pixels or more than an <code>Image</code> holds</li>
+<li>&quot;JPEG coefficient storage exceeds limit&quot; when the padded planes would exceed the frame's coefficient budget (<code>maxPixels * 4 + 65,536</code>, capped at 1,073,741,820, for lossy frames; 1,073,741,820 samples for a lossless frame), or a frame has more than 10 blocks per minimum coded unit</li>
+<li>&quot;Could not allocate JPEG raster&quot;, &quot;Could not allocate JPEG coefficients&quot; or &quot;Could not allocate JPEG samples&quot; when memory runs out</li>
+<li>&quot;Invalid JPEG decode request&quot; when <code>bytes</code> is null or <code>maxPixels</code> is 0 or less</li>
+<li>another message, such as &quot;Invalid JPEG signature&quot;, &quot;Unsupported JPEG coding process&quot; or &quot;Missing JPEG end marker&quot;, when the data is malformed, truncated or in a coding process this reader lacks</li>
+</ul>
+</section>
+<section class="symbol" id="JPEG.decodeScaled">
+<h3><span class="kind">method</span> JPEG.decodeScaled</h3>
+<pre class="signature"><code>@blocking(compute) class Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null)</code></pre>
+<p>Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing temporary quantization buffers</dd>
+<dt><code>scratch</code></dt><dd>optional owner-thread <code>Arena</code> for reusing coefficient and sample planes</dd>
+</dl>
+</section>
+<section class="symbol" id="JPEG.decodeDctBlocks">
+<h3><span class="kind">method</span> JPEG.decodeDctBlocks</h3>
+<pre class="signature"><code>@blocking(compute) class JPEGDctImage decodeDctBlocks(Bytes bytes, int maxPixels = 64000000)</code></pre>
+<p>Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion. A JPEG decoded to quantized DCT blocks, one <code>JPEGDctComponent</code> per color component.</p>
+</section>
+<section class="symbol" id="JPEG.decodeLossless16">
+<h3><span class="kind">method</span> JPEG.decodeLossless16</h3>
+<pre class="signature"><code>@blocking(compute) class JPEGLosslessPlane decodeLossless16(Bytes bytes, int maxPixels = 100000000)</code></pre>
+<p>Decodes a lossless Huffman JPEG (<code>SOF3</code>) of 2 to 16 bits, as DNG and TIFF camera RAW tiles hold, to its raw samples.</p>
+<p>The result has the frame's <code>width</code>, <code>height</code>, <code>components</code> and <code>precision</code>, and <code>samples</code>, where sample <code>c</code> of pixel (x, y) is at <code>(y * width + x) * components + c</code>. The sample array is an <code>Array</code>, whose allocation ends the process if it fails.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxPixels</code></dt><dd>the most pixels to accept</dd>
+</dl>
+<h4>Returns</h4>
+<p>the samples and the frame's layout</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Expected lossless JPEG frame&quot; when the frame is not lossless</li>
+<li>&quot;JPEG exceeds pixel limit&quot; when the frame has more than <code>maxPixels</code> pixels</li>
+<li>another message, as <code>decode</code> does, when the data is malformed or truncated</li>
+</ul>
+</section>
+<section class="symbol" id="JPEG.encodeLossless16">
+<h3><span class="kind">method</span> JPEG.encodeLossless16</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes encodeLossless16(int width, int height, int components, int precision, Array&lt;unsigned short&gt; samples)</code></pre>
+<p>Encodes raw samples as a lossless Huffman JPEG (<code>SOF3</code>) with predictor 1 and no point transform.</p>
+<p>Every component is at full resolution, and each sample is masked to its low <code>precision</code> bits. Each side must fit in the 16-bit JPEG frame header.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>components</code></dt><dd>1 to 4</dd>
+<dt><code>precision</code></dt><dd>bits per sample, 2 to 16</dd>
+<dt><code>samples</code></dt><dd>interleaved by component: sample <code>c</code> of pixel (x, y) is at <code>(y * width + x) * components + c</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid lossless JPEG encode parameters&quot; when a dimension is outside 1 to 65,535 or <code>components</code> or <code>precision</code> is out of range</li>
+<li>&quot;Lossless JPEG sample buffer is too small&quot; when <code>samples</code> holds fewer than <code>width * height * components</code> values</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Media.Image.JPEG;
+
+Array&lt;unsigned short&gt; samples = Array(6);
+for (int i = 0; i &lt; 6; i++) { samples.set(i, (unsigned short)(i * 13000)); }
+Bytes tile = JPEG.encodeLossless16(3, 2, 1, 16, samples);
+var plane = JPEG.decodeLossless16(tile);
+if (plane.width != 3 || plane.height != 2 || plane.components != 1 || plane.precision != 16) { return 1; }
+for (int i = 0; i &lt; 6; i++) { if (plane.samples.get(i) != samples.get(i)) { return 1; } }</code></pre>
+</section>
+<section class="symbol" id="JPEG.encode">
+<h3><span class="kind">method</span> JPEG.encode</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes encode(Image image, int quality = 82)</code></pre>
+<p>Encodes an image as a baseline JPEG, dropping its alpha.</p>
+<p>The file is JFIF with 8-bit, full-resolution YCbCr. Every pixel's colour is encoded as stored, even where the pixel is transparent. No colour profile or EXIF data is written.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>quality</code></dt><dd>from 1 (smallest file) to 100 (best image)</dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;JPEG quality must be between 1 and 100&quot; when <code>quality</code> is out of range</li>
+<li>&quot;Invalid JPEG image dimensions&quot; when <code>image</code> is null or empty or a side is above 65,535</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="JPEGHeader">
+<h2><span class="kind">class</span> JPEGHeader</h2>
+<pre class="signature"><code>class JPEGHeader</code></pre>
+<p>A JPEG's display dimensions, EXIF orientation and ICC profile, read without decoding pixels.</p>
+<p><code>width</code> and <code>height</code> are the dimensions once the orientation is applied, so orientations 5 to 8 swap the stored ones.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
+
+var header = JPEGHeader.inspect(JPEG.encode(Image(40, 30)));
+if (header.width != 40 || header.height != 30 || header.orientation != 1) { return 1; }
+var rotated = JPEGHeader(40, 30, 6);
+if (rotated.width != 30 || rotated.height != 40) { return 1; }</code></pre>
+<section class="symbol" id="JPEGHeader.width">
+<h3><span class="kind">field</span> JPEGHeader.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The width as displayed, after the orientation is applied. The image width in pixels.</p>
+</section>
+<section class="symbol" id="JPEGHeader.height">
+<h3><span class="kind">field</span> JPEGHeader.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The height as displayed, after the orientation is applied. The image height in pixels.</p>
+</section>
+<section class="symbol" id="JPEGHeader.orientation">
+<h3><span class="kind">field</span> JPEGHeader.orientation</h3>
+<pre class="signature"><code>public int orientation</code></pre>
+<p>The EXIF orientation, 1 to 8; 1 when the file has none.</p>
+</section>
+<section class="symbol" id="JPEGHeader.colorProfile">
+<h3><span class="kind">field</span> JPEGHeader.colorProfile</h3>
+<pre class="signature"><code>public Vector&lt;Bytes&gt; colorProfile</code></pre>
+<p>The ICC profile's <code>APP2</code> segments in file order, each one's whole payload from &quot;ICC_PROFILE&quot; on; empty unless the frame has three components.</p>
+</section>
+<section class="symbol" id="JPEGHeader.JPEGHeader">
+<h3><span class="kind">constructor</span> JPEGHeader.JPEGHeader</h3>
+<pre class="signature"><code>public JPEGHeader(int storedWidth, int storedHeight, int orientation)</code></pre>
+<p>Makes a header from the stored dimensions and an orientation, swapping the dimensions for orientations 5 to 8.</p>
+<p>The colour profile is empty.</p>
+</section>
+<section class="symbol" id="JPEGHeader.exifOrientation">
+<h3><span class="kind">method</span> JPEGHeader.exifOrientation</h3>
+<pre class="signature"><code>class int exifOrientation(Bytes bytes, int start, int end)</code></pre>
+<p>Reads the orientation tag from the payload of an <code>APP1</code> segment.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>start</code></dt><dd>where the payload begins, at &quot;Exif&quot;</dd>
+<dt><code>end</code></dt><dd>where the payload ends</dd>
+</dl>
+<h4>Returns</h4>
+<p>the orientation, 1 to 8; 1 when the payload is not Exif, has no orientation tag or is malformed</p>
+</section>
+<section class="symbol" id="JPEGHeader.inspect">
+<h3><span class="kind">method</span> JPEGHeader.inspect</h3>
+<pre class="signature"><code>class JPEGHeader inspect(Bytes bytes)</code></pre>
+<p>Reads a JPEG's segments up to its first scan, decoding no pixels.</p>
+<h4>Returns</h4>
+<p>the frame's dimensions, the EXIF orientation and the ICC profile</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid JPEG signature&quot; when <code>bytes</code> is null or does not start with 0xff 0xd8</li>
+<li>&quot;Invalid JPEG segment length&quot; when a segment runs past the end</li>
+<li>&quot;Too many JPEG color profile segments&quot; for more than 255 ICC segments</li>
+<li>&quot;Missing JPEG dimensions&quot; when no frame header comes before the first scan</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="JPEGPhoto">
+<h2><span class="kind">class</span> JPEGPhoto</h2>
+<pre class="signature"><code>class JPEGPhoto</code></pre>
+<p>A JPEG decoded once and kept in memory, to make several thumbnails from one decode.</p>
+<p>Thumbnails are upright and carry the original's ICC profile when its frame has three components. Camera and location tags are not copied.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
+
+Image image = Image(64, 48);
+image.fill(RGBA(30, 120, 200));
+JPEGPhoto photo = JPEGPhoto(JPEG.encode(image));
+var small = JPEGHeader.inspect(photo.thumbnail(16, 16));
+var same = JPEGHeader.inspect(photo.thumbnail(100, 100));
+if (small.width != 16 || small.height != 12 || same.width != 64 || same.height != 48) { return 1; }</code></pre>
+<section class="symbol" id="JPEGPhoto.JPEGPhoto">
+<h3><span class="kind">constructor</span> JPEGPhoto.JPEGPhoto</h3>
+<pre class="signature"><code>public JPEGPhoto(Bytes encoded, int maxPixels = 64000000)</code></pre>
+<p>Reads the header and decodes the pixels.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxPixels</code></dt><dd>the most pixels to accept</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>what <code>JPEGHeader.inspect</code> and <code>JPEG.decode</code> throw for the same bytes</li>
+</ul>
+</section>
+<section class="symbol" id="JPEGPhoto.thumbnail">
+<h3><span class="kind">method</span> JPEGPhoto.thumbnail</h3>
+<pre class="signature"><code>@blocking(compute) public Bytes thumbnail(int maxWidth, int maxHeight, int quality = 82)</code></pre>
+<p>Encodes an upright thumbnail that fits inside a box.</p>
+<p>The aspect ratio is kept and the photo is never enlarged, so a box larger than the photo gives it at full size. Each output pixel is the average of the source area it covers.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxWidth</code></dt><dd>the box's width, at least 1</dd>
+<dt><code>maxHeight</code></dt><dd>the box's height, at least 1</dd>
+<dt><code>quality</code></dt><dd>the JPEG quality, 1 to 100</dd>
+</dl>
+<h4>Returns</h4>
+<p>the thumbnail's JPEG bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid JPEG thumbnail bounds&quot; when a bound is below 1</li>
+<li>&quot;Could not allocate JPEG thumbnail&quot; when memory runs out</li>
+<li>&quot;JPEG quality must be between 1 and 100&quot; when <code>quality</code> is out of range</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

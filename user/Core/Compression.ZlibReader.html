@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compression.ZlibReader · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Compression.ZlibReader</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Compression.ZlibReader;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A streaming reader for zlib data (RFC 1950) spread over byte ranges.</p>
+<p>A PNG splits its zlib stream across <code>IDAT</code> chunks, and a WOFF font stores each table's stream at an offset in the file. <code>ZlibReader</code> reads such ranges of one buffer as a single stream without copying them together. It produces exactly as many bytes as each call asks for, keeps only the DEFLATE window its header declares (at most 32 KiB), and checks the Adler-32 trailer in <code>finish</code>. There is no compressor.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Compression.ZlibReader;
+
+Bytes? stream = Bytes.fromHex(&quot;7801010500faff68656c6c6f062c0215&quot;);
+if (stream == null) { return 1; }
+Vector&lt;int&gt; ranges = [0, stream.length];
+ZlibReader reader = ZlibReader(stream, ranges);
+Bytes text = reader.readBytes(5);
+reader.finish();
+if (text.toString() != &quot;hello&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ZlibReader"><code>ZlibReader</code></a> <span class="kind">class</span> Decompresses one zlib stream read from ranges of a buffer, on demand.</li>
+</ul>
+<section class="symbol" id="ZlibReader">
+<h2><span class="kind">class</span> ZlibReader</h2>
+<pre class="signature"><code>class ZlibReader</code></pre>
+<p>Decompresses one zlib stream read from ranges of a buffer, on demand.</p>
+<p>Each read produces exactly the bytes asked for or throws. Call <code>finish</code> after the last read to check the trailer.</p>
+<section class="symbol" id="ZlibReader.ZlibReader">
+<h3><span class="kind">constructor</span> ZlibReader.ZlibReader</h3>
+<pre class="signature"><code>public ZlibReader(Bytes input, Vector&lt;int&gt; ranges, BufferPool? pool = null)</code></pre>
+<p>Opens a zlib stream over ranges of <code>input</code> and reads its header.</p>
+<p>The reader keeps a reference to <code>input</code>; it copies nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>input</code></dt><dd>the bytes that hold the stream</dd>
+<dt><code>ranges</code></dt><dd>half-open pairs <code>[start0, end0, start1, end1, ...]</code> of offsets into <code>input</code>, read in order as one stream</dd>
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing the 32 KiB DEFLATE window</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid zlib header&quot; when the method is not DEFLATE, the window is above 32 KiB, the check bits are wrong or the stream needs a preset dictionary</li>
+<li>a DEFLATE message when a range is out of bounds or the ranges end before the header</li>
+</ul>
+</section>
+<section class="symbol" id="ZlibReader.inflate">
+<h3><span class="kind">method</span> ZlibReader.inflate</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes inflate(Bytes input, int start, int end, int outputSize, BufferPool? pool = null)</code></pre>
+<p>Inflates one zlib stream from input[start, end) and verifies its Adler-32. The stream must produce exactly outputSize bytes. Padding after its trailer is allowed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing the 32 KiB DEFLATE window</dd>
+</dl>
+</section>
+<section class="symbol" id="ZlibReader.releaseBuffers">
+<h3><span class="kind">method</span> ZlibReader.releaseBuffers</h3>
+<pre class="signature"><code>public void releaseBuffers()</code></pre>
+<p>Returns any pooled DEFLATE window buffer to its <code>BufferPool</code>.</p>
+</section>
+<section class="symbol" id="ZlibReader.readInto">
+<h3><span class="kind">method</span> ZlibReader.readInto</h3>
+<pre class="signature"><code>public void readInto(Bytes target, int offset, int count)</code></pre>
+<p>Decompresses exactly <code>count</code> bytes into <code>target</code>, starting at <code>offset</code>.</p>
+<p><code>target</code> does not grow, so it must already hold <code>offset + count</code> bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>the buffer to write into</dd>
+<dt><code>offset</code></dt><dd>the first offset to write</dd>
+<dt><code>count</code></dt><dd>how many bytes to produce</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;zlib stream is too short&quot; when the stream ends first</li>
+<li>&quot;Invalid DEFLATE output span&quot; when the range is not inside <code>target</code></li>
+<li>a DEFLATE message when the compressed data is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="ZlibReader.readBytes">
+<h3><span class="kind">method</span> ZlibReader.readBytes</h3>
+<pre class="signature"><code>public Bytes readBytes(int count)</code></pre>
+<p>Decompresses exactly <code>count</code> bytes into a new buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>how many bytes to produce</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid zlib read count&quot; when <code>count</code> is negative</li>
+<li>&quot;zlib stream is too short&quot; when the stream ends first</li>
+<li>a DEFLATE message when the compressed data is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="ZlibReader.read">
+<h3><span class="kind">method</span> ZlibReader.read</h3>
+<pre class="signature"><code>public void read(unsigned char* target, int count)</code></pre>
+<p>Decompresses exactly <code>count</code> bytes into C memory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>memory with room for <code>count</code> bytes; the reader cannot check its size</dd>
+<dt><code>count</code></dt><dd>how many bytes to produce</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;zlib stream is too short&quot; when the stream ends first</li>
+<li>a DEFLATE message when the compressed data is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="ZlibReader.finish">
+<h3><span class="kind">method</span> ZlibReader.finish</h3>
+<pre class="signature"><code>public void finish(bool exact = true)</code></pre>
+<p>Ends the stream and checks its Adler-32 trailer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>exact</code></dt><dd>true when the reads consumed the whole output: then more output, or input after the trailer, throws. False lets a caller stop early; the trailer is then checked only when the output ended exactly where the reads stopped, and trailing input is allowed</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Excess DEFLATE output&quot; when <code>exact</code> is true and output remains</li>
+<li>&quot;zlib stream fails its Adler-32 check&quot; when the trailer does not match the output</li>
+<li>&quot;Trailing zlib input&quot; when <code>exact</code> is true and input follows the trailer</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

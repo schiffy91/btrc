@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IWindow · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IWindow</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.IWindow;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Owns a native content tree and reports window state. Close handlers can defer a request while saving a document.</p>
+<ul class="contents">
+<li><a href="#ApplicationActivity"><code>ApplicationActivity</code></a> <span class="kind">enum</span> Current activity state of the application as observed by its native window.</li>
+<li><a href="#WindowCloseReason"><code>WindowCloseReason</code></a> <span class="kind">enum</span> Identifies the source of a window-close request.</li>
+<li><a href="#WindowCloseDecision"><code>WindowCloseDecision</code></a> <span class="kind">enum</span> Selects the next step in a pending window-close transaction.</li>
+<li><a href="#WindowCloseState"><code>WindowCloseState</code></a> <span class="kind">enum</span> Tracks the progress of a close request, including a pending save.</li>
+<li><a href="#WindowCloseResult"><code>WindowCloseResult</code></a> <span class="kind">enum class</span> Outcome of a close decision or save completion, with the current state and attempt number so stale replies can be discarded.</li>
+<li><a href="#WindowState"><code>WindowState</code></a> <span class="kind">class</span> Snapshot of native window geometry, exposure, focus and application activity.</li>
+<li><a href="#DisplayFrameEvent"><code>DisplayFrameEvent</code></a> <span class="kind">class</span> Timing and display metadata delivered on each demand-driven OS display-link tick.</li>
+<li><a href="#IWindowDisplayFrameHandler"><code>IWindowDisplayFrameHandler</code></a> <span class="kind">interface</span> Receives demand-driven OS display-link frame ticks on the UI thread.</li>
+<li><a href="#IWindowKeyHandler"><code>IWindowKeyHandler</code></a> <span class="kind">interface</span> Synchronous native key routing. True consumes the event; false preserves the platform's normal editor/command handling. Ownership is scope-bound.</li>
+<li><a href="#IWindow"><code>IWindow</code></a> <span class="kind">interface</span> A window owns its attached root and descendants. Detach returns the same open root; surviving aliases observe subtree shutdown when the window closes. Dimensions are content-area logical points, excluding native window chrome. requestClose is reversible through its live handler; close is prompt-free final teardown. Repeated requests return the same pending transaction. show/hide notify state and eligibility; showAlert is a legacy nested loop, excluded from fairness and forbidden inside close-decision handlers.</li>
+<li><a href="#IWindowScreenHandler"><code>IWindowScreenHandler</code></a> <span class="kind">interface</span> Receives display updates when a window moves across screens or display properties change.</li>
+<li><a href="#IWindowStateHandler"><code>IWindowStateHandler</code></a> <span class="kind">interface</span> Receives a fresh snapshot when native window state changes.</li>
+<li><a href="#IWindowCloseTransaction"><code>IWindowCloseTransaction</code></a> <span class="kind">interface</span> SAVE attempts are fresh and positive. Stale revisions never authorize close.</li>
+<li><a href="#IWindowCloseRequestHandler"><code>IWindowCloseRequestHandler</code></a> <span class="kind">interface</span> Receives the transaction used to decide or defer a requested close.</li>
+</ul>
+<section class="symbol" id="ApplicationActivity">
+<h2><span class="kind">enum</span> ApplicationActivity</h2>
+<pre class="signature"><code>enum ApplicationActivity</code></pre>
+<p>Current activity state of the application as observed by its native window.</p>
+<section class="symbol" id="ApplicationActivity.APPLICATION_ACTIVITY_ACTIVE">
+<h3><span class="kind">value</span> ApplicationActivity.APPLICATION_ACTIVITY_ACTIVE</h3>
+<pre class="signature"><code>APPLICATION_ACTIVITY_ACTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ApplicationActivity.APPLICATION_ACTIVITY_INACTIVE">
+<h3><span class="kind">value</span> ApplicationActivity.APPLICATION_ACTIVITY_INACTIVE</h3>
+<pre class="signature"><code>APPLICATION_ACTIVITY_INACTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ApplicationActivity.APPLICATION_ACTIVITY_BACKGROUND">
+<h3><span class="kind">value</span> ApplicationActivity.APPLICATION_ACTIVITY_BACKGROUND</h3>
+<pre class="signature"><code>APPLICATION_ACTIVITY_BACKGROUND</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ApplicationActivity.APPLICATION_ACTIVITY_SUSPENDED">
+<h3><span class="kind">value</span> ApplicationActivity.APPLICATION_ACTIVITY_SUSPENDED</h3>
+<pre class="signature"><code>APPLICATION_ACTIVITY_SUSPENDED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ApplicationActivity.APPLICATION_ACTIVITY_UNKNOWN">
+<h3><span class="kind">value</span> ApplicationActivity.APPLICATION_ACTIVITY_UNKNOWN</h3>
+<pre class="signature"><code>APPLICATION_ACTIVITY_UNKNOWN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowCloseReason">
+<h2><span class="kind">enum</span> WindowCloseReason</h2>
+<pre class="signature"><code>enum WindowCloseReason</code></pre>
+<p>Identifies the source of a window-close request.</p>
+<section class="symbol" id="WindowCloseReason.WINDOW_CLOSE_NATIVE_REQUEST">
+<h3><span class="kind">value</span> WindowCloseReason.WINDOW_CLOSE_NATIVE_REQUEST</h3>
+<pre class="signature"><code>WINDOW_CLOSE_NATIVE_REQUEST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseReason.WINDOW_CLOSE_APPLICATION_QUIT">
+<h3><span class="kind">value</span> WindowCloseReason.WINDOW_CLOSE_APPLICATION_QUIT</h3>
+<pre class="signature"><code>WINDOW_CLOSE_APPLICATION_QUIT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseReason.WINDOW_CLOSE_PROGRAM_REQUEST">
+<h3><span class="kind">value</span> WindowCloseReason.WINDOW_CLOSE_PROGRAM_REQUEST</h3>
+<pre class="signature"><code>WINDOW_CLOSE_PROGRAM_REQUEST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowCloseDecision">
+<h2><span class="kind">enum</span> WindowCloseDecision</h2>
+<pre class="signature"><code>enum WindowCloseDecision</code></pre>
+<p>Selects the next step in a pending window-close transaction.</p>
+<section class="symbol" id="WindowCloseDecision.WINDOW_CLOSE_DECISION_SAVE">
+<h3><span class="kind">value</span> WindowCloseDecision.WINDOW_CLOSE_DECISION_SAVE</h3>
+<pre class="signature"><code>WINDOW_CLOSE_DECISION_SAVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseDecision.WINDOW_CLOSE_DECISION_DISCARD">
+<h3><span class="kind">value</span> WindowCloseDecision.WINDOW_CLOSE_DECISION_DISCARD</h3>
+<pre class="signature"><code>WINDOW_CLOSE_DECISION_DISCARD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseDecision.WINDOW_CLOSE_DECISION_CANCEL">
+<h3><span class="kind">value</span> WindowCloseDecision.WINDOW_CLOSE_DECISION_CANCEL</h3>
+<pre class="signature"><code>WINDOW_CLOSE_DECISION_CANCEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowCloseState">
+<h2><span class="kind">enum</span> WindowCloseState</h2>
+<pre class="signature"><code>enum WindowCloseState</code></pre>
+<p>Tracks the progress of a close request, including a pending save.</p>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_OPEN">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_OPEN</h3>
+<pre class="signature"><code>WINDOW_CLOSE_OPEN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_AWAITING_DECISION">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_AWAITING_DECISION</h3>
+<pre class="signature"><code>WINDOW_CLOSE_AWAITING_DECISION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_SAVING">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_SAVING</h3>
+<pre class="signature"><code>WINDOW_CLOSE_SAVING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_AUTHORIZED">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_AUTHORIZED</h3>
+<pre class="signature"><code>WINDOW_CLOSE_AUTHORIZED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_CLOSING">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_CLOSING</h3>
+<pre class="signature"><code>WINDOW_CLOSE_CLOSING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_CANCELLED">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_CANCELLED</h3>
+<pre class="signature"><code>WINDOW_CLOSE_CANCELLED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseState.WINDOW_CLOSE_OWNER_LOST">
+<h3><span class="kind">value</span> WindowCloseState.WINDOW_CLOSE_OWNER_LOST</h3>
+<pre class="signature"><code>WINDOW_CLOSE_OWNER_LOST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowCloseResult">
+<h2><span class="kind">enum class</span> WindowCloseResult</h2>
+<pre class="signature"><code>enum class WindowCloseResult</code></pre>
+<p>Outcome of a close decision or save completion, with the current state and attempt number so stale replies can be discarded.</p>
+<section class="symbol" id="WindowCloseResult.Applied">
+<h3><span class="kind">variant</span> WindowCloseResult.Applied</h3>
+<pre class="signature"><code>Applied(WindowCloseState state, long long attempt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseResult.StaleRevision">
+<h3><span class="kind">variant</span> WindowCloseResult.StaleRevision</h3>
+<pre class="signature"><code>StaleRevision(WindowCloseState state, long long attempt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseResult.StaleAttempt">
+<h3><span class="kind">variant</span> WindowCloseResult.StaleAttempt</h3>
+<pre class="signature"><code>StaleAttempt(WindowCloseState state, long long attempt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="WindowCloseResult.NotPending">
+<h3><span class="kind">variant</span> WindowCloseResult.NotPending</h3>
+<pre class="signature"><code>NotPending(WindowCloseState state, long long attempt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="WindowState">
+<h2><span class="kind">class</span> WindowState</h2>
+<pre class="signature"><code>class WindowState</code></pre>
+<p>Snapshot of native window geometry, exposure, focus and application activity.</p>
+<section class="symbol" id="WindowState.width">
+<h3><span class="kind">field</span> WindowState.width</h3>
+<pre class="signature"><code>public double width</code></pre>
+<p>Window content width in logical points, excluding the native frame.</p>
+</section>
+<section class="symbol" id="WindowState.height">
+<h3><span class="kind">field</span> WindowState.height</h3>
+<pre class="signature"><code>public double height</code></pre>
+<p>Window content height in logical points, excluding the native frame.</p>
+</section>
+<section class="symbol" id="WindowState.backingScale">
+<h3><span class="kind">field</span> WindowState.backingScale</h3>
+<pre class="signature"><code>public double backingScale</code></pre>
+<p>Physical pixels per logical unit in the window.</p>
+</section>
+<section class="symbol" id="WindowState.refreshRateMillihertz">
+<h3><span class="kind">field</span> WindowState.refreshRateMillihertz</h3>
+<pre class="signature"><code>public int refreshRateMillihertz</code></pre>
+<p>Display refresh rate in millihertz (for example 60000 or 120000), or 0 when unknown.</p>
+</section>
+<section class="symbol" id="WindowState.displayId">
+<h3><span class="kind">field</span> WindowState.displayId</h3>
+<pre class="signature"><code>public long long displayId</code></pre>
+<p>Platform display identifier for screen-change tracking, or 0 when unknown.</p>
+</section>
+<section class="symbol" id="WindowState.requestedVisible">
+<h3><span class="kind">field</span> WindowState.requestedVisible</h3>
+<pre class="signature"><code>public bool requestedVisible</code></pre>
+<p>Visibility requested by application code.</p>
+</section>
+<section class="symbol" id="WindowState.nativeVisible">
+<h3><span class="kind">field</span> WindowState.nativeVisible</h3>
+<pre class="signature"><code>public bool nativeVisible</code></pre>
+<p>Visibility reported by the native window provider.</p>
+</section>
+<section class="symbol" id="WindowState.minimized">
+<h3><span class="kind">field</span> WindowState.minimized</h3>
+<pre class="signature"><code>public bool minimized</code></pre>
+<p>Whether the window is minimized.</p>
+</section>
+<section class="symbol" id="WindowState.windowActive">
+<h3><span class="kind">field</span> WindowState.windowActive</h3>
+<pre class="signature"><code>public bool windowActive</code></pre>
+<p>Whether the window is active for input.</p>
+</section>
+<section class="symbol" id="WindowState.applicationActivity">
+<h3><span class="kind">field</span> WindowState.applicationActivity</h3>
+<pre class="signature"><code>public ApplicationActivity applicationActivity</code></pre>
+<p>Activity state of the owning application.</p>
+</section>
+<section class="symbol" id="WindowState.exposure">
+<h3><span class="kind">field</span> WindowState.exposure</h3>
+<pre class="signature"><code>public WindowExposure exposure</code></pre>
+<p>Current exposure of the containing window.</p>
+</section>
+<section class="symbol" id="WindowState.notExposedReason">
+<h3><span class="kind">field</span> WindowState.notExposedReason</h3>
+<pre class="signature"><code>public WindowExposureReason notExposedReason</code></pre>
+<p>Reason the window is currently unexposed.</p>
+</section>
+<section class="symbol" id="WindowState.presentable">
+<h3><span class="kind">field</span> WindowState.presentable</h3>
+<pre class="signature"><code>public bool presentable</code></pre>
+<p>Whether the window can currently present a frame.</p>
+</section>
+<section class="symbol" id="WindowState.stateRevision">
+<h3><span class="kind">field</span> WindowState.stateRevision</h3>
+<pre class="signature"><code>public long long stateRevision</code></pre>
+<p>Monotonic revision of this state snapshot.</p>
+</section>
+</section>
+<section class="symbol" id="DisplayFrameEvent">
+<h2><span class="kind">class</span> DisplayFrameEvent</h2>
+<pre class="signature"><code>class DisplayFrameEvent</code></pre>
+<p>Timing and display metadata delivered on each demand-driven OS display-link tick.</p>
+<section class="symbol" id="DisplayFrameEvent.timestampNs">
+<h3><span class="kind">field</span> DisplayFrameEvent.timestampNs</h3>
+<pre class="signature"><code>public unsigned long long timestampNs</code></pre>
+<p>Monotonic frame start timestamp in nanoseconds.</p>
+</section>
+<section class="symbol" id="DisplayFrameEvent.targetTimestampNs">
+<h3><span class="kind">field</span> DisplayFrameEvent.targetTimestampNs</h3>
+<pre class="signature"><code>public unsigned long long targetTimestampNs</code></pre>
+<p>Predicted monotonic presentation target timestamp in nanoseconds.</p>
+</section>
+<section class="symbol" id="DisplayFrameEvent.refreshRateMillihertz">
+<h3><span class="kind">field</span> DisplayFrameEvent.refreshRateMillihertz</h3>
+<pre class="signature"><code>public int refreshRateMillihertz</code></pre>
+<p>Active display refresh rate in millihertz (for example 60000, 120000, 144000, or 240000), or 0 when unknown.</p>
+</section>
+<section class="symbol" id="DisplayFrameEvent.displayScale">
+<h3><span class="kind">field</span> DisplayFrameEvent.displayScale</h3>
+<pre class="signature"><code>public double displayScale</code></pre>
+<p>Physical pixels per logical point on the window's active display.</p>
+</section>
+<section class="symbol" id="DisplayFrameEvent.sequence">
+<h3><span class="kind">field</span> DisplayFrameEvent.sequence</h3>
+<pre class="signature"><code>public unsigned long long sequence</code></pre>
+<p>Monotonically increasing display-frame sequence number for this window.</p>
+</section>
+<section class="symbol" id="DisplayFrameEvent.DisplayFrameEvent">
+<h3><span class="kind">constructor</span> DisplayFrameEvent.DisplayFrameEvent</h3>
+<pre class="signature"><code>public DisplayFrameEvent(unsigned long long timestampNs, unsigned long long targetTimestampNs, int refreshRateMillihertz, double displayScale, unsigned long long sequence)</code></pre>
+<p>Creates a display-frame event payload.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowDisplayFrameHandler">
+<h2><span class="kind">interface</span> IWindowDisplayFrameHandler</h2>
+<pre class="signature"><code>interface IWindowDisplayFrameHandler</code></pre>
+<p>Receives demand-driven OS display-link frame ticks on the UI thread.</p>
+<section class="symbol" id="IWindowDisplayFrameHandler.displayFrame">
+<h3><span class="kind">method</span> IWindowDisplayFrameHandler.displayFrame</h3>
+<pre class="signature"><code>@ui void displayFrame(DisplayFrameEvent event)</code></pre>
+<p>Invoked once per active display refresh interval while display frames are enabled for this window.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowKeyHandler">
+<h2><span class="kind">interface</span> IWindowKeyHandler</h2>
+<pre class="signature"><code>interface IWindowKeyHandler</code></pre>
+<p>Synchronous native key routing. True consumes the event; false preserves the platform's normal editor/command handling. Ownership is scope-bound.</p>
+<section class="symbol" id="IWindowKeyHandler.key">
+<h3><span class="kind">method</span> IWindowKeyHandler.key</h3>
+<pre class="signature"><code>@ui bool key(AppKeyboardEvent event)</code></pre>
+<p>Handles a keyboard event and reports whether it was consumed.</p>
+</section>
+</section>
+<section class="symbol" id="IWindow">
+<h2><span class="kind">interface</span> IWindow</h2>
+<pre class="signature"><code>interface IWindow</code></pre>
+<p>A window owns its attached root and descendants. Detach returns the same open root; surviving aliases observe subtree shutdown when the window closes. Dimensions are content-area logical points, excluding native window chrome. requestClose is reversible through its live handler; close is prompt-free final teardown. Repeated requests return the same pending transaction. show/hide notify state and eligibility; showAlert is a legacy nested loop, excluded from fairness and forbidden inside close-decision handlers.</p>
+<h4>Example: Attach content and show a native window</h4>
+<pre class="example"><code>import Library.UI.Native;
+
+GUI.initialize();
+var window = GUI.createWindow(&quot;Preview&quot;, 400.0, 260.0);
+window.attachRoot(GUI.createLabel(&quot;Preview ready&quot;));
+window.setMinimumContentSize(200.0, 100.0);
+window.show();
+GUI.close();</code></pre>
+<section class="symbol" id="IWindow.requestClose">
+<h3><span class="kind">method</span> IWindow.requestClose</h3>
+<pre class="signature"><code>IWindowCloseTransaction? requestClose(WindowCloseReason reason)</code></pre>
+<p>Starts a window-close request with the supplied reason.</p>
+</section>
+<section class="symbol" id="IWindow.onCloseRequested">
+<h3><span class="kind">method</span> IWindow.onCloseRequested</h3>
+<pre class="signature"><code>ICallbackRegistration onCloseRequested(IWindowCloseRequestHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler that receives a pending close transaction.</p>
+</section>
+<section class="symbol" id="IWindow.state">
+<h3><span class="kind">method</span> IWindow.state</h3>
+<pre class="signature"><code>WindowState state()</code></pre>
+<p>Returns the current window state snapshot.</p>
+</section>
+<section class="symbol" id="IWindow.onStateChanged">
+<h3><span class="kind">method</span> IWindow.onStateChanged</h3>
+<pre class="signature"><code>ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for subsequent window state snapshots.</p>
+</section>
+<section class="symbol" id="IWindow.onScreenChanged">
+<h3><span class="kind">method</span> IWindow.onScreenChanged</h3>
+<pre class="signature"><code>ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner)</code></pre>
+<p>Subscribes to display changes affecting this window (screen move, backing scale, or refresh rate).</p>
+</section>
+<section class="symbol" id="IWindow.isOpen">
+<h3><span class="kind">method</span> IWindow.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Reports whether the underlying native resource remains open.</p>
+</section>
+<section class="symbol" id="IWindow.title">
+<h3><span class="kind">method</span> IWindow.title</h3>
+<pre class="signature"><code>string title()</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="IWindow.setTitle">
+<h3><span class="kind">method</span> IWindow.setTitle</h3>
+<pre class="signature"><code>void setTitle(string title)</code></pre>
+<p>Updates the native title displayed to the user.</p>
+</section>
+<section class="symbol" id="IWindow.contentWidth">
+<h3><span class="kind">method</span> IWindow.contentWidth</h3>
+<pre class="signature"><code>double contentWidth()</code></pre>
+<p>Width of the full content area.</p>
+</section>
+<section class="symbol" id="IWindow.contentHeight">
+<h3><span class="kind">method</span> IWindow.contentHeight</h3>
+<pre class="signature"><code>double contentHeight()</code></pre>
+<p>Height of the full content area.</p>
+</section>
+<section class="symbol" id="IWindow.setContentSize">
+<h3><span class="kind">method</span> IWindow.setContentSize</h3>
+<pre class="signature"><code>void setContentSize(double width, double height)</code></pre>
+<p>Sets the content dimensions in logical units.</p>
+</section>
+<section class="symbol" id="IWindow.setMinimumContentSize">
+<h3><span class="kind">method</span> IWindow.setMinimumContentSize</h3>
+<pre class="signature"><code>void setMinimumContentSize(double width, double height)</code></pre>
+<p>Sets the smallest content width and height the window allows.</p>
+</section>
+<section class="symbol" id="IWindow.setDarkAppearance">
+<h3><span class="kind">method</span> IWindow.setDarkAppearance</h3>
+<pre class="signature"><code>void setDarkAppearance(bool dark)</code></pre>
+<p>Explicitly sets dark or light native window appearance.</p>
+</section>
+<section class="symbol" id="IWindow.inheritAppearance">
+<h3><span class="kind">method</span> IWindow.inheritAppearance</h3>
+<pre class="signature"><code>void inheritAppearance()</code></pre>
+<p>Restores the window appearance to follow the system theme.</p>
+</section>
+<section class="symbol" id="IWindow.root">
+<h3><span class="kind">method</span> IWindow.root</h3>
+<pre class="signature"><code>IView? root()</code></pre>
+<p>Returns the window's attached root view, when present.</p>
+</section>
+<section class="symbol" id="IWindow.attachRoot">
+<h3><span class="kind">method</span> IWindow.attachRoot</h3>
+<pre class="signature"><code>void attachRoot(IView view)</code></pre>
+<p>Installs the root view in the window's content area.</p>
+</section>
+<section class="symbol" id="IWindow.detachRoot">
+<h3><span class="kind">method</span> IWindow.detachRoot</h3>
+<pre class="signature"><code>IView? detachRoot()</code></pre>
+<p>Removes the window's root and returns the detached view.</p>
+</section>
+<section class="symbol" id="IWindow.show">
+<h3><span class="kind">method</span> IWindow.show</h3>
+<pre class="signature"><code>void show()</code></pre>
+<p>Requests native presentation of the window.</p>
+</section>
+<section class="symbol" id="IWindow.presentSheet">
+<h3><span class="kind">method</span> IWindow.presentSheet</h3>
+<pre class="signature"><code>void presentSheet(IWindow parent)</code></pre>
+<p>Presents this window as a nonblocking sheet attached to the supplied parent window.</p>
+</section>
+<section class="symbol" id="IWindow.hide">
+<h3><span class="kind">method</span> IWindow.hide</h3>
+<pre class="signature"><code>void hide()</code></pre>
+<p>Hides the window while preserving its native handle.</p>
+</section>
+<section class="symbol" id="IWindow.isVisible">
+<h3><span class="kind">method</span> IWindow.isVisible</h3>
+<pre class="signature"><code>bool isVisible()</code></pre>
+<p>Reports the visibility of the native object.</p>
+</section>
+<section class="symbol" id="IWindow.isFocused">
+<h3><span class="kind">method</span> IWindow.isFocused</h3>
+<pre class="signature"><code>bool isFocused()</code></pre>
+<p>Reports whether the native window currently holds focus.</p>
+</section>
+<section class="symbol" id="IWindow.showAlert">
+<h3><span class="kind">method</span> IWindow.showAlert</h3>
+<pre class="signature"><code>void showAlert(string title, string message)</code></pre>
+<p>Presents a native alert associated with this window.</p>
+</section>
+<section class="symbol" id="IWindow.confirm">
+<h3><span class="kind">method</span> IWindow.confirm</h3>
+<pre class="signature"><code>int confirm(string title, string message, Vector&lt;string&gt; buttons)</code></pre>
+<p>Shows a modal confirmation dialog with labeled buttons and returns the 0-based chosen button index, or -1 if dismissed.</p>
+</section>
+<section class="symbol" id="IWindow.onKey">
+<h3><span class="kind">method</span> IWindow.onKey</h3>
+<pre class="signature"><code>ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped receiver for keyboard input.</p>
+</section>
+<section class="symbol" id="IWindow.scope">
+<h3><span class="kind">method</span> IWindow.scope</h3>
+<pre class="signature"><code>CallbackScope scope()</code></pre>
+<p>Returns the window-owned callback scope, created lazily and retired automatically when the window closes.</p>
+</section>
+<section class="symbol" id="IWindow.onDisplayFrame">
+<h3><span class="kind">method</span> IWindow.onDisplayFrame</h3>
+<pre class="signature"><code>ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a demand-driven OS display-link frame handler under <code>owner</code>.</p>
+</section>
+<section class="symbol" id="IWindow.setDisplayFrameActive">
+<h3><span class="kind">method</span> IWindow.setDisplayFrameActive</h3>
+<pre class="signature"><code>void setDisplayFrameActive(bool active)</code></pre>
+<p>Enables or disables display-link frame delivery for this window; inactive windows idle at 0 Hz.</p>
+</section>
+<section class="symbol" id="IWindow.isDisplayFrameActive">
+<h3><span class="kind">method</span> IWindow.isDisplayFrameActive</h3>
+<pre class="signature"><code>bool isDisplayFrameActive()</code></pre>
+<p>Reports whether display-link frame delivery is currently enabled for this window.</p>
+</section>
+<section class="symbol" id="IWindow.close">
+<h3><span class="kind">method</span> IWindow.close</h3>
+<pre class="signature"><code>CallbackCancellation close()</code></pre>
+<p>Begins teardown of the window and its registrations.</p>
+</section>
+<section class="symbol" id="IWindow.pollClose">
+<h3><span class="kind">method</span> IWindow.pollClose</h3>
+<pre class="signature"><code>CallbackCancellation pollClose()</code></pre>
+<p>Returns the current completion state of pending native teardown.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowScreenHandler">
+<h2><span class="kind">interface</span> IWindowScreenHandler</h2>
+<pre class="signature"><code>interface IWindowScreenHandler</code></pre>
+<p>Receives display updates when a window moves across screens or display properties change.</p>
+<section class="symbol" id="IWindowScreenHandler.screenChanged">
+<h3><span class="kind">method</span> IWindowScreenHandler.screenChanged</h3>
+<pre class="signature"><code>@ui void screenChanged(WindowState state)</code></pre>
+<p>Delivers the updated window state snapshot.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowStateHandler">
+<h2><span class="kind">interface</span> IWindowStateHandler</h2>
+<pre class="signature"><code>interface IWindowStateHandler</code></pre>
+<p>Receives a fresh snapshot when native window state changes.</p>
+<section class="symbol" id="IWindowStateHandler.stateChanged">
+<h3><span class="kind">method</span> IWindowStateHandler.stateChanged</h3>
+<pre class="signature"><code>@ui void stateChanged(WindowState state)</code></pre>
+<p>Receives a new window state snapshot.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowCloseTransaction">
+<h2><span class="kind">interface</span> IWindowCloseTransaction</h2>
+<pre class="signature"><code>interface IWindowCloseTransaction</code></pre>
+<p>SAVE attempts are fresh and positive. Stale revisions never authorize close.</p>
+<section class="symbol" id="IWindowCloseTransaction.decide">
+<h3><span class="kind">method</span> IWindowCloseTransaction.decide</h3>
+<pre class="signature"><code>WindowCloseResult decide(WindowCloseDecision decision, long long documentRevision)</code></pre>
+<p>Responds to a pending close request with the selected close decision.</p>
+</section>
+<section class="symbol" id="IWindowCloseTransaction.completeSave">
+<h3><span class="kind">method</span> IWindowCloseTransaction.completeSave</h3>
+<pre class="signature"><code>WindowCloseResult completeSave(long long attempt, long long savedRevision, bool succeeded, string error)</code></pre>
+<p>Completes the save phase of a deferred close transaction.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>attempt</code></dt><dd>attempt number returned when the save decision was applied</dd>
+<dt><code>savedRevision</code></dt><dd>document revision represented by the completed save</dd>
+<dt><code>succeeded</code></dt><dd>whether the save finished successfully</dd>
+<dt><code>error</code></dt><dd>diagnostic supplied when the save failed</dd>
+</dl>
+<h4>Returns</h4>
+<p>the applied state or the reason this completion is stale or no longer pending</p>
+</section>
+<section class="symbol" id="IWindowCloseTransaction.state">
+<h3><span class="kind">method</span> IWindowCloseTransaction.state</h3>
+<pre class="signature"><code>WindowCloseState state()</code></pre>
+<p>Returns the current phase of this close request.</p>
+</section>
+</section>
+<section class="symbol" id="IWindowCloseRequestHandler">
+<h2><span class="kind">interface</span> IWindowCloseRequestHandler</h2>
+<pre class="signature"><code>interface IWindowCloseRequestHandler</code></pre>
+<p>Receives the transaction used to decide or defer a requested close.</p>
+<section class="symbol" id="IWindowCloseRequestHandler.closeRequested">
+<h3><span class="kind">method</span> IWindowCloseRequestHandler.closeRequested</h3>
+<pre class="signature"><code>@ui void closeRequested(IWindowCloseTransaction transaction)</code></pre>
+<p>Receives the pending close transaction for an application decision.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

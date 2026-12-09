@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealtimeClock · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li class="current"><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+<ul>
+<li><a href="../../Media/Realtime/MPSC.html">MPSC</a></li>
+<li><a href="../../Media/Realtime/OwnedBuffer.html">OwnedBuffer</a></li>
+<li><a href="../../Media/Realtime/RealtimeClock.html">RealtimeClock</a></li>
+<li><a href="../../Media/Realtime/SPSC.html">SPSC</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>RealtimeClock</h1>
+<p class="crumbs"><a href="../../Media/Realtime/index.html">Media.Realtime</a></p>
+<pre class="import"><code>import Library.Media.Realtime.RealtimeClock;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Immutable values that relate an audio device's frame count to a transport position: a frame rate, a playback speed and the mapping between the two clocks.</p>
+<p><code>RealtimeClockMapping</code> is for control and worker threads. It validates its inputs, bounds how far from its anchor it will project, detects overflow and clamps the result to the caller's range, and it reports each outcome as a <code>RealtimeClockMapResult</code> instead of through pointer outputs. Realtime callbacks may do the same arithmetic with private plain-data helpers. The values are immutable, so any thread may read them.</p>
+<h4>Example: A 48 kHz device driving a 96 kHz transport at half speed</h4>
+<pre class="example"><code>import Library.Media.Realtime.RealtimeClock;
+
+RealtimeClockMapping mapping = RealtimeClockMapping(1000LL, 5000LL, RealtimeFrameRate(48000), RealtimeFrameRate(96000), RealtimePlaybackSpeed(0.5), 2000LL, 1LL);
+RealtimeClockMapResult later = mapping.mapDeviceFrame(1480LL, 0LL, 100000LL);
+if (later.tag != RealtimeClockMapResult.Mapped || later.data.Mapped.frame != 5480LL) { return 1; }
+if (mapping.mapDeviceFrame(1480LL, 0LL, 5100LL).data.Mapped.frame != 5100LL) { return 1; }
+if (mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).tag != RealtimeClockMapResult.DeltaOutOfRange) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#RealtimeClockMapResult"><code>RealtimeClockMapResult</code></a> <span class="kind">enum class</span> The outcome of mapping a device frame to a transport position.</li>
+<li><a href="#RealtimeFrameRate"><code>RealtimeFrameRate</code></a> <span class="kind">class</span> A sample rate in frames per second, from 1 to 768,000.</li>
+<li><a href="#RealtimePlaybackSpeed"><code>RealtimePlaybackSpeed</code></a> <span class="kind">class</span> A playback speed as a multiple of normal speed, from 0.1 to 4.0.</li>
+<li><a href="#RealtimeClockMapping"><code>RealtimeClockMapping</code></a> <span class="kind">class</span> A straight-line mapping from a device's frame count to a transport position, anchored where the two were last known together.</li>
+</ul>
+<section class="symbol" id="RealtimeClockMapResult">
+<h2><span class="kind">enum class</span> RealtimeClockMapResult</h2>
+<pre class="signature"><code>enum class RealtimeClockMapResult</code></pre>
+<p>The outcome of mapping a device frame to a transport position.</p>
+<p>Test <code>tag</code> against a variant and read the frame from <code>data.Mapped.frame</code>.</p>
+<p class="see">See also: <a href="../../Media/Realtime/RealtimeClock.html#RealtimeClockMapping.mapDeviceFrame"><code>RealtimeClockMapping.mapDeviceFrame</code></a></p>
+<section class="symbol" id="RealtimeClockMapResult.Mapped">
+<h3><span class="kind">variant</span> RealtimeClockMapResult.Mapped</h3>
+<pre class="signature"><code>Mapped(long long frame)</code></pre>
+<p>The transport position, clamped to the caller's range.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>frame</code></dt><dd>the transport frame</dd>
+</dl>
+</section>
+<section class="symbol" id="RealtimeClockMapResult.InvalidArgument">
+<h3><span class="kind">variant</span> RealtimeClockMapResult.InvalidArgument</h3>
+<pre class="signature"><code>InvalidArgument</code></pre>
+<p>The device frame was negative or the range was empty.</p>
+</section>
+<section class="symbol" id="RealtimeClockMapResult.DeltaOutOfRange">
+<h3><span class="kind">variant</span> RealtimeClockMapResult.DeltaOutOfRange</h3>
+<pre class="signature"><code>DeltaOutOfRange</code></pre>
+<p>The device frame was further from the anchor than the mapping allows.</p>
+</section>
+<section class="symbol" id="RealtimeClockMapResult.Overflow">
+<h3><span class="kind">variant</span> RealtimeClockMapResult.Overflow</h3>
+<pre class="signature"><code>Overflow</code></pre>
+<p>The projected position does not fit in a <code>long long</code>.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeFrameRate">
+<h2><span class="kind">class</span> RealtimeFrameRate</h2>
+<pre class="signature"><code>class RealtimeFrameRate</code></pre>
+<p>A sample rate in frames per second, from 1 to 768,000.</p>
+<p>Two rates are equal when their values are.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.RealtimeClock;
+
+RealtimeFrameRate rate = RealtimeFrameRate(44100);
+if (rate.framesPerSecond() != 44100 || rate != RealtimeFrameRate(44100) || rate == RealtimeFrameRate(48000)) { return 1; }</code></pre>
+<section class="symbol" id="RealtimeFrameRate.RealtimeFrameRate">
+<h3><span class="kind">constructor</span> RealtimeFrameRate.RealtimeFrameRate</h3>
+<pre class="signature"><code>public RealtimeFrameRate(int framesPerSecond)</code></pre>
+<p>Makes a rate.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime frame rate&quot; when <code>framesPerSecond</code> is 0 or less, or above 768000</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeFrameRate.framesPerSecond">
+<h3><span class="kind">method</span> RealtimeFrameRate.framesPerSecond</h3>
+<pre class="signature"><code>public int framesPerSecond()</code></pre>
+<p>The rate.</p>
+<h4>Returns</h4>
+<p>frames per second</p>
+</section>
+</section>
+<section class="symbol" id="RealtimePlaybackSpeed">
+<h2><span class="kind">class</span> RealtimePlaybackSpeed</h2>
+<pre class="signature"><code>class RealtimePlaybackSpeed</code></pre>
+<p>A playback speed as a multiple of normal speed, from 0.1 to 4.0.</p>
+<p>Two speeds are equal when their values are exactly equal.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Realtime.RealtimeClock;
+
+RealtimePlaybackSpeed speed = RealtimePlaybackSpeed(1.5);
+if (speed.value() != 1.5 || speed != RealtimePlaybackSpeed(1.5)) { return 1; }</code></pre>
+<section class="symbol" id="RealtimePlaybackSpeed.RealtimePlaybackSpeed">
+<h3><span class="kind">constructor</span> RealtimePlaybackSpeed.RealtimePlaybackSpeed</h3>
+<pre class="signature"><code>public RealtimePlaybackSpeed(double value)</code></pre>
+<p>Makes a speed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the multiple of normal speed: 1.0 is normal, 0.5 half</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime playback speed&quot; when <code>value</code> is not finite, below 0.1 or above 4.0</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimePlaybackSpeed.value">
+<h3><span class="kind">method</span> RealtimePlaybackSpeed.value</h3>
+<pre class="signature"><code>public double value()</code></pre>
+<p>The speed.</p>
+<h4>Returns</h4>
+<p>the multiple of normal speed</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeClockMapping">
+<h2><span class="kind">class</span> RealtimeClockMapping</h2>
+<pre class="signature"><code>class RealtimeClockMapping</code></pre>
+<p>A straight-line mapping from a device's frame count to a transport position, anchored where the two were last known together.</p>
+<p>A device frame <code>d</code> maps to <code>anchorTransportFrame + (d - anchorDeviceFrame) * transportRate * speed / deviceRate</code>, with the product truncated toward zero, and then clamped to the range the caller passes. The mapping refuses device frames more than <code>maximumAbsoluteDeviceDelta</code> from its anchor, so a stale mapping cannot project far. A new anchor, rate or speed means a new mapping.</p>
+<p class="see">See also: <a href="../../Media/Realtime/RealtimeClock.html#RealtimeClockMapResult"><code>RealtimeClockMapResult</code></a></p>
+<section class="symbol" id="RealtimeClockMapping.RealtimeClockMapping">
+<h3><span class="kind">constructor</span> RealtimeClockMapping.RealtimeClockMapping</h3>
+<pre class="signature"><code>public RealtimeClockMapping(long long anchorDeviceFrame, long long anchorTransportFrame, RealtimeFrameRate deviceRate, RealtimeFrameRate transportRate, RealtimePlaybackSpeed speed, long long maximumAbsoluteDeviceDelta, long long generation)</code></pre>
+<p>Makes a mapping.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>anchorDeviceFrame</code></dt><dd>the device frame at the anchor, 0 or more</dd>
+<dt><code>anchorTransportFrame</code></dt><dd>the transport position at the anchor; may be negative</dd>
+<dt><code>deviceRate</code></dt><dd>the device's sample rate</dd>
+<dt><code>transportRate</code></dt><dd>the transport's rate, at most 384,000 frames per second</dd>
+<dt><code>speed</code></dt><dd>how fast the transport moves relative to the device</dd>
+<dt><code>maximumAbsoluteDeviceDelta</code></dt><dd>the furthest, in device frames, a mapped frame may be from the anchor in either direction; at least 1</dd>
+<dt><code>generation</code></dt><dd>a number the caller assigns to tell successive mappings apart, 0 or more; the mapping only stores it</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;invalid realtime clock mapping&quot; when an argument is null or out of the ranges above</li>
+</ul>
+</section>
+<section class="symbol" id="RealtimeClockMapping.anchorDeviceFrame">
+<h3><span class="kind">method</span> RealtimeClockMapping.anchorDeviceFrame</h3>
+<pre class="signature"><code>public long long anchorDeviceFrame()</code></pre>
+<p>The device frame at the anchor.</p>
+<h4>Returns</h4>
+<p>the frame given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.anchorTransportFrame">
+<h3><span class="kind">method</span> RealtimeClockMapping.anchorTransportFrame</h3>
+<pre class="signature"><code>public long long anchorTransportFrame()</code></pre>
+<p>The transport position at the anchor.</p>
+<h4>Returns</h4>
+<p>the position given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.deviceRate">
+<h3><span class="kind">method</span> RealtimeClockMapping.deviceRate</h3>
+<pre class="signature"><code>public RealtimeFrameRate deviceRate()</code></pre>
+<p>The device's sample rate.</p>
+<h4>Returns</h4>
+<p>the rate given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.transportRate">
+<h3><span class="kind">method</span> RealtimeClockMapping.transportRate</h3>
+<pre class="signature"><code>public RealtimeFrameRate transportRate()</code></pre>
+<p>The transport's rate.</p>
+<h4>Returns</h4>
+<p>the rate given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.speed">
+<h3><span class="kind">method</span> RealtimeClockMapping.speed</h3>
+<pre class="signature"><code>public RealtimePlaybackSpeed speed()</code></pre>
+<p>The playback speed.</p>
+<h4>Returns</h4>
+<p>the speed given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.maximumAbsoluteDeviceDelta">
+<h3><span class="kind">method</span> RealtimeClockMapping.maximumAbsoluteDeviceDelta</h3>
+<pre class="signature"><code>public long long maximumAbsoluteDeviceDelta()</code></pre>
+<p>The furthest a mapped device frame may be from the anchor.</p>
+<h4>Returns</h4>
+<p>the bound, in device frames</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.generation">
+<h3><span class="kind">method</span> RealtimeClockMapping.generation</h3>
+<pre class="signature"><code>public long long generation()</code></pre>
+<p>The caller's number for this mapping.</p>
+<h4>Returns</h4>
+<p>the generation given to the constructor</p>
+</section>
+<section class="symbol" id="RealtimeClockMapping.mapDeviceFrame">
+<h3><span class="kind">method</span> RealtimeClockMapping.mapDeviceFrame</h3>
+<pre class="signature"><code>public RealtimeClockMapResult mapDeviceFrame(long long observedDeviceFrame, long long minimumTransportFrame, long long maximumTransportFrame)</code></pre>
+<p>Maps a device frame to a transport position.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>observedDeviceFrame</code></dt><dd>the device frame to map, 0 or more</dd>
+<dt><code>minimumTransportFrame</code></dt><dd>the lowest position to return</dd>
+<dt><code>maximumTransportFrame</code></dt><dd>the highest position to return</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>Mapped</code> with the position clamped to the range; <code>InvalidArgument</code> for a negative device frame or a minimum above the maximum; <code>DeltaOutOfRange</code> when the frame is further from the anchor than <code>maximumAbsoluteDeviceDelta</code>; <code>Overflow</code> when the position does not fit in a <code>long long</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

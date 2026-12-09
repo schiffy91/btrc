@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li class="current"><a href="../../System/Terminal/index.html">System.Terminal</a>
+<ul>
+<li><a href="../../System/Terminal/Console.html">Console</a></li>
+<li><a href="../../System/Terminal/PTYProcess.html">PTYProcess</a></li>
+<li><a href="../../System/Terminal/Terminal.html">Terminal</a></li>
+<li><a href="../../System/Terminal/TerminalPasswordInput.html">TerminalPasswordInput</a></li>
+</ul>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Terminal</h1>
+<p class="crumbs"><a href="../../System/Terminal/index.html">System.Terminal</a></p>
+<pre class="import"><code>import Library.System.Terminal;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Line input, prompts and hidden password prompts on standard input, the visible size of the terminal on standard output, ANSI colour output and raw key input.</p>
+<p><code>[[package.providers]]</code> selects the host's implementation: termios, ioctl and the C library on the Unix platforms, and the Win32 console API on Windows, where console input arrives as UTF-16 and is returned as UTF-8. Input redirected from a file or a pipe is read the same bounded way on both. Every read blocks until its line or key arrives or input ends.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers have no OS pseudoterminal or raw TTY control.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Terminal;
+
+TerminalSize? size = Terminal.size();
+int columns = size == null ? 80 : size.columns;
+if (columns &lt;= 0) { return 1; }
+string title = &quot;build finished&quot;;
+if (Terminal.enableColors()) { print(f&quot;\x1b[32m{title}\x1b[0m&quot;); } else { print(title); }</code></pre>
+<ul class="contents">
+<li><a href="#TerminalSize"><code>TerminalSize</code></a> <span class="kind">class</span> The visible size of a terminal, in character cells.</li>
+<li><a href="#TerminalRawMode"><code>TerminalRawMode</code></a> <span class="kind">class</span> Raw key input from the terminal on standard input, until it is restored.</li>
+<li><a href="#Terminal"><code>Terminal</code></a> <span class="kind">class</span> Reads lines, prompts and keys from standard input and describes the terminal on standard output.</li>
+</ul>
+<section class="symbol" id="TerminalSize">
+<h2><span class="kind">class</span> TerminalSize</h2>
+<pre class="signature"><code>class TerminalSize</code></pre>
+<p>The visible size of a terminal, in character cells.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Terminal;
+
+TerminalSize size = TerminalSize(80, 24);
+if (size.columns * size.rows != 1920) { return 1; }</code></pre>
+<section class="symbol" id="TerminalSize.columns">
+<h3><span class="kind">field</span> TerminalSize.columns</h3>
+<pre class="signature"><code>public int columns</code></pre>
+<p>The width in columns.</p>
+</section>
+<section class="symbol" id="TerminalSize.rows">
+<h3><span class="kind">field</span> TerminalSize.rows</h3>
+<pre class="signature"><code>public int rows</code></pre>
+<p>The height in rows.</p>
+</section>
+<section class="symbol" id="TerminalSize.TerminalSize">
+<h3><span class="kind">constructor</span> TerminalSize.TerminalSize</h3>
+<pre class="signature"><code>public TerminalSize(int columns, int rows)</code></pre>
+<p>Holds a width and a height.</p>
+</section>
+</section>
+<section class="symbol" id="TerminalRawMode">
+<h2><span class="kind">class</span> TerminalRawMode</h2>
+<pre class="signature"><code>class TerminalRawMode</code></pre>
+<p>Raw key input from the terminal on standard input, until it is restored.</p>
+<p>Each key arrives as it is pressed, unechoed and without line editing, and the interrupt keys are ordinary input (Ctrl-C is the byte 3). Text arrives as UTF-8 and the arrow, function and editing keys as VT escape sequences (&quot;\x1b[A&quot; for the up arrow) on every platform. Output processing stays on, so &quot;\n&quot; still starts a new line. The terminal's previous mode comes back on <code>restore</code> or when the object is released, including on an exception path.</p>
+<h4>Example: Reading keys until q</h4>
+<pre class="example"><code>import Library.System.Terminal;
+
+TerminalRawMode? opened = Terminal.enterRawMode();
+if (opened == null) { return 0; }
+TerminalRawMode raw = opened;
+int key = raw.readByte();
+while (key != -1 &amp;&amp; key != 'q') {
+	print(f&quot;key {key}&quot;);
+	key = raw.readByte();
+}
+if (!raw.restore()) { return 1; }</code></pre>
+<section class="symbol" id="TerminalRawMode.TerminalRawMode">
+<h3><span class="kind">constructor</span> TerminalRawMode.TerminalRawMode</h3>
+<pre class="signature"><code>public TerminalRawMode(TerminalModeState saved)</code></pre>
+<p>Takes over a mode the provider has already switched; programs call <code>Terminal.enterRawMode</code> instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>saved</code></dt><dd>the terminal state to put back on <code>restore</code></dd>
+</dl>
+</section>
+<section class="symbol" id="TerminalRawMode.readByte">
+<h3><span class="kind">method</span> TerminalRawMode.readByte</h3>
+<pre class="signature"><code>public int readByte()</code></pre>
+<p>Reads the next byte of input, blocking until a key is pressed.</p>
+<p>A key that is several bytes (UTF-8 text or an escape sequence) comes back one byte per call. It reads the terminal directly, so bytes the C library already buffered for <code>stdin</code> (after a <code>Terminal.readLine</code>, say) are not seen.</p>
+<h4>Returns</h4>
+<p>the byte, 0 to 255; -1 at the end of input, on a read error or after <code>restore</code></p>
+</section>
+<section class="symbol" id="TerminalRawMode.restore">
+<h3><span class="kind">method</span> TerminalRawMode.restore</h3>
+<pre class="signature"><code>public bool restore()</code></pre>
+<p>Returns the terminal to the mode it had before raw input began.</p>
+<h4>Returns</h4>
+<p>true when the old mode is back, and on every call after the first; false when the terminal refused it</p>
+</section>
+<section class="symbol" id="TerminalRawMode.isActive">
+<h3><span class="kind">method</span> TerminalRawMode.isActive</h3>
+<pre class="signature"><code>public bool isActive()</code></pre>
+<p>Whether raw input is still on.</p>
+<h4>Returns</h4>
+<p>false after <code>restore</code></p>
+</section>
+</section>
+<section class="symbol" id="Terminal">
+<h2><span class="kind">class</span> Terminal</h2>
+<pre class="signature"><code>class Terminal</code></pre>
+<p>Reads lines, prompts and keys from standard input and describes the terminal on standard output.</p>
+<p>Every member is static.</p>
+<h4>Example: Asking for a name and a password</h4>
+<pre class="example"><code>import Library.System.Terminal;
+
+string name = Terminal.prompt(&quot;Name: &quot;);
+string password = Terminal.promptPassword(&quot;Password: &quot;);
+if (name.isEmpty() || password.isEmpty()) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/Terminal/Console.html"><code>Console</code></a>, <a href="../../System/Terminal/TerminalPasswordInput.html"><code>TerminalPasswordInput</code></a></p>
+<section class="symbol" id="Terminal.readLine">
+<h3><span class="kind">method</span> Terminal.readLine</h3>
+<pre class="signature"><code>class string readLine(int maxBytes = 1048576)</code></pre>
+<p>Reads one line from standard input, without its newline.</p>
+<p>Blocks until a newline or the end of input. At most <code>maxBytes</code> bytes are kept; the rest of a longer line is consumed and dropped, so memory stays bounded and the next read starts on the following line. Bytes that are not UTF-8 are replaced. On Unix a carriage return before the newline is kept; at a Windows console the CRLF that Enter sends is the terminator.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxBytes</code></dt><dd>the most bytes of the line to keep; 0 or less keeps none</dd>
+</dl>
+<h4>Returns</h4>
+<p>the line; &quot;&quot; for an empty line and at the end of input</p>
+</section>
+<section class="symbol" id="Terminal.prompt">
+<h3><span class="kind">method</span> Terminal.prompt</h3>
+<pre class="signature"><code>class string prompt(string label)</code></pre>
+<p>Writes a label to standard error and reads one line from standard input.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>label</code></dt><dd>the text to show, such as &quot;Name: &quot;; null shows nothing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the line as <code>readLine</code> returns it, up to 1 MiB</p>
+</section>
+<section class="symbol" id="Terminal.promptPassword">
+<h3><span class="kind">method</span> Terminal.promptPassword</h3>
+<pre class="signature"><code>class string promptPassword(string label)</code></pre>
+<p>Reads a password without echoing it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>label</code></dt><dd>the text to show on standard error</dd>
+</dl>
+<h4>Returns</h4>
+<p>the password, or &quot;&quot; when the prompt was interrupted or the line was longer than <code>TerminalPasswordInput.maxPasswordBytes</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TerminalPasswordInput: the console's echo could not be restored&quot; on Windows, when the console's input mode cannot be put back</li>
+</ul>
+<p class="see">See also: <a href="../../System/Terminal/TerminalPasswordInput.html#TerminalPasswordInput.prompt"><code>TerminalPasswordInput.prompt</code></a></p>
+</section>
+<section class="symbol" id="Terminal.size">
+<h3><span class="kind">method</span> Terminal.size</h3>
+<pre class="signature"><code>class TerminalSize? size()</code></pre>
+<p>The visible size of the terminal on standard output.</p>
+<p>On Windows this is the console window's size, not its scroll-back buffer's.</p>
+<h4>Returns</h4>
+<p>the size, or null when standard output is not a terminal or reports a zero size</p>
+</section>
+<section class="symbol" id="Terminal.enableColors">
+<h3><span class="kind">method</span> Terminal.enableColors</h3>
+<pre class="signature"><code>class bool enableColors()</code></pre>
+<p>Lets ANSI/VT escape sequences (colours, cursor movement) through to the terminals on standard output and standard error.</p>
+<p>A Unix terminal interprets them itself, so there this changes nothing and only answers. On Windows it turns on the console's virtual terminal processing for standard output and standard error.</p>
+<h4>Returns</h4>
+<p>true when standard output is a terminal that interprets the sequences; on Unix, false when <code>TERM</code> is unset or &quot;dumb&quot;</p>
+</section>
+<section class="symbol" id="Terminal.enterRawMode">
+<h3><span class="kind">method</span> Terminal.enterRawMode</h3>
+<pre class="signature"><code>class TerminalRawMode? enterRawMode()</code></pre>
+<p>Switches the terminal on standard input to raw key input.</p>
+<p>Input already typed is kept.</p>
+<h4>Returns</h4>
+<p>the raw mode, which restores the terminal when released; null when standard input is not a terminal or its mode cannot be changed</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

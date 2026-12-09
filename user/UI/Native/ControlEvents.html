@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ControlEvents · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ControlEvents</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ControlEvents;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Snapshots delivered by native controls after user interaction. The context records which model revision produced each value.</p>
+<ul class="contents">
+<li><a href="#ControlOrigin"><code>ControlOrigin</code></a> <span class="kind">enum</span> Owning snapshots. Generations, interactions and revisions never wrap. Receivers run after their native source returns, on the UI executor.</li>
+<li><a href="#ControlPhase"><code>ControlPhase</code></a> <span class="kind">enum</span> Stage of a native control edit, from draft or preview through commit or cancellation.</li>
+<li><a href="#ControlCancelReason"><code>ControlCancelReason</code></a> <span class="kind">enum</span> Records why a control interaction ended before commit.</li>
+<li><a href="#ControlEventContext"><code>ControlEventContext</code></a> <span class="kind">class</span> Identifies the originating control generation, interaction and model revision when delivering an event.</li>
+<li><a href="#TextControlEvent"><code>TextControlEvent</code></a> <span class="kind">class</span> Snapshot of text at a change, commit or cancellation, including input-method composition state.</li>
+<li><a href="#SelectOption"><code>SelectOption</code></a> <span class="kind">class</span> Native selector option with a stable key, visible title and availability flag.</li>
+<li><a href="#SelectAvailability"><code>SelectAvailability</code></a> <span class="kind">enum</span> Current availability of the data backing a native selector.</li>
+<li><a href="#SelectModel"><code>SelectModel</code></a> <span class="kind">class</span> Option list and selected key alongside any loading, empty or error status.</li>
+<li><a href="#SelectionControlEvent"><code>SelectionControlEvent</code></a> <span class="kind">class</span> Selection transition with the previous, proposed and accepted option keys.</li>
+<li><a href="#SliderRange"><code>SliderRange</code></a> <span class="kind">class</span> Numeric limits and step size for a native slider.</li>
+<li><a href="#SliderInputKind"><code>SliderInputKind</code></a> <span class="kind">enum</span> Identifies direct positioning, relative adjustment or an assistive value change.</li>
+<li><a href="#SliderControlEvent"><code>SliderControlEvent</code></a> <span class="kind">class</span> Slider interaction with its proposed value, range revision and input source.</li>
+<li><a href="#ScrollOffset"><code>ScrollOffset</code></a> <span class="kind">class</span> Horizontal and vertical displacement within scrollable content.</li>
+<li><a href="#ScrollRect"><code>ScrollRect</code></a> <span class="kind">class</span> Rectangular region in the scroll view's logical coordinates.</li>
+<li><a href="#ScrollControlEvent"><code>ScrollControlEvent</code></a> <span class="kind">class</span> Snapshot of a scroll view's offset and visible content rectangle.</li>
+</ul>
+<section class="symbol" id="ControlOrigin">
+<h2><span class="kind">enum</span> ControlOrigin</h2>
+<pre class="signature"><code>enum ControlOrigin</code></pre>
+<p>Owning snapshots. Generations, interactions and revisions never wrap. Receivers run after their native source returns, on the UI executor.</p>
+<section class="symbol" id="ControlOrigin.CONTROL_ORIGIN_USER">
+<h3><span class="kind">value</span> ControlOrigin.CONTROL_ORIGIN_USER</h3>
+<pre class="signature"><code>CONTROL_ORIGIN_USER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlOrigin.CONTROL_ORIGIN_MODEL">
+<h3><span class="kind">value</span> ControlOrigin.CONTROL_ORIGIN_MODEL</h3>
+<pre class="signature"><code>CONTROL_ORIGIN_MODEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlOrigin.CONTROL_ORIGIN_SYSTEM">
+<h3><span class="kind">value</span> ControlOrigin.CONTROL_ORIGIN_SYSTEM</h3>
+<pre class="signature"><code>CONTROL_ORIGIN_SYSTEM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ControlPhase">
+<h2><span class="kind">enum</span> ControlPhase</h2>
+<pre class="signature"><code>enum ControlPhase</code></pre>
+<p>Stage of a native control edit, from draft or preview through commit or cancellation.</p>
+<section class="symbol" id="ControlPhase.CONTROL_PHASE_DRAFT">
+<h3><span class="kind">value</span> ControlPhase.CONTROL_PHASE_DRAFT</h3>
+<pre class="signature"><code>CONTROL_PHASE_DRAFT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlPhase.CONTROL_PHASE_CHANGE">
+<h3><span class="kind">value</span> ControlPhase.CONTROL_PHASE_CHANGE</h3>
+<pre class="signature"><code>CONTROL_PHASE_CHANGE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlPhase.CONTROL_PHASE_PREVIEW">
+<h3><span class="kind">value</span> ControlPhase.CONTROL_PHASE_PREVIEW</h3>
+<pre class="signature"><code>CONTROL_PHASE_PREVIEW</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlPhase.CONTROL_PHASE_COMMIT">
+<h3><span class="kind">value</span> ControlPhase.CONTROL_PHASE_COMMIT</h3>
+<pre class="signature"><code>CONTROL_PHASE_COMMIT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlPhase.CONTROL_PHASE_CANCEL">
+<h3><span class="kind">value</span> ControlPhase.CONTROL_PHASE_CANCEL</h3>
+<pre class="signature"><code>CONTROL_PHASE_CANCEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ControlCancelReason">
+<h2><span class="kind">enum</span> ControlCancelReason</h2>
+<pre class="signature"><code>enum ControlCancelReason</code></pre>
+<p>Records why a control interaction ended before commit.</p>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_NONE">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_NONE</h3>
+<pre class="signature"><code>CONTROL_CANCEL_NONE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_ESCAPE">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_ESCAPE</h3>
+<pre class="signature"><code>CONTROL_CANCEL_ESCAPE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_CAPTURE_LOSS">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_CAPTURE_LOSS</h3>
+<pre class="signature"><code>CONTROL_CANCEL_CAPTURE_LOSS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_ELIGIBILITY_LOSS">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_ELIGIBILITY_LOSS</h3>
+<pre class="signature"><code>CONTROL_CANCEL_ELIGIBILITY_LOSS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_MODEL_REPLACEMENT">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_MODEL_REPLACEMENT</h3>
+<pre class="signature"><code>CONTROL_CANCEL_MODEL_REPLACEMENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_SOURCE_CLOSING">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_SOURCE_CLOSING</h3>
+<pre class="signature"><code>CONTROL_CANCEL_SOURCE_CLOSING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlCancelReason.CONTROL_CANCEL_PLATFORM_INTERRUPTION">
+<h3><span class="kind">value</span> ControlCancelReason.CONTROL_CANCEL_PLATFORM_INTERRUPTION</h3>
+<pre class="signature"><code>CONTROL_CANCEL_PLATFORM_INTERRUPTION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ControlEventContext">
+<h2><span class="kind">class</span> ControlEventContext</h2>
+<pre class="signature"><code>class ControlEventContext</code></pre>
+<p>Identifies the originating control generation, interaction and model revision when delivering an event.</p>
+<section class="symbol" id="ControlEventContext.generation">
+<h3><span class="kind">field</span> ControlEventContext.generation</h3>
+<pre class="signature"><code>public long long generation</code></pre>
+<p>Generation used to discard events from a previous lifetime.</p>
+</section>
+<section class="symbol" id="ControlEventContext.interaction">
+<h3><span class="kind">field</span> ControlEventContext.interaction</h3>
+<pre class="signature"><code>public long long interaction</code></pre>
+<p>Identifier shared by snapshots from one control interaction.</p>
+</section>
+<section class="symbol" id="ControlEventContext.sequence">
+<h3><span class="kind">field</span> ControlEventContext.sequence</h3>
+<pre class="signature"><code>public long long sequence</code></pre>
+<p>Sequence number used to order delivered snapshots.</p>
+</section>
+<section class="symbol" id="ControlEventContext.modelRevision">
+<h3><span class="kind">field</span> ControlEventContext.modelRevision</h3>
+<pre class="signature"><code>public long long modelRevision</code></pre>
+<p>Revision of the model when the event was captured.</p>
+</section>
+<section class="symbol" id="ControlEventContext.origin">
+<h3><span class="kind">field</span> ControlEventContext.origin</h3>
+<pre class="signature"><code>public ControlOrigin origin</code></pre>
+<p>Identifies whether the user, model or system initiated the event.</p>
+</section>
+</section>
+<section class="symbol" id="TextControlEvent">
+<h2><span class="kind">class</span> TextControlEvent</h2>
+<pre class="signature"><code>class TextControlEvent</code></pre>
+<p>Snapshot of text at a change, commit or cancellation, including input-method composition state.</p>
+<section class="symbol" id="TextControlEvent.context">
+<h3><span class="kind">field</span> TextControlEvent.context</h3>
+<pre class="signature"><code>public ControlEventContext context</code></pre>
+<p>Generation, interaction, ordering and revision information shared by the event.</p>
+</section>
+<section class="symbol" id="TextControlEvent.phase">
+<h3><span class="kind">field</span> TextControlEvent.phase</h3>
+<pre class="signature"><code>public ControlPhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="TextControlEvent.text">
+<h3><span class="kind">field</span> TextControlEvent.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p>Text displayed or edited by the control.</p>
+</section>
+<section class="symbol" id="TextControlEvent.composing">
+<h3><span class="kind">field</span> TextControlEvent.composing</h3>
+<pre class="signature"><code>public bool composing</code></pre>
+<p>Whether the text includes an active input-method composition.</p>
+</section>
+<section class="symbol" id="TextControlEvent.cancelReason">
+<h3><span class="kind">field</span> TextControlEvent.cancelReason</h3>
+<pre class="signature"><code>public ControlCancelReason cancelReason</code></pre>
+<p>Reason an interaction was cancelled, when present.</p>
+</section>
+</section>
+<section class="symbol" id="SelectOption">
+<h2><span class="kind">class</span> SelectOption</h2>
+<pre class="signature"><code>class SelectOption</code></pre>
+<p>Native selector option with a stable key, visible title and availability flag.</p>
+<section class="symbol" id="SelectOption.key">
+<h3><span class="kind">field</span> SelectOption.key</h3>
+<pre class="signature"><code>public string key</code></pre>
+<p>Stable option identifier preserved across changes to its title.</p>
+</section>
+<section class="symbol" id="SelectOption.title">
+<h3><span class="kind">field</span> SelectOption.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="SelectOption.enabled">
+<h3><span class="kind">field</span> SelectOption.enabled</h3>
+<pre class="signature"><code>public bool enabled</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+</section>
+<section class="symbol" id="SelectAvailability">
+<h2><span class="kind">enum</span> SelectAvailability</h2>
+<pre class="signature"><code>enum SelectAvailability</code></pre>
+<p>Current availability of the data backing a native selector.</p>
+<section class="symbol" id="SelectAvailability.SELECT_AVAILABILITY_READY">
+<h3><span class="kind">value</span> SelectAvailability.SELECT_AVAILABILITY_READY</h3>
+<pre class="signature"><code>SELECT_AVAILABILITY_READY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SelectAvailability.SELECT_AVAILABILITY_LOADING">
+<h3><span class="kind">value</span> SelectAvailability.SELECT_AVAILABILITY_LOADING</h3>
+<pre class="signature"><code>SELECT_AVAILABILITY_LOADING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SelectAvailability.SELECT_AVAILABILITY_EMPTY">
+<h3><span class="kind">value</span> SelectAvailability.SELECT_AVAILABILITY_EMPTY</h3>
+<pre class="signature"><code>SELECT_AVAILABILITY_EMPTY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SelectAvailability.SELECT_AVAILABILITY_ERROR">
+<h3><span class="kind">value</span> SelectAvailability.SELECT_AVAILABILITY_ERROR</h3>
+<pre class="signature"><code>SELECT_AVAILABILITY_ERROR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SelectModel">
+<h2><span class="kind">class</span> SelectModel</h2>
+<pre class="signature"><code>class SelectModel</code></pre>
+<p>Option list and selected key alongside any loading, empty or error status.</p>
+<h4>Example: Build a native selector model</h4>
+<pre class="example"><code>import Library.UI.Native.ControlEvents;
+
+var option = SelectOption();
+option.key = &quot;daily&quot;;
+option.title = &quot;Daily&quot;;
+option.enabled = true;
+var model = SelectModel();
+model.options = [option];
+model.selectedKey = option.key;
+model.availability = SELECT_AVAILABILITY_READY;</code></pre>
+<section class="symbol" id="SelectModel.options">
+<h3><span class="kind">field</span> SelectModel.options</h3>
+<pre class="signature"><code>public Vector&lt;SelectOption&gt; options</code></pre>
+<p>Choices in presentation order.</p>
+</section>
+<section class="symbol" id="SelectModel.selectedKey">
+<h3><span class="kind">field</span> SelectModel.selectedKey</h3>
+<pre class="signature"><code>public string? selectedKey</code></pre>
+<p>Stable key of the selected option, or null when none is selected.</p>
+</section>
+<section class="symbol" id="SelectModel.availability">
+<h3><span class="kind">field</span> SelectModel.availability</h3>
+<pre class="signature"><code>public SelectAvailability availability</code></pre>
+<p>Loading, ready, empty or error state of the option list.</p>
+</section>
+<section class="symbol" id="SelectModel.statusText">
+<h3><span class="kind">field</span> SelectModel.statusText</h3>
+<pre class="signature"><code>public string statusText</code></pre>
+<p>User-facing description of the option list's current availability.</p>
+</section>
+</section>
+<section class="symbol" id="SelectionControlEvent">
+<h2><span class="kind">class</span> SelectionControlEvent</h2>
+<pre class="signature"><code>class SelectionControlEvent</code></pre>
+<p>Selection transition with the previous, proposed and accepted option keys.</p>
+<section class="symbol" id="SelectionControlEvent.context">
+<h3><span class="kind">field</span> SelectionControlEvent.context</h3>
+<pre class="signature"><code>public ControlEventContext context</code></pre>
+<p>Generation, interaction, ordering and revision information shared by the event.</p>
+</section>
+<section class="symbol" id="SelectionControlEvent.phase">
+<h3><span class="kind">field</span> SelectionControlEvent.phase</h3>
+<pre class="signature"><code>public ControlPhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="SelectionControlEvent.previousKey">
+<h3><span class="kind">field</span> SelectionControlEvent.previousKey</h3>
+<pre class="signature"><code>public string? previousKey</code></pre>
+<p>Option selected before this interaction.</p>
+</section>
+<section class="symbol" id="SelectionControlEvent.candidateKey">
+<h3><span class="kind">field</span> SelectionControlEvent.candidateKey</h3>
+<pre class="signature"><code>public string? candidateKey</code></pre>
+<p>Option proposed by the current interaction.</p>
+</section>
+<section class="symbol" id="SelectionControlEvent.acceptedKey">
+<h3><span class="kind">field</span> SelectionControlEvent.acceptedKey</h3>
+<pre class="signature"><code>public string? acceptedKey</code></pre>
+<p>Option retained after processing the change.</p>
+</section>
+<section class="symbol" id="SelectionControlEvent.cancelReason">
+<h3><span class="kind">field</span> SelectionControlEvent.cancelReason</h3>
+<pre class="signature"><code>public ControlCancelReason cancelReason</code></pre>
+<p>Reason an interaction was cancelled, when present.</p>
+</section>
+</section>
+<section class="symbol" id="SliderRange">
+<h2><span class="kind">class</span> SliderRange</h2>
+<pre class="signature"><code>class SliderRange</code></pre>
+<p>Numeric limits and step size for a native slider.</p>
+<section class="symbol" id="SliderRange.minimum">
+<h3><span class="kind">field</span> SliderRange.minimum</h3>
+<pre class="signature"><code>public double minimum</code></pre>
+<p>Lowest allowed value.</p>
+</section>
+<section class="symbol" id="SliderRange.maximum">
+<h3><span class="kind">field</span> SliderRange.maximum</h3>
+<pre class="signature"><code>public double maximum</code></pre>
+<p>Highest allowed value.</p>
+</section>
+<section class="symbol" id="SliderRange.step">
+<h3><span class="kind">field</span> SliderRange.step</h3>
+<pre class="signature"><code>public double step</code></pre>
+<p>Distance between adjacent slider values.</p>
+</section>
+</section>
+<section class="symbol" id="SliderInputKind">
+<h2><span class="kind">enum</span> SliderInputKind</h2>
+<pre class="signature"><code>enum SliderInputKind</code></pre>
+<p>Identifies direct positioning, relative adjustment or an assistive value change.</p>
+<section class="symbol" id="SliderInputKind.SLIDER_INPUT_ABSOLUTE_POINTER">
+<h3><span class="kind">value</span> SliderInputKind.SLIDER_INPUT_ABSOLUTE_POINTER</h3>
+<pre class="signature"><code>SLIDER_INPUT_ABSOLUTE_POINTER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SliderInputKind.SLIDER_INPUT_RELATIVE_ADJUSTMENT">
+<h3><span class="kind">value</span> SliderInputKind.SLIDER_INPUT_RELATIVE_ADJUSTMENT</h3>
+<pre class="signature"><code>SLIDER_INPUT_RELATIVE_ADJUSTMENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SliderInputKind.SLIDER_INPUT_ABSOLUTE_ASSISTIVE">
+<h3><span class="kind">value</span> SliderInputKind.SLIDER_INPUT_ABSOLUTE_ASSISTIVE</h3>
+<pre class="signature"><code>SLIDER_INPUT_ABSOLUTE_ASSISTIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SliderControlEvent">
+<h2><span class="kind">class</span> SliderControlEvent</h2>
+<pre class="signature"><code>class SliderControlEvent</code></pre>
+<p>Slider interaction with its proposed value, range revision and input source.</p>
+<section class="symbol" id="SliderControlEvent.context">
+<h3><span class="kind">field</span> SliderControlEvent.context</h3>
+<pre class="signature"><code>public ControlEventContext context</code></pre>
+<p>Generation, interaction, ordering and revision information shared by the event.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.phase">
+<h3><span class="kind">field</span> SliderControlEvent.phase</h3>
+<pre class="signature"><code>public ControlPhase phase</code></pre>
+<p>Current phase of the input or control interaction.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.value">
+<h3><span class="kind">field</span> SliderControlEvent.value</h3>
+<pre class="signature"><code>public double value</code></pre>
+<p>Numeric value at the time of the interaction.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.rangeRevision">
+<h3><span class="kind">field</span> SliderControlEvent.rangeRevision</h3>
+<pre class="signature"><code>public long long rangeRevision</code></pre>
+<p>Revision of the range used to interpret the value.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.input">
+<h3><span class="kind">field</span> SliderControlEvent.input</h3>
+<pre class="signature"><code>public SliderInputKind input</code></pre>
+<p>Input mechanism responsible for the adjustment.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.adjustment">
+<h3><span class="kind">field</span> SliderControlEvent.adjustment</h3>
+<pre class="signature"><code>public UIRangeAdjustment adjustment</code></pre>
+<p>Relative adjustment selected by the input source.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.count">
+<h3><span class="kind">field</span> SliderControlEvent.count</h3>
+<pre class="signature"><code>public int count</code></pre>
+<p>Number of relative adjustments requested in this event.</p>
+</section>
+<section class="symbol" id="SliderControlEvent.cancelReason">
+<h3><span class="kind">field</span> SliderControlEvent.cancelReason</h3>
+<pre class="signature"><code>public ControlCancelReason cancelReason</code></pre>
+<p>Reason an interaction was cancelled, when present.</p>
+</section>
+</section>
+<section class="symbol" id="ScrollOffset">
+<h2><span class="kind">class</span> ScrollOffset</h2>
+<pre class="signature"><code>class ScrollOffset</code></pre>
+<p>Horizontal and vertical displacement within scrollable content.</p>
+<section class="symbol" id="ScrollOffset.x">
+<h3><span class="kind">field</span> ScrollOffset.x</h3>
+<pre class="signature"><code>public double x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrollOffset.y">
+<h3><span class="kind">field</span> ScrollOffset.y</h3>
+<pre class="signature"><code>public double y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+</section>
+<section class="symbol" id="ScrollRect">
+<h2><span class="kind">class</span> ScrollRect</h2>
+<pre class="signature"><code>class ScrollRect</code></pre>
+<p>Rectangular region in the scroll view's logical coordinates.</p>
+<section class="symbol" id="ScrollRect.x">
+<h3><span class="kind">field</span> ScrollRect.x</h3>
+<pre class="signature"><code>public double x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrollRect.y">
+<h3><span class="kind">field</span> ScrollRect.y</h3>
+<pre class="signature"><code>public double y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ScrollRect.width">
+<h3><span class="kind">field</span> ScrollRect.width</h3>
+<pre class="signature"><code>public double width</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ScrollRect.height">
+<h3><span class="kind">field</span> ScrollRect.height</h3>
+<pre class="signature"><code>public double height</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+</section>
+<section class="symbol" id="ScrollControlEvent">
+<h2><span class="kind">class</span> ScrollControlEvent</h2>
+<pre class="signature"><code>class ScrollControlEvent</code></pre>
+<p>Snapshot of a scroll view's offset and visible content rectangle.</p>
+<section class="symbol" id="ScrollControlEvent.context">
+<h3><span class="kind">field</span> ScrollControlEvent.context</h3>
+<pre class="signature"><code>public ControlEventContext context</code></pre>
+<p>Generation, interaction, ordering and revision information shared by the event.</p>
+</section>
+<section class="symbol" id="ScrollControlEvent.offset">
+<h3><span class="kind">field</span> ScrollControlEvent.offset</h3>
+<pre class="signature"><code>public ScrollOffset offset</code></pre>
+<p>Scroll position at the time of delivery.</p>
+</section>
+<section class="symbol" id="ScrollControlEvent.visibleRect">
+<h3><span class="kind">field</span> ScrollControlEvent.visibleRect</h3>
+<pre class="signature"><code>public ScrollRect visibleRect</code></pre>
+<p>Rectangle of content visible at that scroll position.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

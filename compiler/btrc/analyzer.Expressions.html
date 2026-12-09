@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.Expressions · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.Expressions</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ExpressionTypeResolver"><code>ExpressionTypeResolver</code></a> <span class="kind">class</span> </li>
+<li><a href="#LambdaFreeNames"><code>LambdaFreeNames</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ExpressionTypeResolver">
+<h2><span class="kind">class</span> ExpressionTypeResolver</h2>
+<pre class="signature"><code>class ExpressionTypeResolver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ExpressionTypeResolver.analyzed">
+<h3><span class="kind">field</span> ExpressionTypeResolver.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.hostedAbi">
+<h3><span class="kind">field</span> ExpressionTypeResolver.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.operators">
+<h3><span class="kind">field</span> ExpressionTypeResolver.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.types">
+<h3><span class="kind">field</span> ExpressionTypeResolver.types</h3>
+<pre class="signature"><code>private SemanticTypeSystem types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.declarations">
+<h3><span class="kind">field</span> ExpressionTypeResolver.declarations</h3>
+<pre class="signature"><code>private DeclarationRegistry declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.gpuValues">
+<h3><span class="kind">field</span> ExpressionTypeResolver.gpuValues</h3>
+<pre class="signature"><code>public GpuValueSemantics gpuValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.gpuCalls">
+<h3><span class="kind">field</span> ExpressionTypeResolver.gpuCalls</h3>
+<pre class="signature"><code>private GpuTypedCalls gpuCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.memoEnabled">
+<h3><span class="kind">field</span> ExpressionTypeResolver.memoEnabled</h3>
+<pre class="signature"><code>private bool memoEnabled</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.memoKnown">
+<h3><span class="kind">field</span> ExpressionTypeResolver.memoKnown</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; memoKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.memoValues">
+<h3><span class="kind">field</span> ExpressionTypeResolver.memoValues</h3>
+<pre class="signature"><code>private Map&lt;Node, Node&gt; memoValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawKnown">
+<h3><span class="kind">field</span> ExpressionTypeResolver.rawKnown</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; rawKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawValues">
+<h3><span class="kind">field</span> ExpressionTypeResolver.rawValues</h3>
+<pre class="signature"><code>private Map&lt;Node, Node&gt; rawValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.activeWeakBindings">
+<h3><span class="kind">field</span> ExpressionTypeResolver.activeWeakBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt;? activeWeakBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.activeLocalBindings">
+<h3><span class="kind">field</span> ExpressionTypeResolver.activeLocalBindings</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt;? activeLocalBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ExpressionTypeResolver">
+<h3><span class="kind">constructor</span> ExpressionTypeResolver.ExpressionTypeResolver</h3>
+<pre class="signature"><code>public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations, GpuTypedCalls gpuCalls)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.richEnumVariant">
+<h3><span class="kind">method</span> ExpressionTypeResolver.richEnumVariant</h3>
+<pre class="signature"><code>private Node? richEnumVariant(string enumName, string variantName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.copyTypes">
+<h3><span class="kind">method</span> ExpressionTypeResolver.copyTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; copyTypes(Map&lt;string, Node&gt; source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rangeForm">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rangeForm</h3>
+<pre class="signature"><code>private bool rangeForm(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.iterableMethod">
+<h3><span class="kind">method</span> ExpressionTypeResolver.iterableMethod</h3>
+<pre class="signature"><code>private Node? iterableMethod(Node iterableType, string name, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.iterableResolvedType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.iterableResolvedType</h3>
+<pre class="signature"><code>private Node iterableResolvedType(Node declared, Node iterableType, string methodName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.infer">
+<h3><span class="kind">method</span> ExpressionTypeResolver.infer</h3>
+<pre class="signature"><code>public Node? infer(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferRaw">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferRaw</h3>
+<pre class="signature"><code>public Node? inferRaw(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferSpecialization">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferSpecialization</h3>
+<pre class="signature"><code>public Node? inferSpecialization(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferSpecializationWithoutMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferSpecializationWithoutMemo</h3>
+<pre class="signature"><code>public Node? inferSpecializationWithoutMemo(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.lambdaType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.lambdaType</h3>
+<pre class="signature"><code>public Node lambdaType(Node lambda, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.lambdaReturnType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.lambdaReturnType</h3>
+<pre class="signature"><code>public Node lambdaReturnType(Node lambda, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.beginMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.beginMemo</h3>
+<pre class="signature"><code>public void beginMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.disableMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.disableMemo</h3>
+<pre class="signature"><code>public void disableMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.beginScopedMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.beginScopedMemo</h3>
+<pre class="signature"><code>public bool beginScopedMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.endScopedMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.endScopedMemo</h3>
+<pre class="signature"><code>public void endScopedMemo(bool owned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.argumentTypes">
+<h3><span class="kind">method</span> ExpressionTypeResolver.argumentTypes</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; argumentTypes(Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.gpuCallForm">
+<h3><span class="kind">method</span> ExpressionTypeResolver.gpuCallForm</h3>
+<pre class="signature"><code>public string gpuCallForm(Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.gpuCallOperation">
+<h3><span class="kind">method</span> ExpressionTypeResolver.gpuCallOperation</h3>
+<pre class="signature"><code>public GpuCpuOperation? gpuCallOperation(Node call, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.genericArgumentType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.genericArgumentType</h3>
+<pre class="signature"><code>public Node? genericArgumentType(Node argument, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferGenericConstructorCall">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferGenericConstructorCall</h3>
+<pre class="signature"><code>private Node? inferGenericConstructorCall(Node call, string name, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferGlobals">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferGlobals</h3>
+<pre class="signature"><code>public void inferGlobals(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryIsNullLiteral">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryIsNullLiteral</h3>
+<pre class="signature"><code>private class bool ternaryIsNullLiteral(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryStablePath">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryStablePath</h3>
+<pre class="signature"><code>private class string ternaryStablePath(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryPathCovers">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryPathCovers</h3>
+<pre class="signature"><code>private class bool ternaryPathCovers(string assigned, string fact)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryUnitePaths">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryUnitePaths</h3>
+<pre class="signature"><code>private class Map&lt;string, bool&gt; ternaryUnitePaths(Map&lt;string, bool&gt; left, Map&lt;string, bool&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryIntersectPaths">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryIntersectPaths</h3>
+<pre class="signature"><code>private class Map&lt;string, bool&gt; ternaryIntersectPaths(Map&lt;string, bool&gt; left, Map&lt;string, bool&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryPathsSurviving">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryPathsSurviving</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ternaryPathsSurviving(Map&lt;string, bool&gt; paths, Node? expression, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryPathHasWeak">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryPathHasWeak</h3>
+<pre class="signature"><code>private bool ternaryPathHasWeak(Node? expr, Analyzed a, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.ternaryConditionNonnullPaths">
+<h3><span class="kind">method</span> ExpressionTypeResolver.ternaryConditionNonnullPaths</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ternaryConditionNonnullPaths(Node? root, bool truth, Analyzed a, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.isNullablePointerValue">
+<h3><span class="kind">method</span> ExpressionTypeResolver.isNullablePointerValue</h3>
+<pre class="signature"><code>private bool isNullablePointerValue(Node? typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferTernaryBranchType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferTernaryBranchType</h3>
+<pre class="signature"><code>private Node? inferTernaryBranchType(Node? branch, Map&lt;string, bool&gt; narrowedPaths, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferTernaryTypeWithNarrowing">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferTernaryTypeWithNarrowing</h3>
+<pre class="signature"><code>private Node? inferTernaryTypeWithNarrowing(Node node, Map&lt;string, bool&gt; narrowedPaths, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.classUpcastTarget">
+<h3><span class="kind">method</span> ExpressionTypeResolver.classUpcastTarget</h3>
+<pre class="signature"><code>private bool classUpcastTarget(Node source, Node target, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.emptyContextualLiteralNode">
+<h3><span class="kind">method</span> ExpressionTypeResolver.emptyContextualLiteralNode</h3>
+<pre class="signature"><code>private bool emptyContextualLiteralNode(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.nonBoolNumericScalar">
+<h3><span class="kind">method</span> ExpressionTypeResolver.nonBoolNumericScalar</h3>
+<pre class="signature"><code>private bool nonBoolNumericScalar(Node? typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferredLiteralPartType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferredLiteralPartType</h3>
+<pre class="signature"><code>private Node? inferredLiteralPartType(Vector&lt;Node&gt; parts, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.boolScalar">
+<h3><span class="kind">method</span> ExpressionTypeResolver.boolScalar</h3>
+<pre class="signature"><code>private bool boolScalar(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.binaryTypeFromOperands">
+<h3><span class="kind">method</span> ExpressionTypeResolver.binaryTypeFromOperands</h3>
+<pre class="signature"><code>private Node? binaryTypeFromOperands(Node expression, Node? leftOperandType, Node? rightOperandType, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.appendBinaryType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.appendBinaryType</h3>
+<pre class="signature"><code>private void appendBinaryType(Node? value, Vector&lt;Node&gt; values, Vector&lt;bool&gt; present)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.popBinaryType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.popBinaryType</h3>
+<pre class="signature"><code>private Node? popBinaryType(Vector&lt;Node&gt; values, Vector&lt;bool&gt; present)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.appendMemoizedBinaryType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.appendMemoizedBinaryType</h3>
+<pre class="signature"><code>private bool appendMemoizedBinaryType(Node expression, Vector&lt;Node&gt; values, Vector&lt;bool&gt; present)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rememberBinaryType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rememberBinaryType</h3>
+<pre class="signature"><code>private void rememberBinaryType(Node expression, Node? value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.appendBinaryOperand">
+<h3><span class="kind">method</span> ExpressionTypeResolver.appendBinaryOperand</h3>
+<pre class="signature"><code>private void appendBinaryOperand(Node? operand, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes, Vector&lt;Node&gt; expressions, Vector&lt;int&gt; stages, Vector&lt;Node&gt; values, Vector&lt;bool&gt; present)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferBinaryType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferBinaryType</h3>
+<pre class="signature"><code>private Node? inferBinaryType(Node root, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.identifierValueType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.identifierValueType</h3>
+<pre class="signature"><code>private Node identifierValueType(Node declared, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferTypeRaw">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferTypeRaw</h3>
+<pre class="signature"><code>private Node? inferTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferUnrefinedTypeRaw">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferUnrefinedTypeRaw</h3>
+<pre class="signature"><code>private Node? inferUnrefinedTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferTypeRawMemoized">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferTypeRawMemoized</h3>
+<pre class="signature"><code>private Node? inferTypeRawMemoized(Node? node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferType</h3>
+<pre class="signature"><code>private Node? inferType(Node? node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferSpecializationTypeUnmemoized">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferSpecializationTypeUnmemoized</h3>
+<pre class="signature"><code>private Node? inferSpecializationTypeUnmemoized(Node? node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.collectionLiteralArgument">
+<h3><span class="kind">method</span> ExpressionTypeResolver.collectionLiteralArgument</h3>
+<pre class="signature"><code>private Node collectionLiteralArgument(Node inferred, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.collectionLiteralType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.collectionLiteralType</h3>
+<pre class="signature"><code>private Node collectionLiteralType(string base, Vector&lt;Node&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.lambdaFnPtrType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.lambdaFnPtrType</h3>
+<pre class="signature"><code>private Node lambdaFnPtrType(Node node, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.collectIdentifiers">
+<h3><span class="kind">method</span> ExpressionTypeResolver.collectIdentifiers</h3>
+<pre class="signature"><code>class void collectIdentifiers(Node? n, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.collectIdentifiersList">
+<h3><span class="kind">method</span> ExpressionTypeResolver.collectIdentifiersList</h3>
+<pre class="signature"><code>class void collectIdentifiersList(Vector&lt;Node&gt; xs, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.beginExpressionInferenceMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.beginExpressionInferenceMemo</h3>
+<pre class="signature"><code>private void beginExpressionInferenceMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.disableExpressionInferenceMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.disableExpressionInferenceMemo</h3>
+<pre class="signature"><code>private void disableExpressionInferenceMemo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferDeepReceiversFirst">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferDeepReceiversFirst</h3>
+<pre class="signature"><code>private void inferDeepReceiversFirst(Node node, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.chainReceiver">
+<h3><span class="kind">method</span> ExpressionTypeResolver.chainReceiver</h3>
+<pre class="signature"><code>private Node? chainReceiver(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.forgetMemoizedType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.forgetMemoizedType</h3>
+<pre class="signature"><code>public void forgetMemoizedType(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferSpecializationType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferSpecializationType</h3>
+<pre class="signature"><code>private Node? inferSpecializationType(Node? node, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferSpecializationTypeWithoutMemo">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferSpecializationTypeWithoutMemo</h3>
+<pre class="signature"><code>private Node? inferSpecializationTypeWithoutMemo(Node? node, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.lambdaVoidType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.lambdaVoidType</h3>
+<pre class="signature"><code>private Node lambdaVoidType()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferredLambdaReturnInBlock">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferredLambdaReturnInBlock</h3>
+<pre class="signature"><code>private Node? inferredLambdaReturnInBlock(Node? block, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; outerVars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferredLambdaReturnInElse">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferredLambdaReturnInElse</h3>
+<pre class="signature"><code>private Node? inferredLambdaReturnInElse(Node? elseNode, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferredLambdaReturnInStatement">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferredLambdaReturnInStatement</h3>
+<pre class="signature"><code>private Node? inferredLambdaReturnInStatement(Node statement, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.inferredLambdaReturnType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.inferredLambdaReturnType</h3>
+<pre class="signature"><code>private Node inferredLambdaReturnType(Node lambda, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; outerVars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionCarrierType">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionCarrierType</h3>
+<pre class="signature"><code>class bool rawProjectionCarrierType(Node? typeExpr, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionDirectStorage">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionDirectStorage</h3>
+<pre class="signature"><code>class bool rawProjectionDirectStorage(Node? expression, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionLeaf">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionLeaf</h3>
+<pre class="signature"><code>class RawProjectionCarrier rawProjectionLeaf(Node expression, bool directStorage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionChoice">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionChoice</h3>
+<pre class="signature"><code>class RawProjectionCarrier rawProjectionChoice(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionAddBranch">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionAddBranch</h3>
+<pre class="signature"><code>class void rawProjectionAddBranch(RawProjectionCarrier choice, RawProjectionCarrier? branch)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionCarrier">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionCarrier</h3>
+<pre class="signature"><code>class RawProjectionCarrier? rawProjectionCarrier(Node? expression, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionCarrierImpl">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionCarrierImpl</h3>
+<pre class="signature"><code>class RawProjectionCarrier? rawProjectionCarrierImpl(Node? expression, bool addressed, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionStorageRoot">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionStorageRoot</h3>
+<pre class="signature"><code>class RawProjectionStorageRoot? rawProjectionStorageRoot(RawProjectionCarrier carrier, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionStorageRootExpr">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionStorageRootExpr</h3>
+<pre class="signature"><code>class RawProjectionStorageRoot? rawProjectionStorageRootExpr(Node? expression, bool directStorage, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionStructName">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionStructName</h3>
+<pre class="signature"><code>class string rawProjectionStructName(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionCarrierHasStorage">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionCarrierHasStorage</h3>
+<pre class="signature"><code>class bool rawProjectionCarrierHasStorage(RawProjectionCarrier carrier, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionTypeResolver.rawProjectionFirstBranchStorageChoice">
+<h3><span class="kind">method</span> ExpressionTypeResolver.rawProjectionFirstBranchStorageChoice</h3>
+<pre class="signature"><code>class Node? rawProjectionFirstBranchStorageChoice(RawProjectionCarrier? carrier, RawProjectionCarrierContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="LambdaFreeNames">
+<h2><span class="kind">class</span> LambdaFreeNames</h2>
+<pre class="signature"><code>class LambdaFreeNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="LambdaFreeNames.scopes">
+<h3><span class="kind">field</span> LambdaFreeNames.scopes</h3>
+<pre class="signature"><code>private Vector&lt;Map&lt;string, bool&gt;&gt; scopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.names">
+<h3><span class="kind">field</span> LambdaFreeNames.names</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.measured">
+<h3><span class="kind">field</span> LambdaFreeNames.measured</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; measured</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.LambdaFreeNames">
+<h3><span class="kind">constructor</span> LambdaFreeNames.LambdaFreeNames</h3>
+<pre class="signature"><code>public LambdaFreeNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.of">
+<h3><span class="kind">method</span> LambdaFreeNames.of</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; of(Node lambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.measuredOf">
+<h3><span class="kind">method</span> LambdaFreeNames.measuredOf</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; measuredOf(Node lambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.push">
+<h3><span class="kind">method</span> LambdaFreeNames.push</h3>
+<pre class="signature"><code>private void push()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.pop">
+<h3><span class="kind">method</span> LambdaFreeNames.pop</h3>
+<pre class="signature"><code>private void pop()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.bind">
+<h3><span class="kind">method</span> LambdaFreeNames.bind</h3>
+<pre class="signature"><code>private void bind(string? name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.bound">
+<h3><span class="kind">method</span> LambdaFreeNames.bound</h3>
+<pre class="signature"><code>private bool bound(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.collectLambda">
+<h3><span class="kind">method</span> LambdaFreeNames.collectLambda</h3>
+<pre class="signature"><code>private void collectLambda(Node lambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.visitList">
+<h3><span class="kind">method</span> LambdaFreeNames.visitList</h3>
+<pre class="signature"><code>private void visitList(Vector&lt;Node&gt; nodes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.scoped">
+<h3><span class="kind">method</span> LambdaFreeNames.scoped</h3>
+<pre class="signature"><code>private void scoped(Vector&lt;Node&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="LambdaFreeNames.visit">
+<h3><span class="kind">method</span> LambdaFreeNames.visit</h3>
+<pre class="signature"><code>private void visit(Node? n)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

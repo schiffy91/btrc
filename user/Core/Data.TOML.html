@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data.TOML · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Data.TOML</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Data.TOML;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reading TOML configuration files: <code>TOMLDocument</code>, a TOML 1.0 parser whose values remember where they came from, and <code>TOML</code>, older line-based helpers kept for their callers.</p>
+<p><code>TOMLDocument.parse</code> and <code>TOMLDocument.load</code> return the root <code>TOMLTable</code>. Every value keeps its source path, the line it starts on and its key path, and every typed accessor takes a dotted key path and reports a missing key or a wrong type with that position, as in <code>cameras/sony.toml:41: variants.sony.bitDepth: expected an integer, found a string</code>.</p>
+<p><code>TOML</code> is not a full TOML parser. It reads one <code>key = value</code> per line and returns every value as a string. A basic string (<code>&quot;...&quot;</code>) has its escapes decoded, a literal string (<code>'...'</code>) is returned as written, and any other value, such as <code>42</code>, <code>true</code> or <code>[1, 2]</code>, is returned as its raw text. A <code>#</code> outside quotes starts a comment. Multi-line strings, inline tables, and dotted keys as nested tables are not interpreted: a dotted key or header name is kept as one string, such as <code>a.b</code>. A key that appears twice keeps its last value.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+
+string config = &quot;name = \&quot;demo\&quot; # app\n[server]\nport = 8080\n[[plugin]]\nid = 'a'\n[[plugin]]\nid = 'b'\n&quot;;
+if (TOMLDocument.parse(config, &quot;app.toml&quot;).requireInt(&quot;server.port&quot;) != 8080) { return 1; }
+if (TOML.rootMap(config).getOrDefault(&quot;name&quot;, &quot;&quot;) != &quot;demo&quot;) { return 1; }
+if (TOML.sectionMap(config, &quot;server&quot;).getOrDefault(&quot;port&quot;, &quot;&quot;) != &quot;8080&quot;) { return 1; }
+var plugins = TOML.tableArrayBlocks(config, &quot;plugin&quot;);
+if (plugins.length != 2 || plugins.get(1).getOrDefault(&quot;id&quot;, &quot;&quot;) != &quot;b&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#TOML"><code>TOML</code></a> <span class="kind">class</span> Reads keys, sections and arrays of tables from TOML text, line by line.</li>
+<li><a href="#TOMLKind"><code>TOMLKind</code></a> <span class="kind">enum</span> The kind of a <code>TOMLValue</code>, which decides the <code>as*</code> method that reads it.</li>
+<li><a href="#TOMLTableOrigin"><code>TOMLTableOrigin</code></a> <span class="kind">enum</span> How a table came to exist, which decides what may still add to it: TOML 1.0 defines each table once.</li>
+<li><a href="#TOMLKeys"><code>TOMLKeys</code></a> <span class="kind">class</span> Writes key paths the way TOML writes dotted keys: each key bare where TOML allows it, quoted otherwise.</li>
+<li><a href="#TOMLValue"><code>TOMLValue</code></a> <span class="kind">class</span> One TOML value, with the source, line and key path it came from.</li>
+<li><a href="#TOMLTable"><code>TOMLTable</code></a> <span class="kind">class</span> A TOML table: its keys in file order, and typed accessors by key path.</li>
+<li><a href="#TOMLArray"><code>TOMLArray</code></a> <span class="kind">class</span> A TOML array: an array value, or an array of tables built from <code>[[header]]</code> blocks.</li>
+<li><a href="#TOMLDocument"><code>TOMLDocument</code></a> <span class="kind">class</span> Reads TOML 1.0 documents into a tree of <code>TOMLTable</code>, <code>TOMLArray</code> and <code>TOMLValue</code>.</li>
+<li><a href="#TOMLParser"><code>TOMLParser</code></a> <span class="kind">class</span> The TOML 1.0 parser behind <code>TOMLDocument</code>, which programs use instead.</li>
+</ul>
+<section class="symbol" id="TOML">
+<h2><span class="kind">class</span> TOML</h2>
+<pre class="signature"><code>class TOML</code></pre>
+<p>Reads keys, sections and arrays of tables from TOML text, line by line.</p>
+<p>Every member is static. The map readers split the content at <code>\n</code> and trim each line, so <code>\r\n</code> line endings work too.</p>
+<section class="symbol" id="TOML.unquotedPosition">
+<h3><span class="kind">method</span> TOML.unquotedPosition</h3>
+<pre class="signature"><code>class int unquotedPosition(string line, char target)</code></pre>
+<p>The byte offset of the first <code>target</code> that is not inside a quoted string.</p>
+<p>Both TOML quote styles are tracked: in a basic string (<code>&quot;...&quot;</code>) a backslash escapes the next byte, and a literal string (<code>'...'</code>) ends at the next single quote.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>the text to scan</dd>
+<dt><code>target</code></dt><dd>the byte to find</dd>
+</dl>
+<h4>Returns</h4>
+<p>the offset, or -1 when every occurrence is quoted, when there is none, or when <code>line</code> is null</p>
+</section>
+<section class="symbol" id="TOML.stripInlineComment">
+<h3><span class="kind">method</span> TOML.stripInlineComment</h3>
+<pre class="signature"><code>class string stripInlineComment(string raw)</code></pre>
+<p>Removes a <code>#</code> comment that is outside quotes, then trims the line.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>raw</code></dt><dd>one line of TOML</dd>
+</dl>
+<h4>Returns</h4>
+<p>the line without its comment and surrounding whitespace; &quot;&quot; when <code>raw</code> is null</p>
+</section>
+<section class="symbol" id="TOML.isTrimmed">
+<h3><span class="kind">method</span> TOML.isTrimmed</h3>
+<pre class="signature"><code>class bool isTrimmed(string raw)</code></pre>
+<p>Whether a string has no whitespace at either end, so trimming it would change nothing.</p>
+<p>The readers use it to skip copying a line that is already trimmed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>raw</code></dt><dd>the text to test</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for &quot;&quot; and for text that starts and ends with a non-space byte</p>
+<p class="see">See also: <a href="../Core/Data.TOML.html#TOML.isSpace"><code>isSpace</code></a></p>
+</section>
+<section class="symbol" id="TOML.isSpace">
+<h3><span class="kind">method</span> TOML.isSpace</h3>
+<pre class="signature"><code>class bool isSpace(char c)</code></pre>
+<p>Whether a byte is ASCII whitespace: space, <code>\t</code>, <code>\n</code>, <code>\r</code>, <code>\v</code> or <code>\f</code>.</p>
+<h4>Returns</h4>
+<p>false for every other byte</p>
+</section>
+<section class="symbol" id="TOML.unquote">
+<h3><span class="kind">method</span> TOML.unquote</h3>
+<pre class="signature"><code>class string unquote(string raw)</code></pre>
+<p>The value of a scalar with its quotes removed.</p>
+<p>The text is trimmed first. A basic string (<code>&quot;...&quot;</code>) has its escapes decoded by <code>unescapeBasic</code>; a literal string (<code>'...'</code>) is returned as written between the quotes; anything else is returned trimmed and unchanged.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>raw</code></dt><dd>the value text, such as <code>&quot;a\tb&quot;</code>, <code>'C:\dir'</code> or <code>42</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the unquoted value</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a basic string holds an invalid escape or a control character</li>
+</ul>
+</section>
+<section class="symbol" id="TOML.unescapeBasic">
+<h3><span class="kind">method</span> TOML.unescapeBasic</h3>
+<pre class="signature"><code>class string unescapeBasic(string body)</code></pre>
+<p>Decodes the escapes in the body of a TOML basic string, the text between its quotes.</p>
+<p>The escapes are <code>\b</code>, <code>\t</code>, <code>\n</code>, <code>\f</code>, <code>\r</code>, <code>\&quot;</code>, <code>\\</code>, <code>\uXXXX</code> and <code>\UXXXXXXXX</code>; a <code>\u</code> or <code>\U</code> escape is written out as UTF-8. A literal tab is allowed. Other bytes, including UTF-8 text, are copied as they are.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>body</code></dt><dd>the text between the quotes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the decoded text</p>
+<h4>Throws</h4>
+<ul>
+<li>a string for any other escape, a backslash at the end, a truncated or non-hex unicode escape, an escape that names a surrogate, U+0000 or a value above U+10FFFF, and a control character other than tab (including DEL)</li>
+</ul>
+</section>
+<section class="symbol" id="TOML.hexDigit">
+<h3><span class="kind">method</span> TOML.hexDigit</h3>
+<pre class="signature"><code>class int hexDigit(char c)</code></pre>
+<p>The value of one hexadecimal digit.</p>
+<h4>Returns</h4>
+<p>0 to 15 for <code>0</code>-<code>9</code>, <code>a</code>-<code>f</code> and <code>A</code>-<code>F</code>; -1 for any other byte</p>
+</section>
+<section class="symbol" id="TOML.appendUtf8">
+<h3><span class="kind">method</span> TOML.appendUtf8</h3>
+<pre class="signature"><code>class void appendUtf8(StringBuilder output, int codePoint)</code></pre>
+<p>Appends the UTF-8 encoding of a Unicode scalar value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>output</code></dt><dd>the builder to append to</dd>
+<dt><code>codePoint</code></dt><dd>the scalar, U+0001 to U+10FFFF and not a surrogate</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>a string when <code>codePoint</code> is 0 or less, a surrogate, or above U+10FFFF</li>
+</ul>
+</section>
+<section class="symbol" id="TOML.key">
+<h3><span class="kind">method</span> TOML.key</h3>
+<pre class="signature"><code>class string key(string line)</code></pre>
+<p>The key of a <code>key = value</code> line, unquoted.</p>
+<p>The comment is removed first, and the key is the text before the first <code>=</code> outside quotes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>one line of TOML</dd>
+</dl>
+<h4>Returns</h4>
+<p>the key, such as <code>name</code> for <code>name = &quot;demo&quot;</code>; &quot;&quot; for a line with no unquoted <code>=</code>, such as a header, comment or blank line</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a quoted key holds an invalid escape</li>
+</ul>
+<p class="see">See also: <a href="../Core/Data.TOML.html#TOML.value"><code>value</code></a></p>
+</section>
+<section class="symbol" id="TOML.value">
+<h3><span class="kind">method</span> TOML.value</h3>
+<pre class="signature"><code>class string value(string line)</code></pre>
+<p>The value of a <code>key = value</code> line, unquoted as <code>unquote</code> does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>one line of TOML</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, such as <code>demo</code> for <code>name = &quot;demo&quot;</code>; &quot;&quot; for a line with no unquoted <code>=</code></p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a basic string value holds an invalid escape or a control character</li>
+</ul>
+<p class="see">See also: <a href="../Core/Data.TOML.html#TOML.key"><code>key</code></a></p>
+</section>
+<section class="symbol" id="TOML.sectionName">
+<h3><span class="kind">method</span> TOML.sectionName</h3>
+<pre class="signature"><code>class string sectionName(string line)</code></pre>
+<p>The name in a <code>[section]</code> header line.</p>
+<p>The name is trimmed but not unquoted, so <code>[ a.b ]</code> gives <code>a.b</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>one line of TOML</dd>
+</dl>
+<h4>Returns</h4>
+<p>the section name; &quot;&quot; when the line is not a single-bracket header, including <code>[[name]]</code> headers</p>
+<p class="see">See also: <a href="../Core/Data.TOML.html#TOML.tableArrayName"><code>tableArrayName</code></a></p>
+</section>
+<section class="symbol" id="TOML.tableArrayName">
+<h3><span class="kind">method</span> TOML.tableArrayName</h3>
+<pre class="signature"><code>class string tableArrayName(string line)</code></pre>
+<p>The name in a <code>[[array-of-tables]]</code> header line.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>one line of TOML</dd>
+</dl>
+<h4>Returns</h4>
+<p>the table name, trimmed; &quot;&quot; when the line is not a double-bracket header</p>
+<p class="see">See also: <a href="../Core/Data.TOML.html#TOML.sectionName"><code>sectionName</code></a></p>
+</section>
+<section class="symbol" id="TOML.rootMap">
+<h3><span class="kind">method</span> TOML.rootMap</h3>
+<pre class="signature"><code>class Map&lt;string, string&gt; rootMap(string content)</code></pre>
+<p>Every <code>key = value</code> line before the first header, as a map.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the whole TOML text</dd>
+</dl>
+<h4>Returns</h4>
+<p>the top-level keys and their unquoted values; empty when the text starts with a header</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a top-level line holds a malformed basic string</li>
+</ul>
+</section>
+<section class="symbol" id="TOML.sectionMap">
+<h3><span class="kind">method</span> TOML.sectionMap</h3>
+<pre class="signature"><code>class Map&lt;string, string&gt; sectionMap(string content, string section)</code></pre>
+<p>Every <code>key = value</code> line inside one <code>[section]</code>, as a map.</p>
+<p>A section ends at the next <code>[section]</code> or <code>[[array-of-tables]]</code> header. When the same header appears more than once, the keys of every occurrence are merged. A missing key is absent from the map, so read values with <code>getOrDefault(key, fallback)</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the whole TOML text</dd>
+<dt><code>section</code></dt><dd>the header name to collect, such as <code>server</code> or <code>a.b</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the keys and unquoted values; empty when the section is missing or has no keys</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a line in the section holds a malformed basic string</li>
+</ul>
+<p class="see">See also: <a href="../Core/Collections.Map.html#Map.getOrDefault"><code>Map.getOrDefault</code></a></p>
+</section>
+<section class="symbol" id="TOML.tableArrayBlocks">
+<h3><span class="kind">method</span> TOML.tableArrayBlocks</h3>
+<pre class="signature"><code>class Vector&lt;Map&lt;string, string&gt;&gt; tableArrayBlocks(string content, string table)</code></pre>
+<p>Each <code>[[table]]</code> block as one map, in document order.</p>
+<p>A block ends at the next <code>[[table]]</code> header, at any <code>[section]</code>, or at a different <code>[[array-of-tables]]</code> header. A block with no keys is kept as an empty map.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the whole TOML text</dd>
+<dt><code>table</code></dt><dd>the array-of-tables name, such as <code>plugin</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>one map per block; empty when the table never appears</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when a line in a block holds a malformed basic string</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="TOMLKind">
+<h2><span class="kind">enum</span> TOMLKind</h2>
+<pre class="signature"><code>enum TOMLKind</code></pre>
+<p>The kind of a <code>TOMLValue</code>, which decides the <code>as*</code> method that reads it.</p>
+<section class="symbol" id="TOMLKind.TOML_STRING">
+<h3><span class="kind">value</span> TOMLKind.TOML_STRING</h3>
+<pre class="signature"><code>TOML_STRING</code></pre>
+<p>A basic or literal string, on one line or several.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_INTEGER">
+<h3><span class="kind">value</span> TOMLKind.TOML_INTEGER</h3>
+<pre class="signature"><code>TOML_INTEGER</code></pre>
+<p>A signed 64-bit integer, written in decimal, hexadecimal, octal or binary.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_FLOAT">
+<h3><span class="kind">value</span> TOMLKind.TOML_FLOAT</h3>
+<pre class="signature"><code>TOML_FLOAT</code></pre>
+<p>A 64-bit float, <code>inf</code> and <code>nan</code> included.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_BOOLEAN">
+<h3><span class="kind">value</span> TOMLKind.TOML_BOOLEAN</h3>
+<pre class="signature"><code>TOML_BOOLEAN</code></pre>
+<p><code>true</code> or <code>false</code>.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_DATETIME">
+<h3><span class="kind">value</span> TOMLKind.TOML_DATETIME</h3>
+<pre class="signature"><code>TOML_DATETIME</code></pre>
+<p>An offset or local date-time, a local date or a local time, kept as its RFC 3339 text.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_ARRAY">
+<h3><span class="kind">value</span> TOMLKind.TOML_ARRAY</h3>
+<pre class="signature"><code>TOML_ARRAY</code></pre>
+<p>An array value, or an array of tables built from <code>[[header]]</code> blocks.</p>
+</section>
+<section class="symbol" id="TOMLKind.TOML_TABLE">
+<h3><span class="kind">value</span> TOMLKind.TOML_TABLE</h3>
+<pre class="signature"><code>TOML_TABLE</code></pre>
+<p>A table made by a header, by dotted keys or as an inline table.</p>
+</section>
+</section>
+<section class="symbol" id="TOMLTableOrigin">
+<h2><span class="kind">enum</span> TOMLTableOrigin</h2>
+<pre class="signature"><code>enum TOMLTableOrigin</code></pre>
+<p>How a table came to exist, which decides what may still add to it: TOML 1.0 defines each table once.</p>
+<p>The parser reads it through <code>TOMLTable.origin</code>; a program has no use for it.</p>
+<section class="symbol" id="TOMLTableOrigin.TOML_TABLE_IMPLICIT">
+<h3><span class="kind">value</span> TOMLTableOrigin.TOML_TABLE_IMPLICIT</h3>
+<pre class="signature"><code>TOML_TABLE_IMPLICIT</code></pre>
+<p>Named only as the parent in a header, such as <code>a</code> in <code>[a.b]</code>, so a later <code>[a]</code> header may still define it.</p>
+</section>
+<section class="symbol" id="TOMLTableOrigin.TOML_TABLE_HEADER">
+<h3><span class="kind">value</span> TOMLTableOrigin.TOML_TABLE_HEADER</h3>
+<pre class="signature"><code>TOML_TABLE_HEADER</code></pre>
+<p>Defined by a <code>[table]</code> header or as an <code>[[array]]</code> element. The root table has this origin too.</p>
+</section>
+<section class="symbol" id="TOMLTableOrigin.TOML_TABLE_DOTTED">
+<h3><span class="kind">value</span> TOMLTableOrigin.TOML_TABLE_DOTTED</h3>
+<pre class="signature"><code>TOML_TABLE_DOTTED</code></pre>
+<p>Defined by a dotted key, such as <code>a</code> in <code>a.b = 1</code>. Other dotted keys may add to it, and headers may define tables inside it.</p>
+</section>
+<section class="symbol" id="TOMLTableOrigin.TOML_TABLE_INLINE">
+<h3><span class="kind">value</span> TOMLTableOrigin.TOML_TABLE_INLINE</h3>
+<pre class="signature"><code>TOML_TABLE_INLINE</code></pre>
+<p>An inline table, <code>{ ... }</code>, closed once written.</p>
+</section>
+</section>
+<section class="symbol" id="TOMLKeys">
+<h2><span class="kind">class</span> TOMLKeys</h2>
+<pre class="signature"><code>class TOMLKeys</code></pre>
+<p>Writes key paths the way TOML writes dotted keys: each key bare where TOML allows it, quoted otherwise.</p>
+<p>The parser and the accessors use it to build the paths that values report and that messages show. Every member is static.</p>
+<section class="symbol" id="TOMLKeys.isBareCharacter">
+<h3><span class="kind">method</span> TOMLKeys.isBareCharacter</h3>
+<pre class="signature"><code>class bool isBareCharacter(char c)</code></pre>
+<p>Whether a byte may appear in a bare key.</p>
+<h4>Returns</h4>
+<p>true for an ASCII letter or digit, <code>_</code> and <code>-</code></p>
+</section>
+<section class="symbol" id="TOMLKeys.render">
+<h3><span class="kind">method</span> TOMLKeys.render</h3>
+<pre class="signature"><code>class string render(string key)</code></pre>
+<p>One key as a path shows it: bare when every byte may be, otherwise in double quotes with <code>&quot;</code> and <code>\</code> escaped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key as its table stores it, unquoted</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>port</code> for <code>port</code>, <code>&quot;white level&quot;</code> for <code>white level</code>, and <code>&quot;&quot;</code> for the empty key</p>
+</section>
+<section class="symbol" id="TOMLKeys.join">
+<h3><span class="kind">method</span> TOMLKeys.join</h3>
+<pre class="signature"><code>class string join(string prefix, string key)</code></pre>
+<p>A key path with one more key on the end.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the path so far; &quot;&quot; at the root</dd>
+<dt><code>key</code></dt><dd>the key to add, unquoted; it is written as <code>render</code> writes it</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>prefix.key</code>, or the key alone when <code>prefix</code> is empty</p>
+</section>
+<section class="symbol" id="TOMLKeys.where">
+<h3><span class="kind">method</span> TOMLKeys.where</h3>
+<pre class="signature"><code>class string where(string source, int line, string path)</code></pre>
+<p>The position that starts a message: <code>source:line: path</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the name the document was parsed under</dd>
+<dt><code>line</code></dt><dd>the line number; 0 or less leaves it out, as for the root table</dd>
+<dt><code>path</code></dt><dd>the key path</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>source:line: path</code>, or <code>source: path</code> without a line</p>
+</section>
+</section>
+<section class="symbol" id="TOMLValue">
+<h2><span class="kind">class</span> TOMLValue</h2>
+<pre class="signature"><code>class TOMLValue</code></pre>
+<p>One TOML value, with the source, line and key path it came from.</p>
+<p>A value is read through the <code>as*</code> method for its kind. Each one throws <code>source:line: path: expected &lt;kind&gt;, found &lt;kind&gt;</code> when the value is of another kind. The parser makes values, and they do not change afterwards.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+
+TOMLValue port = TOMLDocument.parse(&quot;[server]\nport = 8080\n&quot;, &quot;app.toml&quot;).require(&quot;server.port&quot;);
+if (port.kind() != TOMLKind.TOML_INTEGER || port.asInt() != 8080 || port.asDouble() != 8080.0) { return 1; }
+if (port.path != &quot;server.port&quot; || port.line != 2 || port.location() != &quot;app.toml:2: server.port&quot;) { return 1; }
+string error = &quot;&quot;;
+try { port.asString(); } catch (string message) { error = message; }
+if (error != &quot;app.toml:2: server.port: expected a string, found an integer&quot;) { return 1; }</code></pre>
+<section class="symbol" id="TOMLValue.ofString">
+<h3><span class="kind">method</span> TOMLValue.ofString</h3>
+<pre class="signature"><code>class TOMLValue ofString(string text, string source, string path, int line)</code></pre>
+<p>A string value at a position, as the parser makes it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the decoded string</dd>
+<dt><code>source</code></dt><dd>the name the document was parsed under</dd>
+<dt><code>path</code></dt><dd>the value's key path from the root</dd>
+<dt><code>line</code></dt><dd>the line the value starts on</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofInteger">
+<h3><span class="kind">method</span> TOMLValue.ofInteger</h3>
+<pre class="signature"><code>class TOMLValue ofInteger(long long integer, string source, string path, int line)</code></pre>
+<p>An integer value at a position, as the parser makes it.</p>
+<p><code>source</code>, <code>path</code> and <code>line</code> are as for <code>ofString</code>.</p>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofFloat">
+<h3><span class="kind">method</span> TOMLValue.ofFloat</h3>
+<pre class="signature"><code>class TOMLValue ofFloat(double number, string source, string path, int line)</code></pre>
+<p>A float value at a position, as the parser makes it.</p>
+<p><code>source</code>, <code>path</code> and <code>line</code> are as for <code>ofString</code>.</p>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofBoolean">
+<h3><span class="kind">method</span> TOMLValue.ofBoolean</h3>
+<pre class="signature"><code>class TOMLValue ofBoolean(bool flag, string source, string path, int line)</code></pre>
+<p>A boolean value at a position, as the parser makes it.</p>
+<p><code>source</code>, <code>path</code> and <code>line</code> are as for <code>ofString</code>.</p>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofDateTime">
+<h3><span class="kind">method</span> TOMLValue.ofDateTime</h3>
+<pre class="signature"><code>class TOMLValue ofDateTime(string text, string source, string path, int line)</code></pre>
+<p>A date-time value at a position, as the parser makes it.</p>
+<p><code>source</code>, <code>path</code> and <code>line</code> are as for <code>ofString</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the date-time as written, which the parser has checked</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofArray">
+<h3><span class="kind">method</span> TOMLValue.ofArray</h3>
+<pre class="signature"><code>class TOMLValue ofArray(TOMLArray array)</code></pre>
+<p>A value holding an array, at the array's own position.</p>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.ofTable">
+<h3><span class="kind">method</span> TOMLValue.ofTable</h3>
+<pre class="signature"><code>class TOMLValue ofTable(TOMLTable table)</code></pre>
+<p>A value holding a table, at the table's own position.</p>
+<h4>Returns</h4>
+<p>the value</p>
+</section>
+<section class="symbol" id="TOMLValue.kind">
+<h3><span class="kind">method</span> TOMLValue.kind</h3>
+<pre class="signature"><code>public TOMLKind kind()</code></pre>
+<p>The kind of the value.</p>
+<h4>Returns</h4>
+<p>the kind, which names the <code>as*</code> method that reads the value</p>
+</section>
+<section class="symbol" id="TOMLValue.source">
+<h3><span class="kind">property</span> TOMLValue.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p>The name the document was parsed under: the path given to <code>TOMLDocument.load</code>, or the <code>source</code> given to <code>TOMLDocument.parse</code>.</p>
+</section>
+<section class="symbol" id="TOMLValue.path">
+<h3><span class="kind">property</span> TOMLValue.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The full key path from the document root, such as <code>servers.alpha.ip</code> or <code>lenses[2].name</code>.</p>
+<p>It is written for messages. An array index such as <code>[2]</code> is not key syntax, so a path that holds one cannot be passed to <code>TOMLTable.find</code>.</p>
+</section>
+<section class="symbol" id="TOMLValue.line">
+<h3><span class="kind">property</span> TOMLValue.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p>The line the value starts on, 1 for the first.</p>
+</section>
+<section class="symbol" id="TOMLValue.location">
+<h3><span class="kind">method</span> TOMLValue.location</h3>
+<pre class="signature"><code>public string location()</code></pre>
+<p>The position that starts every message about this value.</p>
+<h4>Returns</h4>
+<p><code>source:line: path</code>, such as <code>app.toml:2: server.port</code></p>
+</section>
+<section class="symbol" id="TOMLValue.describe">
+<h3><span class="kind">method</span> TOMLValue.describe</h3>
+<pre class="signature"><code>public string describe()</code></pre>
+<p>The kind as a message names it, with its article.</p>
+<h4>Returns</h4>
+<p><code>a string</code>, <code>an integer</code>, <code>a float</code>, <code>a boolean</code>, <code>a date-time</code>, <code>an array</code> or <code>a table</code></p>
+</section>
+<section class="symbol" id="TOMLValue.asString">
+<h3><span class="kind">method</span> TOMLValue.asString</h3>
+<pre class="signature"><code>public string asString()</code></pre>
+<p>The string the value holds.</p>
+<h4>Returns</h4>
+<p>the decoded text</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a string, found &lt;kind&gt;</code> for any other kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asLong">
+<h3><span class="kind">method</span> TOMLValue.asLong</h3>
+<pre class="signature"><code>public long long asLong()</code></pre>
+<p>The integer the value holds, in 64 bits.</p>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected an integer, found &lt;kind&gt;</code> for any other kind, a float included</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asInt">
+<h3><span class="kind">method</span> TOMLValue.asInt</h3>
+<pre class="signature"><code>public int asInt()</code></pre>
+<p>The integer the value holds, which must fit an <code>int</code>.</p>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected an integer, found &lt;kind&gt;</code> for any other kind, and <code>source:line: path: expected an integer that fits an int, found &lt;value&gt;</code> outside -2147483648..2147483647</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asDouble">
+<h3><span class="kind">method</span> TOMLValue.asDouble</h3>
+<pre class="signature"><code>public double asDouble()</code></pre>
+<p>The number the value holds, as a <code>double</code>: a float as written, or an integer converted, so <code>gamma = 2</code> reads as 2.0.</p>
+<p>An integer of magnitude above 2^53 may lose its low digits in the conversion; read it with <code>asLong</code> instead.</p>
+<h4>Returns</h4>
+<p>the number</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a float, found &lt;kind&gt;</code> for any kind other than a float or an integer</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asBool">
+<h3><span class="kind">method</span> TOMLValue.asBool</h3>
+<pre class="signature"><code>public bool asBool()</code></pre>
+<p>The boolean the value holds.</p>
+<h4>Returns</h4>
+<p>the boolean</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a boolean, found &lt;kind&gt;</code> for any other kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asDateTime">
+<h3><span class="kind">method</span> TOMLValue.asDateTime</h3>
+<pre class="signature"><code>public string asDateTime()</code></pre>
+<p>The date-time, date or time the value holds, as the document writes it.</p>
+<p>The text is RFC 3339, such as <code>1979-05-27T07:32:00Z</code>, <code>1979-05-27 07:32:00</code>, <code>1979-05-27</code> or <code>07:32:00</code>. The parser checks that it is a valid date and time but does not convert it.</p>
+<h4>Returns</h4>
+<p>the text</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a date-time, found &lt;kind&gt;</code> for any other kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asArray">
+<h3><span class="kind">method</span> TOMLValue.asArray</h3>
+<pre class="signature"><code>public TOMLArray asArray()</code></pre>
+<p>The array the value holds.</p>
+<h4>Returns</h4>
+<p>the array</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected an array, found &lt;kind&gt;</code> for any other kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLValue.asTable">
+<h3><span class="kind">method</span> TOMLValue.asTable</h3>
+<pre class="signature"><code>public TOMLTable asTable()</code></pre>
+<p>The table the value holds.</p>
+<h4>Returns</h4>
+<p>the table</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a table, found &lt;kind&gt;</code> for any other kind</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="TOMLTable">
+<h2><span class="kind">class</span> TOMLTable</h2>
+<pre class="signature"><code>class TOMLTable</code></pre>
+<p>A TOML table: its keys in file order, and typed accessors by key path.</p>
+<p>A path is a dotted key relative to this table, in TOML key syntax, so a key with a dot or a space in it is quoted: <code>servers.&quot;alpha.local&quot;.ip</code>. <code>require*</code> throws when the key is missing or holds another kind. <code>optional*</code> returns the fallback, or null, when the key is missing, and still throws when it holds another kind. <code>for key in table</code> visits the keys in file order.</p>
+<p>Every message starts with a position: the value's, as in <code>app.toml:6: variants.sony.bitDepth: expected an integer, found a string</code>, or for a missing key the line of the deepest table on the path that exists.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+
+string text = &quot;title = 'demo'\n[server]\nport = 8080\n\&quot;log level\&quot; = 'debug'\n&quot;;
+TOMLTable config = TOMLDocument.parse(text, &quot;app.toml&quot;);
+TOMLTable server = config.requireTable(&quot;server&quot;);
+if (server.requireInt(&quot;port&quot;) != 8080 || server.requireString(&quot;\&quot;log level\&quot;&quot;) != &quot;debug&quot;) { return 1; }
+if (config.optionalInt(&quot;server.workers&quot;, 4) != 4 || config.optionalTable(&quot;client&quot;) != null) { return 1; }
+if (server.keys().join(&quot;;&quot;) != &quot;port;log level&quot; || !config.has(&quot;server.port&quot;)) { return 1; }
+string error = &quot;&quot;;
+try { config.requireInt(&quot;title&quot;); } catch (string message) { error = message; }
+if (error != &quot;app.toml:1: title: expected an integer, found a string&quot;) { return 1; }
+try { config.requireInt(&quot;server.threads&quot;); } catch (string message) { error = message; }
+if (error != &quot;app.toml:2: server.threads: required key is missing&quot;) { return 1; }</code></pre>
+<section class="symbol" id="TOMLTable.TOMLTable">
+<h3><span class="kind">constructor</span> TOMLTable.TOMLTable</h3>
+<pre class="signature"><code>public TOMLTable(string source, string path, int line, TOMLTableOrigin origin)</code></pre>
+<p>An empty table, as the parser makes one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the name the document was parsed under</dd>
+<dt><code>path</code></dt><dd>the table's key path from the root; &quot;&quot; for the root</dd>
+<dt><code>line</code></dt><dd>the line of the header or key that made the table; 0 for the root</dd>
+<dt><code>origin</code></dt><dd>how the table came to exist</dd>
+</dl>
+</section>
+<section class="symbol" id="TOMLTable.source">
+<h3><span class="kind">property</span> TOMLTable.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p>The name the document was parsed under.</p>
+</section>
+<section class="symbol" id="TOMLTable.path">
+<h3><span class="kind">property</span> TOMLTable.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The key path from the document root, such as <code>variants.sony</code> or <code>lenses[1]</code>; &quot;&quot; for the root.</p>
+</section>
+<section class="symbol" id="TOMLTable.line">
+<h3><span class="kind">property</span> TOMLTable.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p>The line of the header or first key that made the table; 0 for the root.</p>
+<p>A table named only as the parent in a header, such as <code>a</code> in <code>[a.b]</code>, reports that header's line until its own header defines it.</p>
+</section>
+<section class="symbol" id="TOMLTable.length">
+<h3><span class="kind">property</span> TOMLTable.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of keys of this table itself, not counting the keys of the tables inside it.</p>
+</section>
+<section class="symbol" id="TOMLTable.keys">
+<h3><span class="kind">method</span> TOMLTable.keys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; keys()</code></pre>
+<p>The keys of this table itself, in file order.</p>
+<h4>Returns</h4>
+<p>a new vector; changing it does not change the table</p>
+</section>
+<section class="symbol" id="TOMLTable.iterLen">
+<h3><span class="kind">method</span> TOMLTable.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of keys, for <code>for</code> loops.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="TOMLTable.iterGet">
+<h3><span class="kind">method</span> TOMLTable.iterGet</h3>
+<pre class="signature"><code>public string iterGet(int index)</code></pre>
+<p>The key at <code>index</code> in file order, for <code>for</code> loops.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the key</p>
+</section>
+<section class="symbol" id="TOMLTable.entry">
+<h3><span class="kind">method</span> TOMLTable.entry</h3>
+<pre class="signature"><code>public TOMLValue? entry(string key)</code></pre>
+<p>The value of one key of this table itself; the key is not a path.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key as the table stores it, unquoted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value; null when the table has no such key</p>
+</section>
+<section class="symbol" id="TOMLTable.find">
+<h3><span class="kind">method</span> TOMLTable.find</h3>
+<pre class="signature"><code>public TOMLValue? find(string path)</code></pre>
+<p>The value at a key path, or null when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value; null when any key on the path is missing</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a table, found &lt;kind&gt;</code> when a key before the last holds a value that is not a table</li>
+<li>&quot;TOML key path is empty&quot; for a null or empty path, and <code>TOML key path '&lt;path&gt;' is not a dotted key</code> for any other path that is not TOML key syntax</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.has">
+<h3><span class="kind">method</span> TOMLTable.has</h3>
+<pre class="signature"><code>public bool has(string path)</code></pre>
+<p>Whether a value exists at a key path.</p>
+<h4>Returns</h4>
+<p>true when <code>find</code> finds a value</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>find</code> throws: a key before the last that holds a value other than a table throws rather than giving false</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.require">
+<h3><span class="kind">method</span> TOMLTable.require</h3>
+<pre class="signature"><code>public TOMLValue require(string path)</code></pre>
+<p>The value at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, never null</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: required key is missing</code>, with the full path from the document root and the line of the deepest table on the path that exists, or no line when that is the root</li>
+<li>what <code>find</code> throws, for a key on the way that is not a table and for a path that is not a dotted key</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireString">
+<h3><span class="kind">method</span> TOMLTable.requireString</h3>
+<pre class="signature"><code>public string requireString(string path)</code></pre>
+<p>The string at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the string</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected a string, found &lt;kind&gt;</code> when it holds another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireInt">
+<h3><span class="kind">method</span> TOMLTable.requireInt</h3>
+<pre class="signature"><code>public int requireInt(string path)</code></pre>
+<p>The integer at a key path, which must exist and fit an <code>int</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and what <code>TOMLValue.asInt</code> throws when the value is not an integer or does not fit</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireLong">
+<h3><span class="kind">method</span> TOMLTable.requireLong</h3>
+<pre class="signature"><code>public long long requireLong(string path)</code></pre>
+<p>The integer at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected an integer, found &lt;kind&gt;</code> when it holds another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireDouble">
+<h3><span class="kind">method</span> TOMLTable.requireDouble</h3>
+<pre class="signature"><code>public double requireDouble(string path)</code></pre>
+<p>The number at a key path, which must exist: a float, or an integer converted to a <code>double</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected a float, found &lt;kind&gt;</code> when it holds neither a float nor an integer</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireBool">
+<h3><span class="kind">method</span> TOMLTable.requireBool</h3>
+<pre class="signature"><code>public bool requireBool(string path)</code></pre>
+<p>The boolean at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the boolean</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected a boolean, found &lt;kind&gt;</code> when it holds another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireArray">
+<h3><span class="kind">method</span> TOMLTable.requireArray</h3>
+<pre class="signature"><code>public TOMLArray requireArray(string path)</code></pre>
+<p>The array at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the array</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected an array, found &lt;kind&gt;</code> when it holds another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.requireTable">
+<h3><span class="kind">method</span> TOMLTable.requireTable</h3>
+<pre class="signature"><code>public TOMLTable requireTable(string path)</code></pre>
+<p>The table at a key path, which must exist.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the table</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>require</code> throws when the key is missing, and <code>source:line: path: expected a table, found &lt;kind&gt;</code> when it holds another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalString">
+<h3><span class="kind">method</span> TOMLTable.optionalString</h3>
+<pre class="signature"><code>public string optionalString(string path, string fallback)</code></pre>
+<p>The string at a key path, or <code>fallback</code> when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+<dt><code>fallback</code></dt><dd>what to return when the key is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the string, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a string, found &lt;kind&gt;</code> when the key holds another kind, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalInt">
+<h3><span class="kind">method</span> TOMLTable.optionalInt</h3>
+<pre class="signature"><code>public int optionalInt(string path, int fallback)</code></pre>
+<p>The integer at a key path, or <code>fallback</code> when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+<dt><code>fallback</code></dt><dd>what to return when the key is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>TOMLValue.asInt</code> throws when the key holds another kind or an integer that does not fit an <code>int</code>, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalLong">
+<h3><span class="kind">method</span> TOMLTable.optionalLong</h3>
+<pre class="signature"><code>public long long optionalLong(string path, long long fallback)</code></pre>
+<p>The integer at a key path, or <code>fallback</code> when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+<dt><code>fallback</code></dt><dd>what to return when the key is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected an integer, found &lt;kind&gt;</code> when the key holds another kind, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalDouble">
+<h3><span class="kind">method</span> TOMLTable.optionalDouble</h3>
+<pre class="signature"><code>public double optionalDouble(string path, double fallback)</code></pre>
+<p>The number at a key path, a float or a converted integer, or <code>fallback</code> when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+<dt><code>fallback</code></dt><dd>what to return when the key is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a float, found &lt;kind&gt;</code> when the key holds neither a float nor an integer, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalBool">
+<h3><span class="kind">method</span> TOMLTable.optionalBool</h3>
+<pre class="signature"><code>public bool optionalBool(string path, bool fallback)</code></pre>
+<p>The boolean at a key path, or <code>fallback</code> when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+<dt><code>fallback</code></dt><dd>what to return when the key is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the boolean, or <code>fallback</code></p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a boolean, found &lt;kind&gt;</code> when the key holds another kind, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalArray">
+<h3><span class="kind">method</span> TOMLTable.optionalArray</h3>
+<pre class="signature"><code>public TOMLArray? optionalArray(string path)</code></pre>
+<p>The array at a key path, or null when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the array; null when the key is missing</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected an array, found &lt;kind&gt;</code> when the key holds another kind, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.optionalTable">
+<h3><span class="kind">method</span> TOMLTable.optionalTable</h3>
+<pre class="signature"><code>public TOMLTable? optionalTable(string path)</code></pre>
+<p>The table at a key path, or null when a key on the path is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key relative to this table</dd>
+</dl>
+<h4>Returns</h4>
+<p>the table; null when the key is missing</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: expected a table, found &lt;kind&gt;</code> when the key holds another kind, and what <code>find</code> throws</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLTable.origin">
+<h3><span class="kind">method</span> TOMLTable.origin</h3>
+<pre class="signature"><code>public TOMLTableOrigin origin()</code></pre>
+<p>How the table came to exist. Internal to the parser, which checks it before a header or a dotted key adds to the table.</p>
+<h4>Returns</h4>
+<p>the origin</p>
+</section>
+<section class="symbol" id="TOMLTable.defineAt">
+<h3><span class="kind">method</span> TOMLTable.defineAt</h3>
+<pre class="signature"><code>public void defineAt(int line)</code></pre>
+<p>Marks a table as defined by its own header at <code>line</code>. Internal to the parser, which calls it only on an implicit table.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>the line of the header</dd>
+</dl>
+</section>
+<section class="symbol" id="TOMLTable.insert">
+<h3><span class="kind">method</span> TOMLTable.insert</h3>
+<pre class="signature"><code>public void insert(string key, TOMLValue value)</code></pre>
+<p>Adds a key and its value after the last key. Internal to the parser, which has checked that the key is new.</p>
+<p>Nothing here checks it again: inserting a key the table already has lists it twice in <code>keys</code> and makes <code>entry</code> return the new value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the key, unquoted</dd>
+<dt><code>value</code></dt><dd>its value</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="TOMLArray">
+<h2><span class="kind">class</span> TOMLArray</h2>
+<pre class="signature"><code>class TOMLArray</code></pre>
+<p>A TOML array: an array value, or an array of tables built from <code>[[header]]</code> blocks.</p>
+<p>The element accessors throw with the element's position, such as <code>lenses[2]</code>, when the element is of another kind, and with the array's position when the index is out of range. <code>for value in array</code> visits the elements in order.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+
+string text = &quot;sizes = [8, 16]\n[[plugin]]\nid = 'a'\n[[plugin]]\nid = 'b'\n&quot;;
+TOMLTable config = TOMLDocument.parse(text, &quot;app.toml&quot;);
+TOMLArray sizes = config.requireArray(&quot;sizes&quot;);
+if (sizes.length != 2 || sizes.intAt(1) != 16) { return 1; }
+TOMLArray plugins = config.requireArray(&quot;plugin&quot;);
+if (plugins.tableAt(1).requireString(&quot;id&quot;) != &quot;b&quot; || plugins.get(1).path != &quot;plugin[1]&quot;) { return 1; }
+string error = &quot;&quot;;
+try { sizes.stringAt(0); } catch (string message) { error = message; }
+if (error != &quot;app.toml:1: sizes[0]: expected a string, found an integer&quot;) { return 1; }
+try { sizes.get(2); } catch (string message) { error = message; }
+if (error != &quot;app.toml:1: sizes: index 2 is out of range (length 2)&quot;) { return 1; }</code></pre>
+<section class="symbol" id="TOMLArray.TOMLArray">
+<h3><span class="kind">constructor</span> TOMLArray.TOMLArray</h3>
+<pre class="signature"><code>public TOMLArray(string source, string path, int line, bool ofTables)</code></pre>
+<p>An empty array, as the parser makes one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the name the document was parsed under</dd>
+<dt><code>path</code></dt><dd>the array's key path from the root</dd>
+<dt><code>line</code></dt><dd>the line the array starts on</dd>
+<dt><code>ofTables</code></dt><dd>true for an array of tables, which <code>[[header]]</code> blocks may append to</dd>
+</dl>
+</section>
+<section class="symbol" id="TOMLArray.source">
+<h3><span class="kind">property</span> TOMLArray.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p>The name the document was parsed under.</p>
+</section>
+<section class="symbol" id="TOMLArray.path">
+<h3><span class="kind">property</span> TOMLArray.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The array's key path from the document root, such as <code>lenses</code>.</p>
+</section>
+<section class="symbol" id="TOMLArray.line">
+<h3><span class="kind">property</span> TOMLArray.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p>The line the array starts on; for an array of tables, the line of its first <code>[[header]]</code>.</p>
+</section>
+<section class="symbol" id="TOMLArray.length">
+<h3><span class="kind">property</span> TOMLArray.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of elements.</p>
+</section>
+<section class="symbol" id="TOMLArray.iterLen">
+<h3><span class="kind">method</span> TOMLArray.iterLen</h3>
+<pre class="signature"><code>public int iterLen()</code></pre>
+<p>The number of elements, for <code>for</code> loops.</p>
+<h4>Returns</h4>
+<p>the length</p>
+</section>
+<section class="symbol" id="TOMLArray.iterGet">
+<h3><span class="kind">method</span> TOMLArray.iterGet</h3>
+<pre class="signature"><code>public TOMLValue iterGet(int index)</code></pre>
+<p>The element at <code>index</code>, for <code>for</code> loops.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the element</p>
+</section>
+<section class="symbol" id="TOMLArray.get">
+<h3><span class="kind">method</span> TOMLArray.get</h3>
+<pre class="signature"><code>public TOMLValue get(int index)</code></pre>
+<p>The element at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the element</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: path: index &lt;index&gt; is out of range (length &lt;length&gt;)</code> for any other index</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.stringAt">
+<h3><span class="kind">method</span> TOMLArray.stringAt</h3>
+<pre class="signature"><code>public string stringAt(int index)</code></pre>
+<p>The string at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the string</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected a string, found &lt;kind&gt;</code> when the element is of another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.intAt">
+<h3><span class="kind">method</span> TOMLArray.intAt</h3>
+<pre class="signature"><code>public int intAt(int index)</code></pre>
+<p>The integer at <code>index</code>, which must fit an <code>int</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and what <code>TOMLValue.asInt</code> throws when the element is not an integer or does not fit</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.longAt">
+<h3><span class="kind">method</span> TOMLArray.longAt</h3>
+<pre class="signature"><code>public long long longAt(int index)</code></pre>
+<p>The integer at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the integer</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected an integer, found &lt;kind&gt;</code> when the element is of another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.doubleAt">
+<h3><span class="kind">method</span> TOMLArray.doubleAt</h3>
+<pre class="signature"><code>public double doubleAt(int index)</code></pre>
+<p>The number at <code>index</code>: a float, or an integer converted to a <code>double</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the number</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected a float, found &lt;kind&gt;</code> when the element is neither a float nor an integer</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.boolAt">
+<h3><span class="kind">method</span> TOMLArray.boolAt</h3>
+<pre class="signature"><code>public bool boolAt(int index)</code></pre>
+<p>The boolean at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the boolean</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected a boolean, found &lt;kind&gt;</code> when the element is of another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.arrayAt">
+<h3><span class="kind">method</span> TOMLArray.arrayAt</h3>
+<pre class="signature"><code>public TOMLArray arrayAt(int index)</code></pre>
+<p>The array at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the array</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected an array, found &lt;kind&gt;</code> when the element is of another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.tableAt">
+<h3><span class="kind">method</span> TOMLArray.tableAt</h3>
+<pre class="signature"><code>public TOMLTable tableAt(int index)</code></pre>
+<p>The table at <code>index</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to <code>length - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the table</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>get</code> throws for an index out of range, and <code>source:line: path[index]: expected a table, found &lt;kind&gt;</code> when the element is of another kind</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLArray.ofTables">
+<h3><span class="kind">method</span> TOMLArray.ofTables</h3>
+<pre class="signature"><code>public bool ofTables()</code></pre>
+<p>Whether this is an array of tables, made by <code>[[header]]</code> blocks, rather than an array value. Internal to the parser: only an array of tables takes another <code>[[header]]</code> element.</p>
+<h4>Returns</h4>
+<p>true for an array of tables</p>
+</section>
+<section class="symbol" id="TOMLArray.append">
+<h3><span class="kind">method</span> TOMLArray.append</h3>
+<pre class="signature"><code>public void append(TOMLValue value)</code></pre>
+<p>Adds an element at the end. Internal to the parser.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the element</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="TOMLDocument">
+<h2><span class="kind">class</span> TOMLDocument</h2>
+<pre class="signature"><code>class TOMLDocument</code></pre>
+<p>Reads TOML 1.0 documents into a tree of <code>TOMLTable</code>, <code>TOMLArray</code> and <code>TOMLValue</code>.</p>
+<p>Every member is static. A document is its root table, and every value in it keeps the document's source name for messages.</p>
+<section class="symbol" id="TOMLDocument.parse">
+<h3><span class="kind">method</span> TOMLDocument.parse</h3>
+<pre class="signature"><code>class TOMLTable parse(string text, string source = &quot;&lt;string&gt;&quot;)</code></pre>
+<p>Parses TOML text and returns its root table.</p>
+<p>The text must be UTF-8; a leading byte order mark is skipped. Parsing follows TOML 1.0: each key and each table is defined once, an integer must fit 64 bits, and date-times stay as their text. A <code>\u0000</code> escape is refused, because a btrc string cannot hold NUL.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the document; null parses as an empty document</dd>
+<dt><code>source</code></dt><dd>the name that values and messages report, such as the file the text came from; null means <code>&lt;string&gt;</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the root table, whose <code>path</code> is &quot;&quot; and <code>line</code> is 0</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: &lt;what is wrong&gt;</code> for malformed text, such as <code>app.toml:2: key a is defined twice</code>, and <code>source: a TOML document must be UTF-8 text</code> for text that is not</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+
+TOMLTable config = TOMLDocument.parse(&quot;name = \&quot;demo\&quot;\nsizes = [1, 2]\n&quot;);
+if (config.requireString(&quot;name&quot;) != &quot;demo&quot; || config.source != &quot;&lt;string&gt;&quot;) { return 1; }
+string error = &quot;&quot;;
+try { TOMLDocument.parse(&quot;a = 1\na = 2\n&quot;, &quot;app.toml&quot;); } catch (string message) { error = message; }
+if (error != &quot;app.toml:2: key a is defined twice&quot;) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="TOMLDocument.load">
+<h3><span class="kind">method</span> TOMLDocument.load</h3>
+<pre class="signature"><code>class TOMLTable load(string path)</code></pre>
+<p>Reads the file at <code>path</code> and parses it; values and messages name the file as <code>path</code> gives it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the file to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the root table</p>
+<h4>Throws</h4>
+<ul>
+<li>what <code>read</code> throws when the file cannot be read, and what <code>parse</code> throws for malformed text</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Data.TOML;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;toml-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;app.toml&quot;);
+bool ok = FileSystem.writeText(path, &quot;[server]\nport = 8080\n&quot;);
+TOMLTable config = TOMLDocument.load(path);
+ok = ok &amp;&amp; config.requireInt(&quot;server.port&quot;) == 8080 &amp;&amp; config.source == path;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="TOMLDocument.read">
+<h3><span class="kind">method</span> TOMLDocument.read</h3>
+<pre class="signature"><code>class string read(string path)</code></pre>
+<p>The contents of the file at <code>path</code> as text, as <code>load</code> reads it.</p>
+<p>It reads with C stdio, because Core cannot depend on the FileSystem package.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the file to read</dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's text</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TOMLDocument.load requires a path&quot; for a null or empty path</li>
+<li><code>&lt;path&gt;: cannot open the TOML file</code> or <code>&lt;path&gt;: cannot read the TOML file</code> when reading fails</li>
+<li><code>&lt;path&gt;: a TOML file must be UTF-8 text</code> when the file holds a NUL byte or is not valid UTF-8</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="TOMLParser">
+<h2><span class="kind">class</span> TOMLParser</h2>
+<pre class="signature"><code>class TOMLParser</code></pre>
+<p>The TOML 1.0 parser behind <code>TOMLDocument</code>, which programs use instead.</p>
+<p>It is public so that the table accessors can split key paths with it; its members are internal to this module.</p>
+<section class="symbol" id="TOMLParser.TOMLParser">
+<h3><span class="kind">constructor</span> TOMLParser.TOMLParser</h3>
+<pre class="signature"><code>public TOMLParser(string text, string source)</code></pre>
+<p>A parser over <code>text</code> that names it <code>source</code> in messages. Internal; use <code>TOMLDocument.parse</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the document; null is read as &quot;&quot;</dd>
+<dt><code>source</code></dt><dd>the name for values and messages; null is read as <code>&lt;string&gt;</code></dd>
+</dl>
+</section>
+<section class="symbol" id="TOMLParser.keyPath">
+<h3><span class="kind">method</span> TOMLParser.keyPath</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; keyPath(string path)</code></pre>
+<p>Splits a key path into its keys, for the table accessors.</p>
+<p>A path of bare keys splits at its dots. A path with quotes or spaces goes through the key parser, so <code>a.&quot;b.c&quot; . d</code> gives <code>a</code>, <code>b.c</code> and <code>d</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>a dotted key in TOML syntax</dd>
+</dl>
+<h4>Returns</h4>
+<p>the keys, unquoted, in order</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TOML key path is empty&quot; for a null or empty path, and <code>TOML key path '&lt;path&gt;' is not a dotted key</code> for any other path that is not TOML key syntax</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLParser.parseDocument">
+<h3><span class="kind">method</span> TOMLParser.parseDocument</h3>
+<pre class="signature"><code>public TOMLTable parseDocument()</code></pre>
+<p>Parses the whole text and returns the root table. Internal; use <code>TOMLDocument.parse</code>, which lists what it throws.</p>
+<h4>Returns</h4>
+<p>the root table</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: &lt;what is wrong&gt;</code> for malformed text</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLParser.atEnd">
+<h3><span class="kind">method</span> TOMLParser.atEnd</h3>
+<pre class="signature"><code>public bool atEnd()</code></pre>
+<p>Whether the cursor has reached the end of the text. Internal.</p>
+<h4>Returns</h4>
+<p>true at the end</p>
+</section>
+<section class="symbol" id="TOMLParser.skipSpaces">
+<h3><span class="kind">method</span> TOMLParser.skipSpaces</h3>
+<pre class="signature"><code>public void skipSpaces()</code></pre>
+<p>Moves the cursor past spaces and tabs. Internal.</p>
+</section>
+<section class="symbol" id="TOMLParser.hex4">
+<h3><span class="kind">method</span> TOMLParser.hex4</h3>
+<pre class="signature"><code>class string hex4(int code)</code></pre>
+<p>A code as four uppercase hexadecimal digits, for messages about control characters. Internal.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>code</code></dt><dd>0 to 65535</dd>
+</dl>
+<h4>Returns</h4>
+<p>the digits, such as <code>001F</code> for 31</p>
+</section>
+<section class="symbol" id="TOMLParser.parseKey">
+<h3><span class="kind">method</span> TOMLParser.parseKey</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; parseKey()</code></pre>
+<p>Parses the dotted key at the cursor: bare or quoted keys joined by dots, with optional spaces around them. Internal.</p>
+<h4>Returns</h4>
+<p>the keys, unquoted, in order</p>
+<h4>Throws</h4>
+<ul>
+<li><code>source:line: &lt;what is wrong&gt;</code> when no key is at the cursor, a key is a multi-line string, or a quoted key is malformed</li>
+</ul>
+</section>
+<section class="symbol" id="TOMLParser.isDateTime">
+<h3><span class="kind">method</span> TOMLParser.isDateTime</h3>
+<pre class="signature"><code>class bool isDateTime(string token)</code></pre>
+<p>Whether a token is an RFC 3339 date-time as TOML allows it. Internal.</p>
+<p>That is a full date, a partial time, or both joined by <code>T</code>, <code>t</code> or a space, where a date with a time may end in an offset: <code>Z</code>, <code>z</code>, <code>+hh:mm</code> or <code>-hh:mm</code>. The day is checked against its month, leap years included, and a second of 60 is allowed for a leap second.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>token</code></dt><dd>the text of the value</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for <code>1979-05-27T07:32:00Z</code>, <code>1979-05-27</code> and <code>07:32:00</code>; false for <code>2021-02-30</code> and <code>07:32</code></p>
+</section>
+<section class="symbol" id="TOMLParser.digitsAt">
+<h3><span class="kind">method</span> TOMLParser.digitsAt</h3>
+<pre class="signature"><code>class bool digitsAt(string token, int start, int count)</code></pre>
+<p>Whether the <code>count</code> bytes of <code>token</code> from <code>start</code> are all ASCII digits. Internal.</p>
+<h4>Returns</h4>
+<p>false as well when the range runs past the end of <code>token</code></p>
+</section>
+<section class="symbol" id="TOMLParser.numberAt">
+<h3><span class="kind">method</span> TOMLParser.numberAt</h3>
+<pre class="signature"><code>class int numberAt(string token, int start, int count)</code></pre>
+<p>The decimal number in the <code>count</code> bytes of <code>token</code> from <code>start</code>, which must be digits, as <code>digitsAt</code> checks. Internal.</p>
+<h4>Returns</h4>
+<p>the number</p>
+</section>
+<section class="symbol" id="TOMLParser.daysIn">
+<h3><span class="kind">method</span> TOMLParser.daysIn</h3>
+<pre class="signature"><code>class int daysIn(int year, int month)</code></pre>
+<p>The number of days in a month of the Gregorian calendar. Internal.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>month</code></dt><dd>1 to 12</dd>
+</dl>
+<h4>Returns</h4>
+<p>28 to 31; February has 29 in a leap year</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

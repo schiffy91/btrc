@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBVirtualDevice · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBVirtualDevice</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBVirtualDevice;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>An emulated USB device.</p>
+<p>A <code>USBVirtualDevice</code> answers what every device answers from a <code>USBDeviceDescription</code>: its descriptors, its configuration and its status. It hands the rest to an <code>IUSBFunction</code>: class and vendor requests, and the endpoints' packets. It does no I/O itself, so it builds on every target. Something that carries USB transfers presents it to a host: <code>USBIPExport</code> over a stream, or <code>USBGadget</code> on a device controller.</p>
+<p>A device is driven from one thread; nothing here locks.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBVirtualDevice;
+
+class Echo implements IUSBFunction {
+	private Bytes last;
+
+	public Echo() { self.last = Bytes(); }
+
+	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+
+	public bool produce(int endpoint, Bytes packet) {
+		if (self.last.isEmpty()) { return false; }
+		packet.appendBytes(self.last);
+		self.last = Bytes();
+		return true;
+	}
+
+	public void consume(int endpoint, Bytes packet) { self.last = packet; }
+}
+
+int main() {
+	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named(&quot;btrc&quot;, &quot;Echo&quot;, &quot;&quot;);
+	USBVirtualDevice device = USBVirtualDevice(description, Echo());
+	Bytes reply = Bytes();
+	if (device.control(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 8), reply) != 8) { return 1; }
+	if (device.control(USBSetup(0x00, USB_REQUEST_SET_CONFIGURATION, 1, 0, 0), Bytes()) != 0 || !device.configured()) { return 1; }
+	if (device.control(USBSetup(0x40, 0x01, 0, 0, 0), Bytes()) != USB_CONTROL_STALL) { return 1; }
+	device.consume(0x01, Bytes.fromString(&quot;hi&quot;));
+	Bytes packet = Bytes();
+	if (!device.produce(0x81, packet) || packet.toString() != &quot;hi&quot;) { return 1; }
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#USBControlResult"><code>USBControlResult</code></a> <span class="kind">enum</span> Returned in place of a length to refuse a control request.</li>
+<li><a href="#IUSBFunction"><code>IUSBFunction</code></a> <span class="kind">interface</span> What a device does beyond enumeration: the requests and packets <code>USBVirtualDevice</code> passes on.</li>
+<li><a href="#USBVirtualDevice"><code>USBVirtualDevice</code></a> <span class="kind">class</span> An emulated device: the standard requests answered from a description, everything else passed to an <code>IUSBFunction</code>.</li>
+</ul>
+<section class="symbol" id="USBControlResult">
+<h2><span class="kind">enum</span> USBControlResult</h2>
+<pre class="signature"><code>enum USBControlResult</code></pre>
+<p>Returned in place of a length to refuse a control request.</p>
+<p>Each transport turns it into a stall: a USB/IP reply with <code>USBIP_STALLED</code>, or a stalled control endpoint on a gadget.</p>
+<section class="symbol" id="USBControlResult.USB_CONTROL_STALL">
+<h3><span class="kind">value</span> USBControlResult.USB_CONTROL_STALL</h3>
+<pre class="signature"><code>USB_CONTROL_STALL = -1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IUSBFunction">
+<h2><span class="kind">interface</span> IUSBFunction</h2>
+<pre class="signature"><code>interface IUSBFunction</code></pre>
+<p>What a device does beyond enumeration: the requests and packets <code>USBVirtualDevice</code> passes on.</p>
+<p>Implement it once and present it over any transport. <code>USBHIDFunction</code> is the implementation for a HID device.</p>
+<section class="symbol" id="IUSBFunction.control">
+<h3><span class="kind">method</span> IUSBFunction.control</h3>
+<pre class="signature"><code>int control(USBSetup setup, Bytes data)</code></pre>
+<p>Answers a control request the device does not answer itself: class and vendor requests, standard requests for an interface or endpoint, and standard requests <code>USBVirtualDevice</code> does not know.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request</dd>
+<dt><code>data</code></dt><dd>for a device-to-host request, the bytes to append the reply to; for a host-to-device request, what the host sent</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply's length, or the length accepted; <code>USB_CONTROL_STALL</code> refuses the request</p>
+</section>
+<section class="symbol" id="IUSBFunction.produce">
+<h3><span class="kind">method</span> IUSBFunction.produce</h3>
+<pre class="signature"><code>bool produce(int endpoint, Bytes packet)</code></pre>
+<p>Supplies the next packet for an IN endpoint.</p>
+<p>A transport calls this whenever the host is waiting on the endpoint, so return false quickly when nothing is due.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address, with bit 7 set</dd>
+<dt><code>packet</code></dt><dd>the bytes to append the packet to</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when no packet is due yet</p>
+</section>
+<section class="symbol" id="IUSBFunction.consume">
+<h3><span class="kind">method</span> IUSBFunction.consume</h3>
+<pre class="signature"><code>void consume(int endpoint, Bytes packet)</code></pre>
+<p>Takes a packet that arrived on an OUT endpoint.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address, bit 7 clear</dd>
+<dt><code>packet</code></dt><dd>what the host sent</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="USBVirtualDevice">
+<h2><span class="kind">class</span> USBVirtualDevice</h2>
+<pre class="signature"><code>class USBVirtualDevice</code></pre>
+<p>An emulated device: the standard requests answered from a description, everything else passed to an <code>IUSBFunction</code>.</p>
+<p>For the device as recipient it answers GET_DESCRIPTOR for the device, configuration and string descriptors, SET_CONFIGURATION to 0 or 1, and GET_CONFIGURATION. It answers GET_STATUS with two zero bytes and GET_INTERFACE with alternate setting 0, and accepts SET_INTERFACE and CLEAR_FEATURE without acting on them. Any other descriptor, such as an interface's HID report descriptor, is the function's to answer.</p>
+<section class="symbol" id="USBVirtualDevice.USBVirtualDevice">
+<h3><span class="kind">constructor</span> USBVirtualDevice.USBVirtualDevice</h3>
+<pre class="signature"><code>public USBVirtualDevice(USBDeviceDescription description, IUSBFunction behavior)</code></pre>
+<p>Builds a device from what it is and what it does.</p>
+<p>The device keeps both objects; it does not copy the description.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>description</code></dt><dd>the identity, strings, interfaces and endpoints</dd>
+<dt><code>behavior</code></dt><dd>the requests and packets beyond enumeration</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when either is null</li>
+</ul>
+</section>
+<section class="symbol" id="USBVirtualDevice.describe">
+<h3><span class="kind">method</span> USBVirtualDevice.describe</h3>
+<pre class="signature"><code>public USBDeviceDescription describe()</code></pre>
+<p>The description the device was built with.</p>
+<h4>Returns</h4>
+<p>the same object, not a copy</p>
+</section>
+<section class="symbol" id="USBVirtualDevice.configured">
+<h3><span class="kind">method</span> USBVirtualDevice.configured</h3>
+<pre class="signature"><code>public bool configured()</code></pre>
+<p>Whether a host has selected the configuration.</p>
+<h4>Returns</h4>
+<p>true after SET_CONFIGURATION to 1, until a SET_CONFIGURATION to 0 or <code>reset</code></p>
+</section>
+<section class="symbol" id="USBVirtualDevice.reset">
+<h3><span class="kind">method</span> USBVirtualDevice.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Returns the device to the unconfigured state, as when its host goes away.</p>
+<p><code>USBIPExport.close</code> and a gadget's disconnect handling call it.</p>
+</section>
+<section class="symbol" id="USBVirtualDevice.control">
+<h3><span class="kind">method</span> USBVirtualDevice.control</h3>
+<pre class="signature"><code>public int control(USBSetup setup, Bytes data)</code></pre>
+<p>Runs one control transfer, with the contract of <code>IUSBFunction.control</code>.</p>
+<p>A reply longer than the host asked for is cut to <code>setup.length</code>: the returned length says how many bytes of <code>data</code> to send, and <code>data</code> may hold more.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request</dd>
+<dt><code>data</code></dt><dd>the reply buffer for a device-to-host request, or what the host sent</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length to send or accept, or <code>USB_CONTROL_STALL</code> to refuse; a null <code>setup</code> or <code>data</code> is refused</p>
+</section>
+<section class="symbol" id="USBVirtualDevice.produce">
+<h3><span class="kind">method</span> USBVirtualDevice.produce</h3>
+<pre class="signature"><code>public bool produce(int endpoint, Bytes packet)</code></pre>
+<p>Asks the function for the next packet of an IN endpoint.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address, with bit 7 set</dd>
+<dt><code>packet</code></dt><dd>the bytes to append the packet to</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when no packet is due</p>
+<p class="see">See also: <a href="../../Hardware/USB/USBVirtualDevice.html#IUSBFunction.produce"><code>IUSBFunction.produce</code></a></p>
+</section>
+<section class="symbol" id="USBVirtualDevice.consume">
+<h3><span class="kind">method</span> USBVirtualDevice.consume</h3>
+<pre class="signature"><code>public void consume(int endpoint, Bytes packet)</code></pre>
+<p>Hands a packet from an OUT endpoint to the function.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address</dd>
+<dt><code>packet</code></dt><dd>what the host sent</dd>
+</dl>
+<p class="see">See also: <a href="../../Hardware/USB/USBVirtualDevice.html#IUSBFunction.consume"><code>IUSBFunction.consume</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

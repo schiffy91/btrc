@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClientStream · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li class="current"><a href="../../Net/TLS/index.html">Net.TLS</a>
+<ul>
+<li><a href="../../Net/TLS/ClientStream.html">ClientStream</a></li>
+<li><a href="../../Net/TLS/TLS.html">TLS</a></li>
+<li><a href="../../Net/TLS/TLS13Keys.html">TLS13Keys</a></li>
+<li><a href="../../Net/TLS/TLS13Records.html">TLS13Records</a></li>
+<li><a href="../../Net/TLS/TLSStream.html">TLSStream</a></li>
+</ul>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ClientStream</h1>
+<p class="crumbs"><a href="../../Net/TLS/index.html">Net.TLS</a></p>
+<pre class="import"><code>import Library.Net.TLS.ClientStream;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>The TLS client: a verified TLS 1.3 or 1.2 session over a connected byte stream.</p>
+<p>The session is written in btrc over <code>Library.Crypto</code>; no TLS library is linked. It offers TLS 1.3 (AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305, with an X25519 key share and P-256 or P-384 on a retry) and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305 only) in one ClientHello, with ALPN <code>http/1.1</code>. There is no session resumption and no early data. One session should be used by one thread at a time.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> WebAssembly browser builds have no native OS trust-store provider in this package.</p>
+<ul class="contents">
+<li><a href="#TLSClientStream"><code>TLSClientStream</code></a> <span class="kind">class</span> A client TLS session over a connected byte stream, which it owns.</li>
+</ul>
+<section class="symbol" id="TLSClientStream">
+<h2><span class="kind">class</span> TLSClientStream</h2>
+<pre class="signature"><code>class TLSClientStream implements ITLSByteStream</code></pre>
+<p>A client TLS session over a connected byte stream, which it owns.</p>
+<p>After <code>connect</code> succeeds the session has verified the server, and <code>send</code> and <code>receive</code> carry application data. A failure of any kind (a bad record, a fatal alert, the transport failing or a deadline passing) closes the session and its transport for good, and so does <code>close</code>.</p>
+<p>A session runs over a direct socket, a SOCKS tunnel or an HTTP <code>CONNECT</code> tunnel alike:</p>
+<pre><code>TCPStream socket = TCPStream.connectHost(&quot;example.com&quot;, 443, 10000);
+long long deadline = MonotonicClock.deadlineAfter(10000LL);
+TLSClientStream? tls = TLSClientStream.connect(SocketTransport(socket), &quot;example.com&quot;, deadline);
+if (tls == null) { return 1; }
+tls.send(Bytes.fromString(&quot;HEAD / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n&quot;), deadline);
+Bytes reply = Bytes();
+while (tls.receive(reply, 16384, deadline) &gt; 0) {}
+tls.close();</code></pre>
+<p><code>SocketTransport</code> there is the <code>ITLSByteStream</code> adapter shown with that interface.</p>
+<p class="see">See also: <a href="../../Net/TLS/TLSStream.html#ITLSByteStream"><code>ITLSByteStream</code></a></p>
+<section class="symbol" id="TLSClientStream.connect">
+<h3><span class="kind">method</span> TLSClientStream.connect</h3>
+<pre class="signature"><code>class TLSClientStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false)</code></pre>
+<p>Runs the client handshake over <code>transport</code> and verifies the server.</p>
+<p><code>host</code> is the identity the certificate must prove. A DNS name is sent as the server name (SNI) and must match a DNS entry of the certificate's subject alternative names, wildcards included; an IPv4 address (including the numeric forms <code>inet_aton</code> accepts, such as <code>0x7f.1</code>) or an IPv6 literal, with or without brackets and an optional zone, is not sent and must match an IP entry. The subject's common name is never used. The chain must lead to a trust anchor through the certificates' constraints and key usages, and the server must sign the handshake and finish it correctly; none of these checks can be turned off.</p>
+<p>The trust anchors come from, in order of preference: the file named by <code>CURL_CA_BUNDLE</code>; or the file named by <code>SSL_CERT_FILE</code> and the directories in <code>SSL_CERT_DIR</code> (colon-separated on Unix, semicolon-separated on Windows), when either is set; or the operating system's root trust store (Linux distribution bundles and <code>/etc/ssl/certs</code>, macOS and iOS <code>Security.framework</code>, Windows <code>ROOT</code> certificate store via <code>crypt32.dll</code>, or Android <code>/apex/com.android.conscrypt/cacerts</code> and <code>/system/etc/security/cacerts</code>). A configured choice is used alone, never merged with the system's. A store that cannot be read, or holds no anchor for the server's chain, fails the handshake.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>transport</code></dt><dd>the connected stream to the server; the session owns it from now on and closes it on failure</dd>
+<dt><code>host</code></dt><dd>the server's name or address, from the URL rather than from DNS or a proxy</dd>
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline for the whole handshake, certificate checks included; <code>close</code> sends its closing alert only before it</dd>
+<dt><code>proxyTrust</code></dt><dd>true to ignore the three environment variables and use the system's anchors, as for an HTTPS proxy</dd>
+</dl>
+<h4>Returns</h4>
+<p>the established session, or null when <code>host</code> is not a valid identity, the deadline passed, or the handshake or any check failed</p>
+</section>
+<section class="symbol" id="TLSClientStream.send">
+<h3><span class="kind">method</span> TLSClientStream.send</h3>
+<pre class="signature"><code>public bool send(Bytes data, long long deadline)</code></pre>
+<p>Encrypts <code>data</code> and sends it, in records of at most 16384 bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the session is closed or the server sent its closing alert; false also when a record was not sent in time, which closes the session</p>
+</section>
+<section class="symbol" id="TLSClientStream.receive">
+<h3><span class="kind">method</span> TLSClientStream.receive</h3>
+<pre class="signature"><code>public int receive(Bytes into, int maximum, long long deadline)</code></pre>
+<p>Appends up to <code>maximum</code> bytes of the server's data to <code>into</code>, reading and checking records until some arrive.</p>
+<p>The end of the stream is reported only after the server's authenticated <code>close_notify</code> alert; a transport that ends without one is a failure, so a truncated response is never taken as complete. Key updates and session tickets from the server are handled along the way, within fixed limits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count; 0 for a <code>maximum</code> of 0 or after the server's <code>close_notify</code>; -1 when the deadline passed, which closes the session as any failure does; -2 on any other failure or a closed session</p>
+</section>
+<section class="symbol" id="TLSClientStream.close">
+<h3><span class="kind">method</span> TLSClientStream.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Sends the closing alert, then closes the session and its transport.</p>
+<p>The alert goes out only when the handshake finished and the deadline given to <code>connect</code> has not passed. Calling it again does nothing.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

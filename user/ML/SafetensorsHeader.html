@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafetensorsHeader · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SafetensorsHeader</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.SafetensorsHeader;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reads safetensors metadata and verifies byte intervals on the host. SafetensorsWriter publishes a complete file after the declared payloads have been written.</p>
+<ul class="contents">
+<li><a href="#SAFETENSORS_DATA_ALIGNMENT"><code>SAFETENSORS_DATA_ALIGNMENT</code></a> <span class="kind">variable</span> The data section of a file written here starts at a multiple of this many bytes: the page size of Apple silicon and a multiple of every 4 KiB page, so the file's first tensor can be mapped into a GPU buffer without a copy. The format only asks that the header be padded with spaces.</li>
+<li><a href="#SAFETENSORS_MAXIMUM_HEADER_BYTES"><code>SAFETENSORS_MAXIMUM_HEADER_BYTES</code></a> <span class="kind">variable</span> The reference implementation refuses a larger header.</li>
+<li><a href="#SafetensorsEntry"><code>SafetensorsEntry</code></a> <span class="kind">class</span> One tensor of a file: its dtype as the file spells it, its shape, and its byte range inside the data section.</li>
+<li><a href="#SafetensorsHeader"><code>SafetensorsHeader</code></a> <span class="kind">class</span> Validated tensor entries and string metadata from the JSON header of a safetensors file.</li>
+<li><a href="#SafetensorsWriter"><code>SafetensorsWriter</code></a> <span class="kind">class</span> Writes a safetensors file tensor by tensor, so no more than one tensor's bytes is in memory. The bytes go to a sibling file that replaces <code>path</code> when <code>finish</code> succeeds; <code>discard</code> (or dropping the writer) removes it.</li>
+</ul>
+<section class="symbol" id="SAFETENSORS_DATA_ALIGNMENT">
+<h2><span class="kind">variable</span> SAFETENSORS_DATA_ALIGNMENT</h2>
+<pre class="signature"><code>const int SAFETENSORS_DATA_ALIGNMENT</code></pre>
+<p>The data section of a file written here starts at a multiple of this many bytes: the page size of Apple silicon and a multiple of every 4 KiB page, so the file's first tensor can be mapped into a GPU buffer without a copy. The format only asks that the header be padded with spaces.</p>
+</section>
+<section class="symbol" id="SAFETENSORS_MAXIMUM_HEADER_BYTES">
+<h2><span class="kind">variable</span> SAFETENSORS_MAXIMUM_HEADER_BYTES</h2>
+<pre class="signature"><code>const long long SAFETENSORS_MAXIMUM_HEADER_BYTES</code></pre>
+<p>The reference implementation refuses a larger header.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry">
+<h2><span class="kind">class</span> SafetensorsEntry</h2>
+<pre class="signature"><code>class SafetensorsEntry</code></pre>
+<p>One tensor of a file: its dtype as the file spells it, its shape, and its byte range inside the data section.</p>
+<section class="symbol" id="SafetensorsEntry.SafetensorsEntry">
+<h3><span class="kind">constructor</span> SafetensorsEntry.SafetensorsEntry</h3>
+<pre class="signature"><code>public SafetensorsEntry(string name, string dtype, Vector&lt;int&gt; shape, long long begin, long long end)</code></pre>
+<p>Records a tensor name, dtype, shape and byte interval in the safetensors data section.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.name">
+<h3><span class="kind">method</span> SafetensorsEntry.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the tensor name used as a key in the JSON header.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.dtype">
+<h3><span class="kind">method</span> SafetensorsEntry.dtype</h3>
+<pre class="signature"><code>public string dtype()</code></pre>
+<p>Returns the safetensors dtype spelling stored in the header.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.shape">
+<h3><span class="kind">method</span> SafetensorsEntry.shape</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; shape()</code></pre>
+<p>Returns the tensor's ordered extents.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.begin">
+<h3><span class="kind">method</span> SafetensorsEntry.begin</h3>
+<pre class="signature"><code>public long long begin()</code></pre>
+<p>Returns the inclusive start byte offset relative to the data section.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.end">
+<h3><span class="kind">method</span> SafetensorsEntry.end</h3>
+<pre class="signature"><code>public long long end()</code></pre>
+<p>Returns the exclusive end byte offset relative to the data section.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.byteCount">
+<h3><span class="kind">method</span> SafetensorsEntry.byteCount</h3>
+<pre class="signature"><code>public long long byteCount()</code></pre>
+<p>Returns the length of this tensor's byte interval.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.elementCount">
+<h3><span class="kind">method</span> SafetensorsEntry.elementCount</h3>
+<pre class="signature"><code>public long long elementCount()</code></pre>
+<p>Returns the number of tensor elements implied by its shape.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.place">
+<h3><span class="kind">method</span> SafetensorsEntry.place</h3>
+<pre class="signature"><code>public void place(long long begin)</code></pre>
+<p>Assigns this entry's position in the output byte buffer.</p>
+</section>
+<section class="symbol" id="SafetensorsEntry.before">
+<h3><span class="kind">method</span> SafetensorsEntry.before</h3>
+<pre class="signature"><code>class bool before(SafetensorsEntry left, SafetensorsEntry right)</code></pre>
+<p>Orders entries by start offset, then end offset, then name.</p>
+</section>
+</section>
+<section class="symbol" id="SafetensorsHeader">
+<h2><span class="kind">class</span> SafetensorsHeader</h2>
+<pre class="signature"><code>class SafetensorsHeader</code></pre>
+<p>Validated tensor entries and string metadata from the JSON header of a safetensors file.</p>
+<h4>Example: Describe a weight tensor</h4>
+<pre class="example"><code>import Library.ML.SafetensorsHeader;
+
+var header = SafetensorsHeader();
+header.add(&quot;weight&quot;, &quot;F32&quot;, [2, 3]);
+if (header.entry(&quot;weight&quot;).byteCount() != 24) { return 1; }</code></pre>
+<section class="symbol" id="SafetensorsHeader.SafetensorsHeader">
+<h3><span class="kind">constructor</span> SafetensorsHeader.SafetensorsHeader</h3>
+<pre class="signature"><code>public SafetensorsHeader()</code></pre>
+<p>An empty header, to be filled with <code>add</code> and written with <code>prefix</code>.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.dtypeSize">
+<h3><span class="kind">method</span> SafetensorsHeader.dtypeSize</h3>
+<pre class="signature"><code>class int dtypeSize(string dtype)</code></pre>
+<p>Bytes of one element of a dtype, or 0 for a name the format does not have.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.elementCountOf">
+<h3><span class="kind">method</span> SafetensorsHeader.elementCountOf</h3>
+<pre class="signature"><code>class long long elementCountOf(Vector&lt;int&gt; shape)</code></pre>
+<p>The product of a shape's extents; 1 for a scalar. Throws when an extent is negative or the product does not fit 63 bits.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.add">
+<h3><span class="kind">method</span> SafetensorsHeader.add</h3>
+<pre class="signature"><code>public void add(string name, string dtype, Vector&lt;int&gt; shape)</code></pre>
+<p>Adds a tensor. Its byte range is assigned by <code>prefix</code>, in name order.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.setMetadata">
+<h3><span class="kind">method</span> SafetensorsHeader.setMetadata</h3>
+<pre class="signature"><code>public void setMetadata(string key, string value)</code></pre>
+<p>Records the string metadata that will be written with the header.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.names">
+<h3><span class="kind">method</span> SafetensorsHeader.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names()</code></pre>
+<p>Tensor names in byte order of their UTF-8 text.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.has">
+<h3><span class="kind">method</span> SafetensorsHeader.has</h3>
+<pre class="signature"><code>public bool has(string name)</code></pre>
+<p>Reports whether a tensor with the given name is present.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.entry">
+<h3><span class="kind">method</span> SafetensorsHeader.entry</h3>
+<pre class="signature"><code>public SafetensorsEntry entry(string name)</code></pre>
+<p>Looks up a named tensor entry. An unknown tensor name throws.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.metadata">
+<h3><span class="kind">method</span> SafetensorsHeader.metadata</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; metadata()</code></pre>
+<p>Returns the container's string metadata map.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.dataOffset">
+<h3><span class="kind">method</span> SafetensorsHeader.dataOffset</h3>
+<pre class="signature"><code>public long long dataOffset()</code></pre>
+<p>The file offset of the data section: 8 plus the header length. Known after <code>read</code>, <code>parse</code> or <code>prefix</code>.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.dataByteCount">
+<h3><span class="kind">method</span> SafetensorsHeader.dataByteCount</h3>
+<pre class="signature"><code>public long long dataByteCount()</code></pre>
+<p>Returns the combined size of the contiguous tensor data section.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.fileOffsetOf">
+<h3><span class="kind">method</span> SafetensorsHeader.fileOffsetOf</h3>
+<pre class="signature"><code>public long long fileOffsetOf(string name)</code></pre>
+<p>The file offset of a tensor's first byte.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.prefix">
+<h3><span class="kind">method</span> SafetensorsHeader.prefix</h3>
+<pre class="signature"><code>public Bytes prefix(int dataAlignment = SAFETENSORS_DATA_ALIGNMENT)</code></pre>
+<p>Lays the tensors out in name order with no holes and returns the bytes that precede the data section: the header length and the JSON, padded with spaces so the data starts at a multiple of <code>dataAlignment</code>.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.integerOf">
+<h3><span class="kind">method</span> SafetensorsHeader.integerOf</h3>
+<pre class="signature"><code>class long long integerOf(JSONValue value, string path, string what)</code></pre>
+<p>Reads an integer JSON field used for extents or offsets. Throws for invalid values.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.parse">
+<h3><span class="kind">method</span> SafetensorsHeader.parse</h3>
+<pre class="signature"><code>class SafetensorsHeader parse(string json, long long headerByteCount, long long fileByteCount, string path)</code></pre>
+<p>Parses and validates a header. <code>headerByteCount</code> is the length the file states and <code>fileByteCount</code> the size of the whole file; <code>path</code> only names the file in errors.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.readMapped">
+<h3><span class="kind">method</span> SafetensorsHeader.readMapped</h3>
+<pre class="signature"><code>class SafetensorsHeader readMapped(MappedFile file, string path)</code></pre>
+<p>Reads the header of an open mapped file.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.read">
+<h3><span class="kind">method</span> SafetensorsHeader.read</h3>
+<pre class="signature"><code>class SafetensorsHeader read(string path)</code></pre>
+<p>Maps <code>path</code>, reads its header and unmaps it.</p>
+</section>
+<section class="symbol" id="SafetensorsHeader.tensorBytes">
+<h3><span class="kind">method</span> SafetensorsHeader.tensorBytes</h3>
+<pre class="signature"><code>public Bytes tensorBytes(MappedFile file, string name)</code></pre>
+<p>A tensor's bytes, copied out of an open mapped file. Throws when the tensor is larger than a Bytes can hold (2 GiB).</p>
+</section>
+</section>
+<section class="symbol" id="SafetensorsWriter">
+<h2><span class="kind">class</span> SafetensorsWriter</h2>
+<pre class="signature"><code>class SafetensorsWriter</code></pre>
+<p>Writes a safetensors file tensor by tensor, so no more than one tensor's bytes is in memory. The bytes go to a sibling file that replaces <code>path</code> when <code>finish</code> succeeds; <code>discard</code> (or dropping the writer) removes it.</p>
+<section class="symbol" id="SafetensorsWriter.SafetensorsWriter">
+<h3><span class="kind">constructor</span> SafetensorsWriter.SafetensorsWriter</h3>
+<pre class="signature"><code>public SafetensorsWriter(string path, SafetensorsHeader header, int dataAlignment = SAFETENSORS_DATA_ALIGNMENT)</code></pre>
+<p><code>header</code> holds every tensor that will be appended.</p>
+</section>
+<section class="symbol" id="SafetensorsWriter.nextName">
+<h3><span class="kind">method</span> SafetensorsWriter.nextName</h3>
+<pre class="signature"><code>public string nextName()</code></pre>
+<p>The name of the tensor the next <code>append</code> must supply, or &quot;&quot; when all are written. Tensors are written in name order.</p>
+</section>
+<section class="symbol" id="SafetensorsWriter.append">
+<h3><span class="kind">method</span> SafetensorsWriter.append</h3>
+<pre class="signature"><code>public void append(string name, Bytes data)</code></pre>
+<p>Appends tensor bytes to the temporary output in the order declared by the header.</p>
+</section>
+<section class="symbol" id="SafetensorsWriter.finish">
+<h3><span class="kind">method</span> SafetensorsWriter.finish</h3>
+<pre class="signature"><code>public void finish()</code></pre>
+<p>Closes the file and moves it into place.</p>
+</section>
+<section class="symbol" id="SafetensorsWriter.discard">
+<h3><span class="kind">method</span> SafetensorsWriter.discard</h3>
+<pre class="signature"><code>public void discard()</code></pre>
+<p>Abandons the pending output and removes its temporary file.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.ownership.Lifetime · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.ownership.Lifetime</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#Managed"><code>Managed</code></a> <span class="kind">class</span> </li>
+<li><a href="#UnwindSlot"><code>UnwindSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#UnwindScope"><code>UnwindScope</code></a> <span class="kind">class</span> </li>
+<li><a href="#UnwindIsolation"><code>UnwindIsolation</code></a> <span class="kind">class</span> </li>
+<li><a href="#UnwindFrame"><code>UnwindFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedLifetimeSnapshot"><code>ManagedLifetimeSnapshot</code></a> <span class="kind">class</span> </li>
+<li><a href="#TypedSlotAdapters"><code>TypedSlotAdapters</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedLifetimeLowerer"><code>ManagedLifetimeLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="Managed">
+<h2><span class="kind">class</span> Managed</h2>
+<pre class="signature"><code>class Managed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="Managed.name">
+<h3><span class="kind">field</span> Managed.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.cName">
+<h3><span class="kind">field</span> Managed.cName</h3>
+<pre class="signature"><code>public string cName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.cls">
+<h3><span class="kind">field</span> Managed.cls</h3>
+<pre class="signature"><code>public string cls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.valueType">
+<h3><span class="kind">field</span> Managed.valueType</h3>
+<pre class="signature"><code>public Node? valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.storageCType">
+<h3><span class="kind">field</span> Managed.storageCType</h3>
+<pre class="signature"><code>public string storageCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.cleanupKind">
+<h3><span class="kind">field</span> Managed.cleanupKind</h3>
+<pre class="signature"><code>public string cleanupKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Managed.Managed">
+<h3><span class="kind">constructor</span> Managed.Managed</h3>
+<pre class="signature"><code>public Managed(string name, string cName, string cls, Node? valueType, string storageCType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UnwindSlot">
+<h2><span class="kind">class</span> UnwindSlot</h2>
+<pre class="signature"><code>class UnwindSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="UnwindSlot.name">
+<h3><span class="kind">field</span> UnwindSlot.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindSlot.cType">
+<h3><span class="kind">field</span> UnwindSlot.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindSlot.emittedName">
+<h3><span class="kind">field</span> UnwindSlot.emittedName</h3>
+<pre class="signature"><code>public string emittedName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindSlot.releaseFunction">
+<h3><span class="kind">field</span> UnwindSlot.releaseFunction</h3>
+<pre class="signature"><code>public string releaseFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindSlot.UnwindSlot">
+<h3><span class="kind">constructor</span> UnwindSlot.UnwindSlot</h3>
+<pre class="signature"><code>public UnwindSlot(string name, string cType, string emittedName, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UnwindScope">
+<h2><span class="kind">class</span> UnwindScope</h2>
+<pre class="signature"><code>class UnwindScope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="UnwindScope.entry">
+<h3><span class="kind">field</span> UnwindScope.entry</h3>
+<pre class="signature"><code>public int entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindScope.slots">
+<h3><span class="kind">field</span> UnwindScope.slots</h3>
+<pre class="signature"><code>public Vector&lt;UnwindSlot&gt; slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindScope.jumps">
+<h3><span class="kind">field</span> UnwindScope.jumps</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; jumps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindScope.jumpStages">
+<h3><span class="kind">field</span> UnwindScope.jumpStages</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; jumpStages</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindScope.UnwindScope">
+<h3><span class="kind">constructor</span> UnwindScope.UnwindScope</h3>
+<pre class="signature"><code>public UnwindScope(int entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindScope.addJump">
+<h3><span class="kind">method</span> UnwindScope.addJump</h3>
+<pre class="signature"><code>public void addJump(int stage, IRNode jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UnwindIsolation">
+<h2><span class="kind">class</span> UnwindIsolation</h2>
+<pre class="signature"><code>class UnwindIsolation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="UnwindIsolation.unwindScopes">
+<h3><span class="kind">field</span> UnwindIsolation.unwindScopes</h3>
+<pre class="signature"><code>public Vector&lt;UnwindScope&gt; unwindScopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindIsolation.frame">
+<h3><span class="kind">field</span> UnwindIsolation.frame</h3>
+<pre class="signature"><code>public UnwindFrame frame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UnwindFrame">
+<h2><span class="kind">class</span> UnwindFrame</h2>
+<pre class="signature"><code>class UnwindFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="UnwindFrame.exits">
+<h3><span class="kind">field</span> UnwindFrame.exits</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; exits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindFrame.exit">
+<h3><span class="kind">field</span> UnwindFrame.exit</h3>
+<pre class="signature"><code>public string exit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UnwindFrame.state">
+<h3><span class="kind">field</span> UnwindFrame.state</h3>
+<pre class="signature"><code>public string state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot">
+<h2><span class="kind">class</span> ManagedLifetimeSnapshot</h2>
+<pre class="signature"><code>class ManagedLifetimeSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedLifetimeSnapshot.managed">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.managed</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; managed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.scopeStarts">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.scopeStarts</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; scopeStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.loopStarts">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.loopStarts</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; loopStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.controls">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.controls</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; controls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.controlManagedStarts">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.controlManagedStarts</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; controlManagedStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.unwindScopes">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.unwindScopes</h3>
+<pre class="signature"><code>public Vector&lt;UnwindScope&gt; unwindScopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.frame">
+<h3><span class="kind">field</span> ManagedLifetimeSnapshot.frame</h3>
+<pre class="signature"><code>public UnwindFrame frame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeSnapshot.ManagedLifetimeSnapshot">
+<h3><span class="kind">constructor</span> ManagedLifetimeSnapshot.ManagedLifetimeSnapshot</h3>
+<pre class="signature"><code>public ManagedLifetimeSnapshot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TypedSlotAdapters">
+<h2><span class="kind">class</span> TypedSlotAdapters</h2>
+<pre class="signature"><code>class TypedSlotAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TypedSlotAdapters.arcSlotAdapters">
+<h3><span class="kind">field</span> TypedSlotAdapters.arcSlotAdapters</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; arcSlotAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.mutexValueAdapters">
+<h3><span class="kind">field</span> TypedSlotAdapters.mutexValueAdapters</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; mutexValueAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.adapterDefinitions">
+<h3><span class="kind">field</span> TypedSlotAdapters.adapterDefinitions</h3>
+<pre class="signature"><code>private Vector&lt;IRFunction&gt; adapterDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.finalized">
+<h3><span class="kind">field</span> TypedSlotAdapters.finalized</h3>
+<pre class="signature"><code>private bool finalized</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.TypedSlotAdapters">
+<h3><span class="kind">constructor</span> TypedSlotAdapters.TypedSlotAdapters</h3>
+<pre class="signature"><code>public TypedSlotAdapters()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.reset">
+<h3><span class="kind">method</span> TypedSlotAdapters.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.fail">
+<h3><span class="kind">method</span> TypedSlotAdapters.fail</h3>
+<pre class="signature"><code>private void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.requireDeclaration">
+<h3><span class="kind">method</span> TypedSlotAdapters.requireDeclaration</h3>
+<pre class="signature"><code>public IRNode requireDeclaration(Vector&lt;IRNode&gt; statements, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.arcSlotAccessAdapter">
+<h3><span class="kind">method</span> TypedSlotAdapters.arcSlotAccessAdapter</h3>
+<pre class="signature"><code>private IRFunction arcSlotAccessAdapter(string name, string slotType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.ensureArcSlotAdapter">
+<h3><span class="kind">method</span> TypedSlotAdapters.ensureArcSlotAdapter</h3>
+<pre class="signature"><code>public string ensureArcSlotAdapter(string slotType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.mutexValueAccessAdapter">
+<h3><span class="kind">method</span> TypedSlotAdapters.mutexValueAccessAdapter</h3>
+<pre class="signature"><code>private IRFunction mutexValueAccessAdapter(string name, string valueType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.ensureMutexValueAdapter">
+<h3><span class="kind">method</span> TypedSlotAdapters.ensureMutexValueAdapter</h3>
+<pre class="signature"><code>public string ensureMutexValueAdapter(string valueType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TypedSlotAdapters.finalize">
+<h3><span class="kind">method</span> TypedSlotAdapters.finalize</h3>
+<pre class="signature"><code>public void finalize(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer">
+<h2><span class="kind">class</span> ManagedLifetimeLowerer</h2>
+<pre class="signature"><code>class ManagedLifetimeLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedLifetimeLowerer.analyzed">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedValues">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.cycles">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.cycles</h3>
+<pre class="signature"><code>private CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.slotAdapters">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.slotAdapters</h3>
+<pre class="signature"><code>private TypedSlotAdapters slotAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.context">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.cTypes">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedStack">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.managedStack</h3>
+<pre class="signature"><code>private Vector&lt;Managed&gt; managedStack</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.scopeStarts">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.scopeStarts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; scopeStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.loopStarts">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.loopStarts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; loopStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.controls">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.controls</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; controls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.controlManagedStarts">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.controlManagedStarts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; controlManagedStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unwindScopes">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.unwindScopes</h3>
+<pre class="signature"><code>private Vector&lt;UnwindScope&gt; unwindScopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.frame">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.frame</h3>
+<pre class="signature"><code>private UnwindFrame frame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.closedFrames">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.closedFrames</h3>
+<pre class="signature"><code>public Vector&lt;UnwindFrame&gt; closedFrames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.foreignEntryTargets">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.foreignEntryTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; foreignEntryTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.foreignEntryNamed">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.foreignEntryNamed</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; foreignEntryNamed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.frameSlots">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.frameSlots</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;UnwindSlot&gt;&gt; frameSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.errorHostedAbi">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.errorHostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository? errorHostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.errorRuntime">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.errorRuntime</h3>
+<pre class="signature"><code>private RuntimeHelperCatalog? errorRuntime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.realtimeBody">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.realtimeBody</h3>
+<pre class="signature"><code>public bool realtimeBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.destructorBody">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.destructorBody</h3>
+<pre class="signature"><code>public bool destructorBody</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.valueTypes">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.valueTypes</h3>
+<pre class="signature"><code>private Map&lt;IRNode, string&gt; valueTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.containedCalls">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.containedCalls</h3>
+<pre class="signature"><code>private Map&lt;IRNode, bool&gt; containedCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.isolationDepth">
+<h3><span class="kind">field</span> ManagedLifetimeLowerer.isolationDepth</h3>
+<pre class="signature"><code>private int isolationDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.ManagedLifetimeLowerer">
+<h3><span class="kind">constructor</span> ManagedLifetimeLowerer.ManagedLifetimeLowerer</h3>
+<pre class="signature"><code>public ManagedLifetimeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, LoweringContext context, CTypeLowerer cTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.noOp">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.noOp</h3>
+<pre class="signature"><code>public IRNode noOp()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.runtimeDescriptor">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.runtimeDescriptor</h3>
+<pre class="signature"><code>public IRNode runtimeDescriptor(string emittedName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.runtimeDescriptorSize">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.runtimeDescriptorSize</h3>
+<pre class="signature"><code>public IRNode runtimeDescriptorSize(string emittedName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.retainValue">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.retainValue</h3>
+<pre class="signature"><code>public IRNode retainValue(IRNode value, Node resolvedType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.retainForm">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.retainForm</h3>
+<pre class="signature"><code>private string retainForm(string plain)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.retainEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.retainEdge</h3>
+<pre class="signature"><code>public IRNode retainEdge(IRNode value, Node resolvedType, IRNode owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.adoptEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.adoptEdge</h3>
+<pre class="signature"><code>public IRNode adoptEdge(IRNode value, Node resolvedType, IRNode owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unlinkEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unlinkEdge</h3>
+<pre class="signature"><code>public IRNode unlinkEdge(IRNode value, Node resolvedType, IRNode owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseRuntime">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseRuntime</h3>
+<pre class="signature"><code>public IRNode releaseRuntime(IRNode value, string runtimeType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseArc">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseArc</h3>
+<pre class="signature"><code>private IRNode releaseArc(IRNode value, string runtimeType, bool mayCycle)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseValue">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseValue</h3>
+<pre class="signature"><code>public IRNode releaseValue(IRNode value, Node resolvedType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseEdge</h3>
+<pre class="signature"><code>public IRNode releaseEdge(IRNode value, Node resolvedType, IRNode replacement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.replaceEdgeWithSlotType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.replaceEdgeWithSlotType</h3>
+<pre class="signature"><code>private IRNode replaceEdgeWithSlotType(IRNode slot, IRNode replacement, Node resolvedType, string slotCType, IRNode owner, bool adopt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.replaceEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.replaceEdge</h3>
+<pre class="signature"><code>public IRNode replaceEdge(IRNode slot, IRNode replacement, Node resolvedType, IRNode owner, bool adopt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.replaceTypedEdge">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.replaceTypedEdge</h3>
+<pre class="signature"><code>public IRNode replaceTypedEdge(IRNode slot, IRNode replacement, Node resolvedType, string slotCType, IRNode owner, bool adopt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.destroySlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.destroySlot</h3>
+<pre class="signature"><code>public IRNode destroySlot(IRNode slot, Node resolvedType, IRNode owner, bool persistent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.flushCycles">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.flushCycles</h3>
+<pre class="signature"><code>public IRNode flushCycles()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pollCycles">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pollCycles</h3>
+<pre class="signature"><code>public IRNode pollCycles()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseAndClear">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseAndClear</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; releaseAndClear(IRNode value, Node resolvedType, string storageCType, Vector&lt;IRNode&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseMayEnqueue">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseMayEnqueue</h3>
+<pre class="signature"><code>public bool releaseMayEnqueue(Node resolvedType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.declareNamedSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.declareNamedSlot</h3>
+<pre class="signature"><code>public void declareNamedSlot(string variableName, string runtimeType, Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.declareNamedDirectSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.declareNamedDirectSlot</h3>
+<pre class="signature"><code>public void declareNamedDirectSlot(string variableName, string cleanupFunction, Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedCount">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedCount</h3>
+<pre class="signature"><code>public int managedCount()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedScopeDepth">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedScopeDepth</h3>
+<pre class="signature"><code>public int managedScopeDepth()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedFromScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedFromScope</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; managedFromScope(int scopeDepth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedScopeStart">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedScopeStart</h3>
+<pre class="signature"><code>public int managedScopeStart()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedRange">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedRange</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; managedRange(int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushManagedScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushManagedScope</h3>
+<pre class="signature"><code>public void pushManagedScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popManagedScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popManagedScope</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; popManagedScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.registerManaged">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.registerManaged</h3>
+<pre class="signature"><code>public void registerManaged(string sourceName, string cName, string runtimeType, Node valueType, string storageCType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.registerThread">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.registerThread</h3>
+<pre class="signature"><code>public void registerThread(string sourceName, string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.registerWeak">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.registerWeak</h3>
+<pre class="signature"><code>public void registerWeak(string sourceName, string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.localCleanupKind">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.localCleanupKind</h3>
+<pre class="signature"><code>public string localCleanupKind(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedLocalType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedLocalType</h3>
+<pre class="signature"><code>public string managedLocalType(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedLocalValueType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedLocalValueType</h3>
+<pre class="signature"><code>public Node? managedLocalValueType(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.managedLocalStorageCType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.managedLocalStorageCType</h3>
+<pre class="signature"><code>public string managedLocalStorageCType(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unregisterManaged">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unregisterManaged</h3>
+<pre class="signature"><code>public void unregisterManaged(string cName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.shiftStarts">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.shiftStarts</h3>
+<pre class="signature"><code>private void shiftStarts(Vector&lt;int&gt; starts, Vector&lt;int&gt; removedBeforeIndex, int removedTotal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.allManaged">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.allManaged</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; allManaged()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushLoopScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushLoopScope</h3>
+<pre class="signature"><code>public void pushLoopScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popLoopScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popLoopScope</h3>
+<pre class="signature"><code>public void popLoopScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushControl">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushControl</h3>
+<pre class="signature"><code>public void pushControl(string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popControl">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popControl</h3>
+<pre class="signature"><code>public void popControl()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.controlKinds">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.controlKinds</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; controlKinds()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.controlDepth">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.controlDepth</h3>
+<pre class="signature"><code>public int controlDepth()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.nearestControlIndex">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.nearestControlIndex</h3>
+<pre class="signature"><code>public int nearestControlIndex(bool switchIsTarget)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.controlManaged">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.controlManaged</h3>
+<pre class="signature"><code>public Vector&lt;Managed&gt; controlManaged(bool switchIsTarget)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushCleanupScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushCleanupScope</h3>
+<pre class="signature"><code>public void pushCleanupScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popCleanupScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popCleanupScope</h3>
+<pre class="signature"><code>public void popCleanupScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unwindScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unwindScope</h3>
+<pre class="signature"><code>public UnwindScope unwindScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.declareSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.declareSlot</h3>
+<pre class="signature"><code>public void declareSlot(IRNode declaration, string emittedName, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.declareDirectSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.declareDirectSlot</h3>
+<pre class="signature"><code>public void declareDirectSlot(IRNode declaration, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.declareFrameSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.declareFrameSlot</h3>
+<pre class="signature"><code>public void declareFrameSlot(string functionName, string name, string cType, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unwindJump">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unwindJump</h3>
+<pre class="signature"><code>public IRNode unwindJump()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unwindJumpAt">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unwindJumpAt</h3>
+<pre class="signature"><code>public IRNode unwindJumpAt(int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushHandler">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushHandler</h3>
+<pre class="signature"><code>public void pushHandler()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pushArrayScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pushArrayScope</h3>
+<pre class="signature"><code>public void pushArrayScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popArrayScope">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popArrayScope</h3>
+<pre class="signature"><code>public void popArrayScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.popHandler">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.popHandler</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; popHandler()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.slotCount">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.slotCount</h3>
+<pre class="signature"><code>public int slotCount()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.slotNames">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.slotNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; slotNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.guardedMark">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.guardedMark</h3>
+<pre class="signature"><code>class string guardedMark()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.useCalleeTable">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.useCalleeTable</h3>
+<pre class="signature"><code>public void useCalleeTable(HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.hostedFunction">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.hostedFunction</h3>
+<pre class="signature"><code>public bool hostedFunction(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.runtimeHelper">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.runtimeHelper</h3>
+<pre class="signature"><code>public bool runtimeHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.orderPure">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.orderPure</h3>
+<pre class="signature"><code>public bool orderPure(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.entryName">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.entryName</h3>
+<pre class="signature"><code>class string entryName(string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.foreignEntry">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.foreignEntry</h3>
+<pre class="signature"><code>public string foreignEntry(string target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.retainedSlot">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.retainedSlot</h3>
+<pre class="signature"><code>public UnwindSlot? retainedSlot(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.guardsCall">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.guardsCall</h3>
+<pre class="signature"><code>public bool guardsCall(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.unplaced">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.unplaced</h3>
+<pre class="signature"><code>public bool unplaced(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.guard">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.guard</h3>
+<pre class="signature"><code>public IRNode guard(IRNode call, int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.contained">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.contained</h3>
+<pre class="signature"><code>public bool contained(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.isCallbackCapableCall">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.isCallbackCapableCall</h3>
+<pre class="signature"><code>public bool isCallbackCapableCall(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.containUntypedCall">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.containUntypedCall</h3>
+<pre class="signature"><code>public void containUntypedCall(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.contain">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.contain</h3>
+<pre class="signature"><code>public void contain(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.releaseCall">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.releaseCall</h3>
+<pre class="signature"><code>public IRNode releaseCall(string callee, Vector&lt;IRNode&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.recordValueType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.recordValueType</h3>
+<pre class="signature"><code>public void recordValueType(IRNode value, string cType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.valueType">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.valueType</h3>
+<pre class="signature"><code>public string valueType(IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.continueUnwind">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.continueUnwind</h3>
+<pre class="signature"><code>public void continueUnwind(UnwindScope scope, Vector&lt;IRNode&gt; jumps)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.errorState">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.errorState</h3>
+<pre class="signature"><code>public IRNode errorState()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.pending">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.pending</h3>
+<pre class="signature"><code>public IRNode pending()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.closeFrame">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.closeFrame</h3>
+<pre class="signature"><code>private void closeFrame()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.isolateUnwind">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.isolateUnwind</h3>
+<pre class="signature"><code>public UnwindIsolation isolateUnwind()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.restoreUnwind">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.restoreUnwind</h3>
+<pre class="signature"><code>public void restoreUnwind(UnwindIsolation saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.anyCyclable">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.anyCyclable</h3>
+<pre class="signature"><code>public bool anyCyclable(Vector&lt;Managed&gt; managed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.isolate">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.isolate</h3>
+<pre class="signature"><code>public ManagedLifetimeSnapshot isolate()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.restore">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.restore</h3>
+<pre class="signature"><code>public void restore(ManagedLifetimeSnapshot snapshot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.clearState">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.clearState</h3>
+<pre class="signature"><code>private void clearState()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.copyManaged">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.copyManaged</h3>
+<pre class="signature"><code>private void copyManaged(Vector&lt;Managed&gt; source, Vector&lt;Managed&gt; destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.copyInts">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.copyInts</h3>
+<pre class="signature"><code>private void copyInts(Vector&lt;int&gt; source, Vector&lt;int&gt; destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedLifetimeLowerer.copyStrings">
+<h3><span class="kind">method</span> ManagedLifetimeLowerer.copyStrings</h3>
+<pre class="signature"><code>private void copyStrings(Vector&lt;string&gt; source, Vector&lt;string&gt; destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPClient · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPClient</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPClient;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A synchronous HTTP client: one request, one response, no redirects.</p>
+<p>This module checks the request (method, URL, headers, sizes) and shapes the result callers see; the package's providers pick the transport that performs the request on each system. A 3xx response is returned as it is, and no cookies are sent or kept. The calling thread blocks for the whole request, which one timeout bounds.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> WebAssembly browser builds do not bind a native socket or OS HTTP transport provider.</p>
+<ul class="contents">
+<li><a href="#HTTPClientResponse"><code>HTTPClientResponse</code></a> <span class="kind">class</span> What <code>HTTPClient.request</code> got back: a status and a body, or the reason there is none.</li>
+<li><a href="#HTTPClient"><code>HTTPClient</code></a> <span class="kind">class</span> An HTTP/1.1 client with a timeout and size limits, configured through its fields.</li>
+</ul>
+<section class="symbol" id="HTTPClientResponse">
+<h2><span class="kind">class</span> HTTPClientResponse</h2>
+<pre class="signature"><code>class HTTPClientResponse</code></pre>
+<p>What <code>HTTPClient.request</code> got back: a status and a body, or the reason there is none.</p>
+<section class="symbol" id="HTTPClientResponse.status">
+<h3><span class="kind">field</span> HTTPClientResponse.status</h3>
+<pre class="signature"><code>public int status</code></pre>
+<p>The response's status code, or 0 when no response arrived.</p>
+</section>
+<section class="symbol" id="HTTPClientResponse.body">
+<h3><span class="kind">field</span> HTTPClientResponse.body</h3>
+<pre class="signature"><code>public string body</code></pre>
+<p>The response body as text; &quot;&quot; when there was none or the request failed. Every byte is copied, but string operations stop at the first NUL, so binary bodies do not survive.</p>
+</section>
+<section class="symbol" id="HTTPClientResponse.error">
+<h3><span class="kind">field</span> HTTPClientResponse.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the request failed, such as &quot;request timed out&quot;; &quot;&quot; when a response arrived, whatever its status.</p>
+</section>
+<section class="symbol" id="HTTPClientResponse.HTTPClientResponse">
+<h3><span class="kind">constructor</span> HTTPClientResponse.HTTPClientResponse</h3>
+<pre class="signature"><code>public HTTPClientResponse(int status, string body, string error)</code></pre>
+<p>A response with the given parts.</p>
+</section>
+<section class="symbol" id="HTTPClientResponse.ok">
+<h3><span class="kind">method</span> HTTPClientResponse.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the status is 2xx.</p>
+<h4>Returns</h4>
+<p>false for every other status, including 0 for a failure</p>
+</section>
+</section>
+<section class="symbol" id="HTTPClient">
+<h2><span class="kind">class</span> HTTPClient</h2>
+<pre class="signature"><code>class HTTPClient</code></pre>
+<p>An HTTP/1.1 client with a timeout and size limits, configured through its fields.</p>
+<p>Every request carries <code>Host</code>, <code>User-Agent: btrc</code> and <code>Accept: */*</code> unless the caller gives fields of those names, which replace them. A user name and password in the URL are sent as Basic authentication unless the caller gives an <code>Authorization</code> field. A non-empty body gets <code>Content-Type: application/x-www-form-urlencoded</code> unless the caller names one. Caller fields named <code>Content-Length</code>, <code>Transfer-Encoding</code>, <code>Connection</code> or <code>Expect</code> are dropped: the transport frames the request itself, and the first-party transports send <code>Content-Length</code> for every POST, PUT and PATCH and <code>Connection: close</code> on every request. On Apple's URL loading the system writes its own <code>User-Agent</code>, and the client asks for <code>Accept-Encoding: identity</code>.</p>
+<p>On Linux, macOS and Android the proxy comes from the environment, and the system's proxy settings are not consulted (except by HTTPS on Android): <code>http_proxy</code> (lower case only) for <code>http://</code>, <code>https_proxy</code> or <code>HTTPS_PROXY</code> for <code>https://</code>, then <code>all_proxy</code> or <code>ALL_PROXY</code>, except for hosts that <code>no_proxy</code> or <code>NO_PROXY</code> names (<code>*</code> for all, a domain with its subdomains, or an address or network such as <code>10.0.0.0/8</code>). A proxy may be <code>http://</code>, <code>https://</code>, <code>socks4://</code>, <code>socks4a://</code>, <code>socks5://</code> or <code>socks5h://</code>; one without a scheme is HTTP, and one without a port uses 1080. Credentials in the proxy URL go only to the proxy.</p>
+<p><code>https://</code> servers are verified against the system's trust: on Linux the distribution's CA files through <code>Library.Net.TLS</code>, on macOS and iOS the system's trust settings, on Android the platform's trust store. Setting <code>CURL_CA_BUNDLE</code>, or <code>SSL_CERT_FILE</code> and <code>SSL_CERT_DIR</code>, replaces those anchors with the named files on Linux, macOS, iOS and Android; a store that cannot be read fails the request. Verification cannot be turned off.</p>
+<pre><code>HTTPClient client = HTTPClient().timeout(10);
+Vector&lt;string&gt; headers = [&quot;Accept: application/json&quot;];
+HTTPClientResponse response = client.get(&quot;https://example.com/status&quot;, headers);
+if (!response.ok()) { print(response.error.isEmpty() ? f&quot;HTTP {response.status}&quot; : response.error); }</code></pre>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> Reads the environment proxy variables (<code>http_proxy</code>, <code>https_proxy</code>, <code>all_proxy</code>, <code>no_proxy</code>) first; when none apply and <code>no_proxy</code> does not name the host, falls back to the system proxy settings reported by <code>CFNetworkCopySystemProxySettings</code>. Uses <code>Network.framework</code> for SOCKS, HTTPS proxies, authenticated proxies and GET/HEAD bodies.</p>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> <code>https://</code> works only inside an Android application, whose VM supplies JSSE; elsewhere it fails with &quot;HTTPS on Android requires an Android application VM&quot;. When no proxy variable is set and <code>no_proxy</code> does not name the host, HTTPS follows the system's <code>ProxySelector</code>. <code>CURL_CA_BUNDLE</code> is combined with <code>SSL_CERT_DIR</code> instead of being used alone.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> WinHTTP performs the whole request with the system's proxy settings, including automatic proxy detection, and the Windows certificate store; none of the proxy or CA variables are read. Configure proxies and trusted certificates in Windows itself.</p>
+<section class="symbol" id="HTTPClient.timeoutSecs">
+<h3><span class="kind">field</span> HTTPClient.timeoutSecs</h3>
+<pre class="signature"><code>public int timeoutSecs</code></pre>
+<p>The time limit for a whole request in seconds, from resolving the name to the last body byte; 120 by default, held between 1 and 86400 when a request starts.</p>
+</section>
+<section class="symbol" id="HTTPClient.maxRequestBytes">
+<h3><span class="kind">field</span> HTTPClient.maxRequestBytes</h3>
+<pre class="signature"><code>public int maxRequestBytes</code></pre>
+<p>The largest request body in bytes; 8 MiB by default.</p>
+</section>
+<section class="symbol" id="HTTPClient.maxResponseBytes">
+<h3><span class="kind">field</span> HTTPClient.maxResponseBytes</h3>
+<pre class="signature"><code>public int maxResponseBytes</code></pre>
+<p>The largest response body in bytes; 8 MiB by default, at most 2147483582.</p>
+</section>
+<section class="symbol" id="HTTPClient.HTTPClient">
+<h3><span class="kind">constructor</span> HTTPClient.HTTPClient</h3>
+<pre class="signature"><code>public HTTPClient()</code></pre>
+<p>A client with a 120-second timeout and 8 MiB limits.</p>
+</section>
+<section class="symbol" id="HTTPClient.timeout">
+<h3><span class="kind">method</span> HTTPClient.timeout</h3>
+<pre class="signature"><code>public HTTPClient timeout(int secs)</code></pre>
+<p>Sets the timeout.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>secs</code></dt><dd>the limit in seconds, held between 1 and 86400</dd>
+</dl>
+<h4>Returns</h4>
+<p>this client, for chaining</p>
+</section>
+<section class="symbol" id="HTTPClient.supportedUrl">
+<h3><span class="kind">method</span> HTTPClient.supportedUrl</h3>
+<pre class="signature"><code>class bool supportedUrl(string? url)</code></pre>
+<p>Whether a URL has a scheme the client speaks.</p>
+<h4>Returns</h4>
+<p>true when it starts with <code>http://</code> or <code>https://</code>, in any case</p>
+</section>
+<section class="symbol" id="HTTPClient.request">
+<h3><span class="kind">method</span> HTTPClient.request</h3>
+<pre class="signature"><code>public HTTPClientResponse request(string? method, string? url, Vector&lt;string&gt;? headers, string? body)</code></pre>
+<p>Sends one request and waits for its response.</p>
+<p>It never throws: a request that is refused before sending, or that gets no response, comes back with status 0 and the reason in <code>error</code>. The reasons checked here are &quot;invalid HTTP method&quot; (not a token, or longer than 64 bytes), &quot;invalid URL&quot; (a space or control character, longer than 8192 bytes, or not <code>scheme://host[:port][/path][?query]</code>), &quot;unsupported URL scheme&quot;, &quot;HTTP size limits cannot be negative&quot;, &quot;response size limit is too large&quot;, &quot;headers cannot be null&quot;, &quot;invalid HTTP header&quot; (not <code>Name: value</code>), &quot;HTTP headers are too large&quot; (more than 64 KiB together) and &quot;request body is too large&quot;. The transports add reasons such as &quot;could not resolve host&quot;, &quot;could not connect&quot;, &quot;request timed out&quot;, &quot;TLS handshake failed&quot;, &quot;response body is too large&quot; and &quot;invalid HTTP response&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>method</code></dt><dd>the method, such as &quot;GET&quot; or &quot;DELETE&quot;</dd>
+<dt><code>url</code></dt><dd>an <code>http://</code> or <code>https://</code> URL; a fragment is not sent</dd>
+<dt><code>headers</code></dt><dd>extra <code>Name: value</code> fields, without line ends</dd>
+<dt><code>body</code></dt><dd>the request body; null or &quot;&quot; sends none</dd>
+</dl>
+<h4>Returns</h4>
+<p>the response, with any status the server sent</p>
+</section>
+<section class="symbol" id="HTTPClient.post">
+<h3><span class="kind">method</span> HTTPClient.post</h3>
+<pre class="signature"><code>public HTTPClientResponse post(string url, Vector&lt;string&gt; headers, string body)</code></pre>
+<p>Sends a POST request with a body.</p>
+<h4>Returns</h4>
+<p>the same as <code>request</code></p>
+</section>
+<section class="symbol" id="HTTPClient.get">
+<h3><span class="kind">method</span> HTTPClient.get</h3>
+<pre class="signature"><code>public HTTPClientResponse get(string url, Vector&lt;string&gt; headers)</code></pre>
+<p>Sends a GET request without a body.</p>
+<h4>Returns</h4>
+<p>the same as <code>request</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

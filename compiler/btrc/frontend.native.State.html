@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontend.native.State · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>frontend.native.State</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#NativeBindingState"><code>NativeBindingState</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="NativeBindingState">
+<h2><span class="kind">class</span> NativeBindingState</h2>
+<pre class="signature"><code>class NativeBindingState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NativeBindingState.grammar">
+<h3><span class="kind">field</span> NativeBindingState.grammar</h3>
+<pre class="signature"><code>public GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.declarations">
+<h3><span class="kind">field</span> NativeBindingState.declarations</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeImportedDeclaration&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.typeIdentities">
+<h3><span class="kind">field</span> NativeBindingState.typeIdentities</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; typeIdentities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.module">
+<h3><span class="kind">field</span> NativeBindingState.module</h3>
+<pre class="signature"><code>public string module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.header">
+<h3><span class="kind">field</span> NativeBindingState.header</h3>
+<pre class="signature"><code>public string header</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.language">
+<h3><span class="kind">field</span> NativeBindingState.language</h3>
+<pre class="signature"><code>public string language</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.layouts">
+<h3><span class="kind">field</span> NativeBindingState.layouts</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; layouts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.records">
+<h3><span class="kind">field</span> NativeBindingState.records</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; records</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.expandedRecords">
+<h3><span class="kind">field</span> NativeBindingState.expandedRecords</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; expandedRecords</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.borrows">
+<h3><span class="kind">field</span> NativeBindingState.borrows</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; borrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.realtime">
+<h3><span class="kind">field</span> NativeBindingState.realtime</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; realtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.layoutIdentities">
+<h3><span class="kind">field</span> NativeBindingState.layoutIdentities</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; layoutIdentities</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.nativeInterfaces">
+<h3><span class="kind">field</span> NativeBindingState.nativeInterfaces</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; nativeInterfaces</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.interfaceNames">
+<h3><span class="kind">field</span> NativeBindingState.interfaceNames</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; interfaceNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.recordLayouts">
+<h3><span class="kind">field</span> NativeBindingState.recordLayouts</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; recordLayouts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.inputClasses">
+<h3><span class="kind">field</span> NativeBindingState.inputClasses</h3>
+<pre class="signature"><code>public Vector&lt;FeNativeImportedDeclaration&gt; inputClasses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.requiresSelector">
+<h3><span class="kind">field</span> NativeBindingState.requiresSelector</h3>
+<pre class="signature"><code>public bool requiresSelector</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resources">
+<h3><span class="kind">field</span> NativeBindingState.resources</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeResourceBinding&gt; resources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceTypes">
+<h3><span class="kind">field</span> NativeBindingState.resourceTypes</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; resourceTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceRecords">
+<h3><span class="kind">field</span> NativeBindingState.resourceRecords</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; resourceRecords</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.ownedOutputs">
+<h3><span class="kind">field</span> NativeBindingState.ownedOutputs</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; ownedOutputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.ownedOutputStatuses">
+<h3><span class="kind">field</span> NativeBindingState.ownedOutputStatuses</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; ownedOutputStatuses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.statusResults">
+<h3><span class="kind">field</span> NativeBindingState.statusResults</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; statusResults</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.copiedOutputs">
+<h3><span class="kind">field</span> NativeBindingState.copiedOutputs</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; copiedOutputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.errorOutputs">
+<h3><span class="kind">field</span> NativeBindingState.errorOutputs</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; errorOutputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.comRuntime">
+<h3><span class="kind">field</span> NativeBindingState.comRuntime</h3>
+<pre class="signature"><code>public bool comRuntime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.comBinding">
+<h3><span class="kind">field</span> NativeBindingState.comBinding</h3>
+<pre class="signature"><code>public bool comBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.comRecords">
+<h3><span class="kind">field</span> NativeBindingState.comRecords</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; comRecords</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.comTables">
+<h3><span class="kind">field</span> NativeBindingState.comTables</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; comTables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.comFirsts">
+<h3><span class="kind">field</span> NativeBindingState.comFirsts</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; comFirsts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.initializers">
+<h3><span class="kind">field</span> NativeBindingState.initializers</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeInitializerBinding&gt; initializers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceInitializers">
+<h3><span class="kind">field</span> NativeBindingState.resourceInitializers</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeInitializerBinding&gt; resourceInitializers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.copiedInputs">
+<h3><span class="kind">field</span> NativeBindingState.copiedInputs</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeCopiedInputBinding&gt; copiedInputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.attachedResources">
+<h3><span class="kind">field</span> NativeBindingState.attachedResources</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; attachedResources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.ownedOutputResources">
+<h3><span class="kind">field</span> NativeBindingState.ownedOutputResources</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeResourceOutputBinding&gt; ownedOutputResources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.variadicCalls">
+<h3><span class="kind">field</span> NativeBindingState.variadicCalls</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeVariadicBinding&gt; variadicCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.outputOffsets">
+<h3><span class="kind">field</span> NativeBindingState.outputOffsets</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeOutputOffsetBinding&gt; outputOffsets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.copiedResults">
+<h3><span class="kind">field</span> NativeBindingState.copiedResults</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeCopiedResultBinding&gt; copiedResults</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceOperations">
+<h3><span class="kind">field</span> NativeBindingState.resourceOperations</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; resourceOperations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.bindingOperations">
+<h3><span class="kind">field</span> NativeBindingState.bindingOperations</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; bindingOperations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.pointerBits">
+<h3><span class="kind">field</span> NativeBindingState.pointerBits</h3>
+<pre class="signature"><code>public int pointerBits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.unmanagedHandles">
+<h3><span class="kind">field</span> NativeBindingState.unmanagedHandles</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; unmanagedHandles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.unmanagedOwners">
+<h3><span class="kind">field</span> NativeBindingState.unmanagedOwners</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; unmanagedOwners</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.ownedResults">
+<h3><span class="kind">field</span> NativeBindingState.ownedResults</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; ownedResults</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.borrowedResults">
+<h3><span class="kind">field</span> NativeBindingState.borrowedResults</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; borrowedResults</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceBorrows">
+<h3><span class="kind">field</span> NativeBindingState.resourceBorrows</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; resourceBorrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.callbacks">
+<h3><span class="kind">field</span> NativeBindingState.callbacks</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeCallbackBinding&gt; callbacks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.callbackOperations">
+<h3><span class="kind">field</span> NativeBindingState.callbackOperations</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; callbackOperations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.callbackExports">
+<h3><span class="kind">field</span> NativeBindingState.callbackExports</h3>
+<pre class="signature"><code>public Map&lt;string, NativeNode&gt; callbackExports</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.mainThreadGlobals">
+<h3><span class="kind">field</span> NativeBindingState.mainThreadGlobals</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; mainThreadGlobals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.staticGlobals">
+<h3><span class="kind">field</span> NativeBindingState.staticGlobals</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; staticGlobals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceParameters">
+<h3><span class="kind">field</span> NativeBindingState.resourceParameters</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; resourceParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.resourceResults">
+<h3><span class="kind">field</span> NativeBindingState.resourceResults</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; resourceResults</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.recordPrivateFields">
+<h3><span class="kind">field</span> NativeBindingState.recordPrivateFields</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; recordPrivateFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.recordResourceFields">
+<h3><span class="kind">field</span> NativeBindingState.recordResourceFields</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeRecordInputField&gt; recordResourceFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.stringViews">
+<h3><span class="kind">field</span> NativeBindingState.stringViews</h3>
+<pre class="signature"><code>public Map&lt;string, FeNativeStringView&gt; stringViews</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.usedStringViews">
+<h3><span class="kind">field</span> NativeBindingState.usedStringViews</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; usedStringViews</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.javaArrays">
+<h3><span class="kind">field</span> NativeBindingState.javaArrays</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; javaArrays</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.NativeBindingState">
+<h3><span class="kind">constructor</span> NativeBindingState.NativeBindingState</h3>
+<pre class="signature"><code>public NativeBindingState(GrammarInfo grammar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeBindingState.fail">
+<h3><span class="kind">method</span> NativeBindingState.fail</h3>
+<pre class="signature"><code>public void fail(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

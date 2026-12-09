@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageGrid · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ImageGrid</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ImageGrid;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Lays out and draws gallery images on a GPU texture or presentation surface.</p>
+<ul class="contents">
+<li><a href="#ImageGridLayout"><code>ImageGridLayout</code></a> <span class="kind">enum</span> Arrangement used to place gallery thumbnails.</li>
+<li><a href="#ImageGridFit"><code>ImageGridFit</code></a> <span class="kind">enum</span> Selects how image content fits within a grid tile.</li>
+<li><a href="#ImageGridShape"><code>ImageGridShape</code></a> <span class="kind">enum</span> Shape used to clip each grid tile.</li>
+<li><a href="#ImageGridOptions"><code>ImageGridOptions</code></a> <span class="kind">class</span> Gallery layout, atlas sizes, preview limits and worker settings used when opening an image grid.</li>
+<li><a href="#ImageGridTileRect"><code>ImageGridTileRect</code></a> <span class="kind">class</span> Positions a source item in the visible image grid.</li>
+<li><a href="#IMAGE_GRID_TILE_NORMAL"><code>IMAGE_GRID_TILE_NORMAL</code></a> <span class="kind">variable</span> What a tile shows beyond its picture (ImageGridTile.state).</li>
+<li><a href="#IMAGE_GRID_TILE_FLAGGED"><code>IMAGE_GRID_TILE_FLAGGED</code></a> <span class="kind">variable</span> A flag marker in the top-left corner.</li>
+<li><a href="#IMAGE_GRID_TILE_DIMMED"><code>IMAGE_GRID_TILE_DIMMED</code></a> <span class="kind">variable</span> The picture at 45 % brightness (a rejected item).</li>
+<li><a href="#ImageGridTile"><code>ImageGridTile</code></a> <span class="kind">struct</span> One tile of a grid draw, in viewport pixels from the top-left: 48 bytes.</li>
+<li><a href="#ImageGridParams"><code>ImageGridParams</code></a> <span class="kind">struct</span> What every tile of one grid draw shares. Sizes are in pixels.</li>
+<li><a href="#ImageGridVaryings"><code>ImageGridVaryings</code></a> <span class="kind">struct</span> Per-vertex values interpolated for the grid tile fragment shader.</li>
+<li><a href="#ImageAtlasCoordinate"><code>ImageAtlasCoordinate</code></a> <span class="kind">struct</span> Where a cell's texels lie in a paged atlas.</li>
+<li><a href="#imageQuadCorner"><code>imageQuadCorner</code></a> <span class="kind">function</span> Corner <code>index</code> (0 to 5) of the two triangles that cover a unit quad: (0, 0) (1, 0) (0, 1), then (0, 1) (1, 0) (1, 1).</li>
+<li><a href="#imageTileShapeDistance"><code>imageTileShapeDistance</code></a> <span class="kind">function</span> Signed distance in pixels from the tile's shape: negative inside. <code>local</code> runs 0 to 1 across a tile of <code>size</code> pixels.</li>
+<li><a href="#imageAtlasCoordinate"><code>imageAtlasCoordinate</code></a> <span class="kind">function</span> Where <code>uv</code> (0 to 1 across the cell) of atlas cell <code>slot</code> lies: the cell's layer, and coordinates inset by half a texel so filtering never reads a neighbouring cell.</li>
+<li><a href="#imageGridVertex"><code>imageGridVertex</code></a> <span class="kind">function</span> Six vertices per tile instance.</li>
+<li><a href="#imageGridPixel"><code>imageGridPixel</code></a> <span class="kind">function</span> Samples the tile atlas and applies the tile mask, image fit and selection decorations.</li>
+<li><a href="#IMAGE_PREVIEW_PHOTO"><code>IMAGE_PREVIEW_PHOTO</code></a> <span class="kind">variable</span> What one preview draw shows (ImagePreviewParams.mode).</li>
+<li><a href="#IMAGE_PREVIEW_BACKDROP"><code>IMAGE_PREVIEW_BACKDROP</code></a> <span class="kind">variable</span> A solid dark backdrop.</li>
+<li><a href="#IMAGE_PREVIEW_GLASS"><code>IMAGE_PREVIEW_GLASS</code></a> <span class="kind">variable</span> A frosted glass pill with a light rim.</li>
+<li><a href="#ImagePreviewParams"><code>ImagePreviewParams</code></a> <span class="kind">struct</span> One alpha-blended rectangle of the viewer: a high-resolution photo, the backdrop behind the panels, or the scrubber's glass pill.</li>
+<li><a href="#ImagePreviewVaryings"><code>ImagePreviewVaryings</code></a> <span class="kind">struct</span> Values interpolated between the preview vertex and pixel stages.</li>
+<li><a href="#imagePreviewVertex"><code>imagePreviewVertex</code></a> <span class="kind">function</span> Projects a preview quad into surface coordinates for the single-image viewer.</li>
+<li><a href="#imagePreviewPixel"><code>imagePreviewPixel</code></a> <span class="kind">function</span> Shades a preview quad using its texture and selected rendering mode.</li>
+<li><a href="#ImageGrid"><code>ImageGrid</code></a> <span class="kind">class</span> GPU-backed thumbnail layout and preview renderer for surfaces and offscreen targets.</li>
+</ul>
+<section class="symbol" id="ImageGridLayout">
+<h2><span class="kind">enum</span> ImageGridLayout</h2>
+<pre class="signature"><code>enum ImageGridLayout</code></pre>
+<p>Arrangement used to place gallery thumbnails.</p>
+<section class="symbol" id="ImageGridLayout.IMAGE_GRID_JUSTIFIED">
+<h3><span class="kind">value</span> ImageGridLayout.IMAGE_GRID_JUSTIFIED</h3>
+<pre class="signature"><code>IMAGE_GRID_JUSTIFIED = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridLayout.IMAGE_GRID_MASONRY">
+<h3><span class="kind">value</span> ImageGridLayout.IMAGE_GRID_MASONRY</h3>
+<pre class="signature"><code>IMAGE_GRID_MASONRY = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridLayout.IMAGE_GRID_FIXED">
+<h3><span class="kind">value</span> ImageGridLayout.IMAGE_GRID_FIXED</h3>
+<pre class="signature"><code>IMAGE_GRID_FIXED = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridFit">
+<h2><span class="kind">enum</span> ImageGridFit</h2>
+<pre class="signature"><code>enum ImageGridFit</code></pre>
+<p>Selects how image content fits within a grid tile.</p>
+<section class="symbol" id="ImageGridFit.IMAGE_FIT_COVER">
+<h3><span class="kind">value</span> ImageGridFit.IMAGE_FIT_COVER</h3>
+<pre class="signature"><code>IMAGE_FIT_COVER = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridFit.IMAGE_FIT_CONTAIN">
+<h3><span class="kind">value</span> ImageGridFit.IMAGE_FIT_CONTAIN</h3>
+<pre class="signature"><code>IMAGE_FIT_CONTAIN = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridShape">
+<h2><span class="kind">enum</span> ImageGridShape</h2>
+<pre class="signature"><code>enum ImageGridShape</code></pre>
+<p>Shape used to clip each grid tile.</p>
+<section class="symbol" id="ImageGridShape.IMAGE_SHAPE_RECT">
+<h3><span class="kind">value</span> ImageGridShape.IMAGE_SHAPE_RECT</h3>
+<pre class="signature"><code>IMAGE_SHAPE_RECT = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridShape.IMAGE_SHAPE_SQUIRCLE">
+<h3><span class="kind">value</span> ImageGridShape.IMAGE_SHAPE_SQUIRCLE</h3>
+<pre class="signature"><code>IMAGE_SHAPE_SQUIRCLE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridShape.IMAGE_SHAPE_CIRCLE">
+<h3><span class="kind">value</span> ImageGridShape.IMAGE_SHAPE_CIRCLE</h3>
+<pre class="signature"><code>IMAGE_SHAPE_CIRCLE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridShape.IMAGE_SHAPE_CAPSULE">
+<h3><span class="kind">value</span> ImageGridShape.IMAGE_SHAPE_CAPSULE</h3>
+<pre class="signature"><code>IMAGE_SHAPE_CAPSULE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridOptions">
+<h2><span class="kind">class</span> ImageGridOptions</h2>
+<pre class="signature"><code>class ImageGridOptions</code></pre>
+<p>Gallery layout, atlas sizes, preview limits and worker settings used when opening an image grid.</p>
+<h4>Example: Configure a fixed-aspect thumbnail grid</h4>
+<pre class="example"><code>import Library.UI.Native.ImageGrid;
+
+var options = ImageGridOptions();
+options.layout = IMAGE_GRID_FIXED;
+options.cellAspect = 1.5f;
+options.fit = IMAGE_FIT_CONTAIN;
+options.targetTileSize = 120.0f;</code></pre>
+<section class="symbol" id="ImageGridOptions.layout">
+<h3><span class="kind">field</span> ImageGridOptions.layout</h3>
+<pre class="signature"><code>public ImageGridLayout layout</code></pre>
+<p>Arrangement used to compute thumbnail positions.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.fit">
+<h3><span class="kind">field</span> ImageGridOptions.fit</h3>
+<pre class="signature"><code>public ImageGridFit fit</code></pre>
+<p>How source images fit in their tile bounds.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.shape">
+<h3><span class="kind">field</span> ImageGridOptions.shape</h3>
+<pre class="signature"><code>public ImageGridShape shape</code></pre>
+<p>Clip shape for grid thumbnails.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.cellAspect">
+<h3><span class="kind">field</span> ImageGridOptions.cellAspect</h3>
+<pre class="signature"><code>public float cellAspect</code></pre>
+<p>Width / height for IMAGE_GRID_FIXED (1.0 = square, 1.5 = 3:2, 1.333 = 4:3).</p>
+</section>
+<section class="symbol" id="ImageGridOptions.targetTileSize">
+<h3><span class="kind">field</span> ImageGridOptions.targetTileSize</h3>
+<pre class="signature"><code>public float targetTileSize</code></pre>
+<p>Logical pt: target row height (Justified) or column width (Masonry/Fixed).</p>
+</section>
+<section class="symbol" id="ImageGridOptions.gap">
+<h3><span class="kind">field</span> ImageGridOptions.gap</h3>
+<pre class="signature"><code>public float gap</code></pre>
+<p>Logical pt: constant outer margin and inter-tile gap.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.cornerRadius">
+<h3><span class="kind">field</span> ImageGridOptions.cornerRadius</h3>
+<pre class="signature"><code>public float cornerRadius</code></pre>
+<p>Logical pt: corner radius for IMAGE_SHAPE_RECT.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.microTileSize">
+<h3><span class="kind">field</span> ImageGridOptions.microTileSize</h3>
+<pre class="signature"><code>public int microTileSize</code></pre>
+<p>Side length of a micro-thumbnail cell.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.thumbnailTileSize">
+<h3><span class="kind">field</span> ImageGridOptions.thumbnailTileSize</h3>
+<pre class="signature"><code>public int thumbnailTileSize</code></pre>
+<p>Side length of a thumbnail atlas cell.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.thumbnailAtlasLayers">
+<h3><span class="kind">field</span> ImageGridOptions.thumbnailAtlasLayers</h3>
+<pre class="signature"><code>public int thumbnailAtlasLayers</code></pre>
+<p>Number of texture-array layers allocated to the thumbnail atlas.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.previewCacheCapacity">
+<h3><span class="kind">field</span> ImageGridOptions.previewCacheCapacity</h3>
+<pre class="signature"><code>public int previewCacheCapacity</code></pre>
+<p>Maximum number of high-resolution previews retained in the cache.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.previewMaxEdge">
+<h3><span class="kind">field</span> ImageGridOptions.previewMaxEdge</h3>
+<pre class="signature"><code>public int previewMaxEdge</code></pre>
+<p>Maximum requested edge length for a decoded preview.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.workerCount">
+<h3><span class="kind">field</span> ImageGridOptions.workerCount</h3>
+<pre class="signature"><code>public int workerCount</code></pre>
+<p>Number of workers available for tile decoding.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.maxVisibleTiles">
+<h3><span class="kind">field</span> ImageGridOptions.maxVisibleTiles</h3>
+<pre class="signature"><code>public int maxVisibleTiles</code></pre>
+<p>Limit on the number of tiles in a visible grid batch.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.bgRed">
+<h3><span class="kind">field</span> ImageGridOptions.bgRed</h3>
+<pre class="signature"><code>public float bgRed</code></pre>
+<p>Red component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.bgGreen">
+<h3><span class="kind">field</span> ImageGridOptions.bgGreen</h3>
+<pre class="signature"><code>public float bgGreen</code></pre>
+<p>Green component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.bgBlue">
+<h3><span class="kind">field</span> ImageGridOptions.bgBlue</h3>
+<pre class="signature"><code>public float bgBlue</code></pre>
+<p>Blue component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGridOptions.ImageGridOptions">
+<h3><span class="kind">constructor</span> ImageGridOptions.ImageGridOptions</h3>
+<pre class="signature"><code>public ImageGridOptions()</code></pre>
+<p>Loads the default grid, thumbnail atlas, decoding and preview-cache settings.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridTileRect">
+<h2><span class="kind">class</span> ImageGridTileRect</h2>
+<pre class="signature"><code>class ImageGridTileRect</code></pre>
+<p>Positions a source item in the visible image grid.</p>
+<section class="symbol" id="ImageGridTileRect.itemIndex">
+<h3><span class="kind">field</span> ImageGridTileRect.itemIndex</h3>
+<pre class="signature"><code>public int itemIndex</code></pre>
+<p>Index of the item in the image source.</p>
+</section>
+<section class="symbol" id="ImageGridTileRect.x">
+<h3><span class="kind">field</span> ImageGridTileRect.x</h3>
+<pre class="signature"><code>public float x</code></pre>
+<p>Horizontal position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ImageGridTileRect.y">
+<h3><span class="kind">field</span> ImageGridTileRect.y</h3>
+<pre class="signature"><code>public float y</code></pre>
+<p>Vertical position in the containing coordinate system.</p>
+</section>
+<section class="symbol" id="ImageGridTileRect.width">
+<h3><span class="kind">field</span> ImageGridTileRect.width</h3>
+<pre class="signature"><code>public float width</code></pre>
+<p>Horizontal extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ImageGridTileRect.height">
+<h3><span class="kind">field</span> ImageGridTileRect.height</h3>
+<pre class="signature"><code>public float height</code></pre>
+<p>Vertical extent in the object's coordinate system.</p>
+</section>
+<section class="symbol" id="ImageGridTileRect.ImageGridTileRect">
+<h3><span class="kind">constructor</span> ImageGridTileRect.ImageGridTileRect</h3>
+<pre class="signature"><code>public ImageGridTileRect(int itemIndex, float x, float y, float width, float height)</code></pre>
+<p>Records a source item's tile rectangle in the current grid layout.</p>
+</section>
+</section>
+<section class="symbol" id="IMAGE_GRID_TILE_NORMAL">
+<h2><span class="kind">variable</span> IMAGE_GRID_TILE_NORMAL</h2>
+<pre class="signature"><code>const int IMAGE_GRID_TILE_NORMAL</code></pre>
+<p>What a tile shows beyond its picture (ImageGridTile.state).</p>
+</section>
+<section class="symbol" id="IMAGE_GRID_TILE_FLAGGED">
+<h2><span class="kind">variable</span> IMAGE_GRID_TILE_FLAGGED</h2>
+<pre class="signature"><code>const int IMAGE_GRID_TILE_FLAGGED</code></pre>
+<p>A flag marker in the top-left corner.</p>
+</section>
+<section class="symbol" id="IMAGE_GRID_TILE_DIMMED">
+<h2><span class="kind">variable</span> IMAGE_GRID_TILE_DIMMED</h2>
+<pre class="signature"><code>const int IMAGE_GRID_TILE_DIMMED</code></pre>
+<p>The picture at 45 % brightness (a rejected item).</p>
+</section>
+<section class="symbol" id="ImageGridTile">
+<h2><span class="kind">struct</span> ImageGridTile</h2>
+<pre class="signature"><code>struct ImageGridTile</code></pre>
+<p>One tile of a grid draw, in viewport pixels from the top-left: 48 bytes.</p>
+<section class="symbol" id="ImageGridTile.rect">
+<h3><span class="kind">field</span> ImageGridTile.rect</h3>
+<pre class="signature"><code>Float4 rect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.microSlot">
+<h3><span class="kind">field</span> ImageGridTile.microSlot</h3>
+<pre class="signature"><code>int microSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.thumbnailSlot">
+<h3><span class="kind">field</span> ImageGridTile.thumbnailSlot</h3>
+<pre class="signature"><code>int thumbnailSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.selected">
+<h3><span class="kind">field</span> ImageGridTile.selected</h3>
+<pre class="signature"><code>int selected</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.state">
+<h3><span class="kind">field</span> ImageGridTile.state</h3>
+<pre class="signature"><code>int state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.hovered">
+<h3><span class="kind">field</span> ImageGridTile.hovered</h3>
+<pre class="signature"><code>int hovered</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridTile.aspect">
+<h3><span class="kind">field</span> ImageGridTile.aspect</h3>
+<pre class="signature"><code>float aspect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridParams">
+<h2><span class="kind">struct</span> ImageGridParams</h2>
+<pre class="signature"><code>struct ImageGridParams</code></pre>
+<p>What every tile of one grid draw shares. Sizes are in pixels.</p>
+<section class="symbol" id="ImageGridParams.viewport">
+<h3><span class="kind">field</span> ImageGridParams.viewport</h3>
+<pre class="signature"><code>Float2 viewport</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.microPageSize">
+<h3><span class="kind">field</span> ImageGridParams.microPageSize</h3>
+<pre class="signature"><code>float microPageSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.microCellSize">
+<h3><span class="kind">field</span> ImageGridParams.microCellSize</h3>
+<pre class="signature"><code>float microCellSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.thumbnailPageSize">
+<h3><span class="kind">field</span> ImageGridParams.thumbnailPageSize</h3>
+<pre class="signature"><code>float thumbnailPageSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.thumbnailCellSize">
+<h3><span class="kind">field</span> ImageGridParams.thumbnailCellSize</h3>
+<pre class="signature"><code>float thumbnailCellSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.microCellsPerRow">
+<h3><span class="kind">field</span> ImageGridParams.microCellsPerRow</h3>
+<pre class="signature"><code>int microCellsPerRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.microCellsPerLayer">
+<h3><span class="kind">field</span> ImageGridParams.microCellsPerLayer</h3>
+<pre class="signature"><code>int microCellsPerLayer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.thumbnailCellsPerRow">
+<h3><span class="kind">field</span> ImageGridParams.thumbnailCellsPerRow</h3>
+<pre class="signature"><code>int thumbnailCellsPerRow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.thumbnailCellsPerLayer">
+<h3><span class="kind">field</span> ImageGridParams.thumbnailCellsPerLayer</h3>
+<pre class="signature"><code>int thumbnailCellsPerLayer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.fit">
+<h3><span class="kind">field</span> ImageGridParams.fit</h3>
+<pre class="signature"><code>int fit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.shape">
+<h3><span class="kind">field</span> ImageGridParams.shape</h3>
+<pre class="signature"><code>int shape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridParams.cornerRadius">
+<h3><span class="kind">field</span> ImageGridParams.cornerRadius</h3>
+<pre class="signature"><code>float cornerRadius</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageGridVaryings">
+<h2><span class="kind">struct</span> ImageGridVaryings</h2>
+<pre class="signature"><code>struct ImageGridVaryings</code></pre>
+<p>Per-vertex values interpolated for the grid tile fragment shader.</p>
+<section class="symbol" id="ImageGridVaryings.position">
+<h3><span class="kind">field</span> ImageGridVaryings.position</h3>
+<pre class="signature"><code>@position Float4 position</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridVaryings.local">
+<h3><span class="kind">field</span> ImageGridVaryings.local</h3>
+<pre class="signature"><code>Float2 local</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageGridVaryings.tile">
+<h3><span class="kind">field</span> ImageGridVaryings.tile</h3>
+<pre class="signature"><code>@flat int tile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImageAtlasCoordinate">
+<h2><span class="kind">struct</span> ImageAtlasCoordinate</h2>
+<pre class="signature"><code>struct ImageAtlasCoordinate</code></pre>
+<p>Where a cell's texels lie in a paged atlas.</p>
+<section class="symbol" id="ImageAtlasCoordinate.uv">
+<h3><span class="kind">field</span> ImageAtlasCoordinate.uv</h3>
+<pre class="signature"><code>Float2 uv</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImageAtlasCoordinate.layer">
+<h3><span class="kind">field</span> ImageAtlasCoordinate.layer</h3>
+<pre class="signature"><code>int layer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="imageQuadCorner">
+<h2><span class="kind">function</span> imageQuadCorner</h2>
+<pre class="signature"><code>Float2 imageQuadCorner(int index)</code></pre>
+<p>Corner <code>index</code> (0 to 5) of the two triangles that cover a unit quad: (0, 0) (1, 0) (0, 1), then (0, 1) (1, 0) (1, 1).</p>
+</section>
+<section class="symbol" id="imageTileShapeDistance">
+<h2><span class="kind">function</span> imageTileShapeDistance</h2>
+<pre class="signature"><code>float imageTileShapeDistance(Float2 local, Float2 size, int shape, float cornerRadius)</code></pre>
+<p>Signed distance in pixels from the tile's shape: negative inside. <code>local</code> runs 0 to 1 across a tile of <code>size</code> pixels.</p>
+</section>
+<section class="symbol" id="imageAtlasCoordinate">
+<h2><span class="kind">function</span> imageAtlasCoordinate</h2>
+<pre class="signature"><code>ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSize, int cellsPerRow, int cellsPerLayer, Float2 uv)</code></pre>
+<p>Where <code>uv</code> (0 to 1 across the cell) of atlas cell <code>slot</code> lies: the cell's layer, and coordinates inset by half a texel so filtering never reads a neighbouring cell.</p>
+</section>
+<section class="symbol" id="imageGridVertex">
+<h2><span class="kind">function</span> imageGridVertex</h2>
+<pre class="signature"><code>@gpu(vertex) ImageGridVaryings imageGridVertex(VertexContext context, ImageGridParams params, ReadBuffer&lt;ImageGridTile&gt; tiles)</code></pre>
+<p>Six vertices per tile instance.</p>
+</section>
+<section class="symbol" id="imageGridPixel">
+<h2><span class="kind">function</span> imageGridPixel</h2>
+<pre class="signature"><code>@gpu(pixel) Float4 imageGridPixel(ImageGridVaryings varyings, ImageGridParams params, ReadBuffer&lt;ImageGridTile&gt; tiles, Texture2DArray microAtlas, Texture2DArray thumbnailAtlas)</code></pre>
+<p>Samples the tile atlas and applies the tile mask, image fit and selection decorations.</p>
+</section>
+<section class="symbol" id="IMAGE_PREVIEW_PHOTO">
+<h2><span class="kind">variable</span> IMAGE_PREVIEW_PHOTO</h2>
+<pre class="signature"><code>const int IMAGE_PREVIEW_PHOTO</code></pre>
+<p>What one preview draw shows (ImagePreviewParams.mode).</p>
+</section>
+<section class="symbol" id="IMAGE_PREVIEW_BACKDROP">
+<h2><span class="kind">variable</span> IMAGE_PREVIEW_BACKDROP</h2>
+<pre class="signature"><code>const int IMAGE_PREVIEW_BACKDROP</code></pre>
+<p>A solid dark backdrop.</p>
+</section>
+<section class="symbol" id="IMAGE_PREVIEW_GLASS">
+<h2><span class="kind">variable</span> IMAGE_PREVIEW_GLASS</h2>
+<pre class="signature"><code>const int IMAGE_PREVIEW_GLASS</code></pre>
+<p>A frosted glass pill with a light rim.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams">
+<h2><span class="kind">struct</span> ImagePreviewParams</h2>
+<pre class="signature"><code>struct ImagePreviewParams</code></pre>
+<p>One alpha-blended rectangle of the viewer: a high-resolution photo, the backdrop behind the panels, or the scrubber's glass pill.</p>
+<section class="symbol" id="ImagePreviewParams.destination">
+<h3><span class="kind">field</span> ImagePreviewParams.destination</h3>
+<pre class="signature"><code>Float4 destination</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.source">
+<h3><span class="kind">field</span> ImagePreviewParams.source</h3>
+<pre class="signature"><code>Float4 source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.size">
+<h3><span class="kind">field</span> ImagePreviewParams.size</h3>
+<pre class="signature"><code>Float2 size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.radius">
+<h3><span class="kind">field</span> ImagePreviewParams.radius</h3>
+<pre class="signature"><code>float radius</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.border">
+<h3><span class="kind">field</span> ImagePreviewParams.border</h3>
+<pre class="signature"><code>float border</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.tint">
+<h3><span class="kind">field</span> ImagePreviewParams.tint</h3>
+<pre class="signature"><code>Float3 tint</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.exposure">
+<h3><span class="kind">field</span> ImagePreviewParams.exposure</h3>
+<pre class="signature"><code>float exposure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.alpha">
+<h3><span class="kind">field</span> ImagePreviewParams.alpha</h3>
+<pre class="signature"><code>float alpha</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewParams.mode">
+<h3><span class="kind">field</span> ImagePreviewParams.mode</h3>
+<pre class="signature"><code>int mode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ImagePreviewVaryings">
+<h2><span class="kind">struct</span> ImagePreviewVaryings</h2>
+<pre class="signature"><code>struct ImagePreviewVaryings</code></pre>
+<p>Values interpolated between the preview vertex and pixel stages.</p>
+<section class="symbol" id="ImagePreviewVaryings.position">
+<h3><span class="kind">field</span> ImagePreviewVaryings.position</h3>
+<pre class="signature"><code>@position Float4 position</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewVaryings.uv">
+<h3><span class="kind">field</span> ImagePreviewVaryings.uv</h3>
+<pre class="signature"><code>Float2 uv</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ImagePreviewVaryings.local">
+<h3><span class="kind">field</span> ImagePreviewVaryings.local</h3>
+<pre class="signature"><code>Float2 local</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="imagePreviewVertex">
+<h2><span class="kind">function</span> imagePreviewVertex</h2>
+<pre class="signature"><code>@gpu(vertex) ImagePreviewVaryings imagePreviewVertex(VertexContext context, ImagePreviewParams params)</code></pre>
+<p>Projects a preview quad into surface coordinates for the single-image viewer.</p>
+</section>
+<section class="symbol" id="imagePreviewPixel">
+<h2><span class="kind">function</span> imagePreviewPixel</h2>
+<pre class="signature"><code>@gpu(pixel) Float4 imagePreviewPixel(ImagePreviewVaryings varyings, ImagePreviewParams params, SampledTexture2D photo)</code></pre>
+<p>Shades a preview quad using its texture and selected rendering mode.</p>
+</section>
+<section class="symbol" id="ImageGrid">
+<h2><span class="kind">class</span> ImageGrid</h2>
+<pre class="signature"><code>class ImageGrid</code></pre>
+<p>GPU-backed thumbnail layout and preview renderer for surfaces and offscreen targets.</p>
+<section class="symbol" id="ImageGrid.layout">
+<h3><span class="kind">field</span> ImageGrid.layout</h3>
+<pre class="signature"><code>public ImageGridLayout layout</code></pre>
+<p>Runtime-mutable layout and styling properties (pixel units for GPU rendering).</p>
+</section>
+<section class="symbol" id="ImageGrid.fit">
+<h3><span class="kind">field</span> ImageGrid.fit</h3>
+<pre class="signature"><code>public ImageGridFit fit</code></pre>
+<p>How source images fit in their tile bounds.</p>
+</section>
+<section class="symbol" id="ImageGrid.shape">
+<h3><span class="kind">field</span> ImageGrid.shape</h3>
+<pre class="signature"><code>public ImageGridShape shape</code></pre>
+<p>Clip shape for grid thumbnails.</p>
+</section>
+<section class="symbol" id="ImageGrid.cellAspect">
+<h3><span class="kind">field</span> ImageGrid.cellAspect</h3>
+<pre class="signature"><code>public float cellAspect</code></pre>
+<p>Width-to-height ratio used for a fixed-aspect cell.</p>
+</section>
+<section class="symbol" id="ImageGrid.scrollY">
+<h3><span class="kind">field</span> ImageGrid.scrollY</h3>
+<pre class="signature"><code>public float scrollY</code></pre>
+<p>Vertical scroll offset into the content.</p>
+</section>
+<section class="symbol" id="ImageGrid.targetTileSize">
+<h3><span class="kind">field</span> ImageGrid.targetTileSize</h3>
+<pre class="signature"><code>public float targetTileSize</code></pre>
+<p>Requested size used when fitting grid tiles into a viewport.</p>
+</section>
+<section class="symbol" id="ImageGrid.gap">
+<h3><span class="kind">field</span> ImageGrid.gap</h3>
+<pre class="signature"><code>public float gap</code></pre>
+<p>Spacing between neighboring grid tiles.</p>
+</section>
+<section class="symbol" id="ImageGrid.cornerRadiusPx">
+<h3><span class="kind">field</span> ImageGrid.cornerRadiusPx</h3>
+<pre class="signature"><code>public float cornerRadiusPx</code></pre>
+<p>Radius in pixels applied to rounded tile corners.</p>
+</section>
+<section class="symbol" id="ImageGrid.bgRed">
+<h3><span class="kind">field</span> ImageGrid.bgRed</h3>
+<pre class="signature"><code>public float bgRed</code></pre>
+<p>Red component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGrid.bgGreen">
+<h3><span class="kind">field</span> ImageGrid.bgGreen</h3>
+<pre class="signature"><code>public float bgGreen</code></pre>
+<p>Green component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGrid.bgBlue">
+<h3><span class="kind">field</span> ImageGrid.bgBlue</h3>
+<pre class="signature"><code>public float bgBlue</code></pre>
+<p>Blue component used when clearing the background.</p>
+</section>
+<section class="symbol" id="ImageGrid.selectedItemIndex">
+<h3><span class="kind">field</span> ImageGrid.selectedItemIndex</h3>
+<pre class="signature"><code>public int selectedItemIndex</code></pre>
+<p>Source index of the selected image.</p>
+</section>
+<section class="symbol" id="ImageGrid.hoveredItemIndex">
+<h3><span class="kind">field</span> ImageGrid.hoveredItemIndex</h3>
+<pre class="signature"><code>public int hoveredItemIndex</code></pre>
+<p>Source index of the image under the pointer.</p>
+</section>
+<section class="symbol" id="ImageGrid.lastVisibleRects">
+<h3><span class="kind">field</span> ImageGrid.lastVisibleRects</h3>
+<pre class="signature"><code>public Vector&lt;ImageGridTileRect&gt; lastVisibleRects</code></pre>
+<p>Screen-space rects of tiles drawn in the last frame (for O(visible) hit-testing).</p>
+</section>
+<section class="symbol" id="ImageGrid.lastViewerPhotoX">
+<h3><span class="kind">field</span> ImageGrid.lastViewerPhotoX</h3>
+<pre class="signature"><code>public float lastViewerPhotoX</code></pre>
+<p>Screen-space rect of the active photo drawn in viewer mode (for overlays &amp; interactive tools).</p>
+</section>
+<section class="symbol" id="ImageGrid.lastViewerPhotoY">
+<h3><span class="kind">field</span> ImageGrid.lastViewerPhotoY</h3>
+<pre class="signature"><code>public float lastViewerPhotoY</code></pre>
+<p>Vertical origin of the last viewer photo rectangle.</p>
+</section>
+<section class="symbol" id="ImageGrid.lastViewerPhotoW">
+<h3><span class="kind">field</span> ImageGrid.lastViewerPhotoW</h3>
+<pre class="signature"><code>public float lastViewerPhotoW</code></pre>
+<p>Width of the last viewer photo rectangle.</p>
+</section>
+<section class="symbol" id="ImageGrid.lastViewerPhotoH">
+<h3><span class="kind">field</span> ImageGrid.lastViewerPhotoH</h3>
+<pre class="signature"><code>public float lastViewerPhotoH</code></pre>
+<p>Height of the last viewer photo rectangle.</p>
+</section>
+<section class="symbol" id="ImageGrid.createForFormat">
+<h3><span class="kind">method</span> ImageGrid.createForFormat</h3>
+<pre class="signature"><code>class ImageGrid createForFormat(GPUDevice device, GPUTextureFormat targetFormat, int maxVisibleInstances = 2048)</code></pre>
+<p>Builds a grid renderer for a known target texture format and visible-instance budget.</p>
+</section>
+<section class="symbol" id="ImageGrid.createForSurface">
+<h3><span class="kind">method</span> ImageGrid.createForSurface</h3>
+<pre class="signature"><code>class ImageGrid createForSurface(GPUSurfaceRenderer surface, int maxVisibleInstances = 2048)</code></pre>
+<p>Draws follow the surface's format() even when its first frame settles on another format than it asked for.</p>
+</section>
+<section class="symbol" id="ImageGrid.gridPipeline">
+<h3><span class="kind">method</span> ImageGrid.gridPipeline</h3>
+<pre class="signature"><code>class GPURenderPipeline&lt;imageGridVertex, imageGridPixel&gt; gridPipeline(GPUDevice device, GPUTextureFormat format)</code></pre>
+<p>Both draws blend straight alpha over what is below them.</p>
+</section>
+<section class="symbol" id="ImageGrid.previewPipeline">
+<h3><span class="kind">method</span> ImageGrid.previewPipeline</h3>
+<pre class="signature"><code>class GPURenderPipeline&lt;imagePreviewVertex, imagePreviewPixel&gt; previewPipeline(GPUDevice device, GPUTextureFormat format)</code></pre>
+<p>Creates the typed preview pipeline for a device and target format.</p>
+</section>
+<section class="symbol" id="ImageGrid.setLayout">
+<h3><span class="kind">method</span> ImageGrid.setLayout</h3>
+<pre class="signature"><code>public void setLayout(ImageGridLayout nextLayout)</code></pre>
+<p>Runtime-mutable style &amp; layout setters (zero texture re-upload or re-decode).</p>
+</section>
+<section class="symbol" id="ImageGrid.setFixedAspect">
+<h3><span class="kind">method</span> ImageGrid.setFixedAspect</h3>
+<pre class="signature"><code>public void setFixedAspect(float aspect)</code></pre>
+<p>Selects a fixed cell aspect ratio for grid layout.</p>
+</section>
+<section class="symbol" id="ImageGrid.setFit">
+<h3><span class="kind">method</span> ImageGrid.setFit</h3>
+<pre class="signature"><code>public void setFit(ImageGridFit nextFit)</code></pre>
+<p>Selects the fit mode used when painting a photograph in a tile.</p>
+</section>
+<section class="symbol" id="ImageGrid.setShape">
+<h3><span class="kind">method</span> ImageGrid.setShape</h3>
+<pre class="signature"><code>public void setShape(ImageGridShape nextShape)</code></pre>
+<p>Selects the clipping shape used for grid thumbnails.</p>
+</section>
+<section class="symbol" id="ImageGrid.setCornerRadiusPx">
+<h3><span class="kind">method</span> ImageGrid.setCornerRadiusPx</h3>
+<pre class="signature"><code>public void setCornerRadiusPx(float radiusPx)</code></pre>
+<p>Sets the tile corner radius in backing pixels.</p>
+</section>
+<section class="symbol" id="ImageGrid.setTargetTileSize">
+<h3><span class="kind">method</span> ImageGrid.setTargetTileSize</h3>
+<pre class="signature"><code>public void setTargetTileSize(float tileSizePx)</code></pre>
+<p>Changes the target tile dimension used to calculate the visible grid.</p>
+</section>
+<section class="symbol" id="ImageGrid.setGap">
+<h3><span class="kind">method</span> ImageGrid.setGap</h3>
+<pre class="signature"><code>public void setGap(float gapPx)</code></pre>
+<p>Updates the spacing between neighboring grid tiles.</p>
+</section>
+<section class="symbol" id="ImageGrid.invalidateLayout">
+<h3><span class="kind">method</span> ImageGrid.invalidateLayout</h3>
+<pre class="signature"><code>public void invalidateLayout()</code></pre>
+<p>Invalidates cached tile positions before the next visible layout pass.</p>
+</section>
+<section class="symbol" id="ImageGrid.maxScrollYFor">
+<h3><span class="kind">method</span> ImageGrid.maxScrollYFor</h3>
+<pre class="signature"><code>public float maxScrollYFor(IImageGridSource source, Vector&lt;int&gt; visibleOrder, float viewportW, float viewportH)</code></pre>
+<p>Computes the largest vertical offset for this data set and viewport.</p>
+</section>
+<section class="symbol" id="ImageGrid.screenRectForItem">
+<h3><span class="kind">method</span> ImageGrid.screenRectForItem</h3>
+<pre class="signature"><code>public ImageGridTileRect? screenRectForItem(int itemIdx, IImageGridSource source, Vector&lt;int&gt; visibleOrder, float viewportW, float viewportH)</code></pre>
+<p>Looks up the item's tile rectangle in screen coordinates if it can be found.</p>
+</section>
+<section class="symbol" id="ImageGrid.scrollItemIntoView">
+<h3><span class="kind">method</span> ImageGrid.scrollItemIntoView</h3>
+<pre class="signature"><code>public void scrollItemIntoView(int itemIdx, IImageGridSource source, Vector&lt;int&gt; visibleOrder, float viewportW, float viewportH)</code></pre>
+<p>Changes vertical scroll to reveal the requested source item.</p>
+</section>
+<section class="symbol" id="ImageGrid.anchorItemAtY">
+<h3><span class="kind">method</span> ImageGrid.anchorItemAtY</h3>
+<pre class="signature"><code>public void anchorItemAtY(int itemIdx, float targetScreenY, IImageGridSource source, Vector&lt;int&gt; visibleOrder, float viewportW, float viewportH)</code></pre>
+<p>Adjusts scroll to keep a particular source item near the supplied vertical position.</p>
+</section>
+<section class="symbol" id="ImageGrid.prepareVisibleGrid">
+<h3><span class="kind">method</span> ImageGrid.prepareVisibleGrid</h3>
+<pre class="signature"><code>public int prepareVisibleGrid(IImageGridSource source, Vector&lt;int&gt; visibleOrder, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH, ImageMicroAtlas? microAtlas = null)</code></pre>
+<p>Without a micro atlas every tile names its micro cell; with one, only uploaded cells do, and the others draw the loading placeholder.</p>
+</section>
+<section class="symbol" id="ImageGrid.microSlotOf">
+<h3><span class="kind">method</span> ImageGrid.microSlotOf</h3>
+<pre class="signature"><code>class int microSlotOf(ImageMicroAtlas? microAtlas, int itemIdx)</code></pre>
+<p>The micro atlas holds one cell per item, at the item's index: the item's index when that cell is uploaded (or no atlas is given), else -1.</p>
+</section>
+<section class="symbol" id="ImageGrid.tile">
+<h3><span class="kind">method</span> ImageGrid.tile</h3>
+<pre class="signature"><code>class ImageGridTile tile(float x, float y, float w, float h, int microSlot, int thumbnailSlot, float aspect)</code></pre>
+<p>A plain tile: not selected, flagged, dimmed or hovered.</p>
+</section>
+<section class="symbol" id="ImageGrid.hitTest">
+<h3><span class="kind">method</span> ImageGrid.hitTest</h3>
+<pre class="signature"><code>public int hitTest(float x, float y)</code></pre>
+<p>Returns the item under a point in the last prepared visible layout.</p>
+</section>
+<section class="symbol" id="ImageGrid.nearestVisibleItem">
+<h3><span class="kind">method</span> ImageGrid.nearestVisibleItem</h3>
+<pre class="signature"><code>public int nearestVisibleItem(float x, float y)</code></pre>
+<p>Finds the visible item nearest the supplied screen point.</p>
+</section>
+<section class="symbol" id="ImageGrid.previewParams">
+<h3><span class="kind">method</span> ImageGrid.previewParams</h3>
+<pre class="signature"><code>class ImagePreviewParams previewParams(float x0, float y0, float drawW, float drawH, float viewportW, float viewportH, int mode, float alpha)</code></pre>
+<p>A rectangle of the viewer in viewport pixels from the top-left, as the preview pipeline's clip-space edges.</p>
+</section>
+<section class="symbol" id="ImageGrid.renderGridOffscreen">
+<h3><span class="kind">method</span> ImageGrid.renderGridOffscreen</h3>
+<pre class="signature"><code>public int renderGridOffscreen(GPUTexture2D target, IImageGridSource source, Vector&lt;int&gt; visibleOrder, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas)</code></pre>
+<p>Renders the visible thumbnails into a caller-supplied GPU texture.</p>
+</section>
+<section class="symbol" id="ImageGrid.renderGridToSurface">
+<h3><span class="kind">method</span> ImageGrid.renderGridToSurface</h3>
+<pre class="signature"><code>public int renderGridToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector&lt;int&gt; visibleOrder, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH)</code></pre>
+<p>Draws the visible thumbnail set to a presentation surface.</p>
+</section>
+<section class="symbol" id="ImageGrid.renderViewerPagerToSurface">
+<h3><span class="kind">method</span> ImageGrid.renderViewerPagerToSurface</h3>
+<pre class="signature"><code>public ImageTileTier renderViewerPagerToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector&lt;int&gt; visibleOrder, MediaPagerInteraction pager, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, float viewportW, float viewportH, int overrideItemIdx = -1, GPUTexture2D? overrideTex = null)</code></pre>
+<p>Render the direct-manipulation multi-panel pager (live grid behind translucent backdrop + prev/current/next).</p>
+</section>
+<section class="symbol" id="ImageGrid.renderScrubberToSurface">
+<h3><span class="kind">method</span> ImageGrid.renderScrubberToSurface</h3>
+<pre class="signature"><code>public void renderScrubberToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector&lt;int&gt; visibleOrder, FilmstripScrubber scrubber, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH, double scale)</code></pre>
+<p>Render the auto-hiding Dock-style bottom filmstrip scrubber (frosted pill/bar + one-draw thumbnails).</p>
+</section>
+<section class="symbol" id="ImageGrid.renderSinglePreviewToSurface">
+<h3><span class="kind">method</span> ImageGrid.renderSinglePreviewToSurface</h3>
+<pre class="signature"><code>public ImageTileTier renderSinglePreviewToSurface(GPUSurfaceRenderer surface, IImageGridSource source, int itemIdx, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, float viewportW, float viewportH)</code></pre>
+<p>Draws one image using the best available cached tier on a presentation surface.</p>
+</section>
+<section class="symbol" id="ImageGrid.renderPreviewOffscreen">
+<h3><span class="kind">method</span> ImageGrid.renderPreviewOffscreen</h3>
+<pre class="signature"><code>public ImageTileTier renderPreviewOffscreen(GPUTexture2D target, IImageGridSource source, int itemIdx, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache)</code></pre>
+<p>Draws one preview into the supplied texture and returns the tier used.</p>
+</section>
+<section class="symbol" id="ImageGrid.close">
+<h3><span class="kind">method</span> ImageGrid.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the grid's pipelines and instance resources.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

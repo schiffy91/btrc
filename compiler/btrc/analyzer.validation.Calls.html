@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.Calls · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.Calls</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ICallInitializerValidator"><code>ICallInitializerValidator</code></a> <span class="kind">interface</span> </li>
+<li><a href="#CallValidator"><code>CallValidator</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ICallInitializerValidator">
+<h2><span class="kind">interface</span> ICallInitializerValidator</h2>
+<pre class="signature"><code>interface ICallInitializerValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ICallInitializerValidator.validateTypedInitializer">
+<h3><span class="kind">method</span> ICallInitializerValidator.validateTypedInitializer</h3>
+<pre class="signature"><code>void validateTypedInitializer(Node? expected, Node? initializer, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallValidator">
+<h2><span class="kind">class</span> CallValidator</h2>
+<pre class="signature"><code>class CallValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallValidator.state">
+<h3><span class="kind">field</span> CallValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.hostedAbi">
+<h3><span class="kind">field</span> CallValidator.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.operators">
+<h3><span class="kind">field</span> CallValidator.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.sourceMacros">
+<h3><span class="kind">field</span> CallValidator.sourceMacros</h3>
+<pre class="signature"><code>private SourceMacroNamespace sourceMacros</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.sourceRuntimeSymbols">
+<h3><span class="kind">field</span> CallValidator.sourceRuntimeSymbols</h3>
+<pre class="signature"><code>private SourceRuntimeSymbols sourceRuntimeSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.types">
+<h3><span class="kind">field</span> CallValidator.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.storage">
+<h3><span class="kind">field</span> CallValidator.storage</h3>
+<pre class="signature"><code>private StorageValidator storage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.ownership">
+<h3><span class="kind">field</span> CallValidator.ownership</h3>
+<pre class="signature"><code>private OwnershipValidator ownership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.borrows">
+<h3><span class="kind">field</span> CallValidator.borrows</h3>
+<pre class="signature"><code>private BorrowValidator borrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.gpuValues">
+<h3><span class="kind">field</span> CallValidator.gpuValues</h3>
+<pre class="signature"><code>private GpuValueSemantics gpuValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.initializerValidator">
+<h3><span class="kind">field</span> CallValidator.initializerValidator</h3>
+<pre class="signature"><code>private ICallInitializerValidator? initializerValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.CallValidator">
+<h3><span class="kind">constructor</span> CallValidator.CallValidator</h3>
+<pre class="signature"><code>public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, GpuValueSemantics gpuValues)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.setInitializerValidator">
+<h3><span class="kind">method</span> CallValidator.setInitializerValidator</h3>
+<pre class="signature"><code>public void setInitializerValidator(ICallInitializerValidator? validator)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.ternaryHasCollectionLiteral">
+<h3><span class="kind">method</span> CallValidator.ternaryHasCollectionLiteral</h3>
+<pre class="signature"><code>private bool ternaryHasCollectionLiteral(Node? expression, string collection)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.emptyCollectionFallback">
+<h3><span class="kind">method</span> CallValidator.emptyCollectionFallback</h3>
+<pre class="signature"><code>private Node emptyCollectionFallback(Node argument)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.rejectThreadValueEscape">
+<h3><span class="kind">method</span> CallValidator.rejectThreadValueEscape</h3>
+<pre class="signature"><code>private void rejectThreadValueEscape(Node? expression, string destination, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.interfaceMethod">
+<h3><span class="kind">method</span> CallValidator.interfaceMethod</h3>
+<pre class="signature"><code>private Node? interfaceMethod(string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateBuiltinSignature">
+<h3><span class="kind">method</span> CallValidator.validateBuiltinSignature</h3>
+<pre class="signature"><code>private void validateBuiltinSignature(string label, Vector&lt;Node&gt; expectedTypes, Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.literalMemoryOrder">
+<h3><span class="kind">method</span> CallValidator.literalMemoryOrder</h3>
+<pre class="signature"><code>private string literalMemoryOrder(Node argument, string operation)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.compareExchangeFailureAllowed">
+<h3><span class="kind">method</span> CallValidator.compareExchangeFailureAllowed</h3>
+<pre class="signature"><code>private bool compareExchangeFailureAllowed(string success, string failure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateAtomicMethod">
+<h3><span class="kind">method</span> CallValidator.validateAtomicMethod</h3>
+<pre class="signature"><code>private void validateAtomicMethod(Node call, Node receiver, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateSpanMethod">
+<h3><span class="kind">method</span> CallValidator.validateSpanMethod</h3>
+<pre class="signature"><code>private void validateSpanMethod(Node call, Node receiver, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateMethodAccess">
+<h3><span class="kind">method</span> CallValidator.validateMethodAccess</h3>
+<pre class="signature"><code>private void validateMethodAccess(string className, Node method, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateConstructorAccess">
+<h3><span class="kind">method</span> CallValidator.validateConstructorAccess</h3>
+<pre class="signature"><code>public void validateConstructorAccess(string className, Node constructor, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateUnmanagedReleaseCall">
+<h3><span class="kind">method</span> CallValidator.validateUnmanagedReleaseCall</h3>
+<pre class="signature"><code>private void validateUnmanagedReleaseCall(Node call, string name, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.resolvedHandleType">
+<h3><span class="kind">method</span> CallValidator.resolvedHandleType</h3>
+<pre class="signature"><code>private Node resolvedHandleType(Node valueType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.rejectGpuEntryCall">
+<h3><span class="kind">method</span> CallValidator.rejectGpuEntryCall</h3>
+<pre class="signature"><code>private void rejectGpuEntryCall(Node declaration, string name, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateGpuValueCall">
+<h3><span class="kind">method</span> CallValidator.validateGpuValueCall</h3>
+<pre class="signature"><code>private void validateGpuValueCall(Node call, string form, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateTypedGpuCall">
+<h3><span class="kind">method</span> CallValidator.validateTypedGpuCall</h3>
+<pre class="signature"><code>private bool validateTypedGpuCall(Node call, string label, Vector&lt;Node&gt; params, Map&lt;string, Node&gt; substitutions, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateCall">
+<h3><span class="kind">method</span> CallValidator.validateCall</h3>
+<pre class="signature"><code>public void validateCall(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateDirectRealtimeCallback">
+<h3><span class="kind">method</span> CallValidator.validateDirectRealtimeCallback</h3>
+<pre class="signature"><code>public void validateDirectRealtimeCallback(string className, Node constructor, Node call, Map&lt;string, Node&gt; vars, string parameterName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateCallableValueCall">
+<h3><span class="kind">method</span> CallValidator.validateCallableValueCall</h3>
+<pre class="signature"><code>public bool validateCallableValueCall(Node call, string name, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateDirectHostedOpaqueArguments">
+<h3><span class="kind">method</span> CallValidator.validateDirectHostedOpaqueArguments</h3>
+<pre class="signature"><code>public void validateDirectHostedOpaqueArguments(string name, Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.hostedCallBypassesSourceDefinition">
+<h3><span class="kind">method</span> CallValidator.hostedCallBypassesSourceDefinition</h3>
+<pre class="signature"><code>public bool hostedCallBypassesSourceDefinition(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.hostedCallUsesOwnedSymbol">
+<h3><span class="kind">method</span> CallValidator.hostedCallUsesOwnedSymbol</h3>
+<pre class="signature"><code>public bool hostedCallUsesOwnedSymbol(string name, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.hostedArgumentTypeDeferred">
+<h3><span class="kind">method</span> CallValidator.hostedArgumentTypeDeferred</h3>
+<pre class="signature"><code>public bool hostedArgumentTypeDeferred(Node expected, Node actual)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.cCallbackAcceptsNull">
+<h3><span class="kind">method</span> CallValidator.cCallbackAcceptsNull</h3>
+<pre class="signature"><code>public bool cCallbackAcceptsNull(Node expected, Node actual)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateUnknownHostedOpaqueArguments">
+<h3><span class="kind">method</span> CallValidator.validateUnknownHostedOpaqueArguments</h3>
+<pre class="signature"><code>public void validateUnknownHostedOpaqueArguments(string name, Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateDirectHostedCall">
+<h3><span class="kind">method</span> CallValidator.validateDirectHostedCall</h3>
+<pre class="signature"><code>public void validateDirectHostedCall(string name, Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateHostedIdentifierCall">
+<h3><span class="kind">method</span> CallValidator.validateHostedIdentifierCall</h3>
+<pre class="signature"><code>public bool validateHostedIdentifierCall(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.directHostedReturnEffect">
+<h3><span class="kind">method</span> CallValidator.directHostedReturnEffect</h3>
+<pre class="signature"><code>public string directHostedReturnEffect(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.managedStringSourceError">
+<h3><span class="kind">method</span> CallValidator.managedStringSourceError</h3>
+<pre class="signature"><code>public string managedStringSourceError(Node? expected, Node? value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateManagedStringSource">
+<h3><span class="kind">method</span> CallValidator.validateManagedStringSource</h3>
+<pre class="signature"><code>public void validateManagedStringSource(Node? expected, Node? value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateSourceHelperConsumer">
+<h3><span class="kind">method</span> CallValidator.validateSourceHelperConsumer</h3>
+<pre class="signature"><code>public void validateSourceHelperConsumer(string name, int index, Node argument, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.parameterIndex">
+<h3><span class="kind">method</span> CallValidator.parameterIndex</h3>
+<pre class="signature"><code>public int parameterIndex(Vector&lt;Node&gt; params, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.addMethodSubstitutions">
+<h3><span class="kind">method</span> CallValidator.addMethodSubstitutions</h3>
+<pre class="signature"><code>public void addMethodSubstitutions(Node method, Node call, Map&lt;string, Node&gt; substitutions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateSignature">
+<h3><span class="kind">method</span> CallValidator.validateSignature</h3>
+<pre class="signature"><code>public void validateSignature(string label, Vector&lt;Node&gt; params, Node call, Map&lt;string, Node&gt; substitutions, Map&lt;string, Node&gt; vars, bool nativeC = false, int argumentCount = -1, bool positionalNames = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroLanguageMethodNamed">
+<h3><span class="kind">method</span> CallValidator.macroLanguageMethodNamed</h3>
+<pre class="signature"><code>public bool macroLanguageMethodNamed(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroFieldCallable">
+<h3><span class="kind">method</span> CallValidator.macroFieldCallable</h3>
+<pre class="signature"><code>public bool macroFieldCallable(Node expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroExpressionListCallable">
+<h3><span class="kind">method</span> CallValidator.macroExpressionListCallable</h3>
+<pre class="signature"><code>public bool macroExpressionListCallable(Vector&lt;Node&gt; expressions, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroMapEntriesCallable">
+<h3><span class="kind">method</span> CallValidator.macroMapEntriesCallable</h3>
+<pre class="signature"><code>public bool macroMapEntriesCallable(Vector&lt;Node&gt; entries, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroFStringCallable">
+<h3><span class="kind">method</span> CallValidator.macroFStringCallable</h3>
+<pre class="signature"><code>public bool macroFStringCallable(Vector&lt;Node&gt; parts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroArgumentCallable">
+<h3><span class="kind">method</span> CallValidator.macroArgumentCallable</h3>
+<pre class="signature"><code>public bool macroArgumentCallable(Node argument, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateMacroCaptures">
+<h3><span class="kind">method</span> CallValidator.validateMacroCaptures</h3>
+<pre class="signature"><code>public void validateMacroCaptures(SourceMacroDefinition definition, Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroTypeBoundaryImpl">
+<h3><span class="kind">method</span> CallValidator.macroTypeBoundaryImpl</h3>
+<pre class="signature"><code>public bool macroTypeBoundaryImpl(Node? typeExpr, Map&lt;string, bool&gt; typeParams, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroTypeBoundary">
+<h3><span class="kind">method</span> CallValidator.macroTypeBoundary</h3>
+<pre class="signature"><code>public bool macroTypeBoundary(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroCallableSignatureBoundary">
+<h3><span class="kind">method</span> CallValidator.macroCallableSignatureBoundary</h3>
+<pre class="signature"><code>public bool macroCallableSignatureBoundary(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateMacroLanguageSymbol">
+<h3><span class="kind">method</span> CallValidator.validateMacroLanguageSymbol</h3>
+<pre class="signature"><code>public void validateMacroLanguageSymbol(SourceMacroDefinition definition, string symbol, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroReadOnlyExpected">
+<h3><span class="kind">method</span> CallValidator.macroReadOnlyExpected</h3>
+<pre class="signature"><code>public Node? macroReadOnlyExpected(SourceMacroDefinition definition, string parameter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.macroReadOnlyArgumentSafe">
+<h3><span class="kind">method</span> CallValidator.macroReadOnlyArgumentSafe</h3>
+<pre class="signature"><code>public bool macroReadOnlyArgumentSafe(Node expected, Node argument, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateSourceMacroCall">
+<h3><span class="kind">method</span> CallValidator.validateSourceMacroCall</h3>
+<pre class="signature"><code>public bool validateSourceMacroCall(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.defaultInstanceMember">
+<h3><span class="kind">method</span> CallValidator.defaultInstanceMember</h3>
+<pre class="signature"><code>public Node? defaultInstanceMember(string name, bool directCall, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.rejectConstructorDefaultInstanceMember">
+<h3><span class="kind">method</span> CallValidator.rejectConstructorDefaultInstanceMember</h3>
+<pre class="signature"><code>public void rejectConstructorDefaultInstanceMember(string name, Node site, bool directCall, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.stringParam">
+<h3><span class="kind">method</span> CallValidator.stringParam</h3>
+<pre class="signature"><code>public Node stringParam(string name, string typeName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.zeroArgStringMethod">
+<h3><span class="kind">method</span> CallValidator.zeroArgStringMethod</h3>
+<pre class="signature"><code>public bool zeroArgStringMethod(string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.oneStringArgMethod">
+<h3><span class="kind">method</span> CallValidator.oneStringArgMethod</h3>
+<pre class="signature"><code>class bool oneStringArgMethod(string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallValidator.validateStringCall">
+<h3><span class="kind">method</span> CallValidator.validateStringCall</h3>
+<pre class="signature"><code>public void validateStringCall(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

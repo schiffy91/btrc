@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AESGCM · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>AESGCM</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.AESGCM;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>AES-128 and AES-256 in Galois/Counter Mode (NIST SP 800-38D), restricted to the 12-byte nonce and 16-byte tag that TLS uses.</p>
+<p>The block cipher follows FIPS 197. Its S-box is computed with field arithmetic instead of read from a table, and GHASH multiplies with masks, so memory addresses and branches do not depend on key or data bytes. A key must never seal two messages under the same nonce.</p>
+<p><code>AESGCM.sealBytes</code> and <code>AESGCM.openBytes</code> work on <code>Bytes</code>; <code>seal</code> and <code>open</code> work on raw buffers.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.AESGCM;
+
+// NIST GCM test case 2: zero key, zero nonce, one zero block.
+Bytes key = Bytes.zeros(16);
+Bytes nonce = Bytes.zeros(12);
+Bytes? sealed = AESGCM.sealBytes(Bytes.zeros(16), Bytes(), nonce, key);
+if (sealed == null) { return 1; }
+if (sealed.toHex() != &quot;0388dace60b6a392f328c2b971b2fe78&quot; + &quot;ab6e47d42cec13bdf53a67b21257bddf&quot;) { return 1; }
+Bytes? opened = AESGCM.openBytes(sealed, Bytes(), nonce, key);
+if (opened == null || opened != Bytes.zeros(16)) { return 1; }
+sealed.set(0, sealed.get(0) ^ 1);
+if (AESGCM.openBytes(sealed, Bytes(), nonce, key) != null) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#AESBlock"><code>AESBlock</code></a> <span class="kind">class</span> The AES block cipher (FIPS 197) for 16- and 32-byte keys, encryption direction only, on raw buffers.</li>
+<li><a href="#AESGCM"><code>AESGCM</code></a> <span class="kind">class</span> AES-GCM authenticated encryption with a 16- or 32-byte key, a 12-byte nonce and a 16-byte tag.</li>
+</ul>
+<section class="symbol" id="AESBlock">
+<h2><span class="kind">class</span> AESBlock</h2>
+<pre class="signature"><code>class AESBlock</code></pre>
+<p>The AES block cipher (FIPS 197) for 16- and 32-byte keys, encryption direction only, on raw buffers.</p>
+<p>It is the building block of <code>AESGCM</code>, which never needs to decrypt a block. Every member is static.</p>
+<section class="symbol" id="AESBlock.doubleByte">
+<h3><span class="kind">method</span> AESBlock.doubleByte</h3>
+<pre class="signature"><code>class unsigned int doubleByte(unsigned int value)</code></pre>
+<p>Multiplies a byte by x in GF(2^8), modulo x^8 + x^4 + x^3 + x + 1, without a branch.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>a byte, 0 to 255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the product, 0 to 255</p>
+</section>
+<section class="symbol" id="AESBlock.product">
+<h3><span class="kind">method</span> AESBlock.product</h3>
+<pre class="signature"><code>class unsigned int product(unsigned int left, unsigned int right)</code></pre>
+<p>Multiplies two bytes in GF(2^8), selecting with masks instead of branches.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>left</code></dt><dd>a byte, 0 to 255</dd>
+<dt><code>right</code></dt><dd>a byte, 0 to 255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the product, 0 to 255</p>
+</section>
+<section class="symbol" id="AESBlock.square">
+<h3><span class="kind">method</span> AESBlock.square</h3>
+<pre class="signature"><code>class unsigned int square(unsigned int value)</code></pre>
+<p>Squares a byte in GF(2^8).</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>a byte, 0 to 255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the square, 0 to 255</p>
+</section>
+<section class="symbol" id="AESBlock.substitute">
+<h3><span class="kind">method</span> AESBlock.substitute</h3>
+<pre class="signature"><code>class unsigned char substitute(unsigned int value)</code></pre>
+<p>The AES S-box entry of one byte, computed without a table.</p>
+<p>It raises the byte to the power 254, which is its inverse in GF(2^8) and maps zero to zero, then applies the affine map of FIPS 197.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>a byte, 0 to 255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the substituted byte</p>
+</section>
+<section class="symbol" id="AESBlock.expand">
+<h3><span class="kind">method</span> AESBlock.expand</h3>
+<pre class="signature"><code>class int expand(unsigned char* schedule, unsigned char* key, int keyLength)</code></pre>
+<p>Expands a key into its round keys.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>schedule</code></dt><dd>receives the round keys: 176 bytes for a 16-byte key, 240 for a 32-byte key</dd>
+<dt><code>key</code></dt><dd>the key</dd>
+<dt><code>keyLength</code></dt><dd>16 or 32</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number of rounds, 10 or 14; 0, writing nothing, when <code>keyLength</code> is neither 16 nor 32</p>
+</section>
+<section class="symbol" id="AESBlock.encrypt">
+<h3><span class="kind">method</span> AESBlock.encrypt</h3>
+<pre class="signature"><code>class void encrypt(unsigned char* out, unsigned char* input, unsigned char* schedule, int rounds)</code></pre>
+<p>Encrypts one 16-byte block and wipes the working state.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 16 bytes; it may be <code>input</code></dd>
+<dt><code>input</code></dt><dd>the 16-byte block</dd>
+<dt><code>schedule</code></dt><dd>the round keys <code>expand</code> wrote</dd>
+<dt><code>rounds</code></dt><dd>the count <code>expand</code> returned</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="AESGCM">
+<h2><span class="kind">class</span> AESGCM</h2>
+<pre class="signature"><code>class AESGCM</code></pre>
+<p>AES-GCM authenticated encryption with a 16- or 32-byte key, a 12-byte nonce and a 16-byte tag.</p>
+<p>Each (key, nonce) pair must seal only one message. On the raw-buffer methods the input and output may be the same buffer. Every member is static and keeps no state between calls.</p>
+<section class="symbol" id="AESGCM.multiply">
+<h3><span class="kind">method</span> AESGCM.multiply</h3>
+<pre class="signature"><code>class void multiply(unsigned char* y, unsigned char* hashKey)</code></pre>
+<p>Multiplies a 16-byte GHASH accumulator by the hash key in GF(2^128), in place, with masks instead of branches.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>y</code></dt><dd>the accumulator, replaced by the product</dd>
+<dt><code>hashKey</code></dt><dd>the 16-byte hash key: the cipher of the zero block</dd>
+</dl>
+</section>
+<section class="symbol" id="AESGCM.absorb">
+<h3><span class="kind">method</span> AESGCM.absorb</h3>
+<pre class="signature"><code>class void absorb(unsigned char* y, unsigned char* hashKey, unsigned char* data, int length)</code></pre>
+<p>Folds <code>length</code> bytes into a GHASH accumulator, 16 at a time, with the last block padded with zeros.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>y</code></dt><dd>the 16-byte accumulator, updated in place</dd>
+<dt><code>hashKey</code></dt><dd>the 16-byte hash key</dd>
+</dl>
+</section>
+<section class="symbol" id="AESGCM.counterBlock">
+<h3><span class="kind">method</span> AESGCM.counterBlock</h3>
+<pre class="signature"><code>class void counterBlock(unsigned char* out, unsigned char* nonce, unsigned int counter)</code></pre>
+<p>Writes a 16-byte counter block: the 12-byte nonce, then <code>counter</code> as a 32-bit big-endian number.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives 16 bytes</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce</dd>
+</dl>
+</section>
+<section class="symbol" id="AESGCM.crypt">
+<h3><span class="kind">method</span> AESGCM.crypt</h3>
+<pre class="signature"><code>class void crypt(unsigned char* out, unsigned char* input, int length, unsigned char* nonce, unsigned char* schedule, int rounds)</code></pre>
+<p>Encrypts or decrypts <code>length</code> bytes in counter mode, starting at counter 2 as GCM does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives <code>length</code> bytes; it may be <code>input</code></dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce</dd>
+<dt><code>schedule</code></dt><dd>the round keys <code>AESBlock.expand</code> wrote</dd>
+<dt><code>rounds</code></dt><dd>the count <code>AESBlock.expand</code> returned</dd>
+</dl>
+</section>
+<section class="symbol" id="AESGCM.authenticate">
+<h3><span class="kind">method</span> AESGCM.authenticate</h3>
+<pre class="signature"><code>class void authenticate(unsigned char* tag, unsigned char* ciphertext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* schedule, int rounds)</code></pre>
+<p>Computes the 16-byte tag over the associated data and the ciphertext, and wipes the hash key and accumulator.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tag</code></dt><dd>receives 16 bytes</dd>
+<dt><code>associated</code></dt><dd>data that is authenticated but not encrypted</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce</dd>
+<dt><code>schedule</code></dt><dd>the round keys <code>AESBlock.expand</code> wrote</dd>
+<dt><code>rounds</code></dt><dd>the count <code>AESBlock.expand</code> returned</dd>
+</dl>
+</section>
+<section class="symbol" id="AESGCM.seal">
+<h3><span class="kind">method</span> AESGCM.seal</h3>
+<pre class="signature"><code>class bool seal(unsigned char* ciphertext, unsigned char* tag, unsigned char* plaintext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key, int keyLength)</code></pre>
+<p>Encrypts <code>length</code> bytes and writes the detached 16-byte tag.</p>
+<p>The expanded key is wiped before the call returns.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>ciphertext</code></dt><dd>receives <code>length</code> bytes; it may be <code>plaintext</code></dd>
+<dt><code>tag</code></dt><dd>receives 16 bytes</dd>
+<dt><code>associated</code></dt><dd>data that is authenticated but not encrypted; null when <code>associatedLength</code> is 0</dd>
+<dt><code>nonce</code></dt><dd>12 bytes, never used before with this key</dd>
+<dt><code>key</code></dt><dd>the 16- or 32-byte key</dd>
+<dt><code>keyLength</code></dt><dd>16 or 32</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, writing nothing, when <code>keyLength</code> is not 16 or 32, a length is negative, or a buffer that the call needs is null</p>
+</section>
+<section class="symbol" id="AESGCM.open">
+<h3><span class="kind">method</span> AESGCM.open</h3>
+<pre class="signature"><code>class bool open(unsigned char* plaintext, unsigned char* ciphertext, int length, unsigned char* tag, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key, int keyLength)</code></pre>
+<p>Checks the tag and decrypts only when it matches.</p>
+<p>The tag is compared in constant time before anything is decrypted.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>plaintext</code></dt><dd>receives <code>length</code> bytes; it may be <code>ciphertext</code></dd>
+<dt><code>tag</code></dt><dd>the 16-byte tag <code>seal</code> wrote</dd>
+<dt><code>associated</code></dt><dd>the associated data the message was sealed with</dd>
+<dt><code>nonce</code></dt><dd>the 12-byte nonce the message was sealed with</dd>
+<dt><code>key</code></dt><dd>the 16- or 32-byte key</dd>
+<dt><code>keyLength</code></dt><dd>16 or 32</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the tag matches and the plaintext is written; false, leaving <code>plaintext</code> untouched, when it does not or an argument is invalid as for <code>seal</code></p>
+</section>
+<section class="symbol" id="AESGCM.sealBytes">
+<h3><span class="kind">method</span> AESGCM.sealBytes</h3>
+<pre class="signature"><code>class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key)</code></pre>
+<p>Encrypts the plaintext and appends its 16-byte authentication tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nonce</code></dt><dd>a fresh 12-byte nonce for this key</dd>
+<dt><code>key</code></dt><dd>a 16- or 32-byte key</dd>
+<dt><code>associated</code></dt><dd>additional authenticated data, possibly empty</dd>
+</dl>
+<h4>Returns</h4>
+<p>null for a null argument, an invalid key or nonce size, or a result too large for Bytes</p>
+</section>
+<section class="symbol" id="AESGCM.openBytes">
+<h3><span class="kind">method</span> AESGCM.openBytes</h3>
+<pre class="signature"><code>class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key)</code></pre>
+<p>Authenticates the ciphertext with the supplied associated data before returning the plaintext.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>the 16- or 32-byte key used to seal the message</dd>
+</dl>
+<h4>Returns</h4>
+<p>null for invalid inputs or a tag mismatch</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

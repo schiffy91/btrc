@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time.DateTime · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Time.DateTime</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Time.DateTime;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Calendar dates and times of day, with conversion to and from Unix time.</p>
+<p>A <code>DateTime</code> is six public integer fields with no time zone attached. <code>now</code> fills them from local wall-clock time and <code>nowUtc</code> from UTC, while <code>toUnix</code> and <code>fromUnix</code> always read and write the fields as UTC. The conversions use Howard Hinnant's civil-calendar algorithms in 64-bit arithmetic instead of <code>timegm</code> or <code>gmtime</code>, so they give the same answer on every target, for dates before 1970 and after 2038 alike. Leap seconds are not counted, as in POSIX time. Seconds are the finest unit.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Time.DateTime;
+
+DateTime moment = DateTime(2024, 2, 29, 13, 5, 9);
+if (moment.format() != &quot;2024-02-29 13:05:09&quot;) { return 1; }
+long long seconds = moment.toUnix();
+if (seconds != 1709211909LL) { return 1; }
+DateTime back = DateTime.fromUnix(seconds);
+if (back.dateString() != &quot;2024-02-29&quot; || back.timeString() != &quot;13:05:09&quot;) { return 1; }
+if (DateTime.fromUnix(-1LL).format() != &quot;1969-12-31 23:59:59&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DateTime"><code>DateTime</code></a> <span class="kind">class</span> A date and time of day as six integer fields, with no time zone.</li>
+</ul>
+<section class="symbol" id="DateTime">
+<h2><span class="kind">class</span> DateTime</h2>
+<pre class="signature"><code>class DateTime</code></pre>
+<p>A date and time of day as six integer fields, with no time zone.</p>
+<p>The fields are neither validated nor normalized: <code>DateTime(2024, 2, 30)</code> keeps day 30, and <code>toUnix</code> counts it as 1 March.</p>
+<p class="see">See also: <a href="../Core/Time.Timer.html#Timer"><code>Timer</code></a></p>
+<section class="symbol" id="DateTime.year">
+<h3><span class="kind">field</span> DateTime.year</h3>
+<pre class="signature"><code>public int year</code></pre>
+<p>The year in the proleptic Gregorian calendar, such as 2024.</p>
+</section>
+<section class="symbol" id="DateTime.month">
+<h3><span class="kind">field</span> DateTime.month</h3>
+<pre class="signature"><code>public int month</code></pre>
+<p>The month, 1 for January to 12 for December.</p>
+</section>
+<section class="symbol" id="DateTime.day">
+<h3><span class="kind">field</span> DateTime.day</h3>
+<pre class="signature"><code>public int day</code></pre>
+<p>The day of the month, from 1.</p>
+</section>
+<section class="symbol" id="DateTime.hour">
+<h3><span class="kind">field</span> DateTime.hour</h3>
+<pre class="signature"><code>public int hour</code></pre>
+<p>The hour, 0 to 23.</p>
+</section>
+<section class="symbol" id="DateTime.minute">
+<h3><span class="kind">field</span> DateTime.minute</h3>
+<pre class="signature"><code>public int minute</code></pre>
+<p>The minute, 0 to 59.</p>
+</section>
+<section class="symbol" id="DateTime.second">
+<h3><span class="kind">field</span> DateTime.second</h3>
+<pre class="signature"><code>public int second</code></pre>
+<p>The second, 0 to 59.</p>
+</section>
+<section class="symbol" id="DateTime.DateTime">
+<h3><span class="kind">constructor</span> DateTime.DateTime</h3>
+<pre class="signature"><code>public DateTime(int year, int month, int day, int hour = 0, int minute = 0, int second = 0)</code></pre>
+<p>Creates a date and time from its fields; the time defaults to midnight.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>year</code></dt><dd>the year, such as 2024</dd>
+<dt><code>month</code></dt><dd>the month, 1 to 12</dd>
+<dt><code>day</code></dt><dd>the day of the month, from 1</dd>
+<dt><code>hour</code></dt><dd>the hour, 0 to 23</dd>
+<dt><code>minute</code></dt><dd>the minute, 0 to 59</dd>
+<dt><code>second</code></dt><dd>the second, 0 to 59</dd>
+</dl>
+</section>
+<section class="symbol" id="DateTime.now">
+<h3><span class="kind">method</span> DateTime.now</h3>
+<pre class="signature"><code>class DateTime now()</code></pre>
+<p>The current date and time in the system's local time zone, to the second.</p>
+<h4>Returns</h4>
+<p>the local wall-clock time</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read local time&quot; when the C library cannot convert the clock</li>
+</ul>
+</section>
+<section class="symbol" id="DateTime.nowUtc">
+<h3><span class="kind">method</span> DateTime.nowUtc</h3>
+<pre class="signature"><code>class DateTime nowUtc()</code></pre>
+<p>The current date and time in UTC, to the second.</p>
+<h4>Returns</h4>
+<p>the UTC wall-clock time</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;failed to read UTC time&quot; when the C library cannot convert the clock</li>
+</ul>
+</section>
+<section class="symbol" id="DateTime.toUnix">
+<h3><span class="kind">method</span> DateTime.toUnix</h3>
+<pre class="signature"><code>public long long toUnix()</code></pre>
+<p>Seconds since 1970-01-01 00:00:00 UTC, reading the fields as UTC.</p>
+<h4>Returns</h4>
+<p>the Unix time; negative before 1970</p>
+<p class="see">See also: <a href="../Core/Time.DateTime.html#DateTime.fromUnix"><code>fromUnix</code></a></p>
+</section>
+<section class="symbol" id="DateTime.fromUnix">
+<h3><span class="kind">method</span> DateTime.fromUnix</h3>
+<pre class="signature"><code>class DateTime fromUnix(long long seconds)</code></pre>
+<p>The UTC date and time a number of seconds after the Unix epoch.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seconds</code></dt><dd>seconds since 1970-01-01 00:00:00 UTC; negative for earlier moments</dd>
+</dl>
+<h4>Returns</h4>
+<p>the fields in UTC</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Unix timestamp is outside DateTime's supported year range&quot; when the year does not fit in an <code>int</code></li>
+</ul>
+<p class="see">See also: <a href="../Core/Time.DateTime.html#DateTime.toUnix"><code>toUnix</code></a></p>
+</section>
+<section class="symbol" id="DateTime.padInt">
+<h3><span class="kind">method</span> DateTime.padInt</h3>
+<pre class="signature"><code>class string padInt(int value, int width)</code></pre>
+<p>Formats an integer with leading zeros to at least <code>width</code> digits.</p>
+<p>A negative value keeps its minus sign in front of the padded digits, and a value with more digits than <code>width</code> is not cut.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the integer</dd>
+<dt><code>width</code></dt><dd>the minimum number of digits</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text, such as &quot;07&quot; for <code>padInt(7, 2)</code> and &quot;-005&quot; for <code>padInt(-5, 3)</code></p>
+</section>
+<section class="symbol" id="DateTime.format">
+<h3><span class="kind">method</span> DateTime.format</h3>
+<pre class="signature"><code>public string format()</code></pre>
+<p>The date and time as <code>YYYY-MM-DD HH:MM:SS</code>.</p>
+<h4>Returns</h4>
+<p>the text, such as &quot;2024-02-29 13:05:09&quot;</p>
+</section>
+<section class="symbol" id="DateTime.dateString">
+<h3><span class="kind">method</span> DateTime.dateString</h3>
+<pre class="signature"><code>public string dateString()</code></pre>
+<p>The date as <code>YYYY-MM-DD</code>.</p>
+<h4>Returns</h4>
+<p>the text; a year below 1000 is padded to four digits</p>
+</section>
+<section class="symbol" id="DateTime.timeString">
+<h3><span class="kind">method</span> DateTime.timeString</h3>
+<pre class="signature"><code>public string timeString()</code></pre>
+<p>The time of day as <code>HH:MM:SS</code>.</p>
+<h4>Returns</h4>
+<p>the text, such as &quot;13:05:09&quot;</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parser.Parser · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>parser.Parser</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Stage 2 recursive-descent parser producing the fat-node AST.</p>
+<p>Mirrors <code>src/compiler/python/parser/parser.py</code> so canonical AST dumps and source positions match the reference compiler.</p>
+<ul class="contents">
+<li><a href="#RecordParseContext"><code>RecordParseContext</code></a> <span class="kind">class</span> Buffers the first contextual error inside a <code>struct</code>/<code>union</code> body until its name is known.</li>
+<li><a href="#AnnotationBundle"><code>AnnotationBundle</code></a> <span class="kind">class</span> Collected leading or inline annotations preceding a declaration, member, or variable.</li>
+<li><a href="#EXPRESSION_FRAME_ROOT"><code>EXPRESSION_FRAME_ROOT</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_PREFIX"><code>EXPRESSION_FRAME_PREFIX</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_CAST"><code>EXPRESSION_FRAME_CAST</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_BINARY"><code>EXPRESSION_FRAME_BINARY</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_CONDITION_TRUE"><code>EXPRESSION_FRAME_CONDITION_TRUE</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_CONDITION_FALSE"><code>EXPRESSION_FRAME_CONDITION_FALSE</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_ASSIGN"><code>EXPRESSION_FRAME_ASSIGN</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_GROUP"><code>EXPRESSION_FRAME_GROUP</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_TUPLE"><code>EXPRESSION_FRAME_TUPLE</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_ARGUMENTS"><code>EXPRESSION_FRAME_ARGUMENTS</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_LIST"><code>EXPRESSION_FRAME_LIST</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_INDEX"><code>EXPRESSION_FRAME_INDEX</code></a> <span class="kind">variable</span> </li>
+<li><a href="#EXPRESSION_FRAME_LAMBDA"><code>EXPRESSION_FRAME_LAMBDA</code></a> <span class="kind">variable</span> </li>
+<li><a href="#ExpressionFrame"><code>ExpressionFrame</code></a> <span class="kind">class</span> Represents one pending operator or postfix frame on the iterative expression stack.</li>
+<li><a href="#Parser"><code>Parser</code></a> <span class="kind">class</span> Hand-written recursive-descent parser for btrc source token streams.</li>
+</ul>
+<section class="symbol" id="RecordParseContext">
+<h2><span class="kind">class</span> RecordParseContext</h2>
+<pre class="signature"><code>class RecordParseContext</code></pre>
+<p>Buffers the first contextual error inside a <code>struct</code>/<code>union</code> body until its name is known.</p>
+<section class="symbol" id="RecordParseContext.keyword">
+<h3><span class="kind">field</span> RecordParseContext.keyword</h3>
+<pre class="signature"><code>public string keyword</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RecordParseContext.diagnostic">
+<h3><span class="kind">field</span> RecordParseContext.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RecordParseContext.token">
+<h3><span class="kind">field</span> RecordParseContext.token</h3>
+<pre class="signature"><code>public Token? token</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RecordParseContext.RecordParseContext">
+<h3><span class="kind">constructor</span> RecordParseContext.RecordParseContext</h3>
+<pre class="signature"><code>public RecordParseContext(string keyword)</code></pre>
+<p>Creates a record parse context for <code>keyword</code> (<code>struct</code> or <code>union</code>).</p>
+</section>
+</section>
+<section class="symbol" id="AnnotationBundle">
+<h2><span class="kind">class</span> AnnotationBundle</h2>
+<pre class="signature"><code>class AnnotationBundle</code></pre>
+<p>Collected leading or inline annotations preceding a declaration, member, or variable.</p>
+<section class="symbol" id="AnnotationBundle.gpu">
+<h3><span class="kind">field</span> AnnotationBundle.gpu</h3>
+<pre class="signature"><code>public Node? gpu</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isRealtime">
+<h3><span class="kind">field</span> AnnotationBundle.isRealtime</h3>
+<pre class="signature"><code>public bool isRealtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isUi">
+<h3><span class="kind">field</span> AnnotationBundle.isUi</h3>
+<pre class="signature"><code>public bool isUi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.uiBlocking">
+<h3><span class="kind">field</span> AnnotationBundle.uiBlocking</h3>
+<pre class="signature"><code>public bool uiBlocking</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.uiEffect">
+<h3><span class="kind">field</span> AnnotationBundle.uiEffect</h3>
+<pre class="signature"><code>public string uiEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isNothrow">
+<h3><span class="kind">field</span> AnnotationBundle.isNothrow</h3>
+<pre class="signature"><code>public bool isNothrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isNoalloc">
+<h3><span class="kind">field</span> AnnotationBundle.isNoalloc</h3>
+<pre class="signature"><code>public bool isNoalloc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isAllocArena">
+<h3><span class="kind">field</span> AnnotationBundle.isAllocArena</h3>
+<pre class="signature"><code>public bool isAllocArena</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.requiresClauses">
+<h3><span class="kind">field</span> AnnotationBundle.requiresClauses</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; requiresClauses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.ensuresClauses">
+<h3><span class="kind">field</span> AnnotationBundle.ensuresClauses</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; ensuresClauses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.mustClose">
+<h3><span class="kind">field</span> AnnotationBundle.mustClose</h3>
+<pre class="signature"><code>public bool mustClose</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.mustCloseMethods">
+<h3><span class="kind">field</span> AnnotationBundle.mustCloseMethods</h3>
+<pre class="signature"><code>public string mustCloseMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isAspect">
+<h3><span class="kind">field</span> AnnotationBundle.isAspect</h3>
+<pre class="signature"><code>public bool isAspect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.isState">
+<h3><span class="kind">field</span> AnnotationBundle.isState</h3>
+<pre class="signature"><code>public bool isState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.hasEffectDecl">
+<h3><span class="kind">field</span> AnnotationBundle.hasEffectDecl</h3>
+<pre class="signature"><code>public bool hasEffectDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.effectForbids">
+<h3><span class="kind">field</span> AnnotationBundle.effectForbids</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; effectForbids</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.effectRequiresCaller">
+<h3><span class="kind">field</span> AnnotationBundle.effectRequiresCaller</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; effectRequiresCaller</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.decorators">
+<h3><span class="kind">field</span> AnnotationBundle.decorators</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; decorators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.AnnotationBundle">
+<h3><span class="kind">constructor</span> AnnotationBundle.AnnotationBundle</h3>
+<pre class="signature"><code>public AnnotationBundle()</code></pre>
+<p>Creates an empty annotation bundle.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.hasFunctionAnnotations">
+<h3><span class="kind">method</span> AnnotationBundle.hasFunctionAnnotations</h3>
+<pre class="signature"><code>public bool hasFunctionAnnotations()</code></pre>
+<p>Reports whether any function-only annotation is present in the bundle.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.hasNonClassAnnotations">
+<h3><span class="kind">method</span> AnnotationBundle.hasNonClassAnnotations</h3>
+<pre class="signature"><code>public bool hasNonClassAnnotations()</code></pre>
+<p>Reports whether any annotation disallowed on a class declaration is present.</p>
+</section>
+<section class="symbol" id="AnnotationBundle.firstFunctionAnnotationName">
+<h3><span class="kind">method</span> AnnotationBundle.firstFunctionAnnotationName</h3>
+<pre class="signature"><code>public string firstFunctionAnnotationName()</code></pre>
+<p>Returns the spelling of the first function-only annotation in the bundle.</p>
+</section>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_ROOT">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_ROOT</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_ROOT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_PREFIX">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_PREFIX</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_PREFIX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_CAST">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_CAST</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_CAST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_BINARY">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_BINARY</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_BINARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_CONDITION_TRUE">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_CONDITION_TRUE</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_CONDITION_TRUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_CONDITION_FALSE">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_CONDITION_FALSE</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_CONDITION_FALSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_ASSIGN">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_ASSIGN</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_ASSIGN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_GROUP">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_GROUP</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_GROUP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_TUPLE">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_TUPLE</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_TUPLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_ARGUMENTS">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_ARGUMENTS</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_ARGUMENTS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_LIST">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_LIST</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_LIST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_INDEX">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_INDEX</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_INDEX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EXPRESSION_FRAME_LAMBDA">
+<h2><span class="kind">variable</span> EXPRESSION_FRAME_LAMBDA</h2>
+<pre class="signature"><code>const int EXPRESSION_FRAME_LAMBDA</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame">
+<h2><span class="kind">class</span> ExpressionFrame</h2>
+<pre class="signature"><code>class ExpressionFrame</code></pre>
+<p>Represents one pending operator or postfix frame on the iterative expression stack.</p>
+<section class="symbol" id="ExpressionFrame.kind">
+<h3><span class="kind">field</span> ExpressionFrame.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.node">
+<h3><span class="kind">field</span> ExpressionFrame.node</h3>
+<pre class="signature"><code>public Node? node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.token">
+<h3><span class="kind">field</span> ExpressionFrame.token</h3>
+<pre class="signature"><code>public Token? token</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.text">
+<h3><span class="kind">field</span> ExpressionFrame.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.precedence">
+<h3><span class="kind">field</span> ExpressionFrame.precedence</h3>
+<pre class="signature"><code>public int precedence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.second">
+<h3><span class="kind">field</span> ExpressionFrame.second</h3>
+<pre class="signature"><code>public Node? second</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExpressionFrame.ExpressionFrame">
+<h3><span class="kind">constructor</span> ExpressionFrame.ExpressionFrame</h3>
+<pre class="signature"><code>public ExpressionFrame(int kind, Node? node, Token? token, string text, int precedence)</code></pre>
+<p>Creates an expression stack frame with kind, operand node, token, operator text, and precedence.</p>
+</section>
+</section>
+<section class="symbol" id="Parser">
+<h2><span class="kind">class</span> Parser</h2>
+<pre class="signature"><code>class Parser</code></pre>
+<p>Hand-written recursive-descent parser for btrc source token streams.</p>
+<section class="symbol" id="Parser.tokens">
+<h3><span class="kind">field</span> Parser.tokens</h3>
+<pre class="signature"><code>public Vector&lt;Token&gt; tokens</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.pos">
+<h3><span class="kind">field</span> Parser.pos</h3>
+<pre class="signature"><code>public int pos</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.stopAtGt">
+<h3><span class="kind">field</span> Parser.stopAtGt</h3>
+<pre class="signature"><code>private bool stopAtGt</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.grammar">
+<h3><span class="kind">field</span> Parser.grammar</h3>
+<pre class="signature"><code>public GrammarInfo grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.failed">
+<h3><span class="kind">field</span> Parser.failed</h3>
+<pre class="signature"><code>public bool failed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.diagnostic">
+<h3><span class="kind">field</span> Parser.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.interpolation">
+<h3><span class="kind">field</span> Parser.interpolation</h3>
+<pre class="signature"><code>public bool interpolation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.docNodes">
+<h3><span class="kind">field</span> Parser.docNodes</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; docNodes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.docCursor">
+<h3><span class="kind">field</span> Parser.docCursor</h3>
+<pre class="signature"><code>private int docCursor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.groupArrows">
+<h3><span class="kind">field</span> Parser.groupArrows</h3>
+<pre class="signature"><code>private Map&lt;Token, bool&gt; groupArrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.groupsWithComma">
+<h3><span class="kind">field</span> Parser.groupsWithComma</h3>
+<pre class="signature"><code>private Map&lt;Token, bool&gt; groupsWithComma</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.annotatedGpuParams">
+<h3><span class="kind">field</span> Parser.annotatedGpuParams</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; annotatedGpuParams</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.Parser">
+<h3><span class="kind">constructor</span> Parser.Parser</h3>
+<pre class="signature"><code>public Parser(Vector&lt;Token&gt; tokens, GrammarInfo grammar)</code></pre>
+<p>Creates a parser positioned at the start of <code>tokens</code> using <code>grammar</code>.</p>
+</section>
+<section class="symbol" id="Parser.documentWith">
+<h3><span class="kind">method</span> Parser.documentWith</h3>
+<pre class="signature"><code>public void documentWith(Vector&lt;Token&gt; blocks)</code></pre>
+<p>Attaches side-channel <code>Lexer.docComments()</code> blocks to declarations during parsing.</p>
+</section>
+<section class="symbol" id="Parser.docBefore">
+<h3><span class="kind">method</span> Parser.docBefore</h3>
+<pre class="signature"><code>private int docBefore()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.document">
+<h3><span class="kind">method</span> Parser.document</h3>
+<pre class="signature"><code>private void document(int doc, Vector&lt;Node&gt; declarations, int first)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.peekAt">
+<h3><span class="kind">method</span> Parser.peekAt</h3>
+<pre class="signature"><code>public Token peekAt(int offset)</code></pre>
+<p>Returns the token at <code>pos + offset</code>, clamping past the end to the final token.</p>
+</section>
+<section class="symbol" id="Parser.peek">
+<h3><span class="kind">method</span> Parser.peek</h3>
+<pre class="signature"><code>public Token peek()</code></pre>
+<p>Returns the current lookahead token without advancing.</p>
+</section>
+<section class="symbol" id="Parser.check">
+<h3><span class="kind">method</span> Parser.check</h3>
+<pre class="signature"><code>public bool check(string ty)</code></pre>
+<p>Reports whether the current token has type <code>ty</code>.</p>
+</section>
+<section class="symbol" id="Parser.atEnd">
+<h3><span class="kind">method</span> Parser.atEnd</h3>
+<pre class="signature"><code>public bool atEnd()</code></pre>
+<p>Reports whether the parser has reached the <code>EOF</code> token.</p>
+</section>
+<section class="symbol" id="Parser.advance">
+<h3><span class="kind">method</span> Parser.advance</h3>
+<pre class="signature"><code>public Token advance()</code></pre>
+<p>Consumes and returns the current token, rejecting unexpected preprocessor directives.</p>
+</section>
+<section class="symbol" id="Parser.expect">
+<h3><span class="kind">method</span> Parser.expect</h3>
+<pre class="signature"><code>public Token expect(string ty)</code></pre>
+<p>Consumes a token of type <code>ty</code> or records an expected-token parse error.</p>
+</section>
+<section class="symbol" id="Parser.isReservedName">
+<h3><span class="kind">method</span> Parser.isReservedName</h3>
+<pre class="signature"><code>public bool isReservedName(int p)</code></pre>
+<p>Reports whether token index <code>p</code> is a language keyword where an identifier is required.</p>
+</section>
+<section class="symbol" id="Parser.deferredCSpecifierMessage">
+<h3><span class="kind">method</span> Parser.deferredCSpecifierMessage</h3>
+<pre class="signature"><code>public string deferredCSpecifierMessage(string spelling)</code></pre>
+<p>Returns the refusal message for deferred C11 specifiers like <code>_Atomic</code>, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="Parser.refuseDeferredCSpecifier">
+<h3><span class="kind">method</span> Parser.refuseDeferredCSpecifier</h3>
+<pre class="signature"><code>public void refuseDeferredCSpecifier(Token token)</code></pre>
+<p>Records a diagnostic if <code>token</code> is a deferred C11 specifier or misplaced <code>auto</code>.</p>
+</section>
+<section class="symbol" id="Parser.failDirectivePlacement">
+<h3><span class="kind">method</span> Parser.failDirectivePlacement</h3>
+<pre class="signature"><code>public void failDirectivePlacement(Token directive)</code></pre>
+<p>Reports a misplaced preprocessor directive error at <code>directive</code>.</p>
+</section>
+<section class="symbol" id="Parser.failExpected">
+<h3><span class="kind">method</span> Parser.failExpected</h3>
+<pre class="signature"><code>public void failExpected(string expected, Token actual)</code></pre>
+<p>Records an <code>Expected &lt;expected&gt;, got ...</code> parse error at <code>actual</code>.</p>
+</section>
+<section class="symbol" id="Parser.failAt">
+<h3><span class="kind">method</span> Parser.failAt</h3>
+<pre class="signature"><code>public void failAt(string message, Token actual)</code></pre>
+<p>Records a formatted parse error <code>message</code> at <code>actual</code>'s source position.</p>
+</section>
+<section class="symbol" id="Parser.matchTok">
+<h3><span class="kind">method</span> Parser.matchTok</h3>
+<pre class="signature"><code>public bool matchTok(string ty)</code></pre>
+<p>Consumes the current token if its type is <code>ty</code> and reports whether it matched.</p>
+</section>
+<section class="symbol" id="Parser.expectGt">
+<h3><span class="kind">method</span> Parser.expectGt</h3>
+<pre class="signature"><code>public Token expectGt()</code></pre>
+<p>Consumes <code>&gt;</code>, splitting <code>&gt;&gt;</code> or <code>&gt;&gt;=</code> tokens when closing nested generic lists.</p>
+</section>
+<section class="symbol" id="Parser.isTypeKeyword">
+<h3><span class="kind">method</span> Parser.isTypeKeyword</h3>
+<pre class="signature"><code>public bool isTypeKeyword(string t)</code></pre>
+<p>Reports whether token type <code>t</code> is a built-in type or storage-specifier keyword.</p>
+</section>
+<section class="symbol" id="Parser.parseProgram">
+<h3><span class="kind">method</span> Parser.parseProgram</h3>
+<pre class="signature"><code>public Node parseProgram()</code></pre>
+<p>Parses the full token stream into a <code>Program</code> AST node with bound doc comments.</p>
+</section>
+<section class="symbol" id="Parser.refuseUnclaimedVertexInput">
+<h3><span class="kind">method</span> Parser.refuseUnclaimedVertexInput</h3>
+<pre class="signature"><code>private void refuseUnclaimedVertexInput()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.lparenHasTopLevelComma">
+<h3><span class="kind">method</span> Parser.lparenHasTopLevelComma</h3>
+<pre class="signature"><code>private bool lparenHasTopLevelComma()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.mapBlockingCategory">
+<h3><span class="kind">method</span> Parser.mapBlockingCategory</h3>
+<pre class="signature"><code>private class string mapBlockingCategory(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.isBundleAnnotationToken">
+<h3><span class="kind">method</span> Parser.isBundleAnnotationToken</h3>
+<pre class="signature"><code>private class bool isBundleAnnotationToken(string tt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseEffectNameListInto">
+<h3><span class="kind">method</span> Parser.parseEffectNameListInto</h3>
+<pre class="signature"><code>private void parseEffectNameListInto(Vector&lt;string&gt; target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseEffectDeclClause">
+<h3><span class="kind">method</span> Parser.parseEffectDeclClause</h3>
+<pre class="signature"><code>private void parseEffectDeclClause(AnnotationBundle bundle)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.validateUiBlockingCombo">
+<h3><span class="kind">method</span> Parser.validateUiBlockingCombo</h3>
+<pre class="signature"><code>private void validateUiBlockingCombo(AnnotationBundle bundle)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.validateAnnotationBundle">
+<h3><span class="kind">method</span> Parser.validateAnnotationBundle</h3>
+<pre class="signature"><code>private void validateAnnotationBundle(AnnotationBundle bundle)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseAnnotationBundle">
+<h3><span class="kind">method</span> Parser.parseAnnotationBundle</h3>
+<pre class="signature"><code>private AnnotationBundle parseAnnotationBundle(AnnotationBundle? existing = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.attachDecorators">
+<h3><span class="kind">method</span> Parser.attachDecorators</h3>
+<pre class="signature"><code>private class void attachDecorators(Node target, Vector&lt;Node&gt; decorators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseTopLevelItemInto">
+<h3><span class="kind">method</span> Parser.parseTopLevelItemInto</h3>
+<pre class="signature"><code>public void parseTopLevelItemInto(Vector&lt;Node&gt; declarations)</code></pre>
+<p>Parses one top-level declaration and appends its resulting AST node(s) to <code>declarations</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseImportDecl">
+<h3><span class="kind">method</span> Parser.parseImportDecl</h3>
+<pre class="signature"><code>public Node parseImportDecl()</code></pre>
+<p>Parses an <code>import</code> declaration.</p>
+</section>
+<section class="symbol" id="Parser.parseImportSpec">
+<h3><span class="kind">method</span> Parser.parseImportSpec</h3>
+<pre class="signature"><code>public Node parseImportSpec()</code></pre>
+<p>Parses a relative path, <code>Library.*</code>, package, or legacy <code>std.*</code> import specifier.</p>
+</section>
+<section class="symbol" id="Parser.parseLibraryModuleName">
+<h3><span class="kind">method</span> Parser.parseLibraryModuleName</h3>
+<pre class="signature"><code>private string parseLibraryModuleName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseStdSpec">
+<h3><span class="kind">method</span> Parser.parseStdSpec</h3>
+<pre class="signature"><code>public Node parseStdSpec()</code></pre>
+<p>Parses the module and symbol list following <code>std.</code> in a legacy import.</p>
+</section>
+<section class="symbol" id="Parser.parseClassDecl">
+<h3><span class="kind">method</span> Parser.parseClassDecl</h3>
+<pre class="signature"><code>public Node parseClassDecl(bool isAbstract)</code></pre>
+<p>Parses a <code>class</code> or <code>abstract class</code> declaration and its member list.</p>
+</section>
+<section class="symbol" id="Parser.parseClassMemberInto">
+<h3><span class="kind">method</span> Parser.parseClassMemberInto</h3>
+<pre class="signature"><code>public void parseClassMemberInto(Vector&lt;Node&gt; members, bool allowAbstract)</code></pre>
+<p>Parses one class member (field, method, constructor, property, or inline record) into <code>members</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseClassMemberBodyInto">
+<h3><span class="kind">method</span> Parser.parseClassMemberBodyInto</h3>
+<pre class="signature"><code>private void parseClassMemberBodyInto(Vector&lt;Node&gt; members, Token tok, string access, bool allowAbstract, AnnotationBundle leading)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseFieldDeclsInto">
+<h3><span class="kind">method</span> Parser.parseFieldDeclsInto</h3>
+<pre class="signature"><code>public void parseFieldDeclsInto(Vector&lt;Node&gt; members, string access, Node typeExpr, Token nameTok, Token tok, Node specifier)</code></pre>
+<p>Parses one or more comma-separated class field declarators into <code>members</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseMethodRest">
+<h3><span class="kind">method</span> Parser.parseMethodRest</h3>
+<pre class="signature"><code>public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector&lt;Node&gt; requiresClauses, Vector&lt;Node&gt; ensuresClauses, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn)</code></pre>
+<p>Parses the parameter list and body of a class method after its name.</p>
+</section>
+<section class="symbol" id="Parser.isPropertyStart">
+<h3><span class="kind">method</span> Parser.isPropertyStart</h3>
+<pre class="signature"><code>public bool isPropertyStart()</code></pre>
+<p>Reports whether the current <code>{</code> begins a property accessor block (<code>get</code>/<code>set</code>).</p>
+</section>
+<section class="symbol" id="Parser.parseProperty">
+<h3><span class="kind">method</span> Parser.parseProperty</h3>
+<pre class="signature"><code>public Node parseProperty(string access, Node typeExpr, string name, int line, int col, int nameLine, int nameCol)</code></pre>
+<p>Parses a class property declaration with <code>get</code> and/or <code>set</code> accessors.</p>
+</section>
+<section class="symbol" id="Parser.parseStructDeclsInto">
+<h3><span class="kind">method</span> Parser.parseStructDeclsInto</h3>
+<pre class="signature"><code>public void parseStructDeclsInto(Vector&lt;Node&gt; declarations)</code></pre>
+<p>Parses a <code>struct</code> or <code>union</code> declaration and any trailing variable declarators.</p>
+</section>
+<section class="symbol" id="Parser.startsRecordDeclarators">
+<h3><span class="kind">method</span> Parser.startsRecordDeclarators</h3>
+<pre class="signature"><code>public bool startsRecordDeclarators()</code></pre>
+<p>Reports whether a variable declarator list immediately follows a record body's <code>}</code>.</p>
+</section>
+<section class="symbol" id="Parser.deferRecordError">
+<h3><span class="kind">method</span> Parser.deferRecordError</h3>
+<pre class="signature"><code>public void deferRecordError(RecordParseContext context, string message, Token token)</code></pre>
+<p>Records the first deferred diagnostic inside a record body onto <code>context</code>.</p>
+</section>
+<section class="symbol" id="Parser.finishRecordMembers">
+<h3><span class="kind">method</span> Parser.finishRecordMembers</h3>
+<pre class="signature"><code>public void finishRecordMembers(RecordParseContext context, string name)</code></pre>
+<p>Flushes any deferred record diagnostic in <code>context</code> once <code>name</code> is known.</p>
+</section>
+<section class="symbol" id="Parser.startsRecordBody">
+<h3><span class="kind">method</span> Parser.startsRecordBody</h3>
+<pre class="signature"><code>public bool startsRecordBody()</code></pre>
+<p>Reports whether lookahead begins an inline <code>struct</code> or <code>union</code> body.</p>
+</section>
+<section class="symbol" id="Parser.parseRecordMembersInto">
+<h3><span class="kind">method</span> Parser.parseRecordMembersInto</h3>
+<pre class="signature"><code>public void parseRecordMembersInto(Vector&lt;Node&gt; fields, bool isUnion, RecordParseContext context)</code></pre>
+<p>Parses fields and anonymous nested records inside a <code>struct</code> or <code>union</code> body.</p>
+</section>
+<section class="symbol" id="Parser.parseAnonymousMember">
+<h3><span class="kind">method</span> Parser.parseAnonymousMember</h3>
+<pre class="signature"><code>public Node parseAnonymousMember(RecordParseContext context)</code></pre>
+<p>Parses an anonymous nested <code>struct</code> or <code>union</code> member.</p>
+</section>
+<section class="symbol" id="Parser.parseStructFieldsInto">
+<h3><span class="kind">method</span> Parser.parseStructFieldsInto</h3>
+<pre class="signature"><code>public Node? parseStructFieldsInto(Vector&lt;Node&gt; fields, bool isUnion, RecordParseContext context, Token start, Token annotation, bool isPosition, bool isFlat)</code></pre>
+<p>Parses one field declaration line (possibly multiple declarators or bit-fields) into <code>fields</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseTypedefRecordInto">
+<h3><span class="kind">method</span> Parser.parseTypedefRecordInto</h3>
+<pre class="signature"><code>public void parseTypedefRecordInto(Vector&lt;Node&gt; declarations, Token typedefTok)</code></pre>
+<p>Parses a <code>typedef struct/union/enum { ... } Alias;</code> declaration into <code>declarations</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseInterfaceDecl">
+<h3><span class="kind">method</span> Parser.parseInterfaceDecl</h3>
+<pre class="signature"><code>public Node parseInterfaceDecl()</code></pre>
+<p>Parses an <code>interface</code> declaration and its method signatures.</p>
+</section>
+<section class="symbol" id="Parser.parseMethodSig">
+<h3><span class="kind">method</span> Parser.parseMethodSig</h3>
+<pre class="signature"><code>public Node parseMethodSig()</code></pre>
+<p>Parses one method signature inside an <code>interface</code> body.</p>
+</section>
+<section class="symbol" id="Parser.parseEnumDecl">
+<h3><span class="kind">method</span> Parser.parseEnumDecl</h3>
+<pre class="signature"><code>public Node parseEnumDecl()</code></pre>
+<p>Parses a C-style <code>enum</code> declaration.</p>
+</section>
+<section class="symbol" id="Parser.parseEnumValuesInto">
+<h3><span class="kind">method</span> Parser.parseEnumValuesInto</h3>
+<pre class="signature"><code>public void parseEnumValuesInto(Vector&lt;Node&gt; values)</code></pre>
+<p>Parses comma-separated enum constants inside <code>{ ... }</code> into <code>values</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseEnumValue">
+<h3><span class="kind">method</span> Parser.parseEnumValue</h3>
+<pre class="signature"><code>public Node parseEnumValue()</code></pre>
+<p>Parses one <code>enum</code> constant with its optional initializer expression.</p>
+</section>
+<section class="symbol" id="Parser.parseRichEnumDecl">
+<h3><span class="kind">method</span> Parser.parseRichEnumDecl</h3>
+<pre class="signature"><code>public Node parseRichEnumDecl()</code></pre>
+<p>Parses an algebraic <code>enum class</code> declaration and its variants.</p>
+</section>
+<section class="symbol" id="Parser.parseRichEnumVariant">
+<h3><span class="kind">method</span> Parser.parseRichEnumVariant</h3>
+<pre class="signature"><code>public Node parseRichEnumVariant()</code></pre>
+<p>Parses one variant of an <code>enum class</code> with its optional payload fields.</p>
+</section>
+<section class="symbol" id="Parser.parseTypedefDeclsInto">
+<h3><span class="kind">method</span> Parser.parseTypedefDeclsInto</h3>
+<pre class="signature"><code>public void parseTypedefDeclsInto(Vector&lt;Node&gt; declarations)</code></pre>
+<p>Parses a <code>typedef</code> declaration, emitting one alias node per declarator.</p>
+</section>
+<section class="symbol" id="Parser.parsePreprocessor">
+<h3><span class="kind">method</span> Parser.parsePreprocessor</h3>
+<pre class="signature"><code>public Node parsePreprocessor()</code></pre>
+<p>Consumes a single <code>PREPROCESSOR</code> token into a <code>PreprocessorDecl</code> node.</p>
+</section>
+<section class="symbol" id="Parser.parseFunctionOrVarDeclInto">
+<h3><span class="kind">method</span> Parser.parseFunctionOrVarDeclInto</h3>
+<pre class="signature"><code>public void parseFunctionOrVarDeclInto(Vector&lt;Node&gt; declarations, AnnotationBundle bundle, bool keepReturn)</code></pre>
+<p>Parses a top-level function declaration/definition or global variable declaration(s).</p>
+</section>
+<section class="symbol" id="Parser.isTypeStartTok">
+<h3><span class="kind">method</span> Parser.isTypeStartTok</h3>
+<pre class="signature"><code>public bool isTypeStartTok(Token tok)</code></pre>
+<p>Reports whether <code>tok</code> can begin a type expression or <code>var</code> declaration.</p>
+</section>
+<section class="symbol" id="Parser.tokenTypeAt">
+<h3><span class="kind">method</span> Parser.tokenTypeAt</h3>
+<pre class="signature"><code>public string tokenTypeAt(int p)</code></pre>
+<p>Returns the token type at index <code>p</code>, or <code>&quot;EOF&quot;</code> when out of bounds.</p>
+</section>
+<section class="symbol" id="Parser.isTypeQualifier">
+<h3><span class="kind">method</span> Parser.isTypeQualifier</h3>
+<pre class="signature"><code>public bool isTypeQualifier(string tt)</code></pre>
+<p>Reports whether token type <code>tt</code> is a C type qualifier or storage specifier.</p>
+</section>
+<section class="symbol" id="Parser.isSimpleTypeBase">
+<h3><span class="kind">method</span> Parser.isSimpleTypeBase</h3>
+<pre class="signature"><code>public bool isSimpleTypeBase(string tt)</code></pre>
+<p>Reports whether token type <code>tt</code> is a single-token type base or identifier.</p>
+</section>
+<section class="symbol" id="Parser.isGenericFollow">
+<h3><span class="kind">method</span> Parser.isGenericFollow</h3>
+<pre class="signature"><code>public bool isGenericFollow(string tt)</code></pre>
+<p>Reports whether token type <code>tt</code> can validly follow a <code>&lt;...&gt;</code> generic argument list.</p>
+</section>
+<section class="symbol" id="Parser.scanAngleGroup">
+<h3><span class="kind">method</span> Parser.scanAngleGroup</h3>
+<pre class="signature"><code>public int scanAngleGroup(int p)</code></pre>
+<p>Scans a balanced <code>&lt;...&gt;</code> generic group starting at <code>p</code>, returning the end index or <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.isGenericStartAt">
+<h3><span class="kind">method</span> Parser.isGenericStartAt</h3>
+<pre class="signature"><code>public bool isGenericStartAt(int p)</code></pre>
+<p>Reports whether <code>&lt;</code> at index <code>p</code> starts a generic argument list rather than <code>&lt;</code> comparison.</p>
+</section>
+<section class="symbol" id="Parser.isGenericTypeRefStartAt">
+<h3><span class="kind">method</span> Parser.isGenericTypeRefStartAt</h3>
+<pre class="signature"><code>public bool isGenericTypeRefStartAt(int p)</code></pre>
+<p>Reports whether <code>&lt;</code> at index <code>p</code> opens a specialized generic class qualifier before <code>.</code>.</p>
+</section>
+<section class="symbol" id="Parser.scanIntegerBase">
+<h3><span class="kind">method</span> Parser.scanIntegerBase</h3>
+<pre class="signature"><code>public int scanIntegerBase(int p)</code></pre>
+<p>Scans a multi-word C integer type base starting at <code>p</code>, returning the end index or <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.scanTupleType">
+<h3><span class="kind">method</span> Parser.scanTupleType</h3>
+<pre class="signature"><code>public int scanTupleType(int p)</code></pre>
+<p>Scans a parenthesized tuple type <code>(T1, T2, ...)</code> starting at <code>p</code>, or returns <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.scanTypeEnd">
+<h3><span class="kind">method</span> Parser.scanTypeEnd</h3>
+<pre class="signature"><code>public int scanTypeEnd(int p)</code></pre>
+<p>Non-mutating lookahead returning the token index after a <code>TypeExpr</code> at <code>p</code>, or <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseType">
+<h3><span class="kind">method</span> Parser.parseType</h3>
+<pre class="signature"><code>public Node parseType()</code></pre>
+<p>Parses a <code>TypeExpr</code> including qualifiers, base, generic args, pointers, arrays, and <code>?</code>.</p>
+</section>
+<section class="symbol" id="Parser.isGenericExprInfix">
+<h3><span class="kind">method</span> Parser.isGenericExprInfix</h3>
+<pre class="signature"><code>private bool isGenericExprInfix(string tt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.isGenericExprStarRhs">
+<h3><span class="kind">method</span> Parser.isGenericExprStarRhs</h3>
+<pre class="signature"><code>private bool isGenericExprStarRhs(string tt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.isGenericConstExprStart">
+<h3><span class="kind">method</span> Parser.isGenericConstExprStart</h3>
+<pre class="signature"><code>private bool isGenericConstExprStart()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseGenericParamList">
+<h3><span class="kind">method</span> Parser.parseGenericParamList</h3>
+<pre class="signature"><code>private void parseGenericParamList(Node owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseGenericArg">
+<h3><span class="kind">method</span> Parser.parseGenericArg</h3>
+<pre class="signature"><code>public Node parseGenericArg()</code></pre>
+<p>Parses one generic type or constant-expression argument inside <code>&lt;...&gt;</code>.</p>
+</section>
+<section class="symbol" id="Parser.isTupleTypeStart">
+<h3><span class="kind">method</span> Parser.isTupleTypeStart</h3>
+<pre class="signature"><code>public bool isTupleTypeStart()</code></pre>
+<p>Reports whether the current token starts a tuple type.</p>
+</section>
+<section class="symbol" id="Parser.isGenericStart">
+<h3><span class="kind">method</span> Parser.isGenericStart</h3>
+<pre class="signature"><code>public bool isGenericStart()</code></pre>
+<p>Reports whether the current <code>&lt;</code> starts a generic argument list.</p>
+</section>
+<section class="symbol" id="Parser.parseDeclaratorArraySuffix">
+<h3><span class="kind">method</span> Parser.parseDeclaratorArraySuffix</h3>
+<pre class="signature"><code>public void parseDeclaratorArraySuffix(Node typeExpr)</code></pre>
+<p>Parses C-style <code>[size]</code> array extents following a declarator name onto <code>typeExpr</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseDeclaratorName">
+<h3><span class="kind">method</span> Parser.parseDeclaratorName</h3>
+<pre class="signature"><code>public Node parseDeclaratorName(Node typeExpr)</code></pre>
+<p>Parses a named identifier declarator or function-pointer declarator as a <code>Param</code> node.</p>
+</section>
+<section class="symbol" id="Parser.functionPointerReturnMessage">
+<h3><span class="kind">method</span> Parser.functionPointerReturnMessage</h3>
+<pre class="signature"><code>class string functionPointerReturnMessage()</code></pre>
+<p>Returns the diagnostic requiring a <code>typedef</code> when returning a function pointer.</p>
+</section>
+<section class="symbol" id="Parser.isFunctionPointerDeclarator">
+<h3><span class="kind">method</span> Parser.isFunctionPointerDeclarator</h3>
+<pre class="signature"><code>public bool isFunctionPointerDeclarator(int p)</code></pre>
+<p>Reports whether tokens at <code>p</code> begin a <code>(*...)</code> function-pointer declarator.</p>
+</section>
+<section class="symbol" id="Parser.scanGroup">
+<h3><span class="kind">method</span> Parser.scanGroup</h3>
+<pre class="signature"><code>public int scanGroup(int p)</code></pre>
+<p>Scans a balanced <code>(...)</code>, <code>[...]</code>, or <code>{...}</code> group starting at <code>p</code>, returning the end index or <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.scanFunctionPointerDeclarator">
+<h3><span class="kind">method</span> Parser.scanFunctionPointerDeclarator</h3>
+<pre class="signature"><code>public int scanFunctionPointerDeclarator(int p, bool named)</code></pre>
+<p>Scans a named or abstract function-pointer declarator at <code>p</code>, returning its end index or <code>-1</code>.</p>
+</section>
+<section class="symbol" id="Parser.scanAbstractType">
+<h3><span class="kind">method</span> Parser.scanAbstractType</h3>
+<pre class="signature"><code>public int scanAbstractType(int p)</code></pre>
+<p>Scans a cast or <code>sizeof</code> type expression with optional abstract function-pointer suffix.</p>
+</section>
+<section class="symbol" id="Parser.parseAbstractType">
+<h3><span class="kind">method</span> Parser.parseAbstractType</h3>
+<pre class="signature"><code>public Node parseAbstractType()</code></pre>
+<p>Parses a cast or <code>sizeof</code> type expression, including abstract function pointers.</p>
+</section>
+<section class="symbol" id="Parser.parseFunctionPointerDeclarator">
+<h3><span class="kind">method</span> Parser.parseFunctionPointerDeclarator</h3>
+<pre class="signature"><code>public Node parseFunctionPointerDeclarator(Node result, int nameMode, bool arraySuffix = true)</code></pre>
+<p>Parses a <code>(*name)(params)</code> function-pointer declarator into a <code>Param</code> node.</p>
+</section>
+<section class="symbol" id="Parser.parseFunctionPointerParams">
+<h3><span class="kind">method</span> Parser.parseFunctionPointerParams</h3>
+<pre class="signature"><code>public void parseFunctionPointerParams(Node functionType)</code></pre>
+<p>Parses a function pointer's parameter-type list into <code>functionType</code>'s generic args.</p>
+</section>
+<section class="symbol" id="Parser.isPlainVoid">
+<h3><span class="kind">method</span> Parser.isPlainVoid</h3>
+<pre class="signature"><code>class bool isPlainVoid(Node typeExpr)</code></pre>
+<p>Reports whether <code>typeExpr</code> is bare unqualified <code>void</code>.</p>
+</section>
+<section class="symbol" id="Parser.isFunctionPointerDeclaration">
+<h3><span class="kind">method</span> Parser.isFunctionPointerDeclaration</h3>
+<pre class="signature"><code>public bool isFunctionPointerDeclaration(int declarator, bool allowCommaExpr = false)</code></pre>
+<p>Decides syntactically whether <code>T (*name)(...)</code> is a declaration rather than an expression.</p>
+</section>
+<section class="symbol" id="Parser.isBareTypeName">
+<h3><span class="kind">method</span> Parser.isBareTypeName</h3>
+<pre class="signature"><code>public bool isBareTypeName(int start, int end)</code></pre>
+<p>Reports whether <code>start..end</code> is a bare identifier with only <code>*</code> suffixes.</p>
+</section>
+<section class="symbol" id="Parser.isParameterTypeList">
+<h3><span class="kind">method</span> Parser.isParameterTypeList</h3>
+<pre class="signature"><code>public bool isParameterTypeList(int p)</code></pre>
+<p>Reports whether the parenthesized list at <code>p</code> is unmistakably a parameter-type list.</p>
+</section>
+<section class="symbol" id="Parser.scanListElementEnd">
+<h3><span class="kind">method</span> Parser.scanListElementEnd</h3>
+<pre class="signature"><code>public int scanListElementEnd(int p)</code></pre>
+<p>Returns the index of the <code>,</code> or <code>)</code> ending a parenthesized list element starting at <code>p</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseDeclarators">
+<h3><span class="kind">method</span> Parser.parseDeclarators</h3>
+<pre class="signature"><code>public void parseDeclarators(Vector&lt;Node&gt; into, Node typeExpr, Token nameTok, Token start, Node specifier, bool initializers, bool arraySuffixes, bool functionPointerArraySuffixes = true)</code></pre>
+<p>Parses one or more comma-separated declarators sharing declaration <code>specifier</code> into <code>into</code>.</p>
+</section>
+<section class="symbol" id="Parser.declaratorSpecifier">
+<h3><span class="kind">method</span> Parser.declaratorSpecifier</h3>
+<pre class="signature"><code>class Node declaratorSpecifier(Node typeExpr)</code></pre>
+<p>Extracts the shared declaration specifier from a first declarator's <code>TypeExpr</code>.</p>
+</section>
+<section class="symbol" id="Parser.declaratorNameToken">
+<h3><span class="kind">method</span> Parser.declaratorNameToken</h3>
+<pre class="signature"><code>class Token declaratorNameToken(Node declarator)</code></pre>
+<p>Synthesizes an <code>IDENT</code> token from a parsed declarator node's name and position.</p>
+</section>
+<section class="symbol" id="Parser.copySpecifier">
+<h3><span class="kind">method</span> Parser.copySpecifier</h3>
+<pre class="signature"><code>class Node copySpecifier(Node source)</code></pre>
+<p>Deep-copies a <code>TypeExpr</code> declaration specifier for a subsequent declarator.</p>
+</section>
+<section class="symbol" id="Parser.copyTypeShape">
+<h3><span class="kind">method</span> Parser.copyTypeShape</h3>
+<pre class="signature"><code>class Node copyTypeShape(Node source, bool withArraySize)</code></pre>
+<p>Deep-copies a <code>TypeExpr</code>, optionally including its fixed array extents.</p>
+</section>
+<section class="symbol" id="Parser.expectDeclaratorName">
+<h3><span class="kind">method</span> Parser.expectDeclaratorName</h3>
+<pre class="signature"><code>public Token expectDeclaratorName()</code></pre>
+<p>Consumes a declarator identifier name, issuing the reserved-word refusal on keywords.</p>
+</section>
+<section class="symbol" id="Parser.refuseVarDeclarators">
+<h3><span class="kind">method</span> Parser.refuseVarDeclarators</h3>
+<pre class="signature"><code>public void refuseVarDeclarators()</code></pre>
+<p>Records an error when a <code>var</code> declaration attempts comma-separated declarators.</p>
+</section>
+<section class="symbol" id="Parser.nullableDeclaratorsMessage">
+<h3><span class="kind">method</span> Parser.nullableDeclaratorsMessage</h3>
+<pre class="signature"><code>class string nullableDeclaratorsMessage()</code></pre>
+<p>Returns the diagnostic forbidding multiple declarators on a nullable declaration.</p>
+</section>
+<section class="symbol" id="Parser.varDeclaratorsMessage">
+<h3><span class="kind">method</span> Parser.varDeclaratorsMessage</h3>
+<pre class="signature"><code>class string varDeclaratorsMessage()</code></pre>
+<p>Returns the diagnostic forbidding multiple declarators on a <code>var</code> declaration.</p>
+</section>
+<section class="symbol" id="Parser.functionBesideDeclaratorsMessage">
+<h3><span class="kind">method</span> Parser.functionBesideDeclaratorsMessage</h3>
+<pre class="signature"><code>class string functionBesideDeclaratorsMessage(string name)</code></pre>
+<p>Returns the diagnostic forbidding a function declarator alongside other declarators.</p>
+</section>
+<section class="symbol" id="Parser.parseParamList">
+<h3><span class="kind">method</span> Parser.parseParamList</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; parseParamList(bool allowUnnamed = false)</code></pre>
+<p>Parses a comma-separated function or method parameter list.</p>
+</section>
+<section class="symbol" id="Parser.parseGpuStage">
+<h3><span class="kind">method</span> Parser.parseGpuStage</h3>
+<pre class="signature"><code>public Node? parseGpuStage()</code></pre>
+<p>Parses a <code>@gpu(compute/vertex/pixel/stage)</code> annotation and optional compute workgroup clause.</p>
+</section>
+<section class="symbol" id="Parser.gpuStageRequiredMessage">
+<h3><span class="kind">method</span> Parser.gpuStageRequiredMessage</h3>
+<pre class="signature"><code>class string gpuStageRequiredMessage()</code></pre>
+<p>Returns the diagnostic requiring a stage keyword inside <code>@gpu(...)</code>.</p>
+</section>
+<section class="symbol" id="Parser.gpuWorkgroupComputeOnlyMessage">
+<h3><span class="kind">method</span> Parser.gpuWorkgroupComputeOnlyMessage</h3>
+<pre class="signature"><code>class string gpuWorkgroupComputeOnlyMessage()</code></pre>
+<p>Returns the diagnostic restricting the <code>workgroup</code> clause to <code>@gpu(compute)</code>.</p>
+</section>
+<section class="symbol" id="Parser.gpuWorkgroupClauseMessage">
+<h3><span class="kind">method</span> Parser.gpuWorkgroupClauseMessage</h3>
+<pre class="signature"><code>class string gpuWorkgroupClauseMessage()</code></pre>
+<p>Returns the diagnostic requiring <code>workgroup = [...]</code> after the comma in <code>@gpu(compute, ...)</code>.</p>
+</section>
+<section class="symbol" id="Parser.gpuWorkgroupExtentsMessage">
+<h3><span class="kind">method</span> Parser.gpuWorkgroupExtentsMessage</h3>
+<pre class="signature"><code>class string gpuWorkgroupExtentsMessage()</code></pre>
+<p>Returns the diagnostic requiring one to three positive integer workgroup extents.</p>
+</section>
+<section class="symbol" id="Parser.fieldAnnotationPlacementMessage">
+<h3><span class="kind">method</span> Parser.fieldAnnotationPlacementMessage</h3>
+<pre class="signature"><code>class string fieldAnnotationPlacementMessage(string annotation)</code></pre>
+<p>Returns the diagnostic restricting <code>@position</code> and <code>@flat</code> to struct fields.</p>
+</section>
+<section class="symbol" id="Parser.specializePlacementMessage">
+<h3><span class="kind">method</span> Parser.specializePlacementMessage</h3>
+<pre class="signature"><code>class string specializePlacementMessage()</code></pre>
+<p>Returns the diagnostic restricting <code>@specialize</code> to GPU entry-point parameters.</p>
+</section>
+<section class="symbol" id="Parser.vertexInputPlacementMessage">
+<h3><span class="kind">method</span> Parser.vertexInputPlacementMessage</h3>
+<pre class="signature"><code>class string vertexInputPlacementMessage()</code></pre>
+<p>Returns the diagnostic restricting <code>@vertex_input</code> to <code>@gpu(vertex)</code> parameters.</p>
+</section>
+<section class="symbol" id="Parser.refuseFieldAnnotation">
+<h3><span class="kind">method</span> Parser.refuseFieldAnnotation</h3>
+<pre class="signature"><code>public void refuseFieldAnnotation()</code></pre>
+<p>Records an error if <code>@position</code> or <code>@flat</code> appears outside a struct field.</p>
+</section>
+<section class="symbol" id="Parser.claimGpuParameters">
+<h3><span class="kind">method</span> Parser.claimGpuParameters</h3>
+<pre class="signature"><code>public void claimGpuParameters(Vector&lt;Node&gt; params, Node? gpu)</code></pre>
+<p>Validates <code>@vertex_input</code> and <code>@specialize</code> parameters against the enclosing <code>gpu</code> stage.</p>
+</section>
+<section class="symbol" id="Parser.expectInstanceWord">
+<h3><span class="kind">method</span> Parser.expectInstanceWord</h3>
+<pre class="signature"><code>private void expectInstanceWord()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseParam">
+<h3><span class="kind">method</span> Parser.parseParam</h3>
+<pre class="signature"><code>public Node parseParam(bool allowUnnamed = false)</code></pre>
+<p>Parses one parameter with optional annotations, <code>keep</code>, type, name, and default value.</p>
+</section>
+<section class="symbol" id="Parser.unnamedParameterMessage">
+<h3><span class="kind">method</span> Parser.unnamedParameterMessage</h3>
+<pre class="signature"><code>class string unnamedParameterMessage()</code></pre>
+<p>Returns the diagnostic forbidding unnamed parameters in function definitions.</p>
+</section>
+<section class="symbol" id="Parser.isVoidTypedefCandidate">
+<h3><span class="kind">method</span> Parser.isVoidTypedefCandidate</h3>
+<pre class="signature"><code>private bool isVoidTypedefCandidate(Node param)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.refuseUnnamedDefinition">
+<h3><span class="kind">method</span> Parser.refuseUnnamedDefinition</h3>
+<pre class="signature"><code>public void refuseUnnamedDefinition(Vector&lt;Node&gt; params)</code></pre>
+<p>Records an error if any parameter in <code>params</code> lacks a name on a function definition.</p>
+</section>
+<section class="symbol" id="Parser.parseBlock">
+<h3><span class="kind">method</span> Parser.parseBlock</h3>
+<pre class="signature"><code>public Node parseBlock()</code></pre>
+<p>Parses a brace-delimited <code>{ ... }</code> block statement.</p>
+</section>
+<section class="symbol" id="Parser.parseBlockItemInto">
+<h3><span class="kind">method</span> Parser.parseBlockItemInto</h3>
+<pre class="signature"><code>public void parseBlockItemInto(Vector&lt;Node&gt; statements)</code></pre>
+<p>Parses one statement or variable declaration inside a block into <code>statements</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseBody">
+<h3><span class="kind">method</span> Parser.parseBody</h3>
+<pre class="signature"><code>public Node parseBody()</code></pre>
+<p>Parses a braced block or single non-declaration statement as a control-flow body.</p>
+</section>
+<section class="symbol" id="Parser.parseStatement">
+<h3><span class="kind">method</span> Parser.parseStatement</h3>
+<pre class="signature"><code>public Node parseStatement()</code></pre>
+<p>Parses a single statement (control flow, jump, block, label, or expression statement).</p>
+</section>
+<section class="symbol" id="Parser.parseReturnStmt">
+<h3><span class="kind">method</span> Parser.parseReturnStmt</h3>
+<pre class="signature"><code>public Node parseReturnStmt()</code></pre>
+<p>Parses a <code>return</code> statement with an optional return expression.</p>
+</section>
+<section class="symbol" id="Parser.parseExprStmt">
+<h3><span class="kind">method</span> Parser.parseExprStmt</h3>
+<pre class="signature"><code>public Node parseExprStmt()</code></pre>
+<p>Parses an expression statement terminated by <code>;</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseThrow">
+<h3><span class="kind">method</span> Parser.parseThrow</h3>
+<pre class="signature"><code>public Node parseThrow()</code></pre>
+<p>Parses a <code>throw</code> statement.</p>
+</section>
+<section class="symbol" id="Parser.isVarDeclStart">
+<h3><span class="kind">method</span> Parser.isVarDeclStart</h3>
+<pre class="signature"><code>public bool isVarDeclStart(bool allowCommaExpr = false)</code></pre>
+<p>Reports whether lookahead begins a local variable declaration.</p>
+</section>
+<section class="symbol" id="Parser.isWeakDeclStart">
+<h3><span class="kind">method</span> Parser.isWeakDeclStart</h3>
+<pre class="signature"><code>public bool isWeakDeclStart(bool allowCommaExpr = false, bool allowMemberForms = false)</code></pre>
+<p>Reports whether lookahead begins a contextual <code>weak</code> variable or member declaration.</p>
+</section>
+<section class="symbol" id="Parser.lookaheadIsVarDecl">
+<h3><span class="kind">method</span> Parser.lookaheadIsVarDecl</h3>
+<pre class="signature"><code>public bool lookaheadIsVarDecl(bool allowCommaExpr = false)</code></pre>
+<p>Uses non-mutating type lookahead to distinguish declarations from expressions.</p>
+</section>
+<section class="symbol" id="Parser.parseVarDeclStmtsInto">
+<h3><span class="kind">method</span> Parser.parseVarDeclStmtsInto</h3>
+<pre class="signature"><code>public void parseVarDeclStmtsInto(Vector&lt;Node&gt; statements)</code></pre>
+<p>Parses a local or <code>for</code>-header variable declaration into one or more <code>VarDeclStmt</code> nodes.</p>
+</section>
+<section class="symbol" id="Parser.parseIfStmt">
+<h3><span class="kind">method</span> Parser.parseIfStmt</h3>
+<pre class="signature"><code>public Node parseIfStmt()</code></pre>
+<p>Parses an <code>if</code> statement with optional <code>else if</code> and <code>else</code> branches.</p>
+</section>
+<section class="symbol" id="Parser.parseWhileStmt">
+<h3><span class="kind">method</span> Parser.parseWhileStmt</h3>
+<pre class="signature"><code>public Node parseWhileStmt()</code></pre>
+<p>Parses a <code>while</code> loop statement.</p>
+</section>
+<section class="symbol" id="Parser.parseDoWhileStmt">
+<h3><span class="kind">method</span> Parser.parseDoWhileStmt</h3>
+<pre class="signature"><code>public Node parseDoWhileStmt()</code></pre>
+<p>Parses a <code>do { ... } while (...);</code> loop statement.</p>
+</section>
+<section class="symbol" id="Parser.parseForStmt">
+<h3><span class="kind">method</span> Parser.parseForStmt</h3>
+<pre class="signature"><code>public Node parseForStmt()</code></pre>
+<p>Parses either a C-style <code>for (init; cond; step)</code> or <code>for x in iterable</code> loop.</p>
+</section>
+<section class="symbol" id="Parser.parseForHeaderExpression">
+<h3><span class="kind">method</span> Parser.parseForHeaderExpression</h3>
+<pre class="signature"><code>public Node parseForHeaderExpression()</code></pre>
+<p>Parses a C-style <code>for</code> initializer or step expression, allowing comma expressions.</p>
+</section>
+<section class="symbol" id="Parser.parseParallelForStmt">
+<h3><span class="kind">method</span> Parser.parseParallelForStmt</h3>
+<pre class="signature"><code>public Node parseParallelForStmt()</code></pre>
+<p>Parses a <code>parallel for</code> loop statement.</p>
+</section>
+<section class="symbol" id="Parser.parseSwitchStmt">
+<h3><span class="kind">method</span> Parser.parseSwitchStmt</h3>
+<pre class="signature"><code>public Node parseSwitchStmt()</code></pre>
+<p>Parses a <code>switch</code> statement and its <code>case</code>/<code>default</code> clauses.</p>
+</section>
+<section class="symbol" id="Parser.parseCaseClause">
+<h3><span class="kind">method</span> Parser.parseCaseClause</h3>
+<pre class="signature"><code>public Node parseCaseClause()</code></pre>
+<p>Parses one <code>case</code> or <code>default</code> clause inside a <code>switch</code> statement.</p>
+</section>
+<section class="symbol" id="Parser.parseTryCatch">
+<h3><span class="kind">method</span> Parser.parseTryCatch</h3>
+<pre class="signature"><code>public Node parseTryCatch()</code></pre>
+<p>Parses a <code>try</code>/<code>catch</code>/<code>finally</code> statement.</p>
+</section>
+<section class="symbol" id="Parser.parseExpression">
+<h3><span class="kind">method</span> Parser.parseExpression</h3>
+<pre class="signature"><code>public Node parseExpression()</code></pre>
+<p>Parses an expression iteratively using an explicit operator-precedence frame stack.</p>
+</section>
+<section class="symbol" id="Parser.isAssignOp">
+<h3><span class="kind">method</span> Parser.isAssignOp</h3>
+<pre class="signature"><code>public bool isAssignOp(string t)</code></pre>
+<p>Reports whether token type <code>t</code> is <code>=</code> or a compound assignment operator.</p>
+</section>
+<section class="symbol" id="Parser.isPrefixOperator">
+<h3><span class="kind">method</span> Parser.isPrefixOperator</h3>
+<pre class="signature"><code>private bool isPrefixOperator(string tt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseOperand">
+<h3><span class="kind">method</span> Parser.parseOperand</h3>
+<pre class="signature"><code>private Node parseOperand(Vector&lt;ExpressionFrame&gt; frames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parsePostfixChain">
+<h3><span class="kind">method</span> Parser.parsePostfixChain</h3>
+<pre class="signature"><code>private Node parsePostfixChain(Node primary, Vector&lt;ExpressionFrame&gt; frames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.closeUnary">
+<h3><span class="kind">method</span> Parser.closeUnary</h3>
+<pre class="signature"><code>private Node closeUnary(Node operand, Vector&lt;ExpressionFrame&gt; frames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.closeBinary">
+<h3><span class="kind">method</span> Parser.closeBinary</h3>
+<pre class="signature"><code>private Node closeBinary(Node operand, Vector&lt;ExpressionFrame&gt; frames, int precedence)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.closeConditionOrAssignment">
+<h3><span class="kind">method</span> Parser.closeConditionOrAssignment</h3>
+<pre class="signature"><code>private Node closeConditionOrAssignment(ExpressionFrame frame, Node value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.closeOperand">
+<h3><span class="kind">method</span> Parser.closeOperand</h3>
+<pre class="signature"><code>private Node? closeOperand(ExpressionFrame frame, Node value, Vector&lt;ExpressionFrame&gt; frames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.makeAssignment">
+<h3><span class="kind">method</span> Parser.makeAssignment</h3>
+<pre class="signature"><code>private Node makeAssignment(Node target, string op, Node value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.makeBinary">
+<h3><span class="kind">method</span> Parser.makeBinary</h3>
+<pre class="signature"><code>public Node makeBinary(Node left, string op, Node right)</code></pre>
+<p>Constructs a <code>BinaryExpr</code> AST node for <code>left &lt;op&gt; right</code>.</p>
+</section>
+<section class="symbol" id="Parser.makeUnaryPrefix">
+<h3><span class="kind">method</span> Parser.makeUnaryPrefix</h3>
+<pre class="signature"><code>private Node makeUnaryPrefix(Token token, Node operand)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.makeCast">
+<h3><span class="kind">method</span> Parser.makeCast</h3>
+<pre class="signature"><code>private Node makeCast(Token opening, Node targetType, Node expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.makeIndex">
+<h3><span class="kind">method</span> Parser.makeIndex</h3>
+<pre class="signature"><code>private Node makeIndex(Node object, Node index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.refuseMemberOfTypeName">
+<h3><span class="kind">method</span> Parser.refuseMemberOfTypeName</h3>
+<pre class="signature"><code>private void refuseMemberOfTypeName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.isCastFollow">
+<h3><span class="kind">method</span> Parser.isCastFollow</h3>
+<pre class="signature"><code>public bool isCastFollow(string tt)</code></pre>
+<p>Reports whether token type <code>tt</code> can start the operand of a C-style cast.</p>
+</section>
+<section class="symbol" id="Parser.isBareIdentCastFollow">
+<h3><span class="kind">method</span> Parser.isBareIdentCastFollow</h3>
+<pre class="signature"><code>public bool isBareIdentCastFollow(string tt)</code></pre>
+<p>Reports whether <code>tt</code> can follow <code>(Ident)</code> as a cast without ambiguity with binary ops.</p>
+</section>
+<section class="symbol" id="Parser.isCast">
+<h3><span class="kind">method</span> Parser.isCast</h3>
+<pre class="signature"><code>public bool isCast()</code></pre>
+<p>Reports whether the current <code>(</code> opens a C-style cast expression.</p>
+</section>
+<section class="symbol" id="Parser.isSizeofType">
+<h3><span class="kind">method</span> Parser.isSizeofType</h3>
+<pre class="signature"><code>public bool isSizeofType()</code></pre>
+<p>Reports whether the tokens inside <code>sizeof(...)</code> parse as an abstract type.</p>
+</section>
+<section class="symbol" id="Parser.parseSizeof">
+<h3><span class="kind">method</span> Parser.parseSizeof</h3>
+<pre class="signature"><code>public Node parseSizeof()</code></pre>
+<p>Parses <code>sizeof(Type)</code> or <code>sizeof(expr)</code>.</p>
+</section>
+<section class="symbol" id="Parser.makeSizeofType">
+<h3><span class="kind">method</span> Parser.makeSizeofType</h3>
+<pre class="signature"><code>public Node makeSizeofType()</code></pre>
+<p>Parses the abstract type inside <code>sizeof(...)</code> into a <code>SizeofType</code> node.</p>
+</section>
+<section class="symbol" id="Parser.makeSizeofExprOp">
+<h3><span class="kind">method</span> Parser.makeSizeofExprOp</h3>
+<pre class="signature"><code>public Node makeSizeofExprOp()</code></pre>
+<p>Parses the expression inside <code>sizeof(...)</code> into a <code>SizeofExpr</code> node.</p>
+</section>
+<section class="symbol" id="Parser.argumentName">
+<h3><span class="kind">method</span> Parser.argumentName</h3>
+<pre class="signature"><code>private string argumentName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.openCall">
+<h3><span class="kind">method</span> Parser.openCall</h3>
+<pre class="signature"><code>private Node openCall(Node callee)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.memberName">
+<h3><span class="kind">method</span> Parser.memberName</h3>
+<pre class="signature"><code>private Token memberName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.postfixDot">
+<h3><span class="kind">method</span> Parser.postfixDot</h3>
+<pre class="signature"><code>public Node postfixDot(Node expr)</code></pre>
+<p>Parses a <code>.member</code> field, method, or tuple-index access postfix on <code>expr</code>.</p>
+</section>
+<section class="symbol" id="Parser.tupleFieldToken">
+<h3><span class="kind">method</span> Parser.tupleFieldToken</h3>
+<pre class="signature"><code>public bool tupleFieldToken(Token token)</code></pre>
+<p>Reports whether a <code>FLOAT_LIT</code> token has the <code>.N</code> spelling of a tuple field access.</p>
+</section>
+<section class="symbol" id="Parser.refuseNumericMember">
+<h3><span class="kind">method</span> Parser.refuseNumericMember</h3>
+<pre class="signature"><code>private void refuseNumericMember(Node operand, string member, Token site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.postfixTupleField">
+<h3><span class="kind">method</span> Parser.postfixTupleField</h3>
+<pre class="signature"><code>public Node postfixTupleField(Node expr)</code></pre>
+<p>Parses a <code>.N</code> tuple-field token directly following <code>)</code> or <code>}</code> on <code>expr</code>.</p>
+</section>
+<section class="symbol" id="Parser.postfixQuestionDot">
+<h3><span class="kind">method</span> Parser.postfixQuestionDot</h3>
+<pre class="signature"><code>public Node postfixQuestionDot(Node expr)</code></pre>
+<p>Parses a null-safe <code>?.member</code> access postfix on <code>expr</code>.</p>
+</section>
+<section class="symbol" id="Parser.postfixArrow">
+<h3><span class="kind">method</span> Parser.postfixArrow</h3>
+<pre class="signature"><code>public Node postfixArrow(Node expr)</code></pre>
+<p>Parses a pointer <code>-&gt;member</code> access postfix on <code>expr</code>.</p>
+</section>
+<section class="symbol" id="Parser.postfixIncDec">
+<h3><span class="kind">method</span> Parser.postfixIncDec</h3>
+<pre class="signature"><code>public Node postfixIncDec(Node expr, string op)</code></pre>
+<p>Parses a postfix <code>++</code> or <code>--</code> operator on <code>expr</code>.</p>
+</section>
+<section class="symbol" id="Parser.parsePrimary">
+<h3><span class="kind">method</span> Parser.parsePrimary</h3>
+<pre class="signature"><code>public Node parsePrimary()</code></pre>
+<p>Parses a primary expression (literal, identifier, grouping, lambda, <code>new</code>, <code>spawn</code>, collection).</p>
+</section>
+<section class="symbol" id="Parser.isEncodingPrefix">
+<h3><span class="kind">method</span> Parser.isEncodingPrefix</h3>
+<pre class="signature"><code>class bool isEncodingPrefix(Token name, Token following)</code></pre>
+<p>Reports whether <code>name</code> is an adjacent C string encoding prefix (<code>L</code>, <code>u</code>, <code>U</code>, <code>u8</code>) before <code>following</code>.</p>
+</section>
+<section class="symbol" id="Parser.beginsAdjacentStrings">
+<h3><span class="kind">method</span> Parser.beginsAdjacentStrings</h3>
+<pre class="signature"><code>public bool beginsAdjacentStrings(Token name)</code></pre>
+<p>Reports whether identifier <code>name</code> starts an adjacent string-literal concatenation.</p>
+</section>
+<section class="symbol" id="Parser.adjacentFStringMessage">
+<h3><span class="kind">method</span> Parser.adjacentFStringMessage</h3>
+<pre class="signature"><code>class string adjacentFStringMessage()</code></pre>
+<p>Returns the diagnostic forbidding adjacent concatenation with an f-string.</p>
+</section>
+<section class="symbol" id="Parser.parseAdjacentStrings">
+<h3><span class="kind">method</span> Parser.parseAdjacentStrings</h3>
+<pre class="signature"><code>public Node parseAdjacentStrings(Node first, Token start)</code></pre>
+<p>Parses adjacent string literals and string-macro identifiers into a <code>StringConcat</code> node.</p>
+</section>
+<section class="symbol" id="Parser.openTuple">
+<h3><span class="kind">method</span> Parser.openTuple</h3>
+<pre class="signature"><code>private Node openTuple(Token opening, Node first)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseArgListInto">
+<h3><span class="kind">method</span> Parser.parseArgListInto</h3>
+<pre class="signature"><code>public void parseArgListInto(Node target)</code></pre>
+<p>Parses positional and named call arguments into <code>target</code>.</p>
+</section>
+<section class="symbol" id="Parser.openNew">
+<h3><span class="kind">method</span> Parser.openNew</h3>
+<pre class="signature"><code>private Node openNew()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.openList">
+<h3><span class="kind">method</span> Parser.openList</h3>
+<pre class="signature"><code>private Node openList()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.openArrowLambda">
+<h3><span class="kind">method</span> Parser.openArrowLambda</h3>
+<pre class="signature"><code>private Node openArrowLambda()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseNewExpr">
+<h3><span class="kind">method</span> Parser.parseNewExpr</h3>
+<pre class="signature"><code>public Node parseNewExpr()</code></pre>
+<p>Parses a <code>new Type(...)</code> allocation expression.</p>
+</section>
+<section class="symbol" id="Parser.parseSpawnExpr">
+<h3><span class="kind">method</span> Parser.parseSpawnExpr</h3>
+<pre class="signature"><code>public Node parseSpawnExpr()</code></pre>
+<p>Parses a <code>spawn(...)</code> thread-launch expression.</p>
+</section>
+<section class="symbol" id="Parser.parseListLiteral">
+<h3><span class="kind">method</span> Parser.parseListLiteral</h3>
+<pre class="signature"><code>public Node parseListLiteral()</code></pre>
+<p>Parses a <code>[...]</code> list literal or list comprehension expression.</p>
+</section>
+<section class="symbol" id="Parser.startsDesignation">
+<h3><span class="kind">method</span> Parser.startsDesignation</h3>
+<pre class="signature"><code>private bool startsDesignation()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseDesignation">
+<h3><span class="kind">method</span> Parser.parseDesignation</h3>
+<pre class="signature"><code>private Node parseDesignation()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseMapOrBraceInitializer">
+<h3><span class="kind">method</span> Parser.parseMapOrBraceInitializer</h3>
+<pre class="signature"><code>public Node parseMapOrBraceInitializer()</code></pre>
+<p>Parses a <code>{...}</code> map literal, designated initializer, or brace initializer.</p>
+</section>
+<section class="symbol" id="Parser.makeMapEntry">
+<h3><span class="kind">method</span> Parser.makeMapEntry</h3>
+<pre class="signature"><code>public Node makeMapEntry(Node key, Node value)</code></pre>
+<p>Constructs a <code>MapEntry</code> AST node from <code>key</code> and <code>value</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseMapEntry">
+<h3><span class="kind">method</span> Parser.parseMapEntry</h3>
+<pre class="signature"><code>public Node parseMapEntry()</code></pre>
+<p>Parses a <code>key: value</code> entry inside a map literal.</p>
+</section>
+<section class="symbol" id="Parser.finishGroup">
+<h3><span class="kind">method</span> Parser.finishGroup</h3>
+<pre class="signature"><code>private Node finishGroup(Token opening, Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.isVerboseLambda">
+<h3><span class="kind">method</span> Parser.isVerboseLambda</h3>
+<pre class="signature"><code>public bool isVerboseLambda()</code></pre>
+<p>Reports whether lookahead begins a <code>&lt;ReturnType&gt; function(...)</code> lambda.</p>
+</section>
+<section class="symbol" id="Parser.parseVerboseLambda">
+<h3><span class="kind">method</span> Parser.parseVerboseLambda</h3>
+<pre class="signature"><code>public Node parseVerboseLambda()</code></pre>
+<p>Parses a verbose <code>&lt;ReturnType&gt; function(params) { ... }</code> lambda expression.</p>
+</section>
+<section class="symbol" id="Parser.isArrowLambda">
+<h3><span class="kind">method</span> Parser.isArrowLambda</h3>
+<pre class="signature"><code>public bool isArrowLambda()</code></pre>
+<p>Reports whether the current <code>(</code> begins a <code>(params) =&gt; expr</code> arrow lambda.</p>
+</section>
+<section class="symbol" id="Parser.inspectGroup">
+<h3><span class="kind">method</span> Parser.inspectGroup</h3>
+<pre class="signature"><code>private void inspectGroup(int position)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseLambdaParamList">
+<h3><span class="kind">method</span> Parser.parseLambdaParamList</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; parseLambdaParamList()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseArrowLambda">
+<h3><span class="kind">method</span> Parser.parseArrowLambda</h3>
+<pre class="signature"><code>public Node parseArrowLambda()</code></pre>
+<p>Parses an arrow lambda <code>(params) =&gt; body</code>.</p>
+</section>
+<section class="symbol" id="Parser.parseFString">
+<h3><span class="kind">method</span> Parser.parseFString</h3>
+<pre class="signature"><code>public Node parseFString(Token tok)</code></pre>
+<p>Parses an <code>f&quot;...&quot;</code> token into literal text segments and interpolated expressions.</p>
+</section>
+<section class="symbol" id="Parser.replaceEscQuote">
+<h3><span class="kind">method</span> Parser.replaceEscQuote</h3>
+<pre class="signature"><code>public string replaceEscQuote(string s)</code></pre>
+<p>Unescapes <code>\&quot;</code> sequences inside an f-string interpolation slice.</p>
+</section>
+<section class="symbol" id="Parser.fStringLine">
+<h3><span class="kind">method</span> Parser.fStringLine</h3>
+<pre class="signature"><code>private int fStringLine(Token tok, string raw, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.fStringCol">
+<h3><span class="kind">method</span> Parser.fStringCol</h3>
+<pre class="signature"><code>private int fStringCol(Token tok, string raw, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Parser.parseSubExpr">
+<h3><span class="kind">method</span> Parser.parseSubExpr</h3>
+<pre class="signature"><code>public Node parseSubExpr(string exprSrc, int line, int col)</code></pre>
+<p>Lexes and parses an embedded f-string interpolation expression at <code>(line, col)</code>.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

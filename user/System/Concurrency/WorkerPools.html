@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkerPools · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li class="current"><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+<ul>
+<li><a href="../../System/Concurrency/BackgroundJobExecutor.html">BackgroundJobExecutor</a></li>
+<li><a href="../../System/Concurrency/Concurrency.html">Concurrency</a></li>
+<li><a href="../../System/Concurrency/ConcurrentQueue.html">ConcurrentQueue</a></li>
+<li><a href="../../System/Concurrency/HostWorkerPools.html">HostWorkerPools</a></li>
+<li><a href="../../System/Concurrency/NativeWorker.html">NativeWorker</a></li>
+<li><a href="../../System/Concurrency/Parallel.html">Parallel</a></li>
+<li><a href="../../System/Concurrency/ParallelWork.html">ParallelWork</a></li>
+<li><a href="../../System/Concurrency/ProcessThreads.html">ProcessThreads</a></li>
+<li><a href="../../System/Concurrency/WorkerPools.html">WorkerPools</a></li>
+</ul>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>WorkerPools</h1>
+<p class="crumbs"><a href="../../System/Concurrency/index.html">System.Concurrency</a></p>
+<pre class="import"><code>import Library.System.Concurrency.WorkerPools;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Pools of workers that each answer one text request at a time, and the pool that runs its one worker inside the owner.</p>
+<p>The owner decides what runs where and when; a pool only delivers requests, hands back each reply exactly once and owns its workers' lifetimes. These contracts are portable. <code>InlineWorkerPool</code> answers in the owner itself, and <code>HostWorkerPools</code> opens the host's own pools, which are forked worker processes on Linux and macOS. Processes are there for work that allocates many managed objects: threads share the process-wide reference-counting lock, so such work slows down as threads are added.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency.WorkerPools;
+
+class Upper implements IWorkerRequestHandler {
+	public Upper() {}
+
+	public string handle(string request) { return request.toUpper(); }
+}
+
+int main() {
+	InlineWorkerPool pool = InlineWorkerPool(Upper());
+	if (!pool.send(0, &quot;quiet&quot;) || pool.send(0, &quot;again&quot;)) { return 1; }
+	WorkerReply reply = pool.awaitReply();
+	if (reply.kind != WorkerReplyKind.WORKER_REPLY_READY || reply.payload != &quot;QUIET&quot;) { return 1; }
+	if (pool.awaitReply().kind != WorkerReplyKind.WORKER_REPLY_EMPTY) { return 1; }
+	return pool.close() ? 0 : 1;
+}</code></pre>
+<ul class="contents">
+<li><a href="#IWorkerRequestHandler"><code>IWorkerRequestHandler</code></a> <span class="kind">interface</span> The code a worker runs: it answers one request with one reply.</li>
+<li><a href="#WorkerReplyKind"><code>WorkerReplyKind</code></a> <span class="kind">enum</span> What <code>IWorkerPool.awaitReply</code> returned.</li>
+<li><a href="#WorkerReply"><code>WorkerReply</code></a> <span class="kind">class</span> One reply from a pool, or the reason there is none.</li>
+<li><a href="#WorkerUsage"><code>WorkerUsage</code></a> <span class="kind">class</span> What one worker process used over its whole life, as reported when it was reaped.</li>
+<li><a href="#IWorkerPool"><code>IWorkerPool</code></a> <span class="kind">interface</span> The owner's side of a started pool of workers, numbered from 0.</li>
+<li><a href="#IWorkerPoolFactory"><code>IWorkerPoolFactory</code></a> <span class="kind">interface</span> Opens the pools a host can run.</li>
+<li><a href="#InlineWorkerPool"><code>InlineWorkerPool</code></a> <span class="kind">class</span> A pool whose one worker is the owner itself, for hosts that cannot fork.</li>
+</ul>
+<section class="symbol" id="IWorkerRequestHandler">
+<h2><span class="kind">interface</span> IWorkerRequestHandler</h2>
+<pre class="signature"><code>interface IWorkerRequestHandler</code></pre>
+<p>The code a worker runs: it answers one request with one reply.</p>
+<p>In a forked worker the handler runs in a child process. What it changes in memory stays in that worker, for its later requests, and never reaches the owner. Requests and replies are text, so each ends at its first NUL byte.</p>
+<section class="symbol" id="IWorkerRequestHandler.handle">
+<h3><span class="kind">method</span> IWorkerRequestHandler.handle</h3>
+<pre class="signature"><code>string handle(string request)</code></pre>
+<p>Answers one request.</p>
+<h4>Returns</h4>
+<p>the reply; a string the handler throws instead reaches the owner as <code>WORKER_REPLY_RAISED</code></p>
+</section>
+</section>
+<section class="symbol" id="WorkerReplyKind">
+<h2><span class="kind">enum</span> WorkerReplyKind</h2>
+<pre class="signature"><code>enum WorkerReplyKind</code></pre>
+<p>What <code>IWorkerPool.awaitReply</code> returned.</p>
+<section class="symbol" id="WorkerReplyKind.WORKER_REPLY_READY">
+<h3><span class="kind">value</span> WorkerReplyKind.WORKER_REPLY_READY</h3>
+<pre class="signature"><code>WORKER_REPLY_READY = 0</code></pre>
+<p>A worker answered its outstanding request.</p>
+</section>
+<section class="symbol" id="WorkerReplyKind.WORKER_REPLY_EMPTY">
+<h3><span class="kind">value</span> WorkerReplyKind.WORKER_REPLY_EMPTY</h3>
+<pre class="signature"><code>WORKER_REPLY_EMPTY = 1</code></pre>
+<p>No request is outstanding, so nothing can arrive.</p>
+</section>
+<section class="symbol" id="WorkerReplyKind.WORKER_REPLY_FAILED">
+<h3><span class="kind">value</span> WorkerReplyKind.WORKER_REPLY_FAILED</h3>
+<pre class="signature"><code>WORKER_REPLY_FAILED = 2</code></pre>
+<p>A worker exited, crashed or broke the protocol, or the pool is not open. The pool has already terminated every worker; no further request is accepted.</p>
+</section>
+<section class="symbol" id="WorkerReplyKind.WORKER_REPLY_TIMEOUT">
+<h3><span class="kind">value</span> WorkerReplyKind.WORKER_REPLY_TIMEOUT</h3>
+<pre class="signature"><code>WORKER_REPLY_TIMEOUT = 3</code></pre>
+<p>No reply arrived within the caller's timeout. Outstanding requests stay outstanding and the pool stays open.</p>
+</section>
+<section class="symbol" id="WorkerReplyKind.WORKER_REPLY_RAISED">
+<h3><span class="kind">value</span> WorkerReplyKind.WORKER_REPLY_RAISED</h3>
+<pre class="signature"><code>WORKER_REPLY_RAISED = 4</code></pre>
+<p>The worker's handler threw; <code>error</code> is exactly what it threw. The worker is idle again and the pool stays open, so the owner decides whether to raise it, terminate the pool or carry on.</p>
+</section>
+</section>
+<section class="symbol" id="WorkerReply">
+<h2><span class="kind">class</span> WorkerReply</h2>
+<pre class="signature"><code>class WorkerReply</code></pre>
+<p>One reply from a pool, or the reason there is none.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency.WorkerPools;
+
+WorkerReply reply = WorkerReply(WorkerReplyKind.WORKER_REPLY_READY, 2, &quot;done&quot;, &quot;&quot;);
+if (reply.worker != 2 || reply.payload != &quot;done&quot; || !reply.error.isEmpty()) { return 1; }</code></pre>
+<section class="symbol" id="WorkerReply.kind">
+<h3><span class="kind">field</span> WorkerReply.kind</h3>
+<pre class="signature"><code>public WorkerReplyKind kind</code></pre>
+<p>What happened.</p>
+</section>
+<section class="symbol" id="WorkerReply.worker">
+<h3><span class="kind">field</span> WorkerReply.worker</h3>
+<pre class="signature"><code>public int worker</code></pre>
+<p>The worker that answered or failed; -1 when no single worker is involved.</p>
+</section>
+<section class="symbol" id="WorkerReply.payload">
+<h3><span class="kind">field</span> WorkerReply.payload</h3>
+<pre class="signature"><code>public string payload</code></pre>
+<p>The handler's answer for <code>WORKER_REPLY_READY</code>; &quot;&quot; otherwise.</p>
+</section>
+<section class="symbol" id="WorkerReply.error">
+<h3><span class="kind">field</span> WorkerReply.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>What the handler threw for <code>WORKER_REPLY_RAISED</code>, or why the pool failed or timed out; &quot;&quot; otherwise.</p>
+</section>
+<section class="symbol" id="WorkerReply.WorkerReply">
+<h3><span class="kind">constructor</span> WorkerReply.WorkerReply</h3>
+<pre class="signature"><code>public WorkerReply(WorkerReplyKind kind, int worker, string payload, string error)</code></pre>
+<p>Makes a reply.</p>
+</section>
+</section>
+<section class="symbol" id="WorkerUsage">
+<h2><span class="kind">class</span> WorkerUsage</h2>
+<pre class="signature"><code>class WorkerUsage</code></pre>
+<p>What one worker process used over its whole life, as reported when it was reaped.</p>
+<p>Peak memory is in KiB on every host, whatever unit the host reports it in.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency.WorkerPools;
+
+WorkerUsage usage = WorkerUsage(1500LL, 250LL, 2048LL);
+if (usage.userMicros + usage.systemMicros != 1750LL || usage.maxResidentKibibytes != 2048LL) { return 1; }</code></pre>
+<section class="symbol" id="WorkerUsage.userMicros">
+<h3><span class="kind">field</span> WorkerUsage.userMicros</h3>
+<pre class="signature"><code>public long long userMicros</code></pre>
+<p>CPU time spent in the worker's own code, in microseconds.</p>
+</section>
+<section class="symbol" id="WorkerUsage.systemMicros">
+<h3><span class="kind">field</span> WorkerUsage.systemMicros</h3>
+<pre class="signature"><code>public long long systemMicros</code></pre>
+<p>CPU time the system spent for the worker, in microseconds.</p>
+</section>
+<section class="symbol" id="WorkerUsage.maxResidentKibibytes">
+<h3><span class="kind">field</span> WorkerUsage.maxResidentKibibytes</h3>
+<pre class="signature"><code>public long long maxResidentKibibytes</code></pre>
+<p>The worker's peak resident memory, in KiB.</p>
+</section>
+<section class="symbol" id="WorkerUsage.WorkerUsage">
+<h3><span class="kind">constructor</span> WorkerUsage.WorkerUsage</h3>
+<pre class="signature"><code>public WorkerUsage(long long userMicros, long long systemMicros, long long maxResidentKibibytes)</code></pre>
+<p>Records a worker's usage.</p>
+</section>
+</section>
+<section class="symbol" id="IWorkerPool">
+<h2><span class="kind">interface</span> IWorkerPool</h2>
+<pre class="signature"><code>interface IWorkerPool</code></pre>
+<p>The owner's side of a started pool of workers, numbered from 0.</p>
+<p>Requests go only to idle workers, and a worker is idle again once <code>awaitReply</code> has returned its reply. One thread, the owner, uses a pool.</p>
+<section class="symbol" id="IWorkerPool.size">
+<h3><span class="kind">method</span> IWorkerPool.size</h3>
+<pre class="signature"><code>int size()</code></pre>
+<p>The number of workers.</p>
+<h4>Returns</h4>
+<p>the count, fixed when the pool opened</p>
+</section>
+<section class="symbol" id="IWorkerPool.idle">
+<h3><span class="kind">method</span> IWorkerPool.idle</h3>
+<pre class="signature"><code>bool idle(int worker)</code></pre>
+<p>Whether a worker can take a request now.</p>
+<h4>Returns</h4>
+<p>false for a busy worker, a number out of range, or a pool that failed or closed</p>
+</section>
+<section class="symbol" id="IWorkerPool.send">
+<h3><span class="kind">method</span> IWorkerPool.send</h3>
+<pre class="signature"><code>bool send(int worker, string request)</code></pre>
+<p>Delivers one request to an idle worker.</p>
+<h4>Returns</h4>
+<p>false when the worker is busy or the pool has failed or closed; also when the request cannot be written, which fails the pool</p>
+</section>
+<section class="symbol" id="IWorkerPool.pollReply">
+<h3><span class="kind">method</span> IWorkerPool.pollReply</h3>
+<pre class="signature"><code>WorkerReply pollReply()</code></pre>
+<p>Checks without waiting whether any outstanding request has a reply ready.</p>
+<p>Safe to call from <code>@ui</code> callbacks. Returns <code>WORKER_REPLY_TIMEOUT</code> when work is still in flight and no worker has completed yet.</p>
+<h4>Returns</h4>
+<p><code>READY</code> or <code>RAISED</code> with the reply; <code>EMPTY</code> when no request is outstanding; <code>FAILED</code> once any worker has failed or the pool is closed; <code>TIMEOUT</code> when work is still running</p>
+</section>
+<section class="symbol" id="IWorkerPool.awaitReply">
+<h3><span class="kind">method</span> IWorkerPool.awaitReply</h3>
+<pre class="signature"><code>WorkerReply awaitReply(int timeoutMilliseconds = -1)</code></pre>
+<p>Waits for the next reply to an outstanding request.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait with no reply before returning <code>WORKER_REPLY_TIMEOUT</code>; negative waits as long as it takes</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>READY</code> or <code>RAISED</code> with the reply; <code>EMPTY</code> when no request is outstanding; <code>FAILED</code> once any worker has failed or the pool is closed; <code>TIMEOUT</code> when the time passes first</p>
+</section>
+<section class="symbol" id="IWorkerPool.close">
+<h3><span class="kind">method</span> IWorkerPool.close</h3>
+<pre class="signature"><code>bool close()</code></pre>
+<p>Lets every worker finish and reaps it.</p>
+<h4>Returns</h4>
+<p>false when a request was still outstanding, in which case every worker is terminated instead, or when a worker exited abnormally</p>
+</section>
+<section class="symbol" id="IWorkerPool.terminate">
+<h3><span class="kind">method</span> IWorkerPool.terminate</h3>
+<pre class="signature"><code>void terminate()</code></pre>
+<p>Kills every worker and reaps it. Calling it again does nothing.</p>
+</section>
+<section class="symbol" id="IWorkerPool.usage">
+<h3><span class="kind">method</span> IWorkerPool.usage</h3>
+<pre class="signature"><code>WorkerUsage? usage(int worker)</code></pre>
+<p>What a worker used, once <code>close</code> or <code>terminate</code> has reaped it.</p>
+<h4>Returns</h4>
+<p>the usage; null before then, for a worker that is the owner itself, and on hosts that do not report a reaped child's usage</p>
+</section>
+</section>
+<section class="symbol" id="IWorkerPoolFactory">
+<h2><span class="kind">interface</span> IWorkerPoolFactory</h2>
+<pre class="signature"><code>interface IWorkerPoolFactory</code></pre>
+<p>Opens the pools a host can run.</p>
+<p class="see">See also: <a href="../../System/Concurrency/HostWorkerPools.html"><code>HostWorkerPools</code></a></p>
+<section class="symbol" id="IWorkerPoolFactory.open">
+<h3><span class="kind">method</span> IWorkerPoolFactory.open</h3>
+<pre class="signature"><code>IWorkerPool? open(int workers, IWorkerRequestHandler handler)</code></pre>
+<p>Starts a pool of workers that run a handler.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>workers</code></dt><dd>how many workers to start</dd>
+<dt><code>handler</code></dt><dd>the code every worker runs</dd>
+</dl>
+<h4>Returns</h4>
+<p>the started pool; null when the host cannot start one, so the owner can do the work itself</p>
+</section>
+<section class="symbol" id="IWorkerPoolFactory.suggestedWorkers">
+<h3><span class="kind">method</span> IWorkerPoolFactory.suggestedWorkers</h3>
+<pre class="signature"><code>int suggestedWorkers()</code></pre>
+<p>How many workers suit this host when the owner has no preference.</p>
+<h4>Returns</h4>
+<p>at least 1</p>
+</section>
+</section>
+<section class="symbol" id="InlineWorkerPool">
+<h2><span class="kind">class</span> InlineWorkerPool</h2>
+<pre class="signature"><code>class InlineWorkerPool implements IWorkerPool</code></pre>
+<p>A pool whose one worker is the owner itself, for hosts that cannot fork.</p>
+<p><code>send</code> runs the handler at once, on the owner's thread, and <code>awaitReply</code> hands the answer back, so the owner follows the same schedule as with a pool of processes. It reports no usage.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Concurrency.WorkerPools;
+
+class Echo implements IWorkerRequestHandler {
+    public Echo() {}
+
+    public string handle(string request) { return request; }
+}
+
+int main() {
+    InlineWorkerPool pool = InlineWorkerPool(Echo());
+    if (pool.size() != 1 || !pool.idle(0) || pool.idle(1)) { return 1; }
+    pool.terminate();
+    if (pool.send(0, &quot;late&quot;) || pool.awaitReply().kind != WorkerReplyKind.WORKER_REPLY_FAILED) { return 1; }
+    return 0;
+}</code></pre>
+<section class="symbol" id="InlineWorkerPool.InlineWorkerPool">
+<h3><span class="kind">constructor</span> InlineWorkerPool.InlineWorkerPool</h3>
+<pre class="signature"><code>public InlineWorkerPool(IWorkerRequestHandler handler)</code></pre>
+<p>Makes an open pool that answers with <code>handler</code>.</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.size">
+<h3><span class="kind">method</span> InlineWorkerPool.size</h3>
+<pre class="signature"><code>public int size()</code></pre>
+<p>The number of workers.</p>
+<h4>Returns</h4>
+<p>1</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.idle">
+<h3><span class="kind">method</span> InlineWorkerPool.idle</h3>
+<pre class="signature"><code>public bool idle(int worker)</code></pre>
+<p>Whether the pool can take a request now.</p>
+<h4>Returns</h4>
+<p>true only for worker 0, while its last answer has been collected and the pool is open</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.send">
+<h3><span class="kind">method</span> InlineWorkerPool.send</h3>
+<pre class="signature"><code>public bool send(int worker, string request)</code></pre>
+<p>Runs the handler on the request, on the calling thread.</p>
+<p>A string the handler throws does not escape: <code>awaitReply</code> hands it back as <code>WORKER_REPLY_RAISED</code>, as a forked worker's would be.</p>
+<h4>Returns</h4>
+<p>false when the pool is not idle</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.pollReply">
+<h3><span class="kind">method</span> InlineWorkerPool.pollReply</h3>
+<pre class="signature"><code>public WorkerReply pollReply()</code></pre>
+<p>Hands back the answer to the last request without waiting.</p>
+<h4>Returns</h4>
+<p><code>READY</code> or <code>RAISED</code> for worker 0; <code>EMPTY</code> when nothing was sent; <code>FAILED</code> with &quot;worker pool is not open&quot; after <code>close</code> or <code>terminate</code></p>
+</section>
+<section class="symbol" id="InlineWorkerPool.awaitReply">
+<h3><span class="kind">method</span> InlineWorkerPool.awaitReply</h3>
+<pre class="signature"><code>@blocking(threadWait) public WorkerReply awaitReply(int timeoutMilliseconds = -1)</code></pre>
+<p>Hands back the answer to the last request.</p>
+<p>It never waits, so the timeout is ignored.</p>
+<h4>Returns</h4>
+<p><code>READY</code> or <code>RAISED</code> for worker 0; <code>EMPTY</code> when nothing was sent; <code>FAILED</code> with &quot;worker pool is not open&quot; after <code>close</code> or <code>terminate</code></p>
+</section>
+<section class="symbol" id="InlineWorkerPool.close">
+<h3><span class="kind">method</span> InlineWorkerPool.close</h3>
+<pre class="signature"><code>@blocking(threadWait) public bool close()</code></pre>
+<p>Closes the pool; an answer not yet collected is dropped.</p>
+<h4>Returns</h4>
+<p>false when an answer was not collected or the pool was already closed</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.terminate">
+<h3><span class="kind">method</span> InlineWorkerPool.terminate</h3>
+<pre class="signature"><code>public void terminate()</code></pre>
+<p>Closes the pool.</p>
+</section>
+<section class="symbol" id="InlineWorkerPool.usage">
+<h3><span class="kind">method</span> InlineWorkerPool.usage</h3>
+<pre class="signature"><code>public WorkerUsage? usage(int worker)</code></pre>
+<p>The worker's usage, which this pool never has: the worker is the owner.</p>
+<h4>Returns</h4>
+<p>null</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

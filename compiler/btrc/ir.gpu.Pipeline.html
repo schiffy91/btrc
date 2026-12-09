@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.gpu.Pipeline · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.gpu.Pipeline</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GpuPlaceStep"><code>GpuPlaceStep</code></a> <span class="kind">class</span> </li>
+<li><a href="#GpuPlace"><code>GpuPlace</code></a> <span class="kind">class</span> </li>
+<li><a href="#GpuControl"><code>GpuControl</code></a> <span class="kind">class</span> </li>
+<li><a href="#GpuFunctionBuilder"><code>GpuFunctionBuilder</code></a> <span class="kind">class</span> </li>
+<li><a href="#GpuModuleBuilder"><code>GpuModuleBuilder</code></a> <span class="kind">class</span> </li>
+<li><a href="#IGpuArgumentHandles"><code>IGpuArgumentHandles</code></a> <span class="kind">interface</span> </li>
+<li><a href="#GpuLowerer"><code>GpuLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GpuPlaceStep">
+<h2><span class="kind">class</span> GpuPlaceStep</h2>
+<pre class="signature"><code>class GpuPlaceStep</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuPlaceStep.op">
+<h3><span class="kind">field</span> GpuPlaceStep.op</h3>
+<pre class="signature"><code>public int op</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlaceStep.number">
+<h3><span class="kind">field</span> GpuPlaceStep.number</h3>
+<pre class="signature"><code>public int number</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlaceStep.position">
+<h3><span class="kind">field</span> GpuPlaceStep.position</h3>
+<pre class="signature"><code>public int position</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlaceStep.type">
+<h3><span class="kind">field</span> GpuPlaceStep.type</h3>
+<pre class="signature"><code>public GpuType type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlaceStep.GpuPlaceStep">
+<h3><span class="kind">constructor</span> GpuPlaceStep.GpuPlaceStep</h3>
+<pre class="signature"><code>public GpuPlaceStep(int op, int number, int position, GpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuPlace">
+<h2><span class="kind">class</span> GpuPlace</h2>
+<pre class="signature"><code>class GpuPlace</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuPlace.root">
+<h3><span class="kind">field</span> GpuPlace.root</h3>
+<pre class="signature"><code>public int root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.rootIndex">
+<h3><span class="kind">field</span> GpuPlace.rootIndex</h3>
+<pre class="signature"><code>public int rootIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.rootType">
+<h3><span class="kind">field</span> GpuPlace.rootType</h3>
+<pre class="signature"><code>public GpuType rootType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.rootOperand">
+<h3><span class="kind">field</span> GpuPlace.rootOperand</h3>
+<pre class="signature"><code>public int rootOperand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.steps">
+<h3><span class="kind">field</span> GpuPlace.steps</h3>
+<pre class="signature"><code>public Vector&lt;GpuPlaceStep&gt; steps</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.type">
+<h3><span class="kind">field</span> GpuPlace.type</h3>
+<pre class="signature"><code>public GpuType type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.condition">
+<h3><span class="kind">field</span> GpuPlace.condition</h3>
+<pre class="signature"><code>public int condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuPlace.GpuPlace">
+<h3><span class="kind">constructor</span> GpuPlace.GpuPlace</h3>
+<pre class="signature"><code>public GpuPlace(int root, int rootIndex, GpuType rootType, int rootOperand, GpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuControl">
+<h2><span class="kind">class</span> GpuControl</h2>
+<pre class="signature"><code>class GpuControl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuControl.kind">
+<h3><span class="kind">field</span> GpuControl.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuControl.instruction">
+<h3><span class="kind">field</span> GpuControl.instruction</h3>
+<pre class="signature"><code>public IRGpuInstruction instruction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuControl.step">
+<h3><span class="kind">field</span> GpuControl.step</h3>
+<pre class="signature"><code>public GpuNode? step</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuControl.left">
+<h3><span class="kind">field</span> GpuControl.left</h3>
+<pre class="signature"><code>public bool left</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuControl.GpuControl">
+<h3><span class="kind">constructor</span> GpuControl.GpuControl</h3>
+<pre class="signature"><code>public GpuControl(string kind, IRGpuInstruction instruction, GpuNode? step)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuFunctionBuilder">
+<h2><span class="kind">class</span> GpuFunctionBuilder</h2>
+<pre class="signature"><code>class GpuFunctionBuilder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuFunctionBuilder.module">
+<h3><span class="kind">field</span> GpuFunctionBuilder.module</h3>
+<pre class="signature"><code>private GpuModuleBuilder module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.info">
+<h3><span class="kind">field</span> GpuFunctionBuilder.info</h3>
+<pre class="signature"><code>private GpuFunctionInfo info</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.entry">
+<h3><span class="kind">field</span> GpuFunctionBuilder.entry</h3>
+<pre class="signature"><code>private GpuEntryInfo? entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.unchecked">
+<h3><span class="kind">field</span> GpuFunctionBuilder.unchecked</h3>
+<pre class="signature"><code>private bool unchecked</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.built">
+<h3><span class="kind">field</span> GpuFunctionBuilder.built</h3>
+<pre class="signature"><code>private IRGpuFunction built</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.taken">
+<h3><span class="kind">field</span> GpuFunctionBuilder.taken</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; taken</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.valueTypes">
+<h3><span class="kind">field</span> GpuFunctionBuilder.valueTypes</h3>
+<pre class="signature"><code>private Map&lt;int, GpuType&gt; valueTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.localTypes">
+<h3><span class="kind">field</span> GpuFunctionBuilder.localTypes</h3>
+<pre class="signature"><code>private Vector&lt;GpuType&gt; localTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.locals">
+<h3><span class="kind">field</span> GpuFunctionBuilder.locals</h3>
+<pre class="signature"><code>private Map&lt;int, int&gt; locals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.paramLocals">
+<h3><span class="kind">field</span> GpuFunctionBuilder.paramLocals</h3>
+<pre class="signature"><code>private Map&lt;int, int&gt; paramLocals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.control">
+<h3><span class="kind">field</span> GpuFunctionBuilder.control</h3>
+<pre class="signature"><code>private Vector&lt;GpuControl&gt; control</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.current">
+<h3><span class="kind">field</span> GpuFunctionBuilder.current</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; current</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.temporaries">
+<h3><span class="kind">field</span> GpuFunctionBuilder.temporaries</h3>
+<pre class="signature"><code>private int temporaries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.GpuFunctionBuilder">
+<h3><span class="kind">constructor</span> GpuFunctionBuilder.GpuFunctionBuilder</h3>
+<pre class="signature"><code>public GpuFunctionBuilder(GpuModuleBuilder module, GpuFunctionInfo info, GpuEntryInfo? entry, Map&lt;string, bool&gt; taken)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.entryInfo">
+<h3><span class="kind">method</span> GpuFunctionBuilder.entryInfo</h3>
+<pre class="signature"><code>private GpuEntryInfo entryInfo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.parameter">
+<h3><span class="kind">method</span> GpuFunctionBuilder.parameter</h3>
+<pre class="signature"><code>private GpuParameter parameter(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.emit">
+<h3><span class="kind">method</span> GpuFunctionBuilder.emit</h3>
+<pre class="signature"><code>private int emit(int op, GpuType gpuType, Vector&lt;int&gt; operands, int index, string text, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.emitOp">
+<h3><span class="kind">method</span> GpuFunctionBuilder.emitOp</h3>
+<pre class="signature"><code>private int emitOp(int op, GpuType gpuType, Vector&lt;int&gt; operands)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.emitLine">
+<h3><span class="kind">method</span> GpuFunctionBuilder.emitLine</h3>
+<pre class="signature"><code>private int emitLine(int op, GpuType gpuType, Vector&lt;int&gt; operands, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.mark">
+<h3><span class="kind">method</span> GpuFunctionBuilder.mark</h3>
+<pre class="signature"><code>private IRGpuInstruction mark(int op, Vector&lt;int&gt; operands, int index, string text, Vector&lt;int&gt; labels, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.markOp">
+<h3><span class="kind">method</span> GpuFunctionBuilder.markOp</h3>
+<pre class="signature"><code>private IRGpuInstruction markOp(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.markLine">
+<h3><span class="kind">method</span> GpuFunctionBuilder.markLine</h3>
+<pre class="signature"><code>private IRGpuInstruction markLine(int op, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.label">
+<h3><span class="kind">method</span> GpuFunctionBuilder.label</h3>
+<pre class="signature"><code>private int label()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.unique">
+<h3><span class="kind">method</span> GpuFunctionBuilder.unique</h3>
+<pre class="signature"><code>private string unique(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.addLocal">
+<h3><span class="kind">method</span> GpuFunctionBuilder.addLocal</h3>
+<pre class="signature"><code>private int addLocal(string name, GpuType gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.temporary">
+<h3><span class="kind">method</span> GpuFunctionBuilder.temporary</h3>
+<pre class="signature"><code>private int temporary(GpuType gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.constant">
+<h3><span class="kind">method</span> GpuFunctionBuilder.constant</h3>
+<pre class="signature"><code>private int constant(GpuType gpuType, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.integer">
+<h3><span class="kind">method</span> GpuFunctionBuilder.integer</h3>
+<pre class="signature"><code>private int integer(GpuType gpuType, long long value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.localReference">
+<h3><span class="kind">method</span> GpuFunctionBuilder.localReference</h3>
+<pre class="signature"><code>private int localReference(int local)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.storeLocal">
+<h3><span class="kind">method</span> GpuFunctionBuilder.storeLocal</h3>
+<pre class="signature"><code>private void storeLocal(int local, int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.loadLocal">
+<h3><span class="kind">method</span> GpuFunctionBuilder.loadLocal</h3>
+<pre class="signature"><code>private int loadLocal(int local)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.openIf">
+<h3><span class="kind">method</span> GpuFunctionBuilder.openIf</h3>
+<pre class="signature"><code>private IRGpuInstruction openIf(int condition, bool withElse, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.zero">
+<h3><span class="kind">method</span> GpuFunctionBuilder.zero</h3>
+<pre class="signature"><code>private int zero(GpuType gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.beginGuard">
+<h3><span class="kind">method</span> GpuFunctionBuilder.beginGuard</h3>
+<pre class="signature"><code>private int beginGuard(int condition, GpuType? gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.endGuard">
+<h3><span class="kind">method</span> GpuFunctionBuilder.endGuard</h3>
+<pre class="signature"><code>private int endGuard(int condition, GpuType? gpuType, int local, int produced)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.inRange">
+<h3><span class="kind">method</span> GpuFunctionBuilder.inRange</h3>
+<pre class="signature"><code>private int inRange(int index, int extent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.both">
+<h3><span class="kind">method</span> GpuFunctionBuilder.both</h3>
+<pre class="signature"><code>private int both(int first, int second)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.build">
+<h3><span class="kind">method</span> GpuFunctionBuilder.build</h3>
+<pre class="signature"><code>public IRGpuFunction build()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.dispatchGuard">
+<h3><span class="kind">method</span> GpuFunctionBuilder.dispatchGuard</h3>
+<pre class="signature"><code>private void dispatchGuard()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.dispatchExtent">
+<h3><span class="kind">method</span> GpuFunctionBuilder.dispatchExtent</h3>
+<pre class="signature"><code>private int dispatchExtent(int axis)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.statement">
+<h3><span class="kind">method</span> GpuFunctionBuilder.statement</h3>
+<pre class="signature"><code>private bool statement(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.effect">
+<h3><span class="kind">method</span> GpuFunctionBuilder.effect</h3>
+<pre class="signature"><code>private bool effect(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.ifStatement">
+<h3><span class="kind">method</span> GpuFunctionBuilder.ifStatement</h3>
+<pre class="signature"><code>private bool ifStatement(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.leaveUnless">
+<h3><span class="kind">method</span> GpuFunctionBuilder.leaveUnless</h3>
+<pre class="signature"><code>private bool leaveUnless(GpuNode conditionNode, GpuControl loop)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.loopStep">
+<h3><span class="kind">method</span> GpuFunctionBuilder.loopStep</h3>
+<pre class="signature"><code>private bool loopStep(GpuControl loop)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.loop">
+<h3><span class="kind">method</span> GpuFunctionBuilder.loop</h3>
+<pre class="signature"><code>private bool loop(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.switchStatement">
+<h3><span class="kind">method</span> GpuFunctionBuilder.switchStatement</h3>
+<pre class="signature"><code>private bool switchStatement(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.storageOp">
+<h3><span class="kind">method</span> GpuFunctionBuilder.storageOp</h3>
+<pre class="signature"><code>class bool storageOp(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.pathOp">
+<h3><span class="kind">method</span> GpuFunctionBuilder.pathOp</h3>
+<pre class="signature"><code>class bool pathOp(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.isStorage">
+<h3><span class="kind">method</span> GpuFunctionBuilder.isStorage</h3>
+<pre class="signature"><code>private bool isStorage(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.place">
+<h3><span class="kind">method</span> GpuFunctionBuilder.place</h3>
+<pre class="signature"><code>private GpuPlace place(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.bufferLength">
+<h3><span class="kind">method</span> GpuFunctionBuilder.bufferLength</h3>
+<pre class="signature"><code>private int bufferLength(GpuParameter parameter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.reference">
+<h3><span class="kind">method</span> GpuFunctionBuilder.reference</h3>
+<pre class="signature"><code>private int reference(GpuPlace place)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.read">
+<h3><span class="kind">method</span> GpuFunctionBuilder.read</h3>
+<pre class="signature"><code>private int read(GpuPlace place)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.write">
+<h3><span class="kind">method</span> GpuFunctionBuilder.write</h3>
+<pre class="signature"><code>private void write(GpuPlace place, int value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.binaryOpcode">
+<h3><span class="kind">method</span> GpuFunctionBuilder.binaryOpcode</h3>
+<pre class="signature"><code>class int binaryOpcode(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.compareOpcode">
+<h3><span class="kind">method</span> GpuFunctionBuilder.compareOpcode</h3>
+<pre class="signature"><code>class int compareOpcode(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.unaryOpcode">
+<h3><span class="kind">method</span> GpuFunctionBuilder.unaryOpcode</h3>
+<pre class="signature"><code>class int unaryOpcode(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.values">
+<h3><span class="kind">method</span> GpuFunctionBuilder.values</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; values(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.value">
+<h3><span class="kind">method</span> GpuFunctionBuilder.value</h3>
+<pre class="signature"><code>private int value(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.access">
+<h3><span class="kind">method</span> GpuFunctionBuilder.access</h3>
+<pre class="signature"><code>private int access(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.binary">
+<h3><span class="kind">method</span> GpuFunctionBuilder.binary</h3>
+<pre class="signature"><code>private int binary(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.constantOperand">
+<h3><span class="kind">method</span> GpuFunctionBuilder.constantOperand</h3>
+<pre class="signature"><code>class GpuIntegerConstant constantOperand(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.integerDivide">
+<h3><span class="kind">method</span> GpuFunctionBuilder.integerDivide</h3>
+<pre class="signature"><code>private int integerDivide(string op, int left, int right, GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.guardedDivide">
+<h3><span class="kind">method</span> GpuFunctionBuilder.guardedDivide</h3>
+<pre class="signature"><code>private int guardedDivide(string op, int left, int right, GpuType scalar, bool isSigned, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.effectOp">
+<h3><span class="kind">method</span> GpuFunctionBuilder.effectOp</h3>
+<pre class="signature"><code>class bool effectOp(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.hasEffects">
+<h3><span class="kind">method</span> GpuFunctionBuilder.hasEffects</h3>
+<pre class="signature"><code>private bool hasEffects(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.lazy">
+<h3><span class="kind">method</span> GpuFunctionBuilder.lazy</h3>
+<pre class="signature"><code>private int lazy(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.ternary">
+<h3><span class="kind">method</span> GpuFunctionBuilder.ternary</h3>
+<pre class="signature"><code>private int ternary(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.concat">
+<h3><span class="kind">method</span> GpuFunctionBuilder.concat</h3>
+<pre class="signature"><code>private int concat(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.diagonal">
+<h3><span class="kind">method</span> GpuFunctionBuilder.diagonal</h3>
+<pre class="signature"><code>private int diagonal(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.resize">
+<h3><span class="kind">method</span> GpuFunctionBuilder.resize</h3>
+<pre class="signature"><code>private int resize(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.scale">
+<h3><span class="kind">method</span> GpuFunctionBuilder.scale</h3>
+<pre class="signature"><code>private int scale(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.contextInput">
+<h3><span class="kind">method</span> GpuFunctionBuilder.contextInput</h3>
+<pre class="signature"><code>class string contextInput(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.context">
+<h3><span class="kind">method</span> GpuFunctionBuilder.context</h3>
+<pre class="signature"><code>private int context(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.textureSize">
+<h3><span class="kind">method</span> GpuFunctionBuilder.textureSize</h3>
+<pre class="signature"><code>private int textureSize(GpuParameter parameter)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.texture">
+<h3><span class="kind">method</span> GpuFunctionBuilder.texture</h3>
+<pre class="signature"><code>private int texture(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuFunctionBuilder.atomic">
+<h3><span class="kind">method</span> GpuFunctionBuilder.atomic</h3>
+<pre class="signature"><code>private int atomic(GpuNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuModuleBuilder">
+<h2><span class="kind">class</span> GpuModuleBuilder</h2>
+<pre class="signature"><code>class GpuModuleBuilder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuModuleBuilder.uniformsName">
+<h3><span class="kind">method</span> GpuModuleBuilder.uniformsName</h3>
+<pre class="signature"><code>class string uniformsName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.program">
+<h3><span class="kind">field</span> GpuModuleBuilder.program</h3>
+<pre class="signature"><code>public GpuProgram program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.unchecked">
+<h3><span class="kind">field</span> GpuModuleBuilder.unchecked</h3>
+<pre class="signature"><code>public bool unchecked</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.sourceLines">
+<h3><span class="kind">field</span> GpuModuleBuilder.sourceLines</h3>
+<pre class="signature"><code>private Map&lt;int, int&gt; sourceLines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.module">
+<h3><span class="kind">field</span> GpuModuleBuilder.module</h3>
+<pre class="signature"><code>public IRGpuModule module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.functionIndex">
+<h3><span class="kind">field</span> GpuModuleBuilder.functionIndex</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; functionIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.structIndex">
+<h3><span class="kind">field</span> GpuModuleBuilder.structIndex</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; structIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.structInfos">
+<h3><span class="kind">field</span> GpuModuleBuilder.structInfos</h3>
+<pre class="signature"><code>private Map&lt;string, GpuStructInfo&gt; structInfos</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.types">
+<h3><span class="kind">field</span> GpuModuleBuilder.types</h3>
+<pre class="signature"><code>private Map&lt;string, IRGpuType&gt; types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.GpuModuleBuilder">
+<h3><span class="kind">constructor</span> GpuModuleBuilder.GpuModuleBuilder</h3>
+<pre class="signature"><code>public GpuModuleBuilder(GpuProgram program, bool unchecked, Map&lt;int, int&gt; sourceLines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.sourceLine">
+<h3><span class="kind">method</span> GpuModuleBuilder.sourceLine</h3>
+<pre class="signature"><code>public int sourceLine(int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.build">
+<h3><span class="kind">method</span> GpuModuleBuilder.build</h3>
+<pre class="signature"><code>public IRGpuModule build(Vector&lt;GpuEntryInfo&gt; entries)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.kindOf">
+<h3><span class="kind">method</span> GpuModuleBuilder.kindOf</h3>
+<pre class="signature"><code>class int kindOf(string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.scalarOf">
+<h3><span class="kind">method</span> GpuModuleBuilder.scalarOf</h3>
+<pre class="signature"><code>class int scalarOf(string scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.irType">
+<h3><span class="kind">method</span> GpuModuleBuilder.irType</h3>
+<pre class="signature"><code>public IRGpuType irType(GpuType gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.structInfo">
+<h3><span class="kind">method</span> GpuModuleBuilder.structInfo</h3>
+<pre class="signature"><code>public GpuStructInfo structInfo(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.useStruct">
+<h3><span class="kind">method</span> GpuModuleBuilder.useStruct</h3>
+<pre class="signature"><code>public void useStruct(GpuType gpuType, Vector&lt;int&gt; used)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.addFunction">
+<h3><span class="kind">method</span> GpuModuleBuilder.addFunction</h3>
+<pre class="signature"><code>private int addFunction(GpuFunctionInfo info, GpuEntryInfo? entry, Map&lt;string, bool&gt; taken)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.resourceKind">
+<h3><span class="kind">method</span> GpuModuleBuilder.resourceKind</h3>
+<pre class="signature"><code>class int resourceKind(string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.access">
+<h3><span class="kind">method</span> GpuModuleBuilder.access</h3>
+<pre class="signature"><code>class int access(string access)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.shape">
+<h3><span class="kind">method</span> GpuModuleBuilder.shape</h3>
+<pre class="signature"><code>class int shape(string shape)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.stage">
+<h3><span class="kind">method</span> GpuModuleBuilder.stage</h3>
+<pre class="signature"><code>class int stage(string stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.addEntry">
+<h3><span class="kind">method</span> GpuModuleBuilder.addEntry</h3>
+<pre class="signature"><code>private void addEntry(GpuEntryInfo entry, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuModuleBuilder.stageInterface">
+<h3><span class="kind">method</span> GpuModuleBuilder.stageInterface</h3>
+<pre class="signature"><code>private void stageInterface(GpuEntryInfo entry, IRGpuEntry record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IGpuArgumentHandles">
+<h2><span class="kind">interface</span> IGpuArgumentHandles</h2>
+<pre class="signature"><code>interface IGpuArgumentHandles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IGpuArgumentHandles.handle">
+<h3><span class="kind">method</span> IGpuArgumentHandles.handle</h3>
+<pre class="signature"><code>IRNode handle(Node receiverType, string method, IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GpuLowerer">
+<h2><span class="kind">class</span> GpuLowerer</h2>
+<pre class="signature"><code>class GpuLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GpuLowerer.program">
+<h3><span class="kind">field</span> GpuLowerer.program</h3>
+<pre class="signature"><code>private GpuProgram program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.analyzed">
+<h3><span class="kind">field</span> GpuLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.context">
+<h3><span class="kind">field</span> GpuLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.managedLifetime">
+<h3><span class="kind">field</span> GpuLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.catalog">
+<h3><span class="kind">field</span> GpuLowerer.catalog</h3>
+<pre class="signature"><code>private GpuCatalog catalog</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.unchecked">
+<h3><span class="kind">field</span> GpuLowerer.unchecked</h3>
+<pre class="signature"><code>private bool unchecked</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.packed">
+<h3><span class="kind">field</span> GpuLowerer.packed</h3>
+<pre class="signature"><code>private Map&lt;string, GpuEntryInfo&gt; packed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.packedOrder">
+<h3><span class="kind">field</span> GpuLowerer.packedOrder</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; packedOrder</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.referenced">
+<h3><span class="kind">field</span> GpuLowerer.referenced</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; referenced</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.GpuLowerer">
+<h3><span class="kind">constructor</span> GpuLowerer.GpuLowerer</h3>
+<pre class="signature"><code>public GpuLowerer(GpuProgram program, Analyzed analyzed, LoweringContext context, ManagedLifetimeLowerer managedLifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.elementSizeCheckHelper">
+<h3><span class="kind">method</span> GpuLowerer.elementSizeCheckHelper</h3>
+<pre class="signature"><code>class string elementSizeCheckHelper()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.headers">
+<h3><span class="kind">method</span> GpuLowerer.headers</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; headers()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.driverHeader">
+<h3><span class="kind">method</span> GpuLowerer.driverHeader</h3>
+<pre class="signature"><code>class string driverHeader()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.stageConstant">
+<h3><span class="kind">method</span> GpuLowerer.stageConstant</h3>
+<pre class="signature"><code>class string stageConstant(string stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.setUnchecked">
+<h3><span class="kind">method</span> GpuLowerer.setUnchecked</h3>
+<pre class="signature"><code>public void setUnchecked(bool enabled)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.foreign">
+<h3><span class="kind">method</span> GpuLowerer.foreign</h3>
+<pre class="signature"><code>private bool foreign(GpuEntryInfo entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.lowerModule">
+<h3><span class="kind">method</span> GpuLowerer.lowerModule</h3>
+<pre class="signature"><code>public IRGpuModule? lowerModule()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.entryNamed">
+<h3><span class="kind">method</span> GpuLowerer.entryNamed</h3>
+<pre class="signature"><code>public GpuEntryInfo? entryNamed(Node node, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.descriptor">
+<h3><span class="kind">method</span> GpuLowerer.descriptor</h3>
+<pre class="signature"><code>public IRNode descriptor(GpuEntryInfo entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.entryValue">
+<h3><span class="kind">method</span> GpuLowerer.entryValue</h3>
+<pre class="signature"><code>public IRNode? entryValue(Node node, Map&lt;string, Node&gt; varTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.pack">
+<h3><span class="kind">method</span> GpuLowerer.pack</h3>
+<pre class="signature"><code>public IRNode pack(GpuTypedCallPlan plan, Vector&lt;IRNode&gt; values, IGpuArgumentHandles handles)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.boundResource">
+<h3><span class="kind">method</span> GpuLowerer.boundResource</h3>
+<pre class="signature"><code>private IRNode boundResource(GpuEntryInfo entry, GpuParameter parameter, GpuBoundArgument binding, IRNode value, IGpuArgumentHandles handles)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.elementSizeCheck">
+<h3><span class="kind">method</span> GpuLowerer.elementSizeCheck</h3>
+<pre class="signature"><code>private IRNode elementSizeCheck(GpuEntryInfo entry, GpuParameter parameter, GpuBoundArgument binding, IRNode value, IGpuArgumentHandles handles)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.zeroUniform">
+<h3><span class="kind">method</span> GpuLowerer.zeroUniform</h3>
+<pre class="signature"><code>class void zeroUniform(GpuEntryInfo entry, Vector&lt;string&gt; names, Vector&lt;IRNode&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.uniformCType">
+<h3><span class="kind">method</span> GpuLowerer.uniformCType</h3>
+<pre class="signature"><code>class string uniformCType(GpuEntryInfo entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.fieldCType">
+<h3><span class="kind">method</span> GpuLowerer.fieldCType</h3>
+<pre class="signature"><code>private string fieldCType(GpuType gpuType, Map&lt;string, string&gt; structNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.uniformBlock">
+<h3><span class="kind">method</span> GpuLowerer.uniformBlock</h3>
+<pre class="signature"><code>private IRStructDef uniformBlock(GpuEntryInfo entry, GpuStructInfo block, Map&lt;string, string&gt; structNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.layoutChecks">
+<h3><span class="kind">method</span> GpuLowerer.layoutChecks</h3>
+<pre class="signature"><code>class Vector&lt;IRStaticAssert&gt; layoutChecks(string record, GpuStructInfo info)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.descriptorRecord">
+<h3><span class="kind">method</span> GpuLowerer.descriptorRecord</h3>
+<pre class="signature"><code>private IRGpuDescriptor descriptorRecord(GpuEntryInfo entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GpuLowerer.finishModule">
+<h3><span class="kind">method</span> GpuLowerer.finishModule</h3>
+<pre class="signature"><code>public void finishModule(IRModule module, bool usesGpuDriver)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

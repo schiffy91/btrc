@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cli.Driver · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>cli.Driver</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Command-line driver, runtime data discovery, transactional publication, and caches for <code>btrcc</code>.</p>
+<p><code>BTRC_HOME</code> is the only configuration override and names the data root holding <code>language/grammar.ebnf</code> and <code>stdlib/*.btrc</code>. Without it, <code>argv[0]</code> resolves to a real executable path and checks <code>../share/btrc</code>.</p>
+<ul class="contents">
+<li><a href="#BtrccDataPaths"><code>BtrccDataPaths</code></a> <span class="kind">class</span> Holds resolved grammar and stdlib data paths or a discovery diagnostic.</li>
+<li><a href="#BtrccRuntimePaths"><code>BtrccRuntimePaths</code></a> <span class="kind">class</span> Discovers <code>btrcc</code>'s data directory from <code>BTRC_HOME</code> or the resolved executable path.</li>
+<li><a href="#BtrccCommandLine"><code>BtrccCommandLine</code></a> <span class="kind">class</span> Parses and validates command-line flags and positional arguments for <code>btrcc</code>.</li>
+<li><a href="#BtrccPathIdentity"><code>BtrccPathIdentity</code></a> <span class="kind">class</span> Captures canonical path and file metadata for alias detection without opening devices.</li>
+<li><a href="#BtrccOutputPaths"><code>BtrccOutputPaths</code></a> <span class="kind">class</span> Validates that requested outputs are distinct and do not alias any compilation input.</li>
+<li><a href="#BtrccPublicationLocks"><code>BtrccPublicationLocks</code></a> <span class="kind">class</span> Acquires and validates advisory directory locks covering all output destinations.</li>
+<li><a href="#BtrccPublicationTarget"><code>BtrccPublicationTarget</code></a> <span class="kind">class</span> Describes one authorized regular-file publication destination and optional retirement digest.</li>
+<li><a href="#IBtrccPublicationGuard"><code>IBtrccPublicationGuard</code></a> <span class="kind">interface</span> Callback interface verifying that a caller still owns durable publication authority.</li>
+<li><a href="#BtrccFilePublication"><code>BtrccFilePublication</code></a> <span class="kind">class</span> Transactionally stages, journals, recovers, and publishes regular output files.</li>
+<li><a href="#BtrccArtifactPublisher"><code>BtrccArtifactPublisher</code></a> <span class="kind">class</span> Implements <code>IArtifactPublisher</code> on top of <code>BtrccFilePublication</code>.</li>
+<li><a href="#BtrccArtifactDigest"><code>BtrccArtifactDigest</code></a> <span class="kind">class</span> Pairs an owned artifact payload string with its computed SHA-256 digest.</li>
+<li><a href="#BtrccArtifactDigests"><code>BtrccArtifactDigests</code></a> <span class="kind">class</span> Caches artifact digests by output slot across one compilation's cache and publication steps.</li>
+<li><a href="#BtrccGenerationOwner"><code>BtrccGenerationOwner</code></a> <span class="kind">class</span> Owns durable cross-process output generation manifests and stale-unit retirement.</li>
+<li><a href="#BtrccPreparedOutputs"><code>BtrccPreparedOutputs</code></a> <span class="kind">class</span> Stages and publishes secondary-only outputs when primary output goes to stdout.</li>
+<li><a href="#BtrccDirectiveCache"><code>BtrccDirectiveCache</code></a> <span class="kind">class</span> Persists preprocessor directive scan ranges keyed by source and compiler identity.</li>
+<li><a href="#BtrccCompilerIdentity"><code>BtrccCompilerIdentity</code></a> <span class="kind">class</span> Computes compiler and resource provenance identities for persistent caches.</li>
+<li><a href="#BtrccArtifactCache"><code>BtrccArtifactCache</code></a> <span class="kind">class</span> Persists whole-program emitted C and verified module-unit payloads on disk.</li>
+<li><a href="#BtrccDriver"><code>BtrccDriver</code></a> <span class="kind">class</span> Top-level CLI driver wiring runtime discovery, caching, compilation, and publication.</li>
+</ul>
+<section class="symbol" id="BtrccDataPaths">
+<h2><span class="kind">class</span> BtrccDataPaths</h2>
+<pre class="signature"><code>class BtrccDataPaths</code></pre>
+<p>Holds resolved grammar and stdlib data paths or a discovery diagnostic.</p>
+<section class="symbol" id="BtrccDataPaths.valid">
+<h3><span class="kind">field</span> BtrccDataPaths.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDataPaths.root">
+<h3><span class="kind">field</span> BtrccDataPaths.root</h3>
+<pre class="signature"><code>public string root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDataPaths.grammar">
+<h3><span class="kind">field</span> BtrccDataPaths.grammar</h3>
+<pre class="signature"><code>public string grammar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDataPaths.stdlib">
+<h3><span class="kind">field</span> BtrccDataPaths.stdlib</h3>
+<pre class="signature"><code>public string stdlib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDataPaths.diagnostic">
+<h3><span class="kind">field</span> BtrccDataPaths.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDataPaths.BtrccDataPaths">
+<h3><span class="kind">constructor</span> BtrccDataPaths.BtrccDataPaths</h3>
+<pre class="signature"><code>public BtrccDataPaths(bool valid, string root, string grammar, string stdlib, string diagnostic)</code></pre>
+<p>Creates a resolved runtime data-path bundle.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccRuntimePaths">
+<h2><span class="kind">class</span> BtrccRuntimePaths</h2>
+<pre class="signature"><code>class BtrccRuntimePaths</code></pre>
+<p>Discovers <code>btrcc</code>'s data directory from <code>BTRC_HOME</code> or the resolved executable path.</p>
+<section class="symbol" id="BtrccRuntimePaths.executableArgument">
+<h3><span class="kind">field</span> BtrccRuntimePaths.executableArgument</h3>
+<pre class="signature"><code>private string executableArgument</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.BtrccRuntimePaths">
+<h3><span class="kind">constructor</span> BtrccRuntimePaths.BtrccRuntimePaths</h3>
+<pre class="signature"><code>public BtrccRuntimePaths(string executableArgument)</code></pre>
+<p>Creates a runtime path resolver for process <code>executableArgument</code> (<code>argv[0]</code>).</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.failure">
+<h3><span class="kind">method</span> BtrccRuntimePaths.failure</h3>
+<pre class="signature"><code>private BtrccDataPaths failure(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.hasPathSeparator">
+<h3><span class="kind">method</span> BtrccRuntimePaths.hasPathSeparator</h3>
+<pre class="signature"><code>private bool hasPathSeparator(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.canonicalFile">
+<h3><span class="kind">method</span> BtrccRuntimePaths.canonicalFile</h3>
+<pre class="signature"><code>private string canonicalFile(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.resolveExplicitExecutable">
+<h3><span class="kind">method</span> BtrccRuntimePaths.resolveExplicitExecutable</h3>
+<pre class="signature"><code>private string resolveExplicitExecutable(string argv0)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.resolvePathExecutable">
+<h3><span class="kind">method</span> BtrccRuntimePaths.resolvePathExecutable</h3>
+<pre class="signature"><code>private string resolvePathExecutable(string argv0)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.resolveExecutable">
+<h3><span class="kind">method</span> BtrccRuntimePaths.resolveExecutable</h3>
+<pre class="signature"><code>private string resolveExecutable(string argv0)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.validateRoot">
+<h3><span class="kind">method</span> BtrccRuntimePaths.validateRoot</h3>
+<pre class="signature"><code>private BtrccDataPaths validateRoot(string root, string source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.fromEnvironment">
+<h3><span class="kind">method</span> BtrccRuntimePaths.fromEnvironment</h3>
+<pre class="signature"><code>private BtrccDataPaths fromEnvironment(char* configuredRaw)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.resolve">
+<h3><span class="kind">method</span> BtrccRuntimePaths.resolve</h3>
+<pre class="signature"><code>public BtrccDataPaths resolve()</code></pre>
+<p>Resolves and validates the grammar and stdlib paths for this compiler invocation.</p>
+</section>
+<section class="symbol" id="BtrccRuntimePaths.executablePath">
+<h3><span class="kind">method</span> BtrccRuntimePaths.executablePath</h3>
+<pre class="signature"><code>public string executablePath()</code></pre>
+<p>Resolves <code>argv[0]</code> to a canonical absolute executable path.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccCommandLine">
+<h2><span class="kind">class</span> BtrccCommandLine</h2>
+<pre class="signature"><code>class BtrccCommandLine</code></pre>
+<p>Parses and validates command-line flags and positional arguments for <code>btrcc</code>.</p>
+<section class="symbol" id="BtrccCommandLine.arguments">
+<h3><span class="kind">field</span> BtrccCommandLine.arguments</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; arguments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.targetRepeated">
+<h3><span class="kind">field</span> BtrccCommandLine.targetRepeated</h3>
+<pre class="signature"><code>private bool targetRepeated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.gpuTargetGiven">
+<h3><span class="kind">field</span> BtrccCommandLine.gpuTargetGiven</h3>
+<pre class="signature"><code>private bool gpuTargetGiven</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.gpuTargetRepeated">
+<h3><span class="kind">field</span> BtrccCommandLine.gpuTargetRepeated</h3>
+<pre class="signature"><code>private bool gpuTargetRepeated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.BtrccCommandLine">
+<h3><span class="kind">constructor</span> BtrccCommandLine.BtrccCommandLine</h3>
+<pre class="signature"><code>public BtrccCommandLine(Vector&lt;string&gt; arguments)</code></pre>
+<p>Creates a command-line parser for raw <code>arguments</code>.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.argument">
+<h3><span class="kind">method</span> BtrccCommandLine.argument</h3>
+<pre class="signature"><code>public string argument(int index)</code></pre>
+<p>Returns the raw command-line argument at <code>index</code>.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.usage">
+<h3><span class="kind">method</span> BtrccCommandLine.usage</h3>
+<pre class="signature"><code>public string usage()</code></pre>
+<p>Returns the formatted CLI usage help text for <code>btrcc</code>.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.selectTarget">
+<h3><span class="kind">method</span> BtrccCommandLine.selectTarget</h3>
+<pre class="signature"><code>public string selectTarget(BtrccOptions options)</code></pre>
+<p>Canonicalizes <code>--target</code> or selects the host target, returning a diagnostic on error.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.selectGpuTarget">
+<h3><span class="kind">method</span> BtrccCommandLine.selectGpuTarget</h3>
+<pre class="signature"><code>public string selectGpuTarget(BtrccOptions options)</code></pre>
+<p>Validates and normalizes <code>--gpu-target</code> against the selected compile target.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.invalid">
+<h3><span class="kind">method</span> BtrccCommandLine.invalid</h3>
+<pre class="signature"><code>private BtrccOptions invalid(BtrccOptions options, string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccCommandLine.parse">
+<h3><span class="kind">method</span> BtrccCommandLine.parse</h3>
+<pre class="signature"><code>public BtrccOptions parse()</code></pre>
+<p>Parses all CLI options and returns a <code>BtrccOptions</code> record.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccPathIdentity">
+<h2><span class="kind">class</span> BtrccPathIdentity</h2>
+<pre class="signature"><code>class BtrccPathIdentity</code></pre>
+<p>Captures canonical path and file metadata for alias detection without opening devices.</p>
+<section class="symbol" id="BtrccPathIdentity.path">
+<h3><span class="kind">field</span> BtrccPathIdentity.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPathIdentity.snapshot">
+<h3><span class="kind">field</span> BtrccPathIdentity.snapshot</h3>
+<pre class="signature"><code>public FileSnapshot? snapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPathIdentity.diagnostic">
+<h3><span class="kind">field</span> BtrccPathIdentity.diagnostic</h3>
+<pre class="signature"><code>public string diagnostic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPathIdentity.BtrccPathIdentity">
+<h3><span class="kind">constructor</span> BtrccPathIdentity.BtrccPathIdentity</h3>
+<pre class="signature"><code>public BtrccPathIdentity(string requested, Map&lt;string, string&gt;? directories = null)</code></pre>
+<p>Resolves <code>requested</code> using an optional memoized parent directory map.</p>
+</section>
+<section class="symbol" id="BtrccPathIdentity.resolveThroughParent">
+<h3><span class="kind">method</span> BtrccPathIdentity.resolveThroughParent</h3>
+<pre class="signature"><code>private bool resolveThroughParent(string requested, Map&lt;string, string&gt; directories)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPathIdentity.aliases">
+<h3><span class="kind">method</span> BtrccPathIdentity.aliases</h3>
+<pre class="signature"><code>public bool aliases(BtrccPathIdentity other)</code></pre>
+<p>Reports whether this path and <code>other</code> resolve to the same destination or file.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccOutputPaths">
+<h2><span class="kind">class</span> BtrccOutputPaths</h2>
+<pre class="signature"><code>class BtrccOutputPaths</code></pre>
+<p>Validates that requested outputs are distinct and do not alias any compilation input.</p>
+<section class="symbol" id="BtrccOutputPaths.validate">
+<h3><span class="kind">method</span> BtrccOutputPaths.validate</h3>
+<pre class="signature"><code>public string validate(Vector&lt;string&gt; requested, Vector&lt;string&gt; inputs)</code></pre>
+<p>Checks <code>requested</code> output paths against each other and <code>inputs</code>, returning a diagnostic or <code>&quot;&quot;</code>.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccPublicationLocks">
+<h2><span class="kind">class</span> BtrccPublicationLocks</h2>
+<pre class="signature"><code>class BtrccPublicationLocks</code></pre>
+<p>Acquires and validates advisory directory locks covering all output destinations.</p>
+<section class="symbol" id="BtrccPublicationLocks.locks">
+<h3><span class="kind">field</span> BtrccPublicationLocks.locks</h3>
+<pre class="signature"><code>private Vector&lt;AdvisoryFileLock&gt; locks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.directories">
+<h3><span class="kind">field</span> BtrccPublicationLocks.directories</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPathIdentity&gt; directories</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.outputs">
+<h3><span class="kind">field</span> BtrccPublicationLocks.outputs</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPathIdentity&gt; outputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.parents">
+<h3><span class="kind">field</span> BtrccPublicationLocks.parents</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPathIdentity&gt; parents</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.acquire">
+<h3><span class="kind">method</span> BtrccPublicationLocks.acquire</h3>
+<pre class="signature"><code>public string acquire(Vector&lt;string&gt; requested)</code></pre>
+<p>Freezes resolved output destinations and acquires directory locks in deterministic order.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.destinations">
+<h3><span class="kind">method</span> BtrccPublicationLocks.destinations</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; destinations()</code></pre>
+<p>Returns the frozen destination paths covered by the held locks.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.validate">
+<h3><span class="kind">method</span> BtrccPublicationLocks.validate</h3>
+<pre class="signature"><code>public string validate(Vector&lt;string&gt; requested, Vector&lt;string&gt; inputs, Vector&lt;string&gt; ownedJournals = [])</code></pre>
+<p>Revalidates output paths and parent directories under held locks before writing.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.close">
+<h3><span class="kind">method</span> BtrccPublicationLocks.close</h3>
+<pre class="signature"><code>public string close()</code></pre>
+<p>Releases all held advisory directory locks.</p>
+</section>
+<section class="symbol" id="BtrccPublicationLocks.__del__">
+<h3><span class="kind">method</span> BtrccPublicationLocks.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Releases any remaining locks when the lock set is destroyed.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccPublicationTarget">
+<h2><span class="kind">class</span> BtrccPublicationTarget</h2>
+<pre class="signature"><code>class BtrccPublicationTarget</code></pre>
+<p>Describes one authorized regular-file publication destination and optional retirement digest.</p>
+<section class="symbol" id="BtrccPublicationTarget.path">
+<h3><span class="kind">field</span> BtrccPublicationTarget.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationTarget.absent">
+<h3><span class="kind">field</span> BtrccPublicationTarget.absent</h3>
+<pre class="signature"><code>public bool absent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationTarget.previousDigest">
+<h3><span class="kind">field</span> BtrccPublicationTarget.previousDigest</h3>
+<pre class="signature"><code>public string previousDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPublicationTarget.BtrccPublicationTarget">
+<h3><span class="kind">constructor</span> BtrccPublicationTarget.BtrccPublicationTarget</h3>
+<pre class="signature"><code>public BtrccPublicationTarget(string path, bool absent = false, string previousDigest = &quot;&quot;)</code></pre>
+<p>Creates a publication target for <code>path</code>, marking retirement when <code>absent</code> is true.</p>
+</section>
+</section>
+<section class="symbol" id="IBtrccPublicationGuard">
+<h2><span class="kind">interface</span> IBtrccPublicationGuard</h2>
+<pre class="signature"><code>interface IBtrccPublicationGuard</code></pre>
+<p>Callback interface verifying that a caller still owns durable publication authority.</p>
+<section class="symbol" id="IBtrccPublicationGuard.validatePublicationAuthority">
+<h3><span class="kind">method</span> IBtrccPublicationGuard.validatePublicationAuthority</h3>
+<pre class="signature"><code>void validatePublicationAuthority()</code></pre>
+<p>Asserts that durable publication authority is still held, throwing if lost.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccFilePublication">
+<h2><span class="kind">class</span> BtrccFilePublication</h2>
+<pre class="signature"><code>class BtrccFilePublication</code></pre>
+<p>Transactionally stages, journals, recovers, and publishes regular output files.</p>
+<section class="symbol" id="BtrccFilePublication.name">
+<h3><span class="kind">field</span> BtrccFilePublication.name</h3>
+<pre class="signature"><code>private string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.directory">
+<h3><span class="kind">field</span> BtrccFilePublication.directory</h3>
+<pre class="signature"><code>private string directory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.targets">
+<h3><span class="kind">field</span> BtrccFilePublication.targets</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPublicationTarget&gt; targets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.prior">
+<h3><span class="kind">field</span> BtrccFilePublication.prior</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPublicationTarget&gt; prior</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.inputs">
+<h3><span class="kind">field</span> BtrccFilePublication.inputs</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; inputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.paths">
+<h3><span class="kind">field</span> BtrccFilePublication.paths</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; paths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.locks">
+<h3><span class="kind">field</span> BtrccFilePublication.locks</h3>
+<pre class="signature"><code>private BtrccPublicationLocks locks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.transactionLock">
+<h3><span class="kind">field</span> BtrccFilePublication.transactionLock</h3>
+<pre class="signature"><code>private AdvisoryFileLock? transactionLock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.guard">
+<h3><span class="kind">field</span> BtrccFilePublication.guard</h3>
+<pre class="signature"><code>private IBtrccPublicationGuard? guard</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.BtrccFilePublication">
+<h3><span class="kind">constructor</span> BtrccFilePublication.BtrccFilePublication</h3>
+<pre class="signature"><code>public BtrccFilePublication(string name, Vector&lt;BtrccPublicationTarget&gt; targets, Vector&lt;string&gt; inputs, Vector&lt;BtrccPublicationTarget&gt; prior = [], Vector&lt;string&gt; requested = [], IBtrccPublicationGuard? guard = null)</code></pre>
+<p>Creates a transactional file publication for <code>name</code>, <code>targets</code>, and protected <code>inputs</code>.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.validateInventory">
+<h3><span class="kind">method</span> BtrccFilePublication.validateInventory</h3>
+<pre class="signature"><code>private void validateInventory(Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.directories">
+<h3><span class="kind">method</span> BtrccFilePublication.directories</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; directories(Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.control">
+<h3><span class="kind">method</span> BtrccFilePublication.control</h3>
+<pre class="signature"><code>private string control(string parent, string suffix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.stage">
+<h3><span class="kind">method</span> BtrccFilePublication.stage</h3>
+<pre class="signature"><code>private string stage(Vector&lt;BtrccPublicationTarget&gt; inventory, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.backup">
+<h3><span class="kind">method</span> BtrccFilePublication.backup</h3>
+<pre class="signature"><code>private string backup(Vector&lt;BtrccPublicationTarget&gt; inventory, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.journals">
+<h3><span class="kind">method</span> BtrccFilePublication.journals</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; journals(Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.ownedJournals">
+<h3><span class="kind">method</span> BtrccFilePublication.ownedJournals</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; ownedJournals()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.exists">
+<h3><span class="kind">method</span> BtrccFilePublication.exists</h3>
+<pre class="signature"><code>private bool exists(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.sync">
+<h3><span class="kind">method</span> BtrccFilePublication.sync</h3>
+<pre class="signature"><code>private void sync(string path, bool directory = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.remove">
+<h3><span class="kind">method</span> BtrccFilePublication.remove</h3>
+<pre class="signature"><code>private void remove(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.move">
+<h3><span class="kind">method</span> BtrccFilePublication.move</h3>
+<pre class="signature"><code>private void move(string source, string destination)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.closeSnapshot">
+<h3><span class="kind">method</span> BtrccFilePublication.closeSnapshot</h3>
+<pre class="signature"><code>private void closeSnapshot(RegularFileSnapshot file, string path, string primary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.read">
+<h3><span class="kind">method</span> BtrccFilePublication.read</h3>
+<pre class="signature"><code>private Bytes read(string path, long long maximumBytes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.fileDigest">
+<h3><span class="kind">method</span> BtrccFilePublication.fileDigest</h3>
+<pre class="signature"><code>private string fileDigest(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.record">
+<h3><span class="kind">method</span> BtrccFilePublication.record</h3>
+<pre class="signature"><code>private JSONValue record(Vector&lt;BtrccPublicationTarget&gt; inventory, string state, Vector&lt;bool&gt; previous)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.keys">
+<h3><span class="kind">method</span> BtrccFilePublication.keys</h3>
+<pre class="signature"><code>private bool keys(JSONValue value, Vector&lt;string&gt; expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.readJournalRecord">
+<h3><span class="kind">method</span> BtrccFilePublication.readJournalRecord</h3>
+<pre class="signature"><code>private JSONValue readJournalRecord(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.validateJournal">
+<h3><span class="kind">method</span> BtrccFilePublication.validateJournal</h3>
+<pre class="signature"><code>private void validateJournal(JSONValue record, string path, Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.readJournal">
+<h3><span class="kind">method</span> BtrccFilePublication.readJournal</h3>
+<pre class="signature"><code>private JSONValue readJournal(string path, Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.writeJournal">
+<h3><span class="kind">method</span> BtrccFilePublication.writeJournal</h3>
+<pre class="signature"><code>private void writeJournal(string path, JSONValue record)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.restore">
+<h3><span class="kind">method</span> BtrccFilePublication.restore</h3>
+<pre class="signature"><code>private void restore(Vector&lt;BtrccPublicationTarget&gt; inventory, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.recoverLocked">
+<h3><span class="kind">method</span> BtrccFilePublication.recoverLocked</h3>
+<pre class="signature"><code>private void recoverLocked(Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.matches">
+<h3><span class="kind">method</span> BtrccFilePublication.matches</h3>
+<pre class="signature"><code>private bool matches(Vector&lt;BtrccPublicationTarget&gt; inventory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.validate">
+<h3><span class="kind">method</span> BtrccFilePublication.validate</h3>
+<pre class="signature"><code>private void validate()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.acquire">
+<h3><span class="kind">method</span> BtrccFilePublication.acquire</h3>
+<pre class="signature"><code>private void acquire()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.recoverInventories">
+<h3><span class="kind">method</span> BtrccFilePublication.recoverInventories</h3>
+<pre class="signature"><code>private void recoverInventories()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.recover">
+<h3><span class="kind">method</span> BtrccFilePublication.recover</h3>
+<pre class="signature"><code>public void recover()</code></pre>
+<p>Acquires directory and transaction locks and recovers any interrupted publication journals.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.replaceInventory">
+<h3><span class="kind">method</span> BtrccFilePublication.replaceInventory</h3>
+<pre class="signature"><code>public void replaceInventory(Vector&lt;BtrccPublicationTarget&gt; targets)</code></pre>
+<p>Updates the authorized target inventory under held locks while preserving the anchor.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.contentMatches">
+<h3><span class="kind">method</span> BtrccFilePublication.contentMatches</h3>
+<pre class="signature"><code>private bool contentMatches(RegularFileSnapshot file, string expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.modeMatches">
+<h3><span class="kind">method</span> BtrccFilePublication.modeMatches</h3>
+<pre class="signature"><code>private bool modeMatches(string path, int expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.retain">
+<h3><span class="kind">method</span> BtrccFilePublication.retain</h3>
+<pre class="signature"><code>public bool retain(Vector&lt;string&gt; contents, Vector&lt;int&gt; modes)</code></pre>
+<p>Verifies whether existing destinations already match <code>contents</code> and <code>modes</code> without rewriting.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.unchangedRevision">
+<h3><span class="kind">method</span> BtrccFilePublication.unchangedRevision</h3>
+<pre class="signature"><code>private FileSnapshot? unchangedRevision(string path, string expected, int mode)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.validatePrepared">
+<h3><span class="kind">method</span> BtrccFilePublication.validatePrepared</h3>
+<pre class="signature"><code>private void validatePrepared(Vector&lt;string&gt; contents, Vector&lt;int&gt; modes, Vector&lt;FileSnapshot?&gt; kept)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.publish">
+<h3><span class="kind">method</span> BtrccFilePublication.publish</h3>
+<pre class="signature"><code>public void publish(Vector&lt;string&gt; contents, Vector&lt;int&gt; modes)</code></pre>
+<p>Stages <code>contents</code> with <code>modes</code>, journals the batch, and atomically replaces all destinations.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.releaseLocks">
+<h3><span class="kind">method</span> BtrccFilePublication.releaseLocks</h3>
+<pre class="signature"><code>public string releaseLocks()</code></pre>
+<p>Releases transaction and directory locks, returning any cleanup diagnostic.</p>
+</section>
+<section class="symbol" id="BtrccFilePublication.__del__">
+<h3><span class="kind">method</span> BtrccFilePublication.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Releases locks on destruction as a best-effort fallback.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccArtifactPublisher">
+<h2><span class="kind">class</span> BtrccArtifactPublisher</h2>
+<pre class="signature"><code>class BtrccArtifactPublisher implements IArtifactPublisher</code></pre>
+<p>Implements <code>IArtifactPublisher</code> on top of <code>BtrccFilePublication</code>.</p>
+<section class="symbol" id="BtrccArtifactPublisher.publish">
+<h3><span class="kind">method</span> BtrccArtifactPublisher.publish</h3>
+<pre class="signature"><code>public void publish(string name, Vector&lt;string&gt; destinations, Vector&lt;string&gt; contents, Vector&lt;int&gt; modes)</code></pre>
+<p>Publishes archive payloads and manifest under directory and transaction locks.</p>
+</section>
+<section class="symbol" id="BtrccArtifactPublisher.publicationInProgress">
+<h3><span class="kind">method</span> BtrccArtifactPublisher.publicationInProgress</h3>
+<pre class="signature"><code>public bool publicationInProgress(string directory, string name)</code></pre>
+<p>Reports whether a publication journal for <code>name</code> currently exists in <code>directory</code>.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccArtifactDigest">
+<h2><span class="kind">class</span> BtrccArtifactDigest</h2>
+<pre class="signature"><code>class BtrccArtifactDigest</code></pre>
+<p>Pairs an owned artifact payload string with its computed SHA-256 digest.</p>
+<section class="symbol" id="BtrccArtifactDigest.content">
+<h3><span class="kind">field</span> BtrccArtifactDigest.content</h3>
+<pre class="signature"><code>private string content</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigest.digest">
+<h3><span class="kind">field</span> BtrccArtifactDigest.digest</h3>
+<pre class="signature"><code>private string digest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigest.BtrccArtifactDigest">
+<h3><span class="kind">constructor</span> BtrccArtifactDigest.BtrccArtifactDigest</h3>
+<pre class="signature"><code>public BtrccArtifactDigest(string content, ISHA256Digest? provider = null)</code></pre>
+<p>Computes and stores the SHA-256 digest of <code>content</code> using optional <code>provider</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigest.matches">
+<h3><span class="kind">method</span> BtrccArtifactDigest.matches</h3>
+<pre class="signature"><code>public bool matches(string content)</code></pre>
+<p>Reports whether this entry's stored content equals <code>content</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigest.value">
+<h3><span class="kind">method</span> BtrccArtifactDigest.value</h3>
+<pre class="signature"><code>public string value()</code></pre>
+<p>Returns the cached lowercase hex SHA-256 digest.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccArtifactDigests">
+<h2><span class="kind">class</span> BtrccArtifactDigests</h2>
+<pre class="signature"><code>class BtrccArtifactDigests</code></pre>
+<p>Caches artifact digests by output slot across one compilation's cache and publication steps.</p>
+<section class="symbol" id="BtrccArtifactDigests.entries">
+<h3><span class="kind">field</span> BtrccArtifactDigests.entries</h3>
+<pre class="signature"><code>private Map&lt;int, BtrccArtifactDigest&gt; entries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigests.provider">
+<h3><span class="kind">field</span> BtrccArtifactDigests.provider</h3>
+<pre class="signature"><code>private ISHA256Digest? provider</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigests.BtrccArtifactDigests">
+<h3><span class="kind">constructor</span> BtrccArtifactDigests.BtrccArtifactDigests</h3>
+<pre class="signature"><code>public BtrccArtifactDigests(ISHA256Digest? provider = null)</code></pre>
+<p>Creates an artifact digest cache backed by an optional SHA-256 <code>provider</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigests.digest">
+<h3><span class="kind">method</span> BtrccArtifactDigests.digest</h3>
+<pre class="signature"><code>public string digest(int slot, string content)</code></pre>
+<p>Returns the SHA-256 digest of <code>content</code> at <code>slot</code>, recomputing if the payload changed.</p>
+</section>
+<section class="symbol" id="BtrccArtifactDigests.clear">
+<h3><span class="kind">method</span> BtrccArtifactDigests.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Drops all cached slot digests.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccGenerationOwner">
+<h2><span class="kind">class</span> BtrccGenerationOwner</h2>
+<pre class="signature"><code>class BtrccGenerationOwner implements IBtrccPublicationGuard</code></pre>
+<p>Owns durable cross-process output generation manifests and stale-unit retirement.</p>
+<section class="symbol" id="BtrccGenerationOwner.root">
+<h3><span class="kind">field</span> BtrccGenerationOwner.root</h3>
+<pre class="signature"><code>private PrivateDirectory? root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.entry">
+<h3><span class="kind">field</span> BtrccGenerationOwner.entry</h3>
+<pre class="signature"><code>private PrivateDirectory? entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.lease">
+<h3><span class="kind">field</span> BtrccGenerationOwner.lease</h3>
+<pre class="signature"><code>private ExclusiveFileLease? lease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.anchor">
+<h3><span class="kind">field</span> BtrccGenerationOwner.anchor</h3>
+<pre class="signature"><code>private string anchor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.owned">
+<h3><span class="kind">field</span> BtrccGenerationOwner.owned</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPublicationTarget&gt; owned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.intent">
+<h3><span class="kind">field</span> BtrccGenerationOwner.intent</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPublicationTarget&gt; intent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.authority">
+<h3><span class="kind">field</span> BtrccGenerationOwner.authority</h3>
+<pre class="signature"><code>private string authority</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.committedDigest">
+<h3><span class="kind">field</span> BtrccGenerationOwner.committedDigest</h3>
+<pre class="signature"><code>private string committedDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.sourceFiles">
+<h3><span class="kind">field</span> BtrccGenerationOwner.sourceFiles</h3>
+<pre class="signature"><code>private FeSourceFileReader? sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.artifactDigests">
+<h3><span class="kind">field</span> BtrccGenerationOwner.artifactDigests</h3>
+<pre class="signature"><code>private BtrccArtifactDigests? artifactDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.BtrccGenerationOwner">
+<h3><span class="kind">constructor</span> BtrccGenerationOwner.BtrccGenerationOwner</h3>
+<pre class="signature"><code>public BtrccGenerationOwner(FeSourceFileReader? sourceFiles = null, BtrccArtifactDigests? artifactDigests = null)</code></pre>
+<p>Creates a generation owner optionally sharing source snapshots and artifact digests.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.payloadDigest">
+<h3><span class="kind">method</span> BtrccGenerationOwner.payloadDigest</h3>
+<pre class="signature"><code>private string payloadDigest(int slot, string content)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.statePath">
+<h3><span class="kind">method</span> BtrccGenerationOwner.statePath</h3>
+<pre class="signature"><code>private string statePath()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.keys">
+<h3><span class="kind">method</span> BtrccGenerationOwner.keys</h3>
+<pre class="signature"><code>private bool keys(JSONValue value, Vector&lt;string&gt; expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.outputPath">
+<h3><span class="kind">method</span> BtrccGenerationOwner.outputPath</h3>
+<pre class="signature"><code>private bool outputPath(string path, Map&lt;string, string&gt;? memo = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.digest">
+<h3><span class="kind">method</span> BtrccGenerationOwner.digest</h3>
+<pre class="signature"><code>private bool digest(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.validateCommitted">
+<h3><span class="kind">method</span> BtrccGenerationOwner.validateCommitted</h3>
+<pre class="signature"><code>private string validateCommitted(ExclusiveFileLease lease)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.acquire">
+<h3><span class="kind">method</span> BtrccGenerationOwner.acquire</h3>
+<pre class="signature"><code>public string acquire(string primary, Vector&lt;string&gt; requested)</code></pre>
+<p>Acquires the exclusive owner lease for <code>primary</code> and validates its generation state.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.validate">
+<h3><span class="kind">method</span> BtrccGenerationOwner.validate</h3>
+<pre class="signature"><code>public string validate()</code></pre>
+<p>Verifies that the owner lease and recorded source inputs remain unchanged.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.validatePublicationAuthority">
+<h3><span class="kind">method</span> BtrccGenerationOwner.validatePublicationAuthority</h3>
+<pre class="signature"><code>public void validatePublicationAuthority()</code></pre>
+<p>Asserts that durable publication authority is still held, throwing if lost.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.publicationTargets">
+<h3><span class="kind">method</span> BtrccGenerationOwner.publicationTargets</h3>
+<pre class="signature"><code>private Vector&lt;BtrccPublicationTarget&gt; publicationTargets(Vector&lt;string&gt; destinations, string committed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.clearIntent">
+<h3><span class="kind">method</span> BtrccGenerationOwner.clearIntent</h3>
+<pre class="signature"><code>private void clearIntent(ExclusiveFileLease lease)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.publish">
+<h3><span class="kind">method</span> BtrccGenerationOwner.publish</h3>
+<pre class="signature"><code>public string publish(Vector&lt;string&gt; requested, Vector&lt;string&gt; contents, Vector&lt;string&gt; roles, Vector&lt;string&gt; inputs)</code></pre>
+<p>Publishes <code>contents</code> to <code>requested</code>, retiring obsolete secondary outputs from prior generations.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.close">
+<h3><span class="kind">method</span> BtrccGenerationOwner.close</h3>
+<pre class="signature"><code>public string close()</code></pre>
+<p>Releases the owner lease and private state directory handles.</p>
+</section>
+<section class="symbol" id="BtrccGenerationOwner.__del__">
+<h3><span class="kind">method</span> BtrccGenerationOwner.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Releases generation owner resources on destruction.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccPreparedOutputs">
+<h2><span class="kind">class</span> BtrccPreparedOutputs</h2>
+<pre class="signature"><code>class BtrccPreparedOutputs</code></pre>
+<p>Stages and publishes secondary-only outputs when primary output goes to stdout.</p>
+<section class="symbol" id="BtrccPreparedOutputs.candidates">
+<h3><span class="kind">field</span> BtrccPreparedOutputs.candidates</h3>
+<pre class="signature"><code>private Vector&lt;StagedFile&gt; candidates</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccPreparedOutputs.prepare">
+<h3><span class="kind">method</span> BtrccPreparedOutputs.prepare</h3>
+<pre class="signature"><code>public string prepare(Vector&lt;string&gt; destinations, Vector&lt;string&gt; contents)</code></pre>
+<p>Stages all secondary <code>contents</code> into temporary files beside <code>destinations</code>.</p>
+</section>
+<section class="symbol" id="BtrccPreparedOutputs.publish">
+<h3><span class="kind">method</span> BtrccPreparedOutputs.publish</h3>
+<pre class="signature"><code>public string publish()</code></pre>
+<p>Atomically moves each staged file into its destination.</p>
+</section>
+<section class="symbol" id="BtrccPreparedOutputs.discard">
+<h3><span class="kind">method</span> BtrccPreparedOutputs.discard</h3>
+<pre class="signature"><code>public string discard()</code></pre>
+<p>Removes any unpublished staged files.</p>
+</section>
+<section class="symbol" id="BtrccPreparedOutputs.__del__">
+<h3><span class="kind">method</span> BtrccPreparedOutputs.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Discards remaining staged files on destruction.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccDirectiveCache">
+<h2><span class="kind">class</span> BtrccDirectiveCache</h2>
+<pre class="signature"><code>class BtrccDirectiveCache implements FeDirectiveCache</code></pre>
+<p>Persists preprocessor directive scan ranges keyed by source and compiler identity.</p>
+<section class="symbol" id="BtrccDirectiveCache.directory">
+<h3><span class="kind">field</span> BtrccDirectiveCache.directory</h3>
+<pre class="signature"><code>private string directory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.compilerIdentity">
+<h3><span class="kind">field</span> BtrccDirectiveCache.compilerIdentity</h3>
+<pre class="signature"><code>private string compilerIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.compilerDigest">
+<h3><span class="kind">field</span> BtrccDirectiveCache.compilerDigest</h3>
+<pre class="signature"><code>private string compilerDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.grammarText">
+<h3><span class="kind">field</span> BtrccDirectiveCache.grammarText</h3>
+<pre class="signature"><code>private string grammarText</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.grammarDigest">
+<h3><span class="kind">field</span> BtrccDirectiveCache.grammarDigest</h3>
+<pre class="signature"><code>private string grammarDigest</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.root">
+<h3><span class="kind">field</span> BtrccDirectiveCache.root</h3>
+<pre class="signature"><code>private PrivateDirectory? root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.lease">
+<h3><span class="kind">field</span> BtrccDirectiveCache.lease</h3>
+<pre class="signature"><code>private ExclusiveFileLease? lease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.BtrccDirectiveCache">
+<h3><span class="kind">constructor</span> BtrccDirectiveCache.BtrccDirectiveCache</h3>
+<pre class="signature"><code>public BtrccDirectiveCache(string directory, string compilerIdentity)</code></pre>
+<p>Creates a directive cache rooted at <code>directory</code> for <code>compilerIdentity</code>.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.close">
+<h3><span class="kind">method</span> BtrccDirectiveCache.close</h3>
+<pre class="signature"><code>private bool close()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.key">
+<h3><span class="kind">method</span> BtrccDirectiveCache.key</h3>
+<pre class="signature"><code>private string key(string source, string grammar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.openRoot">
+<h3><span class="kind">method</span> BtrccDirectiveCache.openRoot</h3>
+<pre class="signature"><code>private PrivateDirectory? openRoot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.open">
+<h3><span class="kind">method</span> BtrccDirectiveCache.open</h3>
+<pre class="signature"><code>private bool open(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.read">
+<h3><span class="kind">method</span> BtrccDirectiveCache.read</h3>
+<pre class="signature"><code>private Vector&lt;FeDirectiveRange&gt;? read(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.load">
+<h3><span class="kind">method</span> BtrccDirectiveCache.load</h3>
+<pre class="signature"><code>public Vector&lt;FeDirectiveRange&gt;? load(string source, string grammar)</code></pre>
+<p>Loads cached directive ranges for <code>source</code> and <code>grammar</code>, or returns null on miss.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.store">
+<h3><span class="kind">method</span> BtrccDirectiveCache.store</h3>
+<pre class="signature"><code>public void store(string source, string grammar, Vector&lt;FeDirectiveRange&gt; ranges)</code></pre>
+<p>Persists scanned directive <code>ranges</code> for <code>source</code> and <code>grammar</code>.</p>
+</section>
+<section class="symbol" id="BtrccDirectiveCache.__del__">
+<h3><span class="kind">method</span> BtrccDirectiveCache.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Closes any open cache directory and lease handles on destruction.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity">
+<h2><span class="kind">class</span> BtrccCompilerIdentity</h2>
+<pre class="signature"><code>class BtrccCompilerIdentity</code></pre>
+<p>Computes compiler and resource provenance identities for persistent caches.</p>
+<section class="symbol" id="BtrccCompilerIdentity.resources">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.resources</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; resources()</code></pre>
+<p>Returns the relative data-root files included in the compiler cache identity.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.digest">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.digest</h3>
+<pre class="signature"><code>class bool digest(string value)</code></pre>
+<p>Reports whether <code>value</code> is a 64-character lowercase hex SHA-256 digest.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.fromReceipt">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.fromReceipt</h3>
+<pre class="signature"><code>class string fromReceipt(string text, string binaryDigest, Map&lt;string, string&gt; resources)</code></pre>
+<p>Verifies a <code>.compiler-build</code> receipt against the binary and resources, falling back if stale.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.binaryIdentity">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.binaryIdentity</h3>
+<pre class="signature"><code>class string binaryIdentity(string binaryDigest, Map&lt;string, string&gt; resources)</code></pre>
+<p>Hashes <code>binaryDigest</code> together with the compiler's data-root <code>resources</code>.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.readReceipt">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.readReceipt</h3>
+<pre class="signature"><code>class string readReceipt(string path)</code></pre>
+<p>Reads a bounded <code>.compiler-build</code> receipt file, or returns <code>&quot;&quot;</code> if absent.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.resolve">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.resolve</h3>
+<pre class="signature"><code>class string resolve(string executable, string binaryDigest, string dataRoot, FeSourceFileReader files)</code></pre>
+<p>Resolves the active compiler identity from the executable, receipt, and <code>dataRoot</code>.</p>
+</section>
+<section class="symbol" id="BtrccCompilerIdentity.moduleKey">
+<h3><span class="kind">method</span> BtrccCompilerIdentity.moduleKey</h3>
+<pre class="signature"><code>class string moduleKey(string compiler, string identity)</code></pre>
+<p>Hashes <code>compiler</code> identity and unit <code>identity</code> into a module-cache key.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccArtifactCache">
+<h2><span class="kind">class</span> BtrccArtifactCache</h2>
+<pre class="signature"><code>class BtrccArtifactCache implements IBtrccArtifactCache</code></pre>
+<p>Persists whole-program emitted C and verified module-unit payloads on disk.</p>
+<section class="symbol" id="BtrccArtifactCache.directory">
+<h3><span class="kind">field</span> BtrccArtifactCache.directory</h3>
+<pre class="signature"><code>private string directory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.moduleDirectory">
+<h3><span class="kind">field</span> BtrccArtifactCache.moduleDirectory</h3>
+<pre class="signature"><code>private string moduleDirectory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.compilerIdentity">
+<h3><span class="kind">field</span> BtrccArtifactCache.compilerIdentity</h3>
+<pre class="signature"><code>private string compilerIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.moduleIdentity">
+<h3><span class="kind">field</span> BtrccArtifactCache.moduleIdentity</h3>
+<pre class="signature"><code>private string moduleIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.sourceFiles">
+<h3><span class="kind">field</span> BtrccArtifactCache.sourceFiles</h3>
+<pre class="signature"><code>private FeSourceFileReader sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.unitsPrefix">
+<h3><span class="kind">field</span> BtrccArtifactCache.unitsPrefix</h3>
+<pre class="signature"><code>private string unitsPrefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.root">
+<h3><span class="kind">field</span> BtrccArtifactCache.root</h3>
+<pre class="signature"><code>private PrivateDirectory? root</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.moduleRoot">
+<h3><span class="kind">field</span> BtrccArtifactCache.moduleRoot</h3>
+<pre class="signature"><code>private PrivateDirectory? moduleRoot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.entry">
+<h3><span class="kind">field</span> BtrccArtifactCache.entry</h3>
+<pre class="signature"><code>private PrivateDirectory? entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.lease">
+<h3><span class="kind">field</span> BtrccArtifactCache.lease</h3>
+<pre class="signature"><code>private ExclusiveFileLease? lease</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.artifactDigests">
+<h3><span class="kind">field</span> BtrccArtifactCache.artifactDigests</h3>
+<pre class="signature"><code>private BtrccArtifactDigests? artifactDigests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.BtrccArtifactCache">
+<h3><span class="kind">constructor</span> BtrccArtifactCache.BtrccArtifactCache</h3>
+<pre class="signature"><code>public BtrccArtifactCache(string executable, FeSourceFileReader sourceFiles, string unitsPrefix, BtrccArtifactDigests? artifactDigests = null, string dataRoot = &quot;&quot;, string inputPath = &quot;&quot;)</code></pre>
+<p>Creates an artifact cache scoped to <code>executable</code>, <code>unitsPrefix</code>, and <code>inputPath</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.moduleCacheDirectory">
+<h3><span class="kind">method</span> BtrccArtifactCache.moduleCacheDirectory</h3>
+<pre class="signature"><code>class string moduleCacheDirectory(string configured, string inputPath)</code></pre>
+<p>Computes the on-disk directory storing persistent module-unit cache entries.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.directiveCache">
+<h3><span class="kind">method</span> BtrccArtifactCache.directiveCache</h3>
+<pre class="signature"><code>public FeDirectiveCache directiveCache()</code></pre>
+<p>Returns a <code>FeDirectiveCache</code> sharing this cache's parent directory and identity.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.close">
+<h3><span class="kind">method</span> BtrccArtifactCache.close</h3>
+<pre class="signature"><code>private bool close()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.openRoot">
+<h3><span class="kind">method</span> BtrccArtifactCache.openRoot</h3>
+<pre class="signature"><code>private PrivateDirectory? openRoot(bool module = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.key">
+<h3><span class="kind">method</span> BtrccArtifactCache.key</h3>
+<pre class="signature"><code>private string key(string identity, bool module = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.payloadDigest">
+<h3><span class="kind">method</span> BtrccArtifactCache.payloadDigest</h3>
+<pre class="signature"><code>private string payloadDigest(int slot, string content)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.open">
+<h3><span class="kind">method</span> BtrccArtifactCache.open</h3>
+<pre class="signature"><code>private bool open(string identity, bool validateInputs = true, bool module = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.readPayload">
+<h3><span class="kind">method</span> BtrccArtifactCache.readPayload</h3>
+<pre class="signature"><code>private string? readPayload(ExclusiveFileLease lease, string name, int slot, string digest, Vector&lt;int&gt; remaining)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.read">
+<h3><span class="kind">method</span> BtrccArtifactCache.read</h3>
+<pre class="signature"><code>private BtrccCompilationResult? read(string identity)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.load">
+<h3><span class="kind">method</span> BtrccArtifactCache.load</h3>
+<pre class="signature"><code>public BtrccCompilationResult? load(string identity)</code></pre>
+<p>Loads a verified whole-program compilation result for <code>identity</code>, or returns null on miss.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.write">
+<h3><span class="kind">method</span> BtrccArtifactCache.write</h3>
+<pre class="signature"><code>private void write(string identity, BtrccCompilationResult result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.store">
+<h3><span class="kind">method</span> BtrccArtifactCache.store</h3>
+<pre class="signature"><code>public void store(string identity, BtrccCompilationResult result)</code></pre>
+<p>Stores a successful compilation <code>result</code> under <code>identity</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.readModuleUnit">
+<h3><span class="kind">method</span> BtrccArtifactCache.readModuleUnit</h3>
+<pre class="signature"><code>private BtrccModuleUnitPayload? readModuleUnit(string identity, ExclusiveFileLease lease)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.loadModuleUnit">
+<h3><span class="kind">method</span> BtrccArtifactCache.loadModuleUnit</h3>
+<pre class="signature"><code>public BtrccModuleUnitPayload? loadModuleUnit(string identity)</code></pre>
+<p>Loads a verified module-unit payload for <code>identity</code>, or returns null on miss.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.writeModuleUnit">
+<h3><span class="kind">method</span> BtrccArtifactCache.writeModuleUnit</h3>
+<pre class="signature"><code>private void writeModuleUnit(string identity, BtrccModuleUnitPayload payload, ExclusiveFileLease lease)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.storeModuleUnit">
+<h3><span class="kind">method</span> BtrccArtifactCache.storeModuleUnit</h3>
+<pre class="signature"><code>public void storeModuleUnit(string identity, BtrccModuleUnitPayload payload)</code></pre>
+<p>Stores a module-unit <code>payload</code> under <code>identity</code>.</p>
+</section>
+<section class="symbol" id="BtrccArtifactCache.__del__">
+<h3><span class="kind">method</span> BtrccArtifactCache.__del__</h3>
+<pre class="signature"><code>public void __del__()</code></pre>
+<p>Closes open cache directory and lease handles on destruction.</p>
+</section>
+</section>
+<section class="symbol" id="BtrccDriver">
+<h2><span class="kind">class</span> BtrccDriver</h2>
+<pre class="signature"><code>class BtrccDriver</code></pre>
+<p>Top-level CLI driver wiring runtime discovery, caching, compilation, and publication.</p>
+<section class="symbol" id="BtrccDriver.commandLine">
+<h3><span class="kind">field</span> BtrccDriver.commandLine</h3>
+<pre class="signature"><code>private BtrccCommandLine commandLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.output">
+<h3><span class="kind">field</span> BtrccDriver.output</h3>
+<pre class="signature"><code>private BtrccOutput output</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.sourceFiles">
+<h3><span class="kind">field</span> BtrccDriver.sourceFiles</h3>
+<pre class="signature"><code>private FeSourceFileReader sourceFiles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.nativeHeaderReader">
+<h3><span class="kind">field</span> BtrccDriver.nativeHeaderReader</h3>
+<pre class="signature"><code>private FeNativeHeaderReader nativeHeaderReader</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.artifactDigestProvider">
+<h3><span class="kind">field</span> BtrccDriver.artifactDigestProvider</h3>
+<pre class="signature"><code>private ISHA256Digest? artifactDigestProvider</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.workerPools">
+<h3><span class="kind">field</span> BtrccDriver.workerPools</h3>
+<pre class="signature"><code>private IWorkerPoolFactory? workerPools</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.gpuMetallibCompiler">
+<h3><span class="kind">field</span> BtrccDriver.gpuMetallibCompiler</h3>
+<pre class="signature"><code>private GpuMetallibCompiler? gpuMetallibCompiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.BtrccDriver">
+<h3><span class="kind">constructor</span> BtrccDriver.BtrccDriver</h3>
+<pre class="signature"><code>public BtrccDriver(Vector&lt;string&gt; arguments, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, GpuMetallibCompiler? gpuMetallibCompiler = null)</code></pre>
+<p>Creates a compiler driver with CLI <code>arguments</code> and optional host service providers.</p>
+</section>
+<section class="symbol" id="BtrccDriver.fail">
+<h3><span class="kind">method</span> BtrccDriver.fail</h3>
+<pre class="signature"><code>private int fail(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.failWithUsage">
+<h3><span class="kind">method</span> BtrccDriver.failWithUsage</h3>
+<pre class="signature"><code>private int failWithUsage(string diagnostic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.writeLine">
+<h3><span class="kind">method</span> BtrccDriver.writeLine</h3>
+<pre class="signature"><code>private int writeLine(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.compileProgram">
+<h3><span class="kind">method</span> BtrccDriver.compileProgram</h3>
+<pre class="signature"><code>private BtrccCompilationResult compileProgram(GrammarInfo grammar, string stdlibDirectory, string source, string sourcePath, BtrccOptions options, IBtrccArtifactCache? cache, FeDirectiveCache? directiveCache, IBtrccPackageArchive? packageArchive, IBtrccStdlibArchive? stdlibArchive)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrccDriver.run">
+<h3><span class="kind">method</span> BtrccDriver.run</h3>
+<pre class="signature"><code>public int run()</code></pre>
+<p>Executes the CLI command and returns the process exit status.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

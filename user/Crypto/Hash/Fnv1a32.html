@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fnv1a32 · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li class="current"><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+<ul>
+<li><a href="../../Crypto/Hash/CRC32.html">CRC32</a></li>
+<li><a href="../../Crypto/Hash/Fnv1a32.html">Fnv1a32</a></li>
+<li><a href="../../Crypto/Hash/Hash.html">Hash</a></li>
+<li><a href="../../Crypto/Hash/NativeSHA256.html">NativeSHA256</a></li>
+<li><a href="../../Crypto/Hash/SHA256.html">SHA256</a></li>
+</ul>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Fnv1a32</h1>
+<p class="crumbs"><a href="../../Crypto/Hash/index.html">Crypto.Hash</a></p>
+<pre class="import"><code>import Library.Crypto.Hash.Fnv1a32;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>FNV-1a, a fast 32-bit hash for noticing that data changed.</p>
+<p><code>Fnv1a32</code> folds in bytes in the order they are appended. Integers and floats are appended least significant byte first, so a value does not depend on the host's byte order. FNV-1a is not cryptographic: collisions are easy to make on purpose, so use <code>SHA256</code> wherever an attacker could choose the input.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Crypto.Hash.Fnv1a32;
+
+Fnv1a32 empty = Fnv1a32();
+if (empty.value() != 0x811c9dc5u) { return 1; }
+Fnv1a32 hash = Fnv1a32();
+hash.appendBytes(Bytes.fromString(&quot;foobar&quot;));
+if (hash.value() != 0xbf9cf968u) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Fnv1a32"><code>Fnv1a32</code></a> <span class="kind">class</span> An incremental 32-bit FNV-1a hash.</li>
+</ul>
+<section class="symbol" id="Fnv1a32">
+<h2><span class="kind">class</span> Fnv1a32</h2>
+<pre class="signature"><code>class Fnv1a32</code></pre>
+<p>An incremental 32-bit FNV-1a hash.</p>
+<p class="see">See also: <a href="../../Crypto/Hash/SHA256.html"><code>SHA256</code></a></p>
+<section class="symbol" id="Fnv1a32.Fnv1a32">
+<h3><span class="kind">constructor</span> Fnv1a32.Fnv1a32</h3>
+<pre class="signature"><code>public Fnv1a32()</code></pre>
+<p>Starts at the FNV-1a offset basis, <code>0x811c9dc5</code>.</p>
+</section>
+<section class="symbol" id="Fnv1a32.appendByte">
+<h3><span class="kind">method</span> Fnv1a32.appendByte</h3>
+<pre class="signature"><code>public void appendByte(int value)</code></pre>
+<p>Folds in one byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the byte; only its low 8 bits are used</dd>
+</dl>
+</section>
+<section class="symbol" id="Fnv1a32.appendBytes">
+<h3><span class="kind">method</span> Fnv1a32.appendBytes</h3>
+<pre class="signature"><code>public void appendBytes(Bytes values)</code></pre>
+<p>Folds in every byte of <code>values</code>, first to last.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>values</code></dt><dd>the bytes, borrowed for the call; null appends nothing</dd>
+</dl>
+</section>
+<section class="symbol" id="Fnv1a32.appendUInt32">
+<h3><span class="kind">method</span> Fnv1a32.appendUInt32</h3>
+<pre class="signature"><code>public void appendUInt32(uint value)</code></pre>
+<p>Folds in a 32-bit value as four bytes, least significant first.</p>
+</section>
+<section class="symbol" id="Fnv1a32.appendFloat">
+<h3><span class="kind">method</span> Fnv1a32.appendFloat</h3>
+<pre class="signature"><code>public void appendFloat(float value)</code></pre>
+<p>Folds in the 32-bit pattern of a float, least significant byte first.</p>
+<p>The bits are hashed, not the number, so <code>0.0</code> and <code>-0.0</code> hash differently.</p>
+</section>
+<section class="symbol" id="Fnv1a32.value">
+<h3><span class="kind">method</span> Fnv1a32.value</h3>
+<pre class="signature"><code>public uint value()</code></pre>
+<p>The hash of everything appended so far.</p>
+<p>Reading the value does not end the hash; later appends continue it.</p>
+<h4>Returns</h4>
+<p>the 32-bit FNV-1a value</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

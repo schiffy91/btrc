@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.Generics · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.Generics</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#GenericUse"><code>GenericUse</code></a> <span class="kind">class</span> </li>
+<li><a href="#TemplateMethodCall"><code>TemplateMethodCall</code></a> <span class="kind">class</span> </li>
+<li><a href="#DeferredCallableMethodCall"><code>DeferredCallableMethodCall</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimePayloadRules"><code>RealtimePayloadRules</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimePayloadCheck"><code>RealtimePayloadCheck</code></a> <span class="kind">class</span> </li>
+<li><a href="#GenericSpecializer"><code>GenericSpecializer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="GenericUse">
+<h2><span class="kind">class</span> GenericUse</h2>
+<pre class="signature"><code>class GenericUse</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GenericUse.source">
+<h3><span class="kind">field</span> GenericUse.source</h3>
+<pre class="signature"><code>public string source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.target">
+<h3><span class="kind">field</span> GenericUse.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.growing">
+<h3><span class="kind">field</span> GenericUse.growing</h3>
+<pre class="signature"><code>public bool growing</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.line">
+<h3><span class="kind">field</span> GenericUse.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.col">
+<h3><span class="kind">field</span> GenericUse.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.generic">
+<h3><span class="kind">field</span> GenericUse.generic</h3>
+<pre class="signature"><code>public string generic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericUse.GenericUse">
+<h3><span class="kind">constructor</span> GenericUse.GenericUse</h3>
+<pre class="signature"><code>public GenericUse(string source, string target, bool growing, int line, int col, string generic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TemplateMethodCall">
+<h2><span class="kind">class</span> TemplateMethodCall</h2>
+<pre class="signature"><code>class TemplateMethodCall</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TemplateMethodCall.owner">
+<h3><span class="kind">field</span> TemplateMethodCall.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.method">
+<h3><span class="kind">field</span> TemplateMethodCall.method</h3>
+<pre class="signature"><code>public string method</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.classArgs">
+<h3><span class="kind">field</span> TemplateMethodCall.classArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; classArgs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.methodParameters">
+<h3><span class="kind">field</span> TemplateMethodCall.methodParameters</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; methodParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.methodArgs">
+<h3><span class="kind">field</span> TemplateMethodCall.methodArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; methodArgs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.line">
+<h3><span class="kind">field</span> TemplateMethodCall.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.col">
+<h3><span class="kind">field</span> TemplateMethodCall.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TemplateMethodCall.TemplateMethodCall">
+<h3><span class="kind">constructor</span> TemplateMethodCall.TemplateMethodCall</h3>
+<pre class="signature"><code>public TemplateMethodCall(string owner, string method, Vector&lt;Node&gt; classArgs, Vector&lt;string&gt; methodParameters, Vector&lt;Node&gt; methodArgs, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall">
+<h2><span class="kind">class</span> DeferredCallableMethodCall</h2>
+<pre class="signature"><code>class DeferredCallableMethodCall</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DeferredCallableMethodCall.scope">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.scope</h3>
+<pre class="signature"><code>public string scope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.instanceContext">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.instanceContext</h3>
+<pre class="signature"><code>public string instanceContext</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.scopeOwner">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.scopeOwner</h3>
+<pre class="signature"><code>public string scopeOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.call">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.call</h3>
+<pre class="signature"><code>public Node? call</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.classBase">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.classBase</h3>
+<pre class="signature"><code>public string classBase</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.methodName">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.methodName</h3>
+<pre class="signature"><code>public string methodName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.classArgs">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.classArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; classArgs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.methodArgs">
+<h3><span class="kind">field</span> DeferredCallableMethodCall.methodArgs</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; methodArgs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeferredCallableMethodCall.DeferredCallableMethodCall">
+<h3><span class="kind">constructor</span> DeferredCallableMethodCall.DeferredCallableMethodCall</h3>
+<pre class="signature"><code>public DeferredCallableMethodCall(string scope, string instanceContext, string scopeOwner, Node? call, string classBase, string methodName, Vector&lt;Node&gt; classArgs, Vector&lt;Node&gt; methodArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimePayloadRules">
+<h2><span class="kind">class</span> RealtimePayloadRules</h2>
+<pre class="signature"><code>class RealtimePayloadRules</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimePayloadRules.label">
+<h3><span class="kind">method</span> RealtimePayloadRules.label</h3>
+<pre class="signature"><code>class string label(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadRules.requirement">
+<h3><span class="kind">method</span> RealtimePayloadRules.requirement</h3>
+<pre class="signature"><code>class string requirement(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadRules.admits">
+<h3><span class="kind">method</span> RealtimePayloadRules.admits</h3>
+<pre class="signature"><code>class bool admits(string base, Node payload, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadRules.atomicPayload">
+<h3><span class="kind">method</span> RealtimePayloadRules.atomicPayload</h3>
+<pre class="signature"><code>class bool atomicPayload(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadRules.pod">
+<h3><span class="kind">method</span> RealtimePayloadRules.pod</h3>
+<pre class="signature"><code>class bool pod(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadRules.podInner">
+<h3><span class="kind">method</span> RealtimePayloadRules.podInner</h3>
+<pre class="signature"><code>class bool podInner(Node? typeExpr, Analyzed analyzed, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimePayloadCheck">
+<h2><span class="kind">class</span> RealtimePayloadCheck</h2>
+<pre class="signature"><code>class RealtimePayloadCheck</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimePayloadCheck.siteName">
+<h3><span class="kind">field</span> RealtimePayloadCheck.siteName</h3>
+<pre class="signature"><code>public string siteName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadCheck.members">
+<h3><span class="kind">field</span> RealtimePayloadCheck.members</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; members</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadCheck.substitutions">
+<h3><span class="kind">field</span> RealtimePayloadCheck.substitutions</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; substitutions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadCheck.site">
+<h3><span class="kind">field</span> RealtimePayloadCheck.site</h3>
+<pre class="signature"><code>public Node site</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimePayloadCheck.RealtimePayloadCheck">
+<h3><span class="kind">constructor</span> RealtimePayloadCheck.RealtimePayloadCheck</h3>
+<pre class="signature"><code>public RealtimePayloadCheck(string siteName, Vector&lt;Node&gt; members, Map&lt;string, Node&gt; substitutions, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GenericSpecializer">
+<h2><span class="kind">class</span> GenericSpecializer</h2>
+<pre class="signature"><code>class GenericSpecializer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GenericSpecializer.realtimeChecks">
+<h3><span class="kind">field</span> GenericSpecializer.realtimeChecks</h3>
+<pre class="signature"><code>private Vector&lt;RealtimePayloadCheck&gt; realtimeChecks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.analyzed">
+<h3><span class="kind">field</span> GenericSpecializer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.operators">
+<h3><span class="kind">field</span> GenericSpecializer.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.expressions">
+<h3><span class="kind">field</span> GenericSpecializer.expressions</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validatedSpecializations">
+<h3><span class="kind">field</span> GenericSpecializer.validatedSpecializations</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; validatedSpecializations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closedClassInstances">
+<h3><span class="kind">field</span> GenericSpecializer.closedClassInstances</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; closedClassInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closedMethodInstances">
+<h3><span class="kind">field</span> GenericSpecializer.closedMethodInstances</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; closedMethodInstances</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateParameters">
+<h3><span class="kind">field</span> GenericSpecializer.templateParameters</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; templateParameters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.records">
+<h3><span class="kind">field</span> GenericSpecializer.records</h3>
+<pre class="signature"><code>private IValidationRecords? records</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validated">
+<h3><span class="kind">field</span> GenericSpecializer.validated</h3>
+<pre class="signature"><code>private bool validated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.callableScope">
+<h3><span class="kind">field</span> GenericSpecializer.callableScope</h3>
+<pre class="signature"><code>private string callableScope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.callableReturnType">
+<h3><span class="kind">field</span> GenericSpecializer.callableReturnType</h3>
+<pre class="signature"><code>private Node? callableReturnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.callableDependencies">
+<h3><span class="kind">field</span> GenericSpecializer.callableDependencies</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;ClassCallableInstance&gt;&gt; callableDependencies</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.callableDependencySeen">
+<h3><span class="kind">field</span> GenericSpecializer.callableDependencySeen</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; callableDependencySeen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.deferredMethodCalls">
+<h3><span class="kind">field</span> GenericSpecializer.deferredMethodCalls</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;DeferredCallableMethodCall&gt;&gt; deferredMethodCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.deferredMethodCallSeen">
+<h3><span class="kind">field</span> GenericSpecializer.deferredMethodCallSeen</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; deferredMethodCallSeen</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.reachedCallables">
+<h3><span class="kind">field</span> GenericSpecializer.reachedCallables</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; reachedCallables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateCallableKey">
+<h3><span class="kind">field</span> GenericSpecializer.templateCallableKey</h3>
+<pre class="signature"><code>private string templateCallableKey</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.replayScopeOwner">
+<h3><span class="kind">field</span> GenericSpecializer.replayScopeOwner</h3>
+<pre class="signature"><code>private string replayScopeOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.skipGenericMethodCalls">
+<h3><span class="kind">field</span> GenericSpecializer.skipGenericMethodCalls</h3>
+<pre class="signature"><code>private bool skipGenericMethodCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.interfaceCallableNamesByClass">
+<h3><span class="kind">field</span> GenericSpecializer.interfaceCallableNamesByClass</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; interfaceCallableNamesByClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.nestingLimit">
+<h3><span class="kind">field</span> GenericSpecializer.nestingLimit</h3>
+<pre class="signature"><code>private int nestingLimit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeOwner">
+<h3><span class="kind">field</span> GenericSpecializer.scopeOwner</h3>
+<pre class="signature"><code>private string scopeOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeMethod">
+<h3><span class="kind">field</span> GenericSpecializer.scopeMethod</h3>
+<pre class="signature"><code>private string scopeMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.memberOwner">
+<h3><span class="kind">field</span> GenericSpecializer.memberOwner</h3>
+<pre class="signature"><code>private string memberOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.memberMethod">
+<h3><span class="kind">field</span> GenericSpecializer.memberMethod</h3>
+<pre class="signature"><code>private string memberMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateOwner">
+<h3><span class="kind">field</span> GenericSpecializer.templateOwner</h3>
+<pre class="signature"><code>private string templateOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateMethod">
+<h3><span class="kind">field</span> GenericSpecializer.templateMethod</h3>
+<pre class="signature"><code>private string templateMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.useKeys">
+<h3><span class="kind">field</span> GenericSpecializer.useKeys</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; useKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.uses">
+<h3><span class="kind">field</span> GenericSpecializer.uses</h3>
+<pre class="signature"><code>private Vector&lt;GenericUse&gt; uses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.successors">
+<h3><span class="kind">field</span> GenericSpecializer.successors</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; successors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.growthFound">
+<h3><span class="kind">field</span> GenericSpecializer.growthFound</h3>
+<pre class="signature"><code>private bool growthFound</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateCalls">
+<h3><span class="kind">field</span> GenericSpecializer.templateCalls</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;TemplateMethodCall&gt;&gt; templateCalls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateCallKeys">
+<h3><span class="kind">field</span> GenericSpecializer.templateCallKeys</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; templateCallKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.gatheringTemplates">
+<h3><span class="kind">field</span> GenericSpecializer.gatheringTemplates</h3>
+<pre class="signature"><code>private bool gatheringTemplates</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.reachedScopes">
+<h3><span class="kind">field</span> GenericSpecializer.reachedScopes</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; reachedScopes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.GenericSpecializer">
+<h3><span class="kind">constructor</span> GenericSpecializer.GenericSpecializer</h3>
+<pre class="signature"><code>public GenericSpecializer(Analyzed analyzed, OperatorSemantics operators, ExpressionTypeResolver expressions, int nestingLimit)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.discover">
+<h3><span class="kind">method</span> GenericSpecializer.discover</h3>
+<pre class="signature"><code>public void discover(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.reopenInstances">
+<h3><span class="kind">method</span> GenericSpecializer.reopenInstances</h3>
+<pre class="signature"><code>public void reopenInstances()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.discoverExpanded">
+<h3><span class="kind">method</span> GenericSpecializer.discoverExpanded</h3>
+<pre class="signature"><code>public void discoverExpanded(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.useRecords">
+<h3><span class="kind">method</span> GenericSpecializer.useRecords</h3>
+<pre class="signature"><code>public void useRecords(IValidationRecords? records)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.replayRecorded">
+<h3><span class="kind">method</span> GenericSpecializer.replayRecorded</h3>
+<pre class="signature"><code>private bool replayRecorded(int phase, Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.replayDemand">
+<h3><span class="kind">method</span> GenericSpecializer.replayDemand</h3>
+<pre class="signature"><code>private void replayDemand(Vector&lt;ValidationFact&gt; facts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.instanceSection">
+<h3><span class="kind">method</span> GenericSpecializer.instanceSection</h3>
+<pre class="signature"><code>private string instanceSection(string context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.replayInstance">
+<h3><span class="kind">method</span> GenericSpecializer.replayInstance</h3>
+<pre class="signature"><code>private bool replayInstance(Node? template, string context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.beginInstanceJournal">
+<h3><span class="kind">method</span> GenericSpecializer.beginInstanceJournal</h3>
+<pre class="signature"><code>private ValidationJournal? beginInstanceJournal(Node? template)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.endInstanceJournal">
+<h3><span class="kind">method</span> GenericSpecializer.endInstanceJournal</h3>
+<pre class="signature"><code>private void endInstanceJournal(Node? template, string context, ValidationJournal? journal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.beginJournal">
+<h3><span class="kind">method</span> GenericSpecializer.beginJournal</h3>
+<pre class="signature"><code>private ValidationJournal? beginJournal(int phase, Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.endJournal">
+<h3><span class="kind">method</span> GenericSpecializer.endJournal</h3>
+<pre class="signature"><code>private void endJournal(int phase, Node declaration, ValidationJournal? journal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closeExpressionGraph">
+<h3><span class="kind">method</span> GenericSpecializer.closeExpressionGraph</h3>
+<pre class="signature"><code>public void closeExpressionGraph(Node program, HostedAbiRepository hostedAbi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectNativeCallbackInstances">
+<h3><span class="kind">method</span> GenericSpecializer.collectNativeCallbackInstances</h3>
+<pre class="signature"><code>private void collectNativeCallbackInstances(HostedAbiRepository hostedAbi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectMethodGenericsDecl">
+<h3><span class="kind">method</span> GenericSpecializer.collectMethodGenericsDecl</h3>
+<pre class="signature"><code>private void collectMethodGenericsDecl(Node d, Analyzed a, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectMethodGenericsBlock">
+<h3><span class="kind">method</span> GenericSpecializer.collectMethodGenericsBlock</h3>
+<pre class="signature"><code>private void collectMethodGenericsBlock(Node block, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; vt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectMethodGenericsStmt">
+<h3><span class="kind">method</span> GenericSpecializer.collectMethodGenericsStmt</h3>
+<pre class="signature"><code>private void collectMethodGenericsStmt(Node s, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; vt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.pushGenericOperands">
+<h3><span class="kind">method</span> GenericSpecializer.pushGenericOperands</h3>
+<pre class="signature"><code>private void pushGenericOperands(Node e, Vector&lt;Node&gt; pending, bool upgrade)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectMethodGenericsExpr">
+<h3><span class="kind">method</span> GenericSpecializer.collectMethodGenericsExpr</h3>
+<pre class="signature"><code>private void collectMethodGenericsExpr(Node? root, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; vt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectMethodGenericCall">
+<h3><span class="kind">method</span> GenericSpecializer.collectMethodGenericCall</h3>
+<pre class="signature"><code>private bool collectMethodGenericCall(Node call, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; vt, Map&lt;string, Node&gt; activeSubs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerMethodGenericInstance">
+<h3><span class="kind">method</span> GenericSpecializer.registerMethodGenericInstance</h3>
+<pre class="signature"><code>private void registerMethodGenericInstance(Node? call, string classBase, string method, Vector&lt;Node&gt; classArgs, Vector&lt;Node&gt; methodArgs, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.addDeferredMethodCall">
+<h3><span class="kind">method</span> GenericSpecializer.addDeferredMethodCall</h3>
+<pre class="signature"><code>private void addDeferredMethodCall(DeferredCallableMethodCall item)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.activateDeferredMethodCall">
+<h3><span class="kind">method</span> GenericSpecializer.activateDeferredMethodCall</h3>
+<pre class="signature"><code>private void activateDeferredMethodCall(DeferredCallableMethodCall item)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.enterTemplateCallableScope">
+<h3><span class="kind">method</span> GenericSpecializer.enterTemplateCallableScope</h3>
+<pre class="signature"><code>private void enterTemplateCallableScope(string owner, string templateKey)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerSubstitutedGenerics">
+<h3><span class="kind">method</span> GenericSpecializer.registerSubstitutedGenerics</h3>
+<pre class="signature"><code>private void registerSubstitutedGenerics(Node? t, Map&lt;string, Node&gt; subs, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.inferMethodTypeArgs">
+<h3><span class="kind">method</span> GenericSpecializer.inferMethodTypeArgs</h3>
+<pre class="signature"><code>private void inferMethodTypeArgs(Node call, Node method, Map&lt;string, Node&gt; classSubs, Analyzed a, OperatorSemantics operators, Map&lt;string, Node&gt; vt, Map&lt;string, Node&gt; activeSubs, Map&lt;string, Node&gt; subs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.mergeTypeParameterSets">
+<h3><span class="kind">method</span> GenericSpecializer.mergeTypeParameterSets</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; mergeTypeParameterSets(Map&lt;string, bool&gt; inherited, Vector&lt;string&gt; parameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.admitSpecialization">
+<h3><span class="kind">method</span> GenericSpecializer.admitSpecialization</h3>
+<pre class="signature"><code>private bool admitSpecialization(string generic, Vector&lt;Node&gt; arguments, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeKey">
+<h3><span class="kind">method</span> GenericSpecializer.scopeKey</h3>
+<pre class="signature"><code>class string scopeKey(string owner, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.enterScope">
+<h3><span class="kind">method</span> GenericSpecializer.enterScope</h3>
+<pre class="signature"><code>private void enterScope(string owner, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.addTemplateCall">
+<h3><span class="kind">method</span> GenericSpecializer.addTemplateCall</h3>
+<pre class="signature"><code>private void addTemplateCall(Node call, TemplateMethodCall templateCall)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeOwnerDeclaration">
+<h3><span class="kind">method</span> GenericSpecializer.scopeOwnerDeclaration</h3>
+<pre class="signature"><code>private Node? scopeOwnerDeclaration(string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeMethodDeclaration">
+<h3><span class="kind">method</span> GenericSpecializer.scopeMethodDeclaration</h3>
+<pre class="signature"><code>private Node? scopeMethodDeclaration(string owner, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.scopeNodes">
+<h3><span class="kind">method</span> GenericSpecializer.scopeNodes</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; scopeNodes(string owner, string methodName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.recordUses">
+<h3><span class="kind">method</span> GenericSpecializer.recordUses</h3>
+<pre class="signature"><code>private void recordUses(Node? template)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.recordTypeUses">
+<h3><span class="kind">method</span> GenericSpecializer.recordTypeUses</h3>
+<pre class="signature"><code>private void recordTypeUses(Node typeExpr, Map&lt;string, string&gt; nodes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.recordMethodUse">
+<h3><span class="kind">method</span> GenericSpecializer.recordMethodUse</h3>
+<pre class="signature"><code>private void recordMethodUse(TemplateMethodCall templateCall)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.recordArgument">
+<h3><span class="kind">method</span> GenericSpecializer.recordArgument</h3>
+<pre class="signature"><code>private void recordArgument(Node argument, Map&lt;string, string&gt; nodes, string target, int line, int col, string generic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.addUse">
+<h3><span class="kind">method</span> GenericSpecializer.addUse</h3>
+<pre class="signature"><code>private void addUse(string source, string target, bool growing, int line, int col, string generic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.growingCycleUse">
+<h3><span class="kind">method</span> GenericSpecializer.growingCycleUse</h3>
+<pre class="signature"><code>private GenericUse? growingCycleUse()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.reportGrowth">
+<h3><span class="kind">method</span> GenericSpecializer.reportGrowth</h3>
+<pre class="signature"><code>private void reportGrowth()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.useBefore">
+<h3><span class="kind">method</span> GenericSpecializer.useBefore</h3>
+<pre class="signature"><code>class bool useBefore(GenericUse left, GenericUse right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.addEdge">
+<h3><span class="kind">method</span> GenericSpecializer.addEdge</h3>
+<pre class="signature"><code>private void addEdge(Map&lt;string, Vector&lt;string&gt;&gt; edges, string from, string to)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.reachable">
+<h3><span class="kind">method</span> GenericSpecializer.reachable</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; reachable(string start, Map&lt;string, Vector&lt;string&gt;&gt; edges)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateGenericArgumentsForOwner">
+<h3><span class="kind">method</span> GenericSpecializer.validateGenericArgumentsForOwner</h3>
+<pre class="signature"><code>private void validateGenericArgumentsForOwner(string owner, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateNestedClassArguments">
+<h3><span class="kind">method</span> GenericSpecializer.validateNestedClassArguments</h3>
+<pre class="signature"><code>private void validateNestedClassArguments(string owner, Node? typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateSpecializedType">
+<h3><span class="kind">method</span> GenericSpecializer.validateSpecializedType</h3>
+<pre class="signature"><code>private void validateSpecializedType(string owner, Node? declared, Map&lt;string, Node&gt; substitutions, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateSpecializedContracts">
+<h3><span class="kind">method</span> GenericSpecializer.validateSpecializedContracts</h3>
+<pre class="signature"><code>private void validateSpecializedContracts(Node? typeExpr, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateGenericClassSpecialization">
+<h3><span class="kind">method</span> GenericSpecializer.validateGenericClassSpecialization</h3>
+<pre class="signature"><code>private void validateGenericClassSpecialization(Node typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateRealtimeChecks">
+<h3><span class="kind">method</span> GenericSpecializer.validateRealtimeChecks</h3>
+<pre class="signature"><code>private void validateRealtimeChecks()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.validateRealtimePayloads">
+<h3><span class="kind">method</span> GenericSpecializer.validateRealtimePayloads</h3>
+<pre class="signature"><code>private void validateRealtimePayloads(string siteName, Vector&lt;Node&gt; members, Map&lt;string, Node&gt; substitutions, Node site, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.realtimeTemplateProblems">
+<h3><span class="kind">method</span> GenericSpecializer.realtimeTemplateProblems</h3>
+<pre class="signature"><code>private void realtimeTemplateProblems(Vector&lt;Node&gt; members, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; visiting, Map&lt;string, bool&gt; problems, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.realtimeTypeProblems">
+<h3><span class="kind">method</span> GenericSpecializer.realtimeTypeProblems</h3>
+<pre class="signature"><code>private void realtimeTypeProblems(Node? typeExpr, Map&lt;string, bool&gt; unresolved, Map&lt;string, bool&gt; visiting, Map&lt;string, bool&gt; problems, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.templateSubstitutions">
+<h3><span class="kind">method</span> GenericSpecializer.templateSubstitutions</h3>
+<pre class="signature"><code>class Map&lt;string, Node&gt; templateSubstitutions(Node declaration, Vector&lt;Node&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.specializationSpelling">
+<h3><span class="kind">method</span> GenericSpecializer.specializationSpelling</h3>
+<pre class="signature"><code>class string specializationSpelling(string base, Vector&lt;Node&gt; args, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.sourceSpelling">
+<h3><span class="kind">method</span> GenericSpecializer.sourceSpelling</h3>
+<pre class="signature"><code>class string sourceSpelling(Node typeExpr, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerTransitiveGenericInstances">
+<h3><span class="kind">method</span> GenericSpecializer.registerTransitiveGenericInstances</h3>
+<pre class="signature"><code>private void registerTransitiveGenericInstances(Analyzed a, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerResolvedGenericInstance">
+<h3><span class="kind">method</span> GenericSpecializer.registerResolvedGenericInstance</h3>
+<pre class="signature"><code>private void registerResolvedGenericInstance(Node? t, Map&lt;string, Node&gt; tm, Map&lt;string, bool&gt; unresolved, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.upgradeDeclGenericArgs">
+<h3><span class="kind">method</span> GenericSpecializer.upgradeDeclGenericArgs</h3>
+<pre class="signature"><code>private void upgradeDeclGenericArgs(Node d, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.upgradeBlockGenericArgs">
+<h3><span class="kind">method</span> GenericSpecializer.upgradeBlockGenericArgs</h3>
+<pre class="signature"><code>private void upgradeBlockGenericArgs(Node block, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.upgradeStmtGenericArgs">
+<h3><span class="kind">method</span> GenericSpecializer.upgradeStmtGenericArgs</h3>
+<pre class="signature"><code>private void upgradeStmtGenericArgs(Node s, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.upgradeExprGenericArgs">
+<h3><span class="kind">method</span> GenericSpecializer.upgradeExprGenericArgs</h3>
+<pre class="signature"><code>private void upgradeExprGenericArgs(Node? root, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerGenericInstance">
+<h3><span class="kind">method</span> GenericSpecializer.registerGenericInstance</h3>
+<pre class="signature"><code>private void registerGenericInstance(Node? t, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.registerGenericInstanceWithUnresolved">
+<h3><span class="kind">method</span> GenericSpecializer.registerGenericInstanceWithUnresolved</h3>
+<pre class="signature"><code>private void registerGenericInstanceWithUnresolved(Node? t, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectGenericsDecl">
+<h3><span class="kind">method</span> GenericSpecializer.collectGenericsDecl</h3>
+<pre class="signature"><code>private void collectGenericsDecl(Node d, Analyzed a)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectGenericsBlock">
+<h3><span class="kind">method</span> GenericSpecializer.collectGenericsBlock</h3>
+<pre class="signature"><code>private void collectGenericsBlock(Node block, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectGenericsStmt">
+<h3><span class="kind">method</span> GenericSpecializer.collectGenericsStmt</h3>
+<pre class="signature"><code>private void collectGenericsStmt(Node s, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.collectGenericsExpr">
+<h3><span class="kind">method</span> GenericSpecializer.collectGenericsExpr</h3>
+<pre class="signature"><code>private void collectGenericsExpr(Node? root, Analyzed a, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.addCallableDependency">
+<h3><span class="kind">method</span> GenericSpecializer.addCallableDependency</h3>
+<pre class="signature"><code>private void addCallableDependency(string scope, Node receiver, string kind, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.interfaceCallableNames">
+<h3><span class="kind">method</span> GenericSpecializer.interfaceCallableNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; interfaceCallableNames(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandCallable">
+<h3><span class="kind">method</span> GenericSpecializer.demandCallable</h3>
+<pre class="signature"><code>private void demandCallable(Node? receiver, string kind, string name, Map&lt;string, bool&gt; unresolved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closeCallableDemand">
+<h3><span class="kind">method</span> GenericSpecializer.closeCallableDemand</h3>
+<pre class="signature"><code>private void closeCallableDemand()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.memberCallableScope">
+<h3><span class="kind">method</span> GenericSpecializer.memberCallableScope</h3>
+<pre class="signature"><code>private string memberCallableScope(Map&lt;string, Node&gt; variables, string kind, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandConversion">
+<h3><span class="kind">method</span> GenericSpecializer.demandConversion</h3>
+<pre class="signature"><code>private void demandConversion(Node? expected, Node? value, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandOperatorConversion">
+<h3><span class="kind">method</span> GenericSpecializer.demandOperatorConversion</h3>
+<pre class="signature"><code>private void demandOperatorConversion(Node? receiver, string name, Node? value, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandCallConversions">
+<h3><span class="kind">method</span> GenericSpecializer.demandCallConversions</h3>
+<pre class="signature"><code>private void demandCallConversions(Node call, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandGpuHandles">
+<h3><span class="kind">method</span> GenericSpecializer.demandGpuHandles</h3>
+<pre class="signature"><code>private void demandGpuHandles(Node call, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.demandExpressionCallable">
+<h3><span class="kind">method</span> GenericSpecializer.demandExpressionCallable</h3>
+<pre class="signature"><code>private void demandExpressionCallable(Node node, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Map&lt;string, Node&gt; variables, bool write, bool read)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureCopyTypes">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureCopyTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; genericClosureCopyTypes(Map&lt;string, Node&gt; source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureRegisterType">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureRegisterType</h3>
+<pre class="signature"><code>private void genericClosureRegisterType(Node? typeExpr, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureExpressionKind">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureExpressionKind</h3>
+<pre class="signature"><code>private bool genericClosureExpressionKind(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureExpressionType">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureExpressionType</h3>
+<pre class="signature"><code>private Node? genericClosureExpressionType(Node? expression, Map&lt;string, Node&gt; substitutions, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureIterationType">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureIterationType</h3>
+<pre class="signature"><code>private Node? genericClosureIterationType(Node? iterableType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureWalkLambda">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureWalkLambda</h3>
+<pre class="signature"><code>private void genericClosureWalkLambda(Node lambda, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureWalkNode">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureWalkNode</h3>
+<pre class="signature"><code>private void genericClosureWalkNode(Node? root, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureGlobalTypes">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureGlobalTypes</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; genericClosureGlobalTypes(Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureClassMap">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureClassMap</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; genericClosureClassMap(Node declaration, Vector&lt;Node&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureSelfType">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureSelfType</h3>
+<pre class="signature"><code>private Node genericClosureSelfType(string base, Vector&lt;Node&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureSeedParameters">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureSeedParameters</h3>
+<pre class="signature"><code>private void genericClosureSeedParameters(Node method, Map&lt;string, Node&gt; substitutions, Map&lt;string, bool&gt; unresolved, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanProperty">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanProperty</h3>
+<pre class="signature"><code>private void genericClosureScanProperty(Node property, Map&lt;string, Node&gt; substitutions, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; baseVariables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanMembers">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanMembers</h3>
+<pre class="signature"><code>private void genericClosureScanMembers(Node declaration, Map&lt;string, Node&gt; substitutions, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; baseVariables, bool includeConstructor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanHierarchy">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanHierarchy</h3>
+<pre class="signature"><code>private void genericClosureScanHierarchy(Node declaration, Vector&lt;Node&gt; arguments, Map&lt;string, Node&gt; substitutions, Analyzed analyzed, OperatorSemantics operators, Map&lt;string, Node&gt; baseVariables, Map&lt;string, bool&gt; visited, bool includeConstructor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanClassInstance">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanClassInstance</h3>
+<pre class="signature"><code>private void genericClosureScanClassInstance(GenInstance instance, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.classInstanceContext">
+<h3><span class="kind">method</span> GenericSpecializer.classInstanceContext</h3>
+<pre class="signature"><code>class string classInstanceContext(GenInstance instance)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.methodInstanceContext">
+<h3><span class="kind">method</span> GenericSpecializer.methodInstanceContext</h3>
+<pre class="signature"><code>class string methodInstanceContext(MethodGenInstance instance)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureMethodDeclaration">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureMethodDeclaration</h3>
+<pre class="signature"><code>private Node? genericClosureMethodDeclaration(MethodGenInstance instance, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureOwnerDeclaration">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureOwnerDeclaration</h3>
+<pre class="signature"><code>private Node? genericClosureOwnerDeclaration(MethodGenInstance instance, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanMethodInstance">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanMethodInstance</h3>
+<pre class="signature"><code>private void genericClosureScanMethodInstance(MethodGenInstance instance, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closeGenericInstanceGraph">
+<h3><span class="kind">method</span> GenericSpecializer.closeGenericInstanceGraph</h3>
+<pre class="signature"><code>private void closeGenericInstanceGraph(Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.isDirectStdlibForIn">
+<h3><span class="kind">method</span> GenericSpecializer.isDirectStdlibForIn</h3>
+<pre class="signature"><code>class bool isDirectStdlibForIn(Node? iterType, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericClosureScanOrdinaryCallable">
+<h3><span class="kind">method</span> GenericSpecializer.genericClosureScanOrdinaryCallable</h3>
+<pre class="signature"><code>private void genericClosureScanOrdinaryCallable(Node callable, Node? owner, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.closeProgramGenericExpressionGraph">
+<h3><span class="kind">method</span> GenericSpecializer.closeProgramGenericExpressionGraph</h3>
+<pre class="signature"><code>private void closeProgramGenericExpressionGraph(Node program, Analyzed analyzed, OperatorSemantics operators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.destructorHookName">
+<h3><span class="kind">method</span> GenericSpecializer.destructorHookName</h3>
+<pre class="signature"><code>class string destructorHookName(string ownerName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GenericSpecializer.genericMethodInstanceName">
+<h3><span class="kind">method</span> GenericSpecializer.genericMethodInstanceName</h3>
+<pre class="signature"><code>class string genericMethodInstanceName(string classBase, Vector&lt;Node&gt; classArgs, string methodName, Vector&lt;Node&gt; methodArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptValue · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptValue</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptValue;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Tagged runtime values for the embedded btrc scripting virtual machine.</p>
+<p><code>ScriptValue</code> represents every value that moves through the bytecode stack, script variables, host callbacks and JSON interchange: null, boolean, 64-bit integer, 64-bit floating-point number, string, array, object and function.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptValue;
+
+ScriptValue obj = ScriptValue.makeObject();
+obj.objectSet(&quot;name&quot;, ScriptValue.makeString(&quot;btrc&quot;));
+obj.objectSet(&quot;count&quot;, ScriptValue.makeInt(3LL));
+if (obj.objectGet(&quot;name&quot;).asString() != &quot;btrc&quot;) { return 1; }
+if (obj.objectGet(&quot;count&quot;).asInt() != 3LL) { return 1; }
+ScriptValue roundTrip = ScriptValue.fromJson(obj.toJson());
+if (!roundTrip.equals(obj)) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ScriptValueKind"><code>ScriptValueKind</code></a> <span class="kind">enum</span> Discriminant tag for a <code>ScriptValue</code>.</li>
+<li><a href="#ScriptValue"><code>ScriptValue</code></a> <span class="kind">class</span> A dynamically typed runtime value manipulated by the scripting VM.</li>
+</ul>
+<section class="symbol" id="ScriptValueKind">
+<h2><span class="kind">enum</span> ScriptValueKind</h2>
+<pre class="signature"><code>enum ScriptValueKind</code></pre>
+<p>Discriminant tag for a <code>ScriptValue</code>.</p>
+<section class="symbol" id="ScriptValueKind.SCRIPT_NULL">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_NULL</h3>
+<pre class="signature"><code>SCRIPT_NULL = 0</code></pre>
+<p>The <code>null</code> value.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_BOOL">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_BOOL</h3>
+<pre class="signature"><code>SCRIPT_BOOL = 1</code></pre>
+<p>A boolean (<code>true</code> or <code>false</code>).</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_INT">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_INT</h3>
+<pre class="signature"><code>SCRIPT_INT = 2</code></pre>
+<p>A signed 64-bit integer.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_FLOAT">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_FLOAT</h3>
+<pre class="signature"><code>SCRIPT_FLOAT = 3</code></pre>
+<p>A double-precision floating-point number.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_STRING">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_STRING</h3>
+<pre class="signature"><code>SCRIPT_STRING = 4</code></pre>
+<p>A UTF-8 string.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_ARRAY">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_ARRAY</h3>
+<pre class="signature"><code>SCRIPT_ARRAY = 5</code></pre>
+<p>An ordered mutable array of script values.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_OBJECT">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_OBJECT</h3>
+<pre class="signature"><code>SCRIPT_OBJECT = 6</code></pre>
+<p>A string-keyed mutable object preserving insertion order.</p>
+</section>
+<section class="symbol" id="ScriptValueKind.SCRIPT_FUNCTION">
+<h3><span class="kind">value</span> ScriptValueKind.SCRIPT_FUNCTION</h3>
+<pre class="signature"><code>SCRIPT_FUNCTION = 7</code></pre>
+<p>A compiled script function, closure, or registered host function.</p>
+</section>
+</section>
+<section class="symbol" id="ScriptValue">
+<h2><span class="kind">class</span> ScriptValue</h2>
+<pre class="signature"><code>class ScriptValue</code></pre>
+<p>A dynamically typed runtime value manipulated by the scripting VM.</p>
+<p>Construct values with the static factories (<code>makeNull</code>, <code>makeBool</code>, <code>makeInt</code>, <code>makeFloat</code>, <code>makeString</code>, <code>makeArray</code>, <code>makeObject</code>, <code>makeFunction</code>, <code>makeClosure</code>) or decode JSON with <code>fromJson</code>. Arrays and objects are reference types: sharing a value shares its elements or members.</p>
+<p class="see">See also: <a href="../Scripting/ScriptValue.html#ScriptValueKind"><code>ScriptValueKind</code></a></p>
+<section class="symbol" id="ScriptValue.ScriptValue">
+<h3><span class="kind">constructor</span> ScriptValue.ScriptValue</h3>
+<pre class="signature"><code>public ScriptValue()</code></pre>
+<p>Creates a null script value.</p>
+</section>
+<section class="symbol" id="ScriptValue.makeNull">
+<h3><span class="kind">method</span> ScriptValue.makeNull</h3>
+<pre class="signature"><code>class ScriptValue makeNull()</code></pre>
+<p>Creates a <code>null</code> script value.</p>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_NULL</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeBool">
+<h3><span class="kind">method</span> ScriptValue.makeBool</h3>
+<pre class="signature"><code>class ScriptValue makeBool(bool value)</code></pre>
+<p>Creates a boolean script value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the boolean payload</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_BOOL</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeInt">
+<h3><span class="kind">method</span> ScriptValue.makeInt</h3>
+<pre class="signature"><code>class ScriptValue makeInt(int64_t value)</code></pre>
+<p>Creates a 64-bit integer script value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the signed 64-bit integer payload</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_INT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeFloat">
+<h3><span class="kind">method</span> ScriptValue.makeFloat</h3>
+<pre class="signature"><code>class ScriptValue makeFloat(double value)</code></pre>
+<p>Creates a floating-point script value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the double-precision payload</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_FLOAT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeString">
+<h3><span class="kind">method</span> ScriptValue.makeString</h3>
+<pre class="signature"><code>class ScriptValue makeString(string value)</code></pre>
+<p>Creates a string script value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the string payload; null stores &quot;&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_STRING</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeArray">
+<h3><span class="kind">method</span> ScriptValue.makeArray</h3>
+<pre class="signature"><code>class ScriptValue makeArray()</code></pre>
+<p>Creates an empty mutable array script value.</p>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_ARRAY</code></p>
+</section>
+<section class="symbol" id="ScriptValue.fromArray">
+<h3><span class="kind">method</span> ScriptValue.fromArray</h3>
+<pre class="signature"><code>class ScriptValue fromArray(Vector&lt;ScriptValue&gt; items)</code></pre>
+<p>Creates a mutable array script value copied from <code>items</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>items</code></dt><dd>initial elements in order</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_ARRAY</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeObject">
+<h3><span class="kind">method</span> ScriptValue.makeObject</h3>
+<pre class="signature"><code>class ScriptValue makeObject()</code></pre>
+<p>Creates an empty mutable object script value.</p>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_OBJECT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.fromObject">
+<h3><span class="kind">method</span> ScriptValue.fromObject</h3>
+<pre class="signature"><code>class ScriptValue fromObject(Map&lt;string, ScriptValue&gt; entries)</code></pre>
+<p>Creates a mutable object script value populated from <code>entries</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>entries</code></dt><dd>key-value pairs to copy into the object</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_OBJECT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeFunction">
+<h3><span class="kind">method</span> ScriptValue.makeFunction</h3>
+<pre class="signature"><code>class ScriptValue makeFunction(string name, int chunkId, int fnIndex, int arity, bool isHost = false)</code></pre>
+<p>Creates a function reference script value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>function display name</dd>
+<dt><code>chunkId</code></dt><dd>owning chunk identifier (-1 for unbound or host functions)</dd>
+<dt><code>fnIndex</code></dt><dd>function table index inside the chunk (-1 for host functions)</dd>
+<dt><code>arity</code></dt><dd>declared parameter count (-1 for variadic host functions)</dd>
+<dt><code>isHost</code></dt><dd>true when the function dispatches to a host callback</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_FUNCTION</code></p>
+</section>
+<section class="symbol" id="ScriptValue.makeClosure">
+<h3><span class="kind">method</span> ScriptValue.makeClosure</h3>
+<pre class="signature"><code>class ScriptValue makeClosure(string name, int chunkId, int fnIndex, int arity, Map&lt;string, ScriptValue&gt; captures)</code></pre>
+<p>Creates a closure script value with captured environment bindings.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>function display name</dd>
+<dt><code>chunkId</code></dt><dd>owning chunk identifier</dd>
+<dt><code>fnIndex</code></dt><dd>function table index inside the chunk</dd>
+<dt><code>arity</code></dt><dd>declared parameter count</dd>
+<dt><code>captures</code></dt><dd>captured lexical variable bindings</dd>
+</dl>
+<h4>Returns</h4>
+<p>a value whose kind is <code>SCRIPT_FUNCTION</code></p>
+</section>
+<section class="symbol" id="ScriptValue.bindChunk">
+<h3><span class="kind">method</span> ScriptValue.bindChunk</h3>
+<pre class="signature"><code>public ScriptValue bindChunk(int chunkId)</code></pre>
+<p>Returns a copy of this function value bound to <code>chunkId</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>chunkId</code></dt><dd>chunk identifier assigned when a chunk is loaded by a VM</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new function value bound to <code>chunkId</code>, or self if already bound or not a script function</p>
+</section>
+<section class="symbol" id="ScriptValue.kind">
+<h3><span class="kind">method</span> ScriptValue.kind</h3>
+<pre class="signature"><code>public ScriptValueKind kind()</code></pre>
+<p>Returns the discriminant kind of this value.</p>
+<h4>Returns</h4>
+<p>the <code>ScriptValueKind</code> tag</p>
+</section>
+<section class="symbol" id="ScriptValue.typeName">
+<h3><span class="kind">method</span> ScriptValue.typeName</h3>
+<pre class="signature"><code>public string typeName()</code></pre>
+<p>Returns the lowercase type name of this value.</p>
+<h4>Returns</h4>
+<p><code>&quot;null&quot;</code>, <code>&quot;bool&quot;</code>, <code>&quot;int&quot;</code>, <code>&quot;float&quot;</code>, <code>&quot;string&quot;</code>, <code>&quot;array&quot;</code>, <code>&quot;object&quot;</code>, or <code>&quot;function&quot;</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isNull">
+<h3><span class="kind">method</span> ScriptValue.isNull</h3>
+<pre class="signature"><code>public bool isNull()</code></pre>
+<p>Returns true when this value is <code>null</code>.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_NULL</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isBool">
+<h3><span class="kind">method</span> ScriptValue.isBool</h3>
+<pre class="signature"><code>public bool isBool()</code></pre>
+<p>Returns true when this value is a boolean.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_BOOL</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isInt">
+<h3><span class="kind">method</span> ScriptValue.isInt</h3>
+<pre class="signature"><code>public bool isInt()</code></pre>
+<p>Returns true when this value is a 64-bit integer.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_INT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isFloat">
+<h3><span class="kind">method</span> ScriptValue.isFloat</h3>
+<pre class="signature"><code>public bool isFloat()</code></pre>
+<p>Returns true when this value is a floating-point number.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_FLOAT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isNumber">
+<h3><span class="kind">method</span> ScriptValue.isNumber</h3>
+<pre class="signature"><code>public bool isNumber()</code></pre>
+<p>Returns true when this value is either an integer or a float.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_INT</code> or <code>SCRIPT_FLOAT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isString">
+<h3><span class="kind">method</span> ScriptValue.isString</h3>
+<pre class="signature"><code>public bool isString()</code></pre>
+<p>Returns true when this value is a string.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_STRING</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isArray">
+<h3><span class="kind">method</span> ScriptValue.isArray</h3>
+<pre class="signature"><code>public bool isArray()</code></pre>
+<p>Returns true when this value is an array.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_ARRAY</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isObject">
+<h3><span class="kind">method</span> ScriptValue.isObject</h3>
+<pre class="signature"><code>public bool isObject()</code></pre>
+<p>Returns true when this value is an object.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_OBJECT</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isFunction">
+<h3><span class="kind">method</span> ScriptValue.isFunction</h3>
+<pre class="signature"><code>public bool isFunction()</code></pre>
+<p>Returns true when this value is a function or closure.</p>
+<h4>Returns</h4>
+<p>true for <code>SCRIPT_FUNCTION</code></p>
+</section>
+<section class="symbol" id="ScriptValue.isTruthy">
+<h3><span class="kind">method</span> ScriptValue.isTruthy</h3>
+<pre class="signature"><code>public bool isTruthy()</code></pre>
+<p>Evaluates the scripting truthiness of this value.</p>
+<p><code>null</code>, <code>false</code>, <code>0</code>, <code>0.0</code>, <code>NaN</code>, empty strings, empty arrays, and empty objects are falsy; all other values are truthy.</p>
+<h4>Returns</h4>
+<p>true when the value is truthy</p>
+</section>
+<section class="symbol" id="ScriptValue.asBool">
+<h3><span class="kind">method</span> ScriptValue.asBool</h3>
+<pre class="signature"><code>public bool asBool()</code></pre>
+<p>Reads the boolean payload, returning false for non-booleans.</p>
+<h4>Returns</h4>
+<p>the boolean value or false</p>
+</section>
+<section class="symbol" id="ScriptValue.asInt">
+<h3><span class="kind">method</span> ScriptValue.asInt</h3>
+<pre class="signature"><code>public int64_t asInt()</code></pre>
+<p>Reads the integer payload, converting floats by truncation and returning 0 for other kinds.</p>
+<h4>Returns</h4>
+<p>the signed 64-bit integer value</p>
+</section>
+<section class="symbol" id="ScriptValue.asFloat">
+<h3><span class="kind">method</span> ScriptValue.asFloat</h3>
+<pre class="signature"><code>public double asFloat()</code></pre>
+<p>Reads the numeric payload as a <code>double</code>, returning 0.0 for non-numbers.</p>
+<h4>Returns</h4>
+<p>the floating-point value</p>
+</section>
+<section class="symbol" id="ScriptValue.asString">
+<h3><span class="kind">method</span> ScriptValue.asString</h3>
+<pre class="signature"><code>public string asString()</code></pre>
+<p>Reads the string payload, returning &quot;&quot; for non-strings.</p>
+<h4>Returns</h4>
+<p>the string payload</p>
+</section>
+<section class="symbol" id="ScriptValue.asArray">
+<h3><span class="kind">method</span> ScriptValue.asArray</h3>
+<pre class="signature"><code>public Vector&lt;ScriptValue&gt; asArray()</code></pre>
+<p>Copies array elements into a new <code>Vector&lt;ScriptValue&gt;</code>.</p>
+<h4>Returns</h4>
+<p>the elements in order, or an empty vector for non-arrays</p>
+</section>
+<section class="symbol" id="ScriptValue.asObject">
+<h3><span class="kind">method</span> ScriptValue.asObject</h3>
+<pre class="signature"><code>public Map&lt;string, ScriptValue&gt; asObject()</code></pre>
+<p>Returns the backing <code>Map&lt;string, ScriptValue&gt;</code> for an object, or an empty map for other kinds.</p>
+<h4>Returns</h4>
+<p>the object member map</p>
+</section>
+<section class="symbol" id="ScriptValue.functionName">
+<h3><span class="kind">method</span> ScriptValue.functionName</h3>
+<pre class="signature"><code>public string functionName()</code></pre>
+<p>Returns the function name, or &quot;&quot; for non-functions.</p>
+<h4>Returns</h4>
+<p>function name</p>
+</section>
+<section class="symbol" id="ScriptValue.functionChunkId">
+<h3><span class="kind">method</span> ScriptValue.functionChunkId</h3>
+<pre class="signature"><code>public int functionChunkId()</code></pre>
+<p>Returns the owning chunk identifier for a compiled script function, or -1.</p>
+<h4>Returns</h4>
+<p>chunk identifier or -1</p>
+</section>
+<section class="symbol" id="ScriptValue.functionIndex">
+<h3><span class="kind">method</span> ScriptValue.functionIndex</h3>
+<pre class="signature"><code>public int functionIndex()</code></pre>
+<p>Returns the function index inside its owning chunk, or -1.</p>
+<h4>Returns</h4>
+<p>function index or -1</p>
+</section>
+<section class="symbol" id="ScriptValue.functionArity">
+<h3><span class="kind">method</span> ScriptValue.functionArity</h3>
+<pre class="signature"><code>public int functionArity()</code></pre>
+<p>Returns the declared parameter count, or -1 for variadic host functions.</p>
+<h4>Returns</h4>
+<p>arity or -1</p>
+</section>
+<section class="symbol" id="ScriptValue.isHostFunction">
+<h3><span class="kind">method</span> ScriptValue.isHostFunction</h3>
+<pre class="signature"><code>public bool isHostFunction()</code></pre>
+<p>Returns true when this value references a registered host function.</p>
+<h4>Returns</h4>
+<p>true for host functions</p>
+</section>
+<section class="symbol" id="ScriptValue.functionCaptures">
+<h3><span class="kind">method</span> ScriptValue.functionCaptures</h3>
+<pre class="signature"><code>public Map&lt;string, ScriptValue&gt;? functionCaptures()</code></pre>
+<p>Returns captured lexical bindings for a closure, or null when none exist.</p>
+<h4>Returns</h4>
+<p>captured map or null</p>
+</section>
+<section class="symbol" id="ScriptValue.length">
+<h3><span class="kind">property</span> ScriptValue.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The length of a string (bytes), array (elements), or object (members); 0 for other kinds.</p>
+</section>
+<section class="symbol" id="ScriptValue.arrayPush">
+<h3><span class="kind">method</span> ScriptValue.arrayPush</h3>
+<pre class="signature"><code>public void arrayPush(ScriptValue value)</code></pre>
+<p>Appends <code>value</code> to an array value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>element to append</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.arrayPop">
+<h3><span class="kind">method</span> ScriptValue.arrayPop</h3>
+<pre class="signature"><code>public ScriptValue arrayPop()</code></pre>
+<p>Removes and returns the last element of an array value.</p>
+<h4>Returns</h4>
+<p>the removed element</p>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array or is empty</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.arrayGet">
+<h3><span class="kind">method</span> ScriptValue.arrayGet</h3>
+<pre class="signature"><code>public ScriptValue arrayGet(int index)</code></pre>
+<p>Reads the element at zero-based <code>index</code> of an array value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based element index</dd>
+</dl>
+<h4>Returns</h4>
+<p>the stored element</p>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array or <code>index</code> is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.arraySet">
+<h3><span class="kind">method</span> ScriptValue.arraySet</h3>
+<pre class="signature"><code>public void arraySet(int index, ScriptValue value)</code></pre>
+<p>Replaces the element at zero-based <code>index</code> of an array value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>zero-based element index</dd>
+<dt><code>value</code></dt><dd>replacement element</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array or <code>index</code> is out of range</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.arrayContains">
+<h3><span class="kind">method</span> ScriptValue.arrayContains</h3>
+<pre class="signature"><code>public bool arrayContains(ScriptValue target)</code></pre>
+<p>Returns true when any element of an array value equals <code>target</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>value to search for using structural equality</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when found</p>
+</section>
+<section class="symbol" id="ScriptValue.arrayIndexOf">
+<h3><span class="kind">method</span> ScriptValue.arrayIndexOf</h3>
+<pre class="signature"><code>public int arrayIndexOf(ScriptValue target)</code></pre>
+<p>Returns the zero-based index of the first element equal to <code>target</code>, or -1.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>value to search for</dd>
+</dl>
+<h4>Returns</h4>
+<p>first matching index or -1</p>
+</section>
+<section class="symbol" id="ScriptValue.arrayReverse">
+<h3><span class="kind">method</span> ScriptValue.arrayReverse</h3>
+<pre class="signature"><code>public void arrayReverse()</code></pre>
+<p>Reverses the elements of an array value in place.</p>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an array</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.objectHas">
+<h3><span class="kind">method</span> ScriptValue.objectHas</h3>
+<pre class="signature"><code>public bool objectHas(string key)</code></pre>
+<p>Returns true when an object value contains member <code>key</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>member name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when present</p>
+</section>
+<section class="symbol" id="ScriptValue.objectGet">
+<h3><span class="kind">method</span> ScriptValue.objectGet</h3>
+<pre class="signature"><code>public ScriptValue objectGet(string key)</code></pre>
+<p>Reads member <code>key</code> of an object value, or returns <code>null</code> when absent.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>member name</dd>
+</dl>
+<h4>Returns</h4>
+<p>stored member value or a null <code>ScriptValue</code></p>
+</section>
+<section class="symbol" id="ScriptValue.objectSet">
+<h3><span class="kind">method</span> ScriptValue.objectSet</h3>
+<pre class="signature"><code>public void objectSet(string key, ScriptValue value)</code></pre>
+<p>Inserts or replaces member <code>key</code> on an object value while preserving insertion order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>member name</dd>
+<dt><code>value</code></dt><dd>member value</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the receiver is not an object</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.objectRemove">
+<h3><span class="kind">method</span> ScriptValue.objectRemove</h3>
+<pre class="signature"><code>public bool objectRemove(string key)</code></pre>
+<p>Removes member <code>key</code> from an object value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>key</code></dt><dd>member name</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the member existed and was removed</p>
+</section>
+<section class="symbol" id="ScriptValue.objectKeys">
+<h3><span class="kind">method</span> ScriptValue.objectKeys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; objectKeys()</code></pre>
+<p>Returns the object's keys in insertion order.</p>
+<h4>Returns</h4>
+<p>a new vector of member names, or empty for non-objects</p>
+</section>
+<section class="symbol" id="ScriptValue.estimatedBytes">
+<h3><span class="kind">method</span> ScriptValue.estimatedBytes</h3>
+<pre class="signature"><code>public int estimatedBytes()</code></pre>
+<p>Estimates the heap footprint of this value in bytes for sandbox memory accounting.</p>
+<h4>Returns</h4>
+<p>positive byte estimate for this value</p>
+</section>
+<section class="symbol" id="ScriptValue.equals">
+<h3><span class="kind">method</span> ScriptValue.equals</h3>
+<pre class="signature"><code>public bool equals(ScriptValue other)</code></pre>
+<p>Compares two script values for structural equality.</p>
+<p>Integers and floats compare equal when their numeric values match (for example <code>1</code> and <code>1.0</code>). Arrays and objects compare recursively up to 64 nesting levels.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>value to compare against</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the values are equal</p>
+</section>
+<section class="symbol" id="ScriptValue.toDisplayString">
+<h3><span class="kind">method</span> ScriptValue.toDisplayString</h3>
+<pre class="signature"><code>public string toDisplayString()</code></pre>
+<p>Formats this value as human-readable text suitable for <code>print</code> and f-strings.</p>
+<h4>Returns</h4>
+<p>formatted string representation</p>
+</section>
+<section class="symbol" id="ScriptValue.toReprString">
+<h3><span class="kind">method</span> ScriptValue.toReprString</h3>
+<pre class="signature"><code>public string toReprString()</code></pre>
+<p>Formats this value with quoted strings for debugging and disassembly output.</p>
+<h4>Returns</h4>
+<p>debug representation</p>
+</section>
+<section class="symbol" id="ScriptValue.toJsonValue">
+<h3><span class="kind">method</span> ScriptValue.toJsonValue</h3>
+<pre class="signature"><code>public JSONValue toJsonValue()</code></pre>
+<p>Converts this value into a <code>JSONValue</code> tree.</p>
+<h4>Returns</h4>
+<p>equivalent <code>JSONValue</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when the value contains a function, non-finite float, or exceeds 128 nesting levels</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.toJson">
+<h3><span class="kind">method</span> ScriptValue.toJson</h3>
+<pre class="signature"><code>public string toJson()</code></pre>
+<p>Serializes this value as compact JSON text.</p>
+<h4>Returns</h4>
+<p>compact JSON text</p>
+<h4>Throws</h4>
+<ul>
+<li>when the value cannot be represented in JSON</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.fromJsonValue">
+<h3><span class="kind">method</span> ScriptValue.fromJsonValue</h3>
+<pre class="signature"><code>class ScriptValue fromJsonValue(JSONValue json)</code></pre>
+<p>Converts a <code>JSONValue</code> tree into a <code>ScriptValue</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>json</code></dt><dd>parsed JSON node</dd>
+</dl>
+<h4>Returns</h4>
+<p>corresponding <code>ScriptValue</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>json</code> is an error sentinel or exceeds 128 nesting levels</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptValue.fromJson">
+<h3><span class="kind">method</span> ScriptValue.fromJson</h3>
+<pre class="signature"><code>class ScriptValue fromJson(string jsonText)</code></pre>
+<p>Parses JSON text directly into a <code>ScriptValue</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>jsonText</code></dt><dd>strict RFC 8259 JSON text</dd>
+</dl>
+<h4>Returns</h4>
+<p>decoded <code>ScriptValue</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>jsonText</code> is malformed JSON</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

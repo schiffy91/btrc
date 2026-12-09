@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBIP · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBIP</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBIP;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>USB/IP: USB transfers over a stream.</p>
+<p>This is the Linux kernel's protocol (<code>Documentation/usb/usbip_protocol.rst</code> in the kernel tree). Everything on the wire is big-endian, unlike the little-endian descriptors it carries.</p>
+<p><code>USBIPExport</code> presents a <code>USBVirtualDevice</code> to one host. <code>USBIPHost</code> is that host in user space: it imports a device and runs transfers one at a time, which is how a program or a test talks to an emulated device without a kernel. The kernel's own host, <code>vhci_hcd</code>, takes the same stream through <code>USBIPAttachment</code>.</p>
+<p>Both sides work over a <code>TCPStream</code>, so the module runs wherever <code>Library.Net.Sockets</code> provides one; the stream may be a TCP connection or a local pair. Control, bulk and interrupt transfers of up to <code>USBIP_PAYLOAD_LIMIT</code> bytes are carried; isochronous transfers are not.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBIP;
+import Library.Hardware.USB.USBVirtualDevice;
+import Library.Net.Sockets;
+
+class Quiet implements IUSBFunction {
+	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+
+	public bool produce(int endpoint, Bytes packet) { return false; }
+
+	public void consume(int endpoint, Bytes packet) {}
+}
+
+int main() {
+	TCPStreamPair pair = TCPStream.localPair();
+	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named(&quot;btrc&quot;, &quot;Quiet&quot;, &quot;&quot;);
+	USBIPExport exported = USBIPExport(USBVirtualDevice(description, Quiet()), pair.second);
+	Thread&lt;int&gt; device = spawn(() =&gt; {
+		while (exported.step()) { PollSet.waitReadable(exported.handle(), 50); }
+		return 0;
+	});
+	USBIPHost host = USBIPHost(pair.first, 3000);
+	Vector&lt;USBIPDevice&gt; offered = host.devices();
+	USBIPDevice imported = host.importDevice(offered.get(0).busId);
+	Bytes descriptor = Bytes();
+	int length = host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE &lt;&lt; 8, 0, 18), descriptor);
+	int refused = host.controlOut(USBSetup(0x40, 0x01, 0, 0, 0), Bytes());
+	pair.first.close();
+	device.join();
+	if (imported.vendor != 0x1209 || length != 18 || refused != USBIP_STALLED) { return 1; }
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#USBIPCode"><code>USBIPCode</code></a> <span class="kind">enum</span> Protocol numbers and sizes of USB/IP.</li>
+<li><a href="#USBIPStatus"><code>USBIPStatus</code></a> <span class="kind">enum</span> Transfer results, as the negative errno values the kernel uses.</li>
+<li><a href="#USBIPBuffer"><code>USBIPBuffer</code></a> <span class="kind">struct</span> The bytes a <code>USBIPExport</code> has received and not yet handled: up to 8192.</li>
+<li><a href="#USBIPPending"><code>USBIPPending</code></a> <span class="kind">struct</span> The IN requests a host is waiting on, oldest first: at most 16, each with its sequence number, endpoint number and the most bytes it takes.</li>
+<li><a href="#USBIPWire"><code>USBIPWire</code></a> <span class="kind">class</span> Big-endian encoding of USB/IP's numbers and records.</li>
+<li><a href="#USBIPExport"><code>USBIPExport</code></a> <span class="kind">class</span> Presents one virtual device to one host over a connected stream.</li>
+<li><a href="#USBIPDevice"><code>USBIPDevice</code></a> <span class="kind">class</span> What an export says about a device it offers.</li>
+<li><a href="#USBIPHost"><code>USBIPHost</code></a> <span class="kind">class</span> Imports a USB/IP device and issues one transfer at a time. Each transfer has a deadline. A late reply is consumed and discarded when the host reads subsequent replies.</li>
+</ul>
+<section class="symbol" id="USBIPCode">
+<h2><span class="kind">enum</span> USBIPCode</h2>
+<pre class="signature"><code>enum USBIPCode</code></pre>
+<p>Protocol numbers and sizes of USB/IP.</p>
+<p><code>USBIP_VERSION</code> is protocol version 1.1.1. The <code>USBIP_REQUEST_*</code> and <code>USBIP_REPLY_*</code> codes are the operations before import (OP_REQ_DEVLIST, OP_REP_DEVLIST, OP_REQ_IMPORT, OP_REP_IMPORT); <code>USBIP_SUBMIT</code> to <code>USBIP_UNLINK_REPLY</code> are the commands after it (USBIP_CMD_SUBMIT, USBIP_CMD_UNLINK, USBIP_RET_SUBMIT, USBIP_RET_UNLINK). <code>USBIP_HEADER</code> is the 48-byte command header, <code>USBIP_DEVICE</code> the 312-byte device record, and <code>USBIP_PAYLOAD_LIMIT</code> the largest transfer either side here carries.</p>
+<section class="symbol" id="USBIPCode.USBIP_VERSION">
+<h3><span class="kind">value</span> USBIPCode.USBIP_VERSION</h3>
+<pre class="signature"><code>USBIP_VERSION = 0x0111</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_REQUEST_DEVICES">
+<h3><span class="kind">value</span> USBIPCode.USBIP_REQUEST_DEVICES</h3>
+<pre class="signature"><code>USBIP_REQUEST_DEVICES = 0x8005</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_REPLY_DEVICES">
+<h3><span class="kind">value</span> USBIPCode.USBIP_REPLY_DEVICES</h3>
+<pre class="signature"><code>USBIP_REPLY_DEVICES = 0x0005</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_REQUEST_IMPORT">
+<h3><span class="kind">value</span> USBIPCode.USBIP_REQUEST_IMPORT</h3>
+<pre class="signature"><code>USBIP_REQUEST_IMPORT = 0x8003</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_REPLY_IMPORT">
+<h3><span class="kind">value</span> USBIPCode.USBIP_REPLY_IMPORT</h3>
+<pre class="signature"><code>USBIP_REPLY_IMPORT = 0x0003</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_SUBMIT">
+<h3><span class="kind">value</span> USBIPCode.USBIP_SUBMIT</h3>
+<pre class="signature"><code>USBIP_SUBMIT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_UNLINK">
+<h3><span class="kind">value</span> USBIPCode.USBIP_UNLINK</h3>
+<pre class="signature"><code>USBIP_UNLINK = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_SUBMIT_REPLY">
+<h3><span class="kind">value</span> USBIPCode.USBIP_SUBMIT_REPLY</h3>
+<pre class="signature"><code>USBIP_SUBMIT_REPLY = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_UNLINK_REPLY">
+<h3><span class="kind">value</span> USBIPCode.USBIP_UNLINK_REPLY</h3>
+<pre class="signature"><code>USBIP_UNLINK_REPLY = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_HEADER">
+<h3><span class="kind">value</span> USBIPCode.USBIP_HEADER</h3>
+<pre class="signature"><code>USBIP_HEADER = 48</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_DEVICE">
+<h3><span class="kind">value</span> USBIPCode.USBIP_DEVICE</h3>
+<pre class="signature"><code>USBIP_DEVICE = 312</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPCode.USBIP_PAYLOAD_LIMIT">
+<h3><span class="kind">value</span> USBIPCode.USBIP_PAYLOAD_LIMIT</h3>
+<pre class="signature"><code>USBIP_PAYLOAD_LIMIT = 4096</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBIPStatus">
+<h2><span class="kind">enum</span> USBIPStatus</h2>
+<pre class="signature"><code>enum USBIPStatus</code></pre>
+<p>Transfer results, as the negative errno values the kernel uses.</p>
+<p><code>USBIP_FAILED</code> is -EIO, <code>USBIP_STALLED</code> is -EPIPE (the device refused), <code>USBIP_UNLINKED</code> is -ECONNRESET (the request was cancelled) and <code>USBIP_TIMED_OUT</code> is -ETIMEDOUT.</p>
+<section class="symbol" id="USBIPStatus.USBIP_FAILED">
+<h3><span class="kind">value</span> USBIPStatus.USBIP_FAILED</h3>
+<pre class="signature"><code>USBIP_FAILED = -5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPStatus.USBIP_STALLED">
+<h3><span class="kind">value</span> USBIPStatus.USBIP_STALLED</h3>
+<pre class="signature"><code>USBIP_STALLED = -32</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPStatus.USBIP_UNLINKED">
+<h3><span class="kind">value</span> USBIPStatus.USBIP_UNLINKED</h3>
+<pre class="signature"><code>USBIP_UNLINKED = -104</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPStatus.USBIP_TIMED_OUT">
+<h3><span class="kind">value</span> USBIPStatus.USBIP_TIMED_OUT</h3>
+<pre class="signature"><code>USBIP_TIMED_OUT = -110</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBIPBuffer">
+<h2><span class="kind">struct</span> USBIPBuffer</h2>
+<pre class="signature"><code>struct USBIPBuffer</code></pre>
+<p>The bytes a <code>USBIPExport</code> has received and not yet handled: up to 8192.</p>
+<section class="symbol" id="USBIPBuffer.bytes">
+<h3><span class="kind">field</span> USBIPBuffer.bytes</h3>
+<pre class="signature"><code>unsigned char bytes[8192]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPBuffer.length">
+<h3><span class="kind">field</span> USBIPBuffer.length</h3>
+<pre class="signature"><code>int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBIPPending">
+<h2><span class="kind">struct</span> USBIPPending</h2>
+<pre class="signature"><code>struct USBIPPending</code></pre>
+<p>The IN requests a host is waiting on, oldest first: at most 16, each with its sequence number, endpoint number and the most bytes it takes.</p>
+<section class="symbol" id="USBIPPending.sequence">
+<h3><span class="kind">field</span> USBIPPending.sequence</h3>
+<pre class="signature"><code>long long sequence[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPPending.endpoint">
+<h3><span class="kind">field</span> USBIPPending.endpoint</h3>
+<pre class="signature"><code>int endpoint[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPPending.capacity">
+<h3><span class="kind">field</span> USBIPPending.capacity</h3>
+<pre class="signature"><code>int capacity[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBIPPending.count">
+<h3><span class="kind">field</span> USBIPPending.count</h3>
+<pre class="signature"><code>int count</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBIPWire">
+<h2><span class="kind">class</span> USBIPWire</h2>
+<pre class="signature"><code>class USBIPWire</code></pre>
+<p>Big-endian encoding of USB/IP's numbers and records.</p>
+<p>Every method works on a borrowed raw buffer and checks no bounds: the caller provides room for what is read or written.</p>
+<section class="symbol" id="USBIPWire.busId">
+<h3><span class="kind">method</span> USBIPWire.busId</h3>
+<pre class="signature"><code>class string busId()</code></pre>
+<p>The bus position of the one device an export offers.</p>
+<h4>Returns</h4>
+<p>&quot;1-1&quot;</p>
+</section>
+<section class="symbol" id="USBIPWire.u16">
+<h3><span class="kind">method</span> USBIPWire.u16</h3>
+<pre class="signature"><code>class int u16(unsigned char* bytes, int offset)</code></pre>
+<p>Reads a big-endian 16-bit number.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer with at least <code>offset + 2</code> bytes</dd>
+<dt><code>offset</code></dt><dd>where the high byte is</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number, 0 to 65535</p>
+</section>
+<section class="symbol" id="USBIPWire.u32">
+<h3><span class="kind">method</span> USBIPWire.u32</h3>
+<pre class="signature"><code>class long long u32(unsigned char* bytes, int offset)</code></pre>
+<p>Reads a big-endian unsigned 32-bit number.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer with at least <code>offset + 4</code> bytes</dd>
+<dt><code>offset</code></dt><dd>where the high byte is</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number, 0 to 4294967295</p>
+</section>
+<section class="symbol" id="USBIPWire.putU16">
+<h3><span class="kind">method</span> USBIPWire.putU16</h3>
+<pre class="signature"><code>class void putU16(unsigned char* bytes, int offset, int value)</code></pre>
+<p>Writes the low 16 bits of <code>value</code>, high byte first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer with room at <code>offset</code> for two bytes</dd>
+<dt><code>offset</code></dt><dd>where the high byte goes</dd>
+<dt><code>value</code></dt><dd>the number to write</dd>
+</dl>
+</section>
+<section class="symbol" id="USBIPWire.putU32">
+<h3><span class="kind">method</span> USBIPWire.putU32</h3>
+<pre class="signature"><code>class void putU32(unsigned char* bytes, int offset, long long value)</code></pre>
+<p>Writes the low 32 bits of <code>value</code>, high byte first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer with room at <code>offset</code> for four bytes</dd>
+<dt><code>offset</code></dt><dd>where the high byte goes</dd>
+<dt><code>value</code></dt><dd>the number to write; a negative status is written in its two's-complement form</dd>
+</dl>
+</section>
+<section class="symbol" id="USBIPWire.zero">
+<h3><span class="kind">method</span> USBIPWire.zero</h3>
+<pre class="signature"><code>class void zero(unsigned char* bytes, int count)</code></pre>
+<p>Sets <code>count</code> bytes to zero.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer of at least <code>count</code> bytes</dd>
+<dt><code>count</code></dt><dd>how many bytes to clear</dd>
+</dl>
+</section>
+<section class="symbol" id="USBIPWire.status">
+<h3><span class="kind">method</span> USBIPWire.status</h3>
+<pre class="signature"><code>class int status(unsigned char* bytes, int offset)</code></pre>
+<p>Reads a signed 32-bit status from its unsigned wire form.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a buffer with at least <code>offset + 4</code> bytes</dd>
+<dt><code>offset</code></dt><dd>where the status starts</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 or a negative errno such as <code>USBIP_STALLED</code></p>
+</section>
+<section class="symbol" id="USBIPWire.device">
+<h3><span class="kind">method</span> USBIPWire.device</h3>
+<pre class="signature"><code>class void device(unsigned char* out, USBDeviceDescription description)</code></pre>
+<p>Writes the 312-byte device record (the kernel's <code>struct usbip_usb_device</code>) for a description.</p>
+<p>The record holds a sysfs path at byte 0 and the bus id &quot;1-1&quot; at 256, bus 1 and device 2 at 288 and 292, the speed at 296, the vendor, product and release at 300 to 305, the class codes at 306 to 308, one configuration at 309 and 310, and the interface count at 311.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>a buffer with room for <code>USBIP_DEVICE</code> bytes</dd>
+<dt><code>description</code></dt><dd>the device to describe</dd>
+</dl>
+</section>
+<section class="symbol" id="USBIPWire.operation">
+<h3><span class="kind">method</span> USBIPWire.operation</h3>
+<pre class="signature"><code>class void operation(unsigned char* out, int code, int status)</code></pre>
+<p>Writes the 8-byte header of an operation before import: the version, the code and a 32-bit status.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>a buffer with room for eight bytes</dd>
+<dt><code>code</code></dt><dd>a <code>USBIP_REQUEST_*</code> or <code>USBIP_REPLY_*</code> code</dd>
+<dt><code>status</code></dt><dd>0 for success; a refused import carries 1</dd>
+</dl>
+</section>
+<section class="symbol" id="USBIPWire.reply">
+<h3><span class="kind">method</span> USBIPWire.reply</h3>
+<pre class="signature"><code>class void reply(unsigned char* out, int command, long long sequence, int status, int length)</code></pre>
+<p>Writes a 48-byte reply header, zeroing the fields a reply leaves unset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>a buffer with room for <code>USBIP_HEADER</code> bytes</dd>
+<dt><code>command</code></dt><dd><code>USBIP_SUBMIT_REPLY</code> or <code>USBIP_UNLINK_REPLY</code></dd>
+<dt><code>sequence</code></dt><dd>the sequence number of the request answered</dd>
+<dt><code>status</code></dt><dd>0 or a <code>USBIPStatus</code></dd>
+<dt><code>length</code></dt><dd>the bytes transferred</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="USBIPExport">
+<h2><span class="kind">class</span> USBIPExport</h2>
+<pre class="signature"><code>class USBIPExport</code></pre>
+<p>Presents one virtual device to one host over a connected stream.</p>
+<p>The export offers the device at bus id &quot;1-1&quot;. Call <code>step</code> whenever the stream is readable or the device has packets due; nothing else moves data. At most 16 IN requests can wait for a packet at once; a further one is refused with <code>USBIP_STALLED</code>. The export is driven from one thread.</p>
+<section class="symbol" id="USBIPExport.USBIPExport">
+<h3><span class="kind">constructor</span> USBIPExport.USBIPExport</h3>
+<pre class="signature"><code>public USBIPExport(USBVirtualDevice? device, TCPStream? stream)</code></pre>
+<p>Starts an export on a connected stream.</p>
+<p>The export keeps both; <code>close</code> closes the stream.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>device</code></dt><dd>the device to present</dd>
+<dt><code>stream</code></dt><dd>the connection to the host</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when either is null</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPExport.imported">
+<h3><span class="kind">method</span> USBIPExport.imported</h3>
+<pre class="signature"><code>public bool imported()</code></pre>
+<p>Whether a host has imported the device.</p>
+<h4>Returns</h4>
+<p>true from a successful import until <code>close</code></p>
+</section>
+<section class="symbol" id="USBIPExport.isOpen">
+<h3><span class="kind">method</span> USBIPExport.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the stream is still open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, or after <code>step</code> closed the export</p>
+</section>
+<section class="symbol" id="USBIPExport.handle">
+<h3><span class="kind">method</span> USBIPExport.handle</h3>
+<pre class="signature"><code>public int handle()</code></pre>
+<p>The stream's socket, to wait on for readability.</p>
+<h4>Returns</h4>
+<p>the descriptor, or -1 once the stream is closed</p>
+</section>
+<section class="symbol" id="USBIPExport.close">
+<h3><span class="kind">method</span> USBIPExport.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the stream, drops the waiting IN requests and resets the device.</p>
+</section>
+<section class="symbol" id="USBIPExport.step">
+<h3><span class="kind">method</span> USBIPExport.step</h3>
+<pre class="signature"><code>public bool step()</code></pre>
+<p>Handles what the host sent and delivers the packets that are due.</p>
+<p>It reads what has arrived without waiting, answers every complete request, then asks the device for a packet for each waiting IN request. Each reply may wait up to one second for the stream to take it. A wrong bus id in an import is answered with a refusal, after which the export closes.</p>
+<h4>Returns</h4>
+<p>false once the host is gone or broke the protocol; the export is then closed and the device reset</p>
+</section>
+</section>
+<section class="symbol" id="USBIPDevice">
+<h2><span class="kind">class</span> USBIPDevice</h2>
+<pre class="signature"><code>class USBIPDevice</code></pre>
+<p>What an export says about a device it offers.</p>
+<section class="symbol" id="USBIPDevice.busId">
+<h3><span class="kind">field</span> USBIPDevice.busId</h3>
+<pre class="signature"><code>public string busId</code></pre>
+<p>The bus position to import it by, such as &quot;1-1&quot;.</p>
+</section>
+<section class="symbol" id="USBIPDevice.deviceId">
+<h3><span class="kind">field</span> USBIPDevice.deviceId</h3>
+<pre class="signature"><code>public long long deviceId</code></pre>
+<p>The id transfers name it by: the bus number in the high 16 bits and the device number in the low 16.</p>
+</section>
+<section class="symbol" id="USBIPDevice.speed">
+<h3><span class="kind">field</span> USBIPDevice.speed</h3>
+<pre class="signature"><code>public int speed</code></pre>
+<p>The <code>USBSpeed</code> the export reports.</p>
+</section>
+<section class="symbol" id="USBIPDevice.vendor">
+<h3><span class="kind">field</span> USBIPDevice.vendor</h3>
+<pre class="signature"><code>public int vendor</code></pre>
+<p><code>idVendor</code>.</p>
+</section>
+<section class="symbol" id="USBIPDevice.product">
+<h3><span class="kind">field</span> USBIPDevice.product</h3>
+<pre class="signature"><code>public int product</code></pre>
+<p><code>idProduct</code>.</p>
+</section>
+<section class="symbol" id="USBIPDevice.interfaces">
+<h3><span class="kind">field</span> USBIPDevice.interfaces</h3>
+<pre class="signature"><code>public int interfaces</code></pre>
+<p>The number of interfaces in the device's configuration.</p>
+</section>
+<section class="symbol" id="USBIPDevice.decode">
+<h3><span class="kind">method</span> USBIPDevice.decode</h3>
+<pre class="signature"><code>class USBIPDevice decode(unsigned char* bytes)</code></pre>
+<p>Reads a 312-byte device record.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a borrowed buffer of at least <code>USBIP_DEVICE</code> bytes; it is not bounds-checked</dd>
+</dl>
+<h4>Returns</h4>
+<p>the device the record describes</p>
+</section>
+</section>
+<section class="symbol" id="USBIPHost">
+<h2><span class="kind">class</span> USBIPHost</h2>
+<pre class="signature"><code>class USBIPHost</code></pre>
+<p>Imports a USB/IP device and issues one transfer at a time. Each transfer has a deadline. A late reply is consumed and discarded when the host reads subsequent replies.</p>
+<section class="symbol" id="USBIPHost.USBIPHost">
+<h3><span class="kind">constructor</span> USBIPHost.USBIPHost</h3>
+<pre class="signature"><code>public USBIPHost(TCPStream? stream, int timeoutMilliseconds)</code></pre>
+<p>Starts a host on a stream connected to an export.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>the connection; the host keeps it and does not close it</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long each read or write may wait</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>stream</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPHost.connection">
+<h3><span class="kind">method</span> USBIPHost.connection</h3>
+<pre class="signature"><code>public TCPStream connection()</code></pre>
+<p>The stream, for handing an imported device on to the kernel.</p>
+<h4>Returns</h4>
+<p>the stream the host was built with</p>
+<p class="see">See also: <a href="../../Hardware/USB/USBHost.html#USBIPAttachment.attach"><code>USBIPAttachment.attach</code></a></p>
+</section>
+<section class="symbol" id="USBIPHost.devices">
+<h3><span class="kind">method</span> USBIPHost.devices</h3>
+<pre class="signature"><code>public Vector&lt;USBIPDevice&gt; devices()</code></pre>
+<p>Lists every device the export advertises. Kernel exports close the stream after listing.</p>
+<h4>Throws</h4>
+<ul>
+<li>for a truncated list or a missing reply</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPHost.importDevice">
+<h3><span class="kind">method</span> USBIPHost.importDevice</h3>
+<pre class="signature"><code>public USBIPDevice importDevice(string? busId)</code></pre>
+<p>Imports the device at a bus id; later transfers go to it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>busId</code></dt><dd>the bus position, 1 to 31 characters, such as &quot;1-1&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>what the export says about the device</p>
+<h4>Throws</h4>
+<ul>
+<li>when the bus id is null, empty or too long, when the export does not answer, or when it refuses to share the device</li>
+</ul>
+</section>
+<section class="symbol" id="USBIPHost.controlIn">
+<h3><span class="kind">method</span> USBIPHost.controlIn</h3>
+<pre class="signature"><code>public int controlIn(USBSetup setup, Bytes reply)</code></pre>
+<p>Runs a device-to-host control transfer on endpoint 0.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request; <code>setup.length</code> is the most bytes to read</dd>
+<dt><code>reply</code></dt><dd>the bytes to append the reply to</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply's length, or a <code>USBIPStatus</code>: <code>USBIP_STALLED</code> when the device refused, <code>USBIP_TIMED_OUT</code>, or <code>USBIP_FAILED</code> for a reply out of turn or too long</p>
+</section>
+<section class="symbol" id="USBIPHost.controlOut">
+<h3><span class="kind">method</span> USBIPHost.controlOut</h3>
+<pre class="signature"><code>public int controlOut(USBSetup setup, Bytes data)</code></pre>
+<p>Runs a host-to-device control transfer on endpoint 0.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request</dd>
+<dt><code>data</code></dt><dd>what to send, at most <code>USBIP_PAYLOAD_LIMIT</code> bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length the device accepted, or a <code>USBIPStatus</code>; <code>USBIP_FAILED</code> when <code>data</code> is too long or the stream breaks</p>
+</section>
+<section class="symbol" id="USBIPHost.transferIn">
+<h3><span class="kind">method</span> USBIPHost.transferIn</h3>
+<pre class="signature"><code>public int transferIn(int endpoint, int capacity, Bytes packet)</code></pre>
+<p>Reads one packet from an IN endpoint.</p>
+<p>The export answers when its device has a packet due, so this waits up to the timeout for one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint number, without the direction bit</dd>
+<dt><code>capacity</code></dt><dd>the most bytes to take; a longer packet is cut</dd>
+<dt><code>packet</code></dt><dd>the bytes to append the packet to</dd>
+</dl>
+<h4>Returns</h4>
+<p>the packet's length, or a <code>USBIPStatus</code></p>
+</section>
+<section class="symbol" id="USBIPHost.transferOut">
+<h3><span class="kind">method</span> USBIPHost.transferOut</h3>
+<pre class="signature"><code>public int transferOut(int endpoint, Bytes packet)</code></pre>
+<p>Writes one packet to an OUT endpoint.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint number</dd>
+<dt><code>packet</code></dt><dd>what to send, at most <code>USBIP_PAYLOAD_LIMIT</code> bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the length sent, or a <code>USBIPStatus</code></p>
+</section>
+<section class="symbol" id="USBIPHost.cancelIn">
+<h3><span class="kind">method</span> USBIPHost.cancelIn</h3>
+<pre class="signature"><code>public bool cancelIn(int endpoint, int capacity)</code></pre>
+<p>Asks an IN endpoint for a packet and cancels the request at once, as a driver does when it stops polling.</p>
+<p>A packet the export sent before the cancel arrived is read and dropped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint number</dd>
+<dt><code>capacity</code></dt><dd>the most bytes the request takes</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the request was still waiting; false when its packet had already been sent</p>
+<h4>Throws</h4>
+<ul>
+<li>when the export stops answering or answers out of turn</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

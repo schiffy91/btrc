@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECDH · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ECDH</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.ECDH;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Elliptic-curve Diffie-Hellman (SEC 1) on the TLS named groups secp256r1 (23, P-256) and secp384r1 (24, P-384).</p>
+<p>Scalars, uncompressed public points and shared x coordinates are big-endian <code>Bytes</code>. The scalar multiplication runs complete addition formulas for every bit of the scalar and chooses with masks, and the field arithmetic selects with full-word masks, so the work does not depend on the secret. The scalar's copies and the ladder state are wiped afterwards.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.ECDH;
+
+// NIST CAVS ECC CDH, P-256.
+Bytes? scalar = Bytes.fromHex(&quot;8087ab163864bfa81001c72f736b6d94e7612559ac4c847d06ba2171840684d6&quot;);
+Bytes? peer = Bytes.fromHex(&quot;045a3955c54a49645ed818f3774ea10971a1db88c370d8966c5a6e88234ed5d820&quot;
+    + &quot;03b13f0dad73f64532f42b8b2fa6d1450d9ab24896e95c24674298f2da07ccda&quot;);
+if (scalar == null || peer == null) { return 1; }
+Bytes? own = ECDH.publicKey(23, scalar);
+if (own == null || own.length != 65 || own.get(0) != 4) { return 1; }
+Bytes? shared = ECDH.sharedSecret(23, scalar, peer);
+if (shared == null || shared.toHex() != &quot;0cb890a0dcc277c3dde0f91b4322a32e6365d7ec85316185d3286b4977849410&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ECDHPoint"><code>ECDHPoint</code></a> <span class="kind">struct</span> A point in homogeneous projective coordinates (X : Y : Z), with x = X/Z and y = Y/Z; (0 : 1 : 0) is the point at infinity.</li>
+<li><a href="#ECDH"><code>ECDH</code></a> <span class="kind">class</span> ECDH key pairs and shared secrets on P-256 and P-384.</li>
+</ul>
+<section class="symbol" id="ECDHPoint">
+<h2><span class="kind">struct</span> ECDHPoint</h2>
+<pre class="signature"><code>struct ECDHPoint</code></pre>
+<p>A point in homogeneous projective coordinates (X : Y : Z), with x = X/Z and y = Y/Z; (0 : 1 : 0) is the point at infinity.</p>
+<section class="symbol" id="ECDHPoint.x">
+<h3><span class="kind">field</span> ECDHPoint.x</h3>
+<pre class="signature"><code>struct ECDHValue x</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ECDHPoint.y">
+<h3><span class="kind">field</span> ECDHPoint.y</h3>
+<pre class="signature"><code>struct ECDHValue y</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ECDHPoint.z">
+<h3><span class="kind">field</span> ECDHPoint.z</h3>
+<pre class="signature"><code>struct ECDHValue z</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ECDH">
+<h2><span class="kind">class</span> ECDH</h2>
+<pre class="signature"><code>class ECDH</code></pre>
+<p>ECDH key pairs and shared secrets on P-256 and P-384.</p>
+<p>Every public member is static; each call builds its own curve, so calls may run on any thread.</p>
+<section class="symbol" id="ECDH.publicKey">
+<h3><span class="kind">method</span> ECDH.publicKey</h3>
+<pre class="signature"><code>class Bytes? publicKey(int group, Bytes scalar)</code></pre>
+<p>The public point of a secret scalar.</p>
+<p>The scalar is not reduced: a random scalar outside [1, n - 1] is refused rather than wrapped, so a caller that draws again on null keeps the scalar uniform.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>group</code></dt><dd>the TLS named group: 23 for P-256, 24 for P-384</dd>
+<dt><code>scalar</code></dt><dd>the secret, unsigned big-endian and full width: 32 bytes for P-256, 48 for P-384</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> holding the uncompressed SEC 1 point (0x04, X, Y), 65 or 97 bytes; null for an unknown group, a scalar of the wrong length, or a scalar that is zero or not below the group order</p>
+</section>
+<section class="symbol" id="ECDH.sharedSecret">
+<h3><span class="kind">method</span> ECDH.sharedSecret</h3>
+<pre class="signature"><code>class Bytes? sharedSecret(int group, Bytes scalar, Bytes peer)</code></pre>
+<p>The shared secret of a secret scalar and a peer's public point: the x coordinate of their product.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>group</code></dt><dd>the TLS named group: 23 for P-256, 24 for P-384</dd>
+<dt><code>scalar</code></dt><dd>the secret, as <code>publicKey</code> takes it</dd>
+<dt><code>peer</code></dt><dd>the peer's uncompressed SEC 1 point on the same curve</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> of 32 bytes for P-256 or 48 for P-384; null for an unknown group, an invalid scalar, a peer point that is not uncompressed, has a coordinate not below the field prime or is not on the curve, or a product at infinity</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeclExtractor · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DeclExtractor</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Declarations as btrcdoc reads them.</p>
+<p><code>DeclExtractor</code> walks the tokens of one scanned file and finds every declaration a documentation comment can describe, with its signature and the <code>///</code> block written before it. It reads headers only: bodies and initializers are skipped by balancing their brackets, so it accepts any source the compilers accept and never needs the rest of the program.</p>
+<ul class="contents">
+<li><a href="#DeclKind"><code>DeclKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#DeclParam"><code>DeclParam</code></a> <span class="kind">class</span> One parameter of a callable declaration.</li>
+<li><a href="#Declaration"><code>Declaration</code></a> <span class="kind">class</span> One declaration and the declarations it contains.</li>
+<li><a href="#DeclExtractor"><code>DeclExtractor</code></a> <span class="kind">class</span> Reads the declarations of one scanned source. An extractor is used once.</li>
+</ul>
+<section class="symbol" id="DeclKind">
+<h2><span class="kind">enum</span> DeclKind</h2>
+<pre class="signature"><code>enum DeclKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="DeclKind.DECL_CLASS">
+<h3><span class="kind">value</span> DeclKind.DECL_CLASS</h3>
+<pre class="signature"><code>DECL_CLASS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_INTERFACE">
+<h3><span class="kind">value</span> DeclKind.DECL_INTERFACE</h3>
+<pre class="signature"><code>DECL_INTERFACE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_STRUCT">
+<h3><span class="kind">value</span> DeclKind.DECL_STRUCT</h3>
+<pre class="signature"><code>DECL_STRUCT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_ENUM">
+<h3><span class="kind">value</span> DeclKind.DECL_ENUM</h3>
+<pre class="signature"><code>DECL_ENUM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_RICH_ENUM">
+<h3><span class="kind">value</span> DeclKind.DECL_RICH_ENUM</h3>
+<pre class="signature"><code>DECL_RICH_ENUM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_TYPEDEF">
+<h3><span class="kind">value</span> DeclKind.DECL_TYPEDEF</h3>
+<pre class="signature"><code>DECL_TYPEDEF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_FUNCTION">
+<h3><span class="kind">value</span> DeclKind.DECL_FUNCTION</h3>
+<pre class="signature"><code>DECL_FUNCTION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_VARIABLE">
+<h3><span class="kind">value</span> DeclKind.DECL_VARIABLE</h3>
+<pre class="signature"><code>DECL_VARIABLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_CONSTRUCTOR">
+<h3><span class="kind">value</span> DeclKind.DECL_CONSTRUCTOR</h3>
+<pre class="signature"><code>DECL_CONSTRUCTOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_METHOD">
+<h3><span class="kind">value</span> DeclKind.DECL_METHOD</h3>
+<pre class="signature"><code>DECL_METHOD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_FIELD">
+<h3><span class="kind">value</span> DeclKind.DECL_FIELD</h3>
+<pre class="signature"><code>DECL_FIELD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_PROPERTY">
+<h3><span class="kind">value</span> DeclKind.DECL_PROPERTY</h3>
+<pre class="signature"><code>DECL_PROPERTY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_ENUM_VALUE">
+<h3><span class="kind">value</span> DeclKind.DECL_ENUM_VALUE</h3>
+<pre class="signature"><code>DECL_ENUM_VALUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclKind.DECL_VARIANT">
+<h3><span class="kind">value</span> DeclKind.DECL_VARIANT</h3>
+<pre class="signature"><code>DECL_VARIANT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="DeclParam">
+<h2><span class="kind">class</span> DeclParam</h2>
+<pre class="signature"><code>class DeclParam</code></pre>
+<p>One parameter of a callable declaration.</p>
+<section class="symbol" id="DeclParam.type">
+<h3><span class="kind">field</span> DeclParam.type</h3>
+<pre class="signature"><code>public string type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclParam.name">
+<h3><span class="kind">field</span> DeclParam.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclParam.DeclParam">
+<h3><span class="kind">constructor</span> DeclParam.DeclParam</h3>
+<pre class="signature"><code>public DeclParam(string type, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="Declaration">
+<h2><span class="kind">class</span> Declaration</h2>
+<pre class="signature"><code>class Declaration</code></pre>
+<p>One declaration and the declarations it contains.</p>
+<section class="symbol" id="Declaration.kind">
+<h3><span class="kind">field</span> Declaration.kind</h3>
+<pre class="signature"><code>public DeclKind kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.name">
+<h3><span class="kind">field</span> Declaration.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.signature">
+<h3><span class="kind">field</span> Declaration.signature</h3>
+<pre class="signature"><code>public string signature</code></pre>
+<p>The header as written, on one line, without body or initializer.</p>
+</section>
+<section class="symbol" id="Declaration.returnType">
+<h3><span class="kind">field</span> Declaration.returnType</h3>
+<pre class="signature"><code>public string returnType</code></pre>
+<p>The return type of a callable; empty for a constructor and for anything that is not callable.</p>
+</section>
+<section class="symbol" id="Declaration.params">
+<h3><span class="kind">field</span> Declaration.params</h3>
+<pre class="signature"><code>public Vector&lt;DeclParam&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.access">
+<h3><span class="kind">field</span> Declaration.access</h3>
+<pre class="signature"><code>public string access</code></pre>
+<p>&quot;public&quot;, &quot;private&quot; or &quot;static&quot; for a class member; empty elsewhere.</p>
+</section>
+<section class="symbol" id="Declaration.line">
+<h3><span class="kind">field</span> Declaration.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.doc">
+<h3><span class="kind">field</span> Declaration.doc</h3>
+<pre class="signature"><code>public DocBlock? doc</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.members">
+<h3><span class="kind">field</span> Declaration.members</h3>
+<pre class="signature"><code>public Vector&lt;Declaration&gt; members</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.Declaration">
+<h3><span class="kind">constructor</span> Declaration.Declaration</h3>
+<pre class="signature"><code>public Declaration(DeclKind kind, string name, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="Declaration.isCallable">
+<h3><span class="kind">method</span> Declaration.isCallable</h3>
+<pre class="signature"><code>public bool isCallable()</code></pre>
+<h4>Returns</h4>
+<p>whether the declaration takes parameters</p>
+</section>
+<section class="symbol" id="Declaration.isType">
+<h3><span class="kind">method</span> Declaration.isType</h3>
+<pre class="signature"><code>public bool isType()</code></pre>
+<h4>Returns</h4>
+<p>whether the declaration is a type with members of its own</p>
+</section>
+<section class="symbol" id="Declaration.kindName">
+<h3><span class="kind">method</span> Declaration.kindName</h3>
+<pre class="signature"><code>public string kindName()</code></pre>
+<h4>Returns</h4>
+<p>the word a reader would use for the kind</p>
+</section>
+</section>
+<section class="symbol" id="DeclExtractor">
+<h2><span class="kind">class</span> DeclExtractor</h2>
+<pre class="signature"><code>class DeclExtractor</code></pre>
+<p>Reads the declarations of one scanned source. An extractor is used once.</p>
+<section class="symbol" id="DeclExtractor.source">
+<h3><span class="kind">field</span> DeclExtractor.source</h3>
+<pre class="signature"><code>private ScannedSource source</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.tokens">
+<h3><span class="kind">field</span> DeclExtractor.tokens</h3>
+<pre class="signature"><code>private Vector&lt;SourceToken&gt; tokens</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.pos">
+<h3><span class="kind">field</span> DeclExtractor.pos</h3>
+<pre class="signature"><code>private int pos</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.DeclExtractor">
+<h3><span class="kind">constructor</span> DeclExtractor.DeclExtractor</h3>
+<pre class="signature"><code>public DeclExtractor(ScannedSource source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.extract">
+<h3><span class="kind">method</span> DeclExtractor.extract</h3>
+<pre class="signature"><code>public Vector&lt;Declaration&gt; extract()</code></pre>
+<h4>Returns</h4>
+<p>the file-scope declarations, in source order</p>
+</section>
+<section class="symbol" id="DeclExtractor.text">
+<h3><span class="kind">method</span> DeclExtractor.text</h3>
+<pre class="signature"><code>private string text(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.wordAt">
+<h3><span class="kind">method</span> DeclExtractor.wordAt</h3>
+<pre class="signature"><code>private bool wordAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.symbolAt">
+<h3><span class="kind">method</span> DeclExtractor.symbolAt</h3>
+<pre class="signature"><code>private bool symbolAt(int index, string symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.lineAt">
+<h3><span class="kind">method</span> DeclExtractor.lineAt</h3>
+<pre class="signature"><code>private int lineAt(int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.opens">
+<h3><span class="kind">method</span> DeclExtractor.opens</h3>
+<pre class="signature"><code>class bool opens(string symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.closes">
+<h3><span class="kind">method</span> DeclExtractor.closes</h3>
+<pre class="signature"><code>class bool closes(string symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.afterGroup">
+<h3><span class="kind">method</span> DeclExtractor.afterGroup</h3>
+<pre class="signature"><code>private int afterGroup(int open)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.find">
+<h3><span class="kind">method</span> DeclExtractor.find</h3>
+<pre class="signature"><code>private int find(int from, string symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.headerEnd">
+<h3><span class="kind">method</span> DeclExtractor.headerEnd</h3>
+<pre class="signature"><code>private int headerEnd(int from)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.callableName">
+<h3><span class="kind">method</span> DeclExtractor.callableName</h3>
+<pre class="signature"><code>private int callableName(int cursor, int open)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.parameterEnd">
+<h3><span class="kind">method</span> DeclExtractor.parameterEnd</h3>
+<pre class="signature"><code>private int parameterEnd(int from, int close)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.render">
+<h3><span class="kind">method</span> DeclExtractor.render</h3>
+<pre class="signature"><code>public string render(int from, int to)</code></pre>
+<p>The tokens from <code>from</code> up to <code>to</code> as source text on one line.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>from</code></dt><dd>the first token</dd>
+<dt><code>to</code></dt><dd>one past the last token</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text with conventional spacing</p>
+</section>
+<section class="symbol" id="DeclExtractor.spaced">
+<h3><span class="kind">method</span> DeclExtractor.spaced</h3>
+<pre class="signature"><code>private bool spaced(SourceToken left, SourceToken right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.skipAnnotation">
+<h3><span class="kind">method</span> DeclExtractor.skipAnnotation</h3>
+<pre class="signature"><code>private int skipAnnotation(int cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.topLevel">
+<h3><span class="kind">method</span> DeclExtractor.topLevel</h3>
+<pre class="signature"><code>private Declaration? topLevel()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.classDecl">
+<h3><span class="kind">method</span> DeclExtractor.classDecl</h3>
+<pre class="signature"><code>private Declaration classDecl(int start, int keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.classMember">
+<h3><span class="kind">method</span> DeclExtractor.classMember</h3>
+<pre class="signature"><code>private Declaration? classMember(string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.callable">
+<h3><span class="kind">method</span> DeclExtractor.callable</h3>
+<pre class="signature"><code>private void callable(Declaration declaration, int start, int open)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.parameter">
+<h3><span class="kind">method</span> DeclExtractor.parameter</h3>
+<pre class="signature"><code>private void parameter(Declaration declaration, int from, int to)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.interfaceDecl">
+<h3><span class="kind">method</span> DeclExtractor.interfaceDecl</h3>
+<pre class="signature"><code>private Declaration interfaceDecl(int start, int keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.enumDecl">
+<h3><span class="kind">method</span> DeclExtractor.enumDecl</h3>
+<pre class="signature"><code>private Declaration enumDecl(int start, int keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.richEnumDecl">
+<h3><span class="kind">method</span> DeclExtractor.richEnumDecl</h3>
+<pre class="signature"><code>private Declaration richEnumDecl(int start, int keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.enumerators">
+<h3><span class="kind">method</span> DeclExtractor.enumerators</h3>
+<pre class="signature"><code>private void enumerators(Declaration declaration, int open, DeclKind kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.recordDecl">
+<h3><span class="kind">method</span> DeclExtractor.recordDecl</h3>
+<pre class="signature"><code>private Declaration recordDecl(int start, int keyword)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.recordFields">
+<h3><span class="kind">method</span> DeclExtractor.recordFields</h3>
+<pre class="signature"><code>private void recordFields(Declaration declaration, int from, int close)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.typedefDecl">
+<h3><span class="kind">method</span> DeclExtractor.typedefDecl</h3>
+<pre class="signature"><code>private Declaration typedefDecl(int start)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DeclExtractor.functionOrVariable">
+<h3><span class="kind">method</span> DeclExtractor.functionOrVariable</h3>
+<pre class="signature"><code>private Declaration? functionOrVariable(int start, int cursor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

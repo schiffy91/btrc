@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler architecture · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li class="current"><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="compiler-architecture">Compiler architecture</h1>
+<p>btrc has two compilers that implement one pipeline. <code>src/compiler/python/</code> is the reference compiler (<code>btrcpy</code>). <code>src/compiler/btrc/</code> is the same compiler written in btrc (<code>btrcc</code>), which the reference compiler builds and which can then build itself. Both are driven by the shared specifications in <code>src/language/</code>.</p>
+<h2 id="the-six-stages">The six stages</h2>
+<pre><code>source.btrc
+   | 1. Lexer        token stream          keywords and operators from grammar.ebnf
+   | 2. Parser       typed AST             node classes generated from ast.asdl
+   | 3. Analyzer     checked AST           scopes, types, generic instances
+   | 4. IR Gen       IR tree               all lowering happens here
+   | 5. Optimizer    optimized IR tree     reachability, cleanup, effect analysis
+   | 6. Emitter      C11 (or a shader)     formatting only
+   v
+output.c</code></pre>
+<table>
+<thead><tr><th>Stage</th><th>Python owner</th><th>Self-hosted owner</th></tr></thead>
+<tbody>
+<tr><td>Lexer</td><td><code>lexer/lexer.py</code></td><td><code>lexer/</code></td></tr>
+<tr><td>Parser</td><td><code>parser/parser.py</code></td><td><code>parser/</code></td></tr>
+<tr><td>Analyzer</td><td><code>analyzer/</code></td><td><code>analyzer/</code>, <code>analyzer/ownership/</code>, <code>analyzer/validation/</code></td></tr>
+<tr><td>IR Gen</td><td><code>ir/lowering/</code>, <code>ir/nodes.py</code></td><td><code>ir/lowering/</code>, <code>ir/Model.btrc</code></td></tr>
+<tr><td>Optimizer</td><td><code>ir/optimization/</code>, <code>ir/verifier.py</code></td><td><code>ir/optimization/</code></td></tr>
+<tr><td>Emitter</td><td><code>backend/c_emitter.py</code>, <code>backend/wgsl_emitter.py</code></td><td><code>ir/Emitter.btrc</code>, <code>ir/gpu/</code></td></tr>
+</tbody>
+</table>
+<p>Before the lexer runs, a frontend resolves the program: it reads <code>btrc.toml</code> manifests, follows imports, evaluates <code>#if</code> against the target, reads native headers that bindings name, and checks strict import visibility (<code>frontend/</code> in both compilers).</p>
+<h3 id="lexer">Lexer</h3>
+<p>The lexer builds its keyword table and operator trie from the <code>@lexical</code> section of <code>src/language/grammar.ebnf</code> when it starts. No keyword or operator list exists anywhere else in either compiler.</p>
+<h3 id="parser">Parser</h3>
+<p>The parser is hand-written recursive descent. It produces AST nodes whose classes are generated from <code>src/language/ast.asdl</code>, and it resolves the ambiguities a C-like grammar has: a generic <code>&lt;</code> against a comparison, a cast against a parenthesized expression, <code>for x in</code> against a C <code>for</code>, a tuple type against a parenthesized group.</p>
+<h3 id="analyzer">Analyzer</h3>
+<p>The analyzer makes two passes: it registers declarations, then analyzes bodies. It infers <code>var</code> types, checks access and inheritance, collects the generic instances the program needs, decides ownership of managed values, follows null checks for warnings, and validates <code>@realtime</code> and <code>@gpu</code> functions.</p>
+<h3 id="ir-gen">IR Gen</h3>
+<p>IR generation walks the checked AST and builds an <code>IRModule</code> of structured nodes (<code>IRIf</code>, <code>IRCall</code>, <code>IRFor</code>, <code>IRBinOp</code> and so on). Every translation from a btrc construct to a C construct happens in this stage and in no other:</p>
+<ul>
+<li>a class becomes a struct and free functions that take <code>self</code>;</li>
+<li>each generic instance becomes its own copy;</li>
+<li><code>new</code> and scope exit become allocation, retains and releases;</li>
+<li><code>for x in</code> becomes an indexed loop, an f-string a formatted buffer, a lambda a static function and a capture struct;</li>
+<li><code>throw</code>, <code>try</code> and <code>catch</code> become explicit control flow;</li>
+<li>operators on classes and methods on strings and collections become calls.</li>
+</ul>
+<p>IR generation never produces C text. Runtime helpers are written ahead of time as C under <code>src/runtime/core/</code>, and lowering selects them by name from a generated catalog.</p>
+<h3 id="optimizer">Optimizer</h3>
+<p>The optimizer computes one reachability graph over functions and globals and removes what the program does not reach: functions, globals, runtime helpers, GPU kernels, <code>extern</code> declarations and typed C declarations. It also works out which functions can throw, so that code that cannot throw carries no error handling, normalizes unused parameters and re-selects the runtime helpers the remaining code needs. <code>--no-dce</code> keeps everything for inspection.</p>
+<h3 id="emitter">Emitter</h3>
+<p>The emitter is a tree walk that prints each IR node as C11. It makes no decision about meaning. The GPU emitters print shader source from the GPU IR under the same rule (<a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a>).</p>
+<h2 id="looking-at-each-stage">Looking at each stage</h2>
+<p><code>--emit-tokens</code>, <code>--emit-ast</code>, <code>--emit-ir</code> and <code>--emit-optimized-ir</code> print a stage's output and stop. <code>src/compiler/btrc/tools/</code> holds three small programs that expose the self-hosted lexer, parser and frontend the same way, so tests can compare the two compilers stage by stage.</p>
+<h2 id="two-compilers-one-behavior">Two compilers, one behavior</h2>
+<p>Every language feature lands in both compilers. They must accept the same programs, report the same diagnostics, and, for the programs in the C-output parity manifest (<code>tests/fixtures/c_output_parity/</code>), emit byte-identical C. The corpus under <code>tests/corpus/</code> runs through both, and <code>tests/fixtures/compiler_boundaries/</code> freezes the tokens, AST, IR and C of a set of sources as a contract.</p>
+<p>The exact file inventory of both compilers, with the owner of each file, is normative in <code>docs/design/compiler-structure.md</code> and checked by <code>tests/unit/python/test_python_compiler_structure.py</code> and <code>tests/unit/btrc/test_compiler_structure_contract.py</code>.</p>
+<p>Behavior belongs to the class that owns its stage or domain. Neither compiler has loose module-level behavior functions, and generated modules hold data only.</p>
+<h2 id="self-hosting">Self-hosting</h2>
+<pre><code>btrcpy(btrcc source) -&gt; btrcc1
+btrcc1(btrcc source) -&gt; btrcc2
+btrcc2(btrcc source) -&gt; btrcc3</code></pre>
+<p><code>make bootstrap</code> requires stages 2 and 3 to produce identical C, byte for byte. That fixed point shows the self-built compiler reproduces itself. <code>BtrccMain.btrc</code> is the portable Unix entry point; <code>cli/WindowsMain.btrc</code> and <code>cli/MacOSMain.btrc</code> compose the Windows and macOS hosts around the same driver. The self-hosting design has the details.</p>
+<h2 id="units-and-caches">Units and caches</h2>
+<p>By default the compiler writes one C file. <code>--emit-units PREFIX</code> splits the output into several translation units, and <code>--module-units</code> lowers and emits one unit per source compilation group, on <code>--jobs N</code> worker processes. The bootstrap proves its fixed point in this mode, so the C compiler works on the units in parallel (separate compilation).</p>
+<p>Both compilers cache complete emitted generations and publish outputs atomically under directory locks. <code>BTRC_CACHE_DIR</code> moves the cache and <code>--no-cache</code> bypasses it (artifact publication).</p>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+</ul>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

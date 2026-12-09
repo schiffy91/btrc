@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text.Grapheme · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Text.Grapheme</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Text.Grapheme;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Unicode extended grapheme cluster boundaries (UAX #29): where the user-perceived characters of a UTF-8 string begin and end.</p>
+<p>A cluster keeps a base character together with its combining marks, Indic conjuncts, emoji ZWJ sequences and regional-indicator flag pairs. Use the boundaries to move a caret, select text or truncate a string without splitting a character. All positions are UTF-8 byte offsets. The rules and property tables follow Unicode 17.0.0 and pass its GraphemeBreakTest cases.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Text.Grapheme;
+
+// &quot;e&quot; plus a combining acute accent, then &quot;x&quot;: two clusters.
+Grapheme clusters = Grapheme.analyze(&quot;e\xcc\x81x&quot;);
+if (clusters.length != 2) { return 1; }
+var edges = clusters.boundaries();
+if (edges.length != 3 || edges.get(1) != 3 || edges.get(2) != 4) { return 1; }
+if (clusters.floor(2) != 0 || clusters.ceil(2) != 3) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Grapheme"><code>Grapheme</code></a> <span class="kind">class</span> The grapheme cluster boundaries of one string, computed once and queried many times.</li>
+</ul>
+<section class="symbol" id="Grapheme">
+<h2><span class="kind">class</span> Grapheme</h2>
+<pre class="signature"><code>class Grapheme</code></pre>
+<p>The grapheme cluster boundaries of one string, computed once and queried many times.</p>
+<p>The object owns its boundary table and frees it when the last reference goes away. It keeps no reference to the string it was computed from.</p>
+<section class="symbol" id="Grapheme.analyze">
+<h3><span class="kind">method</span> Grapheme.analyze</h3>
+<pre class="signature"><code>class Grapheme analyze(string text)</code></pre>
+<p>Computes the cluster boundaries of a UTF-8 string.</p>
+<p>The work is linear in the length of the text. The text is read up to its first NUL byte.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>the UTF-8 text to segment</dd>
+</dl>
+<h4>Returns</h4>
+<p>the boundaries; an empty string has no clusters and one boundary at 0</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when <code>text</code> is null, when it is not well-formed UTF-8, or when memory runs out</li>
+</ul>
+</section>
+<section class="symbol" id="Grapheme.analyzeBytes">
+<h3><span class="kind">method</span> Grapheme.analyzeBytes</h3>
+<pre class="signature"><code>class Grapheme analyzeBytes(Bytes data)</code></pre>
+<p>Computes the cluster boundaries of a UTF-8 byte buffer, including embedded NUL bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the UTF-8 bytes to segment</dd>
+</dl>
+<h4>Returns</h4>
+<p>the boundaries; an empty buffer has no clusters and one boundary at 0</p>
+<h4>Throws</h4>
+<ul>
+<li>a string when <code>data</code> is null or not well-formed UTF-8</li>
+</ul>
+</section>
+<section class="symbol" id="Grapheme.length">
+<h3><span class="kind">property</span> Grapheme.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>The number of grapheme clusters in the text.</p>
+</section>
+<section class="symbol" id="Grapheme.boundaries">
+<h3><span class="kind">method</span> Grapheme.boundaries</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; boundaries()</code></pre>
+<p>The byte offset of every cluster boundary, in order.</p>
+<p>The list holds <code>length + 1</code> offsets: 0, the start of each later cluster, and the text's byte length.</p>
+<h4>Returns</h4>
+<p>a new vector the caller owns</p>
+</section>
+<section class="symbol" id="Grapheme.floor">
+<h3><span class="kind">method</span> Grapheme.floor</h3>
+<pre class="signature"><code>public int floor(int byteOffset)</code></pre>
+<p>The nearest cluster boundary at or before a byte offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>byteOffset</code></dt><dd>a byte offset into the text; an offset past the end is treated as the end, and a negative offset gives 0</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>byteOffset</code> itself when it is a boundary, otherwise the start of the cluster that contains it</p>
+<p class="see">See also: <a href="../Core/Text.Grapheme.html#Grapheme.ceil"><code>ceil</code></a></p>
+</section>
+<section class="symbol" id="Grapheme.ceil">
+<h3><span class="kind">method</span> Grapheme.ceil</h3>
+<pre class="signature"><code>public int ceil(int byteOffset)</code></pre>
+<p>The nearest cluster boundary at or after a byte offset.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>byteOffset</code></dt><dd>a byte offset into the text; an offset past the end is treated as the end, and a negative offset gives 0</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>byteOffset</code> itself when it is a boundary, otherwise the end of the cluster that contains it</p>
+<p class="see">See also: <a href="../Core/Text.Grapheme.html#Grapheme.floor"><code>floor</code></a></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

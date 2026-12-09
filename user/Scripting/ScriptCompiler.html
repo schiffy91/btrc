@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptCompiler · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptCompiler</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptCompiler;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bytecode compiler for btrc-syntax embedded scripts.</p>
+<p><code>ScriptCompiler.compile(source)</code> parses btrc-syntax scripts directly into a <code>ScriptChunk</code> with child <code>ScriptFunction</code> chunks, supporting typed and untyped variable declarations, arithmetic/comparison/logical/ternary/<code>??</code> operators, f-strings, array and object literals, <code>if</code>/<code>else</code>, <code>while</code>, C-style <code>for</code>, <code>for-in</code>, <code>break</code>, <code>continue</code>, recursive functions, closures, <code>try</code>/<code>catch</code>/<code>throw</code>, method calls, and host function calls.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptCompiler;
+
+ScriptChunk chunk = ScriptCompiler.compile(&quot;int add(int a, int b) { return a + b; } add(2, 3)&quot;);
+if (chunk.instructionCount() == 0 || chunk.functionCount() != 1) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#ScriptAssignTargetKind"><code>ScriptAssignTargetKind</code></a> <span class="kind">enum</span> Assignment target kind recorded for single-pass load-to-store rewriting.</li>
+<li><a href="#ScriptCompileFrame"><code>ScriptCompileFrame</code></a> <span class="kind">class</span> Active compilation state for the top-level script or one function body.</li>
+<li><a href="#ScriptCompiler"><code>ScriptCompiler</code></a> <span class="kind">class</span> Recursive-descent single-pass bytecode compiler for btrc-syntax scripts.</li>
+</ul>
+<section class="symbol" id="ScriptAssignTargetKind">
+<h2><span class="kind">enum</span> ScriptAssignTargetKind</h2>
+<pre class="signature"><code>enum ScriptAssignTargetKind</code></pre>
+<p>Assignment target kind recorded for single-pass load-to-store rewriting.</p>
+<section class="symbol" id="ScriptAssignTargetKind.TARGET_NONE">
+<h3><span class="kind">value</span> ScriptAssignTargetKind.TARGET_NONE</h3>
+<pre class="signature"><code>TARGET_NONE = 0</code></pre>
+<p>Expression is not an assignable l-value.</p>
+</section>
+<section class="symbol" id="ScriptAssignTargetKind.TARGET_LOCAL">
+<h3><span class="kind">value</span> ScriptAssignTargetKind.TARGET_LOCAL</h3>
+<pre class="signature"><code>TARGET_LOCAL = 1</code></pre>
+<p>Local variable slot (<code>OP_GET_LOCAL</code>).</p>
+</section>
+<section class="symbol" id="ScriptAssignTargetKind.TARGET_GLOBAL">
+<h3><span class="kind">value</span> ScriptAssignTargetKind.TARGET_GLOBAL</h3>
+<pre class="signature"><code>TARGET_GLOBAL = 2</code></pre>
+<p>Global or captured variable (<code>OP_GET_GLOBAL</code>).</p>
+</section>
+<section class="symbol" id="ScriptAssignTargetKind.TARGET_INDEX">
+<h3><span class="kind">value</span> ScriptAssignTargetKind.TARGET_INDEX</h3>
+<pre class="signature"><code>TARGET_INDEX = 3</code></pre>
+<p>Indexed element (<code>OP_INDEX_GET</code>).</p>
+</section>
+<section class="symbol" id="ScriptAssignTargetKind.TARGET_FIELD">
+<h3><span class="kind">value</span> ScriptAssignTargetKind.TARGET_FIELD</h3>
+<pre class="signature"><code>TARGET_FIELD = 4</code></pre>
+<p>Named property (<code>OP_FIELD_GET</code>).</p>
+</section>
+</section>
+<section class="symbol" id="ScriptCompileFrame">
+<h2><span class="kind">class</span> ScriptCompileFrame</h2>
+<pre class="signature"><code>class ScriptCompileFrame</code></pre>
+<p>Active compilation state for the top-level script or one function body.</p>
+<section class="symbol" id="ScriptCompileFrame.chunk">
+<h3><span class="kind">field</span> ScriptCompileFrame.chunk</h3>
+<pre class="signature"><code>public ScriptChunk chunk</code></pre>
+<p>Target bytecode chunk for this frame.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.enclosing">
+<h3><span class="kind">field</span> ScriptCompileFrame.enclosing</h3>
+<pre class="signature"><code>public ScriptCompileFrame? enclosing</code></pre>
+<p>Enclosing function or script frame, or null at top level.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.isFunction">
+<h3><span class="kind">field</span> ScriptCompileFrame.isFunction</h3>
+<pre class="signature"><code>public bool isFunction</code></pre>
+<p>True when compiling a function body rather than top-level script code.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.localNames">
+<h3><span class="kind">field</span> ScriptCompileFrame.localNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; localNames</code></pre>
+<p>Active local variable names in stack-slot order.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.localDepths">
+<h3><span class="kind">field</span> ScriptCompileFrame.localDepths</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; localDepths</code></pre>
+<p>Lexical scope depth for each local variable slot.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.scopeDepth">
+<h3><span class="kind">field</span> ScriptCompileFrame.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth</code></pre>
+<p>Current lexical block nesting depth.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.tryDepth">
+<h3><span class="kind">field</span> ScriptCompileFrame.tryDepth</h3>
+<pre class="signature"><code>public int tryDepth</code></pre>
+<p>Current nested <code>try</code> handler depth inside this frame.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.captureNames">
+<h3><span class="kind">field</span> ScriptCompileFrame.captureNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; captureNames</code></pre>
+<p>Identifiers captured from enclosing function scopes.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.loopStartIps">
+<h3><span class="kind">field</span> ScriptCompileFrame.loopStartIps</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; loopStartIps</code></pre>
+<p>Loop header IPs for active nested loops.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.loopScopeDepths">
+<h3><span class="kind">field</span> ScriptCompileFrame.loopScopeDepths</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; loopScopeDepths</code></pre>
+<p>Scope depths saved when entering each active loop.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.loopTryDepths">
+<h3><span class="kind">field</span> ScriptCompileFrame.loopTryDepths</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; loopTryDepths</code></pre>
+<p>Try-handler depths saved when entering each active loop.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.loopContinueTargets">
+<h3><span class="kind">field</span> ScriptCompileFrame.loopContinueTargets</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; loopContinueTargets</code></pre>
+<p>Known continue jump target IP per loop, or -1 when forward-patched.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.breakPatchIps">
+<h3><span class="kind">field</span> ScriptCompileFrame.breakPatchIps</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; breakPatchIps</code></pre>
+<p>Jump instruction indices waiting to be patched to loop exit.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.breakLoopIndices">
+<h3><span class="kind">field</span> ScriptCompileFrame.breakLoopIndices</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; breakLoopIndices</code></pre>
+<p>Loop stack depth corresponding to each pending break jump.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.continuePatchIps">
+<h3><span class="kind">field</span> ScriptCompileFrame.continuePatchIps</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; continuePatchIps</code></pre>
+<p>Jump instruction indices waiting to be patched to loop continue label.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.continueLoopIndices">
+<h3><span class="kind">field</span> ScriptCompileFrame.continueLoopIndices</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; continueLoopIndices</code></pre>
+<p>Loop stack depth corresponding to each pending continue jump.</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.ScriptCompileFrame">
+<h3><span class="kind">constructor</span> ScriptCompileFrame.ScriptCompileFrame</h3>
+<pre class="signature"><code>public ScriptCompileFrame(ScriptChunk chunk, ScriptCompileFrame? enclosing, bool isFunction)</code></pre>
+<p>Creates a compilation frame targeting <code>chunk</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>chunk</code></dt><dd>bytecode chunk being populated</dd>
+<dt><code>enclosing</code></dt><dd>enclosing compile frame or null</dd>
+<dt><code>isFunction</code></dt><dd>true for function bodies</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptCompileFrame.resolveLocal">
+<h3><span class="kind">method</span> ScriptCompileFrame.resolveLocal</h3>
+<pre class="signature"><code>public int resolveLocal(string name)</code></pre>
+<p>Looks up a local variable slot in this frame from innermost to outermost scope.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>variable identifier</dd>
+</dl>
+<h4>Returns</h4>
+<p>slot index or -1 when not found</p>
+</section>
+<section class="symbol" id="ScriptCompileFrame.addCapture">
+<h3><span class="kind">method</span> ScriptCompileFrame.addCapture</h3>
+<pre class="signature"><code>public void addCapture(string name)</code></pre>
+<p>Records a captured variable name if not already listed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>captured identifier</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ScriptCompiler">
+<h2><span class="kind">class</span> ScriptCompiler</h2>
+<pre class="signature"><code>class ScriptCompiler</code></pre>
+<p>Recursive-descent single-pass bytecode compiler for btrc-syntax scripts.</p>
+<section class="symbol" id="ScriptCompiler.ScriptCompiler">
+<h3><span class="kind">constructor</span> ScriptCompiler.ScriptCompiler</h3>
+<pre class="signature"><code>public ScriptCompiler(ScriptTokenStream tokens, string chunkName = &quot;&lt;script&gt;&quot;)</code></pre>
+<p>Creates a compiler for <code>tokens</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tokens</code></dt><dd>tokenized script source</dd>
+<dt><code>chunkName</code></dt><dd>label for the root chunk</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptCompiler.compile">
+<h3><span class="kind">method</span> ScriptCompiler.compile</h3>
+<pre class="signature"><code>class ScriptChunk compile(string source, string chunkName = &quot;&lt;script&gt;&quot;)</code></pre>
+<p>Lexes and compiles <code>source</code> directly into a <code>ScriptChunk</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>btrc-syntax script source code</dd>
+<dt><code>chunkName</code></dt><dd>optional label for disassembly</dd>
+</dl>
+<h4>Returns</h4>
+<p>compiled root <code>ScriptChunk</code></p>
+<h4>Throws</h4>
+<ul>
+<li>on lexical or syntax errors</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptCompiler.compileProgram">
+<h3><span class="kind">method</span> ScriptCompiler.compileProgram</h3>
+<pre class="signature"><code>public ScriptChunk compileProgram()</code></pre>
+<p>Compiles the token stream into the root <code>ScriptChunk</code>.</p>
+<h4>Returns</h4>
+<p>compiled root <code>ScriptChunk</code></p>
+<h4>Throws</h4>
+<ul>
+<li>on syntax errors</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

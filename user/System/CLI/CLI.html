@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li class="current"><a href="../../System/CLI/index.html">System.CLI</a>
+<ul>
+<li><a href="../../System/CLI/CLI.html">CLI</a></li>
+</ul>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>CLI</h1>
+<p class="crumbs"><a href="../../System/CLI/index.html">System.CLI</a></p>
+<pre class="import"><code>import Library.System.CLI;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Command-line arguments: positional access, a parser that needs no declarations, help text, and a declared parser with subcommands.</p>
+<p><code>CLIArgs</code> holds the arguments. <code>CLICommandLine</code> reads them without knowing which options exist: every token that starts with <code>--</code> is an option, and a bare <code>--name</code> takes the next token as its value unless that token starts with &quot;-&quot;. <code>CLISpec</code> declares flags, options, positionals and subcommands first, so it knows which options take values, accepts short names, reports unknown options and missing values, and writes the <code>--help</code> text. Neither parser throws: both collect messages in <code>errors</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLISpec spec = CLISpec(&quot;pack&quot;, &quot;Bundle files into an archive&quot;);
+spec.flag(&quot;verbose&quot;, &quot;Print each file&quot;, &quot;-v&quot;);
+spec.option(&quot;output&quot;, &quot;FILE&quot;, &quot;Where to write the archive&quot;, &quot;-o&quot;, &quot;out.tar&quot;);
+spec.positional(&quot;source&quot;, &quot;Directory to pack&quot;, true);
+
+CLIParsed parsed = spec.parse([&quot;-v&quot;, &quot;--output=site.tar&quot;, &quot;public&quot;]);
+if (!parsed.ok() || !parsed.flag(&quot;verbose&quot;)) { return 1; }
+if (parsed.option(&quot;output&quot;) != &quot;site.tar&quot; || parsed.positional(0) != &quot;public&quot;) { return 1; }
+
+CLIParsed missing = spec.parse([&quot;--verbose&quot;]);
+if (missing.ok() || missing.errorMessage() != &quot;missing required argument: source&quot;) { return 1; }
+if (missing.option(&quot;output&quot;) != &quot;out.tar&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#CLIArgs"><code>CLIArgs</code></a> <span class="kind">class</span> A program's name and its arguments, the strings after the name.</li>
+<li><a href="#CLICommand"><code>CLICommand</code></a> <span class="kind">class</span> A command's name and aliases, to match an argument against.</li>
+<li><a href="#CLICommandLine"><code>CLICommandLine</code></a> <span class="kind">class</span> Options and operands read from arguments, with no declaration of which options exist.</li>
+<li><a href="#CLIHelp"><code>CLIHelp</code></a> <span class="kind">class</span> Help text built line by line, with the descriptions of commands and options lined up in one column.</li>
+<li><a href="#CLIOptionSpec"><code>CLIOptionSpec</code></a> <span class="kind">class</span> One option a <code>CLISpec</code> declares: its names, whether it takes a value, and its help.</li>
+<li><a href="#CLIPositionalSpec"><code>CLIPositionalSpec</code></a> <span class="kind">class</span> One positional argument a <code>CLISpec</code> declares.</li>
+<li><a href="#CLIParsed"><code>CLIParsed</code></a> <span class="kind">class</span> What a <code>CLISpec</code> read from the arguments: options, positionals, the subcommand chosen, the help asked for, and errors.</li>
+<li><a href="#CLISpec"><code>CLISpec</code></a> <span class="kind">class</span> A declared command line: flags, options, positionals and subcommands, with a parser and generated <code>--help</code> text.</li>
+</ul>
+<section class="symbol" id="CLIArgs">
+<h2><span class="kind">class</span> CLIArgs</h2>
+<pre class="signature"><code>class CLIArgs</code></pre>
+<p>A program's name and its arguments, the strings after the name.</p>
+<p>Construct from the argument vector passed to <code>main</code>, or call <code>from</code> with strings.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+int main(int argc, char** argv) {
+	CLIArgs args = CLIArgs(argc, argv);
+	if (args.length != argc - 1 || args.program.isEmpty()) { return 1; }
+	if (args.length == 0 &amp;&amp; args.command() != &quot;&quot;) { return 1; }
+	return 0;
+}</code></pre>
+<section class="symbol" id="CLIArgs.program">
+<h3><span class="kind">field</span> CLIArgs.program</h3>
+<pre class="signature"><code>public string program</code></pre>
+<p>The program's name, as <code>from</code> was given it or as <code>Platform.programName()</code> reports it.</p>
+</section>
+<section class="symbol" id="CLIArgs.values">
+<h3><span class="kind">field</span> CLIArgs.values</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; values</code></pre>
+<p>The arguments, without the program's name.</p>
+</section>
+<section class="symbol" id="CLIArgs.CLIArgs">
+<h3><span class="kind">constructor</span> CLIArgs.CLIArgs</h3>
+<pre class="signature"><code>public CLIArgs(int argc, char** argv)</code></pre>
+<p>Copies the program name and arguments from <code>main</code>. A missing vector gives empty arguments.</p>
+</section>
+<section class="symbol" id="CLIArgs.from">
+<h3><span class="kind">method</span> CLIArgs.from</h3>
+<pre class="signature"><code>class CLIArgs from(Vector&lt;string&gt; values = [], string program = &quot;&quot;)</code></pre>
+<p>Makes the arguments from a vector of strings, which it copies.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>values</code></dt><dd>the arguments, without the program's name; null and null items become empty</dd>
+<dt><code>program</code></dt><dd>the program's name; &quot;&quot;, the default, and null use <code>Platform.programName()</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the arguments</p>
+</section>
+<section class="symbol" id="CLIArgs.length">
+<h3><span class="kind">property</span> CLIArgs.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>How many arguments there are, not counting the program's name.</p>
+</section>
+<section class="symbol" id="CLIArgs.get">
+<h3><span class="kind">method</span> CLIArgs.get</h3>
+<pre class="signature"><code>public string get(int index)</code></pre>
+<p>The argument at <code>index</code>.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Vector index out of bounds: &lt;index&gt; (length=&lt;n&gt;)&quot; when there is no argument at <code>index</code></li>
+</ul>
+</section>
+<section class="symbol" id="CLIArgs.require">
+<h3><span class="kind">method</span> CLIArgs.require</h3>
+<pre class="signature"><code>public string require(int index, string message)</code></pre>
+<p>The argument at <code>index</code>, which must be there.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>what to throw when it is missing</dd>
+</dl>
+<h4>Returns</h4>
+<p>the argument</p>
+<h4>Throws</h4>
+<ul>
+<li><code>message</code>, or &quot;required CLI argument is missing&quot; when <code>message</code> is null, when there is no argument at <code>index</code></li>
+</ul>
+</section>
+<section class="symbol" id="CLIArgs.command">
+<h3><span class="kind">method</span> CLIArgs.command</h3>
+<pre class="signature"><code>public string command()</code></pre>
+<p>The first argument, which many programs read as a command's name.</p>
+<h4>Returns</h4>
+<p>the first argument, or &quot;&quot; when there are none</p>
+</section>
+</section>
+<section class="symbol" id="CLICommand">
+<h2><span class="kind">class</span> CLICommand</h2>
+<pre class="signature"><code>class CLICommand</code></pre>
+<p>A command's name and aliases, to match an argument against.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLICommand build = CLICommand(&quot;build&quot;);
+build.alias(&quot;b&quot;);
+if (!build.matches(&quot;b&quot;) || !build.matches(&quot;build&quot;) || build.matches(&quot;Build&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="CLICommand.name">
+<h3><span class="kind">field</span> CLICommand.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The command's name.</p>
+</section>
+<section class="symbol" id="CLICommand.aliases">
+<h3><span class="kind">field</span> CLICommand.aliases</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; aliases</code></pre>
+<p>Other names the command answers to.</p>
+</section>
+<section class="symbol" id="CLICommand.CLICommand">
+<h3><span class="kind">constructor</span> CLICommand.CLICommand</h3>
+<pre class="signature"><code>public CLICommand(string name)</code></pre>
+<p>Names a command with no aliases.</p>
+</section>
+<section class="symbol" id="CLICommand.alias">
+<h3><span class="kind">method</span> CLICommand.alias</h3>
+<pre class="signature"><code>public void alias(string name)</code></pre>
+<p>Adds another name the command answers to.</p>
+</section>
+<section class="symbol" id="CLICommand.matches">
+<h3><span class="kind">method</span> CLICommand.matches</h3>
+<pre class="signature"><code>public bool matches(string value)</code></pre>
+<p>Whether <code>value</code> is the command's name or one of its aliases.</p>
+<h4>Returns</h4>
+<p>true only for an exact, case-sensitive match</p>
+</section>
+</section>
+<section class="symbol" id="CLICommandLine">
+<h2><span class="kind">class</span> CLICommandLine</h2>
+<pre class="signature"><code>class CLICommandLine</code></pre>
+<p>Options and operands read from arguments, with no declaration of which options exist.</p>
+<p>Every token that starts with <code>--</code> is an option: <code>--name=value</code>, or <code>--name value</code> when the next token does not start with &quot;-&quot; or is a negative number, or else <code>--name</code> alone, whose value is &quot;true&quot;. A token with one dash, such as <code>-v</code>, is an operand, and so is every token after <code>--</code>. Names keep their dashes, so ask for &quot;--name&quot;. Every occurrence of an option is kept: <code>option</code> and <code>flag</code> read the last one, <code>values</code> reads them all. A bare <code>--name</code> followed by an operand takes the operand as its value, so write flags as <code>--name=true</code> or after the operands.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLIArgs args = CLIArgs.from([&quot;build&quot;, &quot;--jobs&quot;, &quot;4&quot;, &quot;--arg=a&quot;, &quot;--arg=b&quot;, &quot;--verbose&quot;, &quot;--&quot;, &quot;--literal&quot;]);
+CLICommandLine line = CLICommandLine.parse(args);
+if (!line.ok() || line.operand(0) != &quot;build&quot; || line.operand(1) != &quot;--literal&quot;) { return 1; }
+if (line.option(&quot;--jobs&quot;) != &quot;4&quot; || !line.flag(&quot;--verbose&quot;) || line.values(&quot;--arg&quot;).length != 2) { return 1; }</code></pre>
+<section class="symbol" id="CLICommandLine.operands">
+<h3><span class="kind">field</span> CLICommandLine.operands</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; operands</code></pre>
+<p>The arguments that are not options, in order.</p>
+</section>
+<section class="symbol" id="CLICommandLine.optionNames">
+<h3><span class="kind">field</span> CLICommandLine.optionNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; optionNames</code></pre>
+<p>Each option's name with its dashes, in order; <code>optionValues</code> holds the value at the same index.</p>
+</section>
+<section class="symbol" id="CLICommandLine.optionValues">
+<h3><span class="kind">field</span> CLICommandLine.optionValues</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; optionValues</code></pre>
+<p>Each option's value, in order; &quot;true&quot; for an option given alone.</p>
+</section>
+<section class="symbol" id="CLICommandLine.errors">
+<h3><span class="kind">field</span> CLICommandLine.errors</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; errors</code></pre>
+<p>What could not be read, such as <code>--=value</code>; empty when everything could.</p>
+</section>
+<section class="symbol" id="CLICommandLine.CLICommandLine">
+<h3><span class="kind">constructor</span> CLICommandLine.CLICommandLine</h3>
+<pre class="signature"><code>public CLICommandLine()</code></pre>
+<p>An empty result, with no operands, options or errors.</p>
+</section>
+<section class="symbol" id="CLICommandLine.parse">
+<h3><span class="kind">method</span> CLICommandLine.parse</h3>
+<pre class="signature"><code>class CLICommandLine parse(CLIArgs args)</code></pre>
+<p>Reads every argument.</p>
+<h4>Returns</h4>
+<p>the result, with an error rather than a throw when <code>args</code> is null</p>
+</section>
+<section class="symbol" id="CLICommandLine.parseFrom">
+<h3><span class="kind">method</span> CLICommandLine.parseFrom</h3>
+<pre class="signature"><code>class CLICommandLine parseFrom(CLIArgs args, int startIndex)</code></pre>
+<p>Reads the arguments from <code>startIndex</code> on.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>startIndex</code></dt><dd>the first argument to read, such as 1 to skip a command; below 0 reads from the start</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, with an error rather than a throw when <code>args</code> is null</p>
+</section>
+<section class="symbol" id="CLICommandLine.isOptionValue">
+<h3><span class="kind">method</span> CLICommandLine.isOptionValue</h3>
+<pre class="signature"><code>class bool isOptionValue(string value)</code></pre>
+<p>Whether a token can be the value of the option before it.</p>
+<h4>Returns</h4>
+<p>true when it does not start with &quot;-&quot;, or is a negative number</p>
+</section>
+<section class="symbol" id="CLICommandLine.isNegativeNumber">
+<h3><span class="kind">method</span> CLICommandLine.isNegativeNumber</h3>
+<pre class="signature"><code>class bool isNegativeNumber(string value)</code></pre>
+<p>Whether a token is a negative number, such as &quot;-5&quot;, &quot;-1.25&quot; or &quot;-1e-3&quot;.</p>
+<h4>Returns</h4>
+<p>true for a minus sign, then digits with at most one decimal point, then an optional exponent; false for null</p>
+</section>
+<section class="symbol" id="CLICommandLine.addOption">
+<h3><span class="kind">method</span> CLICommandLine.addOption</h3>
+<pre class="signature"><code>public void addOption(string name, string value)</code></pre>
+<p>Records an option, as the parser does.</p>
+</section>
+<section class="symbol" id="CLICommandLine.ok">
+<h3><span class="kind">method</span> CLICommandLine.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the arguments were read without error.</p>
+</section>
+<section class="symbol" id="CLICommandLine.operandCount">
+<h3><span class="kind">method</span> CLICommandLine.operandCount</h3>
+<pre class="signature"><code>public int operandCount()</code></pre>
+<p>How many operands there are.</p>
+</section>
+<section class="symbol" id="CLICommandLine.operand">
+<h3><span class="kind">method</span> CLICommandLine.operand</h3>
+<pre class="signature"><code>public string operand(int index, string fallback = &quot;&quot;)</code></pre>
+<p>The operand at <code>index</code>.</p>
+<h4>Returns</h4>
+<p>the operand, or <code>fallback</code> when there is none</p>
+</section>
+<section class="symbol" id="CLICommandLine.has">
+<h3><span class="kind">method</span> CLICommandLine.has</h3>
+<pre class="signature"><code>public bool has(string name)</code></pre>
+<p>Whether the option was given.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the option's name with its dashes, such as &quot;--verbose&quot;</dd>
+</dl>
+</section>
+<section class="symbol" id="CLICommandLine.option">
+<h3><span class="kind">method</span> CLICommandLine.option</h3>
+<pre class="signature"><code>public string option(string name, string fallback = &quot;&quot;)</code></pre>
+<p>The value of the option's last occurrence.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the option's name with its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, or <code>fallback</code> when the option was not given</p>
+</section>
+<section class="symbol" id="CLICommandLine.flag">
+<h3><span class="kind">method</span> CLICommandLine.flag</h3>
+<pre class="signature"><code>public bool flag(string name)</code></pre>
+<p>Whether the option's last occurrence has the value &quot;true&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the option's name with its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the option was not given, or was given another value, as <code>--name value</code> gives it</p>
+</section>
+<section class="symbol" id="CLICommandLine.values">
+<h3><span class="kind">method</span> CLICommandLine.values</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; values(string name)</code></pre>
+<p>The values of every occurrence of the option, in order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the option's name with its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the values; empty when the option was not given</p>
+</section>
+</section>
+<section class="symbol" id="CLIHelp">
+<h2><span class="kind">class</span> CLIHelp</h2>
+<pre class="signature"><code>class CLIHelp</code></pre>
+<p>Help text built line by line, with the descriptions of commands and options lined up in one column.</p>
+<p>An item's signature is indented two spaces and padded to <code>width</code>, so its description starts at column <code>width + 2</code>. A signature at least <code>width</code> long goes on a line of its own, with its description on the next line in the same column.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLIHelp help = CLIHelp().withWidth(12);
+help.line(&quot;Usage: pack [options] &lt;source&gt;&quot;).section(&quot;Options&quot;);
+help.item(&quot;-v, --verbose&quot;, &quot;Print each file&quot;).item(&quot;--level &lt;N&gt;&quot;, &quot;How hard to compress&quot;);
+string expected = &quot;Usage: pack [options] &lt;source&gt;\n\nOptions:\n  -v, --verbose\n              Print each file\n  --level &lt;N&gt; How hard to compress&quot;;
+if (help.render() != expected) { return 1; }</code></pre>
+<section class="symbol" id="CLIHelp.width">
+<h3><span class="kind">field</span> CLIHelp.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The width of the signature column; 30 unless changed.</p>
+</section>
+<section class="symbol" id="CLIHelp.lines">
+<h3><span class="kind">field</span> CLIHelp.lines</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; lines</code></pre>
+<p>The lines so far.</p>
+</section>
+<section class="symbol" id="CLIHelp.CLIHelp">
+<h3><span class="kind">constructor</span> CLIHelp.CLIHelp</h3>
+<pre class="signature"><code>public CLIHelp()</code></pre>
+<p>Empty help, with a signature column 30 characters wide.</p>
+</section>
+<section class="symbol" id="CLIHelp.withWidth">
+<h3><span class="kind">method</span> CLIHelp.withWidth</h3>
+<pre class="signature"><code>public CLIHelp withWidth(int width)</code></pre>
+<p>Sets the width of the signature column, kept between 1 and 4096.</p>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.padding">
+<h3><span class="kind">method</span> CLIHelp.padding</h3>
+<pre class="signature"><code>public string padding()</code></pre>
+<p>The spaces that put text in the description column.</p>
+<h4>Returns</h4>
+<p><code>width + 2</code> spaces</p>
+</section>
+<section class="symbol" id="CLIHelp.line">
+<h3><span class="kind">method</span> CLIHelp.line</h3>
+<pre class="signature"><code>public CLIHelp line(string text)</code></pre>
+<p>Adds a line as it is.</p>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.blank">
+<h3><span class="kind">method</span> CLIHelp.blank</h3>
+<pre class="signature"><code>public CLIHelp blank()</code></pre>
+<p>Adds an empty line.</p>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.section">
+<h3><span class="kind">method</span> CLIHelp.section</h3>
+<pre class="signature"><code>public CLIHelp section(string title)</code></pre>
+<p>Adds an empty line, then <code>title</code> followed by a colon.</p>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.item">
+<h3><span class="kind">method</span> CLIHelp.item</h3>
+<pre class="signature"><code>public CLIHelp item(string signature, string description)</code></pre>
+<p>Adds a command or option and its description.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>signature</code></dt><dd>what the user types, such as &quot;-o, --output &lt;FILE&gt;&quot;</dd>
+<dt><code>description</code></dt><dd>the text for the description column; &quot;&quot; adds none</dd>
+</dl>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.continuation">
+<h3><span class="kind">method</span> CLIHelp.continuation</h3>
+<pre class="signature"><code>public CLIHelp continuation(string text)</code></pre>
+<p>Adds a line of text in the description column, to go on with the previous item's description.</p>
+<h4>Returns</h4>
+<p>this help, so calls can be chained</p>
+</section>
+<section class="symbol" id="CLIHelp.render">
+<h3><span class="kind">method</span> CLIHelp.render</h3>
+<pre class="signature"><code>public string render()</code></pre>
+<p>The text: the lines joined with newlines.</p>
+<h4>Returns</h4>
+<p>the text, with no newline at the end</p>
+</section>
+<section class="symbol" id="CLIHelp.print">
+<h3><span class="kind">method</span> CLIHelp.print</h3>
+<pre class="signature"><code>public void print()</code></pre>
+<p>Writes the text and a newline to standard output.</p>
+</section>
+</section>
+<section class="symbol" id="CLIOptionSpec">
+<h2><span class="kind">class</span> CLIOptionSpec</h2>
+<pre class="signature"><code>class CLIOptionSpec</code></pre>
+<p>One option a <code>CLISpec</code> declares: its names, whether it takes a value, and its help.</p>
+<p><code>CLISpec.flag</code> and <code>CLISpec.option</code> make these, with a long name that starts with a dash.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLIOptionSpec output = CLIOptionSpec(&quot;--output&quot;, &quot;-o&quot;, &quot;FILE&quot;, &quot;Where to write&quot;, &quot;&quot;, false, false);
+if (!output.matches(&quot;-o&quot;) || output.matches(&quot;--out&quot;)) { return 1; }
+if (output.signature() != &quot;-o, --output &lt;FILE&gt;&quot;) { return 1; }</code></pre>
+<section class="symbol" id="CLIOptionSpec.longName">
+<h3><span class="kind">field</span> CLIOptionSpec.longName</h3>
+<pre class="signature"><code>public string longName</code></pre>
+<p>The long name, such as &quot;--output&quot;.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.shortName">
+<h3><span class="kind">field</span> CLIOptionSpec.shortName</h3>
+<pre class="signature"><code>public string shortName</code></pre>
+<p>The short name, such as &quot;-o&quot;, or &quot;&quot; for none.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.valueLabel">
+<h3><span class="kind">field</span> CLIOptionSpec.valueLabel</h3>
+<pre class="signature"><code>public string valueLabel</code></pre>
+<p>What the help text calls the value; &quot;&quot; shows as VALUE.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.description">
+<h3><span class="kind">field</span> CLIOptionSpec.description</h3>
+<pre class="signature"><code>public string description</code></pre>
+<p>What the help text says about the option.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.defaultValue">
+<h3><span class="kind">field</span> CLIOptionSpec.defaultValue</h3>
+<pre class="signature"><code>public string defaultValue</code></pre>
+<p>The value recorded when the option is not given; &quot;&quot; for none.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.isFlag">
+<h3><span class="kind">field</span> CLIOptionSpec.isFlag</h3>
+<pre class="signature"><code>public bool isFlag</code></pre>
+<p>Whether the option is a flag, which takes no value.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.required">
+<h3><span class="kind">field</span> CLIOptionSpec.required</h3>
+<pre class="signature"><code>public bool required</code></pre>
+<p>Whether leaving the option out is an error.</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.CLIOptionSpec">
+<h3><span class="kind">constructor</span> CLIOptionSpec.CLIOptionSpec</h3>
+<pre class="signature"><code>public CLIOptionSpec(string longName, string shortName, string valueLabel, string description, string defaultValue, bool isFlag, bool required)</code></pre>
+<p>Declares an option with every property given.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>shortName</code></dt><dd>the short name with its dash, or &quot;&quot; for none</dd>
+</dl>
+</section>
+<section class="symbol" id="CLIOptionSpec.matches">
+<h3><span class="kind">method</span> CLIOptionSpec.matches</h3>
+<pre class="signature"><code>public bool matches(string token)</code></pre>
+<p>Whether a token is the option's long or short name.</p>
+<h4>Returns</h4>
+<p>true only for an exact match</p>
+</section>
+<section class="symbol" id="CLIOptionSpec.signature">
+<h3><span class="kind">method</span> CLIOptionSpec.signature</h3>
+<pre class="signature"><code>public string signature()</code></pre>
+<p>The option as help text shows it, such as &quot;-o, --output &lt;FILE&gt;&quot;.</p>
+<h4>Returns</h4>
+<p>the names, then the value's label in angle brackets unless the option is a flag</p>
+</section>
+</section>
+<section class="symbol" id="CLIPositionalSpec">
+<h2><span class="kind">class</span> CLIPositionalSpec</h2>
+<pre class="signature"><code>class CLIPositionalSpec</code></pre>
+<p>One positional argument a <code>CLISpec</code> declares.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLIPositionalSpec source = CLIPositionalSpec(&quot;source&quot;, &quot;Directory to pack&quot;, true);
+if (source.tokenLabel() != &quot;&lt;source&gt;&quot;) { return 1; }
+if (CLIPositionalSpec(&quot;target&quot;, &quot;&quot;, false).tokenLabel() != &quot;[target]&quot;) { return 1; }</code></pre>
+<section class="symbol" id="CLIPositionalSpec.name">
+<h3><span class="kind">field</span> CLIPositionalSpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The name that help text and error messages use.</p>
+</section>
+<section class="symbol" id="CLIPositionalSpec.description">
+<h3><span class="kind">field</span> CLIPositionalSpec.description</h3>
+<pre class="signature"><code>public string description</code></pre>
+<p>What the help text says about the argument.</p>
+</section>
+<section class="symbol" id="CLIPositionalSpec.required">
+<h3><span class="kind">field</span> CLIPositionalSpec.required</h3>
+<pre class="signature"><code>public bool required</code></pre>
+<p>Whether leaving the argument out is an error.</p>
+</section>
+<section class="symbol" id="CLIPositionalSpec.CLIPositionalSpec">
+<h3><span class="kind">constructor</span> CLIPositionalSpec.CLIPositionalSpec</h3>
+<pre class="signature"><code>public CLIPositionalSpec(string name, string description, bool required)</code></pre>
+<p>Declares a positional argument.</p>
+</section>
+<section class="symbol" id="CLIPositionalSpec.tokenLabel">
+<h3><span class="kind">method</span> CLIPositionalSpec.tokenLabel</h3>
+<pre class="signature"><code>public string tokenLabel()</code></pre>
+<p>The argument as a usage line shows it.</p>
+<h4>Returns</h4>
+<p>&quot;&lt;name&gt;&quot; when it is required, &quot;[name]&quot; otherwise</p>
+</section>
+</section>
+<section class="symbol" id="CLIParsed">
+<h2><span class="kind">class</span> CLIParsed</h2>
+<pre class="signature"><code>class CLIParsed</code></pre>
+<p>What a <code>CLISpec</code> read from the arguments: options, positionals, the subcommand chosen, the help asked for, and errors.</p>
+<p>Options are recorded under their long names, and every query takes the long name with or without its dashes, &quot;verbose&quot; or &quot;--verbose&quot;; a short name does not work here. An option that was not given but has a default is recorded with the default, so <code>has</code> is true for it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLISpec spec = CLISpec(&quot;tool&quot;);
+spec.flag(&quot;verbose&quot;, &quot;&quot;, &quot;-v&quot;);
+spec.option(&quot;level&quot;, &quot;N&quot;, &quot;&quot;, &quot;&quot;, &quot;1&quot;);
+spec.allowExtraPositionals();
+CLIParsed parsed = spec.parse([&quot;-v&quot;, &quot;input.txt&quot;]);
+if (!parsed.ok() || !parsed.flag(&quot;--verbose&quot;) || !parsed.has(&quot;level&quot;)) { return 1; }
+if (parsed.option(&quot;level&quot;) != &quot;1&quot; || parsed.positional(0) != &quot;input.txt&quot; || parsed.positional(1, &quot;none&quot;) != &quot;none&quot;) { return 1; }</code></pre>
+<section class="symbol" id="CLIParsed.helpRequested">
+<h3><span class="kind">field</span> CLIParsed.helpRequested</h3>
+<pre class="signature"><code>public bool helpRequested</code></pre>
+<p>Whether <code>-h</code> or <code>--help</code> came before any <code>--</code>; parsing stopped there.</p>
+</section>
+<section class="symbol" id="CLIParsed.help">
+<h3><span class="kind">field</span> CLIParsed.help</h3>
+<pre class="signature"><code>public string help</code></pre>
+<p>The help text of the command whose arguments held <code>-h</code> or <code>--help</code>; &quot;&quot; otherwise.</p>
+</section>
+<section class="symbol" id="CLIParsed.command">
+<h3><span class="kind">field</span> CLIParsed.command</h3>
+<pre class="signature"><code>public string command</code></pre>
+<p>The name of the subcommand chosen, or &quot;&quot; when none was.</p>
+</section>
+<section class="symbol" id="CLIParsed.subcommand">
+<h3><span class="kind">field</span> CLIParsed.subcommand</h3>
+<pre class="signature"><code>public CLIParsed? subcommand</code></pre>
+<p>What the subcommand read from the arguments after its name, or null when none was chosen.</p>
+</section>
+<section class="symbol" id="CLIParsed.positionals">
+<h3><span class="kind">field</span> CLIParsed.positionals</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; positionals</code></pre>
+<p>The positional arguments, in order.</p>
+</section>
+<section class="symbol" id="CLIParsed.optionNames">
+<h3><span class="kind">field</span> CLIParsed.optionNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; optionNames</code></pre>
+<p>Each option's long name with its dashes, in order; <code>optionValues</code> holds the value at the same index.</p>
+</section>
+<section class="symbol" id="CLIParsed.optionValues">
+<h3><span class="kind">field</span> CLIParsed.optionValues</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; optionValues</code></pre>
+<p>Each option's value, in order; &quot;true&quot; or &quot;false&quot; for a flag.</p>
+</section>
+<section class="symbol" id="CLIParsed.errors">
+<h3><span class="kind">field</span> CLIParsed.errors</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; errors</code></pre>
+<p>One message per problem, the subcommand's included; empty when there were none.</p>
+</section>
+<section class="symbol" id="CLIParsed.CLIParsed">
+<h3><span class="kind">constructor</span> CLIParsed.CLIParsed</h3>
+<pre class="signature"><code>public CLIParsed()</code></pre>
+<p>An empty result.</p>
+</section>
+<section class="symbol" id="CLIParsed.ok">
+<h3><span class="kind">method</span> CLIParsed.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the arguments were read without error.</p>
+</section>
+<section class="symbol" id="CLIParsed.errorMessage">
+<h3><span class="kind">method</span> CLIParsed.errorMessage</h3>
+<pre class="signature"><code>public string errorMessage()</code></pre>
+<p>Every error message, one per line.</p>
+<h4>Returns</h4>
+<p>the messages joined with newlines; &quot;&quot; when there are none</p>
+</section>
+<section class="symbol" id="CLIParsed.addOption">
+<h3><span class="kind">method</span> CLIParsed.addOption</h3>
+<pre class="signature"><code>public void addOption(string canonicalLongName, string value)</code></pre>
+<p>Records an option, as the parser does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>canonicalLongName</code></dt><dd>the option's long name with its dashes</dd>
+</dl>
+</section>
+<section class="symbol" id="CLIParsed.has">
+<h3><span class="kind">method</span> CLIParsed.has</h3>
+<pre class="signature"><code>public bool has(string name)</code></pre>
+<p>Whether the option was given or has a default.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the long name, with or without its dashes</dd>
+</dl>
+</section>
+<section class="symbol" id="CLIParsed.flag">
+<h3><span class="kind">method</span> CLIParsed.flag</h3>
+<pre class="signature"><code>public bool flag(string name)</code></pre>
+<p>Whether the option's last value is &quot;true&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the long name, with or without its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the option was not given, or was given as <code>--name=false</code></p>
+</section>
+<section class="symbol" id="CLIParsed.option">
+<h3><span class="kind">method</span> CLIParsed.option</h3>
+<pre class="signature"><code>public string option(string name, string fallback = &quot;&quot;)</code></pre>
+<p>The option's last value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the long name, with or without its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, or <code>fallback</code> when the option was not given and has no default</p>
+</section>
+<section class="symbol" id="CLIParsed.values">
+<h3><span class="kind">method</span> CLIParsed.values</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; values(string name)</code></pre>
+<p>Every value the option was given, in order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the long name, with or without its dashes</dd>
+</dl>
+<h4>Returns</h4>
+<p>the values; empty when the option was not given and has no default</p>
+</section>
+<section class="symbol" id="CLIParsed.positional">
+<h3><span class="kind">method</span> CLIParsed.positional</h3>
+<pre class="signature"><code>public string positional(int index, string fallback = &quot;&quot;)</code></pre>
+<p>The positional argument at <code>index</code>.</p>
+<h4>Returns</h4>
+<p>the argument, or <code>fallback</code> when there is none</p>
+</section>
+</section>
+<section class="symbol" id="CLISpec">
+<h2><span class="kind">class</span> CLISpec</h2>
+<pre class="signature"><code>class CLISpec</code></pre>
+<p>A declared command line: flags, options, positionals and subcommands, with a parser and generated <code>--help</code> text.</p>
+<p>The declaring methods return the spec, so they can be chained. Parsing reads the tokens in order. <code>-h</code> or <code>--help</code> stops it and fills in <code>CLIParsed.help</code>, and <code>--</code> makes every later token positional. A token that starts with &quot;-&quot;, other than &quot;-&quot; itself and negative numbers, is an option: a long one can be written <code>--name=value</code>, and otherwise an option that takes a value takes the next token, even when it starts with &quot;-&quot;. A flag takes no value, except <code>--name=true</code> or <code>--name=false</code>. When subcommands are declared, the first token that is not an option chooses one, which parses the rest. Any other token is positional.</p>
+<p>After the last token, options that were not given get their defaults, and missing required options and positionals are errors, as are positionals beyond those declared unless <code>allowExtraPositionals</code> was called or subcommands are declared. Each command checks its own required options and applies its own defaults, including the parent of a subcommand.</p>
+<h4>Example: A command with a subcommand</h4>
+<pre class="example"><code>import Library.System.CLI;
+
+CLISpec build = CLISpec(&quot;build&quot;, &quot;Compile the project&quot;).flag(&quot;release&quot;, &quot;Optimize the output&quot;);
+CLISpec tool = CLISpec(&quot;tool&quot;, &quot;Project helper&quot;).subcommand(build);
+
+CLIParsed parsed = tool.parse([&quot;build&quot;, &quot;--release&quot;]);
+if (!parsed.ok() || parsed.command != &quot;build&quot;) { return 1; }
+CLIParsed? chosen = parsed.subcommand;
+if (chosen == null) { return 1; }
+if (!chosen.flag(&quot;release&quot;)) { return 1; }
+
+if (tool.parse([&quot;deploy&quot;]).errorMessage() != &quot;unknown command: deploy&quot;) { return 1; }
+CLIParsed asked = tool.parse([&quot;build&quot;, &quot;-h&quot;]);
+if (!asked.helpRequested || !asked.help.startsWith(&quot;Usage: tool build [options]&quot;)) { return 1; }</code></pre>
+<section class="symbol" id="CLISpec.name">
+<h3><span class="kind">field</span> CLISpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The command's name, as usage lines and subcommand matching use it.</p>
+</section>
+<section class="symbol" id="CLISpec.summary">
+<h3><span class="kind">field</span> CLISpec.summary</h3>
+<pre class="signature"><code>public string summary</code></pre>
+<p>One line about the command, shown under its usage line and in its parent's list of commands.</p>
+</section>
+<section class="symbol" id="CLISpec.aliases">
+<h3><span class="kind">field</span> CLISpec.aliases</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; aliases</code></pre>
+<p>Other names that choose this spec as a subcommand.</p>
+</section>
+<section class="symbol" id="CLISpec.options">
+<h3><span class="kind">field</span> CLISpec.options</h3>
+<pre class="signature"><code>public Vector&lt;CLIOptionSpec&gt; options</code></pre>
+<p>The declared flags and options, in order.</p>
+</section>
+<section class="symbol" id="CLISpec.positionals">
+<h3><span class="kind">field</span> CLISpec.positionals</h3>
+<pre class="signature"><code>public Vector&lt;CLIPositionalSpec&gt; positionals</code></pre>
+<p>The declared positional arguments, in order.</p>
+</section>
+<section class="symbol" id="CLISpec.subcommands">
+<h3><span class="kind">field</span> CLISpec.subcommands</h3>
+<pre class="signature"><code>public Vector&lt;CLISpec&gt; subcommands</code></pre>
+<p>The declared subcommands, in order.</p>
+</section>
+<section class="symbol" id="CLISpec.extraPositionals">
+<h3><span class="kind">field</span> CLISpec.extraPositionals</h3>
+<pre class="signature"><code>public bool extraPositionals</code></pre>
+<p>Whether positionals beyond those declared are accepted.</p>
+</section>
+<section class="symbol" id="CLISpec.CLISpec">
+<h3><span class="kind">constructor</span> CLISpec.CLISpec</h3>
+<pre class="signature"><code>public CLISpec(string name, string summary = &quot;&quot;)</code></pre>
+<p>Starts a command with nothing declared.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the command's name; null becomes &quot;&quot;</dd>
+<dt><code>summary</code></dt><dd>one line about the command; null becomes &quot;&quot;</dd>
+</dl>
+</section>
+<section class="symbol" id="CLISpec.alias">
+<h3><span class="kind">method</span> CLISpec.alias</h3>
+<pre class="signature"><code>public CLISpec alias(string aliasName)</code></pre>
+<p>Adds another name that chooses this spec as a subcommand; null and &quot;&quot; are ignored.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.flag">
+<h3><span class="kind">method</span> CLISpec.flag</h3>
+<pre class="signature"><code>public CLISpec flag(string longName, string description = &quot;&quot;, string shortName = &quot;&quot;)</code></pre>
+<p>Declares a flag: an option that takes no value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>longName</code></dt><dd>the long name; &quot;--&quot; is put in front when it does not start with &quot;-&quot;</dd>
+<dt><code>shortName</code></dt><dd>the short name with its dash, such as &quot;-v&quot;, or &quot;&quot; for none</dd>
+</dl>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.option">
+<h3><span class="kind">method</span> CLISpec.option</h3>
+<pre class="signature"><code>public CLISpec option(string longName, string valueLabel = &quot;VALUE&quot;, string description = &quot;&quot;, string shortName = &quot;&quot;, string defaultValue = &quot;&quot;, bool required = false)</code></pre>
+<p>Declares an option that takes a value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>longName</code></dt><dd>the long name; &quot;--&quot; is put in front when it does not start with &quot;-&quot;</dd>
+<dt><code>valueLabel</code></dt><dd>what the help text calls the value</dd>
+<dt><code>shortName</code></dt><dd>the short name with its dash, such as &quot;-o&quot;, or &quot;&quot; for none</dd>
+<dt><code>defaultValue</code></dt><dd>the value recorded when the option is not given; &quot;&quot; for none</dd>
+<dt><code>required</code></dt><dd>whether leaving the option out is an error</dd>
+</dl>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.positional">
+<h3><span class="kind">method</span> CLISpec.positional</h3>
+<pre class="signature"><code>public CLISpec positional(string name, string description = &quot;&quot;, bool required = false)</code></pre>
+<p>Declares the next positional argument.</p>
+<p>Declare the required ones first: when too few are given, the error names the declared positional at the count that was given, which is not the missing one when an optional positional comes before a required one.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.allowExtraPositionals">
+<h3><span class="kind">method</span> CLISpec.allowExtraPositionals</h3>
+<pre class="signature"><code>public CLISpec allowExtraPositionals(bool allow = true)</code></pre>
+<p>Accepts positionals beyond those declared, or with <code>false</code> refuses them.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.subcommand">
+<h3><span class="kind">method</span> CLISpec.subcommand</h3>
+<pre class="signature"><code>public CLISpec subcommand(CLISpec spec)</code></pre>
+<p>Declares a subcommand; null is ignored.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="CLISpec.matchesCommand">
+<h3><span class="kind">method</span> CLISpec.matchesCommand</h3>
+<pre class="signature"><code>public bool matchesCommand(string token)</code></pre>
+<p>Whether <code>token</code> is this spec's name or one of its aliases.</p>
+</section>
+<section class="symbol" id="CLISpec.helpText">
+<h3><span class="kind">method</span> CLISpec.helpText</h3>
+<pre class="signature"><code>public string helpText(string prefix = &quot;&quot;)</code></pre>
+<p>The help text: a usage line, the summary, then the commands, arguments and options.</p>
+<p>The options always end with <code>-h, --help</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the names of the parent commands, which the usage line puts before this one's</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text, with no newline at the end</p>
+</section>
+<section class="symbol" id="CLISpec.parseArgs">
+<h3><span class="kind">method</span> CLISpec.parseArgs</h3>
+<pre class="signature"><code>public CLIParsed parseArgs(CLIArgs args)</code></pre>
+<p>Parses the arguments of a <code>CLIArgs</code>, without the program's name.</p>
+<h4>Returns</h4>
+<p>the result, with an error rather than a throw when <code>args</code> is null</p>
+</section>
+<section class="symbol" id="CLISpec.parse">
+<h3><span class="kind">method</span> CLISpec.parse</h3>
+<pre class="signature"><code>public CLIParsed parse(Vector&lt;string&gt; args)</code></pre>
+<p>Parses a vector of arguments.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="CLISpec.parseWithPrefix">
+<h3><span class="kind">method</span> CLISpec.parseWithPrefix</h3>
+<pre class="signature"><code>public CLIParsed parseWithPrefix(Vector&lt;string&gt; args, string prefix)</code></pre>
+<p>Parses arguments, naming the parent commands in any help text.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the names of the parent commands, as <code>helpText</code> takes them; &quot;&quot; for a top-level command</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result; its errors are messages such as &quot;unknown option: --x&quot;, &quot;option --level requires a value&quot; and &quot;missing required argument: source&quot;, and one is &quot;CLI arguments are null&quot; when <code>args</code> is null</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

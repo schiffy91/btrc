@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UserspaceRequest · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li class="current"><a href="../../System/FUSE/index.html">System.FUSE</a>
+<ul>
+<li><a href="../../System/FUSE/FUSE.html">FUSE</a></li>
+<li><a href="../../System/FUSE/IUserspaceFileSystem.html">IUserspaceFileSystem</a></li>
+<li><a href="../../System/FUSE/Userspace.html">Userspace</a></li>
+<li><a href="../../System/FUSE/UserspaceForwarding.html">UserspaceForwarding</a></li>
+<li><a href="../../System/FUSE/UserspaceMemory.html">UserspaceMemory</a></li>
+<li><a href="../../System/FUSE/UserspaceRequest.html">UserspaceRequest</a></li>
+</ul>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UserspaceRequest</h1>
+<p class="crumbs"><a href="../../System/FUSE/index.html">System.FUSE</a></p>
+<pre class="import"><code>import Library.System.FUSE.UserspaceRequest;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>What a userspace file system is asked and how it answers: errors, node attributes, directory listings and the reply objects.</p>
+<p>The kernel turns every operation on a mounted directory into a request. A request reaches the file system as a method call that carries the operation's values and a reply object, which must be answered exactly once, then or later. Each reply class offers the answers its operation allows, plus <code>fail</code>. Only the first answer counts; later ones are ignored. A reply dropped unanswered fails its operation with <code>EIO</code> when the last reference to its <code>UserspaceAnswer</code> goes, so a caller never waits forever on a forgotten request.</p>
+<p>Nodes are numbers the file system chooses; the mounted directory itself is <code>Userspace.root()</code>, node 1. A node stays known to the kernel from the answer that named it until <code>IUserspaceFileSystem.forget</code> gives it back.</p>
+<p>These types do no I/O. Answers go to an <code>IUserspaceChannel</code>, which the mount implements; a test can implement one and call a file system's methods directly, as the example does. Nothing here is synchronized, so answer replies on the thread that calls <code>UserspaceMount.step</code>.</p>
+<h4>Example: Answering once, and a reply that is never answered</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.FUSE.UserspaceRequest;
+
+/* Writes each answer down instead of sending it to the kernel. */
+class Recorded implements IUserspaceChannel {
+	public Vector&lt;string&gt; answers = [];
+
+	public void fail(long unique, int native) { self.answers.push(f&quot;{unique} fail {native}&quot;); }
+	public void done(long unique) { self.answers.push(f&quot;{unique} done&quot;); }
+	public void entry(long unique, UserspaceEntry entry) { self.answers.push(f&quot;{unique} entry {entry.node}&quot;); }
+	public void missing(long unique, long rememberMilliseconds) { self.answers.push(f&quot;{unique} missing&quot;); }
+	public void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds) { self.answers.push(f&quot;{unique} attributes&quot;); }
+	public void opened(long unique, long handle, bool keepCache, int direct) { self.answers.push(f&quot;{unique} opened {handle}&quot;); }
+	public void created(long unique, UserspaceEntry entry, long handle, int direct) { self.answers.push(f&quot;{unique} created {entry.node}&quot;); }
+	public void data(long unique, Bytes data) { self.answers.push(f&quot;{unique} data {data.length}&quot;); }
+	public void listing(long unique, Vector&lt;UserspaceListed&gt; names, int capacity, bool withEntries) { self.answers.push(f&quot;{unique} listing {names.length}&quot;); }
+	public void written(long unique, long count) { self.answers.push(f&quot;{unique} written {count}&quot;); }
+	public void statistics(long unique, UserspaceStatistics statistics) { self.answers.push(f&quot;{unique} statistics&quot;); }
+	public void size(long unique, long size) { self.answers.push(f&quot;{unique} size {size}&quot;); }
+	public void offset(long unique, long offset) { self.answers.push(f&quot;{unique} offset {offset}&quot;); }
+}
+
+/* A request the file system never answers. */
+void forget(Recorded channel, UserspaceCaller caller) { UserspaceDataReply unanswered = UserspaceDataReply(UserspaceAnswer(4L, caller, channel)); }
+
+int main() {
+	Recorded channel = Recorded();
+	UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+
+	UserspaceEntryReply lookup = UserspaceEntryReply(UserspaceAnswer(1L, caller, channel));
+	lookup.found(UserspaceEntry(2L, UserspaceAttributes(USERSPACE_FILE, 0o644)));
+	lookup.fail(UserspaceError.io());
+
+	UserspaceDoneReply remove = UserspaceDoneReply(UserspaceAnswer(2L, caller, channel));
+	remove.fail(UserspaceError.notFound());
+
+	/* &quot;.&quot; and &quot;..&quot; fill 64 of the 80 bytes offered; &quot;a.txt&quot; needs 32 more. */
+	UserspaceListReply list = UserspaceListReply(UserspaceAnswer(3L, caller, channel), 80, false);
+	bool fitted = list.add(UserspaceListed(&quot;.&quot;, 1L, USERSPACE_DIRECTORY, 1L)) &amp;&amp; list.add(UserspaceListed(&quot;..&quot;, 1L, USERSPACE_DIRECTORY, 2L));
+	if (!fitted || list.add(UserspaceListed(&quot;a.txt&quot;, 2L, USERSPACE_FILE, 3L))) { return 1; }
+	list.done();
+
+	forget(channel, caller);
+	string expected = f&quot;1 entry 2, 2 fail {UserspaceError.notFound().native()}, 3 listing 2, 4 fail {UserspaceError.io().native()}&quot;;
+	if (channel.answers.join(&quot;, &quot;) != expected) { return 1; }
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#UserspaceErrorKind"><code>UserspaceErrorKind</code></a> <span class="kind">enum</span> Why an operation failed, in the terms a file system decides on.</li>
+<li><a href="#UserspaceError"><code>UserspaceError</code></a> <span class="kind">class</span> An operation's failure: a kind for code to decide on, and the errno the calling program sees.</li>
+<li><a href="#UserspaceNodeKind"><code>UserspaceNodeKind</code></a> <span class="kind">enum</span> What kind of node a name refers to.</li>
+<li><a href="#UserspaceCaller"><code>UserspaceCaller</code></a> <span class="kind">class</span> The program that made a request: its user, group and process.</li>
+<li><a href="#UserspaceAttributes"><code>UserspaceAttributes</code></a> <span class="kind">class</span> What <code>stat</code> reports about a node, as a file system answers it.</li>
+<li><a href="#UserspaceEntry"><code>UserspaceEntry</code></a> <span class="kind">class</span> A name's answer: its node and attributes, and how long the kernel may remember each without asking again.</li>
+<li><a href="#UserspaceStatistics"><code>UserspaceStatistics</code></a> <span class="kind">class</span> Room and counts of a file system, as <code>statfs</code> reports them.</li>
+<li><a href="#UserspaceListed"><code>UserspaceListed</code></a> <span class="kind">class</span> One name in a directory listing.</li>
+<li><a href="#IUserspaceChannel"><code>IUserspaceChannel</code></a> <span class="kind">interface</span> Where a request's answers go: the mount implements it, and file systems answer through replies instead.</li>
+<li><a href="#UserspaceAnswer"><code>UserspaceAnswer</code></a> <span class="kind">class</span> One request's obligation to be answered exactly once, shared by its replies.</li>
+<li><a href="#UserspaceDoneReply"><code>UserspaceDoneReply</code></a> <span class="kind">class</span> Answers an operation that returns nothing, such as close, remove, rename or flush.</li>
+<li><a href="#UserspaceEntryReply"><code>UserspaceEntryReply</code></a> <span class="kind">class</span> Answers an operation that names a node: lookup, make directory, symbolic link and link.</li>
+<li><a href="#UserspaceAttributesReply"><code>UserspaceAttributesReply</code></a> <span class="kind">class</span> Answers an operation that reports a node's attributes: reading them, or changing them.</li>
+<li><a href="#UserspaceOpenReply"><code>UserspaceOpenReply</code></a> <span class="kind">class</span> Answers an open of a file or a directory.</li>
+<li><a href="#UserspaceCreateReply"><code>UserspaceCreateReply</code></a> <span class="kind">class</span> Answers a create: the new name's entry and its open file together.</li>
+<li><a href="#UserspaceDataReply"><code>UserspaceDataReply</code></a> <span class="kind">class</span> Answers with bytes: a read, a symbolic link's target, an attribute's value or a list of attribute names.</li>
+<li><a href="#UserspaceListReply"><code>UserspaceListReply</code></a> <span class="kind">class</span> Answers a directory listing, one batch of names at a time.</li>
+<li><a href="#UserspaceWriteReply"><code>UserspaceWriteReply</code></a> <span class="kind">class</span> Answers a write.</li>
+<li><a href="#UserspaceStatisticsReply"><code>UserspaceStatisticsReply</code></a> <span class="kind">class</span> Answers a request for the file system's room and counts (<code>statfs</code>).</li>
+<li><a href="#UserspaceSizeReply"><code>UserspaceSizeReply</code></a> <span class="kind">class</span> Answers with a size: how large an attribute's value or a list of attribute names is, for a caller that asked with no room.</li>
+<li><a href="#UserspaceOffsetReply"><code>UserspaceOffsetReply</code></a> <span class="kind">class</span> Answers a seek for the next data or the next hole in a file.</li>
+</ul>
+<section class="symbol" id="UserspaceErrorKind">
+<h2><span class="kind">enum</span> UserspaceErrorKind</h2>
+<pre class="signature"><code>enum UserspaceErrorKind</code></pre>
+<p>Why an operation failed, in the terms a file system decides on.</p>
+<p>Each kind has a <code>UserspaceError</code> factory that sends its errno, and <code>UserspaceError.fromNative</code> maps an errno back to a kind.</p>
+<p class="see">See also: <a href="../../System/FUSE/UserspaceRequest.html#UserspaceError"><code>UserspaceError</code></a></p>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NOT_FOUND">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NOT_FOUND</h3>
+<pre class="signature"><code>USERSPACE_NOT_FOUND = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_EXISTS">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_EXISTS</h3>
+<pre class="signature"><code>USERSPACE_EXISTS = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_ACCESS_DENIED">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_ACCESS_DENIED</h3>
+<pre class="signature"><code>USERSPACE_ACCESS_DENIED = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NOT_PERMITTED">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NOT_PERMITTED</h3>
+<pre class="signature"><code>USERSPACE_NOT_PERMITTED = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NOT_DIRECTORY">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NOT_DIRECTORY</h3>
+<pre class="signature"><code>USERSPACE_NOT_DIRECTORY = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_IS_DIRECTORY">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_IS_DIRECTORY</h3>
+<pre class="signature"><code>USERSPACE_IS_DIRECTORY = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NOT_EMPTY">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NOT_EMPTY</h3>
+<pre class="signature"><code>USERSPACE_NOT_EMPTY = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_INVALID">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_INVALID</h3>
+<pre class="signature"><code>USERSPACE_INVALID = 7</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NO_SPACE">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NO_SPACE</h3>
+<pre class="signature"><code>USERSPACE_NO_SPACE = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NAME_TOO_LONG">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NAME_TOO_LONG</h3>
+<pre class="signature"><code>USERSPACE_NAME_TOO_LONG = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_OTHER_DEVICE">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_OTHER_DEVICE</h3>
+<pre class="signature"><code>USERSPACE_OTHER_DEVICE = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_NO_ATTRIBUTE">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_NO_ATTRIBUTE</h3>
+<pre class="signature"><code>USERSPACE_NO_ATTRIBUTE = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_TOO_SMALL">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_TOO_SMALL</h3>
+<pre class="signature"><code>USERSPACE_TOO_SMALL = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_BUSY">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_BUSY</h3>
+<pre class="signature"><code>USERSPACE_BUSY = 13</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_UNAVAILABLE">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_UNAVAILABLE</h3>
+<pre class="signature"><code>USERSPACE_UNAVAILABLE = 14</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_UNSUPPORTED">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_UNSUPPORTED</h3>
+<pre class="signature"><code>USERSPACE_UNSUPPORTED = 15</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_STALE">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_STALE</h3>
+<pre class="signature"><code>USERSPACE_STALE = 16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceErrorKind.USERSPACE_IO">
+<h3><span class="kind">value</span> UserspaceErrorKind.USERSPACE_IO</h3>
+<pre class="signature"><code>USERSPACE_IO = 17</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceError">
+<h2><span class="kind">class</span> UserspaceError</h2>
+<pre class="signature"><code>class UserspaceError</code></pre>
+<p>An operation's failure: a kind for code to decide on, and the errno the calling program sees.</p>
+<p>An error made by <code>fromNative</code> keeps the system's errno exactly, so a file system that forwards to a real one passes on the code it got, not the nearest kind's. <code>message</code> is the C library's text for the errno.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceError missing = UserspaceError.notFound();
+if (missing.kind() != USERSPACE_NOT_FOUND || missing.message().isEmpty()) { return 1; }
+UserspaceError again = UserspaceError.fromNative(missing.native());
+if (again.kind() != USERSPACE_NOT_FOUND || again.native() != missing.native()) { return 1; }
+if (UserspaceError.fromNative(0).native() != UserspaceError.io().native()) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceError.UserspaceError">
+<h3><span class="kind">constructor</span> UserspaceError.UserspaceError</h3>
+<pre class="signature"><code>public UserspaceError(UserspaceErrorKind kind, int native)</code></pre>
+<p>Pairs a kind with the errno to send.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>kind</code></dt><dd>what code that inspects the error sees</dd>
+<dt><code>native</code></dt><dd>the errno the calling program sees, such as <code>ENOENT</code>; it is sent as given and must be positive, since 0 reports no failure</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceError.kind">
+<h3><span class="kind">method</span> UserspaceError.kind</h3>
+<pre class="signature"><code>public UserspaceErrorKind kind()</code></pre>
+<p>The kind of failure.</p>
+<h4>Returns</h4>
+<p>the kind; <code>USERSPACE_IO</code> for an errno <code>fromNative</code> does not map</p>
+</section>
+<section class="symbol" id="UserspaceError.native">
+<h3><span class="kind">method</span> UserspaceError.native</h3>
+<pre class="signature"><code>public int native()</code></pre>
+<p>The errno the calling program sees.</p>
+<h4>Returns</h4>
+<p>the errno; positive for every error the factories and <code>fromNative</code> make</p>
+</section>
+<section class="symbol" id="UserspaceError.message">
+<h3><span class="kind">method</span> UserspaceError.message</h3>
+<pre class="signature"><code>public string message()</code></pre>
+<p>The C library's description of the errno, from <code>strerror</code>.</p>
+<h4>Returns</h4>
+<p>text such as &quot;No such file or directory&quot;, in the platform's wording</p>
+</section>
+<section class="symbol" id="UserspaceError.notFound">
+<h3><span class="kind">method</span> UserspaceError.notFound</h3>
+<pre class="signature"><code>class UserspaceError notFound()</code></pre>
+<p>The error for a name that does not exist: <code>ENOENT</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NOT_FOUND</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.exists">
+<h3><span class="kind">method</span> UserspaceError.exists</h3>
+<pre class="signature"><code>class UserspaceError exists()</code></pre>
+<p>The error for a name that already exists: <code>EEXIST</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_EXISTS</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.accessDenied">
+<h3><span class="kind">method</span> UserspaceError.accessDenied</h3>
+<pre class="signature"><code>class UserspaceError accessDenied()</code></pre>
+<p>The error for a caller whose permissions do not allow the operation: <code>EACCES</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_ACCESS_DENIED</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.notPermitted">
+<h3><span class="kind">method</span> UserspaceError.notPermitted</h3>
+<pre class="signature"><code>class UserspaceError notPermitted()</code></pre>
+<p>The error for an operation the node does not allow to anyone, such as a hard link to a directory: <code>EPERM</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NOT_PERMITTED</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.notDirectory">
+<h3><span class="kind">method</span> UserspaceError.notDirectory</h3>
+<pre class="signature"><code>class UserspaceError notDirectory()</code></pre>
+<p>The error for a parent or path step that is not a directory: <code>ENOTDIR</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NOT_DIRECTORY</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.isDirectory">
+<h3><span class="kind">method</span> UserspaceError.isDirectory</h3>
+<pre class="signature"><code>class UserspaceError isDirectory()</code></pre>
+<p>The error for a file operation on a directory: <code>EISDIR</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_IS_DIRECTORY</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.notEmpty">
+<h3><span class="kind">method</span> UserspaceError.notEmpty</h3>
+<pre class="signature"><code>class UserspaceError notEmpty()</code></pre>
+<p>The error for removing or replacing a directory that still has names in it: <code>ENOTEMPTY</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NOT_EMPTY</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.invalid">
+<h3><span class="kind">method</span> UserspaceError.invalid</h3>
+<pre class="signature"><code>class UserspaceError invalid()</code></pre>
+<p>The error for a request or argument that makes no sense: <code>EINVAL</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_INVALID</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.noSpace">
+<h3><span class="kind">method</span> UserspaceError.noSpace</h3>
+<pre class="signature"><code>class UserspaceError noSpace()</code></pre>
+<p>The error for a file system with no room left: <code>ENOSPC</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NO_SPACE</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.nameTooLong">
+<h3><span class="kind">method</span> UserspaceError.nameTooLong</h3>
+<pre class="signature"><code>class UserspaceError nameTooLong()</code></pre>
+<p>The error for a name longer than the file system allows: <code>ENAMETOOLONG</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NAME_TOO_LONG</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.otherDevice">
+<h3><span class="kind">method</span> UserspaceError.otherDevice</h3>
+<pre class="signature"><code>class UserspaceError otherDevice()</code></pre>
+<p>The error for a rename or link that would cross file systems: <code>EXDEV</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_OTHER_DEVICE</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.noAttribute">
+<h3><span class="kind">method</span> UserspaceError.noAttribute</h3>
+<pre class="signature"><code>class UserspaceError noAttribute()</code></pre>
+<p>The error for an extended attribute the node does not have: <code>ENODATA</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_NO_ATTRIBUTE</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.tooSmall">
+<h3><span class="kind">method</span> UserspaceError.tooSmall</h3>
+<pre class="signature"><code>class UserspaceError tooSmall()</code></pre>
+<p>The error for an answer larger than the room the caller gave, such as an attribute value: <code>ERANGE</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_TOO_SMALL</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.busy">
+<h3><span class="kind">method</span> UserspaceError.busy</h3>
+<pre class="signature"><code>class UserspaceError busy()</code></pre>
+<p>The error for a node that is in use: <code>EBUSY</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_BUSY</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.unavailable">
+<h3><span class="kind">method</span> UserspaceError.unavailable</h3>
+<pre class="signature"><code>class UserspaceError unavailable()</code></pre>
+<p>The error for contents that exist but cannot be reached now: <code>EHOSTUNREACH</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_UNAVAILABLE</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.unsupported">
+<h3><span class="kind">method</span> UserspaceError.unsupported</h3>
+<pre class="signature"><code>class UserspaceError unsupported()</code></pre>
+<p>The error for an operation the file system does not do: <code>ENOSYS</code>.</p>
+<p>The kernel then stops sending that kind of request.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_UNSUPPORTED</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.stale">
+<h3><span class="kind">method</span> UserspaceError.stale</h3>
+<pre class="signature"><code>class UserspaceError stale()</code></pre>
+<p>The error for a node the file system no longer knows: <code>ESTALE</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_STALE</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.io">
+<h3><span class="kind">method</span> UserspaceError.io</h3>
+<pre class="signature"><code>class UserspaceError io()</code></pre>
+<p>The error for a failure no other kind describes: <code>EIO</code>.</p>
+<h4>Returns</h4>
+<p>a <code>USERSPACE_IO</code> error</p>
+</section>
+<section class="symbol" id="UserspaceError.fromNative">
+<h3><span class="kind">method</span> UserspaceError.fromNative</h3>
+<pre class="signature"><code>class UserspaceError fromNative(int native)</code></pre>
+<p>The error for an errno a system call left, with the errno kept exactly.</p>
+<p><code>EDQUOT</code> counts as <code>USERSPACE_NO_SPACE</code>, <code>ENOTSUP</code> as <code>USERSPACE_UNSUPPORTED</code>, and <code>ENETDOWN</code>, <code>ENETUNREACH</code> and <code>ENOTCONN</code> as <code>USERSPACE_UNAVAILABLE</code>, besides the errno of each factory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>native</code></dt><dd>the errno, such as <code>errno</code> after a failed call</dd>
+</dl>
+<h4>Returns</h4>
+<p>an error of the matching kind; an errno with no kind is <code>USERSPACE_IO</code> with the errno kept, and 0 or a negative value becomes <code>EIO</code></p>
+</section>
+</section>
+<section class="symbol" id="UserspaceNodeKind">
+<h2><span class="kind">enum</span> UserspaceNodeKind</h2>
+<pre class="signature"><code>enum UserspaceNodeKind</code></pre>
+<p>What kind of node a name refers to.</p>
+<p>The values are the ones directory listings carry (<code>d_type</code>); shifted left by 12 they are the file-type bits of a mode.</p>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_PIPE">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_PIPE</h3>
+<pre class="signature"><code>USERSPACE_PIPE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_CHARACTER_DEVICE">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_CHARACTER_DEVICE</h3>
+<pre class="signature"><code>USERSPACE_CHARACTER_DEVICE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_DIRECTORY">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_DIRECTORY</h3>
+<pre class="signature"><code>USERSPACE_DIRECTORY = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_BLOCK_DEVICE">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_BLOCK_DEVICE</h3>
+<pre class="signature"><code>USERSPACE_BLOCK_DEVICE = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_FILE">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_FILE</h3>
+<pre class="signature"><code>USERSPACE_FILE = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_SYMLINK">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_SYMLINK</h3>
+<pre class="signature"><code>USERSPACE_SYMLINK = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UserspaceNodeKind.USERSPACE_SOCKET">
+<h3><span class="kind">value</span> UserspaceNodeKind.USERSPACE_SOCKET</h3>
+<pre class="signature"><code>USERSPACE_SOCKET = 12</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceCaller">
+<h2><span class="kind">class</span> UserspaceCaller</h2>
+<pre class="signature"><code>class UserspaceCaller</code></pre>
+<p>The program that made a request: its user, group and process.</p>
+<p>Every reply's <code>caller()</code> returns one. A file system that makes nodes can give them the caller's user and group, as <code>UserspaceMemory</code> does.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+if (caller.user != 501 || caller.group != 20 || caller.process != 0) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceCaller.user">
+<h3><span class="kind">field</span> UserspaceCaller.user</h3>
+<pre class="signature"><code>public int user</code></pre>
+<p>The user id of the calling process.</p>
+</section>
+<section class="symbol" id="UserspaceCaller.group">
+<h3><span class="kind">field</span> UserspaceCaller.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p>The group id of the calling process.</p>
+</section>
+<section class="symbol" id="UserspaceCaller.process">
+<h3><span class="kind">field</span> UserspaceCaller.process</h3>
+<pre class="signature"><code>public int process</code></pre>
+<p>The id of the calling process, or 0 when it runs where this process cannot see it, such as in another PID namespace.</p>
+</section>
+<section class="symbol" id="UserspaceCaller.UserspaceCaller">
+<h3><span class="kind">constructor</span> UserspaceCaller.UserspaceCaller</h3>
+<pre class="signature"><code>public UserspaceCaller(int user, int group, int process)</code></pre>
+<p>Records who asked. The mount makes one per request; a test makes its own.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceAttributes">
+<h2><span class="kind">class</span> UserspaceAttributes</h2>
+<pre class="signature"><code>class UserspaceAttributes</code></pre>
+<p>What <code>stat</code> reports about a node, as a file system answers it.</p>
+<p>The constructor sets <code>kind</code> and <code>permissions</code>. Every other field starts at 0, except <code>links</code> at 1 and <code>blockSize</code> at 4096. Times are seconds since the Unix epoch, each with a nanoseconds part.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceAttributes attributes = UserspaceAttributes(USERSPACE_FILE, 0o644);
+attributes.number = 2L;
+attributes.size = 5L;
+attributes.blocks = 1L;
+if (attributes.isDirectory() || attributes.links != 1 || attributes.blockSize != 4096) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceAttributes.number">
+<h3><span class="kind">field</span> UserspaceAttributes.number</h3>
+<pre class="signature"><code>public long number</code></pre>
+<p>The inode number <code>stat</code> shows, often the node itself.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.kind">
+<h3><span class="kind">field</span> UserspaceAttributes.kind</h3>
+<pre class="signature"><code>public UserspaceNodeKind kind</code></pre>
+<p>The node's kind, sent as the file-type bits of the mode.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.permissions">
+<h3><span class="kind">field</span> UserspaceAttributes.permissions</h3>
+<pre class="signature"><code>public int permissions</code></pre>
+<p>The permission bits, such as <code>0o644</code>; bits above <code>0o7777</code> are dropped.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.links">
+<h3><span class="kind">field</span> UserspaceAttributes.links</h3>
+<pre class="signature"><code>public int links</code></pre>
+<p>How many names the node has.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.user">
+<h3><span class="kind">field</span> UserspaceAttributes.user</h3>
+<pre class="signature"><code>public int user</code></pre>
+<p>The owner's user id.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.group">
+<h3><span class="kind">field</span> UserspaceAttributes.group</h3>
+<pre class="signature"><code>public int group</code></pre>
+<p>The owner's group id.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.size">
+<h3><span class="kind">field</span> UserspaceAttributes.size</h3>
+<pre class="signature"><code>public long size</code></pre>
+<p>The size in bytes.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.blocks">
+<h3><span class="kind">field</span> UserspaceAttributes.blocks</h3>
+<pre class="signature"><code>public long blocks</code></pre>
+<p>How many 512-byte blocks the node takes up.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.blockSize">
+<h3><span class="kind">field</span> UserspaceAttributes.blockSize</h3>
+<pre class="signature"><code>public int blockSize</code></pre>
+<p>The preferred size for I/O, in bytes (<code>st_blksize</code>).</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.device">
+<h3><span class="kind">field</span> UserspaceAttributes.device</h3>
+<pre class="signature"><code>public long device</code></pre>
+<p>The device number of a character or block device node (<code>st_rdev</code>); only its low 32 bits are sent.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.accessed">
+<h3><span class="kind">field</span> UserspaceAttributes.accessed</h3>
+<pre class="signature"><code>public long accessed</code></pre>
+<p>When the contents were last read, in seconds.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.accessedNanoseconds">
+<h3><span class="kind">field</span> UserspaceAttributes.accessedNanoseconds</h3>
+<pre class="signature"><code>public long accessedNanoseconds</code></pre>
+<p>The nanoseconds part of <code>accessed</code>.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.modified">
+<h3><span class="kind">field</span> UserspaceAttributes.modified</h3>
+<pre class="signature"><code>public long modified</code></pre>
+<p>When the contents were last changed, in seconds.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.modifiedNanoseconds">
+<h3><span class="kind">field</span> UserspaceAttributes.modifiedNanoseconds</h3>
+<pre class="signature"><code>public long modifiedNanoseconds</code></pre>
+<p>The nanoseconds part of <code>modified</code>.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.changed">
+<h3><span class="kind">field</span> UserspaceAttributes.changed</h3>
+<pre class="signature"><code>public long changed</code></pre>
+<p>When the node's attributes were last changed (<code>ctime</code>), in seconds.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.changedNanoseconds">
+<h3><span class="kind">field</span> UserspaceAttributes.changedNanoseconds</h3>
+<pre class="signature"><code>public long changedNanoseconds</code></pre>
+<p>The nanoseconds part of <code>changed</code>.</p>
+</section>
+<section class="symbol" id="UserspaceAttributes.UserspaceAttributes">
+<h3><span class="kind">constructor</span> UserspaceAttributes.UserspaceAttributes</h3>
+<pre class="signature"><code>public UserspaceAttributes(UserspaceNodeKind kind, int permissions)</code></pre>
+<p>Starts the attributes of a node, with every other field at its default.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permissions</code></dt><dd>the permission bits, such as <code>0o755</code></dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceAttributes.isDirectory">
+<h3><span class="kind">method</span> UserspaceAttributes.isDirectory</h3>
+<pre class="signature"><code>public bool isDirectory()</code></pre>
+<p>Whether the node is a directory.</p>
+<h4>Returns</h4>
+<p>true when <code>kind</code> is <code>USERSPACE_DIRECTORY</code></p>
+</section>
+</section>
+<section class="symbol" id="UserspaceEntry">
+<h2><span class="kind">class</span> UserspaceEntry</h2>
+<pre class="signature"><code>class UserspaceEntry</code></pre>
+<p>A name's answer: its node and attributes, and how long the kernel may remember each without asking again.</p>
+<p>Both times start at 0, so the kernel asks again on every use. A file system whose contents change only through its own mount can let both live long; one that also changes behind the kernel's back can say so with <code>UserspaceMount.forgetName</code> and <code>UserspaceMount.forgetContents</code>. Each entry answered counts as one lookup of its node, which the kernel later gives back through <code>forget</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceEntry entry = UserspaceEntry(2L, UserspaceAttributes(USERSPACE_DIRECTORY, 0o755)).remembered(60000L, 1000L);
+if (entry.node != 2L || entry.nameMilliseconds != 60000L || !entry.attributes.isDirectory()) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceEntry.node">
+<h3><span class="kind">field</span> UserspaceEntry.node</h3>
+<pre class="signature"><code>public long node</code></pre>
+<p>The node the name refers to. It must not be 0, which the kernel reads as &quot;no such name&quot;.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.attributes">
+<h3><span class="kind">field</span> UserspaceEntry.attributes</h3>
+<pre class="signature"><code>public UserspaceAttributes attributes</code></pre>
+<p>The node's attributes.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.generation">
+<h3><span class="kind">field</span> UserspaceEntry.generation</h3>
+<pre class="signature"><code>public long generation</code></pre>
+<p>A number that changes when a node number is reused for a different node.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.nameMilliseconds">
+<h3><span class="kind">field</span> UserspaceEntry.nameMilliseconds</h3>
+<pre class="signature"><code>public long nameMilliseconds</code></pre>
+<p>How long the kernel may remember that the name leads to this node.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.attributesMilliseconds">
+<h3><span class="kind">field</span> UserspaceEntry.attributesMilliseconds</h3>
+<pre class="signature"><code>public long attributesMilliseconds</code></pre>
+<p>How long the kernel may remember the attributes.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.UserspaceEntry">
+<h3><span class="kind">constructor</span> UserspaceEntry.UserspaceEntry</h3>
+<pre class="signature"><code>public UserspaceEntry(long node, UserspaceAttributes attributes)</code></pre>
+<p>Pairs a node with its attributes, to be remembered for no time at all.</p>
+</section>
+<section class="symbol" id="UserspaceEntry.remembered">
+<h3><span class="kind">method</span> UserspaceEntry.remembered</h3>
+<pre class="signature"><code>public UserspaceEntry remembered(long nameMilliseconds, long attributesMilliseconds)</code></pre>
+<p>Sets how long the kernel may remember the name and the attributes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nameMilliseconds</code></dt><dd>how long the name may be remembered</dd>
+<dt><code>attributesMilliseconds</code></dt><dd>how long the attributes may be remembered</dd>
+</dl>
+<h4>Returns</h4>
+<p>this entry, so the call can end an expression</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceStatistics">
+<h2><span class="kind">class</span> UserspaceStatistics</h2>
+<pre class="signature"><code>class UserspaceStatistics</code></pre>
+<p>Room and counts of a file system, as <code>statfs</code> reports them.</p>
+<p>Counts start at 0, <code>blockSize</code> at 4096 and <code>longestName</code> at 255.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceStatistics statistics = UserspaceStatistics();
+statistics.blocks = 1024L;
+statistics.blocksFree = 512L;
+statistics.blocksAvailable = 512L;
+if (statistics.blockSize != 4096L || statistics.longestName != 255L) { return 1; }</code></pre>
+<section class="symbol" id="UserspaceStatistics.blockSize">
+<h3><span class="kind">field</span> UserspaceStatistics.blockSize</h3>
+<pre class="signature"><code>public long blockSize</code></pre>
+<p>The size of a block in bytes, also sent as the fragment size.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.blocks">
+<h3><span class="kind">field</span> UserspaceStatistics.blocks</h3>
+<pre class="signature"><code>public long blocks</code></pre>
+<p>The file system's size, in blocks.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.blocksFree">
+<h3><span class="kind">field</span> UserspaceStatistics.blocksFree</h3>
+<pre class="signature"><code>public long blocksFree</code></pre>
+<p>Free blocks, counting those kept for root.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.blocksAvailable">
+<h3><span class="kind">field</span> UserspaceStatistics.blocksAvailable</h3>
+<pre class="signature"><code>public long blocksAvailable</code></pre>
+<p>Free blocks an unprivileged user may use.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.nodes">
+<h3><span class="kind">field</span> UserspaceStatistics.nodes</h3>
+<pre class="signature"><code>public long nodes</code></pre>
+<p>How many nodes the file system has room for.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.nodesFree">
+<h3><span class="kind">field</span> UserspaceStatistics.nodesFree</h3>
+<pre class="signature"><code>public long nodesFree</code></pre>
+<p>How many more nodes it can hold.</p>
+</section>
+<section class="symbol" id="UserspaceStatistics.longestName">
+<h3><span class="kind">field</span> UserspaceStatistics.longestName</h3>
+<pre class="signature"><code>public long longestName</code></pre>
+<p>The longest name allowed, in bytes.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceListed">
+<h2><span class="kind">class</span> UserspaceListed</h2>
+<pre class="signature"><code>class UserspaceListed</code></pre>
+<p>One name in a directory listing.</p>
+<p><code>next</code> is the offset the kernel passes back to continue the listing after this name, so it must not be 0, which means &quot;from the start&quot;. In a listing that carries entries (<code>UserspaceListReply.wantsEntries</code>), <code>entry</code> holds the name's entry; a name left without one is listed by name only.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FUSE.UserspaceRequest;
+
+UserspaceListed listed = UserspaceListed(&quot;notes.txt&quot;, 3L, USERSPACE_FILE, 4L);
+if (listed.entry != null || listed.next != 4L) { return 1; }
+listed.entry = UserspaceEntry(3L, UserspaceAttributes(USERSPACE_FILE, 0o644));</code></pre>
+<section class="symbol" id="UserspaceListed.name">
+<h3><span class="kind">field</span> UserspaceListed.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The name.</p>
+</section>
+<section class="symbol" id="UserspaceListed.node">
+<h3><span class="kind">field</span> UserspaceListed.node</h3>
+<pre class="signature"><code>public long node</code></pre>
+<p>The inode number the listing shows for the name, usually its node.</p>
+</section>
+<section class="symbol" id="UserspaceListed.kind">
+<h3><span class="kind">field</span> UserspaceListed.kind</h3>
+<pre class="signature"><code>public UserspaceNodeKind kind</code></pre>
+<p>The node's kind.</p>
+</section>
+<section class="symbol" id="UserspaceListed.next">
+<h3><span class="kind">field</span> UserspaceListed.next</h3>
+<pre class="signature"><code>public long next</code></pre>
+<p>The offset that continues the listing after this name; never 0.</p>
+</section>
+<section class="symbol" id="UserspaceListed.entry">
+<h3><span class="kind">field</span> UserspaceListed.entry</h3>
+<pre class="signature"><code>public UserspaceEntry? entry</code></pre>
+<p>The name's entry, in a listing that carries entries; null otherwise. A name listed with an entry counts as one lookup of its node.</p>
+</section>
+<section class="symbol" id="UserspaceListed.UserspaceListed">
+<h3><span class="kind">constructor</span> UserspaceListed.UserspaceListed</h3>
+<pre class="signature"><code>public UserspaceListed(string name, long node, UserspaceNodeKind kind, long next)</code></pre>
+<p>Describes one name, without an entry.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>node</code></dt><dd>the inode number to show, usually the node</dd>
+<dt><code>next</code></dt><dd>the offset that continues after this name; not 0</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="IUserspaceChannel">
+<h2><span class="kind">interface</span> IUserspaceChannel</h2>
+<pre class="signature"><code>interface IUserspaceChannel</code></pre>
+<p>Where a request's answers go: the mount implements it, and file systems answer through replies instead.</p>
+<p>Each method sends one answer for the request whose id is <code>unique</code>, the <code>UserspaceAnswer.unique</code> of its reply. A test can implement the interface to record answers and drive a file system without a mount, as the module's example does.</p>
+<section class="symbol" id="IUserspaceChannel.fail">
+<h3><span class="kind">method</span> IUserspaceChannel.fail</h3>
+<pre class="signature"><code>void fail(long unique, int native)</code></pre>
+<p>Fails the request with an errno.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>native</code></dt><dd>the errno, positive</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.done">
+<h3><span class="kind">method</span> IUserspaceChannel.done</h3>
+<pre class="signature"><code>void done(long unique)</code></pre>
+<p>Answers success with no data.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.entry">
+<h3><span class="kind">method</span> IUserspaceChannel.entry</h3>
+<pre class="signature"><code>void entry(long unique, UserspaceEntry entry)</code></pre>
+<p>Answers with a name's entry.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.missing">
+<h3><span class="kind">method</span> IUserspaceChannel.missing</h3>
+<pre class="signature"><code>void missing(long unique, long rememberMilliseconds)</code></pre>
+<p>Answers that the name does not exist, and that the kernel may remember so.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rememberMilliseconds</code></dt><dd>how long, above 0</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.attributes">
+<h3><span class="kind">method</span> IUserspaceChannel.attributes</h3>
+<pre class="signature"><code>void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds)</code></pre>
+<p>Answers with a node's attributes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rememberMilliseconds</code></dt><dd>how long the kernel may keep them</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.opened">
+<h3><span class="kind">method</span> IUserspaceChannel.opened</h3>
+<pre class="signature"><code>void opened(long unique, long handle, bool keepCache, int direct)</code></pre>
+<p>Answers an open with the file system's handle for it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>keepCache</code></dt><dd>whether the kernel keeps the cached contents from earlier opens</dd>
+<dt><code>direct</code></dt><dd>a descriptor to hand to the kernel, or -1 to serve the file in the file system</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.created">
+<h3><span class="kind">method</span> IUserspaceChannel.created</h3>
+<pre class="signature"><code>void created(long unique, UserspaceEntry entry, long handle, int direct)</code></pre>
+<p>Answers a create with the new name's entry and the open file's handle.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>direct</code></dt><dd>a descriptor to hand to the kernel, or -1 to serve the file in the file system</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.data">
+<h3><span class="kind">method</span> IUserspaceChannel.data</h3>
+<pre class="signature"><code>void data(long unique, Bytes data)</code></pre>
+<p>Answers with bytes.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.listing">
+<h3><span class="kind">method</span> IUserspaceChannel.listing</h3>
+<pre class="signature"><code>void listing(long unique, Vector&lt;UserspaceListed&gt; names, int capacity, bool withEntries)</code></pre>
+<p>Answers a directory listing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>the bytes the kernel offered; names that do not fit are left out</dd>
+<dt><code>withEntries</code></dt><dd>whether the names carry entries</dd>
+</dl>
+</section>
+<section class="symbol" id="IUserspaceChannel.written">
+<h3><span class="kind">method</span> IUserspaceChannel.written</h3>
+<pre class="signature"><code>void written(long unique, long count)</code></pre>
+<p>Answers a write with how many bytes were written.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.statistics">
+<h3><span class="kind">method</span> IUserspaceChannel.statistics</h3>
+<pre class="signature"><code>void statistics(long unique, UserspaceStatistics statistics)</code></pre>
+<p>Answers with the file system's room and counts.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.size">
+<h3><span class="kind">method</span> IUserspaceChannel.size</h3>
+<pre class="signature"><code>void size(long unique, long size)</code></pre>
+<p>Answers with how large an attribute's value or the list of attribute names is.</p>
+</section>
+<section class="symbol" id="IUserspaceChannel.offset">
+<h3><span class="kind">method</span> IUserspaceChannel.offset</h3>
+<pre class="signature"><code>void offset(long unique, long offset)</code></pre>
+<p>Answers a seek with the offset found.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceAnswer">
+<h2><span class="kind">class</span> UserspaceAnswer</h2>
+<pre class="signature"><code>class UserspaceAnswer</code></pre>
+<p>One request's obligation to be answered exactly once, shared by its replies.</p>
+<p><code>claim</code> lets the first answer through and refuses the rest. When the last reference goes and nothing has answered, the destructor fails the request with <code>EIO</code>. The mount makes one per request; a test makes its own with a channel of its choosing.</p>
+<section class="symbol" id="UserspaceAnswer.unique">
+<h3><span class="kind">field</span> UserspaceAnswer.unique</h3>
+<pre class="signature"><code>public long unique</code></pre>
+<p>The request's id, which every answer quotes.</p>
+</section>
+<section class="symbol" id="UserspaceAnswer.caller">
+<h3><span class="kind">field</span> UserspaceAnswer.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller</code></pre>
+<p>Who made the request.</p>
+</section>
+<section class="symbol" id="UserspaceAnswer.channel">
+<h3><span class="kind">field</span> UserspaceAnswer.channel</h3>
+<pre class="signature"><code>public IUserspaceChannel channel</code></pre>
+<p>Where the answer goes.</p>
+</section>
+<section class="symbol" id="UserspaceAnswer.UserspaceAnswer">
+<h3><span class="kind">constructor</span> UserspaceAnswer.UserspaceAnswer</h3>
+<pre class="signature"><code>public UserspaceAnswer(long unique, UserspaceCaller caller, IUserspaceChannel channel)</code></pre>
+<p>Starts an unanswered request.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>unique</code></dt><dd>the request's id, passed to every <code>channel</code> call</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceAnswer.claim">
+<h3><span class="kind">method</span> UserspaceAnswer.claim</h3>
+<pre class="signature"><code>public bool claim()</code></pre>
+<p>Marks the request answered.</p>
+<h4>Returns</h4>
+<p>true for the first call only; send an answer only when it returns true</p>
+</section>
+<section class="symbol" id="UserspaceAnswer.answered">
+<h3><span class="kind">method</span> UserspaceAnswer.answered</h3>
+<pre class="signature"><code>public bool answered()</code></pre>
+<p>Whether the request has been answered.</p>
+<h4>Returns</h4>
+<p>true after the first <code>claim</code></p>
+</section>
+<section class="symbol" id="UserspaceAnswer.fail">
+<h3><span class="kind">method</span> UserspaceAnswer.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the request with <code>error</code>, unless it was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceDoneReply">
+<h2><span class="kind">class</span> UserspaceDoneReply</h2>
+<pre class="signature"><code>class UserspaceDoneReply</code></pre>
+<p>Answers an operation that returns nothing, such as close, remove, rename or flush.</p>
+<section class="symbol" id="UserspaceDoneReply.UserspaceDoneReply">
+<h3><span class="kind">constructor</span> UserspaceDoneReply.UserspaceDoneReply</h3>
+<pre class="signature"><code>public UserspaceDoneReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceDoneReply.caller">
+<h3><span class="kind">method</span> UserspaceDoneReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceDoneReply.done">
+<h3><span class="kind">method</span> UserspaceDoneReply.done</h3>
+<pre class="signature"><code>public void done()</code></pre>
+<p>Answers that the operation succeeded, unless the request was already answered.</p>
+</section>
+<section class="symbol" id="UserspaceDoneReply.fail">
+<h3><span class="kind">method</span> UserspaceDoneReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the operation, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceEntryReply">
+<h2><span class="kind">class</span> UserspaceEntryReply</h2>
+<pre class="signature"><code>class UserspaceEntryReply</code></pre>
+<p>Answers an operation that names a node: lookup, make directory, symbolic link and link.</p>
+<p>Every entry found counts as one lookup of its node, which the kernel gives back later through <code>forget</code>.</p>
+<section class="symbol" id="UserspaceEntryReply.UserspaceEntryReply">
+<h3><span class="kind">constructor</span> UserspaceEntryReply.UserspaceEntryReply</h3>
+<pre class="signature"><code>public UserspaceEntryReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceEntryReply.caller">
+<h3><span class="kind">method</span> UserspaceEntryReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceEntryReply.found">
+<h3><span class="kind">method</span> UserspaceEntryReply.found</h3>
+<pre class="signature"><code>public void found(UserspaceEntry entry)</code></pre>
+<p>Answers with the name's node and attributes, unless the request was already answered.</p>
+</section>
+<section class="symbol" id="UserspaceEntryReply.missing">
+<h3><span class="kind">method</span> UserspaceEntryReply.missing</h3>
+<pre class="signature"><code>public void missing(long rememberMilliseconds = 0L)</code></pre>
+<p>Answers that there is no such name, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rememberMilliseconds</code></dt><dd>how long the kernel may remember that the name is missing; 0, the default, answers <code>ENOENT</code> and lets it ask again next time</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceEntryReply.fail">
+<h3><span class="kind">method</span> UserspaceEntryReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the operation, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceAttributesReply">
+<h2><span class="kind">class</span> UserspaceAttributesReply</h2>
+<pre class="signature"><code>class UserspaceAttributesReply</code></pre>
+<p>Answers an operation that reports a node's attributes: reading them, or changing them.</p>
+<section class="symbol" id="UserspaceAttributesReply.UserspaceAttributesReply">
+<h3><span class="kind">constructor</span> UserspaceAttributesReply.UserspaceAttributesReply</h3>
+<pre class="signature"><code>public UserspaceAttributesReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceAttributesReply.caller">
+<h3><span class="kind">method</span> UserspaceAttributesReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceAttributesReply.attributes">
+<h3><span class="kind">method</span> UserspaceAttributesReply.attributes</h3>
+<pre class="signature"><code>public void attributes(UserspaceAttributes attributes, long rememberMilliseconds = 0L)</code></pre>
+<p>Answers with the node's attributes, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rememberMilliseconds</code></dt><dd>how long the kernel may keep them without asking again; 0 by default</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceAttributesReply.fail">
+<h3><span class="kind">method</span> UserspaceAttributesReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the operation, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceOpenReply">
+<h2><span class="kind">class</span> UserspaceOpenReply</h2>
+<pre class="signature"><code>class UserspaceOpenReply</code></pre>
+<p>Answers an open of a file or a directory.</p>
+<p>The handle answered comes back with every later operation on the open file, until its close.</p>
+<section class="symbol" id="UserspaceOpenReply.UserspaceOpenReply">
+<h3><span class="kind">constructor</span> UserspaceOpenReply.UserspaceOpenReply</h3>
+<pre class="signature"><code>public UserspaceOpenReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceOpenReply.caller">
+<h3><span class="kind">method</span> UserspaceOpenReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceOpenReply.opened">
+<h3><span class="kind">method</span> UserspaceOpenReply.opened</h3>
+<pre class="signature"><code>public void opened(long handle, bool keepCache = false)</code></pre>
+<p>Answers with the file system's handle for the open file, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>any number the file system chooses; later calls on the open file pass it back</dd>
+<dt><code>keepCache</code></dt><dd>whether the kernel keeps the file's cached contents from earlier opens instead of dropping them</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceOpenReply.passthrough">
+<h3><span class="kind">method</span> UserspaceOpenReply.passthrough</h3>
+<pre class="signature"><code>public void passthrough(long handle, int descriptor)</code></pre>
+<p>Answers with a real file that the kernel reads and writes directly, unless the request was already answered.</p>
+<p>Reads, writes and memory mappings of the open file then go straight to <code>descriptor</code> without reaching the file system. The kernel takes the file only when the mount asked for <code>UserspaceOptions.passthrough</code> and the kernel agreed (<code>UserspaceMount.passthrough</code>), and only when the kernel accepts the descriptor. Otherwise the open is answered as <code>opened</code> answers it, and so is the open of a directory or of a node with an open the file system serves itself; so the file system must still be able to read and write the file. All passed-through opens of one node share the descriptor of the first. <code>descriptor</code> stays the file system's to close, normally when the open file's close arrives.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the open file's handle, unlike that of any other open file</dd>
+<dt><code>descriptor</code></dt><dd>an open descriptor of the real file</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceOpenReply.fail">
+<h3><span class="kind">method</span> UserspaceOpenReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the open, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceCreateReply">
+<h2><span class="kind">class</span> UserspaceCreateReply</h2>
+<pre class="signature"><code>class UserspaceCreateReply</code></pre>
+<p>Answers a create: the new name's entry and its open file together.</p>
+<p>The entry counts as one lookup of the new node, as a found entry does.</p>
+<section class="symbol" id="UserspaceCreateReply.UserspaceCreateReply">
+<h3><span class="kind">constructor</span> UserspaceCreateReply.UserspaceCreateReply</h3>
+<pre class="signature"><code>public UserspaceCreateReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceCreateReply.caller">
+<h3><span class="kind">method</span> UserspaceCreateReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceCreateReply.created">
+<h3><span class="kind">method</span> UserspaceCreateReply.created</h3>
+<pre class="signature"><code>public void created(UserspaceEntry entry, long handle, int direct = -1)</code></pre>
+<p>Answers with the new name's entry and the open file's handle, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handle</code></dt><dd>the open file's handle, as <code>UserspaceOpenReply.opened</code> takes it</dd>
+<dt><code>direct</code></dt><dd>a descriptor of the real file to hand to the kernel, with the same conditions as <code>UserspaceOpenReply.passthrough</code>, or -1, the default, to serve the file in the file system</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceCreateReply.fail">
+<h3><span class="kind">method</span> UserspaceCreateReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the create, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceDataReply">
+<h2><span class="kind">class</span> UserspaceDataReply</h2>
+<pre class="signature"><code>class UserspaceDataReply</code></pre>
+<p>Answers with bytes: a read, a symbolic link's target, an attribute's value or a list of attribute names.</p>
+<section class="symbol" id="UserspaceDataReply.UserspaceDataReply">
+<h3><span class="kind">constructor</span> UserspaceDataReply.UserspaceDataReply</h3>
+<pre class="signature"><code>public UserspaceDataReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceDataReply.caller">
+<h3><span class="kind">method</span> UserspaceDataReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceDataReply.data">
+<h3><span class="kind">method</span> UserspaceDataReply.data</h3>
+<pre class="signature"><code>public void data(Bytes data)</code></pre>
+<p>Answers with <code>data</code>, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes; for a read, at most the size asked for, and fewer when the file ends sooner</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceDataReply.fail">
+<h3><span class="kind">method</span> UserspaceDataReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the operation, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceListReply">
+<h2><span class="kind">class</span> UserspaceListReply</h2>
+<pre class="signature"><code>class UserspaceListReply</code></pre>
+<p>Answers a directory listing, one batch of names at a time.</p>
+<p>Add names in order until <code>add</code> returns false, then call <code>done</code>. The kernel asks again from the <code>next</code> of the last name it took, and a batch with no names ends the listing. A batch holds as many bytes as the kernel offered: each name takes 24 bytes plus its length, or 152 plus its length when names carry entries, rounded up to a multiple of 8.</p>
+<section class="symbol" id="UserspaceListReply.UserspaceListReply">
+<h3><span class="kind">constructor</span> UserspaceListReply.UserspaceListReply</h3>
+<pre class="signature"><code>public UserspaceListReply(UserspaceAnswer answer, int capacity, bool withEntries)</code></pre>
+<p>Starts an empty batch.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>the bytes the kernel offered for the batch</dd>
+<dt><code>withEntries</code></dt><dd>whether each name should carry its entry</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceListReply.caller">
+<h3><span class="kind">method</span> UserspaceListReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceListReply.wantsEntries">
+<h3><span class="kind">method</span> UserspaceListReply.wantsEntries</h3>
+<pre class="signature"><code>public bool wantsEntries()</code></pre>
+<p>Whether each name should carry its entry, which saves the kernel a lookup per name.</p>
+<p>A name listed with an entry counts as one lookup of its node. When <code>add</code> refuses such a name, give that lookup back, as <code>UserspaceMemory</code> does by calling its own <code>forget</code>.</p>
+<h4>Returns</h4>
+<p>true when the kernel asked for entries (<code>readdirplus</code>)</p>
+</section>
+<section class="symbol" id="UserspaceListReply.add">
+<h3><span class="kind">method</span> UserspaceListReply.add</h3>
+<pre class="signature"><code>public bool add(UserspaceListed listed)</code></pre>
+<p>Adds a name to the batch if it fits.</p>
+<h4>Returns</h4>
+<p>false when the name did not fit; it is not in the batch, and the next request starts from it</p>
+</section>
+<section class="symbol" id="UserspaceListReply.done">
+<h3><span class="kind">method</span> UserspaceListReply.done</h3>
+<pre class="signature"><code>public void done()</code></pre>
+<p>Sends the batch, unless the request was already answered. A batch with no names tells the kernel the listing has ended.</p>
+</section>
+<section class="symbol" id="UserspaceListReply.fail">
+<h3><span class="kind">method</span> UserspaceListReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the listing, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceWriteReply">
+<h2><span class="kind">class</span> UserspaceWriteReply</h2>
+<pre class="signature"><code>class UserspaceWriteReply</code></pre>
+<p>Answers a write.</p>
+<section class="symbol" id="UserspaceWriteReply.UserspaceWriteReply">
+<h3><span class="kind">constructor</span> UserspaceWriteReply.UserspaceWriteReply</h3>
+<pre class="signature"><code>public UserspaceWriteReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceWriteReply.caller">
+<h3><span class="kind">method</span> UserspaceWriteReply.caller</h3>
+<pre class="signature"><code>public UserspaceCaller caller()</code></pre>
+<p>Who made the request.</p>
+<h4>Returns</h4>
+<p>the calling program's user, group and process</p>
+</section>
+<section class="symbol" id="UserspaceWriteReply.written">
+<h3><span class="kind">method</span> UserspaceWriteReply.written</h3>
+<pre class="signature"><code>public void written(long count)</code></pre>
+<p>Answers with how many bytes were written, unless the request was already answered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>the bytes written; fewer than were given is a short write the calling program sees</dd>
+</dl>
+</section>
+<section class="symbol" id="UserspaceWriteReply.fail">
+<h3><span class="kind">method</span> UserspaceWriteReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the write, unless the request was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceStatisticsReply">
+<h2><span class="kind">class</span> UserspaceStatisticsReply</h2>
+<pre class="signature"><code>class UserspaceStatisticsReply</code></pre>
+<p>Answers a request for the file system's room and counts (<code>statfs</code>).</p>
+<section class="symbol" id="UserspaceStatisticsReply.UserspaceStatisticsReply">
+<h3><span class="kind">constructor</span> UserspaceStatisticsReply.UserspaceStatisticsReply</h3>
+<pre class="signature"><code>public UserspaceStatisticsReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceStatisticsReply.statistics">
+<h3><span class="kind">method</span> UserspaceStatisticsReply.statistics</h3>
+<pre class="signature"><code>public void statistics(UserspaceStatistics statistics)</code></pre>
+<p>Answers with <code>statistics</code>, unless the request was already answered.</p>
+</section>
+<section class="symbol" id="UserspaceStatisticsReply.fail">
+<h3><span class="kind">method</span> UserspaceStatisticsReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the request, unless it was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceSizeReply">
+<h2><span class="kind">class</span> UserspaceSizeReply</h2>
+<pre class="signature"><code>class UserspaceSizeReply</code></pre>
+<p>Answers with a size: how large an attribute's value or a list of attribute names is, for a caller that asked with no room.</p>
+<p>It shares its <code>UserspaceAnswer</code> with the <code>UserspaceDataReply</code> of the same request, so whichever answers first is the answer.</p>
+<section class="symbol" id="UserspaceSizeReply.UserspaceSizeReply">
+<h3><span class="kind">constructor</span> UserspaceSizeReply.UserspaceSizeReply</h3>
+<pre class="signature"><code>public UserspaceSizeReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceSizeReply.size">
+<h3><span class="kind">method</span> UserspaceSizeReply.size</h3>
+<pre class="signature"><code>public void size(long size)</code></pre>
+<p>Answers with the size in bytes, unless the request was already answered.</p>
+</section>
+<section class="symbol" id="UserspaceSizeReply.fail">
+<h3><span class="kind">method</span> UserspaceSizeReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the request, unless it was already answered.</p>
+</section>
+</section>
+<section class="symbol" id="UserspaceOffsetReply">
+<h2><span class="kind">class</span> UserspaceOffsetReply</h2>
+<pre class="signature"><code>class UserspaceOffsetReply</code></pre>
+<p>Answers a seek for the next data or the next hole in a file.</p>
+<section class="symbol" id="UserspaceOffsetReply.UserspaceOffsetReply">
+<h3><span class="kind">constructor</span> UserspaceOffsetReply.UserspaceOffsetReply</h3>
+<pre class="signature"><code>public UserspaceOffsetReply(UserspaceAnswer answer)</code></pre>
+<p>Wraps the answer of the request it replies to.</p>
+</section>
+<section class="symbol" id="UserspaceOffsetReply.offset">
+<h3><span class="kind">method</span> UserspaceOffsetReply.offset</h3>
+<pre class="signature"><code>public void offset(long offset)</code></pre>
+<p>Answers with the offset found, unless the request was already answered.</p>
+</section>
+<section class="symbol" id="UserspaceOffsetReply.fail">
+<h3><span class="kind">method</span> UserspaceOffsetReply.fail</h3>
+<pre class="signature"><code>public void fail(UserspaceError error)</code></pre>
+<p>Fails the seek, unless the request was already answered.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

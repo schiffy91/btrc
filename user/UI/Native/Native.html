@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Native</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Creates and owns the target's native application. Initialize the GUI, create views and drive the event loop on the UI thread.</p>
+<ul class="contents">
+<li><a href="#RequireUIThread"><code>RequireUIThread</code></a> <span class="kind">class</span> Compile-time guard aspect that enforces calls run on the native UI thread before entering the decorated callable.</li>
+<li><a href="#GUI"><code>GUI</code></a> <span class="kind">class</span> One application owner; the package chooses its provider for the target. initialize/run/close stay on the UI thread. run closes before returning, including work failures; explicit close covers setup without loop entry. Providers supply the application and the native services below; the facade owns validation and the application's lifetime.</li>
+<li><a href="#GUIHostAttachment"><code>GUIHostAttachment</code></a> <span class="kind">class</span> Package-private lifecycle adapter; provider attachment state stays native. Scope cancellation and host-driven terminal turns both finish facade ownership.</li>
+</ul>
+<section class="symbol" id="RequireUIThread">
+<h2><span class="kind">class</span> RequireUIThread</h2>
+<pre class="signature"><code>@aspect class RequireUIThread</code></pre>
+<p>Compile-time guard aspect that enforces calls run on the native UI thread before entering the decorated callable.</p>
+<section class="symbol" id="RequireUIThread.enter">
+<h3><span class="kind">method</span> RequireUIThread.enter</h3>
+<pre class="signature"><code>public void enter(CallSite call)</code></pre>
+<p>Asserts that the current thread is the native UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="GUI">
+<h2><span class="kind">class</span> GUI</h2>
+<pre class="signature"><code>class GUI</code></pre>
+<p>One application owner; the package chooses its provider for the target. initialize/run/close stay on the UI thread. run closes before returning, including work failures; explicit close covers setup without loop entry. Providers supply the application and the native services below; the facade owns validation and the application's lifetime.</p>
+<h4>Example: Attach a root view to a window</h4>
+<pre class="example"><code>import Library.UI.Native;
+
+GUI.initialize();
+var window = GUI.createWindow(&quot;Inspector&quot;, 420.0, 280.0);
+var column = GUI.createColumn(8.0);
+column.attach(GUI.createLabel(&quot;Selection&quot;));
+window.attachRoot(column);
+window.show();
+GUI.close();</code></pre>
+<section class="symbol" id="GUI.initialize">
+<h3><span class="kind">method</span> GUI.initialize</h3>
+<pre class="signature"><code>@RequireUIThread class void initialize(int workCapacity = 256)</code></pre>
+<p>Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>workCapacity</code></dt><dd>maximum number of outstanding application work items, from 1 to 65536</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when called off the UI thread, when an application is already active or when the capacity is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="GUI.setAppName">
+<h3><span class="kind">method</span> GUI.setAppName</h3>
+<pre class="signature"><code>@RequireUIThread class void setAppName(string name)</code></pre>
+<p>Sets the display name shown for the application in system menus and chrome. May be called before or after <code>GUI.initialize()</code>.</p>
+</section>
+<section class="symbol" id="GUI.createWindow">
+<h3><span class="kind">method</span> GUI.createWindow</h3>
+<pre class="signature"><code>@RequireUIThread class IWindow createWindow(string title, double width, double height)</code></pre>
+<p>Creates an application-owned native window at the requested logical content size.</p>
+</section>
+<section class="symbol" id="GUI.createButton">
+<h3><span class="kind">method</span> GUI.createButton</h3>
+<pre class="signature"><code>@RequireUIThread class IButton createButton(string title)</code></pre>
+<p>Creates an application-owned button with a visible title.</p>
+</section>
+<section class="symbol" id="GUI.createTextField">
+<h3><span class="kind">method</span> GUI.createTextField</h3>
+<pre class="signature"><code>@RequireUIThread class ITextField createTextField(string text = &quot;&quot;, string placeholder = &quot;&quot;)</code></pre>
+<p>Creates an editable native text field with an initial value and placeholder.</p>
+</section>
+<section class="symbol" id="GUI.createContainer">
+<h3><span class="kind">method</span> GUI.createContainer</h3>
+<pre class="signature"><code>@RequireUIThread class IContainer createContainer()</code></pre>
+<p>Creates an empty container whose children can be attached or reordered.</p>
+</section>
+<section class="symbol" id="GUI.createRow">
+<h3><span class="kind">method</span> GUI.createRow</h3>
+<pre class="signature"><code>@RequireUIThread class IStack createRow(double spacing = 8.0)</code></pre>
+<p>Creates a horizontal stack with logical spacing between children.</p>
+</section>
+<section class="symbol" id="GUI.createColumn">
+<h3><span class="kind">method</span> GUI.createColumn</h3>
+<pre class="signature"><code>@RequireUIThread class IStack createColumn(double spacing = 8.0)</code></pre>
+<p>Creates a vertical stack with logical spacing between children.</p>
+</section>
+<section class="symbol" id="GUI.createGPUView">
+<h3><span class="kind">method</span> GUI.createGPUView</h3>
+<pre class="signature"><code>@RequireUIThread class IGPUView createGPUView(bool capture = false)</code></pre>
+<p>Creates a GPU presentation view. Request capture when subsequent frames must support readback.</p>
+</section>
+<section class="symbol" id="GUI.createLabel">
+<h3><span class="kind">method</span> GUI.createLabel</h3>
+<pre class="signature"><code>@RequireUIThread class ILabel createLabel(string text = &quot;&quot;)</code></pre>
+<p>Creates a native label initialized with the supplied text.</p>
+</section>
+<section class="symbol" id="GUI.createImageView">
+<h3><span class="kind">method</span> GUI.createImageView</h3>
+<pre class="signature"><code>@RequireUIThread class IImageView createImageView()</code></pre>
+<p>Creates a view that displays decoded pixels or a platform image handle.</p>
+</section>
+<section class="symbol" id="GUI.createImageHandle">
+<h3><span class="kind">method</span> GUI.createImageHandle</h3>
+<pre class="signature"><code>class IImageHandle createImageHandle(Image pixels, int maximumPixels = 16777216)</code></pre>
+<p>Convert decoded pixels to the platform image on the calling thread, which may be a worker; it needs no initialized application (see IImageHandle).</p>
+</section>
+<section class="symbol" id="GUI.createPanel">
+<h3><span class="kind">method</span> GUI.createPanel</h3>
+<pre class="signature"><code>@RequireUIThread class IPanel createPanel(RGBA fill, double radius = 0.0)</code></pre>
+<p>Creates a panel with the given background fill and corner radius.</p>
+</section>
+<section class="symbol" id="GUI.createProgressIndicator">
+<h3><span class="kind">method</span> GUI.createProgressIndicator</h3>
+<pre class="signature"><code>@RequireUIThread class IProgressIndicator createProgressIndicator()</code></pre>
+<p>Creates an indeterminate progress indicator owned by the application.</p>
+</section>
+<section class="symbol" id="GUI.createLevelIndicator">
+<h3><span class="kind">method</span> GUI.createLevelIndicator</h3>
+<pre class="signature"><code>@RequireUIThread class ILevelIndicator createLevelIndicator(double warning, double critical)</code></pre>
+<p>Creates a level indicator with warning and critical thresholds.</p>
+</section>
+<section class="symbol" id="GUI.createSlider">
+<h3><span class="kind">method</span> GUI.createSlider</h3>
+<pre class="signature"><code>@RequireUIThread class ISlider createSlider(double minimum, double maximum, int intervals = 0)</code></pre>
+<p>Creates a native slider over the inclusive range, with optional discrete intervals.</p>
+</section>
+<section class="symbol" id="GUI.createSelect">
+<h3><span class="kind">method</span> GUI.createSelect</h3>
+<pre class="signature"><code>@RequireUIThread class ISelect createSelect()</code></pre>
+<p>Creates a native selection control with an initially empty option model.</p>
+</section>
+<section class="symbol" id="GUI.createScrollView">
+<h3><span class="kind">method</span> GUI.createScrollView</h3>
+<pre class="signature"><code>@RequireUIThread class IScrollView createScrollView()</code></pre>
+<p>Creates a view that scrolls attached content within its viewport.</p>
+</section>
+<section class="symbol" id="GUI.createGrid">
+<h3><span class="kind">method</span> GUI.createGrid</h3>
+<pre class="signature"><code>@RequireUIThread class IGrid createGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0)</code></pre>
+<p>Creates a native layout grid with the requested dimensions and spacing.</p>
+</section>
+<section class="symbol" id="GUI.hasSystemMenuBar">
+<h3><span class="kind">method</span> GUI.hasSystemMenuBar</h3>
+<pre class="signature"><code>@RequireUIThread class bool hasSystemMenuBar()</code></pre>
+<p>Reports whether this platform presents the application's menus in a system menu bar.</p>
+</section>
+<section class="symbol" id="GUI.hasNativeContextMenus">
+<h3><span class="kind">method</span> GUI.hasNativeContextMenus</h3>
+<pre class="signature"><code>@RequireUIThread class bool hasNativeContextMenus()</code></pre>
+<p>Reports whether the installed provider can present native context menus.</p>
+</section>
+<section class="symbol" id="GUI.setMenuBar">
+<h3><span class="kind">method</span> GUI.setMenuBar</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner)</code></pre>
+<p>Install the application's menus in the system menu bar until the registration is cancelled (see IApplication).</p>
+</section>
+<section class="symbol" id="GUI.showContextMenu">
+<h3><span class="kind">method</span> GUI.showContextMenu</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner)</code></pre>
+<p>Pop a native context menu up over <code>view</code> at view-local (x, y), never inside the input handler that asks (see IApplication).</p>
+</section>
+<section class="symbol" id="GUI.modifierState">
+<h3><span class="kind">method</span> GUI.modifierState</h3>
+<pre class="signature"><code>@RequireUIThread class AppKeyModifiers modifierState()</code></pre>
+<p>The modifier keys held now, for a click or a button that acts differently with Option or Shift.</p>
+</section>
+<section class="symbol" id="GUI.chooseDirectory">
+<h3><span class="kind">method</span> GUI.chooseDirectory</h3>
+<pre class="signature"><code>@RequireUIThread @ui(allowBlocking) @blocking(threadWait) class string? chooseDirectory(DirectoryPickerRequest request)</code></pre>
+<p>Legacy nested loop: excluded from executor fairness and forbidden inside close-decision handlers.</p>
+</section>
+<section class="symbol" id="GUI.chooseFile">
+<h3><span class="kind">method</span> GUI.chooseFile</h3>
+<pre class="signature"><code>@RequireUIThread @ui(allowBlocking) @blocking(threadWait) class Vector&lt;string&gt;? chooseFile(FilePickerRequest request)</code></pre>
+<p>Legacy nested loop: opens the target's native file or folder picker modally (single/multiple files, single/multiple directories, mixed on macOS, or save file). Excluded from executor fairness and forbidden inside close-decision handlers.</p>
+</section>
+<section class="symbol" id="GUI.chooseFileAsync">
+<h3><span class="kind">method</span> GUI.chooseFileAsync</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner)</code></pre>
+<p>Presents a file chooser without blocking the event loop and delivers the result to the handler under the callback scope.</p>
+</section>
+<section class="symbol" id="GUI.chooseDirectoryAsync">
+<h3><span class="kind">method</span> GUI.chooseDirectoryAsync</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner)</code></pre>
+<p>Presents a directory chooser without blocking the event loop and delivers the result to the handler under the callback scope.</p>
+</section>
+<section class="symbol" id="GUI.rasterizeText">
+<h3><span class="kind">method</span> GUI.rasterizeText</h3>
+<pre class="signature"><code>@RequireUIThread class void rasterizeText(TextRasterization request)</code></pre>
+<p>Rasterizes a text run through the selected provider's text engine.</p>
+</section>
+<section class="symbol" id="GUI.capture">
+<h3><span class="kind">method</span> GUI.capture</h3>
+<pre class="signature"><code>@RequireUIThread class Image capture(IView root, Vector&lt;GUICaptureLayer&gt; layers)</code></pre>
+<p>Captures the requested view or composed layers through the native provider.</p>
+</section>
+<section class="symbol" id="GUI.post">
+<h3><span class="kind">method</span> GUI.post</h3>
+<pre class="signature"><code>@RequireUIThread class void post(IApplicationWork work)</code></pre>
+<p>Queues work for a later turn on the application UI executor.</p>
+</section>
+<section class="symbol" id="GUI.postAfter">
+<h3><span class="kind">method</span> GUI.postAfter</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work)</code></pre>
+<p>Queues work after the requested delay in seconds and returns its cancellation registration.</p>
+</section>
+<section class="symbol" id="GUI.retireScope">
+<h3><span class="kind">method</span> GUI.retireScope</h3>
+<pre class="signature"><code>@RequireUIThread class void retireScope(CallbackScope scope)</code></pre>
+<p>Cancels <code>scope</code> immediately and retains it until all pending native callbacks drain on the event loop.</p>
+</section>
+<section class="symbol" id="GUI.clipboard">
+<h3><span class="kind">method</span> GUI.clipboard</h3>
+<pre class="signature"><code>@RequireUIThread class IClipboard clipboard()</code></pre>
+<p>Returns the platform system clipboard for the active GUI application.</p>
+</section>
+<section class="symbol" id="GUI.createPublisher">
+<h3><span class="kind">method</span> GUI.createPublisher</h3>
+<pre class="signature"><code>@RequireUIThread class IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner)</code></pre>
+<p>Creates a bounded publisher that delivers snapshots through the handler and callback scope.</p>
+</section>
+<section class="symbol" id="GUI.schedule">
+<h3><span class="kind">method</span> GUI.schedule</h3>
+<pre class="signature"><code>@RequireUIThread class ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey)</code></pre>
+<p>Queues work with a delay in seconds, suspension policy and replacement key.</p>
+</section>
+<section class="symbol" id="GUI.dispatchBackground">
+<h3><span class="kind">method</span> GUI.dispatchBackground</h3>
+<pre class="signature"><code>@RequireUIThread class BackgroundDispatchHandle dispatchBackground(IBackgroundWork work, IBackgroundCompletion completion, CallbackScope? owner = null)</code></pre>
+<p>Runs an <code>IBackgroundWork</code> off the UI thread and delivers completion or failure to <code>@ui</code> <code>completion</code> on the UI executor.</p>
+</section>
+<section class="symbol" id="GUI.dispatchBackgroundValue">
+<h3><span class="kind">method</span> GUI.dispatchBackgroundValue</h3>
+<pre class="signature"><code>@RequireUIThread class BackgroundDispatchHandle dispatchBackgroundValue&lt;T&gt;(CFunction&lt;T&gt; work, CFunction&lt;void, T&gt; onComplete, IBackgroundErrorHandler? onError = null, CallbackScope? owner = null)</code></pre>
+<p>Runs a zero-argument <code>CFunction&lt;T&gt;</code> work action off the UI thread and delivers its result to <code>onComplete</code> (or error to <code>onError</code>) on the UI executor.</p>
+</section>
+<section class="symbol" id="GUI.attachHost">
+<h3><span class="kind">method</span> GUI.attachHost</h3>
+<pre class="signature"><code>@RequireUIThread class IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner)</code></pre>
+<p>The facade owns slot cleanup even when the host, not run(), drives turns.</p>
+</section>
+<section class="symbol" id="GUI.touchCapability">
+<h3><span class="kind">method</span> GUI.touchCapability</h3>
+<pre class="signature"><code>class AppTouchCapability touchCapability()</code></pre>
+<p>Which raw touch streams IView.onTouch delivers on this target, and why the others are missing. Needs no initialized application.</p>
+</section>
+<section class="symbol" id="GUI.requestQuit">
+<h3><span class="kind">method</span> GUI.requestQuit</h3>
+<pre class="signature"><code>@RequireUIThread class void requestQuit()</code></pre>
+<p>Asks the application's event loop to exit.</p>
+</section>
+<section class="symbol" id="GUI.run">
+<h3><span class="kind">method</span> GUI.run</h3>
+<pre class="signature"><code>@RequireUIThread class void run()</code></pre>
+<p>Runs the native event loop on the UI thread and closes the application as the loop exits.</p>
+</section>
+<section class="symbol" id="GUI.close">
+<h3><span class="kind">method</span> GUI.close</h3>
+<pre class="signature"><code>@RequireUIThread class CallbackCancellation close()</code></pre>
+<p>Closes the initialized application on the UI thread.</p>
+</section>
+</section>
+<section class="symbol" id="GUIHostAttachment">
+<h2><span class="kind">class</span> GUIHostAttachment</h2>
+<pre class="signature"><code>@RequireUIThread class GUIHostAttachment implements IApplicationHostAttachment</code></pre>
+<p>Package-private lifecycle adapter; provider attachment state stays native. Scope cancellation and host-driven terminal turns both finish facade ownership.</p>
+<section class="symbol" id="GUIHostAttachment.GUIHostAttachment">
+<h3><span class="kind">constructor</span> GUIHostAttachment.GUIHostAttachment</h3>
+<pre class="signature"><code>public GUIHostAttachment(IApplication application, CallbackScope scope)</code></pre>
+<p>Retains the application and callback scope that own an external event-loop attachment.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.activate">
+<h3><span class="kind">method</span> GUIHostAttachment.activate</h3>
+<pre class="signature"><code>@skip(RequireUIThread) public void activate(IApplicationHostAttachment attachment)</code></pre>
+<p>Attaches the external host to the initialized application executor.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.isOpen">
+<h3><span class="kind">method</span> GUIHostAttachment.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the underlying native resource remains open.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.cancel">
+<h3><span class="kind">method</span> GUIHostAttachment.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Requests cancellation of the host attachment and its owned registrations.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.pollCompletion">
+<h3><span class="kind">method</span> GUIHostAttachment.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports teardown progress for a cancelled host attachment.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.serviceTurn">
+<h3><span class="kind">method</span> GUIHostAttachment.serviceTurn</h3>
+<pre class="signature"><code>public void serviceTurn()</code></pre>
+<p>Services one turn of pending application work on the UI thread.</p>
+</section>
+<section class="symbol" id="GUIHostAttachment.transition">
+<h3><span class="kind">method</span> GUIHostAttachment.transition</h3>
+<pre class="signature"><code>public void transition(ApplicationActivity activity)</code></pre>
+<p>Publishes a change in application activity to the attached executor.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

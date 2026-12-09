@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScriptVM · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li class="current"><a href="../Scripting/index.html">Scripting</a>
+<ul>
+<li><a href="../Scripting/ScriptBytecode.html">ScriptBytecode</a></li>
+<li><a href="../Scripting/ScriptCompiler.html">ScriptCompiler</a></li>
+<li><a href="../Scripting/ScriptEngine.html">ScriptEngine</a></li>
+<li><a href="../Scripting/ScriptLexer.html">ScriptLexer</a></li>
+<li><a href="../Scripting/ScriptPermissions.html">ScriptPermissions</a></li>
+<li><a href="../Scripting/ScriptVM.html">ScriptVM</a></li>
+<li><a href="../Scripting/ScriptValue.html">ScriptValue</a></li>
+</ul>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ScriptVM</h1>
+<p class="crumbs"><a href="../Scripting/index.html">Scripting</a></p>
+<pre class="import"><code>import Library.Scripting.ScriptVM;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Sandboxed stack-based bytecode virtual machine for embedded btrc scripts.</p>
+<p><code>ScriptVM</code> executes <code>ScriptChunk</code> bytecode while enforcing instruction gas, tracked allocation memory, call-stack depth, captured output size, and host capability policies from <code>ScriptPermissions</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptCompiler;
+import Library.Scripting.ScriptPermissions;
+import Library.Scripting.ScriptVM;
+import Library.Scripting.ScriptValue;
+
+ScriptChunk chunk = ScriptCompiler.compile(&quot;var x = 6; x * 7&quot;);
+ScriptVM vm = ScriptVM(ScriptPermissions.sandboxed());
+ScriptValue result = vm.run(chunk);
+if (!result.isInt() || result.asInt() != 42LL) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#IScriptHostCallback"><code>IScriptHostCallback</code></a> <span class="kind">interface</span> Host callback interface implemented by embedders to expose gated functions to scripts.</li>
+<li><a href="#ScriptHostEntry"><code>ScriptHostEntry</code></a> <span class="kind">class</span> Registered host callback paired with its required sandbox capability tag.</li>
+<li><a href="#ScriptCallFrame"><code>ScriptCallFrame</code></a> <span class="kind">class</span> Active call-stack activation record inside <code>ScriptVM</code>.</li>
+<li><a href="#ScriptTryHandler"><code>ScriptTryHandler</code></a> <span class="kind">class</span> Registered <code>try</code>/<code>catch</code> unwind target on the VM exception handler stack.</li>
+<li><a href="#ScriptVM"><code>ScriptVM</code></a> <span class="kind">class</span> Sandboxed bytecode virtual machine enforcing capability policies and resource budgets.</li>
+</ul>
+<section class="symbol" id="IScriptHostCallback">
+<h2><span class="kind">interface</span> IScriptHostCallback</h2>
+<pre class="signature"><code>interface IScriptHostCallback</code></pre>
+<p>Host callback interface implemented by embedders to expose gated functions to scripts.</p>
+<section class="symbol" id="IScriptHostCallback.call">
+<h3><span class="kind">method</span> IScriptHostCallback.call</h3>
+<pre class="signature"><code>ScriptValue call(Vector&lt;ScriptValue&gt; args)</code></pre>
+<p>Invokes the host function with positional script arguments.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>args</code></dt><dd>positional arguments passed from the script</dd>
+</dl>
+<h4>Returns</h4>
+<p>value returned to the script caller</p>
+</section>
+</section>
+<section class="symbol" id="ScriptHostEntry">
+<h2><span class="kind">class</span> ScriptHostEntry</h2>
+<pre class="signature"><code>class ScriptHostEntry</code></pre>
+<p>Registered host callback paired with its required sandbox capability tag.</p>
+<section class="symbol" id="ScriptHostEntry.name">
+<h3><span class="kind">field</span> ScriptHostEntry.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>Global function name exposed inside scripts.</p>
+</section>
+<section class="symbol" id="ScriptHostEntry.requiredCapability">
+<h3><span class="kind">field</span> ScriptHostEntry.requiredCapability</h3>
+<pre class="signature"><code>public string requiredCapability</code></pre>
+<p>Capability category or custom capability name checked before invocation.</p>
+</section>
+<section class="symbol" id="ScriptHostEntry.callback">
+<h3><span class="kind">field</span> ScriptHostEntry.callback</h3>
+<pre class="signature"><code>public IScriptHostCallback callback</code></pre>
+<p>Host callback implementation.</p>
+</section>
+<section class="symbol" id="ScriptHostEntry.ScriptHostEntry">
+<h3><span class="kind">constructor</span> ScriptHostEntry.ScriptHostEntry</h3>
+<pre class="signature"><code>public ScriptHostEntry(string name, string requiredCapability, IScriptHostCallback callback)</code></pre>
+<p>Creates a host function registration entry.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>script-visible function name</dd>
+<dt><code>requiredCapability</code></dt><dd>capability tag checked against <code>ScriptPermissions</code></dd>
+<dt><code>callback</code></dt><dd>host callback implementation</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ScriptCallFrame">
+<h2><span class="kind">class</span> ScriptCallFrame</h2>
+<pre class="signature"><code>class ScriptCallFrame</code></pre>
+<p>Active call-stack activation record inside <code>ScriptVM</code>.</p>
+<section class="symbol" id="ScriptCallFrame.chunk">
+<h3><span class="kind">field</span> ScriptCallFrame.chunk</h3>
+<pre class="signature"><code>public ScriptChunk chunk</code></pre>
+<p>Bytecode chunk executing in this frame.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.chunkId">
+<h3><span class="kind">field</span> ScriptCallFrame.chunkId</h3>
+<pre class="signature"><code>public int chunkId</code></pre>
+<p>Loaded root chunk identifier owning child functions referenced by this frame.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.ip">
+<h3><span class="kind">field</span> ScriptCallFrame.ip</h3>
+<pre class="signature"><code>public int ip</code></pre>
+<p>Current instruction pointer inside <code>chunk</code>.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.slotBase">
+<h3><span class="kind">field</span> ScriptCallFrame.slotBase</h3>
+<pre class="signature"><code>public int slotBase</code></pre>
+<p>Base index in the VM operand stack for local slot 0.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.fnName">
+<h3><span class="kind">field</span> ScriptCallFrame.fnName</h3>
+<pre class="signature"><code>public string fnName</code></pre>
+<p>Display name of the executing function or <code>&lt;script&gt;</code>.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.isScriptRoot">
+<h3><span class="kind">field</span> ScriptCallFrame.isScriptRoot</h3>
+<pre class="signature"><code>public bool isScriptRoot</code></pre>
+<p>True for a top-level <code>run(chunk)</code> frame.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.captures">
+<h3><span class="kind">field</span> ScriptCallFrame.captures</h3>
+<pre class="signature"><code>public Map&lt;string, ScriptValue&gt;? captures</code></pre>
+<p>Captured closure variables when executing a closure, or null.</p>
+</section>
+<section class="symbol" id="ScriptCallFrame.ScriptCallFrame">
+<h3><span class="kind">constructor</span> ScriptCallFrame.ScriptCallFrame</h3>
+<pre class="signature"><code>public ScriptCallFrame(ScriptChunk chunk, int chunkId, int slotBase, string fnName, bool isScriptRoot, Map&lt;string, ScriptValue&gt;? captures)</code></pre>
+<p>Creates a call frame activation record.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>chunk</code></dt><dd>bytecode chunk to execute</dd>
+<dt><code>chunkId</code></dt><dd>owning root chunk identifier</dd>
+<dt><code>slotBase</code></dt><dd>base stack index for slot 0</dd>
+<dt><code>fnName</code></dt><dd>display name of the frame</dd>
+<dt><code>isScriptRoot</code></dt><dd>true for a root chunk execution</dd>
+<dt><code>captures</code></dt><dd>closure captures or null</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ScriptTryHandler">
+<h2><span class="kind">class</span> ScriptTryHandler</h2>
+<pre class="signature"><code>class ScriptTryHandler</code></pre>
+<p>Registered <code>try</code>/<code>catch</code> unwind target on the VM exception handler stack.</p>
+<section class="symbol" id="ScriptTryHandler.frameIndex">
+<h3><span class="kind">field</span> ScriptTryHandler.frameIndex</h3>
+<pre class="signature"><code>public int frameIndex</code></pre>
+<p>Call frame index where <code>OP_TRY_PUSH</code> executed.</p>
+</section>
+<section class="symbol" id="ScriptTryHandler.stackHeight">
+<h3><span class="kind">field</span> ScriptTryHandler.stackHeight</h3>
+<pre class="signature"><code>public int stackHeight</code></pre>
+<p>Operand stack height saved when <code>OP_TRY_PUSH</code> executed.</p>
+</section>
+<section class="symbol" id="ScriptTryHandler.catchIp">
+<h3><span class="kind">field</span> ScriptTryHandler.catchIp</h3>
+<pre class="signature"><code>public int catchIp</code></pre>
+<p>Catch block instruction pointer inside <code>frames[frameIndex].chunk</code>.</p>
+</section>
+<section class="symbol" id="ScriptTryHandler.ScriptTryHandler">
+<h3><span class="kind">constructor</span> ScriptTryHandler.ScriptTryHandler</h3>
+<pre class="signature"><code>public ScriptTryHandler(int frameIndex, int stackHeight, int catchIp)</code></pre>
+<p>Creates an exception unwind handler entry.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>frameIndex</code></dt><dd>call frame index</dd>
+<dt><code>stackHeight</code></dt><dd>operand stack height to restore</dd>
+<dt><code>catchIp</code></dt><dd>instruction pointer of the catch handler</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="ScriptVM">
+<h2><span class="kind">class</span> ScriptVM</h2>
+<pre class="signature"><code>class ScriptVM</code></pre>
+<p>Sandboxed bytecode virtual machine enforcing capability policies and resource budgets.</p>
+<section class="symbol" id="ScriptVM.ScriptVM">
+<h3><span class="kind">constructor</span> ScriptVM.ScriptVM</h3>
+<pre class="signature"><code>public ScriptVM(ScriptPermissions permissions)</code></pre>
+<p>Creates a virtual machine governed by <code>permissions</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>permissions</code></dt><dd>sandbox capability policy and resource quotas</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptVM.permissions">
+<h3><span class="kind">method</span> ScriptVM.permissions</h3>
+<pre class="signature"><code>public ScriptPermissions permissions()</code></pre>
+<p>Returns the sandbox permissions policy governing this VM.</p>
+<h4>Returns</h4>
+<p>active <code>ScriptPermissions</code></p>
+</section>
+<section class="symbol" id="ScriptVM.registerHostFunction">
+<h3><span class="kind">method</span> ScriptVM.registerHostFunction</h3>
+<pre class="signature"><code>public void registerHostFunction(string name, string requiredCapability, IScriptHostCallback callback)</code></pre>
+<p>Registers a host callback exposed globally as <code>name</code> and gated by <code>requiredCapability</code>.</p>
+<p>Built-in capability categories automatically inspect the first string argument: <code>&quot;file.read&quot;</code>, <code>&quot;file.write&quot;</code>, <code>&quot;net&quot;</code>, <code>&quot;env&quot;</code>, and <code>&quot;process&quot;</code>. Any other capability string (or empty string, which defaults to <code>name</code>) is checked against <code>ScriptPermissions.checkHostFunction</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>global function name inside scripts</dd>
+<dt><code>requiredCapability</code></dt><dd>capability category or custom capability name</dd>
+<dt><code>callback</code></dt><dd>host callback implementation</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptVM.getGlobal">
+<h3><span class="kind">method</span> ScriptVM.getGlobal</h3>
+<pre class="signature"><code>public ScriptValue getGlobal(string name)</code></pre>
+<p>Reads a global variable by name, returning <code>null</code> if undefined.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>global variable name</dd>
+</dl>
+<h4>Returns</h4>
+<p>stored <code>ScriptValue</code> or null value</p>
+</section>
+<section class="symbol" id="ScriptVM.setGlobal">
+<h3><span class="kind">method</span> ScriptVM.setGlobal</h3>
+<pre class="signature"><code>public void setGlobal(string name, ScriptValue value)</code></pre>
+<p>Defines or replaces a global variable.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>global variable name</dd>
+<dt><code>value</code></dt><dd>value to store</dd>
+</dl>
+</section>
+<section class="symbol" id="ScriptVM.output">
+<h3><span class="kind">method</span> ScriptVM.output</h3>
+<pre class="signature"><code>public string output()</code></pre>
+<p>Returns all text captured by <code>print(...)</code> calls since creation or <code>reset()</code>.</p>
+<h4>Returns</h4>
+<p>captured output string</p>
+</section>
+<section class="symbol" id="ScriptVM.instructionsExecuted">
+<h3><span class="kind">method</span> ScriptVM.instructionsExecuted</h3>
+<pre class="signature"><code>public int instructionsExecuted()</code></pre>
+<p>Returns the total number of bytecode instructions executed since creation or <code>reset()</code>.</p>
+<h4>Returns</h4>
+<p>instruction count</p>
+</section>
+<section class="symbol" id="ScriptVM.memoryAllocatedBytes">
+<h3><span class="kind">method</span> ScriptVM.memoryAllocatedBytes</h3>
+<pre class="signature"><code>public int memoryAllocatedBytes()</code></pre>
+<p>Returns the currently tracked memory allocation count in bytes.</p>
+<h4>Returns</h4>
+<p>tracked allocated bytes</p>
+</section>
+<section class="symbol" id="ScriptVM.reset">
+<h3><span class="kind">method</span> ScriptVM.reset</h3>
+<pre class="signature"><code>public void reset()</code></pre>
+<p>Clears globals, loaded chunks, captured output, and resource counters while keeping registered host functions and permissions.</p>
+</section>
+<section class="symbol" id="ScriptVM.run">
+<h3><span class="kind">method</span> ScriptVM.run</h3>
+<pre class="signature"><code>public ScriptValue run(ScriptChunk chunk)</code></pre>
+<p>Executes a compiled <code>ScriptChunk</code> from its entry point and returns its result value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>chunk</code></dt><dd>compiled bytecode chunk</dd>
+</dl>
+<h4>Returns</h4>
+<p>return value or final top-level expression value (<code>null</code> when none)</p>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> when any sandbox quota or capability policy is violated, or <code>ScriptRuntimeError</code> on uncaught script exceptions</li>
+</ul>
+</section>
+<section class="symbol" id="ScriptVM.call">
+<h3><span class="kind">method</span> ScriptVM.call</h3>
+<pre class="signature"><code>public ScriptValue call(string functionName, Vector&lt;ScriptValue&gt; args)</code></pre>
+<p>Invokes a named script function or registered host function with <code>args</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>functionName</code></dt><dd>global name of the function to invoke</dd>
+<dt><code>args</code></dt><dd>positional arguments</dd>
+</dl>
+<h4>Returns</h4>
+<p>return value produced by the function</p>
+<h4>Throws</h4>
+<ul>
+<li><code>ScriptSandboxViolation</code> or <code>ScriptRuntimeError</code> on failure</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

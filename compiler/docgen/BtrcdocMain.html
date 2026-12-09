@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BtrcdocMain · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BtrcdocMain</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The <code>btrcdoc</code> command.</p>
+<p><code>btrcdoc build</code> writes a static wiki, <code>btrcdoc check</code> enforces the documentation rules and <code>btrcdoc catalog</code> writes the LSP catalog's documentation strings. The rules are docs/design/doc-comments.md.</p>
+<ul class="contents">
+<li><a href="#BtrcdocCommand"><code>BtrcdocCommand</code></a> <span class="kind">class</span> Parses the command line and runs one command.</li>
+<li><a href="#main"><code>main</code></a> <span class="kind">function</span> </li>
+</ul>
+<section class="symbol" id="BtrcdocCommand">
+<h2><span class="kind">class</span> BtrcdocCommand</h2>
+<pre class="signature"><code>class BtrcdocCommand</code></pre>
+<p>Parses the command line and runs one command.</p>
+<section class="symbol" id="BtrcdocCommand.spec">
+<h3><span class="kind">field</span> BtrcdocCommand.spec</h3>
+<pre class="signature"><code>private CLISpec spec</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.BtrcdocCommand">
+<h3><span class="kind">constructor</span> BtrcdocCommand.BtrcdocCommand</h3>
+<pre class="signature"><code>public BtrcdocCommand()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.shared">
+<h3><span class="kind">method</span> BtrcdocCommand.shared</h3>
+<pre class="signature"><code>class void shared(CLISpec command)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.run">
+<h3><span class="kind">method</span> BtrcdocCommand.run</h3>
+<pre class="signature"><code>public int run(Vector&lt;string&gt; arguments)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>arguments</code></dt><dd>the command line without the program name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the process exit status</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.build">
+<h3><span class="kind">method</span> BtrcdocCommand.build</h3>
+<pre class="signature"><code>private int build(DocModel model, CLIParsed command)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.catalog">
+<h3><span class="kind">method</span> BtrcdocCommand.catalog</h3>
+<pre class="signature"><code>private int catalog(DocModel model, CLIParsed command)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BtrcdocCommand.check">
+<h3><span class="kind">method</span> BtrcdocCommand.check</h3>
+<pre class="signature"><code>private int check(DocModel model, CLIParsed command, int jobs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="main">
+<h2><span class="kind">function</span> main</h2>
+<pre class="signature"><code>int main(Vector&lt;string&gt; arguments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

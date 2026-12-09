@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Menu</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.Menu;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Validates native menu models and replays recorded menu choices without opening a window.</p>
+<ul class="contents">
+<li><a href="#MenuItemKind"><code>MenuItemKind</code></a> <span class="kind">enum</span> Distinguishes actions, separators, submenus and standard edit responder items in a native menu model.</li>
+<li><a href="#StandardEditAction"><code>StandardEditAction</code></a> <span class="kind">enum</span> Built-in responder edit actions routed to the focused text control.</li>
+<li><a href="#MenuItem"><code>MenuItem</code></a> <span class="kind">class</span> One row of a menu. An action's id is the caller's number for it, passed back to IMenuHandler.menuItemChosen; it must be positive and unique in the menu, submenus included. A key equivalent is shown beside the title and, in a menu bar, triggers the item.</li>
+<li><a href="#Menu"><code>Menu</code></a> <span class="kind">class</span> A native menu's contents, built once and handed to GUI.showContextMenu or GUI.setMenuBar, which copy it: later edits change nothing shown.</li>
+<li><a href="#MenuBar"><code>MenuBar</code></a> <span class="kind">class</span> An application's menus for its platform bar (GUI.hasSystemMenuBar()). The provider adds the platform's own: on macOS the application menu (Settings, when <code>settingsId</code> is positive, then Hide, Hide Others, Show All and Quit) before these, and the Window menu after them.</li>
+<li><a href="#IMenuHandler"><code>IMenuHandler</code></a> <span class="kind">interface</span> A chosen item arrives on the UI executor after its menu closes, never inside native menu tracking.</li>
+<li><a href="#MenuSelection"><code>MenuSelection</code></a> <span class="kind">class</span> The allowed actions at presentation time. Native delivery and headless replay both use this snapshot, including the enabled state of every ancestor.</li>
+<li><a href="#MenuRecording"><code>MenuRecording</code></a> <span class="kind">class</span> Record selections and dismissal for replay without opening a native window. A popup closes on its first enabled choice. A menu bar accepts multiple choices.</li>
+</ul>
+<section class="symbol" id="MenuItemKind">
+<h2><span class="kind">enum</span> MenuItemKind</h2>
+<pre class="signature"><code>enum MenuItemKind</code></pre>
+<p>Distinguishes actions, separators, submenus and standard edit responder items in a native menu model.</p>
+<section class="symbol" id="MenuItemKind.MENU_ITEM_ACTION">
+<h3><span class="kind">value</span> MenuItemKind.MENU_ITEM_ACTION</h3>
+<pre class="signature"><code>MENU_ITEM_ACTION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MenuItemKind.MENU_ITEM_SEPARATOR">
+<h3><span class="kind">value</span> MenuItemKind.MENU_ITEM_SEPARATOR</h3>
+<pre class="signature"><code>MENU_ITEM_SEPARATOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MenuItemKind.MENU_ITEM_SUBMENU">
+<h3><span class="kind">value</span> MenuItemKind.MENU_ITEM_SUBMENU</h3>
+<pre class="signature"><code>MENU_ITEM_SUBMENU</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MenuItemKind.MENU_ITEM_STANDARD_EDIT">
+<h3><span class="kind">value</span> MenuItemKind.MENU_ITEM_STANDARD_EDIT</h3>
+<pre class="signature"><code>MENU_ITEM_STANDARD_EDIT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="StandardEditAction">
+<h2><span class="kind">enum</span> StandardEditAction</h2>
+<pre class="signature"><code>enum StandardEditAction</code></pre>
+<p>Built-in responder edit actions routed to the focused text control.</p>
+<section class="symbol" id="StandardEditAction.STANDARD_EDIT_CUT">
+<h3><span class="kind">value</span> StandardEditAction.STANDARD_EDIT_CUT</h3>
+<pre class="signature"><code>STANDARD_EDIT_CUT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StandardEditAction.STANDARD_EDIT_COPY">
+<h3><span class="kind">value</span> StandardEditAction.STANDARD_EDIT_COPY</h3>
+<pre class="signature"><code>STANDARD_EDIT_COPY = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StandardEditAction.STANDARD_EDIT_PASTE">
+<h3><span class="kind">value</span> StandardEditAction.STANDARD_EDIT_PASTE</h3>
+<pre class="signature"><code>STANDARD_EDIT_PASTE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StandardEditAction.STANDARD_EDIT_SELECT_ALL">
+<h3><span class="kind">value</span> StandardEditAction.STANDARD_EDIT_SELECT_ALL</h3>
+<pre class="signature"><code>STANDARD_EDIT_SELECT_ALL = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="MenuItem">
+<h2><span class="kind">class</span> MenuItem</h2>
+<pre class="signature"><code>class MenuItem</code></pre>
+<p>One row of a menu. An action's id is the caller's number for it, passed back to IMenuHandler.menuItemChosen; it must be positive and unique in the menu, submenus included. A key equivalent is shown beside the title and, in a menu bar, triggers the item.</p>
+<section class="symbol" id="MenuItem.kind">
+<h3><span class="kind">field</span> MenuItem.kind</h3>
+<pre class="signature"><code>public MenuItemKind kind</code></pre>
+<p>Discriminator identifying which form of this record is active.</p>
+</section>
+<section class="symbol" id="MenuItem.id">
+<h3><span class="kind">field</span> MenuItem.id</h3>
+<pre class="signature"><code>public int id</code></pre>
+<p>Identifier used to distinguish this item from others in the model.</p>
+</section>
+<section class="symbol" id="MenuItem.title">
+<h3><span class="kind">field</span> MenuItem.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="MenuItem.enabled">
+<h3><span class="kind">field</span> MenuItem.enabled</h3>
+<pre class="signature"><code>public bool enabled</code></pre>
+<p>Whether the item accepts input.</p>
+</section>
+<section class="symbol" id="MenuItem.checked">
+<h3><span class="kind">field</span> MenuItem.checked</h3>
+<pre class="signature"><code>public bool checked</code></pre>
+<p>Whether the menu item displays a check mark.</p>
+</section>
+<section class="symbol" id="MenuItem.keyEquivalent">
+<h3><span class="kind">field</span> MenuItem.keyEquivalent</h3>
+<pre class="signature"><code>public KeyChord? keyEquivalent</code></pre>
+<p>Keyboard equivalent displayed for the menu item.</p>
+</section>
+<section class="symbol" id="MenuItem.submenu">
+<h3><span class="kind">field</span> MenuItem.submenu</h3>
+<pre class="signature"><code>public Menu? submenu</code></pre>
+<p>Nested menu attached to this item, when present.</p>
+</section>
+<section class="symbol" id="MenuItem.standardAction">
+<h3><span class="kind">field</span> MenuItem.standardAction</h3>
+<pre class="signature"><code>public int standardAction</code></pre>
+<p>Standard edit responder action code when kind is MENU_ITEM_STANDARD_EDIT, or 0 otherwise.</p>
+</section>
+<section class="symbol" id="MenuItem.MenuItem">
+<h3><span class="kind">constructor</span> MenuItem.MenuItem</h3>
+<pre class="signature"><code>public MenuItem(MenuItemKind kind, int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null, Menu? submenu = null, int standardAction = 0)</code></pre>
+<p>Creates a menu row with an action ID, enabled and checked state, optional shortcut, optional child menu and optional standard edit action.</p>
+</section>
+</section>
+<section class="symbol" id="Menu">
+<h2><span class="kind">class</span> Menu</h2>
+<pre class="signature"><code>class Menu</code></pre>
+<p>A native menu's contents, built once and handed to GUI.showContextMenu or GUI.setMenuBar, which copy it: later edits change nothing shown.</p>
+<section class="symbol" id="Menu.title">
+<h3><span class="kind">field</span> Menu.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="Menu.items">
+<h3><span class="kind">field</span> Menu.items</h3>
+<pre class="signature"><code>public Vector&lt;MenuItem&gt; items</code></pre>
+<p>Menu rows in display order.</p>
+</section>
+<section class="symbol" id="Menu.Menu">
+<h3><span class="kind">constructor</span> Menu.Menu</h3>
+<pre class="signature"><code>public Menu(string title = &quot;&quot;)</code></pre>
+<p>Starts an empty menu with an optional visible title.</p>
+</section>
+<section class="symbol" id="Menu.add">
+<h3><span class="kind">method</span> Menu.add</h3>
+<pre class="signature"><code>public Menu add(int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null)</code></pre>
+<p>Appends an action item to this menu.</p>
+</section>
+<section class="symbol" id="Menu.addSeparator">
+<h3><span class="kind">method</span> Menu.addSeparator</h3>
+<pre class="signature"><code>public Menu addSeparator()</code></pre>
+<p>Appends a separator between adjacent menu items.</p>
+</section>
+<section class="symbol" id="Menu.addSubmenu">
+<h3><span class="kind">method</span> Menu.addSubmenu</h3>
+<pre class="signature"><code>public Menu addSubmenu(Menu submenu, bool enabled = true)</code></pre>
+<p>A nested menu, titled with the submenu's title.</p>
+</section>
+<section class="symbol" id="Menu.addStandardEdit">
+<h3><span class="kind">method</span> Menu.addStandardEdit</h3>
+<pre class="signature"><code>public Menu addStandardEdit(StandardEditAction action)</code></pre>
+<p>Appends a built-in responder edit item with its platform-standard title and shortcut.</p>
+</section>
+<section class="symbol" id="Menu.actionIds">
+<h3><span class="kind">method</span> Menu.actionIds</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; actionIds()</code></pre>
+<p>Every action's id, depth first.</p>
+</section>
+<section class="symbol" id="Menu.maximumDepth">
+<h3><span class="kind">method</span> Menu.maximumDepth</h3>
+<pre class="signature"><code>class int maximumDepth()</code></pre>
+<p>Returns the greatest depth of the nested submenu tree.</p>
+</section>
+<section class="symbol" id="Menu.validate">
+<h3><span class="kind">method</span> Menu.validate</h3>
+<pre class="signature"><code>public void validate()</code></pre>
+<p>Throws unless every action has a title and a positive id no other action of the menu uses, and every submenu has a title.</p>
+</section>
+</section>
+<section class="symbol" id="MenuBar">
+<h2><span class="kind">class</span> MenuBar</h2>
+<pre class="signature"><code>class MenuBar</code></pre>
+<p>An application's menus for its platform bar (GUI.hasSystemMenuBar()). The provider adds the platform's own: on macOS the application menu (Settings, when <code>settingsId</code> is positive, then Hide, Hide Others, Show All and Quit) before these, and the Window menu after them.</p>
+<h4>Example: Build and validate an application menu</h4>
+<pre class="example"><code>import Library.UI.Native.Menu;
+import Library.UI.Native.KeyChords;
+
+var file = Menu(&quot;File&quot;).add(1, &quot;Save&quot;, true, false, KeyChord.parse(&quot;Primary+S&quot;));
+var bar = MenuBar(&quot;Editor&quot;).add(file);
+bar.validate();</code></pre>
+<section class="symbol" id="MenuBar.applicationName">
+<h3><span class="kind">field</span> MenuBar.applicationName</h3>
+<pre class="signature"><code>public string applicationName</code></pre>
+<p>Name shown for the application's top-level menu.</p>
+</section>
+<section class="symbol" id="MenuBar.settingsId">
+<h3><span class="kind">field</span> MenuBar.settingsId</h3>
+<pre class="signature"><code>public int settingsId</code></pre>
+<p>Action identifier used for the application settings menu item.</p>
+</section>
+<section class="symbol" id="MenuBar.menus">
+<h3><span class="kind">field</span> MenuBar.menus</h3>
+<pre class="signature"><code>public Vector&lt;Menu&gt; menus</code></pre>
+<p>Top-level menus in display order.</p>
+</section>
+<section class="symbol" id="MenuBar.MenuBar">
+<h3><span class="kind">constructor</span> MenuBar.MenuBar</h3>
+<pre class="signature"><code>public MenuBar(string applicationName, int settingsId = 0)</code></pre>
+<p>Starts the application's menu bar and optionally reserves a settings action ID.</p>
+</section>
+<section class="symbol" id="MenuBar.add">
+<h3><span class="kind">method</span> MenuBar.add</h3>
+<pre class="signature"><code>public MenuBar add(Menu menu)</code></pre>
+<p>Adds a top-level menu to the bar.</p>
+</section>
+<section class="symbol" id="MenuBar.validate">
+<h3><span class="kind">method</span> MenuBar.validate</h3>
+<pre class="signature"><code>public void validate()</code></pre>
+<p>Checks the complete menu hierarchy before installing it in the native application.</p>
+</section>
+</section>
+<section class="symbol" id="IMenuHandler">
+<h2><span class="kind">interface</span> IMenuHandler</h2>
+<pre class="signature"><code>interface IMenuHandler</code></pre>
+<p>A chosen item arrives on the UI executor after its menu closes, never inside native menu tracking.</p>
+<section class="symbol" id="IMenuHandler.menuItemChosen">
+<h3><span class="kind">method</span> IMenuHandler.menuItemChosen</h3>
+<pre class="signature"><code>@ui void menuItemChosen(int id)</code></pre>
+<p>Receives the action ID selected during menu tracking.</p>
+</section>
+</section>
+<section class="symbol" id="MenuSelection">
+<h2><span class="kind">class</span> MenuSelection</h2>
+<pre class="signature"><code>class MenuSelection</code></pre>
+<p>The allowed actions at presentation time. Native delivery and headless replay both use this snapshot, including the enabled state of every ancestor.</p>
+<section class="symbol" id="MenuSelection.MenuSelection">
+<h3><span class="kind">constructor</span> MenuSelection.MenuSelection</h3>
+<pre class="signature"><code>public MenuSelection(Menu menu, IMenuHandler handler)</code></pre>
+<p>Validates the menu and snapshots its eligible actions for delivery to the handler.</p>
+</section>
+<section class="symbol" id="MenuSelection.choose">
+<h3><span class="kind">method</span> MenuSelection.choose</h3>
+<pre class="signature"><code>public bool choose(int id)</code></pre>
+<p>Delivers an eligible action to the retained menu handler. Returns false after cancellation or for an unavailable action.</p>
+</section>
+<section class="symbol" id="MenuSelection.cancel">
+<h3><span class="kind">method</span> MenuSelection.cancel</h3>
+<pre class="signature"><code>public void cancel()</code></pre>
+<p>Releases the handler and prevents further delivery from this menu presentation.</p>
+</section>
+</section>
+<section class="symbol" id="MenuRecording">
+<h2><span class="kind">class</span> MenuRecording</h2>
+<pre class="signature"><code>class MenuRecording</code></pre>
+<p>Record selections and dismissal for replay without opening a native window. A popup closes on its first enabled choice. A menu bar accepts multiple choices.</p>
+<section class="symbol" id="MenuRecording.choose">
+<h3><span class="kind">method</span> MenuRecording.choose</h3>
+<pre class="signature"><code>public MenuRecording choose(int id)</code></pre>
+<p>Records a menu choice for replay.</p>
+</section>
+<section class="symbol" id="MenuRecording.dismiss">
+<h3><span class="kind">method</span> MenuRecording.dismiss</h3>
+<pre class="signature"><code>public MenuRecording dismiss()</code></pre>
+<p>Records dismissal without selecting an action.</p>
+</section>
+<section class="symbol" id="MenuRecording.replay">
+<h3><span class="kind">method</span> MenuRecording.replay</h3>
+<pre class="signature"><code>public int replay(Menu menu, IMenuHandler handler, bool bar = false)</code></pre>
+<p>Replays the recorded menu selection into the supplied handler.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

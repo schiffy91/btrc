@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KernelMath · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>KernelMath</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.KernelMath;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Scalar arithmetic shared by tensor kernels and host reference calculations, including compensated sums and fixed-point gradient accumulation.</p>
+<ul class="contents">
+<li><a href="#MLFixedPoint"><code>MLFixedPoint</code></a> <span class="kind">struct</span> A 64-bit two's complement fixed-point value of 2^-32 units.</li>
+<li><a href="#MLKahan"><code>MLKahan</code></a> <span class="kind">struct</span> A compensated (Kahan) running sum: <code>total</code> plus the low-order part <code>compensation</code> that adding to it lost. Row reductions use it so a long row sums to within a few ulps of the exact value on every backend; it needs floating-point contraction off, which section 4.4 requires anyway.</li>
+<li><a href="#ML_GELU_SCALE"><code>ML_GELU_SCALE</code></a> <span class="kind">variable</span> sqrt(2 / pi) and the cubic coefficient of the tanh form of GELU.</li>
+<li><a href="#ML_GELU_CUBIC"><code>ML_GELU_CUBIC</code></a> <span class="kind">variable</span> Coefficient of the cubic term in the tanh approximation to GELU.</li>
+<li><a href="#ML_FIXED_UNIT"><code>ML_FIXED_UNIT</code></a> <span class="kind">variable</span> 2^-32, the value of one fixed-point unit.</li>
+<li><a href="#ML_FIXED_SCALE"><code>ML_FIXED_SCALE</code></a> <span class="kind">variable</span> 2^32 as a float, which holds it exactly.</li>
+<li><a href="#mlSigmoid"><code>mlSigmoid</code></a> <span class="kind">function</span> The logistic function, without overflow for large |x|.</li>
+<li><a href="#mlKahanAdd"><code>mlKahanAdd</code></a> <span class="kind">function</span> <code>sum</code> with <code>value</code> added.</li>
+<li><a href="#mlSilu"><code>mlSilu</code></a> <span class="kind">function</span> SiLU: x * sigmoid(x).</li>
+<li><a href="#mlSiluDerivative"><code>mlSiluDerivative</code></a> <span class="kind">function</span> d/dx SiLU = s * (1 + x * (1 - s)) with s = sigmoid(x).</li>
+<li><a href="#mlGelu"><code>mlGelu</code></a> <span class="kind">function</span> GELU in its tanh form: 0.5 x (1 + tanh(sqrt(2/pi) (x + 0.044715 x^3))).</li>
+<li><a href="#mlGeluDerivative"><code>mlGeluDerivative</code></a> <span class="kind">function</span> d/dx of mlGelu.</li>
+<li><a href="#mlRopeFrequency"><code>mlRopeFrequency</code></a> <span class="kind">function</span> The rotary frequency of pair <code>pair</code> of a <code>width</code>-wide vector: base^(-2 pair / width).</li>
+<li><a href="#mlPowerOfTwo"><code>mlPowerOfTwo</code></a> <span class="kind">function</span> 2^exponent, exactly, for exponents a float can represent normally.</li>
+<li><a href="#mlHalfToFloat"><code>mlHalfToFloat</code></a> <span class="kind">function</span> The float an IEEE 754 binary16 bit pattern (the low 16 bits) denotes. Exact: every half value is a float.</li>
+<li><a href="#mlByteOf"><code>mlByteOf</code></a> <span class="kind">function</span> Byte <code>offset % 4</code> of a little-endian word.</li>
+<li><a href="#mlFixedEncode"><code>mlFixedEncode</code></a> <span class="kind">function</span> <code>value</code> as a fixed-point number, saturated at the range.</li>
+<li><a href="#mlFixedCarry"><code>mlFixedCarry</code></a> <span class="kind">function</span> The carry out of the low word when <code>added</code> was added to <code>previous</code>.</li>
+<li><a href="#mlFixedDecode"><code>mlFixedDecode</code></a> <span class="kind">function</span> The float nearest a fixed-point number.</li>
+</ul>
+<section class="symbol" id="MLFixedPoint">
+<h2><span class="kind">struct</span> MLFixedPoint</h2>
+<pre class="signature"><code>struct MLFixedPoint</code></pre>
+<p>A 64-bit two's complement fixed-point value of 2^-32 units.</p>
+<section class="symbol" id="MLFixedPoint.low">
+<h3><span class="kind">field</span> MLFixedPoint.low</h3>
+<pre class="signature"><code>uint low</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MLFixedPoint.high">
+<h3><span class="kind">field</span> MLFixedPoint.high</h3>
+<pre class="signature"><code>uint high</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="MLKahan">
+<h2><span class="kind">struct</span> MLKahan</h2>
+<pre class="signature"><code>struct MLKahan</code></pre>
+<p>A compensated (Kahan) running sum: <code>total</code> plus the low-order part <code>compensation</code> that adding to it lost. Row reductions use it so a long row sums to within a few ulps of the exact value on every backend; it needs floating-point contraction off, which section 4.4 requires anyway.</p>
+<section class="symbol" id="MLKahan.total">
+<h3><span class="kind">field</span> MLKahan.total</h3>
+<pre class="signature"><code>float total</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MLKahan.compensation">
+<h3><span class="kind">field</span> MLKahan.compensation</h3>
+<pre class="signature"><code>float compensation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ML_GELU_SCALE">
+<h2><span class="kind">variable</span> ML_GELU_SCALE</h2>
+<pre class="signature"><code>const float ML_GELU_SCALE</code></pre>
+<p>sqrt(2 / pi) and the cubic coefficient of the tanh form of GELU.</p>
+</section>
+<section class="symbol" id="ML_GELU_CUBIC">
+<h2><span class="kind">variable</span> ML_GELU_CUBIC</h2>
+<pre class="signature"><code>const float ML_GELU_CUBIC</code></pre>
+<p>Coefficient of the cubic term in the tanh approximation to GELU.</p>
+</section>
+<section class="symbol" id="ML_FIXED_UNIT">
+<h2><span class="kind">variable</span> ML_FIXED_UNIT</h2>
+<pre class="signature"><code>const float ML_FIXED_UNIT</code></pre>
+<p>2^-32, the value of one fixed-point unit.</p>
+</section>
+<section class="symbol" id="ML_FIXED_SCALE">
+<h2><span class="kind">variable</span> ML_FIXED_SCALE</h2>
+<pre class="signature"><code>const float ML_FIXED_SCALE</code></pre>
+<p>2^32 as a float, which holds it exactly.</p>
+</section>
+<section class="symbol" id="mlSigmoid">
+<h2><span class="kind">function</span> mlSigmoid</h2>
+<pre class="signature"><code>float mlSigmoid(float x)</code></pre>
+<p>The logistic function, without overflow for large |x|.</p>
+<h4>Example: Compute the midpoint of the logistic curve</h4>
+<pre class="example"><code>import Library.ML.KernelMath;
+
+if (mlSigmoid(0.0f) != 0.5f) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="mlKahanAdd">
+<h2><span class="kind">function</span> mlKahanAdd</h2>
+<pre class="signature"><code>MLKahan mlKahanAdd(MLKahan sum, float value)</code></pre>
+<p><code>sum</code> with <code>value</code> added.</p>
+</section>
+<section class="symbol" id="mlSilu">
+<h2><span class="kind">function</span> mlSilu</h2>
+<pre class="signature"><code>float mlSilu(float x)</code></pre>
+<p>SiLU: x * sigmoid(x).</p>
+</section>
+<section class="symbol" id="mlSiluDerivative">
+<h2><span class="kind">function</span> mlSiluDerivative</h2>
+<pre class="signature"><code>float mlSiluDerivative(float x)</code></pre>
+<p>d/dx SiLU = s * (1 + x * (1 - s)) with s = sigmoid(x).</p>
+</section>
+<section class="symbol" id="mlGelu">
+<h2><span class="kind">function</span> mlGelu</h2>
+<pre class="signature"><code>float mlGelu(float x)</code></pre>
+<p>GELU in its tanh form: 0.5 x (1 + tanh(sqrt(2/pi) (x + 0.044715 x^3))).</p>
+</section>
+<section class="symbol" id="mlGeluDerivative">
+<h2><span class="kind">function</span> mlGeluDerivative</h2>
+<pre class="signature"><code>float mlGeluDerivative(float x)</code></pre>
+<p>d/dx of mlGelu.</p>
+</section>
+<section class="symbol" id="mlRopeFrequency">
+<h2><span class="kind">function</span> mlRopeFrequency</h2>
+<pre class="signature"><code>float mlRopeFrequency(int pair, int width, float base)</code></pre>
+<p>The rotary frequency of pair <code>pair</code> of a <code>width</code>-wide vector: base^(-2 pair / width).</p>
+</section>
+<section class="symbol" id="mlPowerOfTwo">
+<h2><span class="kind">function</span> mlPowerOfTwo</h2>
+<pre class="signature"><code>float mlPowerOfTwo(int exponent)</code></pre>
+<p>2^exponent, exactly, for exponents a float can represent normally.</p>
+</section>
+<section class="symbol" id="mlHalfToFloat">
+<h2><span class="kind">function</span> mlHalfToFloat</h2>
+<pre class="signature"><code>float mlHalfToFloat(uint bits)</code></pre>
+<p>The float an IEEE 754 binary16 bit pattern (the low 16 bits) denotes. Exact: every half value is a float.</p>
+</section>
+<section class="symbol" id="mlByteOf">
+<h2><span class="kind">function</span> mlByteOf</h2>
+<pre class="signature"><code>uint mlByteOf(uint word, int offset)</code></pre>
+<p>Byte <code>offset % 4</code> of a little-endian word.</p>
+</section>
+<section class="symbol" id="mlFixedEncode">
+<h2><span class="kind">function</span> mlFixedEncode</h2>
+<pre class="signature"><code>MLFixedPoint mlFixedEncode(float value)</code></pre>
+<p><code>value</code> as a fixed-point number, saturated at the range.</p>
+</section>
+<section class="symbol" id="mlFixedCarry">
+<h2><span class="kind">function</span> mlFixedCarry</h2>
+<pre class="signature"><code>uint mlFixedCarry(uint previous, uint added)</code></pre>
+<p>The carry out of the low word when <code>added</code> was added to <code>previous</code>.</p>
+</section>
+<section class="symbol" id="mlFixedDecode">
+<h2><span class="kind">function</span> mlFixedDecode</h2>
+<pre class="signature"><code>float mlFixedDecode(uint low, uint high)</code></pre>
+<p>The float nearest a fixed-point number.</p>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

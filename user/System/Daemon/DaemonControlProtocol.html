@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DaemonControlProtocol · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li class="current"><a href="../../System/Daemon/index.html">System.Daemon</a>
+<ul>
+<li><a href="../../System/Daemon/Daemon.html">Daemon</a></li>
+<li><a href="../../System/Daemon/DaemonControl.html">DaemonControl</a></li>
+<li><a href="../../System/Daemon/DaemonControlFiles.html">DaemonControlFiles</a></li>
+<li><a href="../../System/Daemon/DaemonControlProtocol.html">DaemonControlProtocol</a></li>
+</ul>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DaemonControlProtocol</h1>
+<p class="crumbs"><a href="../../System/Daemon/index.html">System.Daemon</a></p>
+<pre class="import"><code>import Library.System.Daemon.DaemonControlProtocol;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Capability tokens and the file handshakes a controller uses to find, probe and wait for a daemon supervisor.</p>
+<p>A token is 16 random bytes from the system (<code>/dev/urandom</code> on Unix, <code>BCryptGenRandom</code> on Windows) written as 32 lowercase hex digits. A probe is a file named with a fresh challenge and holding the supervisor's token; the supervisor answers by writing the token to the probe's <code>.ack</code> file. The waits poll every 20 milliseconds and block the calling thread. Applications use <code>DaemonController</code>; this module is exported beneath it.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers have no local daemon control sockets or supervision pipes.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControl;
+import Library.System.Daemon.DaemonControlFiles;
+import Library.System.Daemon.DaemonControlProtocol;
+import Library.System.FileSystem;
+
+string state = FileSystem.tempDir(&quot;daemon-protocol-&quot;);
+if (state.isEmpty()) { return 1; }
+string control = PathTools.join(state, &quot;worker.control&quot;);
+string token = DaemonControlProtocol.randomToken();
+bool ok = DaemonControlRecord.validToken(token) &amp;&amp; !DaemonControlProtocol.record(control).valid;
+ok = ok &amp;&amp; DaemonControlFiles.create(control, f&quot;btrc-daemon-v1\n{token}\n4242\n&quot;);
+DaemonControlRecord record = DaemonControlProtocol.record(control);
+ok = ok &amp;&amp; record.valid &amp;&amp; record.token == token &amp;&amp; DaemonControlProtocol.waitForRecord(control, 100);
+ok = ok &amp;&amp; !DaemonControlProtocol.probe(control, record, 0);
+ok = ok &amp;&amp; DaemonControlFiles.remove(control) &amp;&amp; DaemonControlProtocol.waitForRemoval(control, record, 100);
+FileSystem.removeRecursive(state);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DaemonControlProtocol"><code>DaemonControlProtocol</code></a> <span class="kind">class</span> The token and handshake steps of the daemon control protocol.</li>
+</ul>
+<section class="symbol" id="DaemonControlProtocol">
+<h2><span class="kind">class</span> DaemonControlProtocol</h2>
+<pre class="signature"><code>class DaemonControlProtocol</code></pre>
+<p>The token and handshake steps of the daemon control protocol.</p>
+<p>Every member is static.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon.DaemonControlProtocol;
+
+string first = DaemonControlProtocol.randomToken();
+string second = DaemonControlProtocol.randomToken();
+if (first.length != 32 || first == second) { return 1; }
+if (!DaemonControlProtocol.pauseBeforeRetry(-1LL)) { return 1; }</code></pre>
+<section class="symbol" id="DaemonControlProtocol.pauseBeforeRetry">
+<h3><span class="kind">method</span> DaemonControlProtocol.pauseBeforeRetry</h3>
+<pre class="signature"><code>class bool pauseBeforeRetry(long long deadline)</code></pre>
+<p>Sleeps 20 milliseconds before the next attempt of a polling loop, unless the deadline has passed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline; negative for none</dd>
+</dl>
+<h4>Returns</h4>
+<p>false at once when the deadline has passed; otherwise, after the sleep, whether time is left</p>
+</section>
+<section class="symbol" id="DaemonControlProtocol.randomToken">
+<h3><span class="kind">method</span> DaemonControlProtocol.randomToken</h3>
+<pre class="signature"><code>class string randomToken()</code></pre>
+<p>A fresh capability token.</p>
+<h4>Returns</h4>
+<p>32 lowercase hex digits; &quot;&quot; when the system's random source fails</p>
+</section>
+<section class="symbol" id="DaemonControlProtocol.record">
+<h3><span class="kind">method</span> DaemonControlProtocol.record</h3>
+<pre class="signature"><code>class DaemonControlRecord record(string controlFile)</code></pre>
+<p>Reads and parses a control record.</p>
+<h4>Returns</h4>
+<p>the record; an invalid one when the file is missing, unsafe or malformed</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Reads and writes control files through <code>DaemonControlFiles</code>, which is Unix only; the Windows controller probes through its own native store.</p>
+</section>
+<section class="symbol" id="DaemonControlProtocol.probe">
+<h3><span class="kind">method</span> DaemonControlProtocol.probe</h3>
+<pre class="signature"><code>class bool probe(string controlFile, DaemonControlRecord record, int timeoutMilliseconds)</code></pre>
+<p>Asks the supervisor of a record whether it is alive, and waits for its answer.</p>
+<p>It writes a probe with a fresh challenge, polls for the matching acknowledgement, and removes both files before it returns.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait for the answer; 0 checks once</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether the supervisor echoed the record's token in time; false for an invalid record, a negative timeout, or a probe that cannot be written</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Reads and writes control files through <code>DaemonControlFiles</code>, which is Unix only; the Windows controller probes through its own native store.</p>
+</section>
+<section class="symbol" id="DaemonControlProtocol.waitForRecord">
+<h3><span class="kind">method</span> DaemonControlProtocol.waitForRecord</h3>
+<pre class="signature"><code>class bool waitForRecord(string controlFile, int timeoutMilliseconds)</code></pre>
+<p>Waits for a valid control record to appear.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 checks once</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether a valid record was read in time; false for a negative timeout</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Reads and writes control files through <code>DaemonControlFiles</code>, which is Unix only; the Windows controller probes through its own native store.</p>
+</section>
+<section class="symbol" id="DaemonControlProtocol.waitForRemoval">
+<h3><span class="kind">method</span> DaemonControlProtocol.waitForRemoval</h3>
+<pre class="signature"><code>class bool waitForRemoval(string controlFile, DaemonControlRecord original, int timeoutMilliseconds)</code></pre>
+<p>Waits for a supervisor to remove its control record.</p>
+<p>A record that cannot be read counts as removed only when nothing is left at the path, since the supervisor may delete it between the read and the check.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>original</code></dt><dd>the record the supervisor wrote</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait; 0 checks once</dd>
+</dl>
+<h4>Returns</h4>
+<p>true once the record is gone; false when a different record replaced it, something unreadable is left in its place, the time ran out, or the timeout is negative</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Reads and writes control files through <code>DaemonControlFiles</code>, which is Unix only; the Windows controller probes through its own native store.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

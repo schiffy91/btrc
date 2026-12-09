@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixels · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Pixels</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.Pixels;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>RGBA8 images in memory, with drawing, compositing, resampling and comparison, and dependency-free PPM and BMP codecs.</p>
+<p><code>Image</code> is the raster the whole package exchanges: <code>width * height</code> pixels, top row first, four bytes per pixel in the order red, green, blue, alpha, with straight (not premultiplied) alpha. The typed methods check coordinates and throw for a pixel outside the image; <code>data</code> exposes the bytes to codec and GPU code. An image owns its pixels and frees them when it is destroyed. Nothing here locks, so use an image from one thread at a time.</p>
+<p><code>ImageIO</code> reads and writes binary PPM (P6) and 24- or 32-bit BMP, simple formats for fixtures and for exact visual evidence btrc wrote itself. Its decoders report bad input, including a raster they cannot allocate, in an <code>ImageLoad</code> and do not throw. Decode untrusted files through an <code>IEncodedImageDecoder</code> from <code>Library.Media.Image.EncodedImage</code> instead.</p>
+<ul class="contents">
+<li><a href="#RGBA"><code>RGBA</code></a> <span class="kind">class</span> One colour with 8-bit channels and straight alpha.</li>
+<li><a href="#ImageDiff"><code>ImageDiff</code></a> <span class="kind">class</span> The outcome of comparing two images channel by channel.</li>
+<li><a href="#Image"><code>Image</code></a> <span class="kind">class</span> An RGBA8 raster: <code>width * height</code> pixels, top row first, four bytes per pixel in the order red, green, blue, alpha, with straight alpha.</li>
+<li><a href="#ImageLoad"><code>ImageLoad</code></a> <span class="kind">class</span> The outcome of decoding a PPM or BMP: an image, or the reason there is none.</li>
+<li><a href="#ImageFileRead"><code>ImageFileRead</code></a> <span class="kind">class</span> The bytes of an image file, or the reason they could not be read.</li>
+<li><a href="#ImageBinary"><code>ImageBinary</code></a> <span class="kind">class</span> Little-endian integer helpers for the BMP codec.</li>
+<li><a href="#PpmCursor"><code>PpmCursor</code></a> <span class="kind">class</span> A reader of the decimal header fields of a binary PPM.</li>
+<li><a href="#ImageIO"><code>ImageIO</code></a> <span class="kind">class</span> PPM and BMP codecs and file access for images btrc wrote itself, such as test evidence.</li>
+</ul>
+<section class="symbol" id="RGBA">
+<h2><span class="kind">class</span> RGBA</h2>
+<pre class="signature"><code>class RGBA</code></pre>
+<p>One colour with 8-bit channels and straight alpha.</p>
+<p>The constructor clamps every channel to 0..255; assigning a field directly does not, but <code>Image.setPixel</code> clamps again. <code>==</code> compares all four channels.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+RGBA clamped = RGBA(300, -5, 128);
+if (clamped.red != 255 || clamped.green != 0 || clamped.alpha != 255) { return 1; }
+if (clamped != RGBA(255, 0, 128, 255)) { return 1; }</code></pre>
+<section class="symbol" id="RGBA.red">
+<h3><span class="kind">field</span> RGBA.red</h3>
+<pre class="signature"><code>public int red</code></pre>
+<p>The red channel, 0 to 255.</p>
+</section>
+<section class="symbol" id="RGBA.green">
+<h3><span class="kind">field</span> RGBA.green</h3>
+<pre class="signature"><code>public int green</code></pre>
+<p>The green channel, 0 to 255.</p>
+</section>
+<section class="symbol" id="RGBA.blue">
+<h3><span class="kind">field</span> RGBA.blue</h3>
+<pre class="signature"><code>public int blue</code></pre>
+<p>The blue channel, 0 to 255.</p>
+</section>
+<section class="symbol" id="RGBA.alpha">
+<h3><span class="kind">field</span> RGBA.alpha</h3>
+<pre class="signature"><code>public int alpha</code></pre>
+<p>The opacity, from 0 (transparent) to 255 (opaque).</p>
+</section>
+<section class="symbol" id="RGBA.RGBA">
+<h3><span class="kind">constructor</span> RGBA.RGBA</h3>
+<pre class="signature"><code>public RGBA(int red, int green, int blue, int alpha = 255)</code></pre>
+<p>Makes a colour, clamping each channel to 0..255.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>alpha</code></dt><dd>the opacity; the default 255 is opaque</dd>
+</dl>
+</section>
+<section class="symbol" id="RGBA.channel">
+<h3><span class="kind">method</span> RGBA.channel</h3>
+<pre class="signature"><code>class int channel(int value)</code></pre>
+<p>Clamps a channel value to 0..255.</p>
+<h4>Returns</h4>
+<p>0 for a negative value, 255 for one above 255, otherwise the value</p>
+</section>
+</section>
+<section class="symbol" id="ImageDiff">
+<h2><span class="kind">class</span> ImageDiff</h2>
+<pre class="signature"><code>class ImageDiff</code></pre>
+<p>The outcome of comparing two images channel by channel.</p>
+<p>A pixel counts as changed when any of its four channels differs by more than <code>tolerance</code>. When <code>comparable</code> is false nothing was compared: every figure is 0 and <code>error</code> says why.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+Image expected = Image(4, 4);
+expected.fill(RGBA(100, 100, 100));
+Image actual = expected.crop(0, 0, 4, 4);
+actual.setRGBA(1, 1, 103, 100, 100);
+ImageDiff strict = actual.diff(expected);
+ImageDiff loose = actual.diff(expected, 3);
+if (strict.matches() || strict.changedPixels != 1 || strict.maxChannelDelta != 3) { return 1; }
+if (!loose.matches() || loose.exact()) { return 1; }
+if (actual.diff(Image(2, 2)).comparable) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../Media/Image/Pixels.html#Image.diff"><code>Image.diff</code></a>, <a href="../../Media/Image/Pixels.html#Image.diffRegion"><code>Image.diffRegion</code></a></p>
+<section class="symbol" id="ImageDiff.comparable">
+<h3><span class="kind">field</span> ImageDiff.comparable</h3>
+<pre class="signature"><code>public bool comparable</code></pre>
+<p>Whether the images could be compared: false when one was null, their sizes differed or a region did not fit.</p>
+</section>
+<section class="symbol" id="ImageDiff.error">
+<h3><span class="kind">field</span> ImageDiff.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the images could not be compared, or &quot;&quot; when they were.</p>
+</section>
+<section class="symbol" id="ImageDiff.pixelCount">
+<h3><span class="kind">field</span> ImageDiff.pixelCount</h3>
+<pre class="signature"><code>public int pixelCount</code></pre>
+<p>How many pixels were compared.</p>
+</section>
+<section class="symbol" id="ImageDiff.changedPixels">
+<h3><span class="kind">field</span> ImageDiff.changedPixels</h3>
+<pre class="signature"><code>public int changedPixels</code></pre>
+<p>How many pixels have a channel that differs by more than <code>tolerance</code>.</p>
+</section>
+<section class="symbol" id="ImageDiff.maxChannelDelta">
+<h3><span class="kind">field</span> ImageDiff.maxChannelDelta</h3>
+<pre class="signature"><code>public int maxChannelDelta</code></pre>
+<p>The largest difference in any one channel, 0 to 255.</p>
+</section>
+<section class="symbol" id="ImageDiff.meanAbsoluteError">
+<h3><span class="kind">field</span> ImageDiff.meanAbsoluteError</h3>
+<pre class="signature"><code>public double meanAbsoluteError</code></pre>
+<p>The mean absolute difference over every channel of every compared pixel, 0 to 255.</p>
+</section>
+<section class="symbol" id="ImageDiff.tolerance">
+<h3><span class="kind">field</span> ImageDiff.tolerance</h3>
+<pre class="signature"><code>public int tolerance</code></pre>
+<p>The difference each channel was allowed, 0 to 255.</p>
+</section>
+<section class="symbol" id="ImageDiff.ImageDiff">
+<h3><span class="kind">constructor</span> ImageDiff.ImageDiff</h3>
+<pre class="signature"><code>public ImageDiff(bool comparable, string error, int pixelCount, int changedPixels, int maxChannelDelta, double meanAbsoluteError, int tolerance)</code></pre>
+<p>Records the figures of a comparison; <code>Image.diff</code> and <code>Image.diffRegion</code> make these.</p>
+</section>
+<section class="symbol" id="ImageDiff.incompatible">
+<h3><span class="kind">method</span> ImageDiff.incompatible</h3>
+<pre class="signature"><code>class ImageDiff incompatible(string error)</code></pre>
+<p>A result for images that could not be compared.</p>
+<h4>Returns</h4>
+<p>a result with <code>comparable</code> false, every figure 0 and the given <code>error</code></p>
+</section>
+<section class="symbol" id="ImageDiff.matches">
+<h3><span class="kind">method</span> ImageDiff.matches</h3>
+<pre class="signature"><code>public bool matches()</code></pre>
+<p>Whether the images were compared and no pixel exceeded the tolerance.</p>
+<h4>Returns</h4>
+<p>false when <code>comparable</code> is false or <code>changedPixels</code> is not 0</p>
+</section>
+<section class="symbol" id="ImageDiff.exact">
+<h3><span class="kind">method</span> ImageDiff.exact</h3>
+<pre class="signature"><code>public bool exact()</code></pre>
+<p>Whether the images were compared and every channel is identical.</p>
+<h4>Returns</h4>
+<p>true only when no channel differs at all, whatever the tolerance</p>
+</section>
+</section>
+<section class="symbol" id="Image">
+<h2><span class="kind">class</span> Image</h2>
+<pre class="signature"><code>class Image</code></pre>
+<p>An RGBA8 raster: <code>width * height</code> pixels, top row first, four bytes per pixel in the order red, green, blue, alpha, with straight alpha.</p>
+<p>An image is either the empty image, 0 x 0 with no pixels, or 1 to 2,147,483,647 pixels on each side with at most 268,435,200 pixels in all, so its bytes stay under 1 GiB. A new image is transparent black. Single pixel methods throw &quot;Image pixel out of bounds: (x, y) in W x H&quot; for a pixel outside the image; methods that take a rectangle clip it or return false, as each says. A method that returns an <code>Image</code> returns a new image with its own pixels, except <code>oriented</code>, which can return this one.</p>
+<p>Dirty tracking, off by default, records the box around the pixels that typed writes changed, optionally split into column bands, so that a consumer such as a GPU upload copies only what changed.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+Image canvas = Image(8, 4);
+canvas.fill(RGBA(255, 255, 255));
+canvas.fillRect(2, 1, 3, 2, RGBA(255, 0, 0));
+canvas.compositePixel(0, 0, RGBA(0, 0, 255, 128));
+if (canvas.pixel(3, 1) != RGBA(255, 0, 0)) { return 1; }
+if (canvas.pixel(0, 0) != RGBA(127, 127, 255)) { return 1; }
+Image turned = canvas.oriented(6);
+if (turned.width != 4 || turned.height != 8 || turned.pixel(3, 0) != canvas.pixel(0, 0)) { return 1; }</code></pre>
+<section class="symbol" id="Image.width">
+<h3><span class="kind">field</span> Image.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The number of columns; 0 for the empty image.</p>
+<p>Treat it as read-only: the pixel buffer was sized from it.</p>
+</section>
+<section class="symbol" id="Image.height">
+<h3><span class="kind">field</span> Image.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The number of rows; 0 for the empty image.</p>
+<p>Treat it as read-only: the pixel buffer was sized from it.</p>
+</section>
+<section class="symbol" id="Image.data">
+<h3><span class="kind">field</span> Image.data</h3>
+<pre class="signature"><code>public unsigned char* data</code></pre>
+<p>The pixels as <code>width * height * 4</code> bytes, or null for the empty image.</p>
+<p>The typed methods are the normal interface; this pointer lets codec, GPU and verifier code read and write the raster without copying. Writes through it are not seen by dirty tracking, so report them with <code>markDirty</code>. The image owns the buffer and frees it when it is destroyed: do not keep the pointer longer than the image.</p>
+</section>
+<section class="symbol" id="Image.Image">
+<h3><span class="kind">constructor</span> Image.Image</h3>
+<pre class="signature"><code>public Image(int width, int height)</code></pre>
+<p>Makes a transparent black image of the given size.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>the columns; 0, with a height of 0, makes the empty image</dd>
+<dt><code>height</code></dt><dd>the rows</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dimensions out of range: &lt;width&gt; x &lt;height&gt;&quot; when the size is not 0 x 0 and fails <code>validDimensions</code></li>
+<li>&quot;Image: cannot allocate &lt;count&gt; pixel bytes&quot; when the pixels cannot be allocated</li>
+</ul>
+<p class="see">See also: <a href="../../Media/Image/Pixels.html#Image.tryCreate"><code>tryCreate</code></a></p>
+</section>
+<section class="symbol" id="Image.empty">
+<h3><span class="kind">method</span> Image.empty</h3>
+<pre class="signature"><code>class Image empty()</code></pre>
+<p>The empty image: 0 x 0, with no pixels.</p>
+<h4>Returns</h4>
+<p>a new empty image</p>
+</section>
+<section class="symbol" id="Image.tryCreate">
+<h3><span class="kind">method</span> Image.tryCreate</h3>
+<pre class="signature"><code>class Image? tryCreate(int width, int height)</code></pre>
+<p>Makes a transparent black image, or reports failure without throwing.</p>
+<p>Decoders of untrusted data use it so that a size the host cannot hold is a result, not an exception. No partly made image escapes.</p>
+<h4>Returns</h4>
+<p>the image, or null when the size fails <code>validDimensions</code> (0 x 0 included) or the pixels cannot be allocated</p>
+</section>
+<section class="symbol" id="Image.validDimensions">
+<h3><span class="kind">method</span> Image.validDimensions</h3>
+<pre class="signature"><code>class bool validDimensions(long long width, long long height)</code></pre>
+<p>Whether an image of this size can exist.</p>
+<p>Each side must be 1 to 2,147,483,647 pixels and the area at most 268,435,200 pixels, (1 GiB - 1024) / 4, which leaves every encoded form of the image room to fit a <code>Bytes</code>.</p>
+<h4>Returns</h4>
+<p>false for any side below 1, so also for 0 x 0</p>
+</section>
+<section class="symbol" id="Image.area">
+<h3><span class="kind">method</span> Image.area</h3>
+<pre class="signature"><code>public int area()</code></pre>
+<p>The number of pixels.</p>
+<h4>Returns</h4>
+<p><code>width * height</code>; 0 for the empty image</p>
+</section>
+<section class="symbol" id="Image.isEmpty">
+<h3><span class="kind">method</span> Image.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p>Whether this is the 0 x 0 image.</p>
+<h4>Returns</h4>
+<p>true when it has no pixels</p>
+</section>
+<section class="symbol" id="Image.trackDirty">
+<h3><span class="kind">method</span> Image.trackDirty</h3>
+<pre class="signature"><code>public void trackDirty(bool enabled, int bands = 1)</code></pre>
+<p>Starts or stops recording which pixels typed writes change, and clears the record.</p>
+<p>While it is on, <code>setPixel</code>, <code>setRGBA</code>, <code>fillRect</code> and the other typed writes widen the box that <code>dirtyLeft</code>, <code>dirtyTop</code>, <code>dirtyWidth</code> and <code>dirtyHeight</code> report. Writes straight to <code>data</code> are not seen: report them with <code>markDirty</code>. With several bands, the columns are split into that many equal bands and each keeps its own row range, so writes far apart are reported as several small boxes through <code>dirtyRegionCount</code> and <code>dirtyRegionX</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>enabled</code></dt><dd>true to record writes</dd>
+<dt><code>bands</code></dt><dd>the number of column bands, 1 to 64; tracking off, or more bands than columns, keeps one</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.trackDirty: bands out of range&quot; when <code>bands</code> is below 1 or above 64</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+Image frame = Image(100, 10);
+frame.trackDirty(true, 4);
+frame.setRGBA(5, 2, 255, 0, 0);
+frame.setRGBA(90, 7, 0, 255, 0);
+if (frame.dirtyLeft() != 5 || frame.dirtyWidth() != 86 || frame.dirtyRegionCount() != 2) { return 1; }
+if (frame.dirtyRegionX(0) != 5 || frame.dirtyRegionWidth(0) != 20) { return 1; }
+if (frame.dirtyRegionX(1) != 75 || frame.dirtyRegionWidth(1) != 16 || frame.dirtyRegionY(1) != 7) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Image.clearDirty">
+<h3><span class="kind">method</span> Image.clearDirty</h3>
+<pre class="signature"><code>public void clearDirty()</code></pre>
+<p>Empties the record of changed pixels; tracking stays on or off as it was.</p>
+</section>
+<section class="symbol" id="Image.dirtyRegionCount">
+<h3><span class="kind">method</span> Image.dirtyRegionCount</h3>
+<pre class="signature"><code>public int dirtyRegionCount()</code></pre>
+<p>How many column bands hold recorded changes.</p>
+<p>Each one is a box to upload or restore, read with <code>dirtyRegionX</code>, <code>dirtyRegionY</code>, <code>dirtyRegionWidth</code> and <code>dirtyRegionHeight</code>.</p>
+<h4>Returns</h4>
+<p>0 when nothing changed, otherwise 1 up to the band count given to <code>trackDirty</code></p>
+</section>
+<section class="symbol" id="Image.dirtyRegionX">
+<h3><span class="kind">method</span> Image.dirtyRegionX</h3>
+<pre class="signature"><code>public int dirtyRegionX(int index)</code></pre>
+<p>The left column of one changed band's box.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>which changed band, from 0 (the leftmost) to <code>dirtyRegionCount() - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the band's left edge, or the first changed column if that is further right</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dirty region index out of range: &lt;index&gt;&quot; when <code>index</code> is not below <code>dirtyRegionCount()</code></li>
+</ul>
+</section>
+<section class="symbol" id="Image.dirtyRegionY">
+<h3><span class="kind">method</span> Image.dirtyRegionY</h3>
+<pre class="signature"><code>public int dirtyRegionY(int index)</code></pre>
+<p>The top changed row within one band.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>which changed band, from 0 (the leftmost) to <code>dirtyRegionCount() - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the row</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dirty region index out of range: &lt;index&gt;&quot; when <code>index</code> is not below <code>dirtyRegionCount()</code></li>
+</ul>
+</section>
+<section class="symbol" id="Image.dirtyRegionWidth">
+<h3><span class="kind">method</span> Image.dirtyRegionWidth</h3>
+<pre class="signature"><code>public int dirtyRegionWidth(int index)</code></pre>
+<p>The width of one changed band's box, clipped to the box around every change.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>which changed band, from 0 (the leftmost) to <code>dirtyRegionCount() - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the width in pixels</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dirty region index out of range: &lt;index&gt;&quot; when <code>index</code> is not below <code>dirtyRegionCount()</code></li>
+</ul>
+</section>
+<section class="symbol" id="Image.dirtyRegionHeight">
+<h3><span class="kind">method</span> Image.dirtyRegionHeight</h3>
+<pre class="signature"><code>public int dirtyRegionHeight(int index)</code></pre>
+<p>The number of rows from one band's top changed row to its bottom one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>which changed band, from 0 (the leftmost) to <code>dirtyRegionCount() - 1</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the height in pixels</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dirty region index out of range: &lt;index&gt;&quot; when <code>index</code> is not below <code>dirtyRegionCount()</code></li>
+</ul>
+</section>
+<section class="symbol" id="Image.hasDirty">
+<h3><span class="kind">method</span> Image.hasDirty</h3>
+<pre class="signature"><code>public bool hasDirty()</code></pre>
+<p>Whether any change was recorded since tracking started or was cleared.</p>
+<h4>Returns</h4>
+<p>false while tracking is off, since nothing is recorded</p>
+</section>
+<section class="symbol" id="Image.dirtyLeft">
+<h3><span class="kind">method</span> Image.dirtyLeft</h3>
+<pre class="signature"><code>public int dirtyLeft()</code></pre>
+<p>The left column of the box around every recorded change.</p>
+<h4>Returns</h4>
+<p>the column, or 0 when nothing changed</p>
+</section>
+<section class="symbol" id="Image.dirtyTop">
+<h3><span class="kind">method</span> Image.dirtyTop</h3>
+<pre class="signature"><code>public int dirtyTop()</code></pre>
+<p>The top row of the box around every recorded change.</p>
+<h4>Returns</h4>
+<p>the row, or 0 when nothing changed</p>
+</section>
+<section class="symbol" id="Image.dirtyWidth">
+<h3><span class="kind">method</span> Image.dirtyWidth</h3>
+<pre class="signature"><code>public int dirtyWidth()</code></pre>
+<p>The width of the box around every recorded change.</p>
+<h4>Returns</h4>
+<p>the width in pixels, or 0 when nothing changed</p>
+</section>
+<section class="symbol" id="Image.dirtyHeight">
+<h3><span class="kind">method</span> Image.dirtyHeight</h3>
+<pre class="signature"><code>public int dirtyHeight()</code></pre>
+<p>The height of the box around every recorded change.</p>
+<h4>Returns</h4>
+<p>the height in pixels, or 0 when nothing changed</p>
+</section>
+<section class="symbol" id="Image.markDirty">
+<h3><span class="kind">method</span> Image.markDirty</h3>
+<pre class="signature"><code>public void markDirty(int x, int y, int width, int height)</code></pre>
+<p>Records a rectangle as changed, for writes made straight to <code>data</code>.</p>
+<p>The rectangle is clipped to the image. It does nothing while tracking is off or when the clipped rectangle is empty.</p>
+</section>
+<section class="symbol" id="Image.copyRegionFrom">
+<h3><span class="kind">method</span> Image.copyRegionFrom</h3>
+<pre class="signature"><code>public bool copyRegionFrom(Image source, int x, int y, int width, int height)</code></pre>
+<p>Copies a rectangle from another image of the same size to the same place in this one, as a working raster restores its saved background.</p>
+<p>The rectangle is recorded as changed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>an image with this image's width and height</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, changing nothing, when <code>source</code> is null or another size or the rectangle is empty or not inside the image</p>
+</section>
+<section class="symbol" id="Image.containsRegion">
+<h3><span class="kind">method</span> Image.containsRegion</h3>
+<pre class="signature"><code>public bool containsRegion(int x, int y, int width, int height)</code></pre>
+<p>Whether a rectangle is not empty and lies inside the image.</p>
+<h4>Returns</h4>
+<p>false when the width or height is 0 or less, or a corner is outside</p>
+</section>
+<section class="symbol" id="Image.pixel">
+<h3><span class="kind">method</span> Image.pixel</h3>
+<pre class="signature"><code>public RGBA pixel(int x, int y)</code></pre>
+<p>The colour of one pixel.</p>
+<h4>Returns</h4>
+<p>a new <code>RGBA</code>; changing it does not change the image</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image pixel out of bounds: (&lt;x&gt;, &lt;y&gt;) in &lt;width&gt; x &lt;height&gt;&quot; when the pixel is outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="Image.setPixel">
+<h3><span class="kind">method</span> Image.setPixel</h3>
+<pre class="signature"><code>public void setPixel(int x, int y, RGBA color)</code></pre>
+<p>Replaces one pixel, alpha included.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.setPixel: color is null&quot; when <code>color</code> is null</li>
+<li>&quot;Image pixel out of bounds: (&lt;x&gt;, &lt;y&gt;) in &lt;width&gt; x &lt;height&gt;&quot; when the pixel is outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="Image.setRGBA">
+<h3><span class="kind">method</span> Image.setRGBA</h3>
+<pre class="signature"><code>public void setRGBA(int x, int y, int red, int green, int blue, int alpha = 255)</code></pre>
+<p>Replaces one pixel with channel values, clamping each to 0..255.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>alpha</code></dt><dd>the opacity; the default 255 is opaque</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image pixel out of bounds: (&lt;x&gt;, &lt;y&gt;) in &lt;width&gt; x &lt;height&gt;&quot; when the pixel is outside the image</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fill">
+<h3><span class="kind">method</span> Image.fill</h3>
+<pre class="signature"><code>public void fill(RGBA color)</code></pre>
+<p>Replaces every pixel with one colour, alpha included.</p>
+<p>It does nothing to the empty image.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.fillRect: color is null&quot; when <code>color</code> is null and the image is not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.compositePixel">
+<h3><span class="kind">method</span> Image.compositePixel</h3>
+<pre class="signature"><code>public void compositePixel(int x, int y, RGBA color, double coverage = 1.0)</code></pre>
+<p>Draws a colour over one pixel with straight-alpha source-over blending.</p>
+<p>The colour's alpha times <code>coverage</code>, rounded to a byte, is its opacity, and the pixel keeps straight alpha. Nothing is allocated.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>coverage</code></dt><dd>how much of the pixel the colour covers, as from anti-aliasing; 0 or less (or NaN) leaves the pixel as it is, and 1 or more uses the colour's own alpha</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image pixel out of bounds: (&lt;x&gt;, &lt;y&gt;) in &lt;width&gt; x &lt;height&gt;&quot; when the pixel is outside the image, which is checked first</li>
+<li>&quot;Image.compositePixel: color is null&quot; when <code>color</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="Image.compositeImage">
+<h3><span class="kind">method</span> Image.compositeImage</h3>
+<pre class="signature"><code>public void compositeImage(Image source, int left, int top)</code></pre>
+<p>Draws another image over this one with source-over blending, its top-left pixel at (left, top), clipped to this image.</p>
+<p>Each source pixel is blended as <code>compositePixel</code> blends it, so this image keeps its own alpha under translucent pixels; fully transparent source pixels are skipped. Nothing is allocated.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>left</code></dt><dd>the column of the source's left edge; it may be negative</dd>
+<dt><code>top</code></dt><dd>the row of the source's top edge; it may be negative</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.compositeImage: source is null&quot; when <code>source</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="Image.tintCoverage">
+<h3><span class="kind">method</span> Image.tintCoverage</h3>
+<pre class="signature"><code>public void tintCoverage(RGBA color)</code></pre>
+<p>Turns a coverage mask, such as a rendered glyph, into colour in place.</p>
+<p>Every pixel takes the colour's red, green and blue, and its alpha becomes its old alpha scaled by the colour's alpha.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.tintCoverage: color is null&quot; when <code>color</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="Image.mixPixel">
+<h3><span class="kind">method</span> Image.mixPixel</h3>
+<pre class="signature"><code>public void mixPixel(int x, int y, RGBA color, double weight)</code></pre>
+<p>Crossfades one pixel toward a colour.</p>
+<p>It interpolates in premultiplied alpha and stores straight RGBA, so unlike <code>compositePixel</code> it moves the pixel's alpha toward the colour's as well. A result with no alpha is stored as transparent black.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>weight</code></dt><dd>how much of <code>color</code> to take, from 0 (none) to 1 (all of it)</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image pixel out of bounds: (&lt;x&gt;, &lt;y&gt;) in &lt;width&gt; x &lt;height&gt;&quot; when the pixel is outside the image, which is checked first</li>
+<li>&quot;Image.mixPixel: invalid color or weight&quot; when <code>color</code> is null or <code>weight</code> is outside 0..1 or NaN</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fadeRegion">
+<h3><span class="kind">method</span> Image.fadeRegion</h3>
+<pre class="signature"><code>public bool fadeRegion(Image? background, int x, int y, double opacity)</code></pre>
+<p>Fades a rectangle against a saved background of the same size.</p>
+<p>Each pixel becomes a premultiplied-alpha mix of its current value, weighted by <code>opacity</code>, and the background's, weighted by <code>1 - opacity</code>; a fully transparent result is stored as transparent black. The rectangle is recorded as changed. Nothing is allocated.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>background</code></dt><dd>the saved pixels, for example from <code>crop</code>; its size is the rectangle's</dd>
+<dt><code>opacity</code></dt><dd>0 restores the background and 1 keeps the current pixels</dd>
+</dl>
+<h4>Returns</h4>
+<p>false, changing nothing, when <code>background</code> is null, <code>opacity</code> is outside 0..1 or the rectangle does not fit inside the image</p>
+</section>
+<section class="symbol" id="Image.fillRect">
+<h3><span class="kind">method</span> Image.fillRect</h3>
+<pre class="signature"><code>public void fillRect(int x, int y, int width, int height, RGBA color)</code></pre>
+<p>Replaces every pixel of a rectangle with one colour, alpha included, clipped to the image.</p>
+<p>An empty or disjoint rectangle does nothing. One row is painted and then copied, without a check or an allocation per pixel.</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.fillRect: color is null&quot; when <code>color</code> is null and the clipped rectangle is not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fillRoundedRect">
+<h3><span class="kind">method</span> Image.fillRoundedRect</h3>
+<pre class="signature"><code>public void fillRoundedRect(double x, double y, double width, double height, double radius, RGBA color)</code></pre>
+<p>Fills a rounded rectangle with analytical signed-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image.</p>
+<p>Non-finite arguments, non-positive sizes, zero alpha and rectangles outside the image do nothing. Corner radii are clamped to half of the shorter side. Interior spans away from anti-aliased edges and corners are written directly without per-pixel distance evaluation.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the left edge in pixel coordinates</dd>
+<dt><code>y</code></dt><dd>the top edge in pixel coordinates</dd>
+<dt><code>width</code></dt><dd>the rectangle width in pixels</dd>
+<dt><code>height</code></dt><dd>the rectangle height in pixels</dd>
+<dt><code>radius</code></dt><dd>the corner radius in pixels; negative values act as 0</dd>
+<dt><code>color</code></dt><dd>the straight-alpha fill colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.fillRoundedRect: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+Image canvas = Image(32, 32);
+canvas.fill(RGBA(0, 0, 0, 255));
+canvas.fillRoundedRect(2.0, 2.0, 28.0, 28.0, 6.0, RGBA(255, 255, 255, 255));
+canvas.strokeRoundedRect(2.0, 2.0, 28.0, 28.0, 6.0, 2.0, RGBA(255, 0, 0, 255));
+canvas.fillCircle(16.0, 16.0, 6.0, RGBA(0, 255, 0, 255));
+canvas.strokeCircle(16.0, 16.0, 10.0, 2.0, RGBA(0, 0, 255, 255));
+canvas.strokeArc(16.0, 16.0, 12.0, 0.0, 1.57079632679, 2.0, RGBA(255, 255, 0, 255));
+canvas.drawLine(4.0, 4.0, 28.0, 28.0, 2.0, RGBA(255, 0, 255, 255));
+canvas.fillTriangle(16.0, 6.0, 24.0, 22.0, 8.0, 22.0, RGBA(0, 255, 255, 255));
+if (canvas.pixel(16, 16).green != 255) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Image.strokeRoundedRect">
+<h3><span class="kind">method</span> Image.strokeRoundedRect</h3>
+<pre class="signature"><code>public void strokeRoundedRect(double x, double y, double width, double height, double radius, double strokeWidth, RGBA color)</code></pre>
+<p>Strokes a rounded rectangle outline with analytical signed-distance anti-aliasing, centered on the rectangle's boundary and clipped to the image.</p>
+<p>Non-finite arguments, non-positive sizes or stroke widths, zero alpha and outlines outside the image do nothing. Corner radii are clamped to half of the shorter side.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the left edge in pixel coordinates</dd>
+<dt><code>y</code></dt><dd>the top edge in pixel coordinates</dd>
+<dt><code>width</code></dt><dd>the rectangle width in pixels</dd>
+<dt><code>height</code></dt><dd>the rectangle height in pixels</dd>
+<dt><code>radius</code></dt><dd>the corner radius in pixels; negative values act as 0</dd>
+<dt><code>strokeWidth</code></dt><dd>the outline width in pixels, centered on the boundary</dd>
+<dt><code>color</code></dt><dd>the straight-alpha stroke colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.strokeRoundedRect: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.strokeRoundedRectInset">
+<h3><span class="kind">method</span> Image.strokeRoundedRectInset</h3>
+<pre class="signature"><code>public void strokeRoundedRectInset(double x, double y, double w, double h, double radius, double thickness, RGBA color)</code></pre>
+<p>Strokes an inset rounded-rectangle border with analytical signed-distance anti-aliasing strictly inside <code>[x, x + w) x [y, y + h)</code>.</p>
+<p>Unlike <code>strokeRoundedRect</code>, which centers the stroke on the boundary, this method keeps the outer edge flush with <code>(x, y, w, h)</code> and grows the border inward by <code>thickness</code>, reducing the inner corner radius to <code>max(0, radius - thickness)</code>. When <code>thickness</code> reaches half of the shorter side, the rounded rectangle is filled solidly. Non-finite arguments, non-positive sizes or thicknesses, zero alpha and rectangles outside the image do nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the outer left edge in pixel coordinates</dd>
+<dt><code>y</code></dt><dd>the outer top edge in pixel coordinates</dd>
+<dt><code>w</code></dt><dd>the outer rectangle width in pixels</dd>
+<dt><code>h</code></dt><dd>the outer rectangle height in pixels</dd>
+<dt><code>radius</code></dt><dd>the outer corner radius in pixels; negative values act as 0</dd>
+<dt><code>thickness</code></dt><dd>the inward border thickness in pixels</dd>
+<dt><code>color</code></dt><dd>the straight-alpha border colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.strokeRoundedRectInset: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+
+Image canvas = Image(24, 24);
+canvas.fill(RGBA(0, 0, 0, 255));
+canvas.strokeRoundedRectInset(4.0, 4.0, 16.0, 16.0, 4.0, 2.0, RGBA(255, 0, 0, 255));
+if (canvas.pixel(3, 12).red != 0 || canvas.pixel(4, 12).red != 255 || canvas.pixel(12, 12).red != 0) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Image.fillCircle">
+<h3><span class="kind">method</span> Image.fillCircle</h3>
+<pre class="signature"><code>public void fillCircle(double cx, double cy, double radius, RGBA color)</code></pre>
+<p>Fills a circle with analytical signed-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image.</p>
+<p>Non-finite arguments, non-positive radii, zero alpha and circles outside the image do nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>cx</code></dt><dd>the centre column in pixel coordinates</dd>
+<dt><code>cy</code></dt><dd>the centre row in pixel coordinates</dd>
+<dt><code>radius</code></dt><dd>the radius in pixels</dd>
+<dt><code>color</code></dt><dd>the straight-alpha fill colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.fillCircle: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.strokeCircle">
+<h3><span class="kind">method</span> Image.strokeCircle</h3>
+<pre class="signature"><code>public void strokeCircle(double cx, double cy, double radius, double strokeWidth, RGBA color)</code></pre>
+<p>Strokes a circle outline with analytical signed-distance anti-aliasing, centered on <code>radius</code> and clipped to the image.</p>
+<p>Non-finite arguments, non-positive radii or stroke widths, zero alpha and rings outside the image do nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>cx</code></dt><dd>the centre column in pixel coordinates</dd>
+<dt><code>cy</code></dt><dd>the centre row in pixel coordinates</dd>
+<dt><code>radius</code></dt><dd>the centreline radius in pixels</dd>
+<dt><code>strokeWidth</code></dt><dd>the ring thickness in pixels</dd>
+<dt><code>color</code></dt><dd>the straight-alpha stroke colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.strokeCircle: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.strokeArc">
+<h3><span class="kind">method</span> Image.strokeArc</h3>
+<pre class="signature"><code>public void strokeArc(double cx, double cy, double radius, double startAngle, double endAngle, double strokeWidth, RGBA color)</code></pre>
+<p>Strokes a circular arc with analytical signed-distance anti-aliasing and rounded endcaps, clipped to the image.</p>
+<p>Angles are in radians using standard <code>atan2</code> semantics: 0 points right and positive angles sweep toward positive y. The arc spans <code>endAngle - startAngle</code>; sweeps of magnitude <code>2 * pi</code> or more draw a full circle, and a zero sweep does nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>cx</code></dt><dd>the centre column in pixel coordinates</dd>
+<dt><code>cy</code></dt><dd>the centre row in pixel coordinates</dd>
+<dt><code>radius</code></dt><dd>the centreline radius in pixels</dd>
+<dt><code>startAngle</code></dt><dd>the starting angle in radians</dd>
+<dt><code>endAngle</code></dt><dd>the ending angle in radians</dd>
+<dt><code>strokeWidth</code></dt><dd>the arc thickness in pixels</dd>
+<dt><code>color</code></dt><dd>the straight-alpha stroke colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.strokeArc: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.drawLine">
+<h3><span class="kind">method</span> Image.drawLine</h3>
+<pre class="signature"><code>public void drawLine(double x0, double y0, double x1, double y1, double strokeWidth, RGBA color)</code></pre>
+<p>Draws an anti-aliased line segment with round endcaps using an analytical capsule signed-distance field, clipped to the image.</p>
+<p>When both endpoints coincide, a circle of radius <code>strokeWidth / 2</code> is drawn. Non-finite arguments, non-positive stroke widths, zero alpha and segments outside the image do nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x0</code></dt><dd>the start column in pixel coordinates</dd>
+<dt><code>y0</code></dt><dd>the start row in pixel coordinates</dd>
+<dt><code>x1</code></dt><dd>the end column in pixel coordinates</dd>
+<dt><code>y1</code></dt><dd>the end row in pixel coordinates</dd>
+<dt><code>strokeWidth</code></dt><dd>the line thickness in pixels</dd>
+<dt><code>color</code></dt><dd>the straight-alpha stroke colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.drawLine: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fillTriangle">
+<h3><span class="kind">method</span> Image.fillTriangle</h3>
+<pre class="signature"><code>public void fillTriangle(double x0, double y0, double x1, double y1, double x2, double y2, RGBA color)</code></pre>
+<p>Fills a triangle with analytical edge-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image.</p>
+<p>Both clockwise and counter-clockwise vertex orders are accepted. Non-finite coordinates, zero-area triangles, zero alpha and triangles outside the image do nothing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x0</code></dt><dd>the first vertex column in pixel coordinates</dd>
+<dt><code>y0</code></dt><dd>the first vertex row in pixel coordinates</dd>
+<dt><code>x1</code></dt><dd>the second vertex column in pixel coordinates</dd>
+<dt><code>y1</code></dt><dd>the second vertex row in pixel coordinates</dd>
+<dt><code>x2</code></dt><dd>the third vertex column in pixel coordinates</dd>
+<dt><code>y2</code></dt><dd>the third vertex row in pixel coordinates</dd>
+<dt><code>color</code></dt><dd>the straight-alpha fill colour</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image.fillTriangle: color is null&quot; when <code>color</code> is null and the clipped bounds are not empty</li>
+</ul>
+</section>
+<section class="symbol" id="Image.tryCopyPackedRgba">
+<h3><span class="kind">method</span> Image.tryCopyPackedRgba</h3>
+<pre class="signature"><code>public bool tryCopyPackedRgba(const void* source, unsigned long long byteCount)</code></pre>
+<p>Replaces every pixel from a native buffer of tightly packed straight RGBA.</p>
+<p>It is for codec and GPU boundaries. The buffer is only read, and a <code>source</code> equal to <code>data</code> copies nothing. A partial buffer is refused and never changes the image. The whole image is recorded as changed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the bytes, borrowed for the call</dd>
+<dt><code>byteCount</code></dt><dd>the buffer's size, which must be <code>width * height * 4</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>false, changing nothing, when <code>source</code> is null or <code>byteCount</code> is wrong; on the empty image, true only for a null source and a count of 0</p>
+</section>
+<section class="symbol" id="Image.tryCopyPackedRgbaBytes">
+<h3><span class="kind">method</span> Image.tryCopyPackedRgbaBytes</h3>
+<pre class="signature"><code>public bool tryCopyPackedRgbaBytes(Bytes pixels)</code></pre>
+<p>Replaces every pixel from bytes of tightly packed straight RGBA.</p>
+<h4>Returns</h4>
+<p>false, changing nothing, when <code>pixels</code> is null or its length is not <code>width * height * 4</code>; on the empty image, true only for empty bytes</p>
+</section>
+<section class="symbol" id="Image.tryCopyPremultipliedRgba">
+<h3><span class="kind">method</span> Image.tryCopyPremultipliedRgba</h3>
+<pre class="signature"><code>public bool tryCopyPremultipliedRgba(const void* source, unsigned long long byteCount)</code></pre>
+<p>Replaces every pixel from a native buffer of premultiplied RGBA, converting it to straight alpha.</p>
+<p>Each colour channel is divided by alpha with rounding. A pixel with alpha 0 becomes transparent black, and a channel above its alpha, which premultiplied data cannot hold, saturates at 255.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>source</code></dt><dd>the bytes, borrowed for the call</dd>
+<dt><code>byteCount</code></dt><dd>the buffer's size, which must be <code>width * height * 4</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>false, changing nothing, when <code>source</code> is null or <code>byteCount</code> is wrong</p>
+<p class="see">See also: <a href="../../Media/Image/Pixels.html#Image.tryCopyPackedRgba"><code>tryCopyPackedRgba</code></a></p>
+</section>
+<section class="symbol" id="Image.crop">
+<h3><span class="kind">method</span> Image.crop</h3>
+<pre class="signature"><code>public Image crop(int x, int y, int width, int height)</code></pre>
+<p>A copy of a rectangle of the image.</p>
+<h4>Returns</h4>
+<p>a new image of <code>width</code> x <code>height</code>, or the empty image when the rectangle is empty or not inside this one</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image: cannot allocate &lt;count&gt; pixel bytes&quot; when the copy cannot be allocated</li>
+</ul>
+</section>
+<section class="symbol" id="Image.oriented">
+<h3><span class="kind">method</span> Image.oriented</h3>
+<pre class="signature"><code>public Image oriented(int exifOrientation)</code></pre>
+<p>The image turned and mirrored as an EXIF orientation asks, so that it displays upright.</p>
+<p>Orientations 5 to 8 swap the width and height. Pixels are copied without an allocation per pixel.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>exifOrientation</code></dt><dd>the EXIF value: 1 upright, 2 mirrored left to right, 3 turned 180 degrees, 4 mirrored top to bottom, 5 transposed, 6 to be turned 90 degrees clockwise, 7 transversed, 8 to be turned 90 degrees counterclockwise</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image, or this image itself, not a copy, when it is empty or the orientation is 1 or outside 1..8</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image: cannot allocate &lt;count&gt; pixel bytes&quot; when the new image cannot be allocated</li>
+</ul>
+</section>
+<section class="symbol" id="Image.scaled">
+<h3><span class="kind">method</span> Image.scaled</h3>
+<pre class="signature"><code>public Image scaled(int targetWidth, int targetHeight)</code></pre>
+<p>A copy resampled bilinearly to exactly the given size.</p>
+<p>The aspect ratio is not kept. Channels, alpha included, are interpolated as stored, without premultiplying.</p>
+<h4>Returns</h4>
+<p>a new image, a plain copy when the size is unchanged, or the empty image when this one is empty or the size fails <code>validDimensions</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image: cannot allocate &lt;count&gt; pixel bytes&quot; when the new image cannot be allocated</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fitAspect">
+<h3><span class="kind">method</span> Image.fitAspect</h3>
+<pre class="signature"><code>public Image fitAspect(int tileSize)</code></pre>
+<p>The whole image scaled bilinearly into a square tile, keeping its aspect ratio, for an atlas cell.</p>
+<p>The scaled image sits in the tile's top-left corner. The rest of the tile repeats its last column and row, so sampling across the cell's edge finds no seam.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tileSize</code></dt><dd>the tile's width and height in pixels</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>tileSize</code> x <code>tileSize</code> image, or the empty image when this one is empty or <code>tileSize</code> is 0 or less</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dimensions out of range: &lt;size&gt; x &lt;size&gt;&quot; when <code>tileSize</code> is too large for an image</li>
+</ul>
+</section>
+<section class="symbol" id="Image.fitSquare">
+<h3><span class="kind">method</span> Image.fitSquare</h3>
+<pre class="signature"><code>public Image fitSquare(int tileSize)</code></pre>
+<p>The centre square of the image, scaled by nearest neighbour into a square tile.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tileSize</code></dt><dd>the tile's width and height in pixels</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>tileSize</code> x <code>tileSize</code> image, or the empty image when this one is empty or <code>tileSize</code> is 0 or less</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Image dimensions out of range: &lt;size&gt; x &lt;size&gt;&quot; when <code>tileSize</code> is too large for an image</li>
+</ul>
+</section>
+<section class="symbol" id="Image.padded">
+<h3><span class="kind">method</span> Image.padded</h3>
+<pre class="signature"><code>public Image padded(int left, int top, int right, int bottom, RGBA color)</code></pre>
+<p>A copy with a border of one colour added to each side.</p>
+<p>The original's pixels are copied exactly. Padding of 0 on every side still returns a separate copy.</p>
+<h4>Returns</h4>
+<p>the new image, or the empty image when this one is empty, a side is negative, <code>color</code> is null or the result fails <code>validDimensions</code></p>
+</section>
+<section class="symbol" id="Image.diff">
+<h3><span class="kind">method</span> Image.diff</h3>
+<pre class="signature"><code>public ImageDiff diff(Image other, int tolerance = 0)</code></pre>
+<p>Compares this image with another of the same size, channel by channel.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tolerance</code></dt><dd>how much a channel may differ before its pixel counts as changed, clamped to 0..255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the comparison; it is not comparable, with the error &quot;other image is null&quot; or &quot;image dimensions differ: &lt;w&gt;x&lt;h&gt; vs &lt;w&gt;x&lt;h&gt;&quot;, when <code>other</code> is null or another size</p>
+</section>
+<section class="symbol" id="Image.diffRegion">
+<h3><span class="kind">method</span> Image.diffRegion</h3>
+<pre class="signature"><code>public ImageDiff diffRegion(Image other, int x, int y, int otherX, int otherY, int width, int height, int tolerance = 0)</code></pre>
+<p>Compares a rectangle of this image with a rectangle of the same size in another image.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the left column of the rectangle in this image</dd>
+<dt><code>y</code></dt><dd>the top row of the rectangle in this image</dd>
+<dt><code>otherX</code></dt><dd>the left column of the rectangle in <code>other</code></dd>
+<dt><code>otherY</code></dt><dd>the top row of the rectangle in <code>other</code></dd>
+<dt><code>tolerance</code></dt><dd>how much a channel may differ before its pixel counts as changed, clamped to 0..255</dd>
+</dl>
+<h4>Returns</h4>
+<p>the comparison; it is not comparable, with the error &quot;other image is null&quot; or &quot;comparison region is out of bounds&quot;, when <code>other</code> is null or either rectangle is empty or does not fit</p>
+</section>
+</section>
+<section class="symbol" id="ImageLoad">
+<h2><span class="kind">class</span> ImageLoad</h2>
+<pre class="signature"><code>class ImageLoad</code></pre>
+<p>The outcome of decoding a PPM or BMP: an image, or the reason there is none.</p>
+<p><code>ok()</code> is true when <code>image</code> is not empty and <code>error</code> is &quot;&quot;.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.Pixels;
+
+ImageLoad bad = ImageIO.decode(Bytes.fromString(&quot;GIF89a&quot;));
+if (bad.ok() || bad.error != &quot;unsupported image signature&quot; || !bad.image.isEmpty()) { return 1; }
+if (!ImageLoad.success(Image(1, 1)).ok() || ImageLoad(Image.empty(), &quot;&quot;).error != &quot;image is empty&quot;) { return 1; }</code></pre>
+<section class="symbol" id="ImageLoad.image">
+<h3><span class="kind">field</span> ImageLoad.image</h3>
+<pre class="signature"><code>public Image image</code></pre>
+<p>The decoded image; the empty image after a failure.</p>
+</section>
+<section class="symbol" id="ImageLoad.error">
+<h3><span class="kind">field</span> ImageLoad.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why decoding failed, or &quot;&quot; after success.</p>
+</section>
+<section class="symbol" id="ImageLoad.ImageLoad">
+<h3><span class="kind">constructor</span> ImageLoad.ImageLoad</h3>
+<pre class="signature"><code>public ImageLoad(Image image, string error)</code></pre>
+<p>Pairs an image with an error message, filling in what is missing.</p>
+<p>A null image becomes the empty image and a null error &quot;unknown image error&quot;. An empty image with an empty error gets the error &quot;image is empty&quot;, so it never reads as a success.</p>
+</section>
+<section class="symbol" id="ImageLoad.success">
+<h3><span class="kind">method</span> ImageLoad.success</h3>
+<pre class="signature"><code>class ImageLoad success(Image image)</code></pre>
+<p>A successful load.</p>
+<h4>Returns</h4>
+<p>a load holding <code>image</code>; an empty image still fails, with the error &quot;image is empty&quot;</p>
+</section>
+<section class="symbol" id="ImageLoad.failure">
+<h3><span class="kind">method</span> ImageLoad.failure</h3>
+<pre class="signature"><code>class ImageLoad failure(string error)</code></pre>
+<p>A failed load.</p>
+<h4>Returns</h4>
+<p>a load holding the empty image and <code>error</code></p>
+</section>
+<section class="symbol" id="ImageLoad.ok">
+<h3><span class="kind">method</span> ImageLoad.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the load produced an image.</p>
+<h4>Returns</h4>
+<p>true when <code>image</code> is not empty and <code>error</code> is &quot;&quot;</p>
+</section>
+</section>
+<section class="symbol" id="ImageFileRead">
+<h2><span class="kind">class</span> ImageFileRead</h2>
+<pre class="signature"><code>class ImageFileRead</code></pre>
+<p>The bytes of an image file, or the reason they could not be read.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;image-read-&quot;);
+if (directory.isEmpty()) { return 1; }
+ImageFileRead missing = ImageIO.readImageFile(f&quot;{directory}/none.ppm&quot;, &quot;PPM&quot;);
+bool ok = !missing.ok() &amp;&amp; missing.error == f&quot;cannot open PPM: {directory}/none.ppm&quot; &amp;&amp; missing.bytes.isEmpty();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="ImageFileRead.bytes">
+<h3><span class="kind">field</span> ImageFileRead.bytes</h3>
+<pre class="signature"><code>public Bytes bytes</code></pre>
+<p>The file's contents; empty after a failure.</p>
+</section>
+<section class="symbol" id="ImageFileRead.error">
+<h3><span class="kind">field</span> ImageFileRead.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why the read failed, or &quot;&quot; after success.</p>
+</section>
+<section class="symbol" id="ImageFileRead.ImageFileRead">
+<h3><span class="kind">constructor</span> ImageFileRead.ImageFileRead</h3>
+<pre class="signature"><code>public ImageFileRead(Bytes bytes, string error)</code></pre>
+<p>Pairs bytes with an error message; null bytes become empty bytes and a null error &quot;unknown image file error&quot;.</p>
+</section>
+<section class="symbol" id="ImageFileRead.success">
+<h3><span class="kind">method</span> ImageFileRead.success</h3>
+<pre class="signature"><code>class ImageFileRead success(Bytes bytes)</code></pre>
+<p>A successful read.</p>
+<h4>Returns</h4>
+<p>a read holding <code>bytes</code> and no error</p>
+</section>
+<section class="symbol" id="ImageFileRead.failure">
+<h3><span class="kind">method</span> ImageFileRead.failure</h3>
+<pre class="signature"><code>class ImageFileRead failure(string error)</code></pre>
+<p>A failed read.</p>
+<h4>Returns</h4>
+<p>a read holding empty bytes and <code>error</code></p>
+</section>
+<section class="symbol" id="ImageFileRead.ok">
+<h3><span class="kind">method</span> ImageFileRead.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the file was read.</p>
+<h4>Returns</h4>
+<p>true when <code>error</code> is &quot;&quot;; an empty file is a successful read</p>
+</section>
+</section>
+<section class="symbol" id="ImageBinary">
+<h2><span class="kind">class</span> ImageBinary</h2>
+<pre class="signature"><code>class ImageBinary</code></pre>
+<p>Little-endian integer helpers for the BMP codec.</p>
+<p>The readers do not check bounds; check with <code>has</code> first, as the decoders do. A read past the end throws &quot;Bytes index out of bounds&quot; from <code>Bytes.get</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.Pixels;
+
+Bytes header = Bytes();
+ImageBinary.appendU16(header, 0x4d42);
+ImageBinary.appendU32(header, 4294967295LL);
+if (header.length != 6 || header.get(0) != 'B' || ImageBinary.u16(header, 0) != 0x4d42) { return 1; }
+if (ImageBinary.u32(header, 2) != 4294967295LL || ImageBinary.i32(header, 2) != -1LL) { return 1; }
+if (ImageBinary.has(header, 4LL, 4LL) || !ImageBinary.has(header, 6LL, 0LL)) { return 1; }</code></pre>
+<section class="symbol" id="ImageBinary.has">
+<h3><span class="kind">method</span> ImageBinary.has</h3>
+<pre class="signature"><code>class bool has(Bytes bytes, long long offset, long long count)</code></pre>
+<p>Whether <code>bytes</code> holds <code>count</code> bytes from <code>offset</code> on.</p>
+<h4>Returns</h4>
+<p>false when <code>bytes</code> is null or <code>offset</code> or <code>count</code> is negative</p>
+</section>
+<section class="symbol" id="ImageBinary.u16">
+<h3><span class="kind">method</span> ImageBinary.u16</h3>
+<pre class="signature"><code>class int u16(Bytes bytes, int offset)</code></pre>
+<p>Reads an unsigned 16-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, 0 to 65,535</p>
+</section>
+<section class="symbol" id="ImageBinary.u32">
+<h3><span class="kind">method</span> ImageBinary.u32</h3>
+<pre class="signature"><code>class long long u32(Bytes bytes, int offset)</code></pre>
+<p>Reads an unsigned 32-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, 0 to 4,294,967,295</p>
+</section>
+<section class="symbol" id="ImageBinary.i32">
+<h3><span class="kind">method</span> ImageBinary.i32</h3>
+<pre class="signature"><code>class long long i32(Bytes bytes, int offset)</code></pre>
+<p>Reads a signed 32-bit little-endian value.</p>
+<h4>Returns</h4>
+<p>the value, -2,147,483,648 to 2,147,483,647</p>
+</section>
+<section class="symbol" id="ImageBinary.appendU16">
+<h3><span class="kind">method</span> ImageBinary.appendU16</h3>
+<pre class="signature"><code>class void appendU16(Bytes bytes, int value)</code></pre>
+<p>Appends the low 16 bits of <code>value</code>, low byte first.</p>
+</section>
+<section class="symbol" id="ImageBinary.appendU32">
+<h3><span class="kind">method</span> ImageBinary.appendU32</h3>
+<pre class="signature"><code>class void appendU32(Bytes bytes, long long value)</code></pre>
+<p>Appends the low 32 bits of <code>value</code>, low byte first.</p>
+</section>
+</section>
+<section class="symbol" id="PpmCursor">
+<h2><span class="kind">class</span> PpmCursor</h2>
+<pre class="signature"><code>class PpmCursor</code></pre>
+<p>A reader of the decimal header fields of a binary PPM.</p>
+<p>Each field follows whitespace or a <code>#</code> comment, which runs to the end of its line. A failed read sets <code>ok</code> to false and returns -1, so a caller can read every field and check <code>ok</code> once.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.Pixels;
+
+PpmCursor cursor = PpmCursor(Bytes.fromString(&quot;P6 # made by hand\n3 2\n255\n&quot;), 2);
+int width = cursor.decimal();
+int height = cursor.decimal();
+int maximum = cursor.decimal();
+if (!cursor.ok || width != 3 || height != 2 || maximum != 255) { return 1; }
+if (!cursor.consumeRasterSeparator() || cursor.position != cursor.bytes.length) { return 1; }</code></pre>
+<section class="symbol" id="PpmCursor.bytes">
+<h3><span class="kind">field</span> PpmCursor.bytes</h3>
+<pre class="signature"><code>public Bytes bytes</code></pre>
+<p>The PPM being read.</p>
+</section>
+<section class="symbol" id="PpmCursor.position">
+<h3><span class="kind">field</span> PpmCursor.position</h3>
+<pre class="signature"><code>public int position</code></pre>
+<p>The index of the next byte to read.</p>
+</section>
+<section class="symbol" id="PpmCursor.ok">
+<h3><span class="kind">field</span> PpmCursor.ok</h3>
+<pre class="signature"><code>public bool ok</code></pre>
+<p>False once a read has failed; it never becomes true again.</p>
+</section>
+<section class="symbol" id="PpmCursor.PpmCursor">
+<h3><span class="kind">constructor</span> PpmCursor.PpmCursor</h3>
+<pre class="signature"><code>public PpmCursor(Bytes bytes, int position)</code></pre>
+<p>Starts reading at a byte index.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>position</code></dt><dd>where to start, usually 2, just after the &quot;P6&quot; signature</dd>
+</dl>
+</section>
+<section class="symbol" id="PpmCursor.whitespace">
+<h3><span class="kind">method</span> PpmCursor.whitespace</h3>
+<pre class="signature"><code>class bool whitespace(int byte)</code></pre>
+<p>Whether a byte is PPM whitespace: a space, tab, line feed, vertical tab, form feed or carriage return.</p>
+</section>
+<section class="symbol" id="PpmCursor.decimal">
+<h3><span class="kind">method</span> PpmCursor.decimal</h3>
+<pre class="signature"><code>public int decimal()</code></pre>
+<p>Reads one decimal field, skipping the whitespace and comments before it.</p>
+<h4>Returns</h4>
+<p>the value, or -1 (and <code>ok</code> becomes false) when nothing separates it from the previous field, no digit follows, or the value exceeds 2,147,483,647</p>
+</section>
+<section class="symbol" id="PpmCursor.consumeRasterSeparator">
+<h3><span class="kind">method</span> PpmCursor.consumeRasterSeparator</h3>
+<pre class="signature"><code>public bool consumeRasterSeparator()</code></pre>
+<p>Consumes the one whitespace byte that ends the header, or a carriage return and line feed together.</p>
+<p>Any further whitespace is raster data and is left in place.</p>
+<h4>Returns</h4>
+<p>false, consuming nothing, at the end of the bytes or when the next byte is not whitespace</p>
+</section>
+</section>
+<section class="symbol" id="ImageIO">
+<h2><span class="kind">class</span> ImageIO</h2>
+<pre class="signature"><code>class ImageIO</code></pre>
+<p>PPM and BMP codecs and file access for images btrc wrote itself, such as test evidence.</p>
+<p>The decoders read binary PPM (P6) with a maximum sample value of 255, and uncompressed BMP at 24 or 32 bits per pixel stored either way up. They return an <code>ImageLoad</code> and do not throw on bad input. The encoders write P6, which has no alpha, and BMP at 24 bits (no alpha) or 32 bits with explicit BGRA masks, so a 32-bit BMP round-trips alpha and a PPM makes every pixel opaque. The name is this module's own; it does not use Apple's ImageIO framework.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.Pixels;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;image-io-&quot;);
+if (directory.isEmpty()) { return 1; }
+Image image = Image(3, 2);
+image.fill(RGBA(10, 20, 30));
+image.setRGBA(2, 1, 200, 100, 50, 128);
+bool saved = ImageIO.saveBmp(image, f&quot;{directory}/image.bmp&quot;) &amp;&amp; ImageIO.savePpm(image, f&quot;{directory}/image.ppm&quot;);
+ImageLoad bmp = ImageIO.load(f&quot;{directory}/image.bmp&quot;);
+ImageLoad ppm = ImageIO.loadPpm(f&quot;{directory}/image.ppm&quot;);
+FileSystem.removeRecursive(directory);
+if (!saved || !bmp.ok() || !bmp.image.diff(image).exact()) { return 1; }
+// PPM has no alpha channel, so the translucent pixel comes back opaque.
+if (!ppm.ok() || ppm.image.pixel(2, 1) != RGBA(200, 100, 50)) { return 1; }</code></pre>
+<section class="symbol" id="ImageIO.decode">
+<h3><span class="kind">method</span> ImageIO.decode</h3>
+<pre class="signature"><code>class ImageLoad decode(Bytes bytes)</code></pre>
+<p>Decodes a PPM or a BMP, chosen by its signature (&quot;P6&quot; or &quot;BM&quot;).</p>
+<h4>Returns</h4>
+<p>the image, or a failure: &quot;image data is empty or truncated&quot; for null or fewer than 2 bytes, &quot;unsupported image signature&quot; for any other format, otherwise the failure of <code>decodePpm</code> or <code>decodeBmp</code></p>
+</section>
+<section class="symbol" id="ImageIO.decodePpm">
+<h3><span class="kind">method</span> ImageIO.decodePpm</h3>
+<pre class="signature"><code>class ImageLoad decodePpm(Bytes bytes)</code></pre>
+<p>Decodes a binary PPM (P6) whose maximum sample value is 255.</p>
+<p>Every pixel is opaque. Text after the raster is ignored.</p>
+<h4>Returns</h4>
+<p>the image, or a failure such as &quot;PPM must use an 8-bit max value of 255&quot;, &quot;PPM raster is truncated&quot; or &quot;PPM pixels cannot be allocated&quot;</p>
+</section>
+<section class="symbol" id="ImageIO.decodeBmp">
+<h3><span class="kind">method</span> ImageIO.decodeBmp</h3>
+<pre class="signature"><code>class ImageLoad decodeBmp(Bytes bytes)</code></pre>
+<p>Decodes an uncompressed BMP with 24 or 32 bits per pixel.</p>
+<p>It reads <code>BI_RGB</code>, and <code>BI_BITFIELDS</code> or <code>BI_ALPHABITFIELDS</code> only with the canonical masks (red 0xff0000, green 0xff00, blue 0xff, and alpha 0xff000000 or none), which is what macOS <code>sips</code> writes. A 32-bit pixel keeps its fourth byte as alpha only under an alpha mask; in a <code>BI_RGB</code> file that byte is reserved, and the pixel decodes opaque.</p>
+<h4>Returns</h4>
+<p>the image, or a failure such as &quot;compressed BMP data is unsupported&quot;, &quot;unsupported BMP bitfield channel masks&quot;, &quot;BMP raster is truncated&quot; or &quot;BMP pixels cannot be allocated&quot;</p>
+</section>
+<section class="symbol" id="ImageIO.encodePpm">
+<h3><span class="kind">method</span> ImageIO.encodePpm</h3>
+<pre class="signature"><code>class Bytes encodePpm(Image image)</code></pre>
+<p>Encodes an image as a binary PPM (P6), dropping alpha.</p>
+<h4>Returns</h4>
+<p>the file's bytes, or empty bytes for a null or empty image</p>
+</section>
+<section class="symbol" id="ImageIO.encodeBmp">
+<h3><span class="kind">method</span> ImageIO.encodeBmp</h3>
+<pre class="signature"><code>class Bytes encodeBmp(Image image, int bitsPerPixel = 32, bool topDown = false)</code></pre>
+<p>Encodes an image as an uncompressed BMP.</p>
+<p>At 32 bits it writes a <code>BITMAPV3INFOHEADER</code> with explicit BGRA masks, so readers keep the alpha; at 24 bits alpha is dropped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bitsPerPixel</code></dt><dd>24 or 32</dd>
+<dt><code>topDown</code></dt><dd>true to store the top row first (a negative height); false, the default, stores rows bottom-up as most BMP files do</dd>
+</dl>
+<h4>Returns</h4>
+<p>the file's bytes, or empty bytes for a null or empty image or a bit count other than 24 or 32</p>
+</section>
+<section class="symbol" id="ImageIO.readImageFile">
+<h3><span class="kind">method</span> ImageIO.readImageFile</h3>
+<pre class="signature"><code>class ImageFileRead readImageFile(string path, string description)</code></pre>
+<p>Reads a whole file for one of the decoders.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>description</code></dt><dd>the word that names the file in error messages, such as &quot;PPM&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes, or the failure &quot;cannot open &lt;description&gt;: &lt;path&gt;&quot;, &quot;cannot read &lt;description&gt;: &lt;path&gt;&quot; or &quot;cannot close &lt;description&gt;: &lt;path&gt;&quot;</p>
+</section>
+<section class="symbol" id="ImageIO.load">
+<h3><span class="kind">method</span> ImageIO.load</h3>
+<pre class="signature"><code>class ImageLoad load(string path)</code></pre>
+<p>Reads a PPM or BMP file and decodes it by its signature.</p>
+<h4>Returns</h4>
+<p>the image, or the failure of <code>readImageFile</code> or <code>decode</code></p>
+</section>
+<section class="symbol" id="ImageIO.loadPpm">
+<h3><span class="kind">method</span> ImageIO.loadPpm</h3>
+<pre class="signature"><code>class ImageLoad loadPpm(string path)</code></pre>
+<p>Reads a binary PPM file and decodes it.</p>
+<h4>Returns</h4>
+<p>the image, or the failure of <code>readImageFile</code> or <code>decodePpm</code></p>
+</section>
+<section class="symbol" id="ImageIO.loadBmp">
+<h3><span class="kind">method</span> ImageIO.loadBmp</h3>
+<pre class="signature"><code>class ImageLoad loadBmp(string path)</code></pre>
+<p>Reads a BMP file and decodes it.</p>
+<h4>Returns</h4>
+<p>the image, or the failure of <code>readImageFile</code> or <code>decodeBmp</code></p>
+</section>
+<section class="symbol" id="ImageIO.savePpm">
+<h3><span class="kind">method</span> ImageIO.savePpm</h3>
+<pre class="signature"><code>class bool savePpm(Image image, string path)</code></pre>
+<p>Writes an image to a file as a binary PPM, replacing the file.</p>
+<p>The file is written in place, not atomically.</p>
+<h4>Returns</h4>
+<p>false when the image is null or empty or the file cannot be written and closed</p>
+</section>
+<section class="symbol" id="ImageIO.saveBmp">
+<h3><span class="kind">method</span> ImageIO.saveBmp</h3>
+<pre class="signature"><code>class bool saveBmp(Image image, string path, int bitsPerPixel = 32, bool topDown = false)</code></pre>
+<p>Writes an image to a file as an uncompressed BMP, replacing the file.</p>
+<p>The file is written in place, not atomically.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bitsPerPixel</code></dt><dd>24 or 32</dd>
+<dt><code>topDown</code></dt><dd>true to store the top row first</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when the image is null or empty, the bit count is not 24 or 32, or the file cannot be written and closed</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.optimization.ArcElision · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.optimization.ArcElision</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#ArcCleanupTriple"><code>ArcCleanupTriple</code></a> <span class="kind">class</span> </li>
+<li><a href="#ArcFullTriple"><code>ArcFullTriple</code></a> <span class="kind">class</span> </li>
+<li><a href="#ArcStackPromoClass"><code>ArcStackPromoClass</code></a> <span class="kind">class</span> </li>
+<li><a href="#ArcFunctionFacts"><code>ArcFunctionFacts</code></a> <span class="kind">class</span> </li>
+<li><a href="#ArcElisionPass"><code>ArcElisionPass</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="ArcCleanupTriple">
+<h2><span class="kind">class</span> ArcCleanupTriple</h2>
+<pre class="signature"><code>class ArcCleanupTriple</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ArcCleanupTriple.slotName">
+<h3><span class="kind">field</span> ArcCleanupTriple.slotName</h3>
+<pre class="signature"><code>public string slotName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcCleanupTriple.tmpName">
+<h3><span class="kind">field</span> ArcCleanupTriple.tmpName</h3>
+<pre class="signature"><code>public string tmpName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcCleanupTriple.family">
+<h3><span class="kind">field</span> ArcCleanupTriple.family</h3>
+<pre class="signature"><code>public string family</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcCleanupTriple.ArcCleanupTriple">
+<h3><span class="kind">constructor</span> ArcCleanupTriple.ArcCleanupTriple</h3>
+<pre class="signature"><code>public ArcCleanupTriple(string slotName, string tmpName, string family)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArcFullTriple">
+<h2><span class="kind">class</span> ArcFullTriple</h2>
+<pre class="signature"><code>class ArcFullTriple</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ArcFullTriple.s0">
+<h3><span class="kind">field</span> ArcFullTriple.s0</h3>
+<pre class="signature"><code>public IRNode s0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFullTriple.s1">
+<h3><span class="kind">field</span> ArcFullTriple.s1</h3>
+<pre class="signature"><code>public IRNode s1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFullTriple.s2">
+<h3><span class="kind">field</span> ArcFullTriple.s2</h3>
+<pre class="signature"><code>public IRNode s2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFullTriple.tmpName">
+<h3><span class="kind">field</span> ArcFullTriple.tmpName</h3>
+<pre class="signature"><code>public string tmpName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFullTriple.callNode">
+<h3><span class="kind">field</span> ArcFullTriple.callNode</h3>
+<pre class="signature"><code>public IRNode callNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFullTriple.ArcFullTriple">
+<h3><span class="kind">constructor</span> ArcFullTriple.ArcFullTriple</h3>
+<pre class="signature"><code>public ArcFullTriple(IRNode s0, IRNode s1, IRNode s2, string tmpName, IRNode callNode)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArcStackPromoClass">
+<h2><span class="kind">class</span> ArcStackPromoClass</h2>
+<pre class="signature"><code>class ArcStackPromoClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ArcStackPromoClass.fnNew">
+<h3><span class="kind">field</span> ArcStackPromoClass.fnNew</h3>
+<pre class="signature"><code>public IRFunction fnNew</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcStackPromoClass.fnDestroy">
+<h3><span class="kind">field</span> ArcStackPromoClass.fnDestroy</h3>
+<pre class="signature"><code>public IRFunction fnDestroy</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcStackPromoClass.descriptor">
+<h3><span class="kind">field</span> ArcStackPromoClass.descriptor</h3>
+<pre class="signature"><code>public IRGlobalDecl descriptor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcStackPromoClass.ArcStackPromoClass">
+<h3><span class="kind">constructor</span> ArcStackPromoClass.ArcStackPromoClass</h3>
+<pre class="signature"><code>public ArcStackPromoClass(IRFunction fnNew, IRFunction fnDestroy, IRGlobalDecl descriptor)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArcFunctionFacts">
+<h2><span class="kind">class</span> ArcFunctionFacts</h2>
+<pre class="signature"><code>class ArcFunctionFacts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ArcFunctionFacts.params">
+<h3><span class="kind">field</span> ArcFunctionFacts.params</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.localVars">
+<h3><span class="kind">field</span> ArcFunctionFacts.localVars</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; localVars</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.escaped">
+<h3><span class="kind">field</span> ArcFunctionFacts.escaped</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; escaped</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.nonCleanupAssigned">
+<h3><span class="kind">field</span> ArcFunctionFacts.nonCleanupAssigned</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; nonCleanupAssigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.directlyReleased">
+<h3><span class="kind">field</span> ArcFunctionFacts.directlyReleased</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; directlyReleased</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.aliasEscaped">
+<h3><span class="kind">field</span> ArcFunctionFacts.aliasEscaped</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; aliasEscaped</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.varUseCounts">
+<h3><span class="kind">field</span> ArcFunctionFacts.varUseCounts</h3>
+<pre class="signature"><code>public Map&lt;string, int&gt; varUseCounts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.cleanupTriples">
+<h3><span class="kind">field</span> ArcFunctionFacts.cleanupTriples</h3>
+<pre class="signature"><code>public Map&lt;string, Vector&lt;ArcCleanupTriple&gt;&gt; cleanupTriples</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.ArcFunctionFacts">
+<h3><span class="kind">constructor</span> ArcFunctionFacts.ArcFunctionFacts</h3>
+<pre class="signature"><code>public ArcFunctionFacts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.isStableVar">
+<h3><span class="kind">method</span> ArcFunctionFacts.isStableVar</h3>
+<pre class="signature"><code>public bool isStableVar(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcFunctionFacts.useCount">
+<h3><span class="kind">method</span> ArcFunctionFacts.useCount</h3>
+<pre class="signature"><code>public int useCount(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ArcElisionPass">
+<h2><span class="kind">class</span> ArcElisionPass</h2>
+<pre class="signature"><code>class ArcElisionPass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ArcElisionPass.module">
+<h3><span class="kind">field</span> ArcElisionPass.module</h3>
+<pre class="signature"><code>private IRModule module</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.directFields">
+<h3><span class="kind">field</span> ArcElisionPass.directFields</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; directFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.closedFields">
+<h3><span class="kind">field</span> ArcElisionPass.closedFields</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; closedFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.callees">
+<h3><span class="kind">field</span> ArcElisionPass.callees</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; callees</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.opaqueFuncs">
+<h3><span class="kind">field</span> ArcElisionPass.opaqueFuncs</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; opaqueFuncs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.closedOpaque">
+<h3><span class="kind">field</span> ArcElisionPass.closedOpaque</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; closedOpaque</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.destructorReachable">
+<h3><span class="kind">field</span> ArcElisionPass.destructorReachable</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; destructorReachable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.uiDestroyFns">
+<h3><span class="kind">field</span> ArcElisionPass.uiDestroyFns</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; uiDestroyFns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.ArcElisionPass">
+<h3><span class="kind">constructor</span> ArcElisionPass.ArcElisionPass</h3>
+<pre class="signature"><code>public ArcElisionPass(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isArcRetainHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isArcRetainHelper</h3>
+<pre class="signature"><code>class bool isArcRetainHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isStringRetainHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isStringRetainHelper</h3>
+<pre class="signature"><code>class bool isStringRetainHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isArcReleaseHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isArcReleaseHelper</h3>
+<pre class="signature"><code>class bool isArcReleaseHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isStringReleaseHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isStringReleaseHelper</h3>
+<pre class="signature"><code>class bool isStringReleaseHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isPureBtrcHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isPureBtrcHelper</h3>
+<pre class="signature"><code>class bool isPureBtrcHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isAssignmentOp">
+<h3><span class="kind">method</span> ArcElisionPass.isAssignmentOp</h3>
+<pre class="signature"><code>class bool isAssignmentOp(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isIncDecOp">
+<h3><span class="kind">method</span> ArcElisionPass.isIncDecOp</h3>
+<pre class="signature"><code>class bool isIncDecOp(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.unwrapCast">
+<h3><span class="kind">method</span> ArcElisionPass.unwrapCast</h3>
+<pre class="signature"><code>class IRNode? unwrapCast(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isNullLiteral">
+<h3><span class="kind">method</span> ArcElisionPass.isNullLiteral</h3>
+<pre class="signature"><code>class bool isNullLiteral(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.assignTarget">
+<h3><span class="kind">method</span> ArcElisionPass.assignTarget</h3>
+<pre class="signature"><code>class IRNode? assignTarget(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.assignValue">
+<h3><span class="kind">method</span> ArcElisionPass.assignValue</h3>
+<pre class="signature"><code>class IRNode? assignValue(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.retainExprFamily">
+<h3><span class="kind">method</span> ArcElisionPass.retainExprFamily</h3>
+<pre class="signature"><code>class string retainExprFamily(IRNode? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.retainExprVar">
+<h3><span class="kind">method</span> ArcElisionPass.retainExprVar</h3>
+<pre class="signature"><code>class string retainExprVar(IRNode? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.retainStmtFamily">
+<h3><span class="kind">method</span> ArcElisionPass.retainStmtFamily</h3>
+<pre class="signature"><code>class string retainStmtFamily(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.retainStmtVar">
+<h3><span class="kind">method</span> ArcElisionPass.retainStmtVar</h3>
+<pre class="signature"><code>class string retainStmtVar(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.releaseExprFamily">
+<h3><span class="kind">method</span> ArcElisionPass.releaseExprFamily</h3>
+<pre class="signature"><code>class string releaseExprFamily(IRNode? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.releaseExprVar">
+<h3><span class="kind">method</span> ArcElisionPass.releaseExprVar</h3>
+<pre class="signature"><code>class string releaseExprVar(IRNode? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.releaseStmtFamily">
+<h3><span class="kind">method</span> ArcElisionPass.releaseStmtFamily</h3>
+<pre class="signature"><code>class string releaseStmtFamily(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.releaseStmtVar">
+<h3><span class="kind">method</span> ArcElisionPass.releaseStmtVar</h3>
+<pre class="signature"><code>class string releaseStmtVar(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.arcReleaseIsHookFree">
+<h3><span class="kind">method</span> ArcElisionPass.arcReleaseIsHookFree</h3>
+<pre class="signature"><code>private bool arcReleaseIsHookFree(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isNonMutatingHelper">
+<h3><span class="kind">method</span> ArcElisionPass.isNonMutatingHelper</h3>
+<pre class="signature"><code>private bool isNonMutatingHelper(string callee, IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.matchCleanupTriple">
+<h3><span class="kind">method</span> ArcElisionPass.matchCleanupTriple</h3>
+<pre class="signature"><code>class ArcCleanupTriple? matchCleanupTriple(Vector&lt;IRNode&gt; stmts, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectStmtContainers">
+<h3><span class="kind">method</span> ArcElisionPass.collectStmtContainers</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; collectStmtContainers(IRNode root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isHookOrDestructor">
+<h3><span class="kind">method</span> ArcElisionPass.isHookOrDestructor</h3>
+<pre class="signature"><code>private bool isHookOrDestructor(IRFunction fn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.buildFieldModSummary">
+<h3><span class="kind">method</span> ArcElisionPass.buildFieldModSummary</h3>
+<pre class="signature"><code>private void buildFieldModSummary()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.callMayModifyField">
+<h3><span class="kind">method</span> ArcElisionPass.callMayModifyField</h3>
+<pre class="signature"><code>private bool callMayModifyField(IRNode call, string fieldName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.rangeModifiesField">
+<h3><span class="kind">method</span> ArcElisionPass.rangeModifiesField</h3>
+<pre class="signature"><code>private bool rangeModifiesField(Vector&lt;IRNode&gt; nodes, int startIdx, int endIdx, string fieldName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectVarFacts">
+<h3><span class="kind">method</span> ArcElisionPass.collectVarFacts</h3>
+<pre class="signature"><code>private ArcFunctionFacts collectVarFacts(IRFunction fn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.elidePinsInContainer">
+<h3><span class="kind">method</span> ArcElisionPass.elidePinsInContainer</h3>
+<pre class="signature"><code>private void elidePinsInContainer(IRNode container, ArcFunctionFacts facts, Map&lt;string, bool&gt; elidedKept, Map&lt;string, bool&gt; elidedReleased)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.elidePinsInComma">
+<h3><span class="kind">method</span> ArcElisionPass.elidePinsInComma</h3>
+<pre class="signature"><code>private void elidePinsInComma(IRNode comma, ArcFunctionFacts facts, Map&lt;string, bool&gt; elidedKept, Map&lt;string, bool&gt; elidedReleased)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.elideLocalParamAliases">
+<h3><span class="kind">method</span> ArcElisionPass.elideLocalParamAliases</h3>
+<pre class="signature"><code>private void elideLocalParamAliases(IRNode container, ArcFunctionFacts facts, Map&lt;string, bool&gt; elidedSlots)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.stripCleanups">
+<h3><span class="kind">method</span> ArcElisionPass.stripCleanups</h3>
+<pre class="signature"><code>private void stripCleanups(IRNode? root, Map&lt;string, bool&gt; elidedKept, Map&lt;string, bool&gt; elidedReleased)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.fieldLoadedFromParam">
+<h3><span class="kind">method</span> ArcElisionPass.fieldLoadedFromParam</h3>
+<pre class="signature"><code>class string fieldLoadedFromParam(IRNode? expr, string paramName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.matchRetainingGetter">
+<h3><span class="kind">method</span> ArcElisionPass.matchRetainingGetter</h3>
+<pre class="signature"><code>private string matchRetainingGetter(IRFunction fn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.makeBorrowedTwin">
+<h3><span class="kind">method</span> ArcElisionPass.makeBorrowedTwin</h3>
+<pre class="signature"><code>private IRFunction makeBorrowedTwin(IRFunction fn, string twinName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.rewriteBorrowedGetterCalls">
+<h3><span class="kind">method</span> ArcElisionPass.rewriteBorrowedGetterCalls</h3>
+<pre class="signature"><code>private void rewriteBorrowedGetterCalls(IRNode container, Map&lt;string, IRFunction&gt; getterFns, Map&lt;string, string&gt; getterFields, Map&lt;string, bool&gt; existingNames, Map&lt;string, IRFunction&gt; synthesized, ArcFunctionFacts facts, Map&lt;string, bool&gt; elidedResSlots, Map&lt;string, bool&gt; elidedResRels)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.specializeBorrowedGetters">
+<h3><span class="kind">method</span> ArcElisionPass.specializeBorrowedGetters</h3>
+<pre class="signature"><code>private void specializeBorrowedGetters()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.run">
+<h3><span class="kind">method</span> ArcElisionPass.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.normalizeNativeCleanupCasts">
+<h3><span class="kind">method</span> ArcElisionPass.normalizeNativeCleanupCasts</h3>
+<pre class="signature"><code>private void normalizeNativeCleanupCasts(IRFunction fn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isIdentStart">
+<h3><span class="kind">method</span> ArcElisionPass.isIdentStart</h3>
+<pre class="signature"><code>class bool isIdentStart(char ch)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isIdentChar">
+<h3><span class="kind">method</span> ArcElisionPass.isIdentChar</h3>
+<pre class="signature"><code>class bool isIdentChar(char ch)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isCIdent">
+<h3><span class="kind">method</span> ArcElisionPass.isCIdent</h3>
+<pre class="signature"><code>class bool isCIdent(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.extractCIdentifiers">
+<h3><span class="kind">method</span> ArcElisionPass.extractCIdentifiers</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; extractCIdentifiers(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.stripClassPtrType">
+<h3><span class="kind">method</span> ArcElisionPass.stripClassPtrType</h3>
+<pre class="signature"><code>class string stripClassPtrType(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.stripClassValueType">
+<h3><span class="kind">method</span> ArcElisionPass.stripClassValueType</h3>
+<pre class="signature"><code>class string stripClassValueType(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isSafeSingleThreadedExternal">
+<h3><span class="kind">method</span> ArcElisionPass.isSafeSingleThreadedExternal</h3>
+<pre class="signature"><code>class bool isSafeSingleThreadedExternal(string callee)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectNonLoopBlocks">
+<h3><span class="kind">method</span> ArcElisionPass.collectNonLoopBlocks</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; collectNonLoopBlocks(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.hasUserLabel">
+<h3><span class="kind">method</span> ArcElisionPass.hasUserLabel</h3>
+<pre class="signature"><code>class bool hasUserLabel(IRNode root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectDeclCountsAndOccupied">
+<h3><span class="kind">method</span> ArcElisionPass.collectDeclCountsAndOccupied</h3>
+<pre class="signature"><code>class void collectDeclCountsAndOccupied(IRFunction fn, Map&lt;string, int&gt; declCounts, Map&lt;string, bool&gt; occupied)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.visitSafeAliasAssigns">
+<h3><span class="kind">method</span> ArcElisionPass.visitSafeAliasAssigns</h3>
+<pre class="signature"><code>private void visitSafeAliasAssigns(IRNode? root, Map&lt;IRNode, bool&gt; ignoredStmts, Map&lt;string, Vector&lt;IRNode&gt;&gt; assignments)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectSafeAliasTemps">
+<h3><span class="kind">method</span> ArcElisionPass.collectSafeAliasTemps</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; collectSafeAliasTemps(IRNode root, string target, ArcFunctionFacts facts, Map&lt;IRNode, bool&gt; ignoredStmts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.nodeEscapesGroup">
+<h3><span class="kind">method</span> ArcElisionPass.nodeEscapesGroup</h3>
+<pre class="signature"><code>private bool nodeEscapesGroup(IRNode? node, string role, Map&lt;string, bool&gt; group, Map&lt;string, bool&gt; safeAliases, string className, Map&lt;string, IRFunction&gt; definedFns, Map&lt;IRNode, bool&gt; ignoredStmts, Map&lt;string, bool&gt;? nonEscapingParams, Map&lt;string, bool&gt;? deps)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.computeNonEscapingParams">
+<h3><span class="kind">method</span> ArcElisionPass.computeNonEscapingParams</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; computeNonEscapingParams(Map&lt;string, IRFunction&gt; definedFns)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectStackPromotableClasses">
+<h3><span class="kind">method</span> ArcElisionPass.collectStackPromotableClasses</h3>
+<pre class="signature"><code>private Map&lt;string, ArcStackPromoClass&gt; collectStackPromotableClasses(Map&lt;string, IRFunction&gt; definedFns, Map&lt;string, IRStructDef&gt; structByName, Map&lt;string, IRGlobalDecl&gt; globalByName, Map&lt;string, bool&gt; nonEscapingParams)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.collectFullCleanupTriples">
+<h3><span class="kind">method</span> ArcElisionPass.collectFullCleanupTriples</h3>
+<pre class="signature"><code>class Map&lt;string, Vector&lt;ArcFullTriple&gt;&gt; collectFullCleanupTriples(IRNode root, Map&lt;string, bool&gt; params)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.updateCleanupDestroyTarget">
+<h3><span class="kind">method</span> ArcElisionPass.updateCleanupDestroyTarget</h3>
+<pre class="signature"><code>class void updateCleanupDestroyTarget(Vector&lt;ArcFullTriple&gt; triples, string stackDestroyName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.exprContainsVar">
+<h3><span class="kind">method</span> ArcElisionPass.exprContainsVar</h3>
+<pre class="signature"><code>class bool exprContainsVar(IRNode? root, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.callArgsSafeForStackPromo">
+<h3><span class="kind">method</span> ArcElisionPass.callArgsSafeForStackPromo</h3>
+<pre class="signature"><code>class bool callArgsSafeForStackPromo(Vector&lt;IRNode&gt; args, Map&lt;string, bool&gt; forbidden)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.isStraightLineStmt">
+<h3><span class="kind">method</span> ArcElisionPass.isStraightLineStmt</h3>
+<pre class="signature"><code>class bool isStraightLineStmt(IRNode stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.makeStackDestroyFn">
+<h3><span class="kind">method</span> ArcElisionPass.makeStackDestroyFn</h3>
+<pre class="signature"><code>private IRFunction makeStackDestroyFn(IRFunction fnDestroy, string stackDestroyName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.makeStackDescriptor">
+<h3><span class="kind">method</span> ArcElisionPass.makeStackDescriptor</h3>
+<pre class="signature"><code>private IRGlobalDecl makeStackDescriptor(IRGlobalDecl desc, string clsName, string stackDestroyName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.appendStackPromoStmts">
+<h3><span class="kind">method</span> ArcElisionPass.appendStackPromoStmts</h3>
+<pre class="signature"><code>private void appendStackPromoStmts(Vector&lt;IRNode&gt; out, string clsName, string stackName, string ptrName, bool isDecl, Vector&lt;IRNode&gt; origArgs)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.promoteStackAllocations">
+<h3><span class="kind">method</span> ArcElisionPass.promoteStackAllocations</h3>
+<pre class="signature"><code>private void promoteStackAllocations()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.moduleEligibleForThreadLocalArc">
+<h3><span class="kind">method</span> ArcElisionPass.moduleEligibleForThreadLocalArc</h3>
+<pre class="signature"><code>private bool moduleEligibleForThreadLocalArc(Map&lt;string, IRFunction&gt; definedFns)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.checkTypeForAbnormalClassMention">
+<h3><span class="kind">method</span> ArcElisionPass.checkTypeForAbnormalClassMention</h3>
+<pre class="signature"><code>class void checkTypeForAbnormalClassMention(string cTypeText, bool isVolatile, Map&lt;string, bool&gt; candidates, Map&lt;string, bool&gt; escaping, bool allowValue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.exprCandidateClass">
+<h3><span class="kind">method</span> ArcElisionPass.exprCandidateClass</h3>
+<pre class="signature"><code>class string exprCandidateClass(IRNode? expr, Map&lt;string, string&gt; varClass, Map&lt;string, string&gt; stackValClass, Map&lt;string, IRFunction&gt; definedFns, Map&lt;string, bool&gt; candidates)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.markSubtreeCandidateClasses">
+<h3><span class="kind">method</span> ArcElisionPass.markSubtreeCandidateClasses</h3>
+<pre class="signature"><code>class void markSubtreeCandidateClasses(IRNode? root, Map&lt;string, string&gt; varClass, Map&lt;string, string&gt; stackValClass, Map&lt;string, IRFunction&gt; definedFns, Map&lt;string, bool&gt; candidates, Map&lt;string, bool&gt; escaping, bool underAddrOf = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ArcElisionPass.rewriteThreadLocalArc">
+<h3><span class="kind">method</span> ArcElisionPass.rewriteThreadLocalArc</h3>
+<pre class="signature"><code>private void rewriteThreadLocalArc()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

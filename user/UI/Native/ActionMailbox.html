@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ActionMailbox · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ActionMailbox</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.ActionMailbox;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded queues for deferred UI callbacks. Reserve delivery capacity before committing a control interaction.</p>
+<ul class="contents">
+<li><a href="#IQueuedAction"><code>IQueuedAction</code></a> <span class="kind">interface</span> One provider action a mailbox entry names. An entry stays deliverable while its action still accepts the generation it was queued with: cancellation or replacement moves the generation on and so invalidates every older entry without touching the ring.</li>
+<li><a href="#ActionMailboxBudget"><code>ActionMailboxBudget</code></a> <span class="kind">class</span> Preparations and queued clicks share one fixed capacity. The budget has no reference back to the mailbox, its actions, or a native callback scope.</li>
+<li><a href="#ActionMailboxReservation"><code>ActionMailboxReservation</code></a> <span class="kind">class</span> Reserve before native tracking. Reservation order is not click order: consume appends only when the native action is actually captured.</li>
+<li><a href="#ActionMailbox"><code>ActionMailbox</code></a> <span class="kind">class</span> Preallocated, ordered click storage a GUI provider confines to its UI thread. Overflow is latched and reported by the consumer after dispatch, never by throwing inside input handling.</li>
+</ul>
+<section class="symbol" id="IQueuedAction">
+<h2><span class="kind">interface</span> IQueuedAction</h2>
+<pre class="signature"><code>interface IQueuedAction</code></pre>
+<p>One provider action a mailbox entry names. An entry stays deliverable while its action still accepts the generation it was queued with: cancellation or replacement moves the generation on and so invalidates every older entry without touching the ring.</p>
+<section class="symbol" id="IQueuedAction.accepts">
+<h3><span class="kind">method</span> IQueuedAction.accepts</h3>
+<pre class="signature"><code>bool accepts(int generation)</code></pre>
+<p>Checks whether the queued delivery remains eligible for the requested generation.</p>
+</section>
+<section class="symbol" id="IQueuedAction.deliver">
+<h3><span class="kind">method</span> IQueuedAction.deliver</h3>
+<pre class="signature"><code>void deliver()</code></pre>
+<p>Invokes the queued receiver for a generation that still accepts delivery.</p>
+</section>
+</section>
+<section class="symbol" id="ActionMailboxBudget">
+<h2><span class="kind">class</span> ActionMailboxBudget</h2>
+<pre class="signature"><code>class ActionMailboxBudget</code></pre>
+<p>Preparations and queued clicks share one fixed capacity. The budget has no reference back to the mailbox, its actions, or a native callback scope.</p>
+<h4>Example: Reserve delivery before changing a control</h4>
+<pre class="example"><code>import Library.UI.Native.ActionMailbox;
+
+var budget = ActionMailboxBudget(1);
+if (!budget.reserve() || budget.available() != 0) { return 1; }
+budget.retirePreparation();
+if (budget.available() != 1) { return 1; }</code></pre>
+<section class="symbol" id="ActionMailboxBudget.ActionMailboxBudget">
+<h3><span class="kind">constructor</span> ActionMailboxBudget.ActionMailboxBudget</h3>
+<pre class="signature"><code>public ActionMailboxBudget(int capacity)</code></pre>
+<p>Sets the capacity shared by queued actions and outstanding delivery reservations.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.preparedCount">
+<h3><span class="kind">method</span> ActionMailboxBudget.preparedCount</h3>
+<pre class="signature"><code>public int preparedCount()</code></pre>
+<p>Number of reserved deliveries awaiting enqueue or retirement.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.available">
+<h3><span class="kind">method</span> ActionMailboxBudget.available</h3>
+<pre class="signature"><code>public int available()</code></pre>
+<p>Returns remaining slots after accounting for queued actions and prepared deliveries.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.reserve">
+<h3><span class="kind">method</span> ActionMailboxBudget.reserve</h3>
+<pre class="signature"><code>public bool reserve()</code></pre>
+<p>Accounts for one prepared delivery before source-side state changes.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.enqueue">
+<h3><span class="kind">method</span> ActionMailboxBudget.enqueue</h3>
+<pre class="signature"><code>public bool enqueue()</code></pre>
+<p>Accounts for a queued action against the shared budget.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.consume">
+<h3><span class="kind">method</span> ActionMailboxBudget.consume</h3>
+<pre class="signature"><code>public void consume()</code></pre>
+<p>Transfers a reservation into queued capacity.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.retirePreparation">
+<h3><span class="kind">method</span> ActionMailboxBudget.retirePreparation</h3>
+<pre class="signature"><code>public void retirePreparation()</code></pre>
+<p>Releases capacity reserved for an unqueued delivery.</p>
+</section>
+<section class="symbol" id="ActionMailboxBudget.retireQueued">
+<h3><span class="kind">method</span> ActionMailboxBudget.retireQueued</h3>
+<pre class="signature"><code>public void retireQueued(int count)</code></pre>
+<p>Releases the capacity charged to a queued delivery.</p>
+</section>
+</section>
+<section class="symbol" id="ActionMailboxReservation">
+<h2><span class="kind">class</span> ActionMailboxReservation</h2>
+<pre class="signature"><code>class ActionMailboxReservation</code></pre>
+<p>Reserve before native tracking. Reservation order is not click order: consume appends only when the native action is actually captured.</p>
+<section class="symbol" id="ActionMailboxReservation.ActionMailboxReservation">
+<h3><span class="kind">constructor</span> ActionMailboxReservation.ActionMailboxReservation</h3>
+<pre class="signature"><code>public ActionMailboxReservation(ActionMailboxBudget budget, IQueuedAction action, int generation)</code></pre>
+<p>Binds one prepared delivery to a mailbox budget, action and generation.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.isOpen">
+<h3><span class="kind">method</span> ActionMailboxReservation.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the reservation can still be consumed.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.requireOwner">
+<h3><span class="kind">method</span> ActionMailboxReservation.requireOwner</h3>
+<pre class="signature"><code>public void requireOwner(ActionMailboxBudget budget)</code></pre>
+<p>Checks that the receiving mailbox owns the reservation.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.action">
+<h3><span class="kind">method</span> ActionMailboxReservation.action</h3>
+<pre class="signature"><code>public IQueuedAction action()</code></pre>
+<p>Returns the action associated with the reservation.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.generation">
+<h3><span class="kind">method</span> ActionMailboxReservation.generation</h3>
+<pre class="signature"><code>public int generation()</code></pre>
+<p>Returns the generation for which the delivery was prepared.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.consume">
+<h3><span class="kind">method</span> ActionMailboxReservation.consume</h3>
+<pre class="signature"><code>public void consume()</code></pre>
+<p>Consumes the prepared reservation when committing the delivery.</p>
+</section>
+<section class="symbol" id="ActionMailboxReservation.retire">
+<h3><span class="kind">method</span> ActionMailboxReservation.retire</h3>
+<pre class="signature"><code>public void retire()</code></pre>
+<p>Once consumed, the ring owns the charge. Native tracking cleanup may retire its token again without releasing the queued click's storage.</p>
+</section>
+</section>
+<section class="symbol" id="ActionMailbox">
+<h2><span class="kind">class</span> ActionMailbox</h2>
+<pre class="signature"><code>class ActionMailbox</code></pre>
+<p>Preallocated, ordered click storage a GUI provider confines to its UI thread. Overflow is latched and reported by the consumer after dispatch, never by throwing inside input handling.</p>
+<section class="symbol" id="ActionMailbox.ActionMailbox">
+<h3><span class="kind">constructor</span> ActionMailbox.ActionMailbox</h3>
+<pre class="signature"><code>public ActionMailbox(int capacity)</code></pre>
+<p>Creates a bounded queue for deferred control actions.</p>
+</section>
+<section class="symbol" id="ActionMailbox.pendingCount">
+<h3><span class="kind">method</span> ActionMailbox.pendingCount</h3>
+<pre class="signature"><code>public int pendingCount()</code></pre>
+<p>Number of actions still queued for delivery.</p>
+</section>
+<section class="symbol" id="ActionMailbox.preparedCount">
+<h3><span class="kind">method</span> ActionMailbox.preparedCount</h3>
+<pre class="signature"><code>public int preparedCount()</code></pre>
+<p>Number of reserved deliveries awaiting enqueue or retirement.</p>
+</section>
+<section class="symbol" id="ActionMailbox.hasPending">
+<h3><span class="kind">method</span> ActionMailbox.hasPending</h3>
+<pre class="signature"><code>public bool hasPending()</code></pre>
+<p>Whether entries remain queued. Unlike pendingCount it never reports overflow, so a provider can decide to wake its consumer from callbacks.</p>
+</section>
+<section class="symbol" id="ActionMailbox.prune">
+<h3><span class="kind">method</span> ActionMailbox.prune</h3>
+<pre class="signature"><code>public void prune()</code></pre>
+<p>Drop entries their actions no longer accept, keeping click order.</p>
+</section>
+<section class="symbol" id="ActionMailbox.enqueue">
+<h3><span class="kind">method</span> ActionMailbox.enqueue</h3>
+<pre class="signature"><code>public bool enqueue(IQueuedAction action, int generation)</code></pre>
+<p>False when the click was not queued: the ring is full or already overflowed.</p>
+</section>
+<section class="symbol" id="ActionMailbox.reserve">
+<h3><span class="kind">method</span> ActionMailbox.reserve</h3>
+<pre class="signature"><code>public ActionMailboxReservation? reserve(IQueuedAction action, int generation)</code></pre>
+<p>Refusal leaves the source free to decline a new interaction before any native mutation, without poisoning the ordinary queue.</p>
+</section>
+<section class="symbol" id="ActionMailbox.enqueueReserved">
+<h3><span class="kind">method</span> ActionMailbox.enqueueReserved</h3>
+<pre class="signature"><code>public bool enqueueReserved(ActionMailboxReservation reservation)</code></pre>
+<p>Queues the action using a previously prepared reservation.</p>
+</section>
+<section class="symbol" id="ActionMailbox.take">
+<h3><span class="kind">method</span> ActionMailbox.take</h3>
+<pre class="signature"><code>public IQueuedAction? take()</code></pre>
+<p>The oldest entry its action still accepts, or null.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

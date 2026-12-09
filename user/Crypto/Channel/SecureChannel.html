@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureChannel · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li class="current"><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+<ul>
+<li><a href="../../Crypto/Channel/Channel.html">Channel</a></li>
+<li><a href="../../Crypto/Channel/SecureChannel.html">SecureChannel</a></li>
+</ul>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SecureChannel</h1>
+<p class="crumbs"><a href="../../Crypto/Channel/index.html">Crypto.Channel</a></p>
+<pre class="import"><code>import Library.Crypto.Channel.SecureChannel;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>An encrypted, mutually authenticated message channel over a <code>TCPStream</code>.</p>
+<p>Opening one runs a handshake: both sides exchange fresh X25519 keys and derive a key for each direction, then each proves its Ed25519 identity by signing the hash of that exchange under its role. The proofs travel encrypted. Afterwards every message is one XChaCha20-Poly1305 secretstream frame, so an altered, replayed or reordered frame ends the channel.</p>
+<p>The handshake, in order:</p>
+<p>1. The initiator sends <code>BTRCSC01</code> and its 32-byte X25519 public key; the responder checks the name and answers with its own key. 2. Both hash the shared secret and the two keys, initiator's first, with BLAKE2b-512. The first 32 bytes key the responder's messages, the last 32 the initiator's. 3. Each side sends a 24-byte secretstream header for its direction. 4. Each side sends, as its first encrypted message, its Ed25519 public key and its signature of its role (<code>I</code> or <code>R</code>) followed by the transcript: the BLAKE2b-256 of the protocol name and both exchange keys. It checks the peer's proof the same way.</p>
+<p>A frame is the sealed message's length as two bytes, most significant first, then the sealed message: one enciphered tag byte, the ciphertext and a 16-byte Poly1305 authenticator.</p>
+<p>The channel authenticates the peer; it does not decide whether to trust it. <code>peer()</code> is who answered, for a <code>TrustedKeys</code> list to judge, and <code>pairingCode()</code> is a short number both sides can show a person, who checks that they match before a new key is trusted: an attacker in the middle holds different exchange keys, so the two codes differ.</p>
+<p>The construction follows SIGMA-I. It has not been audited.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Crypto.Channel.SecureChannel;
+import Library.Crypto.Keys.SigningKey;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPListener;
+import Library.Net.Sockets.TCPStream;
+
+SigningKey server = SigningKey.generate();
+SigningKey client = SigningKey.generate();
+TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+int port = listener.port();
+Thread&lt;string&gt; peer = spawn(() =&gt; {
+    TCPStream stream = TCPStream.connect(IPv4Address.loopback(), port, 3000);
+    SecureChannel channel = SecureChannel.connect(stream, client, 3000);
+    bool sent = channel.send(Bytes.fromString(&quot;hello&quot;), 3000);
+    string code = sent ? channel.pairingCode() : &quot;&quot;;
+    channel.close();
+    return code;
+});
+TCPStream? stream = listener.accept(3000);
+if (stream == null) { return 1; }
+SecureChannel channel = SecureChannel.accept(stream, server, 3000);
+Bytes message = Bytes();
+int length = channel.receive(message, 3000);
+string code = peer.join();
+if (length != 5 || message.toString() != &quot;hello&quot;) { return 1; }
+if (channel.peer() != client.publicKey() || code != channel.pairingCode()) { return 1; }
+if (channel.receive(message, 3000) != SECURE_CHANNEL_CLOSED || channel.isOpen()) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#SecureChannelConstants"><code>SecureChannelConstants</code></a> <span class="kind">enum</span> Sizes, in bytes, in the handshake and the frames.</li>
+<li><a href="#SecureChannelResult"><code>SecureChannelResult</code></a> <span class="kind">enum</span> What <code>SecureChannel.receive</code> returns instead of a message length.</li>
+<li><a href="#SecureChannelLimit"><code>SecureChannelLimit</code></a> <span class="kind">enum</span> The size limits of one frame.</li>
+<li><a href="#SecureChannel"><code>SecureChannel</code></a> <span class="kind">class</span> An encrypted, mutually authenticated channel to one peer over a <code>TCPStream</code>.</li>
+</ul>
+<section class="symbol" id="SecureChannelConstants">
+<h2><span class="kind">enum</span> SecureChannelConstants</h2>
+<pre class="signature"><code>enum SecureChannelConstants</code></pre>
+<p>Sizes, in bytes, in the handshake and the frames.</p>
+<section class="symbol" id="SecureChannelConstants.SECURE_CHANNEL_KEY_BYTES">
+<h3><span class="kind">value</span> SecureChannelConstants.SECURE_CHANNEL_KEY_BYTES</h3>
+<pre class="signature"><code>SECURE_CHANNEL_KEY_BYTES = 32</code></pre>
+<p>An X25519 or Ed25519 public key, a direction's key and the transcript.</p>
+</section>
+<section class="symbol" id="SecureChannelConstants.SECURE_CHANNEL_SIGNATURE_BYTES">
+<h3><span class="kind">value</span> SecureChannelConstants.SECURE_CHANNEL_SIGNATURE_BYTES</h3>
+<pre class="signature"><code>SECURE_CHANNEL_SIGNATURE_BYTES = 64</code></pre>
+<p>An Ed25519 signature.</p>
+</section>
+<section class="symbol" id="SecureChannelConstants.SECURE_CHANNEL_HEADER_BYTES">
+<h3><span class="kind">value</span> SecureChannelConstants.SECURE_CHANNEL_HEADER_BYTES</h3>
+<pre class="signature"><code>SECURE_CHANNEL_HEADER_BYTES = 24</code></pre>
+<p>A secretstream header.</p>
+</section>
+<section class="symbol" id="SecureChannelConstants.SECURE_CHANNEL_OVERHEAD_BYTES">
+<h3><span class="kind">value</span> SecureChannelConstants.SECURE_CHANNEL_OVERHEAD_BYTES</h3>
+<pre class="signature"><code>SECURE_CHANNEL_OVERHEAD_BYTES = 17</code></pre>
+<p>What sealing adds to a message: the tag byte and the authenticator. The frame's two length bytes come on top.</p>
+</section>
+</section>
+<section class="symbol" id="SecureChannelResult">
+<h2><span class="kind">enum</span> SecureChannelResult</h2>
+<pre class="signature"><code>enum SecureChannelResult</code></pre>
+<p>What <code>SecureChannel.receive</code> returns instead of a message length.</p>
+<section class="symbol" id="SecureChannelResult.SECURE_CHANNEL_CLOSED">
+<h3><span class="kind">value</span> SecureChannelResult.SECURE_CHANNEL_CLOSED</h3>
+<pre class="signature"><code>SECURE_CHANNEL_CLOSED = 0</code></pre>
+<p>The peer ended the connection; the channel is closed.</p>
+</section>
+<section class="symbol" id="SecureChannelResult.SECURE_CHANNEL_TIMED_OUT">
+<h3><span class="kind">value</span> SecureChannelResult.SECURE_CHANNEL_TIMED_OUT</h3>
+<pre class="signature"><code>SECURE_CHANNEL_TIMED_OUT = -1</code></pre>
+<p>No whole message arrived in time; the channel stays open and keeps any partial frame.</p>
+</section>
+<section class="symbol" id="SecureChannelResult.SECURE_CHANNEL_FAILED">
+<h3><span class="kind">value</span> SecureChannelResult.SECURE_CHANNEL_FAILED</h3>
+<pre class="signature"><code>SECURE_CHANNEL_FAILED = -2</code></pre>
+<p>The channel was not open or <code>out</code> was null; or a frame or the socket failed, which closes the channel.</p>
+</section>
+</section>
+<section class="symbol" id="SecureChannelLimit">
+<h2><span class="kind">enum</span> SecureChannelLimit</h2>
+<pre class="signature"><code>enum SecureChannelLimit</code></pre>
+<p>The size limits of one frame.</p>
+<section class="symbol" id="SecureChannelLimit.SECURE_CHANNEL_MESSAGE">
+<h3><span class="kind">value</span> SecureChannelLimit.SECURE_CHANNEL_MESSAGE</h3>
+<pre class="signature"><code>SECURE_CHANNEL_MESSAGE = 16384</code></pre>
+<p>The largest message a frame carries.</p>
+</section>
+<section class="symbol" id="SecureChannelLimit.SECURE_CHANNEL_INPUT">
+<h3><span class="kind">value</span> SecureChannelLimit.SECURE_CHANNEL_INPUT</h3>
+<pre class="signature"><code>SECURE_CHANNEL_INPUT = 16403</code></pre>
+<p>The largest frame: a largest message, its 17 bytes of sealing and the two length bytes.</p>
+</section>
+</section>
+<section class="symbol" id="SecureChannel">
+<h2><span class="kind">class</span> SecureChannel</h2>
+<pre class="signature"><code>class SecureChannel</code></pre>
+<p>An encrypted, mutually authenticated channel to one peer over a <code>TCPStream</code>.</p>
+<p>Make one with <code>connect</code> on the side that dialled and <code>accept</code> on the side that listened. The channel owns the stream from then on: <code>close</code> closes it. Messages arrive whole and in order, each 1 to <code>SECURE_CHANNEL_MESSAGE</code> bytes. A frame that fails to authenticate closes the channel.</p>
+<p class="see">See also: <a href="../../Crypto/Keys/TrustedKeys.html"><code>TrustedKeys</code></a>, <a href="../../Crypto/Keys/SigningKey.html"><code>SigningKey</code></a></p>
+<section class="symbol" id="SecureChannel.magic">
+<h3><span class="kind">method</span> SecureChannel.magic</h3>
+<pre class="signature"><code>class string magic()</code></pre>
+<p>The protocol name the initiator sends first.</p>
+<h4>Returns</h4>
+<p>&quot;BTRCSC01&quot;, eight bytes</p>
+</section>
+<section class="symbol" id="SecureChannel.transcript">
+<h3><span class="kind">method</span> SecureChannel.transcript</h3>
+<pre class="signature"><code>class Bytes transcript(Bytes initiatorKey, Bytes responderKey)</code></pre>
+<p>The hash both sides sign: BLAKE2b-256 of the protocol name and both X25519 exchange keys.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>initiatorKey</code></dt><dd>the initiator's 32-byte exchange key</dd>
+<dt><code>responderKey</code></dt><dd>the responder's 32-byte exchange key</dd>
+</dl>
+<h4>Returns</h4>
+<p>the 32-byte transcript hash</p>
+</section>
+<section class="symbol" id="SecureChannel.proofMessage">
+<h3><span class="kind">method</span> SecureChannel.proofMessage</h3>
+<pre class="signature"><code>class Bytes proofMessage(bool initiator, Bytes transcript)</code></pre>
+<p>What one side signs to prove its identity: its role, then the transcript.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>initiator</code></dt><dd>true for the side that connected, which signs <code>I</code>; the other side signs <code>R</code></dd>
+<dt><code>transcript</code></dt><dd>the hash from <code>transcript</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the role byte followed by the transcript</p>
+</section>
+<section class="symbol" id="SecureChannel.codeFor">
+<h3><span class="kind">method</span> SecureChannel.codeFor</h3>
+<pre class="signature"><code>class string codeFor(Bytes transcript, PublicKey initiator, PublicKey responder)</code></pre>
+<p>The pairing code for a handshake: six digits from the transcript and both identities.</p>
+<p>The code is the first four bytes of BLAKE2b-256 over the transcript, the initiator's key and the responder's key, read most significant first, modulo 1,000,000.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>transcript</code></dt><dd>the hash from <code>transcript</code></dd>
+<dt><code>initiator</code></dt><dd>the identity of the side that connected</dd>
+<dt><code>responder</code></dt><dd>the identity of the side that was connected to</dd>
+</dl>
+<h4>Returns</h4>
+<p>six decimal digits, with leading zeros kept</p>
+</section>
+<section class="symbol" id="SecureChannel.open">
+<h3><span class="kind">method</span> SecureChannel.open</h3>
+<pre class="signature"><code>class SecureChannel open(TCPStream stream, SigningKey identity, bool initiator, int timeoutMilliseconds)</code></pre>
+<p>Runs the handshake on <code>stream</code> in the given role.</p>
+<p>The timeout applies to each read and write of the handshake in turn, so the whole handshake can take several times as long. On failure the stream may be left open; <code>connect</code> and <code>accept</code> close it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>a connected stream; the channel takes it over</dd>
+<dt><code>identity</code></dt><dd>the key this side proves it holds</dd>
+<dt><code>initiator</code></dt><dd>true on the side that connected</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long each step may wait, from 0 (poll once) to 86,400,000</dd>
+</dl>
+<h4>Returns</h4>
+<p>the open channel</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;A secure channel needs an open stream and an identity&quot; when <code>stream</code> or <code>identity</code> is null or the stream is closed</li>
+<li>&quot;The peer did not answer the secure channel handshake&quot;, &quot;The peer did not start the secure channel handshake&quot; or &quot;The peer left during the secure channel handshake&quot; when the peer is silent or gone</li>
+<li>&quot;The peer does not speak this secure channel protocol&quot; when the responder reads a protocol name other than <code>BTRCSC01</code></li>
+<li>&quot;The peer sent an unusable exchange key&quot; when the X25519 exchange gives no shared secret</li>
+<li>&quot;The secure channel could not be keyed&quot; when the secretstream headers are not exchanged</li>
+<li>&quot;The peer did not prove its identity&quot; or &quot;The peer's identity proof is not valid&quot; when the peer's proof is missing, the wrong size or not a valid signature</li>
+<li>&quot;The system random generator failed&quot; when the system cannot supply the exchange key or a header</li>
+</ul>
+</section>
+<section class="symbol" id="SecureChannel.connect">
+<h3><span class="kind">method</span> SecureChannel.connect</h3>
+<pre class="signature"><code>class SecureChannel connect(TCPStream stream, SigningKey identity, int timeoutMilliseconds)</code></pre>
+<p>Opens the channel as the side that connected.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>the stream this side connected; the channel takes it over</dd>
+<dt><code>identity</code></dt><dd>the key this side proves it holds</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long each handshake step may wait</dd>
+</dl>
+<h4>Returns</h4>
+<p>the open channel</p>
+<h4>Throws</h4>
+<ul>
+<li>the error of <code>open</code> when the peer does not complete the handshake or its proof fails; the stream is closed first</li>
+</ul>
+</section>
+<section class="symbol" id="SecureChannel.accept">
+<h3><span class="kind">method</span> SecureChannel.accept</h3>
+<pre class="signature"><code>class SecureChannel accept(TCPStream stream, SigningKey identity, int timeoutMilliseconds)</code></pre>
+<p>Opens the channel as the side that was connected to.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>a stream a listener accepted; the channel takes it over</dd>
+<dt><code>identity</code></dt><dd>the key this side proves it holds</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long each handshake step may wait</dd>
+</dl>
+<h4>Returns</h4>
+<p>the open channel</p>
+<h4>Throws</h4>
+<ul>
+<li>the error of <code>open</code> when the peer does not complete the handshake or its proof fails; the stream is closed first</li>
+</ul>
+</section>
+<section class="symbol" id="SecureChannel.peer">
+<h3><span class="kind">method</span> SecureChannel.peer</h3>
+<pre class="signature"><code>public PublicKey peer()</code></pre>
+<p>The identity the peer proved it holds.</p>
+<p>The handshake proves only that the peer holds this key. Check it against a <code>TrustedKeys</code> list before acting on what the peer sends.</p>
+<h4>Returns</h4>
+<p>the peer's Ed25519 public key</p>
+</section>
+<section class="symbol" id="SecureChannel.pairingCode">
+<h3><span class="kind">method</span> SecureChannel.pairingCode</h3>
+<pre class="signature"><code>public string pairingCode()</code></pre>
+<p>Six digits that are the same on both sides of an untampered handshake.</p>
+<p>Show the code on both devices and have a person compare them before a new peer key is trusted.</p>
+<h4>Returns</h4>
+<p>six decimal digits</p>
+<p class="see">See also: <a href="../../Crypto/Channel/SecureChannel.html#SecureChannel.codeFor"><code>codeFor</code></a></p>
+</section>
+<section class="symbol" id="SecureChannel.isOpen">
+<h3><span class="kind">method</span> SecureChannel.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the connection is still open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, <code>abandon</code>, or a failed send or receive</p>
+</section>
+<section class="symbol" id="SecureChannel.handle">
+<h3><span class="kind">method</span> SecureChannel.handle</h3>
+<pre class="signature"><code>public int handle()</code></pre>
+<p>The stream's socket, to wait on in a poll set; the channel still owns it.</p>
+<h4>Returns</h4>
+<p>the socket descriptor, or -1 once the channel is closed</p>
+</section>
+<section class="symbol" id="SecureChannel.close">
+<h3><span class="kind">method</span> SecureChannel.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Closes the connection and wipes both directions' keys and any buffered input.</p>
+<p>Closing a closed channel does nothing.</p>
+</section>
+<section class="symbol" id="SecureChannel.abandon">
+<h3><span class="kind">method</span> SecureChannel.abandon</h3>
+<pre class="signature"><code>public void abandon()</code></pre>
+<p>Gives up this process's copy of the channel without ending the connection: for after a fork, when another process carries it on.</p>
+<p>The socket descriptor is closed without a shutdown, so the other process's copy stays connected. The keys are wiped here.</p>
+</section>
+<section class="symbol" id="SecureChannel.send">
+<h3><span class="kind">method</span> SecureChannel.send</h3>
+<pre class="signature"><code>public bool send(Bytes message, int timeoutMilliseconds)</code></pre>
+<p>Encrypts one message as a frame and sends it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>message</code></dt><dd>1 to <code>SECURE_CHANNEL_MESSAGE</code> bytes, borrowed for the call</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long the whole frame may take to send</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the whole frame was sent; false, leaving the channel open, when the channel is closed or <code>message</code> is null, empty or too long; false, closing the channel, when the frame could not all be sent in time, because a half-sent frame cannot be resumed</p>
+</section>
+<section class="symbol" id="SecureChannel.receive">
+<h3><span class="kind">method</span> SecureChannel.receive</h3>
+<pre class="signature"><code>public int receive(Bytes out, int timeoutMilliseconds)</code></pre>
+<p>Waits for the next message and appends it to <code>out</code>.</p>
+<p>A frame that arrives in pieces is kept between calls, so a short timeout never loses data. A frame with an impossible length or one that fails to decrypt closes the channel.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>the buffer the message is appended to</dd>
+<dt><code>timeoutMilliseconds</code></dt><dd>how long this call may wait in all</dd>
+</dl>
+<h4>Returns</h4>
+<p>the message's length, 1 to <code>SECURE_CHANNEL_MESSAGE</code>; or <code>SECURE_CHANNEL_TIMED_OUT</code>, <code>SECURE_CHANNEL_CLOSED</code> or <code>SECURE_CHANNEL_FAILED</code>, which is also the answer when the channel is closed or <code>out</code> is null</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

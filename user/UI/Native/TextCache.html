@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TextCache · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>TextCache</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.TextCache;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded LRU cache of rasterized text images and native image handles.</p>
+<p><code>TextCache</code> avoids redundant per-frame text shaping and upload by keying rasterized lines on text, typography, colour and backing scale, promoting hits to most-recently-used and evicting the least-recently-used entry at capacity.</p>
+<ul class="contents">
+<li><a href="#CachedText"><code>CachedText</code></a> <span class="kind">class</span> One cached rasterized text line and its optional lazily created native handle.</li>
+<li><a href="#TextCacheNode"><code>TextCacheNode</code></a> <span class="kind">class</span> Doubly-linked LRU list node stored inside <code>TextCache</code>.</li>
+<li><a href="#TextCache"><code>TextCache</code></a> <span class="kind">class</span> Bounded LRU cache of tinted text rasters and lazily created native image handles.</li>
+</ul>
+<section class="symbol" id="CachedText">
+<h2><span class="kind">class</span> CachedText</h2>
+<pre class="signature"><code>class CachedText</code></pre>
+<p>One cached rasterized text line and its optional lazily created native handle.</p>
+<section class="symbol" id="CachedText.image">
+<h3><span class="kind">field</span> CachedText.image</h3>
+<pre class="signature"><code>public Image image</code></pre>
+<p>Straight-alpha RGBA8 raster tinted to the requested colour.</p>
+</section>
+<section class="symbol" id="CachedText.handle">
+<h3><span class="kind">field</span> CachedText.handle</h3>
+<pre class="signature"><code>public IImageHandle? handle</code></pre>
+<p>Platform image handle created on demand by <code>TextCache.getHandle</code>, or null before first handle lookup.</p>
+</section>
+<section class="symbol" id="CachedText.width">
+<h3><span class="kind">field</span> CachedText.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>Width of <code>image</code> in backing pixels.</p>
+</section>
+<section class="symbol" id="CachedText.height">
+<h3><span class="kind">field</span> CachedText.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>Height of <code>image</code> in backing pixels.</p>
+</section>
+<section class="symbol" id="CachedText.CachedText">
+<h3><span class="kind">constructor</span> CachedText.CachedText</h3>
+<pre class="signature"><code>public CachedText(Image image, IImageHandle? handle = null)</code></pre>
+<p>Records a rasterized text image and optional native handle.</p>
+</section>
+</section>
+<section class="symbol" id="TextCacheNode">
+<h2><span class="kind">class</span> TextCacheNode</h2>
+<pre class="signature"><code>class TextCacheNode</code></pre>
+<p>Doubly-linked LRU list node stored inside <code>TextCache</code>.</p>
+<section class="symbol" id="TextCacheNode.key">
+<h3><span class="kind">field</span> TextCacheNode.key</h3>
+<pre class="signature"><code>public string key</code></pre>
+<p>Lookup key identifying this cached text entry.</p>
+</section>
+<section class="symbol" id="TextCacheNode.value">
+<h3><span class="kind">field</span> TextCacheNode.value</h3>
+<pre class="signature"><code>public CachedText value</code></pre>
+<p>Cached raster and optional native image handle.</p>
+</section>
+<section class="symbol" id="TextCacheNode.prev">
+<h3><span class="kind">field</span> TextCacheNode.prev</h3>
+<pre class="signature"><code>public TextCacheNode? prev</code></pre>
+<p>Previous node toward the most-recently-used head, or null at the head.</p>
+</section>
+<section class="symbol" id="TextCacheNode.next">
+<h3><span class="kind">field</span> TextCacheNode.next</h3>
+<pre class="signature"><code>public TextCacheNode? next</code></pre>
+<p>Next node toward the least-recently-used tail, or null at the tail.</p>
+</section>
+<section class="symbol" id="TextCacheNode.TextCacheNode">
+<h3><span class="kind">constructor</span> TextCacheNode.TextCacheNode</h3>
+<pre class="signature"><code>public TextCacheNode(string key, CachedText value)</code></pre>
+<p>Pairs a cache key with its stored <code>CachedText</code> value.</p>
+</section>
+</section>
+<section class="symbol" id="TextCache">
+<h2><span class="kind">class</span> TextCache</h2>
+<pre class="signature"><code>class TextCache</code></pre>
+<p>Bounded LRU cache of tinted text rasters and lazily created native image handles.</p>
+<p>By default misses rasterize through <code>GUI.rasterizeText</code>; callers may supply a custom <code>TextRunRasterizer</code> with <code>setRasterizer</code> for offscreen or custom font rendering.</p>
+<h4>Example: Cache and evict rasterized lines with a custom rasterizer</h4>
+<pre class="example"><code>import Library.Media.Image;
+import Library.UI.Fonts.TextRun;
+import Library.UI.Native.TextCache;
+
+class StubRasterizer {
+    class void render(TextRasterization request) {
+        var img = Image(12, request.run().lineHeight());
+        img.fill(RGBA(255, 255, 255, 255));
+        request.complete(img);
+    }
+}
+
+int main() {
+    var cache = TextCache(2);
+    cache.setRasterizer(StubRasterizer.render);
+    var white = RGBA(255, 255, 255, 255);
+    cache.get(&quot;Alpha&quot;, 13.0, white);
+    cache.get(&quot;Beta&quot;, 13.0, white);
+    cache.get(&quot;Alpha&quot;, 13.0, white);
+    cache.get(&quot;Gamma&quot;, 13.0, white);
+    if (cache.length() != 2 || cache.hits() != 1 || cache.misses() != 3) { return 1; }
+    return 0;
+}</code></pre>
+<section class="symbol" id="TextCache.TextCache">
+<h3><span class="kind">constructor</span> TextCache.TextCache</h3>
+<pre class="signature"><code>public TextCache(int capacity = 256)</code></pre>
+<p>Creates an empty text cache holding up to <code>capacity</code> entries.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>capacity</code></dt><dd>maximum number of cached entries; must be at least 1</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>capacity</code> is less than 1</li>
+</ul>
+</section>
+<section class="symbol" id="TextCache.setRasterizer">
+<h3><span class="kind">method</span> TextCache.setRasterizer</h3>
+<pre class="signature"><code>public void setRasterizer(TextRunRasterizer rasterizer)</code></pre>
+<p>Replaces the text rasterizer callback used on cache misses.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>rasterizer</code></dt><dd>callback completing <code>TextRasterization</code> requests</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>rasterizer</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="TextCache.capacity">
+<h3><span class="kind">method</span> TextCache.capacity</h3>
+<pre class="signature"><code>public int capacity()</code></pre>
+<p>Maximum number of entries this cache retains before evicting the least-recently-used entry.</p>
+<h4>Returns</h4>
+<p>the configured capacity</p>
+</section>
+<section class="symbol" id="TextCache.length">
+<h3><span class="kind">method</span> TextCache.length</h3>
+<pre class="signature"><code>public int length()</code></pre>
+<p>Current number of cached entries.</p>
+<h4>Returns</h4>
+<p>the number of resident entries</p>
+</section>
+<section class="symbol" id="TextCache.hits">
+<h3><span class="kind">method</span> TextCache.hits</h3>
+<pre class="signature"><code>public int hits()</code></pre>
+<p>Cumulative number of cache hits across <code>get</code> and <code>getHandle</code>.</p>
+<h4>Returns</h4>
+<p>total hits since creation</p>
+</section>
+<section class="symbol" id="TextCache.misses">
+<h3><span class="kind">method</span> TextCache.misses</h3>
+<pre class="signature"><code>public int misses()</code></pre>
+<p>Cumulative number of cache misses across <code>get</code> and <code>getHandle</code>.</p>
+<h4>Returns</h4>
+<p>total misses since creation</p>
+</section>
+<section class="symbol" id="TextCache.clear">
+<h3><span class="kind">method</span> TextCache.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Removes every cached entry while preserving cumulative hit and miss counters.</p>
+</section>
+<section class="symbol" id="TextCache.get">
+<h3><span class="kind">method</span> TextCache.get</h3>
+<pre class="signature"><code>public CachedText get(string text, double fontSize, RGBA color, bool bold = false, double backingScale = 1.0)</code></pre>
+<p>Looks up or rasterizes a tinted text image, promoting hits to most-recently-used.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>single-line UTF-8 text to render</dd>
+<dt><code>fontSize</code></dt><dd>logical font size in points; must be finite and positive</dd>
+<dt><code>color</code></dt><dd>straight-alpha text colour</dd>
+<dt><code>bold</code></dt><dd>true for bold weight (700), false for regular weight (400)</dd>
+<dt><code>backingScale</code></dt><dd>physical pixels per logical point; must be finite and positive</dd>
+</dl>
+<h4>Returns</h4>
+<p>the cached entry holding the tinted <code>Image</code> and its dimensions</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>text</code> or <code>color</code> is null, or <code>fontSize</code> or <code>backingScale</code> is not finite and positive</li>
+</ul>
+</section>
+<section class="symbol" id="TextCache.getHandle">
+<h3><span class="kind">method</span> TextCache.getHandle</h3>
+<pre class="signature"><code>public IImageHandle getHandle(string text, double fontSize, RGBA color, bool bold = false, double backingScale = 1.0)</code></pre>
+<p>Returns a cached native <code>IImageHandle</code> for the requested text, creating it lazily on first use.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>non-empty single-line UTF-8 text to render</dd>
+<dt><code>fontSize</code></dt><dd>logical font size in points; must be finite and positive</dd>
+<dt><code>color</code></dt><dd>straight-alpha text colour</dd>
+<dt><code>bold</code></dt><dd>true for bold weight (700), false for regular weight (400)</dd>
+<dt><code>backingScale</code></dt><dd>physical pixels per logical point; must be finite and positive</dd>
+</dl>
+<h4>Returns</h4>
+<p>an open platform image handle retained in the cache</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>text</code> is empty or invalid, or when handle creation fails</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

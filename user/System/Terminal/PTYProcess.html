@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTYProcess · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li class="current"><a href="../../System/Terminal/index.html">System.Terminal</a>
+<ul>
+<li><a href="../../System/Terminal/Console.html">Console</a></li>
+<li><a href="../../System/Terminal/PTYProcess.html">PTYProcess</a></li>
+<li><a href="../../System/Terminal/Terminal.html">Terminal</a></li>
+<li><a href="../../System/Terminal/TerminalPasswordInput.html">TerminalPasswordInput</a></li>
+</ul>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>PTYProcess</h1>
+<p class="crumbs"><a href="../../System/Terminal/index.html">System.Terminal</a></p>
+<pre class="import"><code>import Library.System.Terminal.PTYProcess;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A child process with a controlling pseudo-terminal, driven with deadlines.</p>
+<p>The child sees a real terminal on its standard input, output and error, so programs that insist on one (password prompts, line editors) can be scripted. <code>Unix/PTY.h</code> owns the POSIX boundary (<code>forkpty</code>, <code>execve</code>, <code>poll</code>); this module owns the deadline loops. The child gets a new session, every descriptor above standard error is closed before <code>execve</code>, and the descriptor to the terminal's master side is close-on-exec and nonblocking.</p>
+<p>The native handle is a compiler-managed unique resource: <code>close</code>, scope exit and exceptions kill the child's process group, reap the child and close the terminal. That cleanup waits for the child to be reaped after <code>SIGKILL</code>, so it has no hard time bound for a child stuck in uninterruptible kernel work. Use an instance from one thread at a time.</p>
+<p>Deadlines are <code>MonotonicClock</code> readings in milliseconds, such as <code>MonotonicClock.deadlineAfter(3000)</code>.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Uses Windows ConPTY (<code>CreatePseudoConsole</code> / <code>ResizePseudoConsole</code> / <code>ClosePseudoConsole</code>, Windows 10 1809+); <code>echoDisabled</code> always returns false because the pseudoconsole manages child console mode.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> The iOS app sandbox forbids creating child processes and pseudo-terminals.</p>
+<ul class="contents">
+<li><a href="#PTYProcess"><code>PTYProcess</code></a> <span class="kind">class</span> A running child process attached to a pseudo-terminal.</li>
+</ul>
+<section class="symbol" id="PTYProcess">
+<h2><span class="kind">class</span> PTYProcess</h2>
+<pre class="signature"><code>class PTYProcess</code></pre>
+<p>A running child process attached to a pseudo-terminal.</p>
+<p>Reads return what the child wrote to its terminal, with the terminal's own processing applied: a newline arrives as &quot;\r\n&quot;, and text written to the child is echoed back unless the child turned echo off.</p>
+<h4>Example: Answering a prompt</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+import Library.System.Terminal.PTYProcess;
+
+PTYProcess? started = PTYProcess.start(&quot;/bin/sh&quot;, [&quot;sh&quot;, &quot;-c&quot;, &quot;read answer; echo \&quot;got $answer\&quot;&quot;], []);
+if (started == null) { return 1; }
+PTYProcess child = started;
+long long deadline = MonotonicClock.deadlineAfter(5000);
+if (!child.writeUntil(Bytes.fromString(&quot;yes\n&quot;), deadline)) { return 1; }
+string seen = &quot;&quot;;
+while (!seen.contains(&quot;got yes&quot;)) {
+	Bytes? output = child.readUntil(deadline);
+	if (output == null || !MonotonicClock.before(deadline)) { return 1; }
+	seen = seen + output.toStringLossy();
+}
+if (child.waitExitUntil(deadline) != 0) { return 1; }</code></pre>
+<section class="symbol" id="PTYProcess.start">
+<h3><span class="kind">method</span> PTYProcess.start</h3>
+<pre class="signature"><code>class PTYProcess? start(string executable, Vector&lt;string&gt; arguments, Vector&lt;string&gt; environment)</code></pre>
+<p>Starts an executable with a new pseudo-terminal as its controlling terminal.</p>
+<p>The executable is not searched for on <code>PATH</code>. An executable that cannot be run starts anyway, and its child exits with status 127.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>executable</code></dt><dd>the path of the program to run</dd>
+<dt><code>arguments</code></dt><dd>the child's <code>argv</code>, including <code>argv[0]</code>; must not be empty</dd>
+<dt><code>environment</code></dt><dd><code>NAME=value</code> entries that replace the inherited environment; empty gives the child none</dd>
+</dl>
+<h4>Returns</h4>
+<p>the running process, or null when an argument is null or empty or the terminal or child cannot be created</p>
+</section>
+<section class="symbol" id="PTYProcess.readUntil">
+<h3><span class="kind">method</span> PTYProcess.readUntil</h3>
+<pre class="signature"><code>public Bytes? readUntil(long long deadline, int sliceMilliseconds = 1000)</code></pre>
+<p>Waits for output from the child and returns the next chunk of it.</p>
+<p>It waits at most <code>sliceMilliseconds</code>, and never past <code>deadline</code>, so an interactive caller can check its own protocol between reads.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>the <code>MonotonicClock</code> reading to stop waiting at</dd>
+<dt><code>sliceMilliseconds</code></dt><dd>the longest this call waits; 0 or less returns at once</dd>
+</dl>
+<h4>Returns</h4>
+<p>up to 4096 bytes, NULs included, which the caller owns; empty <code>Bytes</code> when nothing arrived in time; null at the end of output (the child closed its terminal), on an error, or after <code>close</code></p>
+</section>
+<section class="symbol" id="PTYProcess.writeUntil">
+<h3><span class="kind">method</span> PTYProcess.writeUntil</h3>
+<pre class="signature"><code>public bool writeUntil(Bytes bytes, long long deadline)</code></pre>
+<p>Writes all of the bytes to the child's terminal before the deadline.</p>
+<p>Any bytes may be written; line limits, password policy and prompt recognition belong to the caller. A newline is &quot;\n&quot;, as typed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>what to type into the terminal</dd>
+<dt><code>deadline</code></dt><dd>the <code>MonotonicClock</code> reading to give up at</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when every byte was written; false on a timeout, an error, null <code>bytes</code> or after <code>close</code>, when some bytes may already have been written</p>
+</section>
+<section class="symbol" id="PTYProcess.echoDisabled">
+<h3><span class="kind">method</span> PTYProcess.echoDisabled</h3>
+<pre class="signature"><code>public bool echoDisabled()</code></pre>
+<p>Whether the terminal's echo is off now, as it is while the child reads a password.</p>
+<h4>Returns</h4>
+<p>true when the <code>ECHO</code> flag is clear; false when it is set or after <code>close</code></p>
+</section>
+<section class="symbol" id="PTYProcess.close">
+<h3><span class="kind">method</span> PTYProcess.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Kills the child's process group, reaps the child and closes the terminal.</p>
+<p>Calling it again does nothing. Releasing the last reference does the same.</p>
+</section>
+<section class="symbol" id="PTYProcess.waitExitUntil">
+<h3><span class="kind">method</span> PTYProcess.waitExitUntil</h3>
+<pre class="signature"><code>public int waitExitUntil(long long deadline)</code></pre>
+<p>Waits for the child to exit, reading and discarding its output so a full terminal cannot keep it from exiting.</p>
+<p>Closes the process either way, so the object is finished afterwards.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>the <code>MonotonicClock</code> reading to give up at</dd>
+</dl>
+<h4>Returns</h4>
+<p>the exit status, or 128 plus the signal that ended the child; -1 on a timeout (the child is then killed), on an error, or after <code>close</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

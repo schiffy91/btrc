@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.Exceptions · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.Exceptions</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#TryJumpFrame"><code>TryJumpFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#TryJumpState"><code>TryJumpState</code></a> <span class="kind">class</span> </li>
+<li><a href="#ITryBodyLowering"><code>ITryBodyLowering</code></a> <span class="kind">interface</span> </li>
+<li><a href="#GuardPlace"><code>GuardPlace</code></a> <span class="kind">class</span> </li>
+<li><a href="#GuardFrameKind"><code>GuardFrameKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#GuardFrame"><code>GuardFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#ErrorGuardPlacement"><code>ErrorGuardPlacement</code></a> <span class="kind">class</span> </li>
+<li><a href="#NativeAdapterSlot"><code>NativeAdapterSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#NativeCallbackError"><code>NativeCallbackError</code></a> <span class="kind">class</span> </li>
+<li><a href="#ExceptionLowerer"><code>ExceptionLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="TryJumpFrame">
+<h2><span class="kind">class</span> TryJumpFrame</h2>
+<pre class="signature"><code>class TryJumpFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TryJumpFrame.interceptReturn">
+<h3><span class="kind">field</span> TryJumpFrame.interceptReturn</h3>
+<pre class="signature"><code>public bool interceptReturn</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.interceptBreak">
+<h3><span class="kind">field</span> TryJumpFrame.interceptBreak</h3>
+<pre class="signature"><code>public bool interceptBreak</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.interceptContinue">
+<h3><span class="kind">field</span> TryJumpFrame.interceptContinue</h3>
+<pre class="signature"><code>public bool interceptContinue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.hasReturnSlot">
+<h3><span class="kind">field</span> TryJumpFrame.hasReturnSlot</h3>
+<pre class="signature"><code>public bool hasReturnSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.actionName">
+<h3><span class="kind">field</span> TryJumpFrame.actionName</h3>
+<pre class="signature"><code>public string actionName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.returnName">
+<h3><span class="kind">field</span> TryJumpFrame.returnName</h3>
+<pre class="signature"><code>public string returnName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.returnDecl">
+<h3><span class="kind">field</span> TryJumpFrame.returnDecl</h3>
+<pre class="signature"><code>public IRNode? returnDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.tryExitLabel">
+<h3><span class="kind">field</span> TryJumpFrame.tryExitLabel</h3>
+<pre class="signature"><code>public string tryExitLabel</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.catchExitLabel">
+<h3><span class="kind">field</span> TryJumpFrame.catchExitLabel</h3>
+<pre class="signature"><code>public string catchExitLabel</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.managedDepth">
+<h3><span class="kind">field</span> TryJumpFrame.managedDepth</h3>
+<pre class="signature"><code>public int managedDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.controlDepth">
+<h3><span class="kind">field</span> TryJumpFrame.controlDepth</h3>
+<pre class="signature"><code>public int controlDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.callableDepth">
+<h3><span class="kind">field</span> TryJumpFrame.callableDepth</h3>
+<pre class="signature"><code>public int callableDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.inTryBranch">
+<h3><span class="kind">field</span> TryJumpFrame.inTryBranch</h3>
+<pre class="signature"><code>public bool inTryBranch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.tryExitUsed">
+<h3><span class="kind">field</span> TryJumpFrame.tryExitUsed</h3>
+<pre class="signature"><code>public bool tryExitUsed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.catchExitUsed">
+<h3><span class="kind">field</span> TryJumpFrame.catchExitUsed</h3>
+<pre class="signature"><code>public bool catchExitUsed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.escapeFlows">
+<h3><span class="kind">field</span> TryJumpFrame.escapeFlows</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; escapeFlows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.returnFlows">
+<h3><span class="kind">field</span> TryJumpFrame.returnFlows</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; returnFlows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.breakFlows">
+<h3><span class="kind">field</span> TryJumpFrame.breakFlows</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; breakFlows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.continueFlows">
+<h3><span class="kind">field</span> TryJumpFrame.continueFlows</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; continueFlows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TryJumpFrame.TryJumpFrame">
+<h3><span class="kind">constructor</span> TryJumpFrame.TryJumpFrame</h3>
+<pre class="signature"><code>public TryJumpFrame(bool interceptReturn, bool interceptBreak, bool interceptContinue, bool hasReturnSlot, string actionName, string returnName, IRNode? returnDecl, string tryExitLabel, string catchExitLabel, int managedDepth, int controlDepth, int callableDepth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TryJumpState">
+<h2><span class="kind">class</span> TryJumpState</h2>
+<pre class="signature"><code>class TryJumpState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TryJumpState.frames">
+<h3><span class="kind">field</span> TryJumpState.frames</h3>
+<pre class="signature"><code>public Vector&lt;TryJumpFrame&gt; frames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ITryBodyLowering">
+<h2><span class="kind">interface</span> ITryBodyLowering</h2>
+<pre class="signature"><code>interface ITryBodyLowering</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ITryBodyLowering.lowerBlock">
+<h3><span class="kind">method</span> ITryBodyLowering.lowerBlock</h3>
+<pre class="signature"><code>IRNode lowerBlock(Node block, Map&lt;string, Node&gt; varTypes, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.lowerBlockWithBindings">
+<h3><span class="kind">method</span> ITryBodyLowering.lowerBlockWithBindings</h3>
+<pre class="signature"><code>IRNode lowerBlockWithBindings(Node block, Map&lt;string, Node&gt; varTypes, Vector&lt;IRNode&gt; declarations, Vector&lt;string&gt; sourceNames, Vector&lt;Node&gt; types, Vector&lt;bool&gt; owned, CallableFlowState callableFlow, Vector&lt;bool&gt;? retainOnBind, Vector&lt;IRNode&gt;? bodyPrologue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.lowerPreparedReturn">
+<h3><span class="kind">method</span> ITryBodyLowering.lowerPreparedReturn</h3>
+<pre class="signature"><code>void lowerPreparedReturn(IRNode? value, Vector&lt;IRNode&gt; output, CallableFlowState callableFlow, string movedSlot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.lowerBreakInto">
+<h3><span class="kind">method</span> ITryBodyLowering.lowerBreakInto</h3>
+<pre class="signature"><code>void lowerBreakInto(Vector&lt;IRNode&gt; out, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.lowerContinueInto">
+<h3><span class="kind">method</span> ITryBodyLowering.lowerContinueInto</h3>
+<pre class="signature"><code>void lowerContinueInto(Vector&lt;IRNode&gt; out, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.lexicalBindingCName">
+<h3><span class="kind">method</span> ITryBodyLowering.lexicalBindingCName</h3>
+<pre class="signature"><code>string lexicalBindingCName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.releaseSlot">
+<h3><span class="kind">method</span> ITryBodyLowering.releaseSlot</h3>
+<pre class="signature"><code>void releaseSlot(UnwindSlot slot, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ITryBodyLowering.unwindPad">
+<h3><span class="kind">method</span> ITryBodyLowering.unwindPad</h3>
+<pre class="signature"><code>void unwindPad(bool fallsThrough, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GuardPlace">
+<h2><span class="kind">class</span> GuardPlace</h2>
+<pre class="signature"><code>class GuardPlace</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GuardPlace.owner">
+<h3><span class="kind">field</span> GuardPlace.owner</h3>
+<pre class="signature"><code>public IRNode owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardPlace.index">
+<h3><span class="kind">field</span> GuardPlace.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardPlace.GuardPlace">
+<h3><span class="kind">constructor</span> GuardPlace.GuardPlace</h3>
+<pre class="signature"><code>public GuardPlace(IRNode owner, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GuardFrameKind">
+<h2><span class="kind">enum</span> GuardFrameKind</h2>
+<pre class="signature"><code>enum GuardFrameKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GuardFrameKind.GUARD_FRAME_VALUE">
+<h3><span class="kind">value</span> GuardFrameKind.GUARD_FRAME_VALUE</h3>
+<pre class="signature"><code>GUARD_FRAME_VALUE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrameKind.GUARD_FRAME_ELEMENT">
+<h3><span class="kind">value</span> GuardFrameKind.GUARD_FRAME_ELEMENT</h3>
+<pre class="signature"><code>GUARD_FRAME_ELEMENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrameKind.GUARD_FRAME_OPERANDS">
+<h3><span class="kind">value</span> GuardFrameKind.GUARD_FRAME_OPERANDS</h3>
+<pre class="signature"><code>GUARD_FRAME_OPERANDS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GuardFrame">
+<h2><span class="kind">class</span> GuardFrame</h2>
+<pre class="signature"><code>class GuardFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="GuardFrame.kind">
+<h3><span class="kind">field</span> GuardFrame.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.node">
+<h3><span class="kind">field</span> GuardFrame.node</h3>
+<pre class="signature"><code>public IRNode node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.stage">
+<h3><span class="kind">field</span> GuardFrame.stage</h3>
+<pre class="signature"><code>public int stage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.index">
+<h3><span class="kind">field</span> GuardFrame.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.places">
+<h3><span class="kind">field</span> GuardFrame.places</h3>
+<pre class="signature"><code>public Vector&lt;GuardPlace&gt; places</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.earlier">
+<h3><span class="kind">field</span> GuardFrame.earlier</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; earlier</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.before">
+<h3><span class="kind">field</span> GuardFrame.before</h3>
+<pre class="signature"><code>public int before</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.cType">
+<h3><span class="kind">field</span> GuardFrame.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.residue">
+<h3><span class="kind">field</span> GuardFrame.residue</h3>
+<pre class="signature"><code>public IRNode? residue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GuardFrame.GuardFrame">
+<h3><span class="kind">constructor</span> GuardFrame.GuardFrame</h3>
+<pre class="signature"><code>public GuardFrame(int kind, IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ErrorGuardPlacement">
+<h2><span class="kind">class</span> ErrorGuardPlacement</h2>
+<pre class="signature"><code>class ErrorGuardPlacement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ErrorGuardPlacement.context">
+<h3><span class="kind">field</span> ErrorGuardPlacement.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.scope">
+<h3><span class="kind">field</span> ErrorGuardPlacement.scope</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer scope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.slots">
+<h3><span class="kind">field</span> ErrorGuardPlacement.slots</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; slots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.declared">
+<h3><span class="kind">field</span> ErrorGuardPlacement.declared</h3>
+<pre class="signature"><code>private int declared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.pendingSlots">
+<h3><span class="kind">field</span> ErrorGuardPlacement.pendingSlots</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; pendingSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.nesting">
+<h3><span class="kind">field</span> ErrorGuardPlacement.nesting</h3>
+<pre class="signature"><code>private int nesting</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.holdsCache">
+<h3><span class="kind">field</span> ErrorGuardPlacement.holdsCache</h3>
+<pre class="signature"><code>private Map&lt;IRNode, bool&gt; holdsCache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.refusing">
+<h3><span class="kind">field</span> ErrorGuardPlacement.refusing</h3>
+<pre class="signature"><code>private IRNode? refusing</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.refusedTemplate">
+<h3><span class="kind">field</span> ErrorGuardPlacement.refusedTemplate</h3>
+<pre class="signature"><code>public string refusedTemplate</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.refusedNode">
+<h3><span class="kind">field</span> ErrorGuardPlacement.refusedNode</h3>
+<pre class="signature"><code>public IRNode? refusedNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.ErrorGuardPlacement">
+<h3><span class="kind">constructor</span> ErrorGuardPlacement.ErrorGuardPlacement</h3>
+<pre class="signature"><code>public ErrorGuardPlacement(LoweringContext context, ManagedLifetimeLowerer scope)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.reorderText">
+<h3><span class="kind">method</span> ErrorGuardPlacement.reorderText</h3>
+<pre class="signature"><code>class string reorderText()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.conditionalText">
+<h3><span class="kind">method</span> ErrorGuardPlacement.conditionalText</h3>
+<pre class="signature"><code>class string conditionalText()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.untypedText">
+<h3><span class="kind">method</span> ErrorGuardPlacement.untypedText</h3>
+<pre class="signature"><code>class string untypedText()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.slotOrderText">
+<h3><span class="kind">method</span> ErrorGuardPlacement.slotOrderText</h3>
+<pre class="signature"><code>class string slotOrderText()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.place">
+<h3><span class="kind">method</span> ErrorGuardPlacement.place</h3>
+<pre class="signature"><code>public void place(Vector&lt;IRNode&gt; statements, int start, int firstSlot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.refuse">
+<h3><span class="kind">method</span> ErrorGuardPlacement.refuse</h3>
+<pre class="signature"><code>private void refuse(string template, IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.evaluatedChildCount">
+<h3><span class="kind">method</span> ErrorGuardPlacement.evaluatedChildCount</h3>
+<pre class="signature"><code>class int evaluatedChildCount(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.evaluatedChildAt">
+<h3><span class="kind">method</span> ErrorGuardPlacement.evaluatedChildAt</h3>
+<pre class="signature"><code>class IRNode? evaluatedChildAt(IRNode node, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.nextEvaluated">
+<h3><span class="kind">method</span> ErrorGuardPlacement.nextEvaluated</h3>
+<pre class="signature"><code>class IRNode nextEvaluated(Vector&lt;IRNode&gt; pending)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.holds">
+<h3><span class="kind">method</span> ErrorGuardPlacement.holds</h3>
+<pre class="signature"><code>public bool holds(IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.statementHolds">
+<h3><span class="kind">method</span> ErrorGuardPlacement.statementHolds</h3>
+<pre class="signature"><code>public bool statementHolds(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.outsidePads">
+<h3><span class="kind">method</span> ErrorGuardPlacement.outsidePads</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; outsidePads(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.shallow">
+<h3><span class="kind">method</span> ErrorGuardPlacement.shallow</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; shallow(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.shallowPlaces">
+<h3><span class="kind">method</span> ErrorGuardPlacement.shallowPlaces</h3>
+<pre class="signature"><code>class Vector&lt;GuardPlace&gt; shallowPlaces(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.childPlaces">
+<h3><span class="kind">method</span> ErrorGuardPlacement.childPlaces</h3>
+<pre class="signature"><code>class Vector&lt;GuardPlace&gt; childPlaces(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.placeValue">
+<h3><span class="kind">method</span> ErrorGuardPlacement.placeValue</h3>
+<pre class="signature"><code>class IRNode? placeValue(GuardPlace place)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.setPlace">
+<h3><span class="kind">method</span> ErrorGuardPlacement.setPlace</h3>
+<pre class="signature"><code>class void setPlace(GuardPlace place, IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.noteSlot">
+<h3><span class="kind">method</span> ErrorGuardPlacement.noteSlot</h3>
+<pre class="signature"><code>private void noteSlot(IRNode declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.stage">
+<h3><span class="kind">method</span> ErrorGuardPlacement.stage</h3>
+<pre class="signature"><code>private int stage(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.noteStatement">
+<h3><span class="kind">method</span> ErrorGuardPlacement.noteStatement</h3>
+<pre class="signature"><code>private void noteStatement(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.hoisted">
+<h3><span class="kind">method</span> ErrorGuardPlacement.hoisted</h3>
+<pre class="signature"><code>private void hoisted(IRNode statement, bool strip, Vector&lt;IRNode&gt; declarations)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.hoist">
+<h3><span class="kind">method</span> ErrorGuardPlacement.hoist</h3>
+<pre class="signature"><code>private void hoist(GuardPlace first, Vector&lt;IRNode&gt; declarations, bool strip)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.statement">
+<h3><span class="kind">method</span> ErrorGuardPlacement.statement</h3>
+<pre class="signature"><code>private void statement(IRNode statement, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.nested">
+<h3><span class="kind">method</span> ErrorGuardPlacement.nested</h3>
+<pre class="signature"><code>private void nested(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.assignedCall">
+<h3><span class="kind">method</span> ErrorGuardPlacement.assignedCall</h3>
+<pre class="signature"><code>private IRNode? assignedCall(IRNode? value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.slotTarget">
+<h3><span class="kind">method</span> ErrorGuardPlacement.slotTarget</h3>
+<pre class="signature"><code>private bool slotTarget(IRNode target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.ownStatement">
+<h3><span class="kind">method</span> ErrorGuardPlacement.ownStatement</h3>
+<pre class="signature"><code>private void ownStatement(IRNode statement, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.forLoop">
+<h3><span class="kind">method</span> ErrorGuardPlacement.forLoop</h3>
+<pre class="signature"><code>private void forLoop(IRNode statement, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.loop">
+<h3><span class="kind">method</span> ErrorGuardPlacement.loop</h3>
+<pre class="signature"><code>class IRNode loop(IRNode? init, IRNode? condition, IRNode? update, IRNode body, bool realtimeBounded)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.firstFlag">
+<h3><span class="kind">method</span> ErrorGuardPlacement.firstFlag</h3>
+<pre class="signature"><code>private string firstFlag(Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.unlessFirst">
+<h3><span class="kind">method</span> ErrorGuardPlacement.unlessFirst</h3>
+<pre class="signature"><code>class IRNode unlessFirst(string first, Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.clearFirst">
+<h3><span class="kind">method</span> ErrorGuardPlacement.clearFirst</h3>
+<pre class="signature"><code>class IRNode clearFirst(string first)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.exitUnless">
+<h3><span class="kind">method</span> ErrorGuardPlacement.exitUnless</h3>
+<pre class="signature"><code>class void exitUnless(IRNode condition, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.held">
+<h3><span class="kind">method</span> ErrorGuardPlacement.held</h3>
+<pre class="signature"><code>private bool held(IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.temporary">
+<h3><span class="kind">method</span> ErrorGuardPlacement.temporary</h3>
+<pre class="signature"><code>class bool temporary(IRNode? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.element">
+<h3><span class="kind">method</span> ErrorGuardPlacement.element</h3>
+<pre class="signature"><code>private void element(IRNode? expression, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.elementRecursive">
+<h3><span class="kind">method</span> ErrorGuardPlacement.elementRecursive</h3>
+<pre class="signature"><code>private void elementRecursive(IRNode expression, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.retainThroughScratch">
+<h3><span class="kind">method</span> ErrorGuardPlacement.retainThroughScratch</h3>
+<pre class="signature"><code>private void retainThroughScratch(IRNode call, UnwindSlot slot, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.value">
+<h3><span class="kind">method</span> ErrorGuardPlacement.value</h3>
+<pre class="signature"><code>private IRNode value(IRNode expression, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.nestsDeeply">
+<h3><span class="kind">method</span> ErrorGuardPlacement.nestsDeeply</h3>
+<pre class="signature"><code>private bool nestsDeeply(IRNode expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.placeIteratively">
+<h3><span class="kind">method</span> ErrorGuardPlacement.placeIteratively</h3>
+<pre class="signature"><code>private IRNode placeIteratively(GuardFrame first, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.finishGuardFrame">
+<h3><span class="kind">method</span> ErrorGuardPlacement.finishGuardFrame</h3>
+<pre class="signature"><code>private void finishGuardFrame(GuardFrame frame, IRNode residue)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.advanceGuardFrame">
+<h3><span class="kind">method</span> ErrorGuardPlacement.advanceGuardFrame</h3>
+<pre class="signature"><code>private GuardFrame? advanceGuardFrame(GuardFrame frame, IRNode result, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.operands">
+<h3><span class="kind">method</span> ErrorGuardPlacement.operands</h3>
+<pre class="signature"><code>private void operands(IRNode node, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.logical">
+<h3><span class="kind">method</span> ErrorGuardPlacement.logical</h3>
+<pre class="signature"><code>private IRNode logical(IRNode expression, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.conditional">
+<h3><span class="kind">method</span> ErrorGuardPlacement.conditional</h3>
+<pre class="signature"><code>private IRNode conditional(IRNode expression, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.truth">
+<h3><span class="kind">method</span> ErrorGuardPlacement.truth</h3>
+<pre class="signature"><code>class IRNode truth(IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.declare">
+<h3><span class="kind">method</span> ErrorGuardPlacement.declare</h3>
+<pre class="signature"><code>private string declare(string prefix, string cType, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.inert">
+<h3><span class="kind">method</span> ErrorGuardPlacement.inert</h3>
+<pre class="signature"><code>class bool inert(IRNode? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.orderPureHelper">
+<h3><span class="kind">method</span> ErrorGuardPlacement.orderPureHelper</h3>
+<pre class="signature"><code>class bool orderPureHelper(IRNode call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ErrorGuardPlacement.effect">
+<h3><span class="kind">method</span> ErrorGuardPlacement.effect</h3>
+<pre class="signature"><code>class bool effect(IRNode? expression, ManagedLifetimeLowerer scope)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="NativeAdapterSlot">
+<h2><span class="kind">class</span> NativeAdapterSlot</h2>
+<pre class="signature"><code>class NativeAdapterSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NativeAdapterSlot.declaration">
+<h3><span class="kind">field</span> NativeAdapterSlot.declaration</h3>
+<pre class="signature"><code>public IRNode declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeAdapterSlot.runtimeType">
+<h3><span class="kind">field</span> NativeAdapterSlot.runtimeType</h3>
+<pre class="signature"><code>public string runtimeType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeAdapterSlot.releaseFunction">
+<h3><span class="kind">field</span> NativeAdapterSlot.releaseFunction</h3>
+<pre class="signature"><code>public string releaseFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeAdapterSlot.NativeAdapterSlot">
+<h3><span class="kind">constructor</span> NativeAdapterSlot.NativeAdapterSlot</h3>
+<pre class="signature"><code>public NativeAdapterSlot(IRNode declaration, string runtimeType, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="NativeCallbackError">
+<h2><span class="kind">class</span> NativeCallbackError</h2>
+<pre class="signature"><code>class NativeCallbackError</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NativeCallbackError.pending">
+<h3><span class="kind">field</span> NativeCallbackError.pending</h3>
+<pre class="signature"><code>public string pending</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeCallbackError.message">
+<h3><span class="kind">field</span> NativeCallbackError.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NativeCallbackError.NativeCallbackError">
+<h3><span class="kind">constructor</span> NativeCallbackError.NativeCallbackError</h3>
+<pre class="signature"><code>public NativeCallbackError(string pending, string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ExceptionLowerer">
+<h2><span class="kind">class</span> ExceptionLowerer</h2>
+<pre class="signature"><code>class ExceptionLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ExceptionLowerer.analyzed">
+<h3><span class="kind">field</span> ExceptionLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.managedValues">
+<h3><span class="kind">field</span> ExceptionLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.context">
+<h3><span class="kind">field</span> ExceptionLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.managedLifetime">
+<h3><span class="kind">field</span> ExceptionLowerer.managedLifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer managedLifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.cTypes">
+<h3><span class="kind">field</span> ExceptionLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.expressions">
+<h3><span class="kind">field</span> ExceptionLowerer.expressions</h3>
+<pre class="signature"><code>private ExpressionLowerer expressions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.controlFlow">
+<h3><span class="kind">field</span> ExceptionLowerer.controlFlow</h3>
+<pre class="signature"><code>private ControlFlowLowerer controlFlow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.tryJumpStack">
+<h3><span class="kind">field</span> ExceptionLowerer.tryJumpStack</h3>
+<pre class="signature"><code>public Vector&lt;TryJumpFrame&gt; tryJumpStack</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.placement">
+<h3><span class="kind">field</span> ExceptionLowerer.placement</h3>
+<pre class="signature"><code>private ErrorGuardPlacement placement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeTypes">
+<h3><span class="kind">field</span> ExceptionLowerer.nativeTypes</h3>
+<pre class="signature"><code>private Map&lt;IRNode, string&gt; nativeTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeDeclarations">
+<h3><span class="kind">field</span> ExceptionLowerer.nativeDeclarations</h3>
+<pre class="signature"><code>private Map&lt;IRNode, IRNode&gt; nativeDeclarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeSlots">
+<h3><span class="kind">field</span> ExceptionLowerer.nativeSlots</h3>
+<pre class="signature"><code>private Map&lt;IRNode, NativeAdapterSlot&gt; nativeSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeHandlers">
+<h3><span class="kind">field</span> ExceptionLowerer.nativeHandlers</h3>
+<pre class="signature"><code>private Map&lt;IRNode, IRNode&gt; nativeHandlers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeFailures">
+<h3><span class="kind">field</span> ExceptionLowerer.nativeFailures</h3>
+<pre class="signature"><code>private Map&lt;IRNode, IRNode&gt; nativeFailures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.ExceptionLowerer">
+<h3><span class="kind">constructor</span> ExceptionLowerer.ExceptionLowerer</h3>
+<pre class="signature"><code>public ExceptionLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, CTypeLowerer cTypes, ExpressionLowerer expressions, ControlFlowLowerer controlFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.place">
+<h3><span class="kind">method</span> ExceptionLowerer.place</h3>
+<pre class="signature"><code>public void place(Vector&lt;IRNode&gt; statements, int start, int firstSlot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.raiseError">
+<h3><span class="kind">method</span> ExceptionLowerer.raiseError</h3>
+<pre class="signature"><code>public void raiseError(IRNode message, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.unhandled">
+<h3><span class="kind">method</span> ExceptionLowerer.unhandled</h3>
+<pre class="signature"><code>public IRNode unhandled()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.frameZero">
+<h3><span class="kind">method</span> ExceptionLowerer.frameZero</h3>
+<pre class="signature"><code>class IRNode? frameZero(string returnType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.finishErrorFrames">
+<h3><span class="kind">method</span> ExceptionLowerer.finishErrorFrames</h3>
+<pre class="signature"><code>public void finishErrorFrames(IRModule module, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeHandler">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeHandler</h3>
+<pre class="signature"><code>public IRNode nativeHandler(IRNode body, IRNode failure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeValue">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeValue</h3>
+<pre class="signature"><code>public IRNode nativeValue(IRNode expression, string cType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeSlot">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeSlot</h3>
+<pre class="signature"><code>public IRNode nativeSlot(IRNode declaration, string runtimeType, string releaseFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.finishNativeFrames">
+<h3><span class="kind">method</span> ExceptionLowerer.finishNativeFrames</h3>
+<pre class="signature"><code>private void finishNativeFrames(IRModule module, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.hasNativeHandler">
+<h3><span class="kind">method</span> ExceptionLowerer.hasNativeHandler</h3>
+<pre class="signature"><code>private bool hasNativeHandler(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeFailureMessage">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeFailureMessage</h3>
+<pre class="signature"><code>public IRNode nativeFailureMessage()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.abortNativeFailure">
+<h3><span class="kind">method</span> ExceptionLowerer.abortNativeFailure</h3>
+<pre class="signature"><code>public IRNode abortNativeFailure()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeCopy">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeCopy</h3>
+<pre class="signature"><code>private IRNode nativeCopy(IRNode source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.recordNativeTypes">
+<h3><span class="kind">method</span> ExceptionLowerer.recordNativeTypes</h3>
+<pre class="signature"><code>private void recordNativeTypes(IRNode root, Map&lt;string, string&gt; signatures)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nativeSequence">
+<h3><span class="kind">method</span> ExceptionLowerer.nativeSequence</h3>
+<pre class="signature"><code>private void nativeSequence(Vector&lt;IRNode&gt; body, Map&lt;string, string&gt; signatures, string returnType, Vector&lt;NativeCallbackError&gt; ambient, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.restoreNativeError">
+<h3><span class="kind">method</span> ExceptionLowerer.restoreNativeError</h3>
+<pre class="signature"><code>private IRNode restoreNativeError(NativeCallbackError saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.captureNativeError">
+<h3><span class="kind">method</span> ExceptionLowerer.captureNativeError</h3>
+<pre class="signature"><code>private IRNode captureNativeError(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.lowerNativeHandler">
+<h3><span class="kind">method</span> ExceptionLowerer.lowerNativeHandler</h3>
+<pre class="signature"><code>private IRNode lowerNativeHandler(IRNode body, IRNode failure, Map&lt;string, string&gt; signatures, string returnType, Vector&lt;NativeCallbackError&gt; ambient, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.emitForeignEntries">
+<h3><span class="kind">method</span> ExceptionLowerer.emitForeignEntries</h3>
+<pre class="signature"><code>private void emitForeignEntries(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.renameReferences">
+<h3><span class="kind">method</span> ExceptionLowerer.renameReferences</h3>
+<pre class="signature"><code>class void renameReferences(IRNode root, Map&lt;string, string&gt; renamed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.foreignEntryThunk">
+<h3><span class="kind">method</span> ExceptionLowerer.foreignEntryThunk</h3>
+<pre class="signature"><code>private IRFunction foreignEntryThunk(string thunk, IRFunction target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.finishGuards">
+<h3><span class="kind">method</span> ExceptionLowerer.finishGuards</h3>
+<pre class="signature"><code>private void finishGuards(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.functionHolding">
+<h3><span class="kind">method</span> ExceptionLowerer.functionHolding</h3>
+<pre class="signature"><code>private string functionHolding(IRModule module, IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.reaches">
+<h3><span class="kind">method</span> ExceptionLowerer.reaches</h3>
+<pre class="signature"><code>class bool reaches(IRNode root, IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.guardTarget">
+<h3><span class="kind">method</span> ExceptionLowerer.guardTarget</h3>
+<pre class="signature"><code>class string guardTarget(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.pairGuards">
+<h3><span class="kind">method</span> ExceptionLowerer.pairGuards</h3>
+<pre class="signature"><code>private void pairGuards(IRFunction definition, Vector&lt;IRNode&gt; statements, Map&lt;string, bool&gt; defined)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.collectGuarded">
+<h3><span class="kind">method</span> ExceptionLowerer.collectGuarded</h3>
+<pre class="signature"><code>class void collectGuarded(IRNode root, Vector&lt;IRNode&gt; calls)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.entersForeignCode">
+<h3><span class="kind">method</span> ExceptionLowerer.entersForeignCode</h3>
+<pre class="signature"><code>private bool entersForeignCode(IRNode call, Map&lt;string, bool&gt; defined)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.unguardedCall">
+<h3><span class="kind">method</span> ExceptionLowerer.unguardedCall</h3>
+<pre class="signature"><code>private IRNode? unguardedCall(Vector&lt;IRNode&gt; statements, bool visit)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.unguardedIn">
+<h3><span class="kind">method</span> ExceptionLowerer.unguardedIn</h3>
+<pre class="signature"><code>private IRNode? unguardedIn(IRNode root, bool visit)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.frameOf">
+<h3><span class="kind">method</span> ExceptionLowerer.frameOf</h3>
+<pre class="signature"><code>private UnwindFrame? frameOf(IRNode root, Map&lt;string, UnwindFrame&gt; byExit, Map&lt;string, UnwindFrame&gt; byState)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.epilogueCheck">
+<h3><span class="kind">method</span> ExceptionLowerer.epilogueCheck</h3>
+<pre class="signature"><code>private IRNode epilogueCheck(string state)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.checkBeforeReturns">
+<h3><span class="kind">method</span> ExceptionLowerer.checkBeforeReturns</h3>
+<pre class="signature"><code>private void checkBeforeReturns(Vector&lt;IRNode&gt; statements, string state)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.nestedLists">
+<h3><span class="kind">method</span> ExceptionLowerer.nestedLists</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt; nestedLists(IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.lowerThrow">
+<h3><span class="kind">method</span> ExceptionLowerer.lowerThrow</h3>
+<pre class="signature"><code>public void lowerThrow(Node node, Map&lt;string, Node&gt; varTypes, Vector&lt;IRNode&gt; out, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.escapesReturn">
+<h3><span class="kind">method</span> ExceptionLowerer.escapesReturn</h3>
+<pre class="signature"><code>private bool escapesReturn(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.escapesBreak">
+<h3><span class="kind">method</span> ExceptionLowerer.escapesBreak</h3>
+<pre class="signature"><code>private bool escapesBreak(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.escapesContinue">
+<h3><span class="kind">method</span> ExceptionLowerer.escapesContinue</h3>
+<pre class="signature"><code>private bool escapesContinue(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.lowerTryCatch">
+<h3><span class="kind">method</span> ExceptionLowerer.lowerTryCatch</h3>
+<pre class="signature"><code>public void lowerTryCatch(Node node, Map&lt;string, Node&gt; varTypes, Vector&lt;IRNode&gt; out, CallableFlowState callableFlow, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.lowerTryCatchInner">
+<h3><span class="kind">method</span> ExceptionLowerer.lowerTryCatchInner</h3>
+<pre class="signature"><code>private void lowerTryCatchInner(Node node, Map&lt;string, Node&gt; varTypes, Vector&lt;IRNode&gt; out, CallableFlowState callableFlow, ITryBodyLowering statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.caught">
+<h3><span class="kind">method</span> ExceptionLowerer.caught</h3>
+<pre class="signature"><code>private IRNode caught()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.handledLayout">
+<h3><span class="kind">method</span> ExceptionLowerer.handledLayout</h3>
+<pre class="signature"><code>class void handledLayout(IRNode tryBody, IRNode catchBody, bool finallyOnly, Vector&lt;IRNode&gt; handlerJumps, string handlerLabel, string resumeLabel, Vector&lt;IRNode&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.materializeHandled">
+<h3><span class="kind">method</span> ExceptionLowerer.materializeHandled</h3>
+<pre class="signature"><code>private void materializeHandled(Node node, TryJumpFrame? jumpFrame, IRNode? finBody, bool finallyFallsThrough, bool anyEscape, bool managedReturnSlot, bool parked, string pendingName, string errorName, Vector&lt;IRNode&gt; dispatchStmts, Vector&lt;CallableFlowSnapshot&gt; continuationFlows, CallableFlowSnapshot? finallyExit, Vector&lt;string&gt; mutatedBindings, CallableFlowSnapshot incoming, Vector&lt;IRNode&gt; txStmts, CallableFlowState callableFlow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ExceptionLowerer.closeUnreachableEnd">
+<h3><span class="kind">method</span> ExceptionLowerer.closeUnreachableEnd</h3>
+<pre class="signature"><code>class void closeUnreachableEnd(bool continues, Vector&lt;IRNode&gt; txStmts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

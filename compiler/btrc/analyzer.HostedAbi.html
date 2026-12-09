@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.HostedAbi · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.HostedAbi</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#SourceRuntimeSymbols"><code>SourceRuntimeSymbols</code></a> <span class="kind">class</span> </li>
+<li><a href="#HostedAbiRepository"><code>HostedAbiRepository</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="SourceRuntimeSymbols">
+<h2><span class="kind">class</span> SourceRuntimeSymbols</h2>
+<pre class="signature"><code>class SourceRuntimeSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="SourceRuntimeSymbols.helpers">
+<h3><span class="kind">field</span> SourceRuntimeSymbols.helpers</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; helpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.realtimeEffects">
+<h3><span class="kind">field</span> SourceRuntimeSymbols.realtimeEffects</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; realtimeEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.intrinsicRealtimeEffects">
+<h3><span class="kind">field</span> SourceRuntimeSymbols.intrinsicRealtimeEffects</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; intrinsicRealtimeEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.SourceRuntimeSymbols">
+<h3><span class="kind">constructor</span> SourceRuntimeSymbols.SourceRuntimeSymbols</h3>
+<pre class="signature"><code>public SourceRuntimeSymbols(Vector&lt;GeneratedRuntimeHelperRow&gt; runtimeRows, Vector&lt;GeneratedIntrinsicEffectRow&gt; intrinsicEffects = [])</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.helper">
+<h3><span class="kind">method</span> SourceRuntimeSymbols.helper</h3>
+<pre class="signature"><code>public bool helper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.realtimeEffect">
+<h3><span class="kind">method</span> SourceRuntimeSymbols.realtimeEffect</h3>
+<pre class="signature"><code>public string realtimeEffect(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.intrinsicRealtimeEffect">
+<h3><span class="kind">method</span> SourceRuntimeSymbols.intrinsicRealtimeEffect</h3>
+<pre class="signature"><code>public string intrinsicRealtimeEffect(string receiver, string method)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.intrinsic">
+<h3><span class="kind">method</span> SourceRuntimeSymbols.intrinsic</h3>
+<pre class="signature"><code>public bool intrinsic(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SourceRuntimeSymbols.compilerOwnedUnresolved">
+<h3><span class="kind">method</span> SourceRuntimeSymbols.compilerOwnedUnresolved</h3>
+<pre class="signature"><code>public bool compilerOwnedUnresolved(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="HostedAbiRepository">
+<h2><span class="kind">class</span> HostedAbiRepository</h2>
+<pre class="signature"><code>class HostedAbiRepository</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="HostedAbiRepository.data">
+<h3><span class="kind">field</span> HostedAbiRepository.data</h3>
+<pre class="signature"><code>private GeneratedHostedAbiData data</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.functionNames">
+<h3><span class="kind">field</span> HostedAbiRepository.functionNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? functionNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.macroNames">
+<h3><span class="kind">field</span> HostedAbiRepository.macroNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? macroNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.typedefNames">
+<h3><span class="kind">field</span> HostedAbiRepository.typedefNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? typedefNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.typeNames">
+<h3><span class="kind">field</span> HostedAbiRepository.typeNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? typeNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.ownedNames">
+<h3><span class="kind">field</span> HostedAbiRepository.ownedNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? ownedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.adoptingHelpers">
+<h3><span class="kind">field</span> HostedAbiRepository.adoptingHelpers</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? adoptingHelpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.noreturnFunctions">
+<h3><span class="kind">field</span> HostedAbiRepository.noreturnFunctions</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? noreturnFunctions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.platformUnavailable">
+<h3><span class="kind">field</span> HostedAbiRepository.platformUnavailable</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; platformUnavailable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.stdlibMarker">
+<h3><span class="kind">field</span> HostedAbiRepository.stdlibMarker</h3>
+<pre class="signature"><code>private string stdlibMarker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.userMarker">
+<h3><span class="kind">field</span> HostedAbiRepository.userMarker</h3>
+<pre class="signature"><code>private string userMarker</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.sourcePaths">
+<h3><span class="kind">field</span> HostedAbiRepository.sourcePaths</h3>
+<pre class="signature"><code>private FeSourcePathPolicy sourcePaths</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.indexNames">
+<h3><span class="kind">method</span> HostedAbiRepository.indexNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; indexNames(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.HostedAbiRepository">
+<h3><span class="kind">constructor</span> HostedAbiRepository.HostedAbiRepository</h3>
+<pre class="signature"><code>public HostedAbiRepository(GeneratedHostedAbiData data)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.exactSpec">
+<h3><span class="kind">method</span> HostedAbiRepository.exactSpec</h3>
+<pre class="signature"><code>public GeneratedHostedFunctionRow? exactSpec(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.genericArgumentNestingLimit">
+<h3><span class="kind">method</span> HostedAbiRepository.genericArgumentNestingLimit</h3>
+<pre class="signature"><code>public int genericArgumentNestingLimit()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.exactFunction">
+<h3><span class="kind">method</span> HostedAbiRepository.exactFunction</h3>
+<pre class="signature"><code>public bool exactFunction(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.functionOwnedName">
+<h3><span class="kind">method</span> HostedAbiRepository.functionOwnedName</h3>
+<pre class="signature"><code>public bool functionOwnedName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.macroName">
+<h3><span class="kind">method</span> HostedAbiRepository.macroName</h3>
+<pre class="signature"><code>public bool macroName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.typeName">
+<h3><span class="kind">method</span> HostedAbiRepository.typeName</h3>
+<pre class="signature"><code>public bool typeName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.typedefName">
+<h3><span class="kind">method</span> HostedAbiRepository.typedefName</h3>
+<pre class="signature"><code>public bool typedefName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.ownedName">
+<h3><span class="kind">method</span> HostedAbiRepository.ownedName</h3>
+<pre class="signature"><code>public bool ownedName(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.ownedNameSet">
+<h3><span class="kind">method</span> HostedAbiRepository.ownedNameSet</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; ownedNameSet()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.tables">
+<h3><span class="kind">method</span> HostedAbiRepository.tables</h3>
+<pre class="signature"><code>public GeneratedHostedAbiData tables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.addPlatformNames">
+<h3><span class="kind">method</span> HostedAbiRepository.addPlatformNames</h3>
+<pre class="signature"><code>private void addPlatformNames(Map&lt;string, bool&gt; names, Map&lt;string, bool&gt; listed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.platformUnavailableNames">
+<h3><span class="kind">method</span> HostedAbiRepository.platformUnavailableNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; platformUnavailableNames(string label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.adoptingHelper">
+<h3><span class="kind">method</span> HostedAbiRepository.adoptingHelper</h3>
+<pre class="signature"><code>private bool adoptingHelper(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.noreturnFunction">
+<h3><span class="kind">method</span> HostedAbiRepository.noreturnFunction</h3>
+<pre class="signature"><code>public bool noreturnFunction(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.sourceSymbolShadows">
+<h3><span class="kind">method</span> HostedAbiRepository.sourceSymbolShadows</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; sourceSymbolShadows(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.variadic">
+<h3><span class="kind">method</span> HostedAbiRepository.variadic</h3>
+<pre class="signature"><code>public bool variadic(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnEffect">
+<h3><span class="kind">method</span> HostedAbiRepository.returnEffect</h3>
+<pre class="signature"><code>public string returnEffect(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.realtimeEffect">
+<h3><span class="kind">method</span> HostedAbiRepository.realtimeEffect</h3>
+<pre class="signature"><code>public string realtimeEffect(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.realtimeSafeFunctions">
+<h3><span class="kind">method</span> HostedAbiRepository.realtimeSafeFunctions</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; realtimeSafeFunctions()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.callbackCapable">
+<h3><span class="kind">method</span> HostedAbiRepository.callbackCapable</h3>
+<pre class="signature"><code>public bool callbackCapable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnAliasParameter">
+<h3><span class="kind">method</span> HostedAbiRepository.returnAliasParameter</h3>
+<pre class="signature"><code>public int returnAliasParameter(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnAliasNullEffect">
+<h3><span class="kind">method</span> HostedAbiRepository.returnAliasNullEffect</h3>
+<pre class="signature"><code>public string returnAliasNullEffect(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnDeallocator">
+<h3><span class="kind">method</span> HostedAbiRepository.returnDeallocator</h3>
+<pre class="signature"><code>public string returnDeallocator(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnAliasShape">
+<h3><span class="kind">method</span> HostedAbiRepository.returnAliasShape</h3>
+<pre class="signature"><code>public string returnAliasShape(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.consumeDeallocator">
+<h3><span class="kind">method</span> HostedAbiRepository.consumeDeallocator</h3>
+<pre class="signature"><code>public string consumeDeallocator(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnAliasNullDeallocator">
+<h3><span class="kind">method</span> HostedAbiRepository.returnAliasNullDeallocator</h3>
+<pre class="signature"><code>public string returnAliasNullDeallocator(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.aliasArgumentIsNull">
+<h3><span class="kind">method</span> HostedAbiRepository.aliasArgumentIsNull</h3>
+<pre class="signature"><code>public bool aliasArgumentIsNull(string name, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnEffectForCall">
+<h3><span class="kind">method</span> HostedAbiRepository.returnEffectForCall</h3>
+<pre class="signature"><code>public string returnEffectForCall(string name, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.returnDeallocatorForCall">
+<h3><span class="kind">method</span> HostedAbiRepository.returnDeallocatorForCall</h3>
+<pre class="signature"><code>public string returnDeallocatorForCall(string name, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterCount">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterCount</h3>
+<pre class="signature"><code>public int parameterCount(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameter">
+<h3><span class="kind">method</span> HostedAbiRepository.parameter</h3>
+<pre class="signature"><code>public GeneratedHostedParameterRow? parameter(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterPointerDepth">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterPointerDepth</h3>
+<pre class="signature"><code>public int parameterPointerDepth(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterEffect">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterEffect</h3>
+<pre class="signature"><code>public string parameterEffect(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.typeFromShape">
+<h3><span class="kind">method</span> HostedAbiRepository.typeFromShape</h3>
+<pre class="signature"><code>public Node typeFromShape(GeneratedAbiTypeRow shape)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterType">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterType</h3>
+<pre class="signature"><code>public Node parameterType(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterReadOnlyBorrow">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterReadOnlyBorrow</h3>
+<pre class="signature"><code>public bool parameterReadOnlyBorrow(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.parameterNonescaping">
+<h3><span class="kind">method</span> HostedAbiRepository.parameterNonescaping</h3>
+<pre class="signature"><code>public bool parameterNonescaping(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.macroReferenceRequiresSemanticCall">
+<h3><span class="kind">method</span> HostedAbiRepository.macroReferenceRequiresSemanticCall</h3>
+<pre class="signature"><code>public bool macroReferenceRequiresSemanticCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.rawLifetimeArity">
+<h3><span class="kind">method</span> HostedAbiRepository.rawLifetimeArity</h3>
+<pre class="signature"><code>public int rawLifetimeArity(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.sourceAdoptingHelper">
+<h3><span class="kind">method</span> HostedAbiRepository.sourceAdoptingHelper</h3>
+<pre class="signature"><code>public bool sourceAdoptingHelper(string name, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.semanticResultType">
+<h3><span class="kind">method</span> HostedAbiRepository.semanticResultType</h3>
+<pre class="signature"><code>public Node? semanticResultType(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.sourceFunctionSymbol">
+<h3><span class="kind">method</span> HostedAbiRepository.sourceFunctionSymbol</h3>
+<pre class="signature"><code>public string sourceFunctionSymbol(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.lexicalBindingCName">
+<h3><span class="kind">method</span> HostedAbiRepository.lexicalBindingCName</h3>
+<pre class="signature"><code>public string lexicalBindingCName(string name, bool typeConflict)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.compilerStdlibNode">
+<h3><span class="kind">method</span> HostedAbiRepository.compilerStdlibNode</h3>
+<pre class="signature"><code>public bool compilerStdlibNode(Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.stampNestedDeclarations">
+<h3><span class="kind">method</span> HostedAbiRepository.stampNestedDeclarations</h3>
+<pre class="signature"><code>private void stampNestedDeclarations(Node declaration, string marker)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.resolvedStdlibImport">
+<h3><span class="kind">method</span> HostedAbiRepository.resolvedStdlibImport</h3>
+<pre class="signature"><code>private bool resolvedStdlibImport(string sourceFile, string rootPath, string stdlibDirectory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="HostedAbiRepository.stampProgramSources">
+<h3><span class="kind">method</span> HostedAbiRepository.stampProgramSources</h3>
+<pre class="signature"><code>public void stampProgramSources(Node program, int stdlibLineCount, Vector&lt;FeLine&gt; userLines, string rootPath, string stdlibDirectory)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

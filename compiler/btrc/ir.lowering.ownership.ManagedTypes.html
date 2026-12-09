@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.ownership.ManagedTypes · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.ownership.ManagedTypes</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#TupleLeaf"><code>TupleLeaf</code></a> <span class="kind">class</span> </li>
+<li><a href="#ClassOwnedStoragePlan"><code>ClassOwnedStoragePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ClassOwnedStorageTarget"><code>ClassOwnedStorageTarget</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedInstanceFieldStorePlan"><code>ManagedInstanceFieldStorePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedInstanceFieldStore"><code>ManagedInstanceFieldStore</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedStaticFieldStorePlan"><code>ManagedStaticFieldStorePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedIdentifierStorePlan"><code>ManagedIdentifierStorePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedCompoundStoreKind"><code>ManagedCompoundStoreKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#ManagedCompoundStorePlan"><code>ManagedCompoundStorePlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedCompoundStore"><code>ManagedCompoundStore</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedReleaseSlotPlan"><code>ManagedReleaseSlotPlan</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedReleaseSlotPlanner"><code>ManagedReleaseSlotPlanner</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedReleaseSlot"><code>ManagedReleaseSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#ManagedTypeLowerer"><code>ManagedTypeLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="TupleLeaf">
+<h2><span class="kind">class</span> TupleLeaf</h2>
+<pre class="signature"><code>class TupleLeaf</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="TupleLeaf.path">
+<h3><span class="kind">field</span> TupleLeaf.path</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleLeaf.typeExpr">
+<h3><span class="kind">field</span> TupleLeaf.typeExpr</h3>
+<pre class="signature"><code>public Node typeExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TupleLeaf.TupleLeaf">
+<h3><span class="kind">constructor</span> TupleLeaf.TupleLeaf</h3>
+<pre class="signature"><code>public TupleLeaf(Vector&lt;string&gt; path, Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan">
+<h2><span class="kind">class</span> ClassOwnedStoragePlan</h2>
+<pre class="signature"><code>class ClassOwnedStoragePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ClassOwnedStoragePlan.ownerExpr">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.ownerExpr</h3>
+<pre class="signature"><code>public Node ownerExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.ownerType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.ownerType</h3>
+<pre class="signature"><code>public Node ownerType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.ownerCType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.ownerCType</h3>
+<pre class="signature"><code>public string ownerCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.storageName">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.storageName</h3>
+<pre class="signature"><code>public string storageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.indexExpr">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.indexExpr</h3>
+<pre class="signature"><code>public Node? indexExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.indexType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.indexType</h3>
+<pre class="signature"><code>public Node? indexType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.indexCType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.indexCType</h3>
+<pre class="signature"><code>public string indexCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.tuplePath">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.tuplePath</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; tuplePath</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.targetType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.targetType</h3>
+<pre class="signature"><code>public Node targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.targetCType">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.targetCType</h3>
+<pre class="signature"><code>public string targetCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.isWholeTuple">
+<h3><span class="kind">field</span> ClassOwnedStoragePlan.isWholeTuple</h3>
+<pre class="signature"><code>public bool isWholeTuple</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStoragePlan.ClassOwnedStoragePlan">
+<h3><span class="kind">constructor</span> ClassOwnedStoragePlan.ClassOwnedStoragePlan</h3>
+<pre class="signature"><code>public ClassOwnedStoragePlan(Node ownerExpr, Node ownerType, string ownerCType, string storageName, Node? indexExpr, Node? indexType, string indexCType, Vector&lt;string&gt; tuplePath, Node targetType, string targetCType, bool isWholeTuple)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget">
+<h2><span class="kind">class</span> ClassOwnedStorageTarget</h2>
+<pre class="signature"><code>class ClassOwnedStorageTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ClassOwnedStorageTarget.plan">
+<h3><span class="kind">field</span> ClassOwnedStorageTarget.plan</h3>
+<pre class="signature"><code>public ClassOwnedStoragePlan plan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget.declarations">
+<h3><span class="kind">field</span> ClassOwnedStorageTarget.declarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget.sequence">
+<h3><span class="kind">field</span> ClassOwnedStorageTarget.sequence</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; sequence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget.receiver">
+<h3><span class="kind">field</span> ClassOwnedStorageTarget.receiver</h3>
+<pre class="signature"><code>public IRNode receiver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget.slot">
+<h3><span class="kind">field</span> ClassOwnedStorageTarget.slot</h3>
+<pre class="signature"><code>public IRNode slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ClassOwnedStorageTarget.ClassOwnedStorageTarget">
+<h3><span class="kind">constructor</span> ClassOwnedStorageTarget.ClassOwnedStorageTarget</h3>
+<pre class="signature"><code>public ClassOwnedStorageTarget(ClassOwnedStoragePlan plan, IRNode receiver, IRNode slot)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan">
+<h2><span class="kind">class</span> ManagedInstanceFieldStorePlan</h2>
+<pre class="signature"><code>class ManagedInstanceFieldStorePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.receiverType">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.receiverType</h3>
+<pre class="signature"><code>public Node receiverType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.receiverCType">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.receiverCType</h3>
+<pre class="signature"><code>public string receiverCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.fieldType">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.fieldType</h3>
+<pre class="signature"><code>public Node fieldType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.storageCType">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.storageCType</h3>
+<pre class="signature"><code>public string storageCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.storageName">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.storageName</h3>
+<pre class="signature"><code>public string storageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.isWeak">
+<h3><span class="kind">field</span> ManagedInstanceFieldStorePlan.isWeak</h3>
+<pre class="signature"><code>public bool isWeak</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStorePlan.ManagedInstanceFieldStorePlan">
+<h3><span class="kind">constructor</span> ManagedInstanceFieldStorePlan.ManagedInstanceFieldStorePlan</h3>
+<pre class="signature"><code>public ManagedInstanceFieldStorePlan(Node receiverType, string receiverCType, Node fieldType, string storageCType, string storageName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore">
+<h2><span class="kind">class</span> ManagedInstanceFieldStore</h2>
+<pre class="signature"><code>class ManagedInstanceFieldStore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedInstanceFieldStore.plan">
+<h3><span class="kind">field</span> ManagedInstanceFieldStore.plan</h3>
+<pre class="signature"><code>public ManagedInstanceFieldStorePlan plan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore.declarations">
+<h3><span class="kind">field</span> ManagedInstanceFieldStore.declarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore.sequence">
+<h3><span class="kind">field</span> ManagedInstanceFieldStore.sequence</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; sequence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore.receiver">
+<h3><span class="kind">field</span> ManagedInstanceFieldStore.receiver</h3>
+<pre class="signature"><code>public IRNode receiver</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore.slot">
+<h3><span class="kind">field</span> ManagedInstanceFieldStore.slot</h3>
+<pre class="signature"><code>public IRNode slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedInstanceFieldStore.ManagedInstanceFieldStore">
+<h3><span class="kind">constructor</span> ManagedInstanceFieldStore.ManagedInstanceFieldStore</h3>
+<pre class="signature"><code>public ManagedInstanceFieldStore(ManagedInstanceFieldStorePlan plan, IRNode receiver)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedStaticFieldStorePlan">
+<h2><span class="kind">class</span> ManagedStaticFieldStorePlan</h2>
+<pre class="signature"><code>class ManagedStaticFieldStorePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedStaticFieldStorePlan.fieldType">
+<h3><span class="kind">field</span> ManagedStaticFieldStorePlan.fieldType</h3>
+<pre class="signature"><code>public Node fieldType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedStaticFieldStorePlan.storageCType">
+<h3><span class="kind">field</span> ManagedStaticFieldStorePlan.storageCType</h3>
+<pre class="signature"><code>public string storageCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedStaticFieldStorePlan.storageName">
+<h3><span class="kind">field</span> ManagedStaticFieldStorePlan.storageName</h3>
+<pre class="signature"><code>public string storageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedStaticFieldStorePlan.isWeak">
+<h3><span class="kind">field</span> ManagedStaticFieldStorePlan.isWeak</h3>
+<pre class="signature"><code>public bool isWeak</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedStaticFieldStorePlan.ManagedStaticFieldStorePlan">
+<h3><span class="kind">constructor</span> ManagedStaticFieldStorePlan.ManagedStaticFieldStorePlan</h3>
+<pre class="signature"><code>public ManagedStaticFieldStorePlan(Node fieldType, string storageCType, string storageName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedIdentifierStorePlan">
+<h2><span class="kind">class</span> ManagedIdentifierStorePlan</h2>
+<pre class="signature"><code>class ManagedIdentifierStorePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedIdentifierStorePlan.valueType">
+<h3><span class="kind">field</span> ManagedIdentifierStorePlan.valueType</h3>
+<pre class="signature"><code>public Node valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedIdentifierStorePlan.storageCType">
+<h3><span class="kind">field</span> ManagedIdentifierStorePlan.storageCType</h3>
+<pre class="signature"><code>public string storageCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedIdentifierStorePlan.storageName">
+<h3><span class="kind">field</span> ManagedIdentifierStorePlan.storageName</h3>
+<pre class="signature"><code>public string storageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedIdentifierStorePlan.isWeak">
+<h3><span class="kind">field</span> ManagedIdentifierStorePlan.isWeak</h3>
+<pre class="signature"><code>public bool isWeak</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedIdentifierStorePlan.ManagedIdentifierStorePlan">
+<h3><span class="kind">constructor</span> ManagedIdentifierStorePlan.ManagedIdentifierStorePlan</h3>
+<pre class="signature"><code>public ManagedIdentifierStorePlan(Node valueType, string storageCType, string storageName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedCompoundStoreKind">
+<h2><span class="kind">enum</span> ManagedCompoundStoreKind</h2>
+<pre class="signature"><code>enum ManagedCompoundStoreKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedCompoundStoreKind.MANAGED_COMPOUND_OWNED_SLOT">
+<h3><span class="kind">value</span> ManagedCompoundStoreKind.MANAGED_COMPOUND_OWNED_SLOT</h3>
+<pre class="signature"><code>MANAGED_COMPOUND_OWNED_SLOT = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStoreKind.MANAGED_COMPOUND_STATIC_FIELD">
+<h3><span class="kind">value</span> ManagedCompoundStoreKind.MANAGED_COMPOUND_STATIC_FIELD</h3>
+<pre class="signature"><code>MANAGED_COMPOUND_STATIC_FIELD = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStoreKind.MANAGED_COMPOUND_INSTANCE_FIELD">
+<h3><span class="kind">value</span> ManagedCompoundStoreKind.MANAGED_COMPOUND_INSTANCE_FIELD</h3>
+<pre class="signature"><code>MANAGED_COMPOUND_INSTANCE_FIELD = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan">
+<h2><span class="kind">class</span> ManagedCompoundStorePlan</h2>
+<pre class="signature"><code>class ManagedCompoundStorePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedCompoundStorePlan.kind">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.valueType">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.valueType</h3>
+<pre class="signature"><code>public Node valueType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.storageCType">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.storageCType</h3>
+<pre class="signature"><code>public string storageCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.storageName">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.storageName</h3>
+<pre class="signature"><code>public string storageName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.receiverType">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.receiverType</h3>
+<pre class="signature"><code>public Node? receiverType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.receiverCType">
+<h3><span class="kind">field</span> ManagedCompoundStorePlan.receiverCType</h3>
+<pre class="signature"><code>public string receiverCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStorePlan.ManagedCompoundStorePlan">
+<h3><span class="kind">constructor</span> ManagedCompoundStorePlan.ManagedCompoundStorePlan</h3>
+<pre class="signature"><code>public ManagedCompoundStorePlan(int kind, Node valueType, string storageCType, string storageName, Node? receiverType, string receiverCType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedCompoundStore">
+<h2><span class="kind">class</span> ManagedCompoundStore</h2>
+<pre class="signature"><code>class ManagedCompoundStore</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedCompoundStore.plan">
+<h3><span class="kind">field</span> ManagedCompoundStore.plan</h3>
+<pre class="signature"><code>public ManagedCompoundStorePlan plan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.declarations">
+<h3><span class="kind">field</span> ManagedCompoundStore.declarations</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.sequence">
+<h3><span class="kind">field</span> ManagedCompoundStore.sequence</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; sequence</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.slot">
+<h3><span class="kind">field</span> ManagedCompoundStore.slot</h3>
+<pre class="signature"><code>public IRNode slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.owner">
+<h3><span class="kind">field</span> ManagedCompoundStore.owner</h3>
+<pre class="signature"><code>public IRNode owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.oldValue">
+<h3><span class="kind">field</span> ManagedCompoundStore.oldValue</h3>
+<pre class="signature"><code>public IRNode oldValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.rightValue">
+<h3><span class="kind">field</span> ManagedCompoundStore.rightValue</h3>
+<pre class="signature"><code>public IRNode rightValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.replacement">
+<h3><span class="kind">field</span> ManagedCompoundStore.replacement</h3>
+<pre class="signature"><code>public IRNode replacement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.replacementDeclaration">
+<h3><span class="kind">field</span> ManagedCompoundStore.replacementDeclaration</h3>
+<pre class="signature"><code>public IRNode? replacementDeclaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.rightType">
+<h3><span class="kind">field</span> ManagedCompoundStore.rightType</h3>
+<pre class="signature"><code>public Node rightType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.rightCType">
+<h3><span class="kind">field</span> ManagedCompoundStore.rightCType</h3>
+<pre class="signature"><code>public string rightCType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.rightOwned">
+<h3><span class="kind">field</span> ManagedCompoundStore.rightOwned</h3>
+<pre class="signature"><code>public bool rightOwned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.rightKeep">
+<h3><span class="kind">field</span> ManagedCompoundStore.rightKeep</h3>
+<pre class="signature"><code>public bool rightKeep</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedCompoundStore.ManagedCompoundStore">
+<h3><span class="kind">constructor</span> ManagedCompoundStore.ManagedCompoundStore</h3>
+<pre class="signature"><code>public ManagedCompoundStore(ManagedCompoundStorePlan plan, Node rightType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan">
+<h2><span class="kind">class</span> ManagedReleaseSlotPlan</h2>
+<pre class="signature"><code>class ManagedReleaseSlotPlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedReleaseSlotPlan.expression">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.expression</h3>
+<pre class="signature"><code>public Node expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.persistentOwner">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.persistentOwner</h3>
+<pre class="signature"><code>public Node? persistentOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.persistentOwnerType">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.persistentOwnerType</h3>
+<pre class="signature"><code>public Node? persistentOwnerType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.orderedIndex">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.orderedIndex</h3>
+<pre class="signature"><code>public bool orderedIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.objectType">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.objectType</h3>
+<pre class="signature"><code>public Node? objectType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.indexType">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlan.indexType</h3>
+<pre class="signature"><code>public Node? indexType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlan.ManagedReleaseSlotPlan">
+<h3><span class="kind">constructor</span> ManagedReleaseSlotPlan.ManagedReleaseSlotPlan</h3>
+<pre class="signature"><code>public ManagedReleaseSlotPlan(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlanner">
+<h2><span class="kind">class</span> ManagedReleaseSlotPlanner</h2>
+<pre class="signature"><code>class ManagedReleaseSlotPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedReleaseSlotPlanner.managedValues">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlanner.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlanner.operandPlanner">
+<h3><span class="kind">field</span> ManagedReleaseSlotPlanner.operandPlanner</h3>
+<pre class="signature"><code>private OwnershipOperandPlanner operandPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlanner.ManagedReleaseSlotPlanner">
+<h3><span class="kind">constructor</span> ManagedReleaseSlotPlanner.ManagedReleaseSlotPlanner</h3>
+<pre class="signature"><code>public ManagedReleaseSlotPlanner(ManagedValueSemantics managedValues, OwnershipOperandPlanner operandPlanner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlanner.persistentOwnerNode">
+<h3><span class="kind">method</span> ManagedReleaseSlotPlanner.persistentOwnerNode</h3>
+<pre class="signature"><code>private Node? persistentOwnerNode(Node expression, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlotPlanner.plan">
+<h3><span class="kind">method</span> ManagedReleaseSlotPlanner.plan</h3>
+<pre class="signature"><code>public ManagedReleaseSlotPlan plan(Node expression, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedReleaseSlot">
+<h2><span class="kind">class</span> ManagedReleaseSlot</h2>
+<pre class="signature"><code>class ManagedReleaseSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedReleaseSlot.target">
+<h3><span class="kind">field</span> ManagedReleaseSlot.target</h3>
+<pre class="signature"><code>public IRNode target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.owner">
+<h3><span class="kind">field</span> ManagedReleaseSlot.owner</h3>
+<pre class="signature"><code>public IRNode owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.persistent">
+<h3><span class="kind">field</span> ManagedReleaseSlot.persistent</h3>
+<pre class="signature"><code>public bool persistent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.boundary">
+<h3><span class="kind">field</span> ManagedReleaseSlot.boundary</h3>
+<pre class="signature"><code>public OwnershipBoundary boundary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.plan">
+<h3><span class="kind">field</span> ManagedReleaseSlot.plan</h3>
+<pre class="signature"><code>public ManagedReleaseSlotPlan plan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.ManagedReleaseSlot">
+<h3><span class="kind">constructor</span> ManagedReleaseSlot.ManagedReleaseSlot</h3>
+<pre class="signature"><code>public ManagedReleaseSlot(ManagedReleaseSlotPlan plan, OwnershipBoundary boundary)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.emitBefore">
+<h3><span class="kind">method</span> ManagedReleaseSlot.emitBefore</h3>
+<pre class="signature"><code>public void emitBefore(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedReleaseSlot.emitAfter">
+<h3><span class="kind">method</span> ManagedReleaseSlot.emitAfter</h3>
+<pre class="signature"><code>public void emitAfter(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ManagedTypeLowerer">
+<h2><span class="kind">class</span> ManagedTypeLowerer</h2>
+<pre class="signature"><code>class ManagedTypeLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ManagedTypeLowerer.analyzed">
+<h3><span class="kind">field</span> ManagedTypeLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.managedValues">
+<h3><span class="kind">field</span> ManagedTypeLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.cycles">
+<h3><span class="kind">field</span> ManagedTypeLowerer.cycles</h3>
+<pre class="signature"><code>private CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.context">
+<h3><span class="kind">field</span> ManagedTypeLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.lifetime">
+<h3><span class="kind">field</span> ManagedTypeLowerer.lifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.cTypes">
+<h3><span class="kind">field</span> ManagedTypeLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.operandPlanner">
+<h3><span class="kind">field</span> ManagedTypeLowerer.operandPlanner</h3>
+<pre class="signature"><code>private OwnershipOperandPlanner operandPlanner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.releaseSlots">
+<h3><span class="kind">field</span> ManagedTypeLowerer.releaseSlots</h3>
+<pre class="signature"><code>private ManagedReleaseSlotPlanner releaseSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.ManagedTypeLowerer">
+<h3><span class="kind">constructor</span> ManagedTypeLowerer.ManagedTypeLowerer</h3>
+<pre class="signature"><code>public ManagedTypeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, OwnershipOperandPlanner operandPlanner, LoweringContext context, ManagedLifetimeLowerer lifetime, CTypeLowerer cTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planRelease">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planRelease</h3>
+<pre class="signature"><code>public ManagedReleaseSlotPlan planRelease(Node expression, OwnershipOperandEnvironment environment)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.bodyStorageType">
+<h3><span class="kind">method</span> ManagedTypeLowerer.bodyStorageType</h3>
+<pre class="signature"><code>private Node bodyStorageType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.canonicalStorageType">
+<h3><span class="kind">method</span> ManagedTypeLowerer.canonicalStorageType</h3>
+<pre class="signature"><code>private Node canonicalStorageType(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.staticFieldStorePlan">
+<h3><span class="kind">method</span> ManagedTypeLowerer.staticFieldStorePlan</h3>
+<pre class="signature"><code>private ManagedStaticFieldStorePlan? staticFieldStorePlan(Node? target, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planStaticFieldStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planStaticFieldStore</h3>
+<pre class="signature"><code>public ManagedStaticFieldStorePlan? planStaticFieldStore(Node assignment, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.identifierStorePlan">
+<h3><span class="kind">method</span> ManagedTypeLowerer.identifierStorePlan</h3>
+<pre class="signature"><code>private ManagedIdentifierStorePlan? identifierStorePlan(Node? target, Node? targetType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planIdentifierStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planIdentifierStore</h3>
+<pre class="signature"><code>public ManagedIdentifierStorePlan? planIdentifierStore(Node assignment, Node? targetType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.replaceManagedSlot">
+<h3><span class="kind">method</span> ManagedTypeLowerer.replaceManagedSlot</h3>
+<pre class="signature"><code>private IRNode replaceManagedSlot(IRNode slot, Node valueType, string storageCType, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeWeakStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeWeakStore</h3>
+<pre class="signature"><code>private IRNode materializeWeakStore(Vector&lt;IRNode&gt; declarations, IRNode slot, Node valueType, string valueCType, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeStrongSlotStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeStrongSlotStore</h3>
+<pre class="signature"><code>private IRNode materializeStrongSlotStore(Node valueType, string storageCType, string storageName, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeIdentifierStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeIdentifierStore</h3>
+<pre class="signature"><code>public IRNode materializeIdentifierStore(ManagedIdentifierStorePlan plan, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeStaticFieldStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeStaticFieldStore</h3>
+<pre class="signature"><code>public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.activePropertyBacking">
+<h3><span class="kind">method</span> ManagedTypeLowerer.activePropertyBacking</h3>
+<pre class="signature"><code>private string activePropertyBacking()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.isBackedInstanceProperty">
+<h3><span class="kind">method</span> ManagedTypeLowerer.isBackedInstanceProperty</h3>
+<pre class="signature"><code>private bool isBackedInstanceProperty(Node member, Node receiverExpr, string fieldName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.instanceFieldStorePlan">
+<h3><span class="kind">method</span> ManagedTypeLowerer.instanceFieldStorePlan</h3>
+<pre class="signature"><code>private ManagedInstanceFieldStorePlan? instanceFieldStorePlan(Node? target, Node? receiverType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planInstanceFieldStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planInstanceFieldStore</h3>
+<pre class="signature"><code>public ManagedInstanceFieldStorePlan? planInstanceFieldStore(Node assignment, Node? receiverType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planCompoundStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planCompoundStore</h3>
+<pre class="signature"><code>public ManagedCompoundStorePlan? planCompoundStore(Node assignment, Node? targetType, Node? receiverType, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.requiresManagedCompoundStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.requiresManagedCompoundStore</h3>
+<pre class="signature"><code>public bool requiresManagedCompoundStore(Node assignment, Node? targetType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.prepareInstanceFieldStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.prepareInstanceFieldStore</h3>
+<pre class="signature"><code>public ManagedInstanceFieldStore prepareInstanceFieldStore(ManagedInstanceFieldStorePlan plan, IRNode loweredReceiver)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeVirtualStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeVirtualStore</h3>
+<pre class="signature"><code>public IRNode materializeVirtualStore(Vector&lt;IRNode&gt; declarations, string setter, Vector&lt;IRNode&gt; receiverArguments, Node valueType, string valueCType, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeInstanceFieldStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeInstanceFieldStore</h3>
+<pre class="signature"><code>public IRNode materializeInstanceFieldStore(ManagedInstanceFieldStore target, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendCyclePoll">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendCyclePoll</h3>
+<pre class="signature"><code>private void appendCyclePoll(Vector&lt;IRNode&gt; sequence, Node valueType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendProtectedArcFieldPublication">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendProtectedArcFieldPublication</h3>
+<pre class="signature"><code>private void appendProtectedArcFieldPublication(Vector&lt;IRNode&gt; declarations, Vector&lt;IRNode&gt; sequence, IRNode slot, IRNode value, Node valueType, string storageCType, IRNode owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendReleaseAndClear">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendReleaseAndClear</h3>
+<pre class="signature"><code>private void appendReleaseAndClear(Vector&lt;IRNode&gt; declarations, Vector&lt;IRNode&gt; sequence, IRNode value, Node valueType, string valueCType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.prepareCompoundStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.prepareCompoundStore</h3>
+<pre class="signature"><code>public ManagedCompoundStore prepareCompoundStore(ManagedCompoundStorePlan plan, IRNode? loweredReceiver, IRNode loweredRight, Node rightType, bool rightOwned, bool rightKeep)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeCompoundStore">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeCompoundStore</h3>
+<pre class="signature"><code>public IRNode materializeCompoundStore(ManagedCompoundStore update, IRNode computed, bool computedOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.isValueTuple">
+<h3><span class="kind">method</span> ManagedTypeLowerer.isValueTuple</h3>
+<pre class="signature"><code>public bool isValueTuple(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.tupleHasManagedLeaves">
+<h3><span class="kind">method</span> ManagedTypeLowerer.tupleHasManagedLeaves</h3>
+<pre class="signature"><code>public bool tupleHasManagedLeaves(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.collectTupleLeavesAt">
+<h3><span class="kind">method</span> ManagedTypeLowerer.collectTupleLeavesAt</h3>
+<pre class="signature"><code>private void collectTupleLeavesAt(Node tupleType, Vector&lt;string&gt; prefix, Vector&lt;TupleLeaf&gt; scalarLeaves, Vector&lt;TupleLeaf&gt; managedLeaves)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.collectTupleLeaves">
+<h3><span class="kind">method</span> ManagedTypeLowerer.collectTupleLeaves</h3>
+<pre class="signature"><code>public void collectTupleLeaves(Node? typeExpr, Vector&lt;TupleLeaf&gt; scalarLeaves, Vector&lt;TupleLeaf&gt; managedLeaves)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.tupleSlot">
+<h3><span class="kind">method</span> ManagedTypeLowerer.tupleSlot</h3>
+<pre class="signature"><code>public IRNode tupleSlot(IRNode base, Vector&lt;string&gt; path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.isStaticFieldAccess">
+<h3><span class="kind">method</span> ManagedTypeLowerer.isStaticFieldAccess</h3>
+<pre class="signature"><code>private bool isStaticFieldAccess(Node? target, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.planClassOwnedStorage">
+<h3><span class="kind">method</span> ManagedTypeLowerer.planClassOwnedStorage</h3>
+<pre class="signature"><code>public ClassOwnedStoragePlan? planClassOwnedStorage(Node assignment, OwnershipOperandEnvironment environment, Map&lt;string, Node&gt; variableTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.prepareClassOwnedStorage">
+<h3><span class="kind">method</span> ManagedTypeLowerer.prepareClassOwnedStorage</h3>
+<pre class="signature"><code>public ClassOwnedStorageTarget prepareClassOwnedStorage(ClassOwnedStoragePlan plan, IRNode loweredOwner, IRNode? loweredIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.materializeClassOwnedStorage">
+<h3><span class="kind">method</span> ManagedTypeLowerer.materializeClassOwnedStorage</h3>
+<pre class="signature"><code>public IRNode materializeClassOwnedStorage(ClassOwnedStorageTarget target, IRNode loweredValue, bool valueOwned)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.releaseSlot">
+<h3><span class="kind">method</span> ManagedTypeLowerer.releaseSlot</h3>
+<pre class="signature"><code>public IRNode releaseSlot(IRNode storage, Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.releaseTupleLeaves">
+<h3><span class="kind">method</span> ManagedTypeLowerer.releaseTupleLeaves</h3>
+<pre class="signature"><code>public bool releaseTupleLeaves(IRNode baseStorage, Node tupleType, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.releaseField">
+<h3><span class="kind">method</span> ManagedTypeLowerer.releaseField</h3>
+<pre class="signature"><code>public IRNode releaseField(string field, Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.descriptorSymbol">
+<h3><span class="kind">method</span> ManagedTypeLowerer.descriptorSymbol</h3>
+<pre class="signature"><code>public string descriptorSymbol(string emittedName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.headerMember">
+<h3><span class="kind">method</span> ManagedTypeLowerer.headerMember</h3>
+<pre class="signature"><code>public IRNode headerMember(IRNode value, string member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendHeaderField">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendHeaderField</h3>
+<pre class="signature"><code>public void appendHeaderField(IRStructDef definition)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendHeaderInitialization">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendHeaderInitialization</h3>
+<pre class="signature"><code>public void appendHeaderInitialization(string emittedName, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.appendDescriptorReset">
+<h3><span class="kind">method</span> ManagedTypeLowerer.appendDescriptorReset</h3>
+<pre class="signature"><code>public void appendDescriptorReset(string emittedName, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ManagedTypeLowerer.emitDescriptor">
+<h3><span class="kind">method</span> ManagedTypeLowerer.emitDescriptor</h3>
+<pre class="signature"><code>public void emitDescriptor(IRModule module, string emittedName, bool hasVisitor, bool hasHook, int interfaceCount = 0)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

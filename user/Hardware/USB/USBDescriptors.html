@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBDescriptors · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBDescriptors</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBDescriptors;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>USB descriptors and setup packets as values.</p>
+<p>A <code>USBDeviceDescription</code> says what a device is: its identity, strings, interfaces and endpoints. It renders the device, configuration and string descriptors a host asks for, in the layouts of the USB 2.0 specification (chapter 9). A <code>USBSetup</code> is the eight bytes that start a control transfer. Multi-byte fields are little-endian, as on the bus.</p>
+<p>Nothing here does I/O, so the module is the same on every target. Only single-configuration devices with one alternate setting per interface and ASCII strings are covered.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Hardware.USB.USBDescriptors;
+
+USBInterface pad = USBInterface(0, 3, 0, 0).hid(25).endpoint(USBEndpoint(0x81, USB_TRANSFER_INTERRUPT, 8, 10));
+USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named(&quot;btrc&quot;, &quot;Pad&quot;, &quot;&quot;).add(pad);
+Bytes device = description.deviceDescriptor();
+if (device.length != 18 || device.get(8) != 0x09 || device.get(9) != 0x12) { return 1; }
+if (device.get(16) != 0) { return 1; }
+Bytes configuration = description.configurationDescriptor();
+if (configuration.length != 9 + 9 + 9 + 7 || configuration.get(2) != 34) { return 1; }
+Vector&lt;USBEndpoint&gt; endpoints = USBEndpoint.listed(configuration);
+if (endpoints.length != 1 || !endpoints.get(0).isIn() || endpoints.get(0).number() != 1) { return 1; }
+if (description.stringDescriptor(2).length != 8 || !description.stringDescriptor(3).isEmpty()) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#USBDescriptorKind"><code>USBDescriptorKind</code></a> <span class="kind">enum</span> Descriptor type codes: the <code>bDescriptorType</code> byte of a descriptor and the high byte of a GET_DESCRIPTOR request's <code>value</code>.</li>
+<li><a href="#USBRequest"><code>USBRequest</code></a> <span class="kind">enum</span> The standard request codes a <code>USBSetup.request</code> can carry.</li>
+<li><a href="#USBTransferKind"><code>USBTransferKind</code></a> <span class="kind">enum</span> Endpoint transfer types, as bits 0 and 1 of an endpoint descriptor's <code>bmAttributes</code>.</li>
+<li><a href="#USBSpeed"><code>USBSpeed</code></a> <span class="kind">enum</span> Bus speeds, numbered as the Linux kernel and USB/IP number them.</li>
+<li><a href="#USBRequestScope"><code>USBRequestScope</code></a> <span class="kind">enum</span> Who a control request is for, and whose vocabulary it uses.</li>
+<li><a href="#USBBytes"><code>USBBytes</code></a> <span class="kind">class</span> Little-endian 16-bit helpers for descriptor bytes.</li>
+<li><a href="#USBSetup"><code>USBSetup</code></a> <span class="kind">class</span> The eight bytes that start every control transfer: the USB setup packet.</li>
+<li><a href="#USBEndpoint"><code>USBEndpoint</code></a> <span class="kind">class</span> One endpoint of an interface, as its 7-byte endpoint descriptor says.</li>
+<li><a href="#USBInterface"><code>USBInterface</code></a> <span class="kind">class</span> One interface of a device: its class codes, the class descriptor that follows its interface descriptor, and its endpoints.</li>
+<li><a href="#USBDeviceDescription"><code>USBDeviceDescription</code></a> <span class="kind">class</span> A device with one configuration, which is what most devices are.</li>
+</ul>
+<section class="symbol" id="USBDescriptorKind">
+<h2><span class="kind">enum</span> USBDescriptorKind</h2>
+<pre class="signature"><code>enum USBDescriptorKind</code></pre>
+<p>Descriptor type codes: the <code>bDescriptorType</code> byte of a descriptor and the high byte of a GET_DESCRIPTOR request's <code>value</code>.</p>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_DEVICE">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_DEVICE</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_DEVICE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_CONFIGURATION">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_CONFIGURATION</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_CONFIGURATION = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_STRING">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_STRING</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_STRING = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_INTERFACE">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_INTERFACE</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_INTERFACE = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_ENDPOINT">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_ENDPOINT</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_ENDPOINT = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_QUALIFIER">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_QUALIFIER</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_QUALIFIER = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_HID">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_HID</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_HID = 0x21</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBDescriptorKind.USB_DESCRIPTOR_HID_REPORT">
+<h3><span class="kind">value</span> USBDescriptorKind.USB_DESCRIPTOR_HID_REPORT</h3>
+<pre class="signature"><code>USB_DESCRIPTOR_HID_REPORT = 0x22</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBRequest">
+<h2><span class="kind">enum</span> USBRequest</h2>
+<pre class="signature"><code>enum USBRequest</code></pre>
+<p>The standard request codes a <code>USBSetup.request</code> can carry.</p>
+<p><code>USBVirtualDevice</code> answers these itself; any other code goes to the device's <code>IUSBFunction</code>.</p>
+<section class="symbol" id="USBRequest.USB_REQUEST_GET_STATUS">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_GET_STATUS</h3>
+<pre class="signature"><code>USB_REQUEST_GET_STATUS = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_CLEAR_FEATURE">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_CLEAR_FEATURE</h3>
+<pre class="signature"><code>USB_REQUEST_CLEAR_FEATURE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_GET_DESCRIPTOR">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_GET_DESCRIPTOR</h3>
+<pre class="signature"><code>USB_REQUEST_GET_DESCRIPTOR = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_GET_CONFIGURATION">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_GET_CONFIGURATION</h3>
+<pre class="signature"><code>USB_REQUEST_GET_CONFIGURATION = 8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_SET_CONFIGURATION">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_SET_CONFIGURATION</h3>
+<pre class="signature"><code>USB_REQUEST_SET_CONFIGURATION = 9</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_GET_INTERFACE">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_GET_INTERFACE</h3>
+<pre class="signature"><code>USB_REQUEST_GET_INTERFACE = 10</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequest.USB_REQUEST_SET_INTERFACE">
+<h3><span class="kind">value</span> USBRequest.USB_REQUEST_SET_INTERFACE</h3>
+<pre class="signature"><code>USB_REQUEST_SET_INTERFACE = 11</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBTransferKind">
+<h2><span class="kind">enum</span> USBTransferKind</h2>
+<pre class="signature"><code>enum USBTransferKind</code></pre>
+<p>Endpoint transfer types, as bits 0 and 1 of an endpoint descriptor's <code>bmAttributes</code>.</p>
+<p>Isochronous endpoints can be described but no transport in this package carries them.</p>
+<section class="symbol" id="USBTransferKind.USB_TRANSFER_CONTROL">
+<h3><span class="kind">value</span> USBTransferKind.USB_TRANSFER_CONTROL</h3>
+<pre class="signature"><code>USB_TRANSFER_CONTROL = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBTransferKind.USB_TRANSFER_ISOCHRONOUS">
+<h3><span class="kind">value</span> USBTransferKind.USB_TRANSFER_ISOCHRONOUS</h3>
+<pre class="signature"><code>USB_TRANSFER_ISOCHRONOUS = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBTransferKind.USB_TRANSFER_BULK">
+<h3><span class="kind">value</span> USBTransferKind.USB_TRANSFER_BULK</h3>
+<pre class="signature"><code>USB_TRANSFER_BULK = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBTransferKind.USB_TRANSFER_INTERRUPT">
+<h3><span class="kind">value</span> USBTransferKind.USB_TRANSFER_INTERRUPT</h3>
+<pre class="signature"><code>USB_TRANSFER_INTERRUPT = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBSpeed">
+<h2><span class="kind">enum</span> USBSpeed</h2>
+<pre class="signature"><code>enum USBSpeed</code></pre>
+<p>Bus speeds, numbered as the Linux kernel and USB/IP number them.</p>
+<p><code>USBDeviceDescription.speed</code> is reported to a USB/IP host and to the kernel's virtual host controller. A gadget describes its function for full, high and SuperSpeed whatever this says.</p>
+<section class="symbol" id="USBSpeed.USB_SPEED_LOW">
+<h3><span class="kind">value</span> USBSpeed.USB_SPEED_LOW</h3>
+<pre class="signature"><code>USB_SPEED_LOW = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBSpeed.USB_SPEED_FULL">
+<h3><span class="kind">value</span> USBSpeed.USB_SPEED_FULL</h3>
+<pre class="signature"><code>USB_SPEED_FULL = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBSpeed.USB_SPEED_HIGH">
+<h3><span class="kind">value</span> USBSpeed.USB_SPEED_HIGH</h3>
+<pre class="signature"><code>USB_SPEED_HIGH = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBRequestScope">
+<h2><span class="kind">enum</span> USBRequestScope</h2>
+<pre class="signature"><code>enum USBRequestScope</code></pre>
+<p>Who a control request is for, and whose vocabulary it uses.</p>
+<p>The <code>USB_REQUEST_*</code> values are what <code>USBSetup.scope</code> returns (bits 5 and 6 of <code>requestType</code>); the <code>USB_RECIPIENT_*</code> values are what <code>USBSetup.recipient</code> returns (bits 0 to 4). The two sets overlap numerically, so compare each only with its own method.</p>
+<section class="symbol" id="USBRequestScope.USB_REQUEST_STANDARD">
+<h3><span class="kind">value</span> USBRequestScope.USB_REQUEST_STANDARD</h3>
+<pre class="signature"><code>USB_REQUEST_STANDARD = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequestScope.USB_REQUEST_CLASS">
+<h3><span class="kind">value</span> USBRequestScope.USB_REQUEST_CLASS</h3>
+<pre class="signature"><code>USB_REQUEST_CLASS = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequestScope.USB_REQUEST_VENDOR">
+<h3><span class="kind">value</span> USBRequestScope.USB_REQUEST_VENDOR</h3>
+<pre class="signature"><code>USB_REQUEST_VENDOR = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequestScope.USB_RECIPIENT_DEVICE">
+<h3><span class="kind">value</span> USBRequestScope.USB_RECIPIENT_DEVICE</h3>
+<pre class="signature"><code>USB_RECIPIENT_DEVICE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequestScope.USB_RECIPIENT_INTERFACE">
+<h3><span class="kind">value</span> USBRequestScope.USB_RECIPIENT_INTERFACE</h3>
+<pre class="signature"><code>USB_RECIPIENT_INTERFACE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBRequestScope.USB_RECIPIENT_ENDPOINT">
+<h3><span class="kind">value</span> USBRequestScope.USB_RECIPIENT_ENDPOINT</h3>
+<pre class="signature"><code>USB_RECIPIENT_ENDPOINT = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBBytes">
+<h2><span class="kind">class</span> USBBytes</h2>
+<pre class="signature"><code>class USBBytes</code></pre>
+<p>Little-endian 16-bit helpers for descriptor bytes.</p>
+<section class="symbol" id="USBBytes.putU16">
+<h3><span class="kind">method</span> USBBytes.putU16</h3>
+<pre class="signature"><code>class void putU16(Bytes out, int value)</code></pre>
+<p>Appends the low 16 bits of <code>value</code>, low byte first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>the bytes to append to</dd>
+<dt><code>value</code></dt><dd>the number to write; bits above 15 are ignored</dd>
+</dl>
+</section>
+<section class="symbol" id="USBBytes.u16">
+<h3><span class="kind">method</span> USBBytes.u16</h3>
+<pre class="signature"><code>class int u16(unsigned char* bytes, int offset)</code></pre>
+<p>Reads a little-endian 16-bit number.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a borrowed buffer with at least <code>offset + 2</code> bytes; it is not bounds-checked</dd>
+<dt><code>offset</code></dt><dd>where the low byte is</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number, 0 to 65535</p>
+</section>
+</section>
+<section class="symbol" id="USBSetup">
+<h2><span class="kind">class</span> USBSetup</h2>
+<pre class="signature"><code>class USBSetup</code></pre>
+<p>The eight bytes that start every control transfer: the USB setup packet.</p>
+<p>On the wire the fields are <code>bmRequestType</code>, <code>bRequest</code>, then <code>wValue</code>, <code>wIndex</code> and <code>wLength</code> as little-endian 16-bit numbers.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Hardware.USB.USBDescriptors;
+
+USBSetup setup = USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE &lt;&lt; 8, 0, 18);
+if (!setup.deviceToHost() || setup.scope() != USB_REQUEST_STANDARD) { return 1; }
+if (setup.recipient() != USB_RECIPIENT_DEVICE || setup.value != 0x0100) { return 1; }</code></pre>
+<section class="symbol" id="USBSetup.requestType">
+<h3><span class="kind">field</span> USBSetup.requestType</h3>
+<pre class="signature"><code>public int requestType</code></pre>
+<p><code>bmRequestType</code>: direction in bit 7, scope in bits 5 and 6, recipient in bits 0 to 4.</p>
+</section>
+<section class="symbol" id="USBSetup.request">
+<h3><span class="kind">field</span> USBSetup.request</h3>
+<pre class="signature"><code>public int request</code></pre>
+<p><code>bRequest</code>: a <code>USBRequest</code> code for a standard request, or a class or vendor code.</p>
+</section>
+<section class="symbol" id="USBSetup.value">
+<h3><span class="kind">field</span> USBSetup.value</h3>
+<pre class="signature"><code>public int value</code></pre>
+<p><code>wValue</code>; for GET_DESCRIPTOR, the descriptor type in the high byte and its index in the low byte.</p>
+</section>
+<section class="symbol" id="USBSetup.index">
+<h3><span class="kind">field</span> USBSetup.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p><code>wIndex</code>: an interface or endpoint number, or a language id for a string descriptor.</p>
+</section>
+<section class="symbol" id="USBSetup.length">
+<h3><span class="kind">field</span> USBSetup.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p><code>wLength</code>: the most bytes the data stage may carry.</p>
+</section>
+<section class="symbol" id="USBSetup.USBSetup">
+<h3><span class="kind">constructor</span> USBSetup.USBSetup</h3>
+<pre class="signature"><code>public USBSetup(int requestType, int request, int value, int index, int length)</code></pre>
+<p>Builds a setup packet, keeping the low 8 bits of <code>requestType</code> and <code>request</code> and the low 16 bits of the others.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>requestType</code></dt><dd><code>bmRequestType</code></dd>
+<dt><code>request</code></dt><dd><code>bRequest</code></dd>
+<dt><code>value</code></dt><dd><code>wValue</code></dd>
+<dt><code>index</code></dt><dd><code>wIndex</code></dd>
+<dt><code>length</code></dt><dd><code>wLength</code></dd>
+</dl>
+</section>
+<section class="symbol" id="USBSetup.decode">
+<h3><span class="kind">method</span> USBSetup.decode</h3>
+<pre class="signature"><code>class USBSetup decode(unsigned char* bytes)</code></pre>
+<p>Reads a setup packet from its eight wire bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>bytes</code></dt><dd>a borrowed buffer of at least eight bytes; it is not bounds-checked</dd>
+</dl>
+<h4>Returns</h4>
+<p>the decoded packet</p>
+</section>
+<section class="symbol" id="USBSetup.encode">
+<h3><span class="kind">method</span> USBSetup.encode</h3>
+<pre class="signature"><code>public void encode(unsigned char* out)</code></pre>
+<p>Writes the packet's eight wire bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>a borrowed buffer with room for eight bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="USBSetup.deviceToHost">
+<h3><span class="kind">method</span> USBSetup.deviceToHost</h3>
+<pre class="signature"><code>public bool deviceToHost()</code></pre>
+<p>Whether the data stage goes from the device to the host.</p>
+<h4>Returns</h4>
+<p>true when bit 7 of <code>requestType</code> is set</p>
+</section>
+<section class="symbol" id="USBSetup.scope">
+<h3><span class="kind">method</span> USBSetup.scope</h3>
+<pre class="signature"><code>public int scope()</code></pre>
+<p>Whose vocabulary the request uses.</p>
+<h4>Returns</h4>
+<p><code>USB_REQUEST_STANDARD</code>, <code>USB_REQUEST_CLASS</code> or <code>USB_REQUEST_VENDOR</code> (3 is reserved)</p>
+</section>
+<section class="symbol" id="USBSetup.recipient">
+<h3><span class="kind">method</span> USBSetup.recipient</h3>
+<pre class="signature"><code>public int recipient()</code></pre>
+<p>Who the request is for.</p>
+<h4>Returns</h4>
+<p><code>USB_RECIPIENT_DEVICE</code>, <code>USB_RECIPIENT_INTERFACE</code>, <code>USB_RECIPIENT_ENDPOINT</code>, or another value the specification reserves</p>
+</section>
+</section>
+<section class="symbol" id="USBEndpoint">
+<h2><span class="kind">class</span> USBEndpoint</h2>
+<pre class="signature"><code>class USBEndpoint</code></pre>
+<p>One endpoint of an interface, as its 7-byte endpoint descriptor says.</p>
+<section class="symbol" id="USBEndpoint.address">
+<h3><span class="kind">field</span> USBEndpoint.address</h3>
+<pre class="signature"><code>public int address</code></pre>
+<p><code>bEndpointAddress</code>: the endpoint number in bits 0 to 3, and bit 7 set for an IN endpoint, such as 0x81.</p>
+</section>
+<section class="symbol" id="USBEndpoint.kind">
+<h3><span class="kind">field</span> USBEndpoint.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p>The <code>USBTransferKind</code>.</p>
+</section>
+<section class="symbol" id="USBEndpoint.maxPacket">
+<h3><span class="kind">field</span> USBEndpoint.maxPacket</h3>
+<pre class="signature"><code>public int maxPacket</code></pre>
+<p><code>wMaxPacketSize</code>: the largest packet the endpoint carries, in bytes.</p>
+</section>
+<section class="symbol" id="USBEndpoint.interval">
+<h3><span class="kind">field</span> USBEndpoint.interval</h3>
+<pre class="signature"><code>public int interval</code></pre>
+<p><code>bInterval</code>: the polling period. For interrupt endpoints it is in milliseconds; a gadget converts it for high and SuperSpeed.</p>
+</section>
+<section class="symbol" id="USBEndpoint.USBEndpoint">
+<h3><span class="kind">constructor</span> USBEndpoint.USBEndpoint</h3>
+<pre class="signature"><code>public USBEndpoint(int address, int kind, int maxPacket, int interval)</code></pre>
+<p>Describes an endpoint, keeping the low 8 bits of <code>address</code> and the low 2 bits of <code>kind</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>address</code></dt><dd>the endpoint number, with bit 7 set for IN</dd>
+<dt><code>kind</code></dt><dd>a <code>USBTransferKind</code></dd>
+<dt><code>maxPacket</code></dt><dd>the largest packet in bytes</dd>
+<dt><code>interval</code></dt><dd>the polling period; milliseconds for interrupt endpoints</dd>
+</dl>
+</section>
+<section class="symbol" id="USBEndpoint.isIn">
+<h3><span class="kind">method</span> USBEndpoint.isIn</h3>
+<pre class="signature"><code>public bool isIn()</code></pre>
+<p>Whether data on this endpoint flows from the device to the host.</p>
+<h4>Returns</h4>
+<p>true when bit 7 of <code>address</code> is set</p>
+</section>
+<section class="symbol" id="USBEndpoint.number">
+<h3><span class="kind">method</span> USBEndpoint.number</h3>
+<pre class="signature"><code>public int number()</code></pre>
+<p>The endpoint number without the direction bit.</p>
+<h4>Returns</h4>
+<p>0 to 15</p>
+</section>
+<section class="symbol" id="USBEndpoint.listed">
+<h3><span class="kind">method</span> USBEndpoint.listed</h3>
+<pre class="signature"><code>class Vector&lt;USBEndpoint&gt; listed(Bytes configuration)</code></pre>
+<p>The endpoints a configuration descriptor lists, in order.</p>
+<p>A host reads this to learn the addresses a device really uses. The host of a <code>USBGadget</code> must, because the device controller renumbers the endpoints the description asked for.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>configuration</code></dt><dd>a configuration descriptor with everything that follows it, as GET_DESCRIPTOR returns it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the endpoints; empty for null. The walk stops at the first descriptor whose length is below 2 or runs past the end.</p>
+</section>
+</section>
+<section class="symbol" id="USBInterface">
+<h2><span class="kind">class</span> USBInterface</h2>
+<pre class="signature"><code>class USBInterface</code></pre>
+<p>One interface of a device: its class codes, the class descriptor that follows its interface descriptor, and its endpoints.</p>
+<p>Every interface has the one alternate setting 0 and no string.</p>
+<section class="symbol" id="USBInterface.number">
+<h3><span class="kind">field</span> USBInterface.number</h3>
+<pre class="signature"><code>public int number</code></pre>
+<p><code>bInterfaceNumber</code>.</p>
+</section>
+<section class="symbol" id="USBInterface.deviceClass">
+<h3><span class="kind">field</span> USBInterface.deviceClass</h3>
+<pre class="signature"><code>public int deviceClass</code></pre>
+<p><code>bInterfaceClass</code>, such as 3 for HID.</p>
+</section>
+<section class="symbol" id="USBInterface.subclass">
+<h3><span class="kind">field</span> USBInterface.subclass</h3>
+<pre class="signature"><code>public int subclass</code></pre>
+<p><code>bInterfaceSubClass</code>.</p>
+</section>
+<section class="symbol" id="USBInterface.protocol">
+<h3><span class="kind">field</span> USBInterface.protocol</h3>
+<pre class="signature"><code>public int protocol</code></pre>
+<p><code>bInterfaceProtocol</code>.</p>
+</section>
+<section class="symbol" id="USBInterface.endpoints">
+<h3><span class="kind">field</span> USBInterface.endpoints</h3>
+<pre class="signature"><code>public Vector&lt;USBEndpoint&gt; endpoints</code></pre>
+<p>The endpoints, in the order the configuration descriptor lists them.</p>
+</section>
+<section class="symbol" id="USBInterface.classDescriptor">
+<h3><span class="kind">field</span> USBInterface.classDescriptor</h3>
+<pre class="signature"><code>public Bytes classDescriptor</code></pre>
+<p>Bytes written between the interface descriptor and its endpoints, such as a HID descriptor; empty by default.</p>
+</section>
+<section class="symbol" id="USBInterface.USBInterface">
+<h3><span class="kind">constructor</span> USBInterface.USBInterface</h3>
+<pre class="signature"><code>public USBInterface(int number, int deviceClass, int subclass, int protocol)</code></pre>
+<p>Describes an interface with no endpoints and no class descriptor.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>number</code></dt><dd><code>bInterfaceNumber</code></dd>
+<dt><code>deviceClass</code></dt><dd><code>bInterfaceClass</code></dd>
+<dt><code>subclass</code></dt><dd><code>bInterfaceSubClass</code></dd>
+<dt><code>protocol</code></dt><dd><code>bInterfaceProtocol</code></dd>
+</dl>
+</section>
+<section class="symbol" id="USBInterface.endpoint">
+<h3><span class="kind">method</span> USBInterface.endpoint</h3>
+<pre class="signature"><code>public USBInterface endpoint(USBEndpoint endpoint)</code></pre>
+<p>Adds an endpoint after the ones already added.</p>
+<h4>Returns</h4>
+<p>this interface, so calls chain</p>
+</section>
+<section class="symbol" id="USBInterface.hid">
+<h3><span class="kind">method</span> USBInterface.hid</h3>
+<pre class="signature"><code>public USBInterface hid(int reportLength)</code></pre>
+<p>Sets the class descriptor to a HID descriptor for a report descriptor of this length.</p>
+<p>The 9-byte HID descriptor names HID 1.11, country code 0 and one report descriptor. It replaces any class descriptor set before.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>reportLength</code></dt><dd>the report descriptor's length in bytes</dd>
+</dl>
+<h4>Returns</h4>
+<p>this interface, so calls chain</p>
+</section>
+</section>
+<section class="symbol" id="USBDeviceDescription">
+<h2><span class="kind">class</span> USBDeviceDescription</h2>
+<pre class="signature"><code>class USBDeviceDescription</code></pre>
+<p>A device with one configuration, which is what most devices are.</p>
+<p>Build one with the constructor, <code>named</code> and <code>add</code>, then hand it to a <code>USBVirtualDevice</code>. Its fields are public and may be set before the device is presented; changing them while a host is attached is not detected.</p>
+<section class="symbol" id="USBDeviceDescription.vendor">
+<h3><span class="kind">field</span> USBDeviceDescription.vendor</h3>
+<pre class="signature"><code>public int vendor</code></pre>
+<p><code>idVendor</code>.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.product">
+<h3><span class="kind">field</span> USBDeviceDescription.product</h3>
+<pre class="signature"><code>public int product</code></pre>
+<p><code>idProduct</code>.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.version">
+<h3><span class="kind">field</span> USBDeviceDescription.version</h3>
+<pre class="signature"><code>public int version</code></pre>
+<p><code>bcdDevice</code>: the device release, binary-coded.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.deviceClass">
+<h3><span class="kind">field</span> USBDeviceDescription.deviceClass</h3>
+<pre class="signature"><code>public int deviceClass</code></pre>
+<p><code>bDeviceClass</code>; 0 says each interface names its own class.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.subclass">
+<h3><span class="kind">field</span> USBDeviceDescription.subclass</h3>
+<pre class="signature"><code>public int subclass</code></pre>
+<p><code>bDeviceSubClass</code>.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.protocol">
+<h3><span class="kind">field</span> USBDeviceDescription.protocol</h3>
+<pre class="signature"><code>public int protocol</code></pre>
+<p><code>bDeviceProtocol</code>.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.maxPacket">
+<h3><span class="kind">field</span> USBDeviceDescription.maxPacket</h3>
+<pre class="signature"><code>public int maxPacket</code></pre>
+<p><code>bMaxPacketSize0</code>: the largest packet on endpoint 0, in bytes.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.speed">
+<h3><span class="kind">field</span> USBDeviceDescription.speed</h3>
+<pre class="signature"><code>public int speed</code></pre>
+<p>The <code>USBSpeed</code> a USB/IP export reports. It is not part of any descriptor.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.milliamps">
+<h3><span class="kind">field</span> USBDeviceDescription.milliamps</h3>
+<pre class="signature"><code>public int milliamps</code></pre>
+<p>The most current the device draws from the bus, in milliamps; written as <code>bMaxPower</code> in units of 2 mA.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.manufacturer">
+<h3><span class="kind">field</span> USBDeviceDescription.manufacturer</h3>
+<pre class="signature"><code>public string manufacturer</code></pre>
+<p>The manufacturer string, string index 1; empty for none.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.name">
+<h3><span class="kind">field</span> USBDeviceDescription.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The product string, string index 2; empty for none.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.serial">
+<h3><span class="kind">field</span> USBDeviceDescription.serial</h3>
+<pre class="signature"><code>public string serial</code></pre>
+<p>The serial number string, string index 3; empty for none.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.interfaces">
+<h3><span class="kind">field</span> USBDeviceDescription.interfaces</h3>
+<pre class="signature"><code>public Vector&lt;USBInterface&gt; interfaces</code></pre>
+<p>The interfaces of the one configuration, in order.</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.USBDeviceDescription">
+<h3><span class="kind">constructor</span> USBDeviceDescription.USBDeviceDescription</h3>
+<pre class="signature"><code>public USBDeviceDescription(int vendor, int product, int version)</code></pre>
+<p>Describes a device with no strings and no interfaces, keeping the low 16 bits of each argument.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>vendor</code></dt><dd><code>idVendor</code></dd>
+<dt><code>product</code></dt><dd><code>idProduct</code></dd>
+<dt><code>version</code></dt><dd>the device release, binary-coded: 0x0100 is 1.00</dd>
+</dl>
+</section>
+<section class="symbol" id="USBDeviceDescription.named">
+<h3><span class="kind">method</span> USBDeviceDescription.named</h3>
+<pre class="signature"><code>public USBDeviceDescription named(string manufacturer, string name, string serial)</code></pre>
+<p>Sets the strings a host shows.</p>
+<p>An empty string is left out: the device descriptor gives it index 0 and <code>stringDescriptor</code> returns nothing for it. Only ASCII is supported.</p>
+<h4>Returns</h4>
+<p>this description, so calls chain</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.add">
+<h3><span class="kind">method</span> USBDeviceDescription.add</h3>
+<pre class="signature"><code>public USBDeviceDescription add(USBInterface entry)</code></pre>
+<p>Adds an interface after the ones already added.</p>
+<h4>Returns</h4>
+<p>this description, so calls chain</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.deviceDescriptor">
+<h3><span class="kind">method</span> USBDeviceDescription.deviceDescriptor</h3>
+<pre class="signature"><code>public Bytes deviceDescriptor()</code></pre>
+<p>Renders the 18-byte device descriptor.</p>
+<p>It declares USB 2.00 and one configuration, and string indexes 1, 2 and 3 for the strings that are not empty.</p>
+<h4>Returns</h4>
+<p>a new 18-byte buffer</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.configurationDescriptor">
+<h3><span class="kind">method</span> USBDeviceDescription.configurationDescriptor</h3>
+<pre class="signature"><code>public Bytes configurationDescriptor()</code></pre>
+<p>Renders the configuration descriptor with every interface, class descriptor and endpoint descriptor after it.</p>
+<p>The configuration has value 1 and no string, and declares itself bus powered without remote wakeup. <code>wTotalLength</code> covers everything.</p>
+<h4>Returns</h4>
+<p>a new buffer, as a host reads it with GET_DESCRIPTOR</p>
+</section>
+<section class="symbol" id="USBDeviceDescription.stringDescriptor">
+<h3><span class="kind">method</span> USBDeviceDescription.stringDescriptor</h3>
+<pre class="signature"><code>public Bytes stringDescriptor(int index)</code></pre>
+<p>Renders a string descriptor.</p>
+<p>String 0 is the language table, US English only (0x0409). Text is sent as UTF-16LE with each character masked to 7 bits, so only ASCII survives.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 for the language table, 1 for the manufacturer, 2 for the product, 3 for the serial number</dd>
+</dl>
+<h4>Returns</h4>
+<p>the descriptor, or empty bytes for any other index, an empty string, or text longer than 126 characters</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

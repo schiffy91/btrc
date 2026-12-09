@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUReadback · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUReadback</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUReadback;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Captures GPU buffer or texture data for the host. Reusable staging slots avoid allocating a new readback buffer for each snapshot.</p>
+<ul class="contents">
+<li><a href="#GPUReadbackState"><code>GPUReadbackState</code></a> <span class="kind">enum</span> Progress from a recorded copy to readable host data, failure or closure.</li>
+<li><a href="#GPUReadback"><code>GPUReadback</code></a> <span class="kind">class</span> A non-blocking capture of a frame, a texture or a buffer range. The copy is recorded when the readback is created; submit() hands its batch to the GPU (for a frame: presents it), poll() reports progress without ever blocking, and takeImage or takeBytes returns the bytes once READY and closes the readback. A readback of a surface frame stays on the UI thread. Nothing calls back into it, so close() completes at once.</li>
+<li><a href="#GPUStorageReadbackPage"><code>GPUStorageReadbackPage</code></a> <span class="kind">class</span> One staging allocation and the fence for its most recent copy.</li>
+<li><a href="#GPUStorageReadbackSlot"><code>GPUStorageReadbackSlot</code></a> <span class="kind">class</span> Two reusable staging buffers for sampling a storage buffer without waiting for the GPU. Submit the work that writes the source before calling beginMapAsync.</li>
+</ul>
+<section class="symbol" id="GPUReadbackState">
+<h2><span class="kind">enum</span> GPUReadbackState</h2>
+<pre class="signature"><code>enum GPUReadbackState</code></pre>
+<p>Progress from a recorded copy to readable host data, failure or closure.</p>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_ENCODED">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_ENCODED</h3>
+<pre class="signature"><code>GPU_READBACK_ENCODED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_MAPPING">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_MAPPING</h3>
+<pre class="signature"><code>GPU_READBACK_MAPPING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_READY">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_READY</h3>
+<pre class="signature"><code>GPU_READBACK_READY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_FAILED">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_FAILED</h3>
+<pre class="signature"><code>GPU_READBACK_FAILED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_CLOSING">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_CLOSING</h3>
+<pre class="signature"><code>GPU_READBACK_CLOSING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUReadbackState.GPU_READBACK_CLOSED">
+<h3><span class="kind">value</span> GPUReadbackState.GPU_READBACK_CLOSED</h3>
+<pre class="signature"><code>GPU_READBACK_CLOSED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUReadback">
+<h2><span class="kind">class</span> GPUReadback</h2>
+<pre class="signature"><code>class GPUReadback implements ICallbackRegistration</code></pre>
+<p>A non-blocking capture of a frame, a texture or a buffer range. The copy is recorded when the readback is created; submit() hands its batch to the GPU (for a frame: presents it), poll() reports progress without ever blocking, and takeImage or takeBytes returns the bytes once READY and closes the readback. A readback of a surface frame stays on the UI thread. Nothing calls back into it, so close() completes at once.</p>
+<h4>Example: Capture four bytes</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUReadback;
+
+var device = GPUDevice.openForCompute();
+var src = new GPUBuffer&lt;int&gt;(device, 1);
+var batch = GPUCommandBatch.begin(device);
+var capture = GPUReadback.ofBuffer(batch, src, 0, 4);
+if (!capture.submit()) { return 1; }
+while (capture.poll() == GPU_READBACK_MAPPING) { device.pumpEvents(); }
+if (capture.poll() != GPU_READBACK_READY) { return 1; }
+if (capture.takeBytes().length != 4) { return 1; }</code></pre>
+<section class="symbol" id="GPUReadback.create">
+<h3><span class="kind">method</span> GPUReadback.create</h3>
+<pre class="signature"><code>class GPUReadback create(GPUSurfaceRenderer surface, int maximumPixels = 16777216, CallbackScope? owner = null)</code></pre>
+<p>Ends the frame's drawing and records the copy of its pixels into the frame's batch; submit() then presents the frame.</p>
+</section>
+<section class="symbol" id="GPUReadback.ofBuffer">
+<h3><span class="kind">method</span> GPUReadback.ofBuffer</h3>
+<pre class="signature"><code>class GPUReadback ofBuffer(GPUCommandBatch batch, IGPUBuffer source, long byteOffset, long byteCount, CallbackScope? owner = null)</code></pre>
+<p>Records the copy of <code>byteCount</code> bytes at <code>byteOffset</code> of <code>source</code> into the batch. submit() submits the batch unless its owner already has.</p>
+</section>
+<section class="symbol" id="GPUReadback.ofTexture">
+<h3><span class="kind">method</span> GPUReadback.ofTexture</h3>
+<pre class="signature"><code>class GPUReadback ofTexture(GPUCommandBatch batch, GPUTexture2D source, CallbackScope? owner = null)</code></pre>
+<p>Records the copy of the whole texture (mip level 0) into the batch. The texture needs GPU_TEXTURE_USE_COPY_SOURCE.</p>
+</section>
+<section class="symbol" id="GPUReadback.submit">
+<h3><span class="kind">method</span> GPUReadback.submit</h3>
+<pre class="signature"><code>public bool submit()</code></pre>
+<p>Hands the copy to the GPU: presents the frame, or submits the batch unless that already happened. False with error() set on failure.</p>
+</section>
+<section class="symbol" id="GPUReadback.state">
+<h3><span class="kind">method</span> GPUReadback.state</h3>
+<pre class="signature"><code>public GPUReadbackState state()</code></pre>
+<p>Returns the capture state without advancing the transfer.</p>
+</section>
+<section class="symbol" id="GPUReadback.isOpen">
+<h3><span class="kind">method</span> GPUReadback.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the readback remains in any state other than closed.</p>
+</section>
+<section class="symbol" id="GPUReadback.error">
+<h3><span class="kind">method</span> GPUReadback.error</h3>
+<pre class="signature"><code>public string error()</code></pre>
+<p>Returns the stored capture error message.</p>
+</section>
+<section class="symbol" id="GPUReadback.poll">
+<h3><span class="kind">method</span> GPUReadback.poll</h3>
+<pre class="signature"><code>public GPUReadbackState poll()</code></pre>
+<p>Never blocks. A batch readback whose batch its owner submitted moves on without submit().</p>
+</section>
+<section class="symbol" id="GPUReadback.takeImage">
+<h3><span class="kind">method</span> GPUReadback.takeImage</h3>
+<pre class="signature"><code>public Image takeImage()</code></pre>
+<p>RGBA pixels of an eight-bit color frame or texture; closes the readback.</p>
+</section>
+<section class="symbol" id="GPUReadback.takeBytes">
+<h3><span class="kind">method</span> GPUReadback.takeBytes</h3>
+<pre class="signature"><code>public Bytes takeBytes()</code></pre>
+<p>The bytes as copied: a buffer range, or tightly packed texel rows; closes the readback.</p>
+</section>
+<section class="symbol" id="GPUReadback.copyUints">
+<h3><span class="kind">method</span> GPUReadback.copyUints</h3>
+<pre class="signature"><code>public void copyUints(Array&lt;uint&gt; target, int offset = 0)</code></pre>
+<p>Copies a completed readback into unsigned 32-bit array elements and closes it. An invalid destination leaves the completed result available for another call.</p>
+</section>
+<section class="symbol" id="GPUReadback.copyFloats">
+<h3><span class="kind">method</span> GPUReadback.copyFloats</h3>
+<pre class="signature"><code>public void copyFloats(Array&lt;float&gt; target, int offset = 0)</code></pre>
+<p>Copies a completed readback into binary32 array elements and closes it.</p>
+</section>
+<section class="symbol" id="GPUReadback.cancel">
+<h3><span class="kind">method</span> GPUReadback.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Closes the readback and reports the cancellation result.</p>
+</section>
+<section class="symbol" id="GPUReadback.pollCompletion">
+<h3><span class="kind">method</span> GPUReadback.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Polls for completion without blocking the caller.</p>
+</section>
+<section class="symbol" id="GPUReadback.close">
+<h3><span class="kind">method</span> GPUReadback.close</h3>
+<pre class="signature"><code>public CallbackCancellation close()</code></pre>
+<p>Idempotent. The copy keeps running when it was submitted; its bytes are dropped.</p>
+</section>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage">
+<h2><span class="kind">class</span> GPUStorageReadbackPage</h2>
+<pre class="signature"><code>class GPUStorageReadbackPage</code></pre>
+<p>One staging allocation and the fence for its most recent copy.</p>
+<section class="symbol" id="GPUStorageReadbackPage.staging">
+<h3><span class="kind">field</span> GPUStorageReadbackPage.staging</h3>
+<pre class="signature"><code>public GPUStagingBuffer staging</code></pre>
+<p>Staging allocation reused for captures of the same size.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.GPUStorageReadbackPage">
+<h3><span class="kind">constructor</span> GPUStorageReadbackPage.GPUStorageReadbackPage</h3>
+<pre class="signature"><code>public GPUStorageReadbackPage(GPUDevice device, unsigned long long size)</code></pre>
+<p>Creates a page for a fixed byte count on the specified device.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.available">
+<h3><span class="kind">method</span> GPUStorageReadbackPage.available</h3>
+<pre class="signature"><code>public bool available()</code></pre>
+<p>Reports whether the page's outstanding fence has completed.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.ready">
+<h3><span class="kind">method</span> GPUStorageReadbackPage.ready</h3>
+<pre class="signature"><code>public bool ready()</code></pre>
+<p>Reports whether an unread result is available on the host.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.discardResult">
+<h3><span class="kind">method</span> GPUStorageReadbackPage.discardResult</h3>
+<pre class="signature"><code>public void discardResult()</code></pre>
+<p>Marks the result consumed so the page can be reused.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.capture">
+<h3><span class="kind">method</span> GPUStorageReadbackPage.capture</h3>
+<pre class="signature"><code>public void capture(IGPUBuffer source)</code></pre>
+<p>Records a buffer copy into this page and tracks its completion fence.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackPage.close">
+<h3><span class="kind">method</span> GPUStorageReadbackPage.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases staging and fence resources retained by this page.</p>
+</section>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot">
+<h2><span class="kind">class</span> GPUStorageReadbackSlot</h2>
+<pre class="signature"><code>class GPUStorageReadbackSlot</code></pre>
+<p>Two reusable staging buffers for sampling a storage buffer without waiting for the GPU. Submit the work that writes the source before calling beginMapAsync.</p>
+<h4>Example: Read the most recent completed snapshot</h4>
+<pre class="example"><code>import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUReadback;
+
+var device = GPUDevice.openForCompute();
+var source = new GPUBuffer&lt;uint&gt;(device, 4);
+source.set(0, 19u);
+var slot = GPUStorageReadbackSlot(source);
+if (!slot.beginMapAsync()) { return 1; }
+while (!slot.isReady()) { device.pumpEvents(); }
+Array&lt;uint&gt; values = Array(4);
+if (!slot.tryCopyUints(values) || values.get(0) != 19u) { return 1; }
+slot.close();</code></pre>
+<section class="symbol" id="GPUStorageReadbackSlot.GPUStorageReadbackSlot">
+<h3><span class="kind">constructor</span> GPUStorageReadbackSlot.GPUStorageReadbackSlot</h3>
+<pre class="signature"><code>public GPUStorageReadbackSlot(IGPUBuffer source)</code></pre>
+<p>Allocates two staging buffers sized to the entire source. Each word occupies four bytes.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.beginMapAsync">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.beginMapAsync</h3>
+<pre class="signature"><code>public bool beginMapAsync()</code></pre>
+<p>Queues a copy in device submission order. Returns false while both buffers are in use.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.isReady">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.isReady</h3>
+<pre class="signature"><code>public bool isReady()</code></pre>
+<p>Whether a completed snapshot can be copied immediately.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.tryCopyUints">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.tryCopyUints</h3>
+<pre class="signature"><code>public bool tryCopyUints(Array&lt;uint&gt; target, int offset = 0)</code></pre>
+<p>Copies the newest finished snapshot into an existing unsigned word array.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.tryCopyFloats">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.tryCopyFloats</h3>
+<pre class="signature"><code>public bool tryCopyFloats(Array&lt;float&gt; target, int offset = 0)</code></pre>
+<p>Copies the newest finished snapshot into an existing binary32 array.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.tryTakeUints">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.tryTakeUints</h3>
+<pre class="signature"><code>public Array&lt;uint&gt;? tryTakeUints()</code></pre>
+<p>Returns the newest finished snapshot as unsigned words, or null while waiting.</p>
+</section>
+<section class="symbol" id="GPUStorageReadbackSlot.close">
+<h3><span class="kind">method</span> GPUStorageReadbackSlot.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the staging buffers and fences. Submitted copies can finish after close.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPExchange · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPExchange</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPExchange;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>One HTTP/1.1 request and its response, over a byte stream the caller opened.</p>
+<p>This is the client's own wire work: where a URL points, the request's bytes, and the response's framing under one byte limit and one absolute deadline. It opens nothing itself. A transport hands it a connected <code>IHTTPByteStream</code> (a socket, or a TLS session over one), so the same exchange serves both. Every transport of <code>HTTPClient</code> runs on it except Apple's URL loading and WinHTTP, which do their own HTTP.</p>
+<p>Every exchange asks for <code>Connection: close</code> and follows no redirect. Interim 1xx responses are skipped. The body is what <code>Content-Length</code> or chunked framing delimits, or everything up to the end of the stream when the response names neither.</p>
+<ul class="contents">
+<li><a href="#IHTTPByteStream"><code>IHTTPByteStream</code></a> <span class="kind">interface</span> The connected bytes under an exchange.</li>
+<li><a href="#HTTPExchangeResult"><code>HTTPExchangeResult</code></a> <span class="kind">class</span> What a transport reports: a status with its body, or status 0 and why.</li>
+<li><a href="#HTTPClientAddress"><code>HTTPClientAddress</code></a> <span class="kind">class</span> Where an <code>http://</code> or <code>https://</code> URL points.</li>
+<li><a href="#HTTPExchange"><code>HTTPExchange</code></a> <span class="kind">class</span> The request bytes and response framing of one HTTP/1.1 exchange.</li>
+</ul>
+<section class="symbol" id="IHTTPByteStream">
+<h2><span class="kind">interface</span> IHTTPByteStream</h2>
+<pre class="signature"><code>interface IHTTPByteStream</code></pre>
+<p>The connected bytes under an exchange.</p>
+<section class="symbol" id="IHTTPByteStream.receive">
+<h3><span class="kind">method</span> IHTTPByteStream.receive</h3>
+<pre class="signature"><code>int receive(Bytes into, int maximum, long long deadline)</code></pre>
+<p>Appends up to <code>maximum</code> bytes to <code>into</code>, waiting until the deadline for the first of them.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>the byte count, 0 at the end of the stream, -1 when the deadline passed, -2 on failure</p>
+</section>
+<section class="symbol" id="IHTTPByteStream.send">
+<h3><span class="kind">method</span> IHTTPByteStream.send</h3>
+<pre class="signature"><code>bool send(Bytes data, long long deadline)</code></pre>
+<p>Sends every byte of <code>data</code> before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when any byte was not sent in time or the stream failed</p>
+</section>
+<section class="symbol" id="IHTTPByteStream.close">
+<h3><span class="kind">method</span> IHTTPByteStream.close</h3>
+<pre class="signature"><code>void close()</code></pre>
+<p>Closes the stream.</p>
+</section>
+</section>
+<section class="symbol" id="HTTPExchangeResult">
+<h2><span class="kind">class</span> HTTPExchangeResult</h2>
+<pre class="signature"><code>class HTTPExchangeResult</code></pre>
+<p>What a transport reports: a status with its body, or status 0 and why.</p>
+<section class="symbol" id="HTTPExchangeResult.status">
+<h3><span class="kind">field</span> HTTPExchangeResult.status</h3>
+<pre class="signature"><code>public int status</code></pre>
+<p>The response's status code, or 0 when there is no response.</p>
+</section>
+<section class="symbol" id="HTTPExchangeResult.body">
+<h3><span class="kind">field</span> HTTPExchangeResult.body</h3>
+<pre class="signature"><code>public Bytes body</code></pre>
+<p>The decoded body; empty for a failure, a HEAD request, and 1xx, 204 and 304 responses.</p>
+</section>
+<section class="symbol" id="HTTPExchangeResult.error">
+<h3><span class="kind">field</span> HTTPExchangeResult.error</h3>
+<pre class="signature"><code>public string error</code></pre>
+<p>Why there is no response; &quot;&quot; when there is one.</p>
+</section>
+<section class="symbol" id="HTTPExchangeResult.HTTPExchangeResult">
+<h3><span class="kind">constructor</span> HTTPExchangeResult.HTTPExchangeResult</h3>
+<pre class="signature"><code>public HTTPExchangeResult(int status, Bytes body, string error)</code></pre>
+<p>A result with the given parts.</p>
+</section>
+<section class="symbol" id="HTTPExchangeResult.failed">
+<h3><span class="kind">method</span> HTTPExchangeResult.failed</h3>
+<pre class="signature"><code>class HTTPExchangeResult failed(string error)</code></pre>
+<p>A result with no response.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>error</code></dt><dd>the reason, such as &quot;request timed out&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>status 0, an empty body and <code>error</code></p>
+</section>
+</section>
+<section class="symbol" id="HTTPClientAddress">
+<h2><span class="kind">class</span> HTTPClientAddress</h2>
+<pre class="signature"><code>class HTTPClientAddress</code></pre>
+<p>Where an <code>http://</code> or <code>https://</code> URL points.</p>
+<section class="symbol" id="HTTPClientAddress.secure">
+<h3><span class="kind">field</span> HTTPClientAddress.secure</h3>
+<pre class="signature"><code>public bool secure</code></pre>
+<p>Whether the scheme is <code>https</code>.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.userInfo">
+<h3><span class="kind">field</span> HTTPClientAddress.userInfo</h3>
+<pre class="signature"><code>public string userInfo</code></pre>
+<p>The text before <code>@</code> in the authority, still percent-encoded; &quot;&quot; when there is none.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.host">
+<h3><span class="kind">field</span> HTTPClientAddress.host</h3>
+<pre class="signature"><code>public string host</code></pre>
+<p>The host as written, with the brackets of an IPv6 literal.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.port">
+<h3><span class="kind">field</span> HTTPClientAddress.port</h3>
+<pre class="signature"><code>public int port</code></pre>
+<p>The port, or the scheme's default.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.target">
+<h3><span class="kind">field</span> HTTPClientAddress.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p>The path and query to request, starting with &quot;/&quot;; the fragment is removed.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.HTTPClientAddress">
+<h3><span class="kind">constructor</span> HTTPClientAddress.HTTPClientAddress</h3>
+<pre class="signature"><code>public HTTPClientAddress(bool secure, string userInfo, string host, int port, string target)</code></pre>
+<p>An address with the given parts.</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.hostText">
+<h3><span class="kind">method</span> HTTPClientAddress.hostText</h3>
+<pre class="signature"><code>class bool hostText(string host, bool literal)</code></pre>
+<p>Whether text can be a URL's host: a registered name, an IPv4 address or the inside of an IPv6 literal.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>literal</code></dt><dd>true for the text between an IPv6 literal's brackets</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for 1 to 253 bytes of letters, digits and dots, with hyphens and underscores in a name or colons in a literal</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.parse">
+<h3><span class="kind">method</span> HTTPClientAddress.parse</h3>
+<pre class="signature"><code>class HTTPClientAddress? parse(string url, int defaultPort = 0)</code></pre>
+<p>Splits a URL of the form <code>http(s)://[user[:password]@]host[:port][/path][?query][#fragment]</code>.</p>
+<p>The scheme is matched in any case. An empty path becomes &quot;/&quot;, and a query without a path becomes &quot;/?query&quot;.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>defaultPort</code></dt><dd>the port to use when the URL names none; 0 or less uses 443 for <code>https</code> and 80 for <code>http</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the address, or null for another scheme, an unclosed IPv6 literal, a host with other characters, or a port that is not 1 to 65535</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.authority">
+<h3><span class="kind">method</span> HTTPClientAddress.authority</h3>
+<pre class="signature"><code>public string authority()</code></pre>
+<p>The <code>Host</code> field's value.</p>
+<h4>Returns</h4>
+<p>the host, followed by <code>:port</code> only when the port is not the scheme's default</p>
+</section>
+<section class="symbol" id="HTTPClientAddress.resolvable">
+<h3><span class="kind">method</span> HTTPClientAddress.resolvable</h3>
+<pre class="signature"><code>public string resolvable()</code></pre>
+<p>The name to resolve or connect to.</p>
+<h4>Returns</h4>
+<p>the host, without the brackets of an IPv6 literal</p>
+</section>
+</section>
+<section class="symbol" id="HTTPExchange">
+<h2><span class="kind">class</span> HTTPExchange</h2>
+<pre class="signature"><code>class HTTPExchange</code></pre>
+<p>The request bytes and response framing of one HTTP/1.1 exchange.</p>
+<h4>Example: An exchange over a stream that replays a canned response</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Net.HTTP.HTTPExchange;
+
+class CannedStream implements IHTTPByteStream {
+	public Bytes sent = Bytes();
+	private Bytes reply = Bytes.fromString(&quot;HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n&quot;);
+	private int offset = 0;
+
+	public int receive(Bytes into, int maximum, long long deadline) {
+		int count = self.reply.length - self.offset;
+		if (count &gt; maximum) { count = maximum; }
+		into.appendSlice(self.reply, self.offset, count);
+		self.offset += count;
+		return count;
+	}
+
+	public bool send(Bytes data, long long deadline) {
+		self.sent.appendBytes(data);
+		return true;
+	}
+
+	public void close() {}
+}
+
+int main() {
+	HTTPClientAddress? address = HTTPClientAddress.parse(&quot;http://user:secret@example.com:8080/index.html?q=1#top&quot;);
+	if (address == null || address.port != 8080 || address.target != &quot;/index.html?q=1&quot; || address.authority() != &quot;example.com:8080&quot;) { return 1; }
+	CannedStream stream = CannedStream();
+	Vector&lt;string&gt; headers = [];
+	HTTPExchangeResult result = HTTPExchange.run(stream, &quot;GET&quot;, address, headers, &quot;&quot;, 1024, MonotonicClock.deadlineAfter(1000LL));
+	if (result.status != 200 || result.body.toString() != &quot;hello&quot;) { return 1; }
+	string request = stream.sent.toString();
+	if (!request.startsWith(&quot;GET /index.html?q=1 HTTP/1.1\r\nHost: example.com:8080\r\n&quot;)) { return 1; }
+	return request.contains(&quot;Authorization: Basic dXNlcjpzZWNyZXQ=\r\n&quot;) &amp;&amp; request.endsWith(&quot;Connection: close\r\n\r\n&quot;) ? 0 : 1;
+}</code></pre>
+<section class="symbol" id="HTTPExchange.base64">
+<h3><span class="kind">method</span> HTTPExchange.base64</h3>
+<pre class="signature"><code>class string base64(string text)</code></pre>
+<p>Standard Base64 with <code>=</code> padding, as Basic authentication uses.</p>
+<h4>Returns</h4>
+<p>the encoding of the text's bytes</p>
+</section>
+<section class="symbol" id="HTTPExchange.fieldName">
+<h3><span class="kind">method</span> HTTPExchange.fieldName</h3>
+<pre class="signature"><code>class string fieldName(string line)</code></pre>
+<p>The name of a <code>Name: value</code> line, trimmed and in lower case.</p>
+<h4>Returns</h4>
+<p>the name, or &quot;&quot; when the line has no colon or starts with one</p>
+</section>
+<section class="symbol" id="HTTPExchange.names">
+<h3><span class="kind">method</span> HTTPExchange.names</h3>
+<pre class="signature"><code>class bool names(Vector&lt;string&gt; headers, string name)</code></pre>
+<p>Whether any line of <code>headers</code> has the field name <code>name</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the name in lower case</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when one matches, ignoring case</p>
+</section>
+<section class="symbol" id="HTTPExchange.framingField">
+<h3><span class="kind">method</span> HTTPExchange.framingField</h3>
+<pre class="signature"><code>class bool framingField(string line)</code></pre>
+<p>Whether a field is one this client frames itself, whatever the caller wrote: <code>Content-Length</code>, <code>Transfer-Encoding</code>, <code>Connection</code> or <code>Expect</code>.</p>
+<p>A length that disagreed with the body would desynchronize the connection.</p>
+<h4>Returns</h4>
+<p>true for those four names, in any case</p>
+</section>
+<section class="symbol" id="HTTPExchange.credentials">
+<h3><span class="kind">method</span> HTTPExchange.credentials</h3>
+<pre class="signature"><code>class string credentials(string userInfo)</code></pre>
+<p>The <code>user:password</code> of a URL's user information, percent-decoded.</p>
+<p>A <code>+</code> stays a plus sign, and a user without a password gets an empty one (<code>user:</code>).</p>
+<h4>Returns</h4>
+<p>the credentials for Basic authentication</p>
+</section>
+<section class="symbol" id="HTTPExchange.request">
+<h3><span class="kind">method</span> HTTPExchange.request</h3>
+<pre class="signature"><code>class Bytes request(string method, HTTPClientAddress address, Vector&lt;string&gt; headers, string body)</code></pre>
+<p>The request's bytes: the request line, the fields and the body.</p>
+<p><code>Host</code>, <code>User-Agent: btrc</code> and <code>Accept: */*</code> are added unless <code>headers</code> has fields of those names, and so is Basic authentication from the URL's user information unless it has <code>Authorization</code>. The caller's <code>Content-Length</code>, <code>Transfer-Encoding</code>, <code>Connection</code> and <code>Expect</code> fields are dropped. A non-empty body gets a form <code>Content-Type</code> unless one is given, <code>Content-Length</code> is written for a body and for every POST, PUT and PATCH, and the head ends with <code>Connection: close</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>address</code></dt><dd>where the request goes; its <code>target</code> is the request target</dd>
+<dt><code>headers</code></dt><dd><code>Name: value</code> fields, already checked</dd>
+<dt><code>body</code></dt><dd>the body; &quot;&quot; for none</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes to send</p>
+</section>
+<section class="symbol" id="HTTPExchange.statusOf">
+<h3><span class="kind">method</span> HTTPExchange.statusOf</h3>
+<pre class="signature"><code>class int statusOf(string head)</code></pre>
+<p>The status code of a status line <code>HTTP/1.x NNN ...</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>head</code></dt><dd>the response head, or at least its first line</dd>
+</dl>
+<h4>Returns</h4>
+<p>the code, 100 to 599, or 0 when the line is malformed</p>
+</section>
+<section class="symbol" id="HTTPExchange.more">
+<h3><span class="kind">method</span> HTTPExchange.more</h3>
+<pre class="signature"><code>class string more(IHTTPByteStream stream, Bytes data, int room, long long deadline, bool mayEnd)</code></pre>
+<p>Reads more of the response into <code>data</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>room</code></dt><dd>the most bytes to read</dd>
+<dt><code>mayEnd</code></dt><dd>true when the end of the stream ends the body</dd>
+</dl>
+<h4>Returns</h4>
+<p>&quot;&quot; when bytes arrived; &quot;end&quot; when the stream ended and <code>mayEnd</code> is true; otherwise &quot;connection closed before the response ended&quot;, &quot;request timed out&quot; or &quot;connection failed&quot;</p>
+</section>
+<section class="symbol" id="HTTPExchange.run">
+<h3><span class="kind">method</span> HTTPExchange.run</h3>
+<pre class="signature"><code>class HTTPExchangeResult run(IHTTPByteStream stream, string method, HTTPClientAddress address, Vector&lt;string&gt; headers, string body, int maxResponseBytes, long long deadline)</code></pre>
+<p>Sends the request and reads one response before the deadline.</p>
+<p>The response head may be at most 256 KiB, and up to 16 interim 1xx responses are skipped (101 counts as final). HEAD requests and 1xx, 204 and 304 responses have no body. A body is read by its chunked framing (with at most 64 KiB of trailers), by <code>Content-Length</code>, or to the end of the stream. The stream stays the caller's to close.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>stream</code></dt><dd>a connected stream to the server or proxy</dd>
+<dt><code>address</code></dt><dd>where the request goes</dd>
+<dt><code>headers</code></dt><dd><code>Name: value</code> fields, already checked</dd>
+<dt><code>body</code></dt><dd>the request body; &quot;&quot; for none</dd>
+<dt><code>maxResponseBytes</code></dt><dd>the largest decoded body accepted</dd>
+<dt><code>deadline</code></dt><dd>an absolute <code>MonotonicClock</code> deadline for all of it</dd>
+</dl>
+<h4>Returns</h4>
+<p>the status and body, or status 0 with &quot;could not send the request&quot;, &quot;connection closed before a response&quot;, &quot;response headers are too large&quot;, &quot;invalid HTTP response&quot;, &quot;unsupported transfer encoding&quot;, &quot;response body is too large&quot;, &quot;request timed out&quot; or another reason from <code>more</code></p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

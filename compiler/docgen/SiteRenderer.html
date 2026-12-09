@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiteRenderer · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SiteRenderer</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>The static wiki.</p>
+<p><code>SiteRenderer</code> turns a loaded <code>DocModel</code> into HTML pages, one stylesheet, one script and a search index. The pages load nothing from the network and hold no time or host name: the same model always renders the same bytes.</p>
+<ul class="contents">
+<li><a href="#SiteFile"><code>SiteFile</code></a> <span class="kind">class</span> One file of the rendered site, by its path under the output directory.</li>
+<li><a href="#SiteRenderer"><code>SiteRenderer</code></a> <span class="kind">class</span> Renders a model as a site.</li>
+</ul>
+<section class="symbol" id="SiteFile">
+<h2><span class="kind">class</span> SiteFile</h2>
+<pre class="signature"><code>class SiteFile</code></pre>
+<p>One file of the rendered site, by its path under the output directory.</p>
+<section class="symbol" id="SiteFile.path">
+<h3><span class="kind">field</span> SiteFile.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteFile.content">
+<h3><span class="kind">field</span> SiteFile.content</h3>
+<pre class="signature"><code>public string content</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteFile.SiteFile">
+<h3><span class="kind">constructor</span> SiteFile.SiteFile</h3>
+<pre class="signature"><code>public SiteFile(string path, string content)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="SiteRenderer">
+<h2><span class="kind">class</span> SiteRenderer</h2>
+<pre class="signature"><code>class SiteRenderer</code></pre>
+<p>Renders a model as a site.</p>
+<section class="symbol" id="SiteRenderer.model">
+<h3><span class="kind">field</span> SiteRenderer.model</h3>
+<pre class="signature"><code>private DocModel model</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.title">
+<h3><span class="kind">field</span> SiteRenderer.title</h3>
+<pre class="signature"><code>private string title</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.files">
+<h3><span class="kind">field</span> SiteRenderer.files</h3>
+<pre class="signature"><code>private Vector&lt;SiteFile&gt; files</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.SiteRenderer">
+<h3><span class="kind">constructor</span> SiteRenderer.SiteRenderer</h3>
+<pre class="signature"><code>public SiteRenderer(DocModel model, string title)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>model</code></dt><dd>a loaded model</dd>
+<dt><code>title</code></dt><dd>the site's name, shown on every page</dd>
+</dl>
+</section>
+<section class="symbol" id="SiteRenderer.render">
+<h3><span class="kind">method</span> SiteRenderer.render</h3>
+<pre class="signature"><code>public Vector&lt;SiteFile&gt; render()</code></pre>
+<h4>Returns</h4>
+<p>every file of the site, sorted by path</p>
+</section>
+<section class="symbol" id="SiteRenderer.write">
+<h3><span class="kind">method</span> SiteRenderer.write</h3>
+<pre class="signature"><code>public bool write(string directory)</code></pre>
+<p>Renders the site into <code>directory</code>, creating it as needed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>directory</code></dt><dd>the output directory</dd>
+</dl>
+<h4>Returns</h4>
+<p>whether every file was written</p>
+</section>
+<section class="symbol" id="SiteRenderer.escape">
+<h3><span class="kind">method</span> SiteRenderer.escape</h3>
+<pre class="signature"><code>class string escape(string text)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>any text</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>text</code> with the characters HTML reserves escaped</p>
+</section>
+<section class="symbol" id="SiteRenderer.prose">
+<h3><span class="kind">method</span> SiteRenderer.prose</h3>
+<pre class="signature"><code>class string prose(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.rootOf">
+<h3><span class="kind">method</span> SiteRenderer.rootOf</h3>
+<pre class="signature"><code>class string rootOf(string page)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.anchor">
+<h3><span class="kind">method</span> SiteRenderer.anchor</h3>
+<pre class="signature"><code>class string anchor(string href, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.badge">
+<h3><span class="kind">method</span> SiteRenderer.badge</h3>
+<pre class="signature"><code>class string badge(string platform, string level)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.cells">
+<h3><span class="kind">method</span> SiteRenderer.cells</h3>
+<pre class="signature"><code>class string cells(Vector&lt;string&gt; levels)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.platformHeads">
+<h3><span class="kind">method</span> SiteRenderer.platformHeads</h3>
+<pre class="signature"><code>class string platformHeads()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.page">
+<h3><span class="kind">method</span> SiteRenderer.page</h3>
+<pre class="signature"><code>private string page(string path, string heading, DocPackage? current, DocGuide? currentGuide, string body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.sidebar">
+<h3><span class="kind">method</span> SiteRenderer.sidebar</h3>
+<pre class="signature"><code>private string sidebar(string root, DocPackage? current, DocGuide? currentGuide)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.description">
+<h3><span class="kind">method</span> SiteRenderer.description</h3>
+<pre class="signature"><code>private string description(DocComment? doc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.tags">
+<h3><span class="kind">method</span> SiteRenderer.tags</h3>
+<pre class="signature"><code>private string tags(string root, DocModule? module, string owner, DocComment? doc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.summaryOf">
+<h3><span class="kind">method</span> SiteRenderer.summaryOf</h3>
+<pre class="signature"><code>private string summaryOf(DocComment? doc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.overview">
+<h3><span class="kind">method</span> SiteRenderer.overview</h3>
+<pre class="signature"><code>private string overview()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.guidesOverview">
+<h3><span class="kind">method</span> SiteRenderer.guidesOverview</h3>
+<pre class="signature"><code>private string guidesOverview()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.stripCarriageReturn">
+<h3><span class="kind">method</span> SiteRenderer.stripCarriageReturn</h3>
+<pre class="signature"><code>class string stripCarriageReturn(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.headingLevel">
+<h3><span class="kind">method</span> SiteRenderer.headingLevel</h3>
+<pre class="signature"><code>class int headingLevel(string trimmed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.headingId">
+<h3><span class="kind">method</span> SiteRenderer.headingId</h3>
+<pre class="signature"><code>class string headingId(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.orderedPrefixLength">
+<h3><span class="kind">method</span> SiteRenderer.orderedPrefixLength</h3>
+<pre class="signature"><code>class int orderedPrefixLength(string trimmed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.isRule">
+<h3><span class="kind">method</span> SiteRenderer.isRule</h3>
+<pre class="signature"><code>class bool isRule(string trimmed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.isTableSeparator">
+<h3><span class="kind">method</span> SiteRenderer.isTableSeparator</h3>
+<pre class="signature"><code>class bool isTableSeparator(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.tableCells">
+<h3><span class="kind">method</span> SiteRenderer.tableCells</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; tableCells(string line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.isBlockStart">
+<h3><span class="kind">method</span> SiteRenderer.isBlockStart</h3>
+<pre class="signature"><code>class bool isBlockStart(Vector&lt;string&gt; lines, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.findClosingBracket">
+<h3><span class="kind">method</span> SiteRenderer.findClosingBracket</h3>
+<pre class="signature"><code>class int findClosingBracket(string text, int openIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.findClosingEmphasis">
+<h3><span class="kind">method</span> SiteRenderer.findClosingEmphasis</h3>
+<pre class="signature"><code>class int findClosingEmphasis(string text, int start)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.guideLinkHref">
+<h3><span class="kind">method</span> SiteRenderer.guideLinkHref</h3>
+<pre class="signature"><code>private string guideLinkHref(string target, string root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.inlineMarkdown">
+<h3><span class="kind">method</span> SiteRenderer.inlineMarkdown</h3>
+<pre class="signature"><code>private string inlineMarkdown(string text, string root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.guideBody">
+<h3><span class="kind">method</span> SiteRenderer.guideBody</h3>
+<pre class="signature"><code>private string guideBody(DocGuide guide)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.matrix">
+<h3><span class="kind">method</span> SiteRenderer.matrix</h3>
+<pre class="signature"><code>private string matrix()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.callouts">
+<h3><span class="kind">method</span> SiteRenderer.callouts</h3>
+<pre class="signature"><code>private string callouts(string root, Vector&lt;PlatformNote&gt; notes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.notesUnder">
+<h3><span class="kind">method</span> SiteRenderer.notesUnder</h3>
+<pre class="signature"><code>private Vector&lt;PlatformNote&gt; notesUnder(string link)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.packageBody">
+<h3><span class="kind">method</span> SiteRenderer.packageBody</h3>
+<pre class="signature"><code>private string packageBody(DocPackage package)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.joined">
+<h3><span class="kind">method</span> SiteRenderer.joined</h3>
+<pre class="signature"><code>class string joined(Vector&lt;string&gt; lines)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.providers">
+<h3><span class="kind">method</span> SiteRenderer.providers</h3>
+<pre class="signature"><code>private string providers(DocPackage package)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.bindings">
+<h3><span class="kind">method</span> SiteRenderer.bindings</h3>
+<pre class="signature"><code>private string bindings(DocPackage package)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.moduleBody">
+<h3><span class="kind">method</span> SiteRenderer.moduleBody</h3>
+<pre class="signature"><code>private string moduleBody(DocPackage package, DocModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.symbol">
+<h3><span class="kind">method</span> SiteRenderer.symbol</h3>
+<pre class="signature"><code>private string symbol(string root, DocModule module, DocSymbol symbol, string owner, int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.json">
+<h3><span class="kind">method</span> SiteRenderer.json</h3>
+<pre class="signature"><code>class string json(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.searchSymbol">
+<h3><span class="kind">method</span> SiteRenderer.searchSymbol</h3>
+<pre class="signature"><code>private void searchSymbol(Vector&lt;string&gt; rows, DocSymbol symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.searchIndex">
+<h3><span class="kind">method</span> SiteRenderer.searchIndex</h3>
+<pre class="signature"><code>private string searchIndex()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.stylesheet">
+<h3><span class="kind">method</span> SiteRenderer.stylesheet</h3>
+<pre class="signature"><code>class string stylesheet()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="SiteRenderer.script">
+<h3><span class="kind">method</span> SiteRenderer.script</h3>
+<pre class="signature"><code>class string script()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

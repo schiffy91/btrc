@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.Borrows · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.Borrows</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#BorrowValidator"><code>BorrowValidator</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="BorrowValidator">
+<h2><span class="kind">class</span> BorrowValidator</h2>
+<pre class="signature"><code>class BorrowValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="BorrowValidator.state">
+<h3><span class="kind">field</span> BorrowValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.hostedAbi">
+<h3><span class="kind">field</span> BorrowValidator.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.types">
+<h3><span class="kind">field</span> BorrowValidator.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.storage">
+<h3><span class="kind">field</span> BorrowValidator.storage</h3>
+<pre class="signature"><code>private StorageValidator storage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.ownership">
+<h3><span class="kind">field</span> BorrowValidator.ownership</h3>
+<pre class="signature"><code>private OwnershipValidator ownership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.BorrowValidator">
+<h3><span class="kind">constructor</span> BorrowValidator.BorrowValidator</h3>
+<pre class="signature"><code>public BorrowValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, TypeValidator types, StorageValidator storage, OwnershipValidator ownership)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.invocationUsesAreLocal">
+<h3><span class="kind">method</span> BorrowValidator.invocationUsesAreLocal</h3>
+<pre class="signature"><code>private bool invocationUsesAreLocal(Node? node, string name, string capability, Vector&lt;Node&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateInvocationTypes">
+<h3><span class="kind">method</span> BorrowValidator.validateInvocationTypes</h3>
+<pre class="signature"><code>private void validateInvocationTypes(Node declaration, Vector&lt;Node&gt; allowed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateNativeInvocations">
+<h3><span class="kind">method</span> BorrowValidator.validateNativeInvocations</h3>
+<pre class="signature"><code>public void validateNativeInvocations(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.parameterIndex">
+<h3><span class="kind">method</span> BorrowValidator.parameterIndex</h3>
+<pre class="signature"><code>private int parameterIndex(Vector&lt;Node&gt; parameters, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.hostedReturnAliasArgument">
+<h3><span class="kind">method</span> BorrowValidator.hostedReturnAliasArgument</h3>
+<pre class="signature"><code>public Node? hostedReturnAliasArgument(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.opaqueManagedType">
+<h3><span class="kind">method</span> BorrowValidator.opaqueManagedType</h3>
+<pre class="signature"><code>public bool opaqueManagedType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.opaqueRawCarrierType">
+<h3><span class="kind">method</span> BorrowValidator.opaqueRawCarrierType</h3>
+<pre class="signature"><code>public bool opaqueRawCarrierType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.opaqueProjectionCarrierType">
+<h3><span class="kind">method</span> BorrowValidator.opaqueProjectionCarrierType</h3>
+<pre class="signature"><code>public bool opaqueProjectionCarrierType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.hasTemporaryProjectionStorage">
+<h3><span class="kind">method</span> BorrowValidator.hasTemporaryProjectionStorage</h3>
+<pre class="signature"><code>public bool hasTemporaryProjectionStorage(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.opaqueManagedOrigin">
+<h3><span class="kind">method</span> BorrowValidator.opaqueManagedOrigin</h3>
+<pre class="signature"><code>public Node? opaqueManagedOrigin(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.opaqueNonCarryingBinary">
+<h3><span class="kind">method</span> BorrowValidator.opaqueNonCarryingBinary</h3>
+<pre class="signature"><code>public bool opaqueNonCarryingBinary(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.expressionCarriesOpaqueBorrow">
+<h3><span class="kind">method</span> BorrowValidator.expressionCarriesOpaqueBorrow</h3>
+<pre class="signature"><code>public bool expressionCarriesOpaqueBorrow(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.expressionIsOpaqueBorrow">
+<h3><span class="kind">method</span> BorrowValidator.expressionIsOpaqueBorrow</h3>
+<pre class="signature"><code>public bool expressionIsOpaqueBorrow(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateOpaqueBorrowStorage">
+<h3><span class="kind">method</span> BorrowValidator.validateOpaqueBorrowStorage</h3>
+<pre class="signature"><code>public void validateOpaqueBorrowStorage(Node? expected, Node? value, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawBorrowOwner">
+<h3><span class="kind">method</span> BorrowValidator.rawBorrowOwner</h3>
+<pre class="signature"><code>public string rawBorrowOwner(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawCollectLocalNames">
+<h3><span class="kind">method</span> BorrowValidator.rawCollectLocalNames</h3>
+<pre class="signature"><code>public void rawCollectLocalNames(Node? node, Map&lt;string, bool&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawExpressionMentionsParam">
+<h3><span class="kind">method</span> BorrowValidator.rawExpressionMentionsParam</h3>
+<pre class="signature"><code>public bool rawExpressionMentionsParam(Node? expression, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawExpressionCarriesParam">
+<h3><span class="kind">method</span> BorrowValidator.rawExpressionCarriesParam</h3>
+<pre class="signature"><code>public bool rawExpressionCarriesParam(Node? expression, string name, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawBorrowArgumentParameter">
+<h3><span class="kind">method</span> BorrowValidator.rawBorrowArgumentParameter</h3>
+<pre class="signature"><code>public int rawBorrowArgumentParameter(Node declaration, Node call, int argumentIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawUnresolvedCallBorrowOnly">
+<h3><span class="kind">method</span> BorrowValidator.rawUnresolvedCallBorrowOnly</h3>
+<pre class="signature"><code>public bool rawUnresolvedCallBorrowOnly(Node callee, int argumentIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawParamCallSafe">
+<h3><span class="kind">method</span> BorrowValidator.rawParamCallSafe</h3>
+<pre class="signature"><code>public bool rawParamCallSafe(Node call, string parameterName, string owner, Map&lt;string, bool&gt; locals, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawParamExprSafe">
+<h3><span class="kind">method</span> BorrowValidator.rawParamExprSafe</h3>
+<pre class="signature"><code>public bool rawParamExprSafe(Node? expression, string parameterName, string owner, Map&lt;string, bool&gt; locals, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawParamStmtSafe">
+<h3><span class="kind">method</span> BorrowValidator.rawParamStmtSafe</h3>
+<pre class="signature"><code>public bool rawParamStmtSafe(Node statement, string parameterName, string owner, Map&lt;string, bool&gt; locals, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawParamBlockSafe">
+<h3><span class="kind">method</span> BorrowValidator.rawParamBlockSafe</h3>
+<pre class="signature"><code>public bool rawParamBlockSafe(Node? block, string parameterName, string owner, Map&lt;string, bool&gt; locals, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawParameterBorrowOnly">
+<h3><span class="kind">method</span> BorrowValidator.rawParameterBorrowOnly</h3>
+<pre class="signature"><code>public bool rawParameterBorrowOnly(Node declaration, int parameterIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.explicitOpaqueStorageAddress">
+<h3><span class="kind">method</span> BorrowValidator.explicitOpaqueStorageAddress</h3>
+<pre class="signature"><code>public bool explicitOpaqueStorageAddress(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateOpaqueCallArgument">
+<h3><span class="kind">method</span> BorrowValidator.validateOpaqueCallArgument</h3>
+<pre class="signature"><code>public void validateOpaqueCallArgument(Node? declaration, int parameterIndex, Node? expected, Node argument, string label, bool bodylessFfi, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateOpaqueCallArguments">
+<h3><span class="kind">method</span> BorrowValidator.validateOpaqueCallArguments</h3>
+<pre class="signature"><code>public void validateOpaqueCallArguments(Node? declaration, Vector&lt;Node&gt; params, Node call, string label, Map&lt;string, Node&gt; substitutions, bool bodylessFfi, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.prepareRawProjectionExpression">
+<h3><span class="kind">method</span> BorrowValidator.prepareRawProjectionExpression</h3>
+<pre class="signature"><code>private void prepareRawProjectionExpression(RawProjectionCarrierContext context, Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.rawProjectionContext">
+<h3><span class="kind">method</span> BorrowValidator.rawProjectionContext</h3>
+<pre class="signature"><code>private RawProjectionCarrierContext rawProjectionContext(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BorrowValidator.validateConditionalRawProjectionCall">
+<h3><span class="kind">method</span> BorrowValidator.validateConditionalRawProjectionCall</h3>
+<pre class="signature"><code>public void validateConditionalRawProjectionCall(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

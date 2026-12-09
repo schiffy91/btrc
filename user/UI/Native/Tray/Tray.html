@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tray · btrc library reference</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-root="../../../">
+<header class="top">
+<a class="brand" href="../../../index.html">btrc library reference</a>
+<nav><a href="../../../guides/index.html">Guides</a><a href="../../../index.html">Packages</a><a href="../../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../../guides/language.html">The language</a></li>
+<li><a href="../../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../../UI/Native/index.html">UI.Native</a>
+</li>
+<li class="current"><a href="../../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+<ul>
+<li><a href="../../../UI/Native/Tray/ITray.html">ITray</a></li>
+<li><a href="../../../UI/Native/Tray/Tray.html">Tray</a></li>
+<li><a href="../../../UI/Native/Tray/TrayModel.html">TrayModel</a></li>
+</ul>
+</li>
+<li><a href="../../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Tray</h1>
+<p class="crumbs"><a href="../../../UI/Native/Tray/index.html">UI.Native.Tray</a></p>
+<pre class="import"><code>import Library.UI.Native.Tray;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge unsupported" title="iOS: unsupported">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Creates desktop tray icons with the macOS AppKit, Linux status-notifier, or Windows notification-area provider.</p>
+<p>On iOS, Android, and Web, importing this module compiles cleanly and <code>SystemTray.isAvailable()</code> returns <code>false</code>.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> iOS has no desktop status-bar tray API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> Android has no desktop status-bar tray API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers have no desktop system tray or status bar API; check <code>SystemTray.isAvailable()</code> before showing a tray icon.</p>
+<ul class="contents">
+<li><a href="#SystemTray"><code>SystemTray</code></a> <span class="kind">class</span> Presents a tray model through the installed desktop provider and drives its menu actions.</li>
+</ul>
+<section class="symbol" id="SystemTray">
+<h2><span class="kind">class</span> SystemTray</h2>
+<pre class="signature"><code>class SystemTray</code></pre>
+<p>Presents a tray model through the installed desktop provider and drives its menu actions.</p>
+<h4>Example: Show and close a desktop tray icon</h4>
+<pre class="example"><code>#if (defined(__APPLE__) &amp;&amp; TARGET_OS_OSX) || (defined(__linux__) &amp;&amp; !defined(__ANDROID__))
+import Library.UI.Native.Tray;
+import Library.UI.Native.Tray.TrayModel;
+#endif
+
+int main() {
+#if (defined(__APPLE__) &amp;&amp; TARGET_OS_OSX) || (defined(__linux__) &amp;&amp; !defined(__ANDROID__))
+    var tray = SystemTray(&quot;Clock&quot;).tip(&quot;Local time&quot;).item(&quot;Quit&quot;, TraySignal.quit());
+    tray.show();
+    tray.pump(0);
+    tray.close();
+#endif
+    return 0;
+}</code></pre>
+<section class="symbol" id="SystemTray.model">
+<h3><span class="kind">field</span> SystemTray.model</h3>
+<pre class="signature"><code>public Tray model</code></pre>
+<p>Mutable tray configuration used to create the native icon and menu.</p>
+</section>
+<section class="symbol" id="SystemTray.SystemTray">
+<h3><span class="kind">constructor</span> SystemTray.SystemTray</h3>
+<pre class="signature"><code>public SystemTray(string title)</code></pre>
+<p>Starts configuring a tray icon and menu with the supplied title.</p>
+</section>
+<section class="symbol" id="SystemTray.isAvailable">
+<h3><span class="kind">method</span> SystemTray.isAvailable</h3>
+<pre class="signature"><code>class bool isAvailable()</code></pre>
+<p>Reports whether the compiled target platform supplies a desktop system tray provider.</p>
+</section>
+<section class="symbol" id="SystemTray.fromTray">
+<h3><span class="kind">method</span> SystemTray.fromTray</h3>
+<pre class="signature"><code>class SystemTray fromTray(Tray tray)</code></pre>
+<p>Uses an existing tray model as the configuration for a desktop tray.</p>
+</section>
+<section class="symbol" id="SystemTray.icon">
+<h3><span class="kind">method</span> SystemTray.icon</h3>
+<pre class="signature"><code>public SystemTray icon(string path)</code></pre>
+<p>Configures the file used as the normal tray icon.</p>
+</section>
+<section class="symbol" id="SystemTray.tip">
+<h3><span class="kind">method</span> SystemTray.tip</h3>
+<pre class="signature"><code>public SystemTray tip(string text)</code></pre>
+<p>Sets the hover text displayed for the tray icon.</p>
+</section>
+<section class="symbol" id="SystemTray.onClick">
+<h3><span class="kind">method</span> SystemTray.onClick</h3>
+<pre class="signature"><code>public SystemTray onClick(string command)</code></pre>
+<p>Sets the command invoked by a primary click.</p>
+</section>
+<section class="symbol" id="SystemTray.onClickArgv">
+<h3><span class="kind">method</span> SystemTray.onClickArgv</h3>
+<pre class="signature"><code>public SystemTray onClickArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Sets a structured argv command invoked by a primary click without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.item">
+<h3><span class="kind">method</span> SystemTray.item</h3>
+<pre class="signature"><code>public SystemTray item(string label, string command)</code></pre>
+<p>Adds a labeled command to the tray menu.</p>
+</section>
+<section class="symbol" id="SystemTray.itemArgv">
+<h3><span class="kind">method</span> SystemTray.itemArgv</h3>
+<pre class="signature"><code>public SystemTray itemArgv(string label, string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a labeled structured argv command to the tray menu without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.checkItem">
+<h3><span class="kind">method</span> SystemTray.checkItem</h3>
+<pre class="signature"><code>public SystemTray checkItem(string label, string command, string stateCommand)</code></pre>
+<p>Adds a checked item whose state command exits zero when checked.</p>
+</section>
+<section class="symbol" id="SystemTray.checkItemArgv">
+<h3><span class="kind">method</span> SystemTray.checkItemArgv</h3>
+<pre class="signature"><code>public SystemTray checkItemArgv(string label, string executable, Vector&lt;string&gt; args, string stateExecutable, Vector&lt;string&gt; stateArgs = [])</code></pre>
+<p>Adds a checked item driven by structured argv commands without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.radioItem">
+<h3><span class="kind">method</span> SystemTray.radioItem</h3>
+<pre class="signature"><code>public SystemTray radioItem(string label, string command, string stateCommand)</code></pre>
+<p>Adds a radio item whose state command determines its selection.</p>
+</section>
+<section class="symbol" id="SystemTray.radioItemArgv">
+<h3><span class="kind">method</span> SystemTray.radioItemArgv</h3>
+<pre class="signature"><code>public SystemTray radioItemArgv(string label, string executable, Vector&lt;string&gt; args, string stateExecutable, Vector&lt;string&gt; stateArgs = [])</code></pre>
+<p>Adds a radio item driven by structured argv commands without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.status">
+<h3><span class="kind">method</span> SystemTray.status</h3>
+<pre class="signature"><code>public SystemTray status(string label, string command, string attentionCommand = &quot;&quot;)</code></pre>
+<p>Adds a status row whose label can be refreshed from command output.</p>
+</section>
+<section class="symbol" id="SystemTray.statusArgv">
+<h3><span class="kind">method</span> SystemTray.statusArgv</h3>
+<pre class="signature"><code>public SystemTray statusArgv(string label, string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a status row probed by a structured argv command without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.attention">
+<h3><span class="kind">method</span> SystemTray.attention</h3>
+<pre class="signature"><code>public SystemTray attention(string command)</code></pre>
+<p>Adds a command whose successful exit requests attention.</p>
+</section>
+<section class="symbol" id="SystemTray.attentionArgv">
+<h3><span class="kind">method</span> SystemTray.attentionArgv</h3>
+<pre class="signature"><code>public SystemTray attentionArgv(string executable, Vector&lt;string&gt; args = [])</code></pre>
+<p>Adds a structured argv attention probe command without shell interpolation.</p>
+</section>
+<section class="symbol" id="SystemTray.attentionIcon">
+<h3><span class="kind">method</span> SystemTray.attentionIcon</h3>
+<pre class="signature"><code>public SystemTray attentionIcon(string path)</code></pre>
+<p>Selects the alternate icon displayed while an attention condition holds.</p>
+</section>
+<section class="symbol" id="SystemTray.add">
+<h3><span class="kind">method</span> SystemTray.add</h3>
+<pre class="signature"><code>public SystemTray add(TrayItem item)</code></pre>
+<p>Appends a configured tray row to the model.</p>
+</section>
+<section class="symbol" id="SystemTray.submenu">
+<h3><span class="kind">method</span> SystemTray.submenu</h3>
+<pre class="signature"><code>public SystemTray submenu(string label, Tray menu)</code></pre>
+<p>Adds a labeled submenu using the supplied child tray model.</p>
+</section>
+<section class="symbol" id="SystemTray.available">
+<h3><span class="kind">method</span> SystemTray.available</h3>
+<pre class="signature"><code>public bool available()</code></pre>
+<p>Reports whether a native tray provider is currently attached.</p>
+</section>
+<section class="symbol" id="SystemTray.show">
+<h3><span class="kind">method</span> SystemTray.show</h3>
+<pre class="signature"><code>public void show()</code></pre>
+<p>Create the native item and menu once; native failure throws.</p>
+</section>
+<section class="symbol" id="SystemTray.pump">
+<h3><span class="kind">method</span> SystemTray.pump</h3>
+<pre class="signature"><code>public bool pump(int timeoutMs)</code></pre>
+<p>Services native tray events for up to the requested timeout in milliseconds.</p>
+</section>
+<section class="symbol" id="SystemTray.refreshCheckItems">
+<h3><span class="kind">method</span> SystemTray.refreshCheckItems</h3>
+<pre class="signature"><code>public void refreshCheckItems()</code></pre>
+<p>Refreshes checked and radio state from the configured commands.</p>
+</section>
+<section class="symbol" id="SystemTray.setIcon">
+<h3><span class="kind">method</span> SystemTray.setIcon</h3>
+<pre class="signature"><code>public void setIcon(string path)</code></pre>
+<p>Change the icon or the tooltip of a tray that may already be shown. Saying the same again costs nothing.</p>
+</section>
+<section class="symbol" id="SystemTray.setTip">
+<h3><span class="kind">method</span> SystemTray.setTip</h3>
+<pre class="signature"><code>public void setTip(string text)</code></pre>
+<p>Changes the text displayed when the pointer hovers over the tray icon.</p>
+</section>
+<section class="symbol" id="SystemTray.run">
+<h3><span class="kind">method</span> SystemTray.run</h3>
+<pre class="signature"><code>public void run()</code></pre>
+<p>Shows the configured tray and runs its native event loop.</p>
+</section>
+<section class="symbol" id="SystemTray.quit">
+<h3><span class="kind">method</span> SystemTray.quit</h3>
+<pre class="signature"><code>public void quit()</code></pre>
+<p>Asks the running tray provider to exit its loop.</p>
+</section>
+<section class="symbol" id="SystemTray.close">
+<h3><span class="kind">method</span> SystemTray.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the active tray provider and its native resources.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../../assets/search-index.js"></script>
+<script src="../../../assets/search.js"></script>
+</body>
+</html>

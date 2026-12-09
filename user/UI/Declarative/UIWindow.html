@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIWindow · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li class="current"><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+<ul>
+<li><a href="../../UI/Declarative/Declarative.html">Declarative</a></li>
+<li><a href="../../UI/Declarative/UI.html">UI</a></li>
+<li><a href="../../UI/Declarative/UIBindings.html">UIBindings</a></li>
+<li><a href="../../UI/Declarative/UINode.html">UINode</a></li>
+<li><a href="../../UI/Declarative/UITemplate.html">UITemplate</a></li>
+<li><a href="../../UI/Declarative/UIWindow.html">UIWindow</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>UIWindow</h1>
+<p class="crumbs"><a href="../../UI/Declarative/index.html">UI.Declarative</a></p>
+<pre class="import"><code>import Library.UI.Declarative.UIWindow;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Declarative window specification and mounted window lifecycle handle.</p>
+<ul class="contents">
+<li><a href="#UIWindowAppearance"><code>UIWindowAppearance</code></a> <span class="kind">enum</span> Appearance override requested for a declarative window.</li>
+<li><a href="#UIWindowCloseAdapter"><code>UIWindowCloseAdapter</code></a> <span class="kind">class</span> Close-request bridge invoking optional user cleanup and optionally quitting the app loop.</li>
+<li><a href="#UIWindowSpec"><code>UIWindowSpec</code></a> <span class="kind">class</span> Declarative window builder describing title, size, appearance, close handler and root body.</li>
+<li><a href="#MountedWindow"><code>MountedWindow</code></a> <span class="kind">class</span> Live native window mounted once from a <code>UIWindowSpec</code>, owning its reactive bindings and instrumentation.</li>
+</ul>
+<section class="symbol" id="UIWindowAppearance">
+<h2><span class="kind">enum</span> UIWindowAppearance</h2>
+<pre class="signature"><code>enum UIWindowAppearance</code></pre>
+<p>Appearance override requested for a declarative window.</p>
+<section class="symbol" id="UIWindowAppearance.UI_WINDOW_APPEARANCE_SYSTEM">
+<h3><span class="kind">value</span> UIWindowAppearance.UI_WINDOW_APPEARANCE_SYSTEM</h3>
+<pre class="signature"><code>UI_WINDOW_APPEARANCE_SYSTEM = 0</code></pre>
+<p>Follow the host operating system theme.</p>
+</section>
+<section class="symbol" id="UIWindowAppearance.UI_WINDOW_APPEARANCE_DARK">
+<h3><span class="kind">value</span> UIWindowAppearance.UI_WINDOW_APPEARANCE_DARK</h3>
+<pre class="signature"><code>UI_WINDOW_APPEARANCE_DARK = 1</code></pre>
+<p>Force dark native window chrome and controls.</p>
+</section>
+<section class="symbol" id="UIWindowAppearance.UI_WINDOW_APPEARANCE_LIGHT">
+<h3><span class="kind">value</span> UIWindowAppearance.UI_WINDOW_APPEARANCE_LIGHT</h3>
+<pre class="signature"><code>UI_WINDOW_APPEARANCE_LIGHT = 2</code></pre>
+<p>Force light native window chrome and controls.</p>
+</section>
+</section>
+<section class="symbol" id="UIWindowCloseAdapter">
+<h2><span class="kind">class</span> UIWindowCloseAdapter</h2>
+<pre class="signature"><code>class UIWindowCloseAdapter implements IWindowCloseRequestHandler</code></pre>
+<p>Close-request bridge invoking optional user cleanup and optionally quitting the app loop.</p>
+<section class="symbol" id="UIWindowCloseAdapter.UIWindowCloseAdapter">
+<h3><span class="kind">constructor</span> UIWindowCloseAdapter.UIWindowCloseAdapter</h3>
+<pre class="signature"><code>public UIWindowCloseAdapter(IUIAction? onClose, bool quitOnClose)</code></pre>
+<p>Creates a close handler forwarding to <code>onClose</code> and optionally calling <code>GUI.requestQuit</code>.</p>
+</section>
+<section class="symbol" id="UIWindowCloseAdapter.closeRequested">
+<h3><span class="kind">method</span> UIWindowCloseAdapter.closeRequested</h3>
+<pre class="signature"><code>@ui public void closeRequested(IWindowCloseTransaction transaction)</code></pre>
+<p>Runs cleanup, authorizes native window close and quits the event loop when requested.</p>
+</section>
+</section>
+<section class="symbol" id="UIWindowSpec">
+<h2><span class="kind">class</span> UIWindowSpec</h2>
+<pre class="signature"><code>class UIWindowSpec</code></pre>
+<p>Declarative window builder describing title, size, appearance, close handler and root body.</p>
+<h4>Example: Configure a dark declarative window</h4>
+<pre class="example"><code>import Library.UI.Declarative;
+
+var spec = UI.window(&quot;Mixer&quot;, 360, 180).dark().minSize(280, 140).body(UI.text(&quot;Ready&quot;));
+if (spec.title() != &quot;Mixer&quot; || spec.width() != 360.0 || !spec.isDark()) { return 1; }</code></pre>
+<section class="symbol" id="UIWindowSpec.UIWindowSpec">
+<h3><span class="kind">constructor</span> UIWindowSpec.UIWindowSpec</h3>
+<pre class="signature"><code>public UIWindowSpec(string title, double width, double height)</code></pre>
+<p>Creates a window specification with logical dimensions <code>(width, height)</code>.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.dark">
+<h3><span class="kind">method</span> UIWindowSpec.dark</h3>
+<pre class="signature"><code>public UIWindowSpec dark()</code></pre>
+<p>Requests dark native window appearance on mount.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.light">
+<h3><span class="kind">method</span> UIWindowSpec.light</h3>
+<pre class="signature"><code>public UIWindowSpec light()</code></pre>
+<p>Requests light native window appearance on mount.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.systemAppearance">
+<h3><span class="kind">method</span> UIWindowSpec.systemAppearance</h3>
+<pre class="signature"><code>public UIWindowSpec systemAppearance()</code></pre>
+<p>Restores system-inherited native window appearance.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.minSize">
+<h3><span class="kind">method</span> UIWindowSpec.minSize</h3>
+<pre class="signature"><code>public UIWindowSpec minSize(double width, double height)</code></pre>
+<p>Sets the smallest logical content width and height permitted by the window.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.onClose">
+<h3><span class="kind">method</span> UIWindowSpec.onClose</h3>
+<pre class="signature"><code>public UIWindowSpec onClose(IUIAction handler)</code></pre>
+<p>Registers a callback invoked when the user requests closing the window.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.body">
+<h3><span class="kind">method</span> UIWindowSpec.body</h3>
+<pre class="signature"><code>public UIWindowSpec body(IUINode root)</code></pre>
+<p>Sets the declarative root subtree mounted into the window's content area.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.title">
+<h3><span class="kind">method</span> UIWindowSpec.title</h3>
+<pre class="signature"><code>public string title()</code></pre>
+<p>Window title configured on this specification.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.width">
+<h3><span class="kind">method</span> UIWindowSpec.width</h3>
+<pre class="signature"><code>public double width()</code></pre>
+<p>Logical content width configured on this specification.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.height">
+<h3><span class="kind">method</span> UIWindowSpec.height</h3>
+<pre class="signature"><code>public double height()</code></pre>
+<p>Logical content height configured on this specification.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.isDark">
+<h3><span class="kind">method</span> UIWindowSpec.isDark</h3>
+<pre class="signature"><code>public bool isDark()</code></pre>
+<p>Reports whether dark appearance is requested.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.isLight">
+<h3><span class="kind">method</span> UIWindowSpec.isLight</h3>
+<pre class="signature"><code>public bool isLight()</code></pre>
+<p>Reports whether light appearance is requested.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.appearance">
+<h3><span class="kind">method</span> UIWindowSpec.appearance</h3>
+<pre class="signature"><code>public UIWindowAppearance appearance()</code></pre>
+<p>Appearance mode configured on this specification.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.hasMinSize">
+<h3><span class="kind">method</span> UIWindowSpec.hasMinSize</h3>
+<pre class="signature"><code>public bool hasMinSize()</code></pre>
+<p>Reports whether an explicit minimum content size was configured.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.minWidth">
+<h3><span class="kind">method</span> UIWindowSpec.minWidth</h3>
+<pre class="signature"><code>public double minWidth()</code></pre>
+<p>Configured minimum logical content width.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.minHeight">
+<h3><span class="kind">method</span> UIWindowSpec.minHeight</h3>
+<pre class="signature"><code>public double minHeight()</code></pre>
+<p>Configured minimum logical content height.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.closeHandler">
+<h3><span class="kind">method</span> UIWindowSpec.closeHandler</h3>
+<pre class="signature"><code>public IUIAction? closeHandler()</code></pre>
+<p>Optional close callback configured on this specification.</p>
+</section>
+<section class="symbol" id="UIWindowSpec.rootNode">
+<h3><span class="kind">method</span> UIWindowSpec.rootNode</h3>
+<pre class="signature"><code>public IUINode? rootNode()</code></pre>
+<p>Optional declarative root body configured on this specification.</p>
+</section>
+</section>
+<section class="symbol" id="MountedWindow">
+<h2><span class="kind">class</span> MountedWindow</h2>
+<pre class="signature"><code>class MountedWindow</code></pre>
+<p>Live native window mounted once from a <code>UIWindowSpec</code>, owning its reactive bindings and instrumentation.</p>
+<section class="symbol" id="MountedWindow.MountedWindow">
+<h3><span class="kind">constructor</span> MountedWindow.MountedWindow</h3>
+<pre class="signature"><code>public MountedWindow(IWindow window, IView? rootView, UIMountContext context, bool ownsGUI)</code></pre>
+<p>Creates a live handle wrapping an already-mounted native window and its binding context.</p>
+</section>
+<section class="symbol" id="MountedWindow.window">
+<h3><span class="kind">method</span> MountedWindow.window</h3>
+<pre class="signature"><code>public IWindow window()</code></pre>
+<p>Underlying native <code>IWindow</code> handle.</p>
+</section>
+<section class="symbol" id="MountedWindow.rootView">
+<h3><span class="kind">method</span> MountedWindow.rootView</h3>
+<pre class="signature"><code>public IView? rootView()</code></pre>
+<p>Mounted root <code>IView</code> attached to the window, or null when the spec had no body.</p>
+</section>
+<section class="symbol" id="MountedWindow.scope">
+<h3><span class="kind">method</span> MountedWindow.scope</h3>
+<pre class="signature"><code>public CallbackScope scope()</code></pre>
+<p>Callback scope owning native event subscriptions for this window.</p>
+</section>
+<section class="symbol" id="MountedWindow.mountCount">
+<h3><span class="kind">method</span> MountedWindow.mountCount</h3>
+<pre class="signature"><code>public int mountCount()</code></pre>
+<p>Number of times this window tree was mounted (always 1 while mounted; zero view rebuilds).</p>
+</section>
+<section class="symbol" id="MountedWindow.patchCount">
+<h3><span class="kind">method</span> MountedWindow.patchCount</h3>
+<pre class="signature"><code>public int patchCount()</code></pre>
+<p>Number of O(1) reactive control patches applied since initial mount.</p>
+</section>
+<section class="symbol" id="MountedWindow.nativeControlCount">
+<h3><span class="kind">method</span> MountedWindow.nativeControlCount</h3>
+<pre class="signature"><code>public int nativeControlCount()</code></pre>
+<p>Total native views created across mount and keyed dynamic insertions.</p>
+</section>
+<section class="symbol" id="MountedWindow.forEachCreatedCount">
+<h3><span class="kind">method</span> MountedWindow.forEachCreatedCount</h3>
+<pre class="signature"><code>public int forEachCreatedCount()</code></pre>
+<p>Number of <code>UI.forEach</code> item subtrees newly created.</p>
+</section>
+<section class="symbol" id="MountedWindow.forEachRecycledCount">
+<h3><span class="kind">method</span> MountedWindow.forEachRecycledCount</h3>
+<pre class="signature"><code>public int forEachRecycledCount()</code></pre>
+<p>Number of <code>UI.forEach</code> item subtrees recycled across list updates without rebuilding.</p>
+</section>
+<section class="symbol" id="MountedWindow.labels">
+<h3><span class="kind">method</span> MountedWindow.labels</h3>
+<pre class="signature"><code>public Vector&lt;ILabel&gt; labels()</code></pre>
+<p>Mounted native labels in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.sliders">
+<h3><span class="kind">method</span> MountedWindow.sliders</h3>
+<pre class="signature"><code>public Vector&lt;ISlider&gt; sliders()</code></pre>
+<p>Mounted native sliders in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.buttons">
+<h3><span class="kind">method</span> MountedWindow.buttons</h3>
+<pre class="signature"><code>public Vector&lt;IButton&gt; buttons()</code></pre>
+<p>Mounted native buttons in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.textFields">
+<h3><span class="kind">method</span> MountedWindow.textFields</h3>
+<pre class="signature"><code>public Vector&lt;ITextField&gt; textFields()</code></pre>
+<p>Mounted native text fields in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.progressIndicators">
+<h3><span class="kind">method</span> MountedWindow.progressIndicators</h3>
+<pre class="signature"><code>public Vector&lt;IProgressIndicator&gt; progressIndicators()</code></pre>
+<p>Mounted native progress indicators in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.selects">
+<h3><span class="kind">method</span> MountedWindow.selects</h3>
+<pre class="signature"><code>public Vector&lt;ISelect&gt; selects()</code></pre>
+<p>Mounted native selection controls in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.imageViews">
+<h3><span class="kind">method</span> MountedWindow.imageViews</h3>
+<pre class="signature"><code>public Vector&lt;IImageView&gt; imageViews()</code></pre>
+<p>Mounted native image views in mount order.</p>
+</section>
+<section class="symbol" id="MountedWindow.viewById">
+<h3><span class="kind">method</span> MountedWindow.viewById</h3>
+<pre class="signature"><code>public IView? viewById(string id)</code></pre>
+<p>Looks up a mounted native control by its <code>.id(...)</code> name, or null when absent.</p>
+</section>
+<section class="symbol" id="MountedWindow.isClosed">
+<h3><span class="kind">method</span> MountedWindow.isClosed</h3>
+<pre class="signature"><code>public bool isClosed()</code></pre>
+<p>Reports whether this mounted window has been closed.</p>
+</section>
+<section class="symbol" id="MountedWindow.disposeBindings">
+<h3><span class="kind">method</span> MountedWindow.disposeBindings</h3>
+<pre class="signature"><code>public void disposeBindings()</code></pre>
+<p>Disposes reactive bindings and cancels native callbacks without closing the GUI application.</p>
+</section>
+<section class="symbol" id="MountedWindow.close">
+<h3><span class="kind">method</span> MountedWindow.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Disposes all reactive bindings, closes the native window and closes <code>GUI</code> if owned by this mount.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

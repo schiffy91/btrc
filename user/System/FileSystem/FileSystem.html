@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileSystem · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FileSystem</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Paths, whole-file reads and writes, directory listings, and <code>FileSystem</code>, the facade over the rest of the package.</p>
+<p><code>FileSystem</code> holds the common operations as class methods (<code>exists</code>, <code>mkdirp</code>, <code>readText</code>, <code>writeAtomic</code>, <code>removeRecursive</code>, <code>tempDir</code> and so on) and opens the exact handles of <code>Library.System.FileSystem.FileSystemHandles</code> and the tree snapshots of <code>Library.System.FileSystem.FileTree</code>. <code>PathTools</code> joins and splits paths without touching the disk, <code>FileStatus</code> is one look at a path, and <code>DirectoryStream</code> and <code>Directory</code> list a directory.</p>
+<p>The simple operations report failure the POSIX way, with no reason attached: an <code>int</code> result is 0 or -1, a <code>bool</code> is false, a <code>string</code> is &quot;&quot;. They act on whatever the path names at the moment of the call, so they are no defence against another program changing the path; the exact handles are. Relative paths resolve against <code>Platform.currentDirectory()</code>.</p>
+<p>On Windows a Win32 provider serves the same calls. Paths are UTF-8 and may use <code>/</code> or <code>\</code>, and permission modes mean little there: see <code>chmod</code> and <code>mkdir</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;fs-doc-&quot;);
+if (directory.isEmpty()) { return 1; }
+string notes = PathTools.join(directory, &quot;notes.txt&quot;);
+bool ok = FileSystem.writeText(notes, &quot;first\n&quot;) &amp;&amp; FileSystem.appendText(notes, &quot;second\n&quot;);
+ok = ok &amp;&amp; FileSystem.readText(notes) == &quot;first\nsecond\n&quot;;
+ok = ok &amp;&amp; FileSystem.mkdirp(PathTools.join(directory, &quot;a/b&quot;), 0o700) == 0;
+Vector&lt;string&gt; names = FileSystem.listDir(directory);
+ok = ok &amp;&amp; names.length == 2 &amp;&amp; FileSystem.isDir(PathTools.join(directory, &quot;a&quot;));
+ok = ok &amp;&amp; FileSystem.removeRecursive(directory) == 0 &amp;&amp; !FileSystem.exists(directory);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#FileStatus"><code>FileStatus</code></a> <span class="kind">class</span> One look at a path: what it is, its size, owner, mode and modification time, both through the link and of the link itself.</li>
+<li><a href="#DirectoryStream"><code>DirectoryStream</code></a> <span class="kind">class</span> One directory read as a stream of names, so a caller that filters entries never holds the whole listing.</li>
+<li><a href="#Directory"><code>Directory</code></a> <span class="kind">class</span> A directory path whose names can be listed whole or streamed.</li>
+<li><a href="#PathTools"><code>PathTools</code></a> <span class="kind">class</span> Path arithmetic on strings, without touching the file system.</li>
+<li><a href="#FileSystem"><code>FileSystem</code></a> <span class="kind">class</span> The package's facade: the simple path operations and the constructors of the exact handles and tree snapshots, all as class methods.</li>
+</ul>
+<section class="symbol" id="FileStatus">
+<h2><span class="kind">class</span> FileStatus</h2>
+<pre class="signature"><code>class FileStatus</code></pre>
+<p>One look at a path: what it is, its size, owner, mode and modification time, both through the link and of the link itself.</p>
+<p>The constructor calls <code>stat</code> and <code>lstat</code> once each and keeps the results in public fields; nothing is read again later. A dangling symbolic link has <code>found</code> false and <code>linkFound</code> true.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>uid</code> and <code>gid</code> are always 0, and <code>mode</code> comes from the C runtime's <code>_stat64</code>, which derives the permission bits from the read-only attribute, not from the access control list.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;status-&quot;);
+if (directory.isEmpty()) { return 1; }
+FileStatus status = FileSystem.stat(directory);
+FileStatus missing = FileSystem.stat(PathTools.join(directory, &quot;missing&quot;));
+bool ok = status.isDir() &amp;&amp; status.permissions() == 0o700 &amp;&amp; missing.isMissing();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="FileStatus.path">
+<h3><span class="kind">field</span> FileStatus.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The path as given; &quot;&quot; for null.</p>
+</section>
+<section class="symbol" id="FileStatus.mode">
+<h3><span class="kind">field</span> FileStatus.mode</h3>
+<pre class="signature"><code>public int mode</code></pre>
+<p><code>st_mode</code> of what the path names once links are followed; 0 when not found.</p>
+</section>
+<section class="symbol" id="FileStatus.linkMode">
+<h3><span class="kind">field</span> FileStatus.linkMode</h3>
+<pre class="signature"><code>public int linkMode</code></pre>
+<p><code>st_mode</code> of the path itself, a final link not followed; 0 when not found.</p>
+</section>
+<section class="symbol" id="FileStatus.size">
+<h3><span class="kind">field</span> FileStatus.size</h3>
+<pre class="signature"><code>public long long size</code></pre>
+<p>The size in bytes, links followed; 0 when not found.</p>
+</section>
+<section class="symbol" id="FileStatus.uid">
+<h3><span class="kind">field</span> FileStatus.uid</h3>
+<pre class="signature"><code>public int uid</code></pre>
+<p>The owner's user id, links followed; 0 when not found.</p>
+</section>
+<section class="symbol" id="FileStatus.gid">
+<h3><span class="kind">field</span> FileStatus.gid</h3>
+<pre class="signature"><code>public int gid</code></pre>
+<p>The owner's group id, links followed; 0 when not found.</p>
+</section>
+<section class="symbol" id="FileStatus.mtimeSeconds">
+<h3><span class="kind">field</span> FileStatus.mtimeSeconds</h3>
+<pre class="signature"><code>public long long mtimeSeconds</code></pre>
+<p>The modification time in whole seconds since 1970, links followed.</p>
+</section>
+<section class="symbol" id="FileStatus.found">
+<h3><span class="kind">field</span> FileStatus.found</h3>
+<pre class="signature"><code>public bool found</code></pre>
+<p>Whether <code>stat</code> succeeded.</p>
+</section>
+<section class="symbol" id="FileStatus.linkFound">
+<h3><span class="kind">field</span> FileStatus.linkFound</h3>
+<pre class="signature"><code>public bool linkFound</code></pre>
+<p>Whether <code>lstat</code> succeeded.</p>
+</section>
+<section class="symbol" id="FileStatus.error">
+<h3><span class="kind">field</span> FileStatus.error</h3>
+<pre class="signature"><code>public int error</code></pre>
+<p>The errno of a failed <code>stat</code>, 0 when it succeeded; <code>EINVAL</code> for a null path.</p>
+</section>
+<section class="symbol" id="FileStatus.linkError">
+<h3><span class="kind">field</span> FileStatus.linkError</h3>
+<pre class="signature"><code>public int linkError</code></pre>
+<p>The errno of a failed <code>lstat</code>, 0 when it succeeded; <code>EINVAL</code> for a null path.</p>
+</section>
+<section class="symbol" id="FileStatus.FileStatus">
+<h3><span class="kind">constructor</span> FileStatus.FileStatus</h3>
+<pre class="signature"><code>public FileStatus(string path)</code></pre>
+<p>Looks at <code>path</code> now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the path to look at; null records <code>EINVAL</code> in both errors</dd>
+</dl>
+</section>
+<section class="symbol" id="FileStatus.exists">
+<h3><span class="kind">method</span> FileStatus.exists</h3>
+<pre class="signature"><code>public bool exists()</code></pre>
+<p>Whether something exists at the path once links are followed.</p>
+<h4>Returns</h4>
+<p>false for a dangling link</p>
+</section>
+<section class="symbol" id="FileStatus.isDir">
+<h3><span class="kind">method</span> FileStatus.isDir</h3>
+<pre class="signature"><code>public bool isDir()</code></pre>
+<p>Whether the path, links followed, is a directory.</p>
+<h4>Returns</h4>
+<p>true for a directory or a link to one</p>
+</section>
+<section class="symbol" id="FileStatus.isFile">
+<h3><span class="kind">method</span> FileStatus.isFile</h3>
+<pre class="signature"><code>public bool isFile()</code></pre>
+<p>Whether the path, links followed, is a regular file.</p>
+<h4>Returns</h4>
+<p>true for a regular file or a link to one</p>
+</section>
+<section class="symbol" id="FileStatus.isSymlink">
+<h3><span class="kind">method</span> FileStatus.isSymlink</h3>
+<pre class="signature"><code>public bool isSymlink()</code></pre>
+<p>Whether the path itself is a symbolic link.</p>
+<h4>Returns</h4>
+<p>true for a link, dangling or not</p>
+</section>
+<section class="symbol" id="FileStatus.permissions">
+<h3><span class="kind">method</span> FileStatus.permissions</h3>
+<pre class="signature"><code>public int permissions()</code></pre>
+<p>The permission bits, links followed.</p>
+<h4>Returns</h4>
+<p><code>mode &amp; 0o7777</code>, as in <code>0o755</code>, setuid, setgid and sticky bits included; 0 when not found</p>
+</section>
+<section class="symbol" id="FileStatus.isMissing">
+<h3><span class="kind">method</span> FileStatus.isMissing</h3>
+<pre class="signature"><code>public bool isMissing()</code></pre>
+<p>Whether both looks reported that nothing is at the path.</p>
+<p>Code that deletes only when something exists can treat this as &quot;already done&quot;. Access, malformed-path and I/O failures are not absence and must stay visible to the caller.</p>
+<h4>Returns</h4>
+<p>true only when <code>stat</code> and <code>lstat</code> both failed with &quot;no such file&quot;</p>
+</section>
+</section>
+<section class="symbol" id="DirectoryStream">
+<h2><span class="kind">class</span> DirectoryStream</h2>
+<pre class="signature"><code>class DirectoryStream</code></pre>
+<p>One directory read as a stream of names, so a caller that filters entries never holds the whole listing.</p>
+<p>Names arrive in the order the system returns them, without &quot;.&quot; and &quot;..&quot;. Check <code>ok()</code> after constructing, and call <code>next()</code> before each <code>name()</code>. <code>close()</code> reports whether reading or closing failed; a stream dropped without it closes itself. A name is only a name and can change before it is used; use <code>DirectoryHandle</code> when that matters.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;stream-&quot;);
+if (directory.isEmpty()) { return 1; }
+bool ok = FileSystem.writeText(PathTools.join(directory, &quot;a.txt&quot;), &quot;a&quot;) &amp;&amp; FileSystem.writeText(PathTools.join(directory, &quot;b.log&quot;), &quot;b&quot;);
+int texts = 0;
+DirectoryStream stream = Directory(directory).stream();
+while (stream.next()) {
+	if (stream.name().endsWith(&quot;.txt&quot;)) { texts++; }
+}
+ok = ok &amp;&amp; stream.ok() &amp;&amp; stream.close() &amp;&amp; texts == 1;
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="DirectoryStream.DirectoryStream">
+<h3><span class="kind">constructor</span> DirectoryStream.DirectoryStream</h3>
+<pre class="signature"><code>public DirectoryStream(string path)</code></pre>
+<p>Opens <code>path</code> for reading.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the directory; null, or a path that cannot be opened, gives a stream whose <code>ok()</code> is false</dd>
+</dl>
+</section>
+<section class="symbol" id="DirectoryStream.ok">
+<h3><span class="kind">method</span> DirectoryStream.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the directory was opened and the stream is not closed.</p>
+<h4>Returns</h4>
+<p>false when opening failed and after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryStream.failed">
+<h3><span class="kind">method</span> DirectoryStream.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p>Whether opening, reading or closing failed.</p>
+<h4>Returns</h4>
+<p>true after a failure; a stream that ended normally has not failed</p>
+</section>
+<section class="symbol" id="DirectoryStream.name">
+<h3><span class="kind">method</span> DirectoryStream.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>The entry the most recent successful <code>next()</code> reached.</p>
+<h4>Returns</h4>
+<p>the name, or &quot;&quot; before the first <code>next()</code></p>
+</section>
+<section class="symbol" id="DirectoryStream.next">
+<h3><span class="kind">method</span> DirectoryStream.next</h3>
+<pre class="signature"><code>public bool next()</code></pre>
+<p>Moves to the next entry, past &quot;.&quot; and &quot;..&quot;.</p>
+<h4>Returns</h4>
+<p>false at the end, after a read error (see <code>failed</code>), and when the stream is closed</p>
+</section>
+<section class="symbol" id="DirectoryStream.close">
+<h3><span class="kind">method</span> DirectoryStream.close</h3>
+<pre class="signature"><code>public bool close()</code></pre>
+<p>Closes the directory; calling it again does nothing.</p>
+<h4>Returns</h4>
+<p>false when reading or closing failed at any point</p>
+</section>
+</section>
+<section class="symbol" id="Directory">
+<h2><span class="kind">class</span> Directory</h2>
+<pre class="signature"><code>class Directory</code></pre>
+<p>A directory path whose names can be listed whole or streamed.</p>
+<section class="symbol" id="Directory.path">
+<h3><span class="kind">field</span> Directory.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>The directory, as given.</p>
+</section>
+<section class="symbol" id="Directory.Directory">
+<h3><span class="kind">constructor</span> Directory.Directory</h3>
+<pre class="signature"><code>public Directory(string path)</code></pre>
+<p>Names a directory; nothing is opened until <code>entries</code> or <code>stream</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>the directory to list</dd>
+</dl>
+</section>
+<section class="symbol" id="Directory.failed">
+<h3><span class="kind">method</span> Directory.failed</h3>
+<pre class="signature"><code>public bool failed()</code></pre>
+<p>Whether the last <code>entries()</code> call failed to open, read or close the directory.</p>
+<h4>Returns</h4>
+<p>false before the first call</p>
+</section>
+<section class="symbol" id="Directory.entries">
+<h3><span class="kind">method</span> Directory.entries</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; entries()</code></pre>
+<p>Every name in the directory except &quot;.&quot; and &quot;..&quot;, in the order the system returns them.</p>
+<h4>Returns</h4>
+<p>the names; empty, with <code>failed()</code> true, when the directory cannot be opened; the names before the failure when reading fails</p>
+</section>
+<section class="symbol" id="Directory.stream">
+<h3><span class="kind">method</span> Directory.stream</h3>
+<pre class="signature"><code>public DirectoryStream stream()</code></pre>
+<p>Iterates the directory without holding its whole listing.</p>
+<h4>Returns</h4>
+<p>a new stream over the directory</p>
+</section>
+</section>
+<section class="symbol" id="PathTools">
+<h2><span class="kind">class</span> PathTools</h2>
+<pre class="signature"><code>class PathTools</code></pre>
+<p>Path arithmetic on strings, without touching the file system.</p>
+<p>Each operation has a <code>...For(path, windows)</code> form that applies POSIX rules, or Windows rules when asked (both <code>/</code> and <code>\</code> separate, drive letters, <code>\\server\share</code> roots), and a short form that applies the rules of the compilation target. Nothing is normalized: &quot;.&quot; and &quot;..&quot; stay as written.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+
+bool ok = PathTools.joinFor(&quot;/var&quot;, &quot;log&quot;, false) == &quot;/var/log&quot;;
+ok = ok &amp;&amp; PathTools.joinFor(&quot;C:\\Users&quot;, &quot;me&quot;, true) == &quot;C:\\Users\\me&quot;;
+ok = ok &amp;&amp; PathTools.joinFor(&quot;/var&quot;, &quot;/etc&quot;, false) == &quot;/etc&quot;;
+ok = ok &amp;&amp; PathTools.basenameFor(&quot;/a/b.txt&quot;, false) == &quot;b.txt&quot;;
+ok = ok &amp;&amp; PathTools.dirnameFor(&quot;/a/b.txt&quot;, false) == &quot;/a&quot;;
+ok = ok &amp;&amp; PathTools.dirnameFor(&quot;b.txt&quot;, false) == &quot;.&quot;;
+ok = ok &amp;&amp; PathTools.isAbsoluteFor(&quot;\\\\server\\share&quot;, true) &amp;&amp; !PathTools.isAbsoluteFor(&quot;C:file&quot;, true);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="PathTools.isSeparatorFor">
+<h3><span class="kind">method</span> PathTools.isSeparatorFor</h3>
+<pre class="signature"><code>class bool isSeparatorFor(char value, bool windows)</code></pre>
+<p>Whether a character separates path components.</p>
+<h4>Returns</h4>
+<p>true for <code>/</code>, and for <code>\</code> when <code>windows</code> is true</p>
+</section>
+<section class="symbol" id="PathTools.hasDrivePrefixFor">
+<h3><span class="kind">method</span> PathTools.hasDrivePrefixFor</h3>
+<pre class="signature"><code>class bool hasDrivePrefixFor(string path, bool windows)</code></pre>
+<p>Whether a path starts with a drive letter and a colon, as in <code>C:</code>.</p>
+<h4>Returns</h4>
+<p>false whenever <code>windows</code> is false</p>
+</section>
+<section class="symbol" id="PathTools.isAbsoluteFor">
+<h3><span class="kind">method</span> PathTools.isAbsoluteFor</h3>
+<pre class="signature"><code>class bool isAbsoluteFor(string path, bool windows)</code></pre>
+<p>Whether a path is absolute.</p>
+<h4>Returns</h4>
+<p>with POSIX rules, true for a leading <code>/</code>; with Windows rules, true for <code>C:\</code> or <code>C:/</code> and for two leading separators (a UNC path), but false for <code>C:file</code> and <code>\file</code>, which depend on the current drive or directory; false for null and &quot;&quot;</p>
+</section>
+<section class="symbol" id="PathTools.isAbsolute">
+<h3><span class="kind">method</span> PathTools.isAbsolute</h3>
+<pre class="signature"><code>class bool isAbsolute(string path)</code></pre>
+<p>Whether a path is absolute under the target's rules.</p>
+<h4>Returns</h4>
+<p><code>isAbsoluteFor(path, Platform.isWindows())</code></p>
+</section>
+<section class="symbol" id="PathTools.isRootRelativeFor">
+<h3><span class="kind">method</span> PathTools.isRootRelativeFor</h3>
+<pre class="signature"><code>class bool isRootRelativeFor(string path, bool windows)</code></pre>
+<p>Whether a Windows path starts at the root of the current drive, as <code>\temp</code> does.</p>
+<h4>Returns</h4>
+<p>false whenever <code>windows</code> is false</p>
+</section>
+<section class="symbol" id="PathTools.rootLengthFor">
+<h3><span class="kind">method</span> PathTools.rootLengthFor</h3>
+<pre class="signature"><code>class int rootLengthFor(string path, bool windows)</code></pre>
+<p>The length of a path's root.</p>
+<h4>Returns</h4>
+<p>1 for a POSIX <code>/</code>; with Windows rules, 3 for <code>C:\</code>, 2 for <code>C:</code>, the length through the share name for <code>\\server\share</code>, and 1 for a single leading separator; 0 for a relative path, null and &quot;&quot;</p>
+</section>
+<section class="symbol" id="PathTools.basename">
+<h3><span class="kind">method</span> PathTools.basename</h3>
+<pre class="signature"><code>class string basename(string path)</code></pre>
+<p>The last component of a path under the target's rules.</p>
+<h4>Returns</h4>
+<p>as <code>basenameFor</code></p>
+</section>
+<section class="symbol" id="PathTools.basenameFor">
+<h3><span class="kind">method</span> PathTools.basenameFor</h3>
+<pre class="signature"><code>class string basenameFor(string path, bool windows)</code></pre>
+<p>The last component of a path, trailing separators ignored.</p>
+<h4>Returns</h4>
+<p>the component; the root itself for a path that is only a root (<code>/</code>, <code>C:\</code>); &quot;&quot; for null and &quot;&quot;</p>
+</section>
+<section class="symbol" id="PathTools.dirname">
+<h3><span class="kind">method</span> PathTools.dirname</h3>
+<pre class="signature"><code>class string dirname(string path)</code></pre>
+<p>Everything before the last component, under the target's rules.</p>
+<h4>Returns</h4>
+<p>as <code>dirnameFor</code></p>
+</section>
+<section class="symbol" id="PathTools.dirnameFor">
+<h3><span class="kind">method</span> PathTools.dirnameFor</h3>
+<pre class="signature"><code>class string dirnameFor(string path, bool windows)</code></pre>
+<p>Everything before the last component of a path.</p>
+<h4>Returns</h4>
+<p>the parent without a trailing separator; the root for a component directly under it (<code>/a</code> gives <code>/</code>); &quot;.&quot; for a name without a separator, null and &quot;&quot;</p>
+</section>
+<section class="symbol" id="PathTools.joinFor">
+<h3><span class="kind">method</span> PathTools.joinFor</h3>
+<pre class="signature"><code>class string joinFor(string left, string right, bool windows)</code></pre>
+<p>Joins two paths.</p>
+<p>With Windows rules, a <code>right</code> on another drive replaces <code>left</code>, one on the same drive (<code>C:x</code>) continues it, and one rooted at the current drive (<code>\x</code>) keeps only <code>left</code>'s drive or share.</p>
+<h4>Returns</h4>
+<p><code>right</code> when it is absolute or <code>left</code> is empty; <code>left</code> when <code>right</code> is empty; otherwise both with one separator between them (<code>\</code> with Windows rules, <code>/</code> otherwise), adding none when <code>left</code> already ends in one</p>
+</section>
+<section class="symbol" id="PathTools.join">
+<h3><span class="kind">method</span> PathTools.join</h3>
+<pre class="signature"><code>class string join(string left, string right)</code></pre>
+<p>Joins two paths under the target's rules.</p>
+<h4>Returns</h4>
+<p>as <code>joinFor</code></p>
+</section>
+<section class="symbol" id="PathTools.absolute">
+<h3><span class="kind">method</span> PathTools.absolute</h3>
+<pre class="signature"><code>class string absolute(string path)</code></pre>
+<p>An absolute form of a path.</p>
+<h4>Returns</h4>
+<p>the canonical path, links resolved, when the path exists; otherwise the path itself when absolute, or the working directory joined with it; the working directory for &quot;&quot;; &quot;&quot; for null or when the working directory cannot be read</p>
+</section>
+</section>
+<section class="symbol" id="FileSystem">
+<h2><span class="kind">class</span> FileSystem</h2>
+<pre class="signature"><code>class FileSystem</code></pre>
+<p>The package's facade: the simple path operations and the constructors of the exact handles and tree snapshots, all as class methods.</p>
+<h4>Example: Replacing a file atomically</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+
+string directory = FileSystem.tempDir(&quot;atomic-&quot;);
+if (directory.isEmpty()) { return 1; }
+string config = PathTools.join(directory, &quot;app.conf&quot;);
+string backup = PathTools.join(directory, &quot;app.conf.bak&quot;);
+bool ok = FileSystem.writeAtomic(config, &quot;port=80\n&quot;, 0o600) &amp;&amp; FileSystem.copyFile(config, backup);
+ok = ok &amp;&amp; FileSystem.writeAtomic(config, &quot;port=8080\n&quot;, 0o600);
+ok = ok &amp;&amp; FileSystem.readText(config) == &quot;port=8080\n&quot; &amp;&amp; FileSystem.readText(backup) == &quot;port=80\n&quot;;
+ok = ok &amp;&amp; FileSystem.stat(config).permissions() == 0o600;
+ok = ok &amp;&amp; FileSystem.removeIfExists(backup) &amp;&amp; FileSystem.removeIfExists(backup);
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="FileSystem.moveToTrash">
+<h3><span class="kind">method</span> FileSystem.moveToTrash</h3>
+<pre class="signature"><code>class string? moveToTrash(string path)</code></pre>
+<p>Moves an item to the system trash. Returns its new path where the host supplies one. Throws if the operating system cannot trash the item.</p>
+</section>
+<section class="symbol" id="FileSystem.revision">
+<h3><span class="kind">method</span> FileSystem.revision</h3>
+<pre class="signature"><code>class FileRevision revision(FileSnapshot snapshot)</code></pre>
+<p>The cache revision of one snapshot.</p>
+<h4>Returns</h4>
+<p><code>FileRevision.fromSnapshot(snapshot)</code></p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;file revision snapshot is null&quot; when <code>snapshot</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="FileSystem.openFileTreeSnapshot">
+<h3><span class="kind">method</span> FileSystem.openFileTreeSnapshot</h3>
+<pre class="signature"><code>class FileTreeSnapshotOpen openFileTreeSnapshot(string path, FileTreeLimits limits)</code></pre>
+<p>Starts a bounded snapshot of the directory tree at <code>path</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>limits</code></dt><dd>the depth, entry and length budgets</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot, which owns its directory handles, or the error: <code>FS_INVALID_ARGUMENT</code> for a null or empty path, null limits or a path longer than <code>limits.maximumPathBytes()</code>, and the errors of <code>openDirectoryExact</code></p>
+<p class="see">See also: <a href="../../System/FileSystem/FileTree.html#FileTreeSnapshot"><code>FileTreeSnapshot</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.inspectExact">
+<h3><span class="kind">method</span> FileSystem.inspectExact</h3>
+<pre class="signature"><code>class FileSnapshotResult inspectExact(string path)</code></pre>
+<p>Describes what is at <code>path</code>, a final symbolic link not followed.</p>
+<h4>Returns</h4>
+<p>the snapshot, or the error (<code>FS_NOT_FOUND</code> when nothing is there)</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.inspect"><code>inspect</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.syncExact">
+<h3><span class="kind">method</span> FileSystem.syncExact</h3>
+<pre class="signature"><code>class FileSnapshotResult syncExact(string path, FileSnapshot expected)</code></pre>
+<p>Flushes the expected version of a regular file or directory. Checks the open handle before the barrier and the named version before returning. Windows requires write access and reports a directory barrier as unsupported on filesystems that cannot confirm directory persistence.</p>
+</section>
+<section class="symbol" id="FileSystem.inspect">
+<h3><span class="kind">method</span> FileSystem.inspect</h3>
+<pre class="signature"><code>class FileSnapshot? inspect(string path, bool followLinks = false)</code></pre>
+<p>What is at <code>path</code> now: kind, size, device, inode, mode and times.</p>
+<p>A symbolic link describes itself unless <code>followLinks</code> resolves it first.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>followLinks</code></dt><dd>whether to describe what a link finally points to</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot, or null for a missing path or a non-directory parent, a dangling link followed included</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileSystem.inspect requires a path&quot; for a null or empty path</li>
+<li>&quot;Cannot resolve the links of &lt;path&gt;&quot; when the path exists but its links cannot be resolved</li>
+<li>&quot;Cannot inspect &lt;path&gt;: &lt;reason&gt;&quot; for any other failure, such as a directory on the way that cannot be searched</li>
+</ul>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;inspect-&quot;);
+if (directory.isEmpty()) { return 1; }
+string file = PathTools.join(directory, &quot;data.txt&quot;);
+string link = PathTools.join(directory, &quot;link&quot;);
+bool ok = FileSystem.writeText(file, &quot;abc&quot;) &amp;&amp; FileSystem.symlink(file, link) == 0;
+FileSnapshot? itself = FileSystem.inspect(link);
+FileSnapshot? target = FileSystem.inspect(link, true);
+ok = ok &amp;&amp; itself != null &amp;&amp; target != null &amp;&amp; FileSystem.inspect(PathTools.join(directory, &quot;missing&quot;)) == null;
+FileSystem.removeRecursive(directory);
+if (!ok || itself == null || target == null) { return 1; }
+if (itself.kind() != FILE_SYMLINK || target.kind() != FILE_REGULAR || target.size() != 3LL) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="FileSystem.nativeError">
+<h3><span class="kind">method</span> FileSystem.nativeError</h3>
+<pre class="signature"><code>class FileSystemError nativeError(string operation, string path, int nativeCode)</code></pre>
+<p>Classifies a native error code the way the package's own calls do.</p>
+<p>On Unix, for example, <code>ENOENT</code> is <code>FS_NOT_FOUND</code>, <code>EACCES</code> and <code>EPERM</code> are <code>FS_ACCESS_DENIED</code>, <code>ELOOP</code> is <code>FS_SYMLINK</code>, and a code without a closer kind is <code>FS_IO</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nativeCode</code></dt><dd>errno on Unix, a Win32 error code on Windows</dd>
+</dl>
+<h4>Returns</h4>
+<p>the error, with the system's text for the code as its message</p>
+</section>
+<section class="symbol" id="FileSystem.openFileExact">
+<h3><span class="kind">method</span> FileSystem.openFileExact</h3>
+<pre class="signature"><code>class FileHandleOpen openFileExact(string path)</code></pre>
+<p>Opens a regular file for reading, pinned to the object the path names now.</p>
+<h4>Returns</h4>
+<p>the handle, or the error: <code>FS_SYMLINK</code> for a link, <code>FS_WRONG_TYPE</code> for anything but a regular file, <code>FS_CHANGED</code> when the path changed during the open</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#FileHandle"><code>FileHandle</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.openRegularFileSnapshot">
+<h3><span class="kind">method</span> FileSystem.openRegularFileSnapshot</h3>
+<pre class="signature"><code>class RegularFileSnapshotOpen openRegularFileSnapshot(string path, long long maximumBytes)</code></pre>
+<p>Opens a regular file for reads of an exact length that fail if the file changes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumBytes</code></dt><dd>the largest size accepted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot, or the error: <code>FS_RESOURCE_EXHAUSTED</code> for a larger file, <code>FS_INVALID_ARGUMENT</code> for a negative budget, and the errors of <code>openFileExact</code></p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#RegularFileSnapshot"><code>RegularFileSnapshot</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.openDirectoryExact">
+<h3><span class="kind">method</span> FileSystem.openDirectoryExact</h3>
+<pre class="signature"><code>class DirectoryHandleOpen openDirectoryExact(string path)</code></pre>
+<p>Opens a directory for listing, pinned to the object the path names now.</p>
+<h4>Returns</h4>
+<p>the handle, or the error: <code>FS_SYMLINK</code> for a link, <code>FS_WRONG_TYPE</code> for anything but a directory, <code>FS_CHANGED</code> when the path changed during the open</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#DirectoryHandle"><code>DirectoryHandle</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.createTemporaryDirectory">
+<h3><span class="kind">method</span> FileSystem.createTemporaryDirectory</h3>
+<pre class="signature"><code>class TemporaryDirectoryOpen createTemporaryDirectory(string prefix)</code></pre>
+<p>Creates a private directory in the system's temporary directory that <code>close()</code> removes again.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the start of the directory's name: one non-empty component without <code>/</code>, <code>\</code> or <code>:</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the directory, or the error; <code>FS_INVALID_ARGUMENT</code> for a bad prefix</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#TemporaryDirectory"><code>TemporaryDirectory</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.openPrivateDirectory">
+<h3><span class="kind">method</span> FileSystem.openPrivateDirectory</h3>
+<pre class="signature"><code>class PrivateDirectoryOpen openPrivateDirectory(string absolutePath)</code></pre>
+<p>Opens, and creates if its last component is missing, a directory only the current user can use.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>absolutePath</code></dt><dd>an absolute path with no &quot;.&quot; or &quot;..&quot; component, no repeated separator and no trailing separator</dd>
+</dl>
+<h4>Returns</h4>
+<p>the directory, or the error</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#PrivateDirectory"><code>PrivateDirectory</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.ownedHandleInventory">
+<h3><span class="kind">method</span> FileSystem.ownedHandleInventory</h3>
+<pre class="signature"><code>class FileSystemHandleInventory ownedHandleInventory()</code></pre>
+<p>How many exact handles the program holds open.</p>
+<h4>Returns</h4>
+<p>the count now</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemTypes.html#FileSystemHandleInventory"><code>FileSystemHandleInventory</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.exists">
+<h3><span class="kind">method</span> FileSystem.exists</h3>
+<pre class="signature"><code>class bool exists(string path)</code></pre>
+<p>Whether something exists at the path, links followed.</p>
+<h4>Returns</h4>
+<p>false for a dangling link, a null path, and a path that cannot be examined</p>
+</section>
+<section class="symbol" id="FileSystem.isDir">
+<h3><span class="kind">method</span> FileSystem.isDir</h3>
+<pre class="signature"><code>class bool isDir(string path)</code></pre>
+<p>Whether the path, links followed, is a directory.</p>
+<h4>Returns</h4>
+<p>false when nothing is there</p>
+</section>
+<section class="symbol" id="FileSystem.isFile">
+<h3><span class="kind">method</span> FileSystem.isFile</h3>
+<pre class="signature"><code>class bool isFile(string path)</code></pre>
+<p>Whether the path, links followed, is a regular file.</p>
+<h4>Returns</h4>
+<p>false when nothing is there</p>
+</section>
+<section class="symbol" id="FileSystem.isSymlink">
+<h3><span class="kind">method</span> FileSystem.isSymlink</h3>
+<pre class="signature"><code>class bool isSymlink(string path)</code></pre>
+<p>Whether the path itself is a symbolic link.</p>
+<h4>Returns</h4>
+<p>true for a link, dangling or not</p>
+</section>
+<section class="symbol" id="FileSystem.chmod">
+<h3><span class="kind">method</span> FileSystem.chmod</h3>
+<pre class="signature"><code>class int chmod(string path, int mode)</code></pre>
+<p>Changes the permission bits of what the path names, links followed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the new bits, as in <code>0o600</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>0 on success, -1 on failure</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> It calls the C runtime's <code>_chmod</code>, which can only set or clear the read-only attribute (the owner write bit of <code>mode</code>). The other bits are ignored; who may open the file is decided by its access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.mkdir">
+<h3><span class="kind">method</span> FileSystem.mkdir</h3>
+<pre class="signature"><code>class int mkdir(string path, int mode)</code></pre>
+<p>Creates one directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the permission bits, as in <code>0o755</code>, reduced by the process umask</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 on success; -1 on failure, including a missing parent and an existing entry</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the directory inherits its parent's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.mkdirOne">
+<h3><span class="kind">method</span> FileSystem.mkdirOne</h3>
+<pre class="signature"><code>class int mkdirOne(string path, int mode)</code></pre>
+<p>Creates one directory unless it already exists as one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the permission bits, reduced by the umask</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 when a directory is there afterwards, and for &quot;&quot;; -1 for null or when the path exists as something else; otherwise the failing <code>mkdir</code>'s result</p>
+</section>
+<section class="symbol" id="FileSystem.mkdirp">
+<h3><span class="kind">method</span> FileSystem.mkdirp</h3>
+<pre class="signature"><code>class int mkdirp(string path, int mode = 0o755)</code></pre>
+<p>Creates a directory and any missing parents.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the bits for the last directory; created parents get <code>0o755</code>; both are reduced by the umask</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 when the directory exists afterwards; -1 when a component exists as something other than a directory, cannot be created, or the path is null or &quot;&quot;</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Modes are ignored: each directory inherits its parent's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.isCanonicalRoot">
+<h3><span class="kind">method</span> FileSystem.isCanonicalRoot</h3>
+<pre class="signature"><code>class bool isCanonicalRoot(string path)</code></pre>
+<p>Whether a path resolves to the root of a file system: <code>/</code>, a drive root such as <code>C:\</code>, or a UNC share.</p>
+<h4>Returns</h4>
+<p>false when the path cannot be resolved</p>
+</section>
+<section class="symbol" id="FileSystem.removeRecursive">
+<h3><span class="kind">method</span> FileSystem.removeRecursive</h3>
+<pre class="signature"><code>class int removeRecursive(string path)</code></pre>
+<p>Removes a file, a symbolic link, or a directory and everything in it.</p>
+<p>Links are removed, never followed, and a path that resolves to a file-system root is refused. On Unix a directory inside that lacks owner write or search permission is given it so its contents can be removed, and every directory above the path must be reached without following a link, <code>/tmp</code> excepted (it is resolved first): a path below a linked directory, such as macOS's <code>/var</code>, is refused, so pass its <code>realPath</code>.</p>
+<h4>Returns</h4>
+<p>0 when nothing is at the path afterwards, including when nothing was there; -1 on failure, which can leave part of a tree removed</p>
+</section>
+<section class="symbol" id="FileSystem.symlink">
+<h3><span class="kind">method</span> FileSystem.symlink</h3>
+<pre class="signature"><code>class int symlink(string target, string linkPath)</code></pre>
+<p>Creates a symbolic link.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>target</code></dt><dd>the text the link stores; a relative target resolves against the link's directory</dd>
+<dt><code>linkPath</code></dt><dd>where to create the link</dd>
+</dl>
+<h4>Returns</h4>
+<p>0 on success, -1 on failure</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A link whose target resolves to a directory is created as a directory link. Creating any link needs the symbolic-link privilege or Developer Mode, and fails without them.</p>
+</section>
+<section class="symbol" id="FileSystem.readLink">
+<h3><span class="kind">method</span> FileSystem.readLink</h3>
+<pre class="signature"><code>class string readLink(string path)</code></pre>
+<p>The text a symbolic link stores, as written and not resolved.</p>
+<p>On Windows a junction's target is read as well.</p>
+<h4>Returns</h4>
+<p>the text; &quot;&quot; when the path is not a link or cannot be read</p>
+</section>
+<section class="symbol" id="FileSystem.realPath">
+<h3><span class="kind">method</span> FileSystem.realPath</h3>
+<pre class="signature"><code>class string realPath(string path)</code></pre>
+<p>The canonical absolute path, every link, &quot;.&quot; and &quot;..&quot; resolved.</p>
+<p>On Windows it is the final path of the object, with <code>\</code> separators and without the <code>\\?\</code> prefix.</p>
+<h4>Returns</h4>
+<p>the path; &quot;&quot; when it does not exist or cannot be resolved</p>
+</section>
+<section class="symbol" id="FileSystem.absolutePath">
+<h3><span class="kind">method</span> FileSystem.absolutePath</h3>
+<pre class="signature"><code>class string absolutePath(string path)</code></pre>
+<p>An absolute form of a path, canonical when the path exists.</p>
+<h4>Returns</h4>
+<p>as <code>PathTools.absolute</code></p>
+</section>
+<section class="symbol" id="FileSystem.tempDir">
+<h3><span class="kind">method</span> FileSystem.tempDir</h3>
+<pre class="signature"><code>class string tempDir(string prefix)</code></pre>
+<p>Creates a fresh, private directory in the system's temporary directory and returns its path; the caller removes it.</p>
+<p>The name is <code>prefix</code>, a dot and six random characters, as <code>mkdtemp</code> makes it. On Unix the directory is in <code>$TMPDIR</code> (else <code>/tmp</code>) with mode 0700; on Windows it is in the user's temporary directory with an owner-only access list.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>prefix</code></dt><dd>the start of the name: one non-empty component without <code>/</code>, <code>\</code> or <code>:</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the canonical path, or &quot;&quot; when the prefix is invalid or the directory cannot be created</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#TemporaryDirectory.reserveDirIn"><code>TemporaryDirectory.reserveDirIn</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.listDir">
+<h3><span class="kind">method</span> FileSystem.listDir</h3>
+<pre class="signature"><code>@blocking(io) class Vector&lt;string&gt; listDir(string path)</code></pre>
+<p>The names in a directory.</p>
+<h4>Returns</h4>
+<p>the names except &quot;.&quot; and &quot;..&quot;, in the order the system returns them; empty when the directory cannot be opened</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#Directory.entries"><code>Directory.entries</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.readText">
+<h3><span class="kind">method</span> FileSystem.readText</h3>
+<pre class="signature"><code>@blocking(io) class string readText(string path)</code></pre>
+<p>A whole file as text, links followed.</p>
+<h4>Returns</h4>
+<p>the contents, or &quot;&quot; when the file cannot be opened or read. A NUL byte ends a string, so read binary data with <code>readBytes</code></p>
+</section>
+<section class="symbol" id="FileSystem.readBytes">
+<h3><span class="kind">method</span> FileSystem.readBytes</h3>
+<pre class="signature"><code>@blocking(io) class Bytes readBytes(string path)</code></pre>
+<p>The whole of a regular file as bytes, NUL bytes included.</p>
+<p>The read goes through a <code>RegularFileSnapshot</code>, so a file that changes during it is rejected instead of returned torn. A symbolic link is refused, not followed.</p>
+<h4>Returns</h4>
+<p>the bytes; empty on any failure: missing, not a regular file, a link, changed during the read, or larger than 2147483647 bytes</p>
+</section>
+<section class="symbol" id="FileSystem.writeText">
+<h3><span class="kind">method</span> FileSystem.writeText</h3>
+<pre class="signature"><code>@blocking(io) class bool writeText(string path, string content)</code></pre>
+<p>Creates or truncates a file and writes text to it.</p>
+<p>The write is not atomic: a reader can see a partial file, and a failure can leave one behind. A new file gets the default mode, reduced by the umask.</p>
+<h4>Returns</h4>
+<p>false when <code>path</code> or <code>content</code> is null or the file cannot be written</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.writeAtomic"><code>writeAtomic</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.stat">
+<h3><span class="kind">method</span> FileSystem.stat</h3>
+<pre class="signature"><code>class FileStatus stat(string path)</code></pre>
+<p>Looks at a path once.</p>
+<h4>Returns</h4>
+<p>a <code>FileStatus</code> holding both looks</p>
+</section>
+<section class="symbol" id="FileSystem.writeBytes">
+<h3><span class="kind">method</span> FileSystem.writeBytes</h3>
+<pre class="signature"><code>@blocking(io) class bool writeBytes(string path, Bytes content)</code></pre>
+<p>Creates or truncates a file and writes bytes to it, NUL bytes included.</p>
+<p>The write is not atomic.</p>
+<h4>Returns</h4>
+<p>false when <code>path</code> or <code>content</code> is null or the file cannot be written</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.writeAtomicBytes"><code>writeAtomicBytes</code></a></p>
+</section>
+<section class="symbol" id="FileSystem.appendText">
+<h3><span class="kind">method</span> FileSystem.appendText</h3>
+<pre class="signature"><code>@blocking(io) class bool appendText(string path, string content)</code></pre>
+<p>Appends text to a file, creating it if it is missing.</p>
+<h4>Returns</h4>
+<p>false when <code>path</code> or <code>content</code> is null or the file cannot be written</p>
+</section>
+<section class="symbol" id="FileSystem.rename">
+<h3><span class="kind">method</span> FileSystem.rename</h3>
+<pre class="signature"><code>class int rename(string source, string destination)</code></pre>
+<p>Renames or moves an entry, replacing a file already at <code>destination</code>.</p>
+<h4>Returns</h4>
+<p>0 on success; -1 on failure, including a move to another file system</p>
+</section>
+<section class="symbol" id="FileSystem.removeFile">
+<h3><span class="kind">method</span> FileSystem.removeFile</h3>
+<pre class="signature"><code>class int removeFile(string path)</code></pre>
+<p>Removes a file or a symbolic link, but not a directory.</p>
+<h4>Returns</h4>
+<p>0 on success; -1 on failure and for a null or empty path</p>
+</section>
+<section class="symbol" id="FileSystem.removeIfExists">
+<h3><span class="kind">method</span> FileSystem.removeIfExists</h3>
+<pre class="signature"><code>class bool removeIfExists(string path)</code></pre>
+<p>Removes a file or a symbolic link if one is there.</p>
+<h4>Returns</h4>
+<p>true when nothing is at the path afterwards; false for a null or empty path, a directory, and when the removal or the look before it fails</p>
+</section>
+<section class="symbol" id="FileSystem.writeAtomicBytes">
+<h3><span class="kind">method</span> FileSystem.writeAtomicBytes</h3>
+<pre class="signature"><code>@blocking(io) class bool writeAtomicBytes(string path, Bytes content, int mode = 0o644)</code></pre>
+<p>Replaces a file's contents so a reader sees the old file or the new one, never a mix.</p>
+<p>The bytes go to a temporary sibling <code>.&lt;name&gt;.tmp.&lt;pid&gt;.&lt;n&gt;</code> in the same directory, created with <code>mode</code> masked by the process umask, flushed to persistent storage (<code>F_FULLFSYNC</code> on Darwin with <code>fsync</code> fallback, <code>fsync</code> elsewhere), renamed over <code>path</code>, and followed by a parent directory sync so the replacement survives power loss. A symbolic link at <code>path</code> is replaced, not followed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the requested permission bits of the new file (masked by umask)</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for a null or empty path, null content, a last component of &quot;.&quot; or &quot;..&quot;, and any failure, after removing the temporary file</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the new file inherits the directory's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.writeAtomicBytesPrivate">
+<h3><span class="kind">method</span> FileSystem.writeAtomicBytesPrivate</h3>
+<pre class="signature"><code>@blocking(io) class bool writeAtomicBytesPrivate(string path, Bytes content)</code></pre>
+<p>Replaces a file's contents atomically with owner-only <code>0o600</code> permissions.</p>
+<p>Behaves like <code>writeAtomicBytes</code> with <code>mode = 0o600</code> so private state and credentials are never created readable by group or other users.</p>
+<h4>Returns</h4>
+<p>as <code>writeAtomicBytes</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the new file inherits the directory's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.stageText">
+<h3><span class="kind">method</span> FileSystem.stageText</h3>
+<pre class="signature"><code>class StagedFile? stageText(string path, string text, int mode = 0o644)</code></pre>
+<p>Writes and flushes a candidate on the destination filesystem. Publishing renames it atomically and requests the operating system's directory flush. Discarding removes the candidate. A missing parent or a staging error returns null. POSIX applies the exact permission bits after writing. A shared POSIX directory retains an owner-only staging directory. Its open descriptor protects candidate names from other users. On Windows, owner-only modes create a protected owner ACL. Other modes inherit the directory ACL.</p>
+</section>
+<section class="symbol" id="FileSystem.writeAtomic">
+<h3><span class="kind">method</span> FileSystem.writeAtomic</h3>
+<pre class="signature"><code>@blocking(io) class bool writeAtomic(string path, string content, int mode = 0o644)</code></pre>
+<p>Replaces a file's contents with text, as <code>writeAtomicBytes</code> does.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the text; null writes an empty file</dd>
+<dt><code>mode</code></dt><dd>the requested permission bits of the new file (masked by umask)</dd>
+</dl>
+<h4>Returns</h4>
+<p>as <code>writeAtomicBytes</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the new file inherits the directory's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.writeAtomicPrivate">
+<h3><span class="kind">method</span> FileSystem.writeAtomicPrivate</h3>
+<pre class="signature"><code>@blocking(io) class bool writeAtomicPrivate(string path, string content)</code></pre>
+<p>Replaces a file's contents with text atomically using owner-only <code>0o600</code> permissions.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>content</code></dt><dd>the text; null writes an empty file</dd>
+</dl>
+<h4>Returns</h4>
+<p>as <code>writeAtomicBytes</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the new file inherits the directory's access control list.</p>
+</section>
+<section class="symbol" id="FileSystem.copyFile">
+<h3><span class="kind">method</span> FileSystem.copyFile</h3>
+<pre class="signature"><code>@blocking(io) class bool copyFile(string source, string destination, int mode = 0o644)</code></pre>
+<p>Copies a regular file, links followed, to <code>destination</code>, written atomically and durably as <code>writeAtomicBytes</code> writes it.</p>
+<p>The copy streams in constant-size chunks (1 MiB) so arbitrarily large files copy in O(1) memory without loading the whole file into RAM.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>mode</code></dt><dd>the requested permission bits of the copy (masked by umask)</dd>
+</dl>
+<h4>Returns</h4>
+<p>false when <code>source</code> is not a regular file or cannot be read, and when the write fails</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> <code>mode</code> is ignored: the copy inherits the directory's access control list.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

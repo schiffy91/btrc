@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GGUFHeader · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GGUFHeader</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.GGUFHeader;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reads GGUF metadata, the tensor directory and encoded weight ranges on the host.</p>
+<ul class="contents">
+<li><a href="#GGUF_VALUE_UINT8"><code>GGUF_VALUE_UINT8</code></a> <span class="kind">variable</span> Metadata value types, as the file numbers them.</li>
+<li><a href="#GGUF_VALUE_INT8"><code>GGUF_VALUE_INT8</code></a> <span class="kind">variable</span> GGUF metadata type tag for a signed 8-bit integer.</li>
+<li><a href="#GGUF_VALUE_UINT16"><code>GGUF_VALUE_UINT16</code></a> <span class="kind">variable</span> GGUF metadata type tag for a unsigned 16-bit integer.</li>
+<li><a href="#GGUF_VALUE_INT16"><code>GGUF_VALUE_INT16</code></a> <span class="kind">variable</span> GGUF metadata type tag for a signed 16-bit integer.</li>
+<li><a href="#GGUF_VALUE_UINT32"><code>GGUF_VALUE_UINT32</code></a> <span class="kind">variable</span> GGUF metadata type tag for a unsigned 32-bit integer.</li>
+<li><a href="#GGUF_VALUE_INT32"><code>GGUF_VALUE_INT32</code></a> <span class="kind">variable</span> GGUF metadata type tag for a signed 32-bit integer.</li>
+<li><a href="#GGUF_VALUE_FLOAT32"><code>GGUF_VALUE_FLOAT32</code></a> <span class="kind">variable</span> GGUF metadata type tag for a 32-bit IEEE floating-point value.</li>
+<li><a href="#GGUF_VALUE_BOOL"><code>GGUF_VALUE_BOOL</code></a> <span class="kind">variable</span> GGUF metadata type tag for a Boolean.</li>
+<li><a href="#GGUF_VALUE_STRING"><code>GGUF_VALUE_STRING</code></a> <span class="kind">variable</span> GGUF metadata type tag for a length-prefixed string.</li>
+<li><a href="#GGUF_VALUE_ARRAY"><code>GGUF_VALUE_ARRAY</code></a> <span class="kind">variable</span> GGUF metadata type tag for a homogeneous array.</li>
+<li><a href="#GGUF_VALUE_UINT64"><code>GGUF_VALUE_UINT64</code></a> <span class="kind">variable</span> GGUF metadata type tag for a unsigned 64-bit integer.</li>
+<li><a href="#GGUF_VALUE_INT64"><code>GGUF_VALUE_INT64</code></a> <span class="kind">variable</span> GGUF metadata type tag for a signed 64-bit integer.</li>
+<li><a href="#GGUF_VALUE_FLOAT64"><code>GGUF_VALUE_FLOAT64</code></a> <span class="kind">variable</span> GGUF metadata type tag for a 64-bit IEEE floating-point value.</li>
+<li><a href="#GGML_TYPE_F32"><code>GGML_TYPE_F32</code></a> <span class="kind">variable</span> Tensor element types (<code>ggml_type</code>), as the file numbers them. The other numbers name quantizations this module can list but not size.</li>
+<li><a href="#GGML_TYPE_F16"><code>GGML_TYPE_F16</code></a> <span class="kind">variable</span> GGML tensor type number for 16-bit floating-point elements.</li>
+<li><a href="#GGML_TYPE_Q4_0"><code>GGML_TYPE_Q4_0</code></a> <span class="kind">variable</span> GGML tensor type number for 4-bit quantized weight blocks in the Q4_0 layout.</li>
+<li><a href="#GGML_TYPE_Q4_1"><code>GGML_TYPE_Q4_1</code></a> <span class="kind">variable</span> GGML tensor type number for 4-bit quantized weight blocks in the Q4_1 layout.</li>
+<li><a href="#GGML_TYPE_Q5_0"><code>GGML_TYPE_Q5_0</code></a> <span class="kind">variable</span> GGML tensor type number for 5-bit quantized weight blocks in the Q5_0 layout.</li>
+<li><a href="#GGML_TYPE_Q5_1"><code>GGML_TYPE_Q5_1</code></a> <span class="kind">variable</span> GGML tensor type number for 5-bit quantized weight blocks in the Q5_1 layout.</li>
+<li><a href="#GGML_TYPE_Q8_0"><code>GGML_TYPE_Q8_0</code></a> <span class="kind">variable</span> GGML tensor type number for 8-bit quantized weight blocks in the Q8_0 layout.</li>
+<li><a href="#GGML_TYPE_Q8_1"><code>GGML_TYPE_Q8_1</code></a> <span class="kind">variable</span> GGML tensor type number for 8-bit quantized weight blocks in the Q8_1 layout.</li>
+<li><a href="#GGML_TYPE_I8"><code>GGML_TYPE_I8</code></a> <span class="kind">variable</span> GGML tensor type number for 8-bit signed integer elements.</li>
+<li><a href="#GGML_TYPE_I16"><code>GGML_TYPE_I16</code></a> <span class="kind">variable</span> GGML tensor type number for 16-bit signed integer elements.</li>
+<li><a href="#GGML_TYPE_I32"><code>GGML_TYPE_I32</code></a> <span class="kind">variable</span> GGML tensor type number for 32-bit signed integer elements.</li>
+<li><a href="#GGML_TYPE_I64"><code>GGML_TYPE_I64</code></a> <span class="kind">variable</span> GGML tensor type number for 64-bit signed integer elements.</li>
+<li><a href="#GGML_TYPE_F64"><code>GGML_TYPE_F64</code></a> <span class="kind">variable</span> GGML tensor type number for 64-bit floating-point elements.</li>
+<li><a href="#GGML_TYPE_BF16"><code>GGML_TYPE_BF16</code></a> <span class="kind">variable</span> GGML tensor type number for bfloat16 elements.</li>
+<li><a href="#GGUF_BLOCK_WEIGHTS"><code>GGUF_BLOCK_WEIGHTS</code></a> <span class="kind">variable</span> Weights in one block of every <code>Q*_0</code> and <code>Q*_1</code> format.</li>
+<li><a href="#GGUF_Q4_0_BLOCK_BYTES"><code>GGUF_Q4_0_BLOCK_BYTES</code></a> <span class="kind">variable</span> Bytes occupied by 32 four-bit weights and their half-precision scale.</li>
+<li><a href="#GGUF_Q8_0_BLOCK_BYTES"><code>GGUF_Q8_0_BLOCK_BYTES</code></a> <span class="kind">variable</span> Bytes occupied by 32 signed eight-bit weights and their half-precision scale.</li>
+<li><a href="#GGUFValue"><code>GGUFValue</code></a> <span class="kind">class</span> One metadata value. Integers of every width read as <code>integer</code>, both float widths as <code>number</code>. An array of strings is held in <code>strings</code>, an array of numbers or booleans in <code>numbers</code> (64-bit integers above 2^53 lose their low bits there); an array of arrays is counted but not kept.</li>
+<li><a href="#GGUFTensorInfo"><code>GGUFTensorInfo</code></a> <span class="kind">class</span> One tensor of a file. <code>byteCount</code> is -1 for a type this module cannot size.</li>
+<li><a href="#GGUFCursor"><code>GGUFCursor</code></a> <span class="kind">class</span> A bounds-checked little-endian reader over the header of one mapped file.</li>
+<li><a href="#GGUFHeader"><code>GGUFHeader</code></a> <span class="kind">class</span> Validated GGUF tensor locations and metadata. Parsing the header does not upload tensor payloads to a GPU.</li>
+<li><a href="#GGUFQuantization"><code>GGUFQuantization</code></a> <span class="kind">class</span> The CPU decode of GGUF's <code>Q4_0</code> and <code>Q8_0</code> blocks: the reference the <code>dequantizeQ4</code> and <code>dequantizeQ8</code> kernels are tested against. Each weight is one float multiplication of a small integer by the block's scale, so the GPU result equals this one bit for bit.</li>
+</ul>
+<section class="symbol" id="GGUF_VALUE_UINT8">
+<h2><span class="kind">variable</span> GGUF_VALUE_UINT8</h2>
+<pre class="signature"><code>const int GGUF_VALUE_UINT8</code></pre>
+<p>Metadata value types, as the file numbers them.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_INT8">
+<h2><span class="kind">variable</span> GGUF_VALUE_INT8</h2>
+<pre class="signature"><code>const int GGUF_VALUE_INT8</code></pre>
+<p>GGUF metadata type tag for a signed 8-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_UINT16">
+<h2><span class="kind">variable</span> GGUF_VALUE_UINT16</h2>
+<pre class="signature"><code>const int GGUF_VALUE_UINT16</code></pre>
+<p>GGUF metadata type tag for a unsigned 16-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_INT16">
+<h2><span class="kind">variable</span> GGUF_VALUE_INT16</h2>
+<pre class="signature"><code>const int GGUF_VALUE_INT16</code></pre>
+<p>GGUF metadata type tag for a signed 16-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_UINT32">
+<h2><span class="kind">variable</span> GGUF_VALUE_UINT32</h2>
+<pre class="signature"><code>const int GGUF_VALUE_UINT32</code></pre>
+<p>GGUF metadata type tag for a unsigned 32-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_INT32">
+<h2><span class="kind">variable</span> GGUF_VALUE_INT32</h2>
+<pre class="signature"><code>const int GGUF_VALUE_INT32</code></pre>
+<p>GGUF metadata type tag for a signed 32-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_FLOAT32">
+<h2><span class="kind">variable</span> GGUF_VALUE_FLOAT32</h2>
+<pre class="signature"><code>const int GGUF_VALUE_FLOAT32</code></pre>
+<p>GGUF metadata type tag for a 32-bit IEEE floating-point value.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_BOOL">
+<h2><span class="kind">variable</span> GGUF_VALUE_BOOL</h2>
+<pre class="signature"><code>const int GGUF_VALUE_BOOL</code></pre>
+<p>GGUF metadata type tag for a Boolean.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_STRING">
+<h2><span class="kind">variable</span> GGUF_VALUE_STRING</h2>
+<pre class="signature"><code>const int GGUF_VALUE_STRING</code></pre>
+<p>GGUF metadata type tag for a length-prefixed string.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_ARRAY">
+<h2><span class="kind">variable</span> GGUF_VALUE_ARRAY</h2>
+<pre class="signature"><code>const int GGUF_VALUE_ARRAY</code></pre>
+<p>GGUF metadata type tag for a homogeneous array.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_UINT64">
+<h2><span class="kind">variable</span> GGUF_VALUE_UINT64</h2>
+<pre class="signature"><code>const int GGUF_VALUE_UINT64</code></pre>
+<p>GGUF metadata type tag for a unsigned 64-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_INT64">
+<h2><span class="kind">variable</span> GGUF_VALUE_INT64</h2>
+<pre class="signature"><code>const int GGUF_VALUE_INT64</code></pre>
+<p>GGUF metadata type tag for a signed 64-bit integer.</p>
+</section>
+<section class="symbol" id="GGUF_VALUE_FLOAT64">
+<h2><span class="kind">variable</span> GGUF_VALUE_FLOAT64</h2>
+<pre class="signature"><code>const int GGUF_VALUE_FLOAT64</code></pre>
+<p>GGUF metadata type tag for a 64-bit IEEE floating-point value.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_F32">
+<h2><span class="kind">variable</span> GGML_TYPE_F32</h2>
+<pre class="signature"><code>const int GGML_TYPE_F32</code></pre>
+<p>Tensor element types (<code>ggml_type</code>), as the file numbers them. The other numbers name quantizations this module can list but not size.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_F16">
+<h2><span class="kind">variable</span> GGML_TYPE_F16</h2>
+<pre class="signature"><code>const int GGML_TYPE_F16</code></pre>
+<p>GGML tensor type number for 16-bit floating-point elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q4_0">
+<h2><span class="kind">variable</span> GGML_TYPE_Q4_0</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q4_0</code></pre>
+<p>GGML tensor type number for 4-bit quantized weight blocks in the Q4_0 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q4_1">
+<h2><span class="kind">variable</span> GGML_TYPE_Q4_1</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q4_1</code></pre>
+<p>GGML tensor type number for 4-bit quantized weight blocks in the Q4_1 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q5_0">
+<h2><span class="kind">variable</span> GGML_TYPE_Q5_0</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q5_0</code></pre>
+<p>GGML tensor type number for 5-bit quantized weight blocks in the Q5_0 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q5_1">
+<h2><span class="kind">variable</span> GGML_TYPE_Q5_1</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q5_1</code></pre>
+<p>GGML tensor type number for 5-bit quantized weight blocks in the Q5_1 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q8_0">
+<h2><span class="kind">variable</span> GGML_TYPE_Q8_0</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q8_0</code></pre>
+<p>GGML tensor type number for 8-bit quantized weight blocks in the Q8_0 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_Q8_1">
+<h2><span class="kind">variable</span> GGML_TYPE_Q8_1</h2>
+<pre class="signature"><code>const int GGML_TYPE_Q8_1</code></pre>
+<p>GGML tensor type number for 8-bit quantized weight blocks in the Q8_1 layout.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_I8">
+<h2><span class="kind">variable</span> GGML_TYPE_I8</h2>
+<pre class="signature"><code>const int GGML_TYPE_I8</code></pre>
+<p>GGML tensor type number for 8-bit signed integer elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_I16">
+<h2><span class="kind">variable</span> GGML_TYPE_I16</h2>
+<pre class="signature"><code>const int GGML_TYPE_I16</code></pre>
+<p>GGML tensor type number for 16-bit signed integer elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_I32">
+<h2><span class="kind">variable</span> GGML_TYPE_I32</h2>
+<pre class="signature"><code>const int GGML_TYPE_I32</code></pre>
+<p>GGML tensor type number for 32-bit signed integer elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_I64">
+<h2><span class="kind">variable</span> GGML_TYPE_I64</h2>
+<pre class="signature"><code>const int GGML_TYPE_I64</code></pre>
+<p>GGML tensor type number for 64-bit signed integer elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_F64">
+<h2><span class="kind">variable</span> GGML_TYPE_F64</h2>
+<pre class="signature"><code>const int GGML_TYPE_F64</code></pre>
+<p>GGML tensor type number for 64-bit floating-point elements.</p>
+</section>
+<section class="symbol" id="GGML_TYPE_BF16">
+<h2><span class="kind">variable</span> GGML_TYPE_BF16</h2>
+<pre class="signature"><code>const int GGML_TYPE_BF16</code></pre>
+<p>GGML tensor type number for bfloat16 elements.</p>
+</section>
+<section class="symbol" id="GGUF_BLOCK_WEIGHTS">
+<h2><span class="kind">variable</span> GGUF_BLOCK_WEIGHTS</h2>
+<pre class="signature"><code>const int GGUF_BLOCK_WEIGHTS</code></pre>
+<p>Weights in one block of every <code>Q*_0</code> and <code>Q*_1</code> format.</p>
+</section>
+<section class="symbol" id="GGUF_Q4_0_BLOCK_BYTES">
+<h2><span class="kind">variable</span> GGUF_Q4_0_BLOCK_BYTES</h2>
+<pre class="signature"><code>const int GGUF_Q4_0_BLOCK_BYTES</code></pre>
+<p>Bytes occupied by 32 four-bit weights and their half-precision scale.</p>
+</section>
+<section class="symbol" id="GGUF_Q8_0_BLOCK_BYTES">
+<h2><span class="kind">variable</span> GGUF_Q8_0_BLOCK_BYTES</h2>
+<pre class="signature"><code>const int GGUF_Q8_0_BLOCK_BYTES</code></pre>
+<p>Bytes occupied by 32 signed eight-bit weights and their half-precision scale.</p>
+</section>
+<section class="symbol" id="GGUFValue">
+<h2><span class="kind">class</span> GGUFValue</h2>
+<pre class="signature"><code>class GGUFValue</code></pre>
+<p>One metadata value. Integers of every width read as <code>integer</code>, both float widths as <code>number</code>. An array of strings is held in <code>strings</code>, an array of numbers or booleans in <code>numbers</code> (64-bit integers above 2^53 lose their low bits there); an array of arrays is counted but not kept.</p>
+<h4>Example: Read a string metadata value</h4>
+<pre class="example"><code>import Library.ML.GGUFHeader;
+
+var model = GGUFValue.ofText(&quot;llama&quot;);
+if (!model.isString() || model.text() != &quot;llama&quot;) { return 1; }</code></pre>
+<section class="symbol" id="GGUFValue.GGUFValue">
+<h3><span class="kind">constructor</span> GGUFValue.GGUFValue</h3>
+<pre class="signature"><code>public GGUFValue(int kind)</code></pre>
+<p>Creates empty metadata storage for a GGUF value type, with no array element type.</p>
+</section>
+<section class="symbol" id="GGUFValue.ofInteger">
+<h3><span class="kind">method</span> GGUFValue.ofInteger</h3>
+<pre class="signature"><code>class GGUFValue ofInteger(int kind, long long value)</code></pre>
+<p>Stores the integral value and its numeric conversion under the supplied GGUF type tag.</p>
+</section>
+<section class="symbol" id="GGUFValue.ofNumber">
+<h3><span class="kind">method</span> GGUFValue.ofNumber</h3>
+<pre class="signature"><code>class GGUFValue ofNumber(int kind, double value)</code></pre>
+<p>Stores a floating-point metadata value under the supplied type tag.</p>
+</section>
+<section class="symbol" id="GGUFValue.ofText">
+<h3><span class="kind">method</span> GGUFValue.ofText</h3>
+<pre class="signature"><code>class GGUFValue ofText(string value)</code></pre>
+<p>Creates a string-valued GGUF metadata entry.</p>
+</section>
+<section class="symbol" id="GGUFValue.ofArray">
+<h3><span class="kind">method</span> GGUFValue.ofArray</h3>
+<pre class="signature"><code>class GGUFValue ofArray(int elementKind, long long count)</code></pre>
+<p>Records an array element type and declared item count before decoding its elements.</p>
+</section>
+<section class="symbol" id="GGUFValue.appendString">
+<h3><span class="kind">method</span> GGUFValue.appendString</h3>
+<pre class="signature"><code>public void appendString(string value)</code></pre>
+<p>Adds one decoded string element to this metadata array.</p>
+</section>
+<section class="symbol" id="GGUFValue.appendNumber">
+<h3><span class="kind">method</span> GGUFValue.appendNumber</h3>
+<pre class="signature"><code>public void appendNumber(double value)</code></pre>
+<p>Adds one decoded numeric element to this metadata array.</p>
+</section>
+<section class="symbol" id="GGUFValue.kind">
+<h3><span class="kind">method</span> GGUFValue.kind</h3>
+<pre class="signature"><code>public int kind()</code></pre>
+<p>The value type as the file numbers it: one of <code>GGUF_VALUE_*</code>.</p>
+</section>
+<section class="symbol" id="GGUFValue.isInteger">
+<h3><span class="kind">method</span> GGUFValue.isInteger</h3>
+<pre class="signature"><code>public bool isInteger()</code></pre>
+<p>Reports whether the metadata type is an integer encoding.</p>
+</section>
+<section class="symbol" id="GGUFValue.isNumber">
+<h3><span class="kind">method</span> GGUFValue.isNumber</h3>
+<pre class="signature"><code>public bool isNumber()</code></pre>
+<p>Reports whether the metadata is an integer or a floating-point scalar.</p>
+</section>
+<section class="symbol" id="GGUFValue.isBool">
+<h3><span class="kind">method</span> GGUFValue.isBool</h3>
+<pre class="signature"><code>public bool isBool()</code></pre>
+<p>Reports whether the metadata uses the GGUF Boolean encoding.</p>
+</section>
+<section class="symbol" id="GGUFValue.isString">
+<h3><span class="kind">method</span> GGUFValue.isString</h3>
+<pre class="signature"><code>public bool isString()</code></pre>
+<p>Reports whether the metadata is a single string.</p>
+</section>
+<section class="symbol" id="GGUFValue.isArray">
+<h3><span class="kind">method</span> GGUFValue.isArray</h3>
+<pre class="signature"><code>public bool isArray()</code></pre>
+<p>Reports whether the metadata carries an array of one element type.</p>
+</section>
+<section class="symbol" id="GGUFValue.elementKind">
+<h3><span class="kind">method</span> GGUFValue.elementKind</h3>
+<pre class="signature"><code>public int elementKind()</code></pre>
+<p>An array's element type and length; -1 and 0 otherwise.</p>
+</section>
+<section class="symbol" id="GGUFValue.count">
+<h3><span class="kind">method</span> GGUFValue.count</h3>
+<pre class="signature"><code>public long long count()</code></pre>
+<p>Returns the declared array length, or zero for a scalar.</p>
+</section>
+<section class="symbol" id="GGUFValue.integer">
+<h3><span class="kind">method</span> GGUFValue.integer</h3>
+<pre class="signature"><code>public long long integer()</code></pre>
+<p>Returns the stored integral representation. Check isInteger() before reading an integer.</p>
+</section>
+<section class="symbol" id="GGUFValue.number">
+<h3><span class="kind">method</span> GGUFValue.number</h3>
+<pre class="signature"><code>public double number()</code></pre>
+<p>Returns the numeric representation as a double.</p>
+</section>
+<section class="symbol" id="GGUFValue.boolean">
+<h3><span class="kind">method</span> GGUFValue.boolean</h3>
+<pre class="signature"><code>public bool boolean()</code></pre>
+<p>Interprets a nonzero stored integer as true.</p>
+</section>
+<section class="symbol" id="GGUFValue.text">
+<h3><span class="kind">method</span> GGUFValue.text</h3>
+<pre class="signature"><code>public string text()</code></pre>
+<p>Returns the decoded string, or the empty initial value when no string was stored.</p>
+</section>
+<section class="symbol" id="GGUFValue.strings">
+<h3><span class="kind">method</span> GGUFValue.strings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; strings()</code></pre>
+<p>Returns the decoded string elements as a vector.</p>
+</section>
+<section class="symbol" id="GGUFValue.numbers">
+<h3><span class="kind">method</span> GGUFValue.numbers</h3>
+<pre class="signature"><code>public Vector&lt;double&gt; numbers()</code></pre>
+<p>Returns the decoded numeric elements as doubles.</p>
+</section>
+<section class="symbol" id="GGUFValue.kindIsInteger">
+<h3><span class="kind">method</span> GGUFValue.kindIsInteger</h3>
+<pre class="signature"><code>class bool kindIsInteger(int kind)</code></pre>
+<p>Tests a GGUF type number for one of the signed or unsigned integer encodings.</p>
+</section>
+<section class="symbol" id="GGUFValue.kindSize">
+<h3><span class="kind">method</span> GGUFValue.kindSize</h3>
+<pre class="signature"><code>class int kindSize(int kind)</code></pre>
+<p>Bytes of one scalar of a kind; 0 for strings and arrays.</p>
+</section>
+</section>
+<section class="symbol" id="GGUFTensorInfo">
+<h2><span class="kind">class</span> GGUFTensorInfo</h2>
+<pre class="signature"><code>class GGUFTensorInfo</code></pre>
+<p>One tensor of a file. <code>byteCount</code> is -1 for a type this module cannot size.</p>
+<section class="symbol" id="GGUFTensorInfo.GGUFTensorInfo">
+<h3><span class="kind">constructor</span> GGUFTensorInfo.GGUFTensorInfo</h3>
+<pre class="signature"><code>public GGUFTensorInfo(string name, Vector&lt;int&gt; shape, int type, long long offset, long long fileOffset, long long elementCount, long long byteCount)</code></pre>
+<p>Records a tensor directory entry and its byte interval in the file.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.name">
+<h3><span class="kind">method</span> GGUFTensorInfo.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>Returns the tensor's name from the GGUF directory.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.shape">
+<h3><span class="kind">method</span> GGUFTensorInfo.shape</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; shape()</code></pre>
+<p>Row-major: the reverse of the order the file stores.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.type">
+<h3><span class="kind">method</span> GGUFTensorInfo.type</h3>
+<pre class="signature"><code>public int type()</code></pre>
+<p>The <code>ggml_type</code> number: one of <code>GGML_TYPE_*</code>, or a type not listed there.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.offset">
+<h3><span class="kind">method</span> GGUFTensorInfo.offset</h3>
+<pre class="signature"><code>public long long offset()</code></pre>
+<p>Offset inside the data section, and from the start of the file.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.fileOffset">
+<h3><span class="kind">method</span> GGUFTensorInfo.fileOffset</h3>
+<pre class="signature"><code>public long long fileOffset()</code></pre>
+<p>Returns the absolute byte offset of the tensor's first encoded block.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.elementCount">
+<h3><span class="kind">method</span> GGUFTensorInfo.elementCount</h3>
+<pre class="signature"><code>public long long elementCount()</code></pre>
+<p>Returns the product of the tensor dimensions, measured in logical elements.</p>
+</section>
+<section class="symbol" id="GGUFTensorInfo.byteCount">
+<h3><span class="kind">method</span> GGUFTensorInfo.byteCount</h3>
+<pre class="signature"><code>public long long byteCount()</code></pre>
+<p>Returns the encoded payload size in bytes, including scales in quantized blocks.</p>
+</section>
+</section>
+<section class="symbol" id="GGUFCursor">
+<h2><span class="kind">class</span> GGUFCursor</h2>
+<pre class="signature"><code>class GGUFCursor</code></pre>
+<p>A bounds-checked little-endian reader over the header of one mapped file.</p>
+<section class="symbol" id="GGUFCursor.GGUFCursor">
+<h3><span class="kind">constructor</span> GGUFCursor.GGUFCursor</h3>
+<pre class="signature"><code>public GGUFCursor(MappedFile file, string path)</code></pre>
+<p>Starts a bounded reader over the mapped GGUF file.</p>
+</section>
+<section class="symbol" id="GGUFCursor.position">
+<h3><span class="kind">method</span> GGUFCursor.position</h3>
+<pre class="signature"><code>public long long position()</code></pre>
+<p>Returns the next byte offset to read in the mapping.</p>
+</section>
+<section class="symbol" id="GGUFCursor.remaining">
+<h3><span class="kind">method</span> GGUFCursor.remaining</h3>
+<pre class="signature"><code>public long long remaining()</code></pre>
+<p>Returns the number of unread bytes in the mapping.</p>
+</section>
+<section class="symbol" id="GGUFCursor.need">
+<h3><span class="kind">method</span> GGUFCursor.need</h3>
+<pre class="signature"><code>public void need(long long count)</code></pre>
+<p>Verifies the next field fits within the mapped input and throws on a truncated file.</p>
+</section>
+<section class="symbol" id="GGUFCursor.skip">
+<h3><span class="kind">method</span> GGUFCursor.skip</h3>
+<pre class="signature"><code>public void skip(long long count)</code></pre>
+<p>Advances the cursor by a checked number of bytes.</p>
+</section>
+<section class="symbol" id="GGUFCursor.u8">
+<h3><span class="kind">method</span> GGUFCursor.u8</h3>
+<pre class="signature"><code>public int u8()</code></pre>
+<p>Reads one 8-bit unsigned integer and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.u16">
+<h3><span class="kind">method</span> GGUFCursor.u16</h3>
+<pre class="signature"><code>public int u16()</code></pre>
+<p>Reads one 16-bit unsigned integer in little-endian order and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.u32">
+<h3><span class="kind">method</span> GGUFCursor.u32</h3>
+<pre class="signature"><code>public unsigned int u32()</code></pre>
+<p>Reads one 32-bit unsigned integer in little-endian order and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.u64">
+<h3><span class="kind">method</span> GGUFCursor.u64</h3>
+<pre class="signature"><code>public unsigned long long u64()</code></pre>
+<p>Reads one 64-bit unsigned integer in little-endian order and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.f32">
+<h3><span class="kind">method</span> GGUFCursor.f32</h3>
+<pre class="signature"><code>public float f32()</code></pre>
+<p>Reads one 32-bit IEEE floating-point value in little-endian order and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.f64">
+<h3><span class="kind">method</span> GGUFCursor.f64</h3>
+<pre class="signature"><code>public double f64()</code></pre>
+<p>Reads one 64-bit IEEE floating-point value in little-endian order and advances the cursor.</p>
+</section>
+<section class="symbol" id="GGUFCursor.count">
+<h3><span class="kind">method</span> GGUFCursor.count</h3>
+<pre class="signature"><code>public long long count(string what, long long minimumBytesEach)</code></pre>
+<p>A count the file states, which must leave room for <code>minimumBytesEach</code> bytes per counted item in what is left of the file.</p>
+</section>
+<section class="symbol" id="GGUFCursor.stringBytes">
+<h3><span class="kind">method</span> GGUFCursor.stringBytes</h3>
+<pre class="signature"><code>public Bytes stringBytes()</code></pre>
+<p>Reads the length-prefixed string payload after checking its 64-bit length against the mapping and the byte-array limit.</p>
+</section>
+<section class="symbol" id="GGUFCursor.text">
+<h3><span class="kind">method</span> GGUFCursor.text</h3>
+<pre class="signature"><code>public string text()</code></pre>
+<p>A value string. A <code>string</code> ends at its first NUL, so bytes after an embedded NUL are dropped; a token that is not UTF-8 keeps its bytes.</p>
+</section>
+<section class="symbol" id="GGUFCursor.name">
+<h3><span class="kind">method</span> GGUFCursor.name</h3>
+<pre class="signature"><code>public string name(string what)</code></pre>
+<p>A key or a tensor name, which must be text.</p>
+</section>
+</section>
+<section class="symbol" id="GGUFHeader">
+<h2><span class="kind">class</span> GGUFHeader</h2>
+<pre class="signature"><code>class GGUFHeader</code></pre>
+<p>Validated GGUF tensor locations and metadata. Parsing the header does not upload tensor payloads to a GPU.</p>
+<h4>Example: Inspect a local model directory</h4>
+<pre class="example"><code>import Library.ML.GGUFHeader;
+
+var header = GGUFHeader.read(&quot;model.gguf&quot;);
+if (header.hasTensor(&quot;token_embd.weight&quot;)) { print(header.tensor(&quot;token_embd.weight&quot;).byteCount()); }</code></pre>
+<section class="symbol" id="GGUFHeader.version">
+<h3><span class="kind">method</span> GGUFHeader.version</h3>
+<pre class="signature"><code>public int version()</code></pre>
+<p>Returns the format version read from the file.</p>
+</section>
+<section class="symbol" id="GGUFHeader.alignment">
+<h3><span class="kind">method</span> GGUFHeader.alignment</h3>
+<pre class="signature"><code>public int alignment()</code></pre>
+<p>Returns the tensor data alignment in bytes.</p>
+</section>
+<section class="symbol" id="GGUFHeader.dataOffset">
+<h3><span class="kind">method</span> GGUFHeader.dataOffset</h3>
+<pre class="signature"><code>public long long dataOffset()</code></pre>
+<p>The file offset of the tensor data section.</p>
+</section>
+<section class="symbol" id="GGUFHeader.fileByteCount">
+<h3><span class="kind">method</span> GGUFHeader.fileByteCount</h3>
+<pre class="signature"><code>public long long fileByteCount()</code></pre>
+<p>Returns the size of the GGUF mapping in bytes.</p>
+</section>
+<section class="symbol" id="GGUFHeader.names">
+<h3><span class="kind">method</span> GGUFHeader.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names()</code></pre>
+<p>Tensor names in file order.</p>
+</section>
+<section class="symbol" id="GGUFHeader.hasTensor">
+<h3><span class="kind">method</span> GGUFHeader.hasTensor</h3>
+<pre class="signature"><code>public bool hasTensor(string name)</code></pre>
+<p>Reports whether the tensor directory contains the given name.</p>
+</section>
+<section class="symbol" id="GGUFHeader.tensor">
+<h3><span class="kind">method</span> GGUFHeader.tensor</h3>
+<pre class="signature"><code>public GGUFTensorInfo tensor(string name)</code></pre>
+<p>Looks up a named tensor directory entry. An unknown name throws.</p>
+</section>
+<section class="symbol" id="GGUFHeader.keys">
+<h3><span class="kind">method</span> GGUFHeader.keys</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; keys()</code></pre>
+<p>Metadata keys in file order.</p>
+</section>
+<section class="symbol" id="GGUFHeader.has">
+<h3><span class="kind">method</span> GGUFHeader.has</h3>
+<pre class="signature"><code>public bool has(string key)</code></pre>
+<p>Reports whether the metadata dictionary contains the key.</p>
+</section>
+<section class="symbol" id="GGUFHeader.value">
+<h3><span class="kind">method</span> GGUFHeader.value</h3>
+<pre class="signature"><code>public GGUFValue value(string key)</code></pre>
+<p>Returns the metadata value for the key. Throws when the key is absent.</p>
+</section>
+<section class="symbol" id="GGUFHeader.text">
+<h3><span class="kind">method</span> GGUFHeader.text</h3>
+<pre class="signature"><code>public string? text(string key)</code></pre>
+<p>The string under <code>key</code>, or null when it is absent or not a string.</p>
+</section>
+<section class="symbol" id="GGUFHeader.integer">
+<h3><span class="kind">method</span> GGUFHeader.integer</h3>
+<pre class="signature"><code>public long long integer(string key, long long fallback = 0LL)</code></pre>
+<p>The integer or boolean under <code>key</code>, or <code>fallback</code> when it is absent or of another type.</p>
+</section>
+<section class="symbol" id="GGUFHeader.number">
+<h3><span class="kind">method</span> GGUFHeader.number</h3>
+<pre class="signature"><code>public double number(string key, double fallback = 0.0)</code></pre>
+<p>The integer or float under <code>key</code>, or <code>fallback</code>.</p>
+</section>
+<section class="symbol" id="GGUFHeader.strings">
+<h3><span class="kind">method</span> GGUFHeader.strings</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; strings(string key)</code></pre>
+<p>The array of strings under <code>key</code>; empty when it is absent or not one.</p>
+</section>
+<section class="symbol" id="GGUFHeader.typeByteCount">
+<h3><span class="kind">method</span> GGUFHeader.typeByteCount</h3>
+<pre class="signature"><code>class long long typeByteCount(int type, long long elementCount)</code></pre>
+<p>Bytes that <code>elementCount</code> elements of a ggml type occupy, or -1 for a type this module cannot size. A block format stores whole blocks.</p>
+</section>
+<section class="symbol" id="GGUFHeader.typeName">
+<h3><span class="kind">method</span> GGUFHeader.typeName</h3>
+<pre class="signature"><code>class string typeName(int type)</code></pre>
+<p>Converts a ggml tensor type number to its format name for diagnostics.</p>
+</section>
+<section class="symbol" id="GGUFHeader.signExtend">
+<h3><span class="kind">method</span> GGUFHeader.signExtend</h3>
+<pre class="signature"><code>class long long signExtend(unsigned long long value, int bits)</code></pre>
+<p>Converts the low bits of an unsigned field to their signed value.</p>
+</section>
+<section class="symbol" id="GGUFHeader.readScalar">
+<h3><span class="kind">method</span> GGUFHeader.readScalar</h3>
+<pre class="signature"><code>class GGUFValue readScalar(GGUFCursor cursor, int kind, string path)</code></pre>
+<p>Decodes one scalar metadata value of the given GGUF type from the cursor.</p>
+</section>
+<section class="symbol" id="GGUFHeader.readValue">
+<h3><span class="kind">method</span> GGUFHeader.readValue</h3>
+<pre class="signature"><code>class GGUFValue readValue(GGUFCursor cursor, int kind, string path, int depth)</code></pre>
+<p>Decodes a typed scalar or homogeneous array, preserving its GGUF metadata tag.</p>
+</section>
+<section class="symbol" id="GGUFHeader.readMapped">
+<h3><span class="kind">method</span> GGUFHeader.readMapped</h3>
+<pre class="signature"><code>class GGUFHeader readMapped(MappedFile file, string path)</code></pre>
+<p>Reads and validates the header of an open mapped file.</p>
+</section>
+<section class="symbol" id="GGUFHeader.read">
+<h3><span class="kind">method</span> GGUFHeader.read</h3>
+<pre class="signature"><code>class GGUFHeader read(string path)</code></pre>
+<p>Maps <code>path</code>, reads its header and unmaps it.</p>
+</section>
+<section class="symbol" id="GGUFHeader.tensorBytes">
+<h3><span class="kind">method</span> GGUFHeader.tensorBytes</h3>
+<pre class="signature"><code>public Bytes tensorBytes(MappedFile file, string name)</code></pre>
+<p>A tensor's bytes, copied out of an open mapped file. Throws for a type this module cannot size and for a tensor larger than a Bytes (2 GiB).</p>
+</section>
+</section>
+<section class="symbol" id="GGUFQuantization">
+<h2><span class="kind">class</span> GGUFQuantization</h2>
+<pre class="signature"><code>class GGUFQuantization</code></pre>
+<p>The CPU decode of GGUF's <code>Q4_0</code> and <code>Q8_0</code> blocks: the reference the <code>dequantizeQ4</code> and <code>dequantizeQ8</code> kernels are tested against. Each weight is one float multiplication of a small integer by the block's scale, so the GPU result equals this one bit for bit.</p>
+<section class="symbol" id="GGUFQuantization.halfToFloat">
+<h3><span class="kind">method</span> GGUFQuantization.halfToFloat</h3>
+<pre class="signature"><code>class float halfToFloat(int bits)</code></pre>
+<p>The float an IEEE 754 binary16 bit pattern denotes.</p>
+</section>
+<section class="symbol" id="GGUFQuantization.requireBlocks">
+<h3><span class="kind">method</span> GGUFQuantization.requireBlocks</h3>
+<pre class="signature"><code>class void requireBlocks(Bytes blocks, int elementCount, int blockBytes, string format)</code></pre>
+<p>Checks the weight count and input byte count before decoding a quantized block sequence.</p>
+</section>
+<section class="symbol" id="GGUFQuantization.decodeQ4">
+<h3><span class="kind">method</span> GGUFQuantization.decodeQ4</h3>
+<pre class="signature"><code>@blocking(compute) class Array&lt;float&gt; decodeQ4(Bytes blocks, int elementCount)</code></pre>
+<p>Block b is 18 bytes at 18 * b: a little-endian half scale, then 16 bytes. Weight j of 0..15 is the low nibble of byte j minus 8, weight j + 16 its high nibble minus 8, each times the scale.</p>
+</section>
+<section class="symbol" id="GGUFQuantization.decodeQ8">
+<h3><span class="kind">method</span> GGUFQuantization.decodeQ8</h3>
+<pre class="signature"><code>@blocking(compute) class Array&lt;float&gt; decodeQ8(Bytes blocks, int elementCount)</code></pre>
+<p>Block b is 34 bytes at 34 * b: a little-endian half scale, then 32 signed bytes. Weight j is byte j times the scale.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

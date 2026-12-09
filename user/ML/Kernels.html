@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kernels · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Kernels</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.Kernels;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>GPU compute kernels for tensor arithmetic, reductions, training and packed weights. Tensor and Tape supply shapes, buffer bindings and workgroup counts.</p>
+<ul class="contents">
+<li><a href="#ML_BROADCAST_ADD"><code>ML_BROADCAST_ADD</code></a> <span class="kind">variable</span> Selects the sum of corresponding broadcast elements.</li>
+<li><a href="#ML_BROADCAST_SUBTRACT"><code>ML_BROADCAST_SUBTRACT</code></a> <span class="kind">variable</span> Selects the difference of corresponding broadcast elements.</li>
+<li><a href="#ML_BROADCAST_MULTIPLY"><code>ML_BROADCAST_MULTIPLY</code></a> <span class="kind">variable</span> Selects the product of corresponding broadcast elements.</li>
+<li><a href="#ML_BROADCAST_DIVIDE"><code>ML_BROADCAST_DIVIDE</code></a> <span class="kind">variable</span> Selects the quotient of corresponding broadcast elements.</li>
+<li><a href="#ML_BROADCAST_MAXIMUM"><code>ML_BROADCAST_MAXIMUM</code></a> <span class="kind">variable</span> Selects the larger value of corresponding broadcast elements.</li>
+<li><a href="#ML_BROADCAST_MINIMUM"><code>ML_BROADCAST_MINIMUM</code></a> <span class="kind">variable</span> Selects the smaller value of corresponding broadcast elements.</li>
+<li><a href="#ML_MAXIMUM_RANK"><code>ML_MAXIMUM_RANK</code></a> <span class="kind">variable</span> The most axes a strided or broadcast operand may have.</li>
+<li><a href="#BroadcastSettings"><code>BroadcastSettings</code></a> <span class="kind">struct</span> result[r] = left[l] op right[r'] for every element of the result shape, where each index is the operand's offset plus the element's coordinates times the operand's strides. A stretched axis has stride 0. The result may be a strided view too, which is how a copy lands inside a larger tensor. Axes beyond <code>rank</code> are ignored.</li>
+<li><a href="#broadcastBinary"><code>broadcastBinary</code></a> <span class="kind">function</span> Applies the selected arithmetic operation elementwise using the broadcast strides in the uniform settings.</li>
+<li><a href="#fillFloats"><code>fillFloats</code></a> <span class="kind">function</span> result = value everywhere: zeroed gradients and backward seeds. Not in the design's list; a buffer cannot be cleared inside a batch otherwise.</li>
+<li><a href="#scaleAdd"><code>scaleAdd</code></a> <span class="kind">function</span> result = input * scale + offset.</li>
+<li><a href="#accumulate"><code>accumulate</code></a> <span class="kind">function</span> target += scale * source.</li>
+<li><a href="#accumulateBits"><code>accumulateBits</code></a> <span class="kind">function</span> target += scale * the fixed-point accumulator of the element: <code>bits</code> holds two words per element.</li>
+<li><a href="#ReduceSettings"><code>ReduceSettings</code></a> <span class="kind">struct</span> The sum over the middle axis of an input read as [outer, axisLength, inner] from <code>inputOffset</code>, times <code>scale</code>, written contiguously from <code>resultOffset</code>: one invocation per (outer, inner) pair.</li>
+<li><a href="#reduceSum"><code>reduceSum</code></a> <span class="kind">function</span> Sums each selected axis slice into its output element.</li>
+<li><a href="#siluForward"><code>siluForward</code></a> <span class="kind">function</span> Applies the SiLU activation to each input element.</li>
+<li><a href="#siluBackward"><code>siluBackward</code></a> <span class="kind">function</span> Multiplies the upstream gradient by the SiLU derivative at each input.</li>
+<li><a href="#geluForward"><code>geluForward</code></a> <span class="kind">function</span> Applies the tanh approximation to GELU elementwise.</li>
+<li><a href="#geluBackward"><code>geluBackward</code></a> <span class="kind">function</span> Multiplies the upstream gradient by the derivative of the GELU approximation.</li>
+<li><a href="#NormSettings"><code>NormSettings</code></a> <span class="kind">struct</span> Row count, row width and numerical stability settings for row-wise kernels.</li>
+<li><a href="#rmsNormForward"><code>rmsNormForward</code></a> <span class="kind">function</span> y = x r w with r = 1 / sqrt(mean(x^2) + epsilon); inverseRms[row] = r.</li>
+<li><a href="#rmsNormBackward"><code>rmsNormBackward</code></a> <span class="kind">function</span> dx_j = r w_j g_j - x_j r^3 / n * sum_k(w_k g_k x_k); the weight gradient g_j x_j r is added into <code>weightGradientBits</code> (two words per weight).</li>
+<li><a href="#layerNormForward"><code>layerNormForward</code></a> <span class="kind">function</span> y = (x - mean) r w + b with r = 1 / sqrt(variance + epsilon); statistics[2 row] = mean and statistics[2 row + 1] = r.</li>
+<li><a href="#layerNormBackward"><code>layerNormBackward</code></a> <span class="kind">function</span> dx = r / n (n h - sum(h) - xhat sum(h xhat)) with h = g w. The weight and bias gradients are written per row (g xhat and g) for a later sum over rows, so no atomics are needed.</li>
+<li><a href="#RopeSettings"><code>RopeSettings</code></a> <span class="kind">struct</span> Rows of <code>width</code> values; a row's position is its index modulo <code>positions</code> plus <code>positionOffset</code>. <code>direction</code> is 1 to rotate and -1 to rotate back (the backward rule).</li>
+<li><a href="#ropeApply"><code>ropeApply</code></a> <span class="kind">function</span> Pair p rotates values (2i, 2i + 1) of row p / (width / 2), with i = p % (width / 2), by position * base^(-2i / width).</li>
+<li><a href="#softmaxForward"><code>softmaxForward</code></a> <span class="kind">function</span> Computes probabilities for each row of logits after subtracting the row maximum.</li>
+<li><a href="#softmaxBackward"><code>softmaxBackward</code></a> <span class="kind">function</span> dx = y (g - sum(g y)).</li>
+<li><a href="#crossEntropyForward"><code>crossEntropyForward</code></a> <span class="kind">function</span> rowLoss[row] = logsumexp(logits) - logits[target], and the row's softmax for the backward kernel.</li>
+<li><a href="#crossEntropyBackward"><code>crossEntropyBackward</code></a> <span class="kind">function</span> gradient = scale (softmax - onehot(target)); <code>scale</code> is the upstream gradient of the mean loss divided by the row count.</li>
+<li><a href="#EmbeddingSettings"><code>EmbeddingSettings</code></a> <span class="kind">struct</span> Dimensions for gathering token vectors from the embedding table.</li>
+<li><a href="#embeddingForward"><code>embeddingForward</code></a> <span class="kind">function</span> result[t, j] = table[tokens[t], j]; a token outside the vocabulary reads zero. One invocation per result element.</li>
+<li><a href="#embeddingBackward"><code>embeddingBackward</code></a> <span class="kind">function</span> table gradient[tokens[t], j] += upstream[t, j], in fixed point.</li>
+<li><a href="#AttentionSettings"><code>AttentionSettings</code></a> <span class="kind">struct</span> Query, key and value are contiguous [heads, length, width] (batch and head axes folded into <code>heads</code>), width at most 128. With <code>causal</code> set, query i sees key j when j &lt;= i + (keys - queries). <code>scale</code> is usually 1 / sqrt(width). rowStatistics holds, per (head, query), the log-sum-exp of the scaled scores in its first heads * queries elements, which the forward kernel writes, and in the next heads * queries the row sums of upstream * result, which the caller writes before the backward kernel.</li>
+<li><a href="#ML_ATTENTION_TILE"><code>ML_ATTENTION_TILE</code></a> <span class="kind">variable</span> The most queries and keys one tile holds, and the widest head.</li>
+<li><a href="#ML_ATTENTION_MAXIMUM_WIDTH"><code>ML_ATTENTION_MAXIMUM_WIDTH</code></a> <span class="kind">variable</span> Largest supported attention head width in the tiled attention kernel.</li>
+<li><a href="#attentionForward"><code>attentionForward</code></a> <span class="kind">function</span> Dispatched as dispatchGroups(ceil(queries / 16), heads, 1). Invocation (x, y) of a workgroup is query y of the tile; for scores it is key x of the key tile, and for the output it owns dimensions x, x + 16, ...</li>
+<li><a href="#attentionBackward"><code>attentionBackward</code></a> <span class="kind">function</span> Recomputes each tile's scores and probabilities. dQ is written directly (one workgroup owns each query row); dK and dV gather contributions from every query tile, so they are added in fixed point. Invocation (x, y) owns key keyStart + y of the tile and dimensions x, x + 16, ... for those sums.</li>
+<li><a href="#AdamSettings"><code>AdamSettings</code></a> <span class="kind">struct</span> One AdamW step's constants. <code>biasCorrection1</code> and <code>biasCorrection2</code> are 1 - beta1^t and 1 - beta2^t for step t. Declared here, beside its kernel; Library.ML.Optimizers fills it.</li>
+<li><a href="#adamStep"><code>adamStep</code></a> <span class="kind">function</span> One AdamW step with decoupled weight decay.</li>
+<li><a href="#sgdStep"><code>sgdStep</code></a> <span class="kind">function</span> velocity = momentum velocity + g; weights -= learningRate velocity.</li>
+<li><a href="#ML_SQUARE_SUM_PARTIALS"><code>ML_SQUARE_SUM_PARTIALS</code></a> <span class="kind">variable</span> The number of fixed-point partial sums gradientSquareSum spreads its additions over, and the factor each square is scaled by (2^-8, so the partials reach 2^39). The caller decodes the partials and multiplies their sum by 256.</li>
+<li><a href="#ML_SQUARE_SUM_SCALE"><code>ML_SQUARE_SUM_SCALE</code></a> <span class="kind">variable</span> Scales squared gradients before conversion to the fixed-point accumulator.</li>
+<li><a href="#gradientSquareSum"><code>gradientSquareSum</code></a> <span class="kind">function</span> partial[i % 256] += g_i^2 / 256, in fixed point: 512 words.</li>
+<li><a href="#floatToBFloat16"><code>floatToBFloat16</code></a> <span class="kind">function</span> Records each float as a rounded bfloat16 output element.</li>
+<li><a href="#bfloat16ToFloat"><code>bfloat16ToFloat</code></a> <span class="kind">function</span> Expands packed bfloat16 operands into single-precision output values.</li>
+<li><a href="#floatToFloat16"><code>floatToFloat16</code></a> <span class="kind">function</span> Converts single-precision inputs to packed IEEE binary16 values.</li>
+<li><a href="#float16ToFloat"><code>float16ToFloat</code></a> <span class="kind">function</span> Expands packed IEEE binary16 operands into single-precision output values.</li>
+<li><a href="#dequantizeQ4"><code>dequantizeQ4</code></a> <span class="kind">function</span> GGUF Q4_0: block b is 18 bytes at byte 18 b of the words: a little-endian half scale, then 16 bytes whose low nibbles are weights 0..15 and high nibbles weights 16..31, each minus 8. A weight is one multiplication by the scale, so the result equals the CPU decode bit for bit. Writes past the result's length (a final partial block) are discarded.</li>
+<li><a href="#dequantizeQ8"><code>dequantizeQ8</code></a> <span class="kind">function</span> GGUF Q8_0: block b is 34 bytes at byte 34 b: a half scale, then 32 signed bytes, each times the scale.</li>
+</ul>
+<section class="symbol" id="ML_BROADCAST_ADD">
+<h2><span class="kind">variable</span> ML_BROADCAST_ADD</h2>
+<pre class="signature"><code>const int ML_BROADCAST_ADD</code></pre>
+<p>Selects the sum of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_BROADCAST_SUBTRACT">
+<h2><span class="kind">variable</span> ML_BROADCAST_SUBTRACT</h2>
+<pre class="signature"><code>const int ML_BROADCAST_SUBTRACT</code></pre>
+<p>Selects the difference of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_BROADCAST_MULTIPLY">
+<h2><span class="kind">variable</span> ML_BROADCAST_MULTIPLY</h2>
+<pre class="signature"><code>const int ML_BROADCAST_MULTIPLY</code></pre>
+<p>Selects the product of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_BROADCAST_DIVIDE">
+<h2><span class="kind">variable</span> ML_BROADCAST_DIVIDE</h2>
+<pre class="signature"><code>const int ML_BROADCAST_DIVIDE</code></pre>
+<p>Selects the quotient of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_BROADCAST_MAXIMUM">
+<h2><span class="kind">variable</span> ML_BROADCAST_MAXIMUM</h2>
+<pre class="signature"><code>const int ML_BROADCAST_MAXIMUM</code></pre>
+<p>Selects the larger value of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_BROADCAST_MINIMUM">
+<h2><span class="kind">variable</span> ML_BROADCAST_MINIMUM</h2>
+<pre class="signature"><code>const int ML_BROADCAST_MINIMUM</code></pre>
+<p>Selects the smaller value of corresponding broadcast elements.</p>
+</section>
+<section class="symbol" id="ML_MAXIMUM_RANK">
+<h2><span class="kind">variable</span> ML_MAXIMUM_RANK</h2>
+<pre class="signature"><code>const int ML_MAXIMUM_RANK</code></pre>
+<p>The most axes a strided or broadcast operand may have.</p>
+</section>
+<section class="symbol" id="BroadcastSettings">
+<h2><span class="kind">struct</span> BroadcastSettings</h2>
+<pre class="signature"><code>struct BroadcastSettings</code></pre>
+<p>result[r] = left[l] op right[r'] for every element of the result shape, where each index is the operand's offset plus the element's coordinates times the operand's strides. A stretched axis has stride 0. The result may be a strided view too, which is how a copy lands inside a larger tensor. Axes beyond <code>rank</code> are ignored.</p>
+<section class="symbol" id="BroadcastSettings.rank">
+<h3><span class="kind">field</span> BroadcastSettings.rank</h3>
+<pre class="signature"><code>int rank</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.operation">
+<h3><span class="kind">field</span> BroadcastSettings.operation</h3>
+<pre class="signature"><code>int operation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.resultShape">
+<h3><span class="kind">field</span> BroadcastSettings.resultShape</h3>
+<pre class="signature"><code>int resultShape[6]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.resultStrides">
+<h3><span class="kind">field</span> BroadcastSettings.resultStrides</h3>
+<pre class="signature"><code>int resultStrides[6]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.leftStrides">
+<h3><span class="kind">field</span> BroadcastSettings.leftStrides</h3>
+<pre class="signature"><code>int leftStrides[6]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.rightStrides">
+<h3><span class="kind">field</span> BroadcastSettings.rightStrides</h3>
+<pre class="signature"><code>int rightStrides[6]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.resultOffset">
+<h3><span class="kind">field</span> BroadcastSettings.resultOffset</h3>
+<pre class="signature"><code>int resultOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.leftOffset">
+<h3><span class="kind">field</span> BroadcastSettings.leftOffset</h3>
+<pre class="signature"><code>int leftOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BroadcastSettings.rightOffset">
+<h3><span class="kind">field</span> BroadcastSettings.rightOffset</h3>
+<pre class="signature"><code>int rightOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="broadcastBinary">
+<h2><span class="kind">function</span> broadcastBinary</h2>
+<pre class="signature"><code>@gpu(compute) void broadcastBinary(ElementIndex element, BroadcastSettings settings, ReadBuffer&lt;float&gt; left, ReadBuffer&lt;float&gt; right, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Applies the selected arithmetic operation elementwise using the broadcast strides in the uniform settings.</p>
+</section>
+<section class="symbol" id="fillFloats">
+<h2><span class="kind">function</span> fillFloats</h2>
+<pre class="signature"><code>@gpu(compute) void fillFloats(ElementIndex element, float value, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>result = value everywhere: zeroed gradients and backward seeds. Not in the design's list; a buffer cannot be cleared inside a batch otherwise.</p>
+</section>
+<section class="symbol" id="scaleAdd">
+<h2><span class="kind">function</span> scaleAdd</h2>
+<pre class="signature"><code>@gpu(compute) void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>result = input * scale + offset.</p>
+</section>
+<section class="symbol" id="accumulate">
+<h2><span class="kind">function</span> accumulate</h2>
+<pre class="signature"><code>@gpu(compute) void accumulate(ElementIndex element, float scale, ReadBuffer&lt;float&gt; source, ReadWriteBuffer&lt;float&gt; target)</code></pre>
+<p>target += scale * source.</p>
+</section>
+<section class="symbol" id="accumulateBits">
+<h2><span class="kind">function</span> accumulateBits</h2>
+<pre class="signature"><code>@gpu(compute) void accumulateBits(ElementIndex element, float scale, ReadBuffer&lt;uint&gt; bits, ReadWriteBuffer&lt;float&gt; target)</code></pre>
+<p>target += scale * the fixed-point accumulator of the element: <code>bits</code> holds two words per element.</p>
+</section>
+<section class="symbol" id="ReduceSettings">
+<h2><span class="kind">struct</span> ReduceSettings</h2>
+<pre class="signature"><code>struct ReduceSettings</code></pre>
+<p>The sum over the middle axis of an input read as [outer, axisLength, inner] from <code>inputOffset</code>, times <code>scale</code>, written contiguously from <code>resultOffset</code>: one invocation per (outer, inner) pair.</p>
+<section class="symbol" id="ReduceSettings.outer">
+<h3><span class="kind">field</span> ReduceSettings.outer</h3>
+<pre class="signature"><code>int outer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ReduceSettings.axisLength">
+<h3><span class="kind">field</span> ReduceSettings.axisLength</h3>
+<pre class="signature"><code>int axisLength</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ReduceSettings.inner">
+<h3><span class="kind">field</span> ReduceSettings.inner</h3>
+<pre class="signature"><code>int inner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ReduceSettings.inputOffset">
+<h3><span class="kind">field</span> ReduceSettings.inputOffset</h3>
+<pre class="signature"><code>int inputOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ReduceSettings.resultOffset">
+<h3><span class="kind">field</span> ReduceSettings.resultOffset</h3>
+<pre class="signature"><code>int resultOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ReduceSettings.scale">
+<h3><span class="kind">field</span> ReduceSettings.scale</h3>
+<pre class="signature"><code>float scale</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="reduceSum">
+<h2><span class="kind">function</span> reduceSum</h2>
+<pre class="signature"><code>@gpu(compute) void reduceSum(ElementIndex element, ReduceSettings settings, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Sums each selected axis slice into its output element.</p>
+</section>
+<section class="symbol" id="siluForward">
+<h2><span class="kind">function</span> siluForward</h2>
+<pre class="signature"><code>@gpu(compute) void siluForward(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Applies the SiLU activation to each input element.</p>
+</section>
+<section class="symbol" id="siluBackward">
+<h2><span class="kind">function</span> siluBackward</h2>
+<pre class="signature"><code>@gpu(compute) void siluBackward(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; gradient)</code></pre>
+<p>Multiplies the upstream gradient by the SiLU derivative at each input.</p>
+</section>
+<section class="symbol" id="geluForward">
+<h2><span class="kind">function</span> geluForward</h2>
+<pre class="signature"><code>@gpu(compute) void geluForward(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Applies the tanh approximation to GELU elementwise.</p>
+</section>
+<section class="symbol" id="geluBackward">
+<h2><span class="kind">function</span> geluBackward</h2>
+<pre class="signature"><code>@gpu(compute) void geluBackward(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; gradient)</code></pre>
+<p>Multiplies the upstream gradient by the derivative of the GELU approximation.</p>
+</section>
+<section class="symbol" id="NormSettings">
+<h2><span class="kind">struct</span> NormSettings</h2>
+<pre class="signature"><code>struct NormSettings</code></pre>
+<p>Row count, row width and numerical stability settings for row-wise kernels.</p>
+<section class="symbol" id="NormSettings.rowLength">
+<h3><span class="kind">field</span> NormSettings.rowLength</h3>
+<pre class="signature"><code>int rowLength</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NormSettings.rowCount">
+<h3><span class="kind">field</span> NormSettings.rowCount</h3>
+<pre class="signature"><code>int rowCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NormSettings.epsilon">
+<h3><span class="kind">field</span> NormSettings.epsilon</h3>
+<pre class="signature"><code>float epsilon</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="rmsNormForward">
+<h2><span class="kind">function</span> rmsNormForward</h2>
+<pre class="signature"><code>@gpu(compute) void rmsNormForward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; weight, ReadWriteBuffer&lt;float&gt; result, ReadWriteBuffer&lt;float&gt; inverseRms)</code></pre>
+<p>y = x r w with r = 1 / sqrt(mean(x^2) + epsilon); inverseRms[row] = r.</p>
+</section>
+<section class="symbol" id="rmsNormBackward">
+<h2><span class="kind">function</span> rmsNormBackward</h2>
+<pre class="signature"><code>@gpu(compute) void rmsNormBackward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; weight, ReadBuffer&lt;float&gt; inverseRms, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; inputGradient, ReadWriteBuffer&lt;Atomic&lt;uint&gt;&gt; weightGradientBits)</code></pre>
+<p>dx_j = r w_j g_j - x_j r^3 / n * sum_k(w_k g_k x_k); the weight gradient g_j x_j r is added into <code>weightGradientBits</code> (two words per weight).</p>
+</section>
+<section class="symbol" id="layerNormForward">
+<h2><span class="kind">function</span> layerNormForward</h2>
+<pre class="signature"><code>@gpu(compute) void layerNormForward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; weight, ReadBuffer&lt;float&gt; bias, ReadWriteBuffer&lt;float&gt; result, ReadWriteBuffer&lt;float&gt; statistics)</code></pre>
+<p>y = (x - mean) r w + b with r = 1 / sqrt(variance + epsilon); statistics[2 row] = mean and statistics[2 row + 1] = r.</p>
+</section>
+<section class="symbol" id="layerNormBackward">
+<h2><span class="kind">function</span> layerNormBackward</h2>
+<pre class="signature"><code>@gpu(compute) void layerNormBackward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; input, ReadBuffer&lt;float&gt; weight, ReadBuffer&lt;float&gt; statistics, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; inputGradient, ReadWriteBuffer&lt;float&gt; rowWeightGradient, ReadWriteBuffer&lt;float&gt; rowBiasGradient)</code></pre>
+<p>dx = r / n (n h - sum(h) - xhat sum(h xhat)) with h = g w. The weight and bias gradients are written per row (g xhat and g) for a later sum over rows, so no atomics are needed.</p>
+</section>
+<section class="symbol" id="RopeSettings">
+<h2><span class="kind">struct</span> RopeSettings</h2>
+<pre class="signature"><code>struct RopeSettings</code></pre>
+<p>Rows of <code>width</code> values; a row's position is its index modulo <code>positions</code> plus <code>positionOffset</code>. <code>direction</code> is 1 to rotate and -1 to rotate back (the backward rule).</p>
+<section class="symbol" id="RopeSettings.width">
+<h3><span class="kind">field</span> RopeSettings.width</h3>
+<pre class="signature"><code>int width</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RopeSettings.positions">
+<h3><span class="kind">field</span> RopeSettings.positions</h3>
+<pre class="signature"><code>int positions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RopeSettings.positionOffset">
+<h3><span class="kind">field</span> RopeSettings.positionOffset</h3>
+<pre class="signature"><code>int positionOffset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RopeSettings.base">
+<h3><span class="kind">field</span> RopeSettings.base</h3>
+<pre class="signature"><code>float base</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RopeSettings.direction">
+<h3><span class="kind">field</span> RopeSettings.direction</h3>
+<pre class="signature"><code>float direction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ropeApply">
+<h2><span class="kind">function</span> ropeApply</h2>
+<pre class="signature"><code>@gpu(compute) void ropeApply(ElementIndex pair, RopeSettings settings, ReadWriteBuffer&lt;float&gt; values)</code></pre>
+<p>Pair p rotates values (2i, 2i + 1) of row p / (width / 2), with i = p % (width / 2), by position * base^(-2i / width).</p>
+</section>
+<section class="symbol" id="softmaxForward">
+<h2><span class="kind">function</span> softmaxForward</h2>
+<pre class="signature"><code>@gpu(compute) void softmaxForward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; logits, ReadWriteBuffer&lt;float&gt; probabilities)</code></pre>
+<p>Computes probabilities for each row of logits after subtracting the row maximum.</p>
+</section>
+<section class="symbol" id="softmaxBackward">
+<h2><span class="kind">function</span> softmaxBackward</h2>
+<pre class="signature"><code>@gpu(compute) void softmaxBackward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; probabilities, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; gradient)</code></pre>
+<p>dx = y (g - sum(g y)).</p>
+</section>
+<section class="symbol" id="crossEntropyForward">
+<h2><span class="kind">function</span> crossEntropyForward</h2>
+<pre class="signature"><code>@gpu(compute) void crossEntropyForward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; logits, ReadBuffer&lt;int&gt; targets, ReadWriteBuffer&lt;float&gt; rowLoss, ReadWriteBuffer&lt;float&gt; probabilities)</code></pre>
+<p>rowLoss[row] = logsumexp(logits) - logits[target], and the row's softmax for the backward kernel.</p>
+</section>
+<section class="symbol" id="crossEntropyBackward">
+<h2><span class="kind">function</span> crossEntropyBackward</h2>
+<pre class="signature"><code>@gpu(compute) void crossEntropyBackward(ElementIndex row, NormSettings settings, ReadBuffer&lt;float&gt; probabilities, ReadBuffer&lt;int&gt; targets, float scale, ReadWriteBuffer&lt;float&gt; gradient)</code></pre>
+<p>gradient = scale (softmax - onehot(target)); <code>scale</code> is the upstream gradient of the mean loss divided by the row count.</p>
+</section>
+<section class="symbol" id="EmbeddingSettings">
+<h2><span class="kind">struct</span> EmbeddingSettings</h2>
+<pre class="signature"><code>struct EmbeddingSettings</code></pre>
+<p>Dimensions for gathering token vectors from the embedding table.</p>
+<section class="symbol" id="EmbeddingSettings.tokenCount">
+<h3><span class="kind">field</span> EmbeddingSettings.tokenCount</h3>
+<pre class="signature"><code>int tokenCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EmbeddingSettings.width">
+<h3><span class="kind">field</span> EmbeddingSettings.width</h3>
+<pre class="signature"><code>int width</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="EmbeddingSettings.vocabulary">
+<h3><span class="kind">field</span> EmbeddingSettings.vocabulary</h3>
+<pre class="signature"><code>int vocabulary</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="embeddingForward">
+<h2><span class="kind">function</span> embeddingForward</h2>
+<pre class="signature"><code>@gpu(compute) void embeddingForward(ElementIndex element, EmbeddingSettings settings, ReadBuffer&lt;float&gt; table, ReadBuffer&lt;int&gt; tokens, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>result[t, j] = table[tokens[t], j]; a token outside the vocabulary reads zero. One invocation per result element.</p>
+</section>
+<section class="symbol" id="embeddingBackward">
+<h2><span class="kind">function</span> embeddingBackward</h2>
+<pre class="signature"><code>@gpu(compute) void embeddingBackward(ElementIndex element, EmbeddingSettings settings, ReadBuffer&lt;int&gt; tokens, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;Atomic&lt;uint&gt;&gt; tableGradientBits)</code></pre>
+<p>table gradient[tokens[t], j] += upstream[t, j], in fixed point.</p>
+</section>
+<section class="symbol" id="AttentionSettings">
+<h2><span class="kind">struct</span> AttentionSettings</h2>
+<pre class="signature"><code>struct AttentionSettings</code></pre>
+<p>Query, key and value are contiguous [heads, length, width] (batch and head axes folded into <code>heads</code>), width at most 128. With <code>causal</code> set, query i sees key j when j &lt;= i + (keys - queries). <code>scale</code> is usually 1 / sqrt(width). rowStatistics holds, per (head, query), the log-sum-exp of the scaled scores in its first heads * queries elements, which the forward kernel writes, and in the next heads * queries the row sums of upstream * result, which the caller writes before the backward kernel.</p>
+<section class="symbol" id="AttentionSettings.heads">
+<h3><span class="kind">field</span> AttentionSettings.heads</h3>
+<pre class="signature"><code>int heads</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AttentionSettings.queries">
+<h3><span class="kind">field</span> AttentionSettings.queries</h3>
+<pre class="signature"><code>int queries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AttentionSettings.keys">
+<h3><span class="kind">field</span> AttentionSettings.keys</h3>
+<pre class="signature"><code>int keys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AttentionSettings.width">
+<h3><span class="kind">field</span> AttentionSettings.width</h3>
+<pre class="signature"><code>int width</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AttentionSettings.causal">
+<h3><span class="kind">field</span> AttentionSettings.causal</h3>
+<pre class="signature"><code>int causal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AttentionSettings.scale">
+<h3><span class="kind">field</span> AttentionSettings.scale</h3>
+<pre class="signature"><code>float scale</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ML_ATTENTION_TILE">
+<h2><span class="kind">variable</span> ML_ATTENTION_TILE</h2>
+<pre class="signature"><code>const int ML_ATTENTION_TILE</code></pre>
+<p>The most queries and keys one tile holds, and the widest head.</p>
+</section>
+<section class="symbol" id="ML_ATTENTION_MAXIMUM_WIDTH">
+<h2><span class="kind">variable</span> ML_ATTENTION_MAXIMUM_WIDTH</h2>
+<pre class="signature"><code>const int ML_ATTENTION_MAXIMUM_WIDTH</code></pre>
+<p>Largest supported attention head width in the tiled attention kernel.</p>
+</section>
+<section class="symbol" id="attentionForward">
+<h2><span class="kind">function</span> attentionForward</h2>
+<pre class="signature"><code>@gpu(compute, workgroup = [16, 16, 1]) void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer&lt;float&gt; query, ReadBuffer&lt;float&gt; key, ReadBuffer&lt;float&gt; value, ReadWriteBuffer&lt;float&gt; result, ReadWriteBuffer&lt;float&gt; rowStatistics, SharedMemory&lt;float, 256&gt; tile)</code></pre>
+<p>Dispatched as dispatchGroups(ceil(queries / 16), heads, 1). Invocation (x, y) of a workgroup is query y of the tile; for scores it is key x of the key tile, and for the output it owns dimensions x, x + 16, ...</p>
+</section>
+<section class="symbol" id="attentionBackward">
+<h2><span class="kind">function</span> attentionBackward</h2>
+<pre class="signature"><code>@gpu(compute, workgroup = [16, 16, 1]) void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer&lt;float&gt; query, ReadBuffer&lt;float&gt; key, ReadBuffer&lt;float&gt; value, ReadBuffer&lt;float&gt; rowStatistics, ReadBuffer&lt;float&gt; upstream, ReadWriteBuffer&lt;float&gt; queryGradient, ReadWriteBuffer&lt;Atomic&lt;uint&gt;&gt; keyGradientBits, ReadWriteBuffer&lt;Atomic&lt;uint&gt;&gt; valueGradientBits, SharedMemory&lt;float, 256&gt; tile)</code></pre>
+<p>Recomputes each tile's scores and probabilities. dQ is written directly (one workgroup owns each query row); dK and dV gather contributions from every query tile, so they are added in fixed point. Invocation (x, y) owns key keyStart + y of the tile and dimensions x, x + 16, ... for those sums.</p>
+</section>
+<section class="symbol" id="AdamSettings">
+<h2><span class="kind">struct</span> AdamSettings</h2>
+<pre class="signature"><code>struct AdamSettings</code></pre>
+<p>One AdamW step's constants. <code>biasCorrection1</code> and <code>biasCorrection2</code> are 1 - beta1^t and 1 - beta2^t for step t. Declared here, beside its kernel; Library.ML.Optimizers fills it.</p>
+<section class="symbol" id="AdamSettings.learningRate">
+<h3><span class="kind">field</span> AdamSettings.learningRate</h3>
+<pre class="signature"><code>float learningRate</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.beta1">
+<h3><span class="kind">field</span> AdamSettings.beta1</h3>
+<pre class="signature"><code>float beta1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.beta2">
+<h3><span class="kind">field</span> AdamSettings.beta2</h3>
+<pre class="signature"><code>float beta2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.epsilon">
+<h3><span class="kind">field</span> AdamSettings.epsilon</h3>
+<pre class="signature"><code>float epsilon</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.weightDecay">
+<h3><span class="kind">field</span> AdamSettings.weightDecay</h3>
+<pre class="signature"><code>float weightDecay</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.biasCorrection1">
+<h3><span class="kind">field</span> AdamSettings.biasCorrection1</h3>
+<pre class="signature"><code>float biasCorrection1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="AdamSettings.biasCorrection2">
+<h3><span class="kind">field</span> AdamSettings.biasCorrection2</h3>
+<pre class="signature"><code>float biasCorrection2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="adamStep">
+<h2><span class="kind">function</span> adamStep</h2>
+<pre class="signature"><code>@gpu(compute) void adamStep(ElementIndex element, AdamSettings settings, ReadBuffer&lt;float&gt; gradients, ReadWriteBuffer&lt;float&gt; weights, ReadWriteBuffer&lt;float&gt; firstMoment, ReadWriteBuffer&lt;float&gt; secondMoment)</code></pre>
+<p>One AdamW step with decoupled weight decay.</p>
+</section>
+<section class="symbol" id="sgdStep">
+<h2><span class="kind">function</span> sgdStep</h2>
+<pre class="signature"><code>@gpu(compute) void sgdStep(ElementIndex element, float learningRate, float momentum, ReadBuffer&lt;float&gt; gradients, ReadWriteBuffer&lt;float&gt; weights, ReadWriteBuffer&lt;float&gt; velocity)</code></pre>
+<p>velocity = momentum velocity + g; weights -= learningRate velocity.</p>
+</section>
+<section class="symbol" id="ML_SQUARE_SUM_PARTIALS">
+<h2><span class="kind">variable</span> ML_SQUARE_SUM_PARTIALS</h2>
+<pre class="signature"><code>const int ML_SQUARE_SUM_PARTIALS</code></pre>
+<p>The number of fixed-point partial sums gradientSquareSum spreads its additions over, and the factor each square is scaled by (2^-8, so the partials reach 2^39). The caller decodes the partials and multiplies their sum by 256.</p>
+</section>
+<section class="symbol" id="ML_SQUARE_SUM_SCALE">
+<h2><span class="kind">variable</span> ML_SQUARE_SUM_SCALE</h2>
+<pre class="signature"><code>const float ML_SQUARE_SUM_SCALE</code></pre>
+<p>Scales squared gradients before conversion to the fixed-point accumulator.</p>
+</section>
+<section class="symbol" id="gradientSquareSum">
+<h2><span class="kind">function</span> gradientSquareSum</h2>
+<pre class="signature"><code>@gpu(compute) void gradientSquareSum(ElementIndex element, ReadBuffer&lt;float&gt; gradients, ReadWriteBuffer&lt;Atomic&lt;uint&gt;&gt; partialSumBits)</code></pre>
+<p>partial[i % 256] += g_i^2 / 256, in fixed point: 512 words.</p>
+</section>
+<section class="symbol" id="floatToBFloat16">
+<h2><span class="kind">function</span> floatToBFloat16</h2>
+<pre class="signature"><code>@gpu(compute) void floatToBFloat16(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;BFloat16&gt; result)</code></pre>
+<p>Records each float as a rounded bfloat16 output element.</p>
+</section>
+<section class="symbol" id="bfloat16ToFloat">
+<h2><span class="kind">function</span> bfloat16ToFloat</h2>
+<pre class="signature"><code>@gpu(compute) void bfloat16ToFloat(ElementIndex element, ReadBuffer&lt;BFloat16&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Expands packed bfloat16 operands into single-precision output values.</p>
+</section>
+<section class="symbol" id="floatToFloat16">
+<h2><span class="kind">function</span> floatToFloat16</h2>
+<pre class="signature"><code>@gpu(compute) void floatToFloat16(ElementIndex element, ReadBuffer&lt;float&gt; input, ReadWriteBuffer&lt;Float16&gt; result)</code></pre>
+<p>Converts single-precision inputs to packed IEEE binary16 values.</p>
+</section>
+<section class="symbol" id="float16ToFloat">
+<h2><span class="kind">function</span> float16ToFloat</h2>
+<pre class="signature"><code>@gpu(compute) void float16ToFloat(ElementIndex element, ReadBuffer&lt;Float16&gt; input, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>Expands packed IEEE binary16 operands into single-precision output values.</p>
+</section>
+<section class="symbol" id="dequantizeQ4">
+<h2><span class="kind">function</span> dequantizeQ4</h2>
+<pre class="signature"><code>@gpu(compute) void dequantizeQ4(ElementIndex block, ReadBuffer&lt;uint&gt; blocks, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>GGUF Q4_0: block b is 18 bytes at byte 18 b of the words: a little-endian half scale, then 16 bytes whose low nibbles are weights 0..15 and high nibbles weights 16..31, each minus 8. A weight is one multiplication by the scale, so the result equals the CPU decode bit for bit. Writes past the result's length (a final partial block) are discarded.</p>
+</section>
+<section class="symbol" id="dequantizeQ8">
+<h2><span class="kind">function</span> dequantizeQ8</h2>
+<pre class="signature"><code>@gpu(compute) void dequantizeQ8(ElementIndex block, ReadBuffer&lt;uint&gt; blocks, ReadWriteBuffer&lt;float&gt; result)</code></pre>
+<p>GGUF Q8_0: block b is 34 bytes at byte 34 b: a half scale, then 32 signed bytes, each times the scale.</p>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

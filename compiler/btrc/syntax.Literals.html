@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>syntax.Literals · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>syntax.Literals</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Source literal semantics, range checks, and strict-C11 spelling conversion.</p>
+<ul class="contents">
+<li><a href="#IntegerLiteralInfo"><code>IntegerLiteralInfo</code></a> <span class="kind">class</span> Parsed fields of a source integer literal.</li>
+<li><a href="#IntegerLiteral"><code>IntegerLiteral</code></a> <span class="kind">class</span> Evaluates source integer literals under C11 typing rules and formats them as C11.</li>
+<li><a href="#FloatLiteral"><code>FloatLiteral</code></a> <span class="kind">class</span> Evaluates source floating-point literals under C11 binary32 and binary64 rules.</li>
+<li><a href="#CharacterLiteralInfo"><code>CharacterLiteralInfo</code></a> <span class="kind">class</span> Decoded value of a source character literal.</li>
+<li><a href="#CharacterLiteral"><code>CharacterLiteral</code></a> <span class="kind">class</span> Decodes single-character, escape, octal, and hex character literals.</li>
+<li><a href="#StringLiteral"><code>StringLiteral</code></a> <span class="kind">class</span> Formats decoded string text as an escaped C11 string literal.</li>
+<li><a href="#StringConstant"><code>StringConstant</code></a> <span class="kind">class</span> Decodes and splits adjacent string-literal pieces per C translation phases 5 and 6.</li>
+</ul>
+<section class="symbol" id="IntegerLiteralInfo">
+<h2><span class="kind">class</span> IntegerLiteralInfo</h2>
+<pre class="signature"><code>class IntegerLiteralInfo</code></pre>
+<p>Parsed fields of a source integer literal.</p>
+<section class="symbol" id="IntegerLiteralInfo.valid">
+<h3><span class="kind">field</span> IntegerLiteralInfo.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteralInfo.magnitude">
+<h3><span class="kind">field</span> IntegerLiteralInfo.magnitude</h3>
+<pre class="signature"><code>public unsigned long long magnitude</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteralInfo.suffix">
+<h3><span class="kind">field</span> IntegerLiteralInfo.suffix</h3>
+<pre class="signature"><code>public string suffix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteralInfo.decimal">
+<h3><span class="kind">field</span> IntegerLiteralInfo.decimal</h3>
+<pre class="signature"><code>public bool decimal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteralInfo.IntegerLiteralInfo">
+<h3><span class="kind">constructor</span> IntegerLiteralInfo.IntegerLiteralInfo</h3>
+<pre class="signature"><code>public IntegerLiteralInfo(bool valid, unsigned long long magnitude, string suffix, bool decimal)</code></pre>
+<p>Creates parsed integer-literal metadata.</p>
+</section>
+</section>
+<section class="symbol" id="IntegerLiteral">
+<h2><span class="kind">class</span> IntegerLiteral</h2>
+<pre class="signature"><code>class IntegerLiteral</code></pre>
+<p>Evaluates source integer literals under C11 typing rules and formats them as C11.</p>
+<section class="symbol" id="IntegerLiteral.raw">
+<h3><span class="kind">field</span> IntegerLiteral.raw</h3>
+<pre class="signature"><code>private string raw</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.detailsValue">
+<h3><span class="kind">field</span> IntegerLiteral.detailsValue</h3>
+<pre class="signature"><code>private IntegerLiteralInfo detailsValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.IntegerLiteral">
+<h3><span class="kind">constructor</span> IntegerLiteral.IntegerLiteral</h3>
+<pre class="signature"><code>public IntegerLiteral(string raw)</code></pre>
+<p>Parses <code>raw</code> into magnitude, radix, and suffix metadata.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.suffixCharacter">
+<h3><span class="kind">method</span> IntegerLiteral.suffixCharacter</h3>
+<pre class="signature"><code>private bool suffixCharacter(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.digitValue">
+<h3><span class="kind">method</span> IntegerLiteral.digitValue</h3>
+<pre class="signature"><code>private int digitValue(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.parseInfo">
+<h3><span class="kind">method</span> IntegerLiteral.parseInfo</h3>
+<pre class="signature"><code>private IntegerLiteralInfo parseInfo()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.signedMaximum">
+<h3><span class="kind">method</span> IntegerLiteral.signedMaximum</h3>
+<pre class="signature"><code>class unsigned long long signedMaximum(int bits)</code></pre>
+<p>Returns the largest value of a signed C integer type <code>bits</code> wide (<code>1 &lt;= bits &lt;= 64</code>).</p>
+</section>
+<section class="symbol" id="IntegerLiteral.unsignedMaximum">
+<h3><span class="kind">method</span> IntegerLiteral.unsignedMaximum</h3>
+<pre class="signature"><code>class unsigned long long unsignedMaximum(int bits)</code></pre>
+<p>Returns the largest value of an unsigned C integer type <code>bits</code> wide (<code>1 &lt;= bits &lt;= 64</code>).</p>
+</section>
+<section class="symbol" id="IntegerLiteral.representable">
+<h3><span class="kind">method</span> IntegerLiteral.representable</h3>
+<pre class="signature"><code>public bool representable()</code></pre>
+<p>Reports whether at least one C11 integer candidate type holds the literal.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.typeName">
+<h3><span class="kind">method</span> IntegerLiteral.typeName</h3>
+<pre class="signature"><code>public string typeName(int longBits)</code></pre>
+<p>Returns the first C11 integer type holding the literal for a target with <code>longBits</code>-wide <code>long</code>, or <code>&quot;&quot;</code>.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.storedValue">
+<h3><span class="kind">method</span> IntegerLiteral.storedValue</h3>
+<pre class="signature"><code>public int storedValue()</code></pre>
+<p>Returns the literal's value when it fits in <code>int</code>, or <code>0</code> otherwise.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.details">
+<h3><span class="kind">method</span> IntegerLiteral.details</h3>
+<pre class="signature"><code>public IntegerLiteralInfo details()</code></pre>
+<p>Returns the parsed <code>IntegerLiteralInfo</code> for this literal.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.binaryDigitsAsHex">
+<h3><span class="kind">method</span> IntegerLiteral.binaryDigitsAsHex</h3>
+<pre class="signature"><code>private string binaryDigitsAsHex(string digits)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IntegerLiteral.cSource">
+<h3><span class="kind">method</span> IntegerLiteral.cSource</h3>
+<pre class="signature"><code>public string cSource(int storedValue)</code></pre>
+<p>Formats the literal as strict C11, rewriting <code>0b</code> to hex and <code>0o</code> to leading-zero octal.</p>
+</section>
+</section>
+<section class="symbol" id="FloatLiteral">
+<h2><span class="kind">class</span> FloatLiteral</h2>
+<pre class="signature"><code>class FloatLiteral</code></pre>
+<p>Evaluates source floating-point literals under C11 binary32 and binary64 rules.</p>
+<section class="symbol" id="FloatLiteral.raw">
+<h3><span class="kind">field</span> FloatLiteral.raw</h3>
+<pre class="signature"><code>private string raw</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FloatLiteral.FloatLiteral">
+<h3><span class="kind">constructor</span> FloatLiteral.FloatLiteral</h3>
+<pre class="signature"><code>public FloatLiteral(string raw)</code></pre>
+<p>Creates a floating-point literal wrapper for <code>raw</code>.</p>
+</section>
+<section class="symbol" id="FloatLiteral.numericBody">
+<h3><span class="kind">method</span> FloatLiteral.numericBody</h3>
+<pre class="signature"><code>public string numericBody()</code></pre>
+<p>Returns the literal spelling without a trailing <code>f</code> or <code>F</code> suffix.</p>
+</section>
+<section class="symbol" id="FloatLiteral.doubleValue">
+<h3><span class="kind">method</span> FloatLiteral.doubleValue</h3>
+<pre class="signature"><code>public double doubleValue()</code></pre>
+<p>Parses the literal spelling as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="FloatLiteral.typedValue">
+<h3><span class="kind">method</span> FloatLiteral.typedValue</h3>
+<pre class="signature"><code>public double typedValue()</code></pre>
+<p>Returns the literal rounded once to its C type (<code>float</code> or <code>double</code>, C11 6.4.4.2p4).</p>
+</section>
+<section class="symbol" id="FloatLiteral.hasNonzeroSignificand">
+<h3><span class="kind">method</span> FloatLiteral.hasNonzeroSignificand</h3>
+<pre class="signature"><code>private bool hasNonzeroSignificand()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FloatLiteral.narrow">
+<h3><span class="kind">method</span> FloatLiteral.narrow</h3>
+<pre class="signature"><code>private bool narrow()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FloatLiteral.compareMagnitude">
+<h3><span class="kind">method</span> FloatLiteral.compareMagnitude</h3>
+<pre class="signature"><code>private int compareMagnitude(string digits, long long exponent)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FloatLiteral.narrowingProblem">
+<h3><span class="kind">method</span> FloatLiteral.narrowingProblem</h3>
+<pre class="signature"><code>public string narrowingProblem(double value)</code></pre>
+<p>Checks a <code>float</code>-suffixed literal against exact binary32 overflow and underflow midpoints.</p>
+<p>The decimal spelling rounds once to binary32 (C11 6.4.4.2p4) rather than double-rounding through <code>double</code>.</p>
+</section>
+<section class="symbol" id="FloatLiteral.problem">
+<h3><span class="kind">method</span> FloatLiteral.problem</h3>
+<pre class="signature"><code>public string problem()</code></pre>
+<p>Returns an overflow or underflow diagnostic for the literal, or <code>&quot;&quot;</code> when representable.</p>
+</section>
+<section class="symbol" id="FloatLiteral.typeName">
+<h3><span class="kind">method</span> FloatLiteral.typeName</h3>
+<pre class="signature"><code>public string typeName()</code></pre>
+<p>Returns <code>&quot;float&quot;</code> when suffixed with <code>f</code>/<code>F</code>, or <code>&quot;double&quot;</code> otherwise.</p>
+</section>
+</section>
+<section class="symbol" id="CharacterLiteralInfo">
+<h2><span class="kind">class</span> CharacterLiteralInfo</h2>
+<pre class="signature"><code>class CharacterLiteralInfo</code></pre>
+<p>Decoded value of a source character literal.</p>
+<section class="symbol" id="CharacterLiteralInfo.known">
+<h3><span class="kind">field</span> CharacterLiteralInfo.known</h3>
+<pre class="signature"><code>public bool known</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CharacterLiteralInfo.value">
+<h3><span class="kind">field</span> CharacterLiteralInfo.value</h3>
+<pre class="signature"><code>public int value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CharacterLiteralInfo.CharacterLiteralInfo">
+<h3><span class="kind">constructor</span> CharacterLiteralInfo.CharacterLiteralInfo</h3>
+<pre class="signature"><code>public CharacterLiteralInfo(bool known, int value)</code></pre>
+<p>Creates character-literal decoding metadata.</p>
+</section>
+</section>
+<section class="symbol" id="CharacterLiteral">
+<h2><span class="kind">class</span> CharacterLiteral</h2>
+<pre class="signature"><code>class CharacterLiteral</code></pre>
+<p>Decodes single-character, escape, octal, and hex character literals.</p>
+<section class="symbol" id="CharacterLiteral.raw">
+<h3><span class="kind">field</span> CharacterLiteral.raw</h3>
+<pre class="signature"><code>private string raw</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CharacterLiteral.CharacterLiteral">
+<h3><span class="kind">constructor</span> CharacterLiteral.CharacterLiteral</h3>
+<pre class="signature"><code>public CharacterLiteral(string raw)</code></pre>
+<p>Creates a character literal decoder for <code>raw</code>.</p>
+</section>
+<section class="symbol" id="CharacterLiteral.hexDigit">
+<h3><span class="kind">method</span> CharacterLiteral.hexDigit</h3>
+<pre class="signature"><code>private bool hexDigit(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CharacterLiteral.hexDigitValue">
+<h3><span class="kind">method</span> CharacterLiteral.hexDigitValue</h3>
+<pre class="signature"><code>private int hexDigitValue(char value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CharacterLiteral.details">
+<h3><span class="kind">method</span> CharacterLiteral.details</h3>
+<pre class="signature"><code>public CharacterLiteralInfo details()</code></pre>
+<p>Decodes <code>raw</code> into a <code>CharacterLiteralInfo</code>, marking unknown escapes as <code>known = false</code>.</p>
+</section>
+</section>
+<section class="symbol" id="StringLiteral">
+<h2><span class="kind">class</span> StringLiteral</h2>
+<pre class="signature"><code>class StringLiteral</code></pre>
+<p>Formats decoded string text as an escaped C11 string literal.</p>
+<section class="symbol" id="StringLiteral.value">
+<h3><span class="kind">field</span> StringLiteral.value</h3>
+<pre class="signature"><code>private string value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="StringLiteral.StringLiteral">
+<h3><span class="kind">constructor</span> StringLiteral.StringLiteral</h3>
+<pre class="signature"><code>public StringLiteral(string value)</code></pre>
+<p>Creates a C string-literal formatter for decoded text <code>value</code>.</p>
+</section>
+<section class="symbol" id="StringLiteral.cSource">
+<h3><span class="kind">method</span> StringLiteral.cSource</h3>
+<pre class="signature"><code>public string cSource()</code></pre>
+<p>Returns <code>value</code> wrapped in double quotes with C escape sequences applied.</p>
+</section>
+</section>
+<section class="symbol" id="StringConstant">
+<h2><span class="kind">class</span> StringConstant</h2>
+<pre class="signature"><code>class StringConstant</code></pre>
+<p>Decodes and splits adjacent string-literal pieces per C translation phases 5 and 6.</p>
+<section class="symbol" id="StringConstant.isNode">
+<h3><span class="kind">method</span> StringConstant.isNode</h3>
+<pre class="signature"><code>class bool isNode(Node? node)</code></pre>
+<p>Reports whether <code>node</code> is a single string literal or adjacent string concatenation node.</p>
+</section>
+<section class="symbol" id="StringConstant.hexDigit">
+<h3><span class="kind">method</span> StringConstant.hexDigit</h3>
+<pre class="signature"><code>class bool hexDigit(char value)</code></pre>
+<p>Reports whether <code>value</code> is an ASCII hexadecimal digit.</p>
+</section>
+<section class="symbol" id="StringConstant.hexValue">
+<h3><span class="kind">method</span> StringConstant.hexValue</h3>
+<pre class="signature"><code>class long long hexValue(char value)</code></pre>
+<p>Returns the numeric value <code>0..15</code> of an ASCII hexadecimal digit.</p>
+</section>
+<section class="symbol" id="StringConstant.utf8Width">
+<h3><span class="kind">method</span> StringConstant.utf8Width</h3>
+<pre class="signature"><code>class int utf8Width(long long point)</code></pre>
+<p>Returns the UTF-8 encoded byte length of Unicode code point <code>point</code>.</p>
+</section>
+<section class="symbol" id="StringConstant.decodedLength">
+<h3><span class="kind">method</span> StringConstant.decodedLength</h3>
+<pre class="signature"><code>class int decodedLength(string raw)</code></pre>
+<p>Computes the decoded byte length of one <code>&quot;...&quot;</code> piece without its NUL terminator.</p>
+<p>Each piece of an adjacent sequence decodes independently so C phase 5 precedes phase 6 concatenation.</p>
+</section>
+<section class="symbol" id="StringConstant.pieces">
+<h3><span class="kind">method</span> StringConstant.pieces</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; pieces(string text)</code></pre>
+<p>Splits a macro replacement into adjacent <code>&quot;...&quot;</code> spellings and identifier names.</p>
+<p>Returns an empty vector if any non-whitespace token outside comments is neither a quoted string literal nor an identifier.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

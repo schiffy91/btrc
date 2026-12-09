@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUBuffer · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUBuffer</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUBuffer;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Typed GPU allocations, staged host transfers and file-backed buffer views. Offsets on typed operations count elements. Byte-oriented operations take byte offsets.</p>
+<ul class="contents">
+<li><a href="#GPUBufferStorage"><code>GPUBufferStorage</code></a> <span class="kind">enum</span> Where a buffer's bytes live.</li>
+<li><a href="#GPU_BUFFER_USE_STORAGE"><code>GPU_BUFFER_USE_STORAGE</code></a> <span class="kind">variable</span> Allows compute shaders to bind the buffer as storage.</li>
+<li><a href="#GPU_BUFFER_USE_VERTEX"><code>GPU_BUFFER_USE_VERTEX</code></a> <span class="kind">variable</span> Allows a render pass to use the buffer for vertex input.</li>
+<li><a href="#GPU_BUFFER_USE_INDEX"><code>GPU_BUFFER_USE_INDEX</code></a> <span class="kind">variable</span> Allows a render pass to read index values from the buffer.</li>
+<li><a href="#GPU_BUFFER_USE_INDIRECT"><code>GPU_BUFFER_USE_INDIRECT</code></a> <span class="kind">variable</span> Allows draw or dispatch dimensions to be read from the buffer.</li>
+<li><a href="#IGPUBuffer"><code>IGPUBuffer</code></a> <span class="kind">interface</span> A buffer with its element type erased. A typed GPU call accepts one for a ReadBuffer&lt;T&gt; or ReadWriteBuffer&lt;T&gt; parameter and checks the element size when it runs.</li>
+<li><a href="#GPUBufferRanges"><code>GPUBufferRanges</code></a> <span class="kind">class</span> Range arithmetic shared by every bulk copy, so each bounds error reads the same way.</li>
+<li><a href="#GPUBufferTransfer"><code>GPUBufferTransfer</code></a> <span class="kind">class</span> One host transfer into or out of a byte range of a driver buffer. It hands out the host address to copy through and hides where that address comes from: the buffer's own contents for SHARED, UPLOAD and READBACK storage, a staging buffer and a GPU copy for DEVICE storage.</li>
+<li><a href="#GPUBuffer"><code>GPUBuffer</code></a> <span class="kind">class</span> A typed GPU buffer. T is any type a ReadBuffer&lt;T&gt; accepts; its layout is the C layout of T, so a GPUBuffer&lt;Particle&gt; and an Array&lt;Particle&gt; hold the same bytes. Built with <code>new</code>: <code>new GPUBuffer&lt;float&gt;(device, count)</code>.</li>
+<li><a href="#GPUMappedBuffer"><code>GPUMappedBuffer</code></a> <span class="kind">class</span> A read-only buffer over a byte range of a file: mapped and shared with the GPU where the device has GPU_FEATURE_HOST_NO_COPY (Apple silicon), read and uploaded once otherwise. The zero-copy path needs a byte offset that is a multiple of the page size; any other offset takes the upload path. It binds to a ReadBuffer&lt;T&gt; parameter as an IGPUBuffer.</li>
+</ul>
+<section class="symbol" id="GPUBufferStorage">
+<h2><span class="kind">enum</span> GPUBufferStorage</h2>
+<pre class="signature"><code>enum GPUBufferStorage</code></pre>
+<p>Where a buffer's bytes live.</p>
+<p>GPU_BUFFER_DEVICE    GPU memory only. Host data moves through copies. GPU_BUFFER_SHARED    One allocation both sides address where memory is unified (Apple silicon); elsewhere the backend keeps the two sides in step at batch boundaries. GPU_BUFFER_UPLOAD    Host-written staging for copies into DEVICE buffers. GPU_BUFFER_READBACK  The destination of copies the host reads afterwards.</p>
+<section class="symbol" id="GPUBufferStorage.GPU_BUFFER_DEVICE">
+<h3><span class="kind">value</span> GPUBufferStorage.GPU_BUFFER_DEVICE</h3>
+<pre class="signature"><code>GPU_BUFFER_DEVICE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBufferStorage.GPU_BUFFER_SHARED">
+<h3><span class="kind">value</span> GPUBufferStorage.GPU_BUFFER_SHARED</h3>
+<pre class="signature"><code>GPU_BUFFER_SHARED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBufferStorage.GPU_BUFFER_UPLOAD">
+<h3><span class="kind">value</span> GPUBufferStorage.GPU_BUFFER_UPLOAD</h3>
+<pre class="signature"><code>GPU_BUFFER_UPLOAD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUBufferStorage.GPU_BUFFER_READBACK">
+<h3><span class="kind">value</span> GPUBufferStorage.GPU_BUFFER_READBACK</h3>
+<pre class="signature"><code>GPU_BUFFER_READBACK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPU_BUFFER_USE_STORAGE">
+<h2><span class="kind">variable</span> GPU_BUFFER_USE_STORAGE</h2>
+<pre class="signature"><code>const int GPU_BUFFER_USE_STORAGE</code></pre>
+<p>Allows compute shaders to bind the buffer as storage.</p>
+</section>
+<section class="symbol" id="GPU_BUFFER_USE_VERTEX">
+<h2><span class="kind">variable</span> GPU_BUFFER_USE_VERTEX</h2>
+<pre class="signature"><code>const int GPU_BUFFER_USE_VERTEX</code></pre>
+<p>Allows a render pass to use the buffer for vertex input.</p>
+</section>
+<section class="symbol" id="GPU_BUFFER_USE_INDEX">
+<h2><span class="kind">variable</span> GPU_BUFFER_USE_INDEX</h2>
+<pre class="signature"><code>const int GPU_BUFFER_USE_INDEX</code></pre>
+<p>Allows a render pass to read index values from the buffer.</p>
+</section>
+<section class="symbol" id="GPU_BUFFER_USE_INDIRECT">
+<h2><span class="kind">variable</span> GPU_BUFFER_USE_INDIRECT</h2>
+<pre class="signature"><code>const int GPU_BUFFER_USE_INDIRECT</code></pre>
+<p>Allows draw or dispatch dimensions to be read from the buffer.</p>
+</section>
+<section class="symbol" id="IGPUBuffer">
+<h2><span class="kind">interface</span> IGPUBuffer</h2>
+<pre class="signature"><code>interface IGPUBuffer</code></pre>
+<p>A buffer with its element type erased. A typed GPU call accepts one for a ReadBuffer&lt;T&gt; or ReadWriteBuffer&lt;T&gt; parameter and checks the element size when it runs.</p>
+<h4>Example: Inspect an erased buffer</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+
+var device = GPUDevice.openForCompute();
+IGPUBuffer storage = new GPUBuffer&lt;int&gt;(device, 4);
+if (storage.elementCount() != 4 || storage.elementSize() != 4) { return 1; }</code></pre>
+<section class="symbol" id="IGPUBuffer.device">
+<h3><span class="kind">method</span> IGPUBuffer.device</h3>
+<pre class="signature"><code>GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.isOpen">
+<h3><span class="kind">method</span> IGPUBuffer.isOpen</h3>
+<pre class="signature"><code>bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.byteCount">
+<h3><span class="kind">method</span> IGPUBuffer.byteCount</h3>
+<pre class="signature"><code>unsigned long long byteCount()</code></pre>
+<p>Returns the size of the accessible buffer range in bytes.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.elementSize">
+<h3><span class="kind">method</span> IGPUBuffer.elementSize</h3>
+<pre class="signature"><code>int elementSize()</code></pre>
+<p>Returns the storage width of one buffer element in bytes.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.elementCount">
+<h3><span class="kind">method</span> IGPUBuffer.elementCount</h3>
+<pre class="signature"><code>int elementCount()</code></pre>
+<p>Returns the number of addressable elements in this buffer.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.storage">
+<h3><span class="kind">method</span> IGPUBuffer.storage</h3>
+<pre class="signature"><code>GPUBufferStorage storage()</code></pre>
+<p>Returns the memory placement used by this buffer.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.driverBuffer">
+<h3><span class="kind">method</span> IGPUBuffer.driverBuffer</h3>
+<pre class="signature"><code>BtrcGpuBuffer* driverBuffer()</code></pre>
+<p>Borrows the native buffer handle while the resource is open.</p>
+</section>
+<section class="symbol" id="IGPUBuffer.close">
+<h3><span class="kind">method</span> IGPUBuffer.close</h3>
+<pre class="signature"><code>void close()</code></pre>
+<p>Closes the buffer and releases resources held by this view.</p>
+</section>
+</section>
+<section class="symbol" id="GPUBufferRanges">
+<h2><span class="kind">class</span> GPUBufferRanges</h2>
+<pre class="signature"><code>class GPUBufferRanges</code></pre>
+<p>Range arithmetic shared by every bulk copy, so each bounds error reads the same way.</p>
+<h4>Example: Resolve a trailing range</h4>
+<pre class="example"><code>import Library.GPU.GPUBuffer;
+
+if (GPUBufferRanges.resolve(&quot;copy&quot;, 12, 5, -1) != 7) { return 1; }</code></pre>
+<section class="symbol" id="GPUBufferRanges.resolve">
+<h3><span class="kind">method</span> GPUBufferRanges.resolve</h3>
+<pre class="signature"><code>class int resolve(string operation, int sourceLength, int start, int count)</code></pre>
+<p>The element count a copy moves: <code>count</code>, or everything from <code>start</code> to the end of the source when <code>count</code> is negative.</p>
+</section>
+<section class="symbol" id="GPUBufferRanges.requireRoom">
+<h3><span class="kind">method</span> GPUBufferRanges.requireRoom</h3>
+<pre class="signature"><code>class void requireRoom(string operation, int destinationLength, int start, int count)</code></pre>
+<p>Checks a destination element range before copying. Throws when the range extends outside the buffer.</p>
+</section>
+<section class="symbol" id="GPUBufferRanges.resolveBytes">
+<h3><span class="kind">method</span> GPUBufferRanges.resolveBytes</h3>
+<pre class="signature"><code>class unsigned long long resolveBytes(string operation, unsigned long long sourceBytes, long start, long count)</code></pre>
+<p>Resolves a byte range in a source. A negative count requests the remaining bytes.</p>
+</section>
+<section class="symbol" id="GPUBufferRanges.requireByteRoom">
+<h3><span class="kind">method</span> GPUBufferRanges.requireByteRoom</h3>
+<pre class="signature"><code>class void requireByteRoom(string operation, unsigned long long destinationBytes, long start, unsigned long long count)</code></pre>
+<p>Checks a destination byte range before copying and throws when it does not fit.</p>
+</section>
+</section>
+<section class="symbol" id="GPUBufferTransfer">
+<h2><span class="kind">class</span> GPUBufferTransfer</h2>
+<pre class="signature"><code>class GPUBufferTransfer</code></pre>
+<p>One host transfer into or out of a byte range of a driver buffer. It hands out the host address to copy through and hides where that address comes from: the buffer's own contents for SHARED, UPLOAD and READBACK storage, a staging buffer and a GPU copy for DEVICE storage.</p>
+<section class="symbol" id="GPUBufferTransfer.write">
+<h3><span class="kind">method</span> GPUBufferTransfer.write</h3>
+<pre class="signature"><code>class GPUBufferTransfer write(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount)</code></pre>
+<p>The destination of a host write of <code>byteCount</code> bytes at <code>offset</code>.</p>
+</section>
+<section class="symbol" id="GPUBufferTransfer.read">
+<h3><span class="kind">method</span> GPUBufferTransfer.read</h3>
+<pre class="signature"><code>class GPUBufferTransfer read(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount, long timeoutMilliseconds)</code></pre>
+<p>The source of a host read. Blocks until the bytes are current: until the device is idle for host-addressable storage, or until a copy out of DEVICE storage has completed.</p>
+</section>
+<section class="symbol" id="GPUBufferTransfer.bytes">
+<h3><span class="kind">method</span> GPUBufferTransfer.bytes</h3>
+<pre class="signature"><code>public void* bytes()</code></pre>
+<p>The host address of the range: <code>byteCount</code> bytes.</p>
+</section>
+<section class="symbol" id="GPUBufferTransfer.commit">
+<h3><span class="kind">method</span> GPUBufferTransfer.commit</h3>
+<pre class="signature"><code>public void commit()</code></pre>
+<p>Completes a write: tells the backend the host changed the range, or submits the copy out of the staging buffer.</p>
+</section>
+<section class="symbol" id="GPUBufferTransfer.close">
+<h3><span class="kind">method</span> GPUBufferTransfer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the staging buffer and any outstanding transfer resources.</p>
+</section>
+</section>
+<section class="symbol" id="GPUBuffer">
+<h2><span class="kind">class</span> GPUBuffer</h2>
+<pre class="signature"><code>class GPUBuffer&lt;T&gt; implements IGPUBuffer</code></pre>
+<p>A typed GPU buffer. T is any type a ReadBuffer&lt;T&gt; accepts; its layout is the C layout of T, so a GPUBuffer&lt;Particle&gt; and an Array&lt;Particle&gt; hold the same bytes. Built with <code>new</code>: <code>new GPUBuffer&lt;float&gt;(device, count)</code>.</p>
+<p>Data moves in ranges. Bytes and file data are copied by the block; an Array&lt;T&gt; is copied element by element through its unchecked accessor, because Core's Array exposes no storage address.</p>
+<h4>Example: Write and read an element</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+
+var device = GPUDevice.openForCompute();
+var values = new GPUBuffer&lt;int&gt;(device, 4);
+values.set(2, 17);
+if (values.get(2) != 17) { return 1; }
+values.close();
+device.close();</code></pre>
+<section class="symbol" id="GPUBuffer.GPUBuffer">
+<h3><span class="kind">constructor</span> GPUBuffer.GPUBuffer</h3>
+<pre class="signature"><code>public GPUBuffer(GPUDevice device, int length, GPUBufferStorage storage = GPU_BUFFER_SHARED, int usage = GPU_BUFFER_USE_STORAGE)</code></pre>
+<p>Allocates space for a specified number of elements on the device with the requested storage and usage flags.</p>
+</section>
+<section class="symbol" id="GPUBuffer.length">
+<h3><span class="kind">property</span> GPUBuffer.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p>Number of elements allocated, independent of the storage mode.</p>
+</section>
+<section class="symbol" id="GPUBuffer.write">
+<h3><span class="kind">method</span> GPUBuffer.write</h3>
+<pre class="signature"><code>public void write(Array&lt;T&gt; source, int sourceIndex = 0, int destinationIndex = 0, int count = -1)</code></pre>
+<p>Copies <code>count</code> elements of <code>source</code>, from <code>sourceIndex</code>, to <code>destinationIndex</code>. A negative count means to the end of the source.</p>
+</section>
+<section class="symbol" id="GPUBuffer.writeBytes">
+<h3><span class="kind">method</span> GPUBuffer.writeBytes</h3>
+<pre class="signature"><code>public void writeBytes(Bytes source, long sourceByteOffset = 0, long destinationByteOffset = 0, long byteCount = -1)</code></pre>
+<p>Copies bytes of <code>source</code> to a byte offset of the buffer. A negative count means to the end of the source.</p>
+</section>
+<section class="symbol" id="GPUBuffer.read">
+<h3><span class="kind">method</span> GPUBuffer.read</h3>
+<pre class="signature"><code>@blocking(gpuWait) public void read(Array&lt;T&gt; destination, int sourceIndex = 0, int destinationIndex = 0, int count = -1, long timeoutMilliseconds = 30000)</code></pre>
+<p>Copies <code>count</code> elements, from <code>sourceIndex</code>, into <code>destination</code> at <code>destinationIndex</code>. A negative count means to the end of the buffer. Blocks until submitted work that may write the buffer has completed.</p>
+</section>
+<section class="symbol" id="GPUBuffer.toArray">
+<h3><span class="kind">method</span> GPUBuffer.toArray</h3>
+<pre class="signature"><code>public Array&lt;T&gt; toArray(int sourceIndex = 0, int count = -1, long timeoutMilliseconds = 30000)</code></pre>
+<p>Reads the requested range into a new host array. A negative count reads to the end.</p>
+</section>
+<section class="symbol" id="GPUBuffer.toBytes">
+<h3><span class="kind">method</span> GPUBuffer.toBytes</h3>
+<pre class="signature"><code>public Bytes toBytes(long byteOffset = 0, long byteCount = -1, long timeoutMilliseconds = 30000)</code></pre>
+<p>Copies the specified byte range to a new host buffer, waiting up to the deadline.</p>
+</section>
+<section class="symbol" id="GPUBuffer.clearZero">
+<h3><span class="kind">method</span> GPUBuffer.clearZero</h3>
+<pre class="signature"><code>public void clearZero()</code></pre>
+<p>Sets all allocated bytes to zero.</p>
+</section>
+<section class="symbol" id="GPUBuffer.get">
+<h3><span class="kind">method</span> GPUBuffer.get</h3>
+<pre class="signature"><code>public T get(int index)</code></pre>
+<p>One element of a SHARED, UPLOAD or READBACK buffer, as the host sees it now. Throws on DEVICE storage. It does not wait for submitted work: call the device's waitIdle() or use read() when a batch may be writing.</p>
+</section>
+<section class="symbol" id="GPUBuffer.set">
+<h3><span class="kind">method</span> GPUBuffer.set</h3>
+<pre class="signature"><code>public void set(int index, T value)</code></pre>
+<p>Writes one element from the host at the given index.</p>
+</section>
+<section class="symbol" id="GPUBuffer.device">
+<h3><span class="kind">method</span> GPUBuffer.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUBuffer.isOpen">
+<h3><span class="kind">method</span> GPUBuffer.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUBuffer.byteCount">
+<h3><span class="kind">method</span> GPUBuffer.byteCount</h3>
+<pre class="signature"><code>public unsigned long long byteCount()</code></pre>
+<p>Returns the size of the accessible buffer range in bytes.</p>
+</section>
+<section class="symbol" id="GPUBuffer.elementSize">
+<h3><span class="kind">method</span> GPUBuffer.elementSize</h3>
+<pre class="signature"><code>public int elementSize()</code></pre>
+<p>Returns the storage width of one buffer element in bytes.</p>
+</section>
+<section class="symbol" id="GPUBuffer.elementCount">
+<h3><span class="kind">method</span> GPUBuffer.elementCount</h3>
+<pre class="signature"><code>public int elementCount()</code></pre>
+<p>Returns the number of addressable elements in this buffer.</p>
+</section>
+<section class="symbol" id="GPUBuffer.storage">
+<h3><span class="kind">method</span> GPUBuffer.storage</h3>
+<pre class="signature"><code>public GPUBufferStorage storage()</code></pre>
+<p>Returns the memory placement used by this buffer.</p>
+</section>
+<section class="symbol" id="GPUBuffer.driverBuffer">
+<h3><span class="kind">method</span> GPUBuffer.driverBuffer</h3>
+<pre class="signature"><code>public BtrcGpuBuffer* driverBuffer()</code></pre>
+<p>Borrows the native buffer handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUBuffer.close">
+<h3><span class="kind">method</span> GPUBuffer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Idempotent. Safe while submitted work still uses the buffer.</p>
+</section>
+</section>
+<section class="symbol" id="GPUMappedBuffer">
+<h2><span class="kind">class</span> GPUMappedBuffer</h2>
+<pre class="signature"><code>class GPUMappedBuffer implements IGPUBuffer</code></pre>
+<p>A read-only buffer over a byte range of a file: mapped and shared with the GPU where the device has GPU_FEATURE_HOST_NO_COPY (Apple silicon), read and uploaded once otherwise. The zero-copy path needs a byte offset that is a multiple of the page size; any other offset takes the upload path. It binds to a ReadBuffer&lt;T&gt; parameter as an IGPUBuffer.</p>
+<h4>Example: Map a file range</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUBuffer;
+
+var device = GPUDevice.openForCompute();
+GPUMappedBuffer weights = GPUMappedBuffer.open(device, &quot;weights.bin&quot;, 0ULL, 4096ULL, 4);
+if (weights.elementCount() != 1024) { return 1; }
+weights.close();</code></pre>
+<section class="symbol" id="GPUMappedBuffer.open">
+<h3><span class="kind">method</span> GPUMappedBuffer.open</h3>
+<pre class="signature"><code>class GPUMappedBuffer open(GPUDevice device, string path, unsigned long long byteOffset, unsigned long long byteCount, int elementSize)</code></pre>
+<p>Maps a range of a file into a GPU buffer. The element width determines the element count.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.isZeroCopy">
+<h3><span class="kind">method</span> GPUMappedBuffer.isZeroCopy</h3>
+<pre class="signature"><code>public bool isZeroCopy()</code></pre>
+<p>Whether the GPU reads the file's pages themselves.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.device">
+<h3><span class="kind">method</span> GPUMappedBuffer.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the GPU device that owns this resource.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.isOpen">
+<h3><span class="kind">method</span> GPUMappedBuffer.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the resource still has its native handle.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.byteCount">
+<h3><span class="kind">method</span> GPUMappedBuffer.byteCount</h3>
+<pre class="signature"><code>public unsigned long long byteCount()</code></pre>
+<p>Returns the size of the accessible buffer range in bytes.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.elementSize">
+<h3><span class="kind">method</span> GPUMappedBuffer.elementSize</h3>
+<pre class="signature"><code>public int elementSize()</code></pre>
+<p>Returns the storage width of one buffer element in bytes.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.elementCount">
+<h3><span class="kind">method</span> GPUMappedBuffer.elementCount</h3>
+<pre class="signature"><code>public int elementCount()</code></pre>
+<p>Returns the number of addressable elements in this buffer.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.storage">
+<h3><span class="kind">method</span> GPUMappedBuffer.storage</h3>
+<pre class="signature"><code>public GPUBufferStorage storage()</code></pre>
+<p>Returns the memory placement used by this buffer.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.driverBuffer">
+<h3><span class="kind">method</span> GPUMappedBuffer.driverBuffer</h3>
+<pre class="signature"><code>public BtrcGpuBuffer* driverBuffer()</code></pre>
+<p>Borrows the native buffer handle while the resource is open.</p>
+</section>
+<section class="symbol" id="GPUMappedBuffer.close">
+<h3><span class="kind">method</span> GPUMappedBuffer.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the file-backed buffer and its reference to the GPU device.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

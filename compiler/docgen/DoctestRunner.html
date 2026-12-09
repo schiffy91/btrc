@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoctestRunner · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li class="current"><a href="../docgen/index.html">docgen</a>
+<ul>
+<li><a href="../docgen/BtrcdocMain.html">BtrcdocMain</a></li>
+<li><a href="../docgen/CommentScanner.html">CommentScanner</a></li>
+<li><a href="../docgen/DeclExtractor.html">DeclExtractor</a></li>
+<li><a href="../docgen/DocModel.html">DocModel</a></li>
+<li><a href="../docgen/DoctestRunner.html">DoctestRunner</a></li>
+<li><a href="../docgen/LspCatalogEmitter.html">LspCatalogEmitter</a></li>
+<li><a href="../docgen/SiteRenderer.html">SiteRenderer</a></li>
+</ul>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DoctestRunner</h1>
+<p class="crumbs"><a href="../docgen/index.html">docgen</a></p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Doctests: every <code>@example</code> compiled and run.</p>
+<p><code>DoctestRunner</code> does not link a compiler. It spawns the one it is given, builds each example through the native link plan and runs the result, so the examples are tested against whichever compiler the caller chooses.</p>
+<ul class="contents">
+<li><a href="#Doctest"><code>Doctest</code></a> <span class="kind">class</span> One example and where it was written.</li>
+<li><a href="#DoctestDispatchItem"><code>DoctestDispatchItem</code></a> <span class="kind">class</span> Dispatch metadata for ordering a doctest in parallel runs without changing result order.</li>
+<li><a href="#DoctestPlanSummary"><code>DoctestPlanSummary</code></a> <span class="kind">class</span> Native and generated translation-unit counts read from a link-plan JSON file.</li>
+<li><a href="#DoctestWorkerHandler"><code>DoctestWorkerHandler</code></a> <span class="kind">class</span> Worker-pool handler that compiles, links and optionally runs one doctest per request inside a forked worker process.</li>
+<li><a href="#DoctestRunner"><code>DoctestRunner</code></a> <span class="kind">class</span> Builds and runs a model's examples and reports each failure to the model.</li>
+</ul>
+<section class="symbol" id="Doctest">
+<h2><span class="kind">class</span> Doctest</h2>
+<pre class="signature"><code>class Doctest</code></pre>
+<p>One example and where it was written.</p>
+<section class="symbol" id="Doctest.path">
+<h3><span class="kind">field</span> Doctest.path</h3>
+<pre class="signature"><code>public string path</code></pre>
+<p>Source file that contains the example.</p>
+</section>
+<section class="symbol" id="Doctest.line">
+<h3><span class="kind">field</span> Doctest.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p>1-based line number of the <code>@example</code> tag.</p>
+</section>
+<section class="symbol" id="Doctest.subject">
+<h3><span class="kind">field</span> Doctest.subject</h3>
+<pre class="signature"><code>public string subject</code></pre>
+<p>Human-readable symbol or module name owning the example.</p>
+</section>
+<section class="symbol" id="Doctest.code">
+<h3><span class="kind">field</span> Doctest.code</h3>
+<pre class="signature"><code>public string code</code></pre>
+<p>Raw example code extracted from the doc comment.</p>
+</section>
+<section class="symbol" id="Doctest.runnable">
+<h3><span class="kind">field</span> Doctest.runnable</h3>
+<pre class="signature"><code>public bool runnable</code></pre>
+<p>Whether the compiled example should be executed after linking.</p>
+</section>
+<section class="symbol" id="Doctest.Doctest">
+<h3><span class="kind">constructor</span> Doctest.Doctest</h3>
+<pre class="signature"><code>public Doctest(string path, string subject, DocTag tag)</code></pre>
+<p>Creates a doctest entry from its location, subject and parsed tag.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>source file holding the example</dd>
+<dt><code>subject</code></dt><dd>owning package, module or symbol name</dd>
+<dt><code>tag</code></dt><dd>parsed <code>@example</code> doc tag</dd>
+</dl>
+</section>
+</section>
+<section class="symbol" id="DoctestDispatchItem">
+<h2><span class="kind">class</span> DoctestDispatchItem</h2>
+<pre class="signature"><code>class DoctestDispatchItem</code></pre>
+<p>Dispatch metadata for ordering a doctest in parallel runs without changing result order.</p>
+<section class="symbol" id="DoctestDispatchItem.index">
+<h3><span class="kind">field</span> DoctestDispatchItem.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p>Original index of the example in <code>DoctestRunner.collect</code> order.</p>
+</section>
+<section class="symbol" id="DoctestDispatchItem.group">
+<h3><span class="kind">field</span> DoctestDispatchItem.group</h3>
+<pre class="signature"><code>public string group</code></pre>
+<p>Directory of the source file containing the example.</p>
+</section>
+<section class="symbol" id="DoctestDispatchItem.imports">
+<h3><span class="kind">field</span> DoctestDispatchItem.imports</h3>
+<pre class="signature"><code>public int imports</code></pre>
+<p>Number of <code>import </code> lines in the example source.</p>
+</section>
+<section class="symbol" id="DoctestDispatchItem.size">
+<h3><span class="kind">field</span> DoctestDispatchItem.size</h3>
+<pre class="signature"><code>public int size</code></pre>
+<p>Byte length of the example source.</p>
+</section>
+<section class="symbol" id="DoctestDispatchItem.primed">
+<h3><span class="kind">field</span> DoctestDispatchItem.primed</h3>
+<pre class="signature"><code>public bool primed</code></pre>
+<p>Whether this item was selected as a first-wave package primer.</p>
+</section>
+<section class="symbol" id="DoctestDispatchItem.DoctestDispatchItem">
+<h3><span class="kind">constructor</span> DoctestDispatchItem.DoctestDispatchItem</h3>
+<pre class="signature"><code>public DoctestDispatchItem(int index, string group, int imports, int size)</code></pre>
+<p>Records scheduling metadata for one example.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>original example index</dd>
+<dt><code>group</code></dt><dd>package directory path</dd>
+<dt><code>imports</code></dt><dd>count of import lines</dd>
+<dt><code>size</code></dt><dd>example source length in bytes</dd>
+</dl>
+</section>
+<section class="symbol" id="DoctestDispatchItem.before">
+<h3><span class="kind">method</span> DoctestDispatchItem.before</h3>
+<pre class="signature"><code>public bool before(DoctestDispatchItem other)</code></pre>
+<p>Orders heavier examples before lighter ones, breaking ties by original index so dispatch stays deterministic.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>other</code></dt><dd>item to compare against</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when this item should be dispatched before <code>other</code></p>
+</section>
+</section>
+<section class="symbol" id="DoctestPlanSummary">
+<h2><span class="kind">class</span> DoctestPlanSummary</h2>
+<pre class="signature"><code>class DoctestPlanSummary</code></pre>
+<p>Native and generated translation-unit counts read from a link-plan JSON file.</p>
+<section class="symbol" id="DoctestPlanSummary.nativeUnits">
+<h3><span class="kind">field</span> DoctestPlanSummary.nativeUnits</h3>
+<pre class="signature"><code>public int nativeUnits</code></pre>
+<p>Number of entries in the plan's <code>units</code> array.</p>
+</section>
+<section class="symbol" id="DoctestPlanSummary.generatedUnits">
+<h3><span class="kind">field</span> DoctestPlanSummary.generatedUnits</h3>
+<pre class="signature"><code>public int generatedUnits</code></pre>
+<p>Number of entries in the plan's <code>generated-units</code> array.</p>
+</section>
+<section class="symbol" id="DoctestPlanSummary.DoctestPlanSummary">
+<h3><span class="kind">constructor</span> DoctestPlanSummary.DoctestPlanSummary</h3>
+<pre class="signature"><code>public DoctestPlanSummary(int nativeUnits, int generatedUnits)</code></pre>
+<p>Creates a plan summary from unit counts.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>nativeUnits</code></dt><dd>count of native source units</dd>
+<dt><code>generatedUnits</code></dt><dd>count of generated adapter units</dd>
+</dl>
+</section>
+<section class="symbol" id="DoctestPlanSummary.read">
+<h3><span class="kind">method</span> DoctestPlanSummary.read</h3>
+<pre class="signature"><code>class DoctestPlanSummary read(string planPath)</code></pre>
+<p>Reads a link-plan JSON file and counts its native and generated units.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>planPath</code></dt><dd>path to the emitted <code>.plan.json</code> file</dd>
+</dl>
+<h4>Returns</h4>
+<p>unit counts, or zero counts when the file cannot be parsed</p>
+</section>
+<section class="symbol" id="DoctestPlanSummary.reusableUnits">
+<h3><span class="kind">method</span> DoctestPlanSummary.reusableUnits</h3>
+<pre class="signature"><code>public int reusableUnits()</code></pre>
+<p>Total native and adapter compilation units eligible for object caching.</p>
+<h4>Returns</h4>
+<p><code>nativeUnits + generatedUnits</code></p>
+</section>
+</section>
+<section class="symbol" id="DoctestWorkerHandler">
+<h2><span class="kind">class</span> DoctestWorkerHandler</h2>
+<pre class="signature"><code>class DoctestWorkerHandler implements IWorkerRequestHandler</code></pre>
+<p>Worker-pool handler that compiles, links and optionally runs one doctest per request inside a forked worker process.</p>
+<section class="symbol" id="DoctestWorkerHandler.runner">
+<h3><span class="kind">field</span> DoctestWorkerHandler.runner</h3>
+<pre class="signature"><code>private DoctestRunner runner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.tests">
+<h3><span class="kind">field</span> DoctestWorkerHandler.tests</h3>
+<pre class="signature"><code>private Vector&lt;Doctest&gt; tests</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.work">
+<h3><span class="kind">field</span> DoctestWorkerHandler.work</h3>
+<pre class="signature"><code>private string work</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.objectCache">
+<h3><span class="kind">field</span> DoctestWorkerHandler.objectCache</h3>
+<pre class="signature"><code>private string objectCache</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.sharedBinDir">
+<h3><span class="kind">field</span> DoctestWorkerHandler.sharedBinDir</h3>
+<pre class="signature"><code>private string sharedBinDir</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.planJobs">
+<h3><span class="kind">field</span> DoctestWorkerHandler.planJobs</h3>
+<pre class="signature"><code>private int planJobs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.DoctestWorkerHandler">
+<h3><span class="kind">constructor</span> DoctestWorkerHandler.DoctestWorkerHandler</h3>
+<pre class="signature"><code>public DoctestWorkerHandler(DoctestRunner runner, Vector&lt;Doctest&gt; tests, string work, string objectCache, string sharedBinDir, int planJobs)</code></pre>
+<p>Creates a handler bound to a runner, collected examples and workspace.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>runner</code></dt><dd>owning runner carrying compiler and link-plan paths</dd>
+<dt><code>tests</code></dt><dd>collected examples indexed by request id</dd>
+<dt><code>work</code></dt><dd>temporary root directory holding per-example build dirs</dd>
+<dt><code>objectCache</code></dt><dd>shared native object-cache directory, or &quot;&quot; to disable</dd>
+<dt><code>sharedBinDir</code></dt><dd>shared output parent for examples with generated adapters, or &quot;&quot;</dd>
+<dt><code>planJobs</code></dt><dd>inner <code>--jobs</code> value passed to <code>btrc-native-plan</code>, or 0 for default</dd>
+</dl>
+</section>
+<section class="symbol" id="DoctestWorkerHandler.handle">
+<h3><span class="kind">method</span> DoctestWorkerHandler.handle</h3>
+<pre class="signature"><code>public string handle(string request)</code></pre>
+<p>Executes the example named by its decimal index and returns its failure reason or &quot;&quot; on pass.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>request</code></dt><dd>decimal index into <code>tests</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>&quot;&quot; when the example passes, or the failure detail</p>
+</section>
+</section>
+<section class="symbol" id="DoctestRunner">
+<h2><span class="kind">class</span> DoctestRunner</h2>
+<pre class="signature"><code>class DoctestRunner</code></pre>
+<p>Builds and runs a model's examples and reports each failure to the model.</p>
+<section class="symbol" id="DoctestRunner.compiler">
+<h3><span class="kind">field</span> DoctestRunner.compiler</h3>
+<pre class="signature"><code>private string compiler</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.nativePlan">
+<h3><span class="kind">field</span> DoctestRunner.nativePlan</h3>
+<pre class="signature"><code>private string nativePlan</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.jobs">
+<h3><span class="kind">field</span> DoctestRunner.jobs</h3>
+<pre class="signature"><code>private int jobs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.passed">
+<h3><span class="kind">field</span> DoctestRunner.passed</h3>
+<pre class="signature"><code>public int passed</code></pre>
+<p>How many examples passed in the last <code>run</code>.</p>
+</section>
+<section class="symbol" id="DoctestRunner.DoctestRunner">
+<h3><span class="kind">constructor</span> DoctestRunner.DoctestRunner</h3>
+<pre class="signature"><code>public DoctestRunner(string compiler, string nativePlan, int jobs = 0)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>compiler</code></dt><dd>the compiler executable: <code>btrcc</code> or <code>btrcpy</code></dd>
+<dt><code>nativePlan</code></dt><dd>the <code>btrc-native-plan</code> executable</dd>
+<dt><code>jobs</code></dt><dd>worker count; 0 uses <code>DoctestRunner.defaultJobs()</code>, 1 runs serially</dd>
+</dl>
+</section>
+<section class="symbol" id="DoctestRunner.defaultJobs">
+<h3><span class="kind">method</span> DoctestRunner.defaultJobs</h3>
+<pre class="signature"><code>class int defaultJobs()</code></pre>
+<p>Default parallel worker count: the host's online CPU count, capped at 8.</p>
+<h4>Returns</h4>
+<p>a positive worker count from 1 through 8</p>
+</section>
+<section class="symbol" id="DoctestRunner.parseJobs">
+<h3><span class="kind">method</span> DoctestRunner.parseJobs</h3>
+<pre class="signature"><code>class int parseJobs(string text)</code></pre>
+<p>Parses a positive decimal worker count.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>raw option or environment variable text</dd>
+</dl>
+<h4>Returns</h4>
+<p>the parsed positive integer, or 0 when <code>text</code> is invalid</p>
+</section>
+<section class="symbol" id="DoctestRunner.nativeUnitCount">
+<h3><span class="kind">method</span> DoctestRunner.nativeUnitCount</h3>
+<pre class="signature"><code>class int nativeUnitCount(string planPath)</code></pre>
+<p>Counts native translation units declared in a canonical link-plan JSON file.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>planPath</code></dt><dd>path to the emitted <code>.plan.json</code> file</dd>
+</dl>
+<h4>Returns</h4>
+<p>number of entries in the plan's <code>units</code> array, or 0 if unreadable</p>
+</section>
+<section class="symbol" id="DoctestRunner.importCount">
+<h3><span class="kind">method</span> DoctestRunner.importCount</h3>
+<pre class="signature"><code>class int importCount(string code)</code></pre>
+<p>Counts <code>import </code> lines in an example as a rough compile-weight signal.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>code</code></dt><dd>example source text</dd>
+</dl>
+<h4>Returns</h4>
+<p>number of trimmed lines starting with <code>import </code></p>
+</section>
+<section class="symbol" id="DoctestRunner.dispatchOrder">
+<h3><span class="kind">method</span> DoctestRunner.dispatchOrder</h3>
+<pre class="signature"><code>class Vector&lt;int&gt; dispatchOrder(Vector&lt;Doctest&gt; tests, int workerCount)</code></pre>
+<p>Computes the worker dispatch order for parallel execution: primes up to <code>workerCount</code> distinct package directories first, then dispatches heavier examples ahead of lighter ones to minimize tail latency.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>tests</code></dt><dd>examples collected in canonical source order</dd>
+<dt><code>workerCount</code></dt><dd>number of active workers</dd>
+</dl>
+<h4>Returns</h4>
+<p>permutation of indices <code>0..tests.length-1</code></p>
+</section>
+<section class="symbol" id="DoctestRunner.collect">
+<h3><span class="kind">method</span> DoctestRunner.collect</h3>
+<pre class="signature"><code>class Vector&lt;Doctest&gt; collect(DocModel model)</code></pre>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>model</code></dt><dd>a loaded model</dd>
+</dl>
+<h4>Returns</h4>
+<p>its examples in package, module and source order</p>
+</section>
+<section class="symbol" id="DoctestRunner.addSymbol">
+<h3><span class="kind">method</span> DoctestRunner.addSymbol</h3>
+<pre class="signature"><code>class void addSymbol(Vector&lt;Doctest&gt; tests, string path, DocSymbol symbol)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.add">
+<h3><span class="kind">method</span> DoctestRunner.add</h3>
+<pre class="signature"><code>class void add(Vector&lt;Doctest&gt; tests, string path, string subject, DocComment? doc)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.program">
+<h3><span class="kind">method</span> DoctestRunner.program</h3>
+<pre class="signature"><code>class string program(string code)</code></pre>
+<p>The program an example is compiled as. An example that defines <code>main</code> is the program; any other becomes the body of <code>main</code>, with its imports moved above it and <code>return 0;</code> after it unless its last line returns.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>code</code></dt><dd>the example as written</dd>
+</dl>
+<h4>Returns</h4>
+<p>the source of a complete program</p>
+</section>
+<section class="symbol" id="DoctestRunner.excerpt">
+<h3><span class="kind">method</span> DoctestRunner.excerpt</h3>
+<pre class="signature"><code>class string excerpt(ExecResult result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.launch">
+<h3><span class="kind">method</span> DoctestRunner.launch</h3>
+<pre class="signature"><code>private ExecResult launch(string executable, Vector&lt;string&gt; arguments, int timeoutMilliseconds)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.effectiveJobs">
+<h3><span class="kind">method</span> DoctestRunner.effectiveJobs</h3>
+<pre class="signature"><code>private int effectiveJobs(int testCount)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.run">
+<h3><span class="kind">method</span> DoctestRunner.run</h3>
+<pre class="signature"><code>public void run(DocModel model)</code></pre>
+<p>Builds and runs every example of <code>model</code>; each failure becomes a <code>doctest-failed</code> problem of the model, reported in canonical source order.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>model</code></dt><dd>a loaded model</dd>
+</dl>
+</section>
+<section class="symbol" id="DoctestRunner.runParallel">
+<h3><span class="kind">method</span> DoctestRunner.runParallel</h3>
+<pre class="signature"><code>private void runParallel(Vector&lt;Doctest&gt; tests, string work, string objectCache, string sharedBinDir, int workerCount, Vector&lt;string&gt; failures, Vector&lt;bool&gt; completed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="DoctestRunner.runOne">
+<h3><span class="kind">method</span> DoctestRunner.runOne</h3>
+<pre class="signature"><code>public string runOne(Doctest test, string directory, string objectCache = &quot;&quot;, int planJobs = 0, string sharedExecutable = &quot;&quot;)</code></pre>
+<p>Compiles, links and optionally runs one example inside <code>directory</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>test</code></dt><dd>the example to execute</dd>
+<dt><code>directory</code></dt><dd>isolated working directory for this example's artifacts</dd>
+<dt><code>objectCache</code></dt><dd>shared native object-cache directory, or &quot;&quot; to disable</dd>
+<dt><code>planJobs</code></dt><dd>inner <code>--jobs</code> value for <code>btrc-native-plan</code>, or 0 for its default</dd>
+<dt><code>sharedExecutable</code></dt><dd>shared-parent output path used when the plan has generated adapters, or &quot;&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>&quot;&quot; when the example passes, or the failure detail</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

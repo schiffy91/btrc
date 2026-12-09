@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLAKE2b · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li class="current"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+<ul>
+<li><a href="../../Crypto/Primitives/AESGCM.html">AESGCM</a></li>
+<li><a href="../../Crypto/Primitives/BLAKE2b.html">BLAKE2b</a></li>
+<li><a href="../../Crypto/Primitives/ChaCha20.html">ChaCha20</a></li>
+<li><a href="../../Crypto/Primitives/ConstantTime.html">ConstantTime</a></li>
+<li><a href="../../Crypto/Primitives/ECDH.html">ECDH</a></li>
+<li><a href="../../Crypto/Primitives/ECDSA.html">ECDSA</a></li>
+<li><a href="../../Crypto/Primitives/Ed25519.html">Ed25519</a></li>
+<li><a href="../../Crypto/Primitives/HKDF.html">HKDF</a></li>
+<li><a href="../../Crypto/Primitives/Poly1305.html">Poly1305</a></li>
+<li><a href="../../Crypto/Primitives/Primitives.html">Primitives</a></li>
+<li><a href="../../Crypto/Primitives/RSA.html">RSA</a></li>
+<li><a href="../../Crypto/Primitives/SHA512.html">SHA512</a></li>
+<li><a href="../../Crypto/Primitives/SecretStream.html">SecretStream</a></li>
+<li><a href="../../Crypto/Primitives/SecretStreamSession.html">SecretStreamSession</a></li>
+<li><a href="../../Crypto/Primitives/SystemRandom.html">SystemRandom</a></li>
+<li><a href="../../Crypto/Primitives/X25519.html">X25519</a></li>
+</ul>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>BLAKE2b</h1>
+<p class="crumbs"><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a></p>
+<pre class="import"><code>import Library.Crypto.Primitives.BLAKE2b;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>BLAKE2b hashing (RFC 7693), unkeyed, with a digest of 1 to 64 bytes.</p>
+<p>An instance hashes one message: <code>update</code> borrows its input for the call, and <code>finish</code> writes the digest and clears the state. The key exchange hashes its shared secret with it, so nothing here branches on the data.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Crypto.Primitives.BLAKE2b;
+
+// BLAKE2b-256 of &quot;abc&quot;. The digest length is part of the parameters,
+// so this is not the first half of BLAKE2b-512.
+Bytes digest = BLAKE2b.digestBytes(32, Bytes.fromString(&quot;abc&quot;));
+if (digest.toHex() != &quot;bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319&quot;) { return 1; }
+
+BLAKE2b hash = BLAKE2b(32);
+hash.updateBytes(Bytes.fromString(&quot;a&quot;));
+hash.updateBytes(Bytes.fromString(&quot;bc&quot;));
+if (hash.finishBytes() != digest) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#BLAKE2bCore"><code>BLAKE2bCore</code></a> <span class="kind">struct</span> The words one BLAKE2b message passes through, kept in one structure so <code>BLAKE2b.finish</code> can clear them.</li>
+<li><a href="#BLAKE2b"><code>BLAKE2b</code></a> <span class="kind">class</span> An incremental, unkeyed BLAKE2b hash with a digest of 1 to 64 bytes.</li>
+</ul>
+<section class="symbol" id="BLAKE2bCore">
+<h2><span class="kind">struct</span> BLAKE2bCore</h2>
+<pre class="signature"><code>struct BLAKE2bCore</code></pre>
+<p>The words one BLAKE2b message passes through, kept in one structure so <code>BLAKE2b.finish</code> can clear them.</p>
+<section class="symbol" id="BLAKE2bCore.state">
+<h3><span class="kind">field</span> BLAKE2bCore.state</h3>
+<pre class="signature"><code>unsigned long long state[8]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BLAKE2bCore.work">
+<h3><span class="kind">field</span> BLAKE2bCore.work</h3>
+<pre class="signature"><code>unsigned long long work[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BLAKE2bCore.words">
+<h3><span class="kind">field</span> BLAKE2bCore.words</h3>
+<pre class="signature"><code>unsigned long long words[16]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="BLAKE2bCore.pending">
+<h3><span class="kind">field</span> BLAKE2bCore.pending</h3>
+<pre class="signature"><code>unsigned char pending[128]</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="BLAKE2b">
+<h2><span class="kind">class</span> BLAKE2b</h2>
+<pre class="signature"><code>class BLAKE2b</code></pre>
+<p>An incremental, unkeyed BLAKE2b hash with a digest of 1 to 64 bytes.</p>
+<p>One instance hashes one message; using it after <code>finish</code> throws. An instance holds mutable state and no lock, so give each thread its own.</p>
+<section class="symbol" id="BLAKE2b.BLAKE2b">
+<h3><span class="kind">constructor</span> BLAKE2b.BLAKE2b</h3>
+<pre class="signature"><code>public BLAKE2b(int digestLength)</code></pre>
+<p>Starts a hash whose digest is <code>digestLength</code> bytes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>digestLength</code></dt><dd>1 to 64</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>digestLength</code> is outside 1 to 64</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.initial">
+<h3><span class="kind">method</span> BLAKE2b.initial</h3>
+<pre class="signature"><code>class unsigned long long initial(int index)</code></pre>
+<p>One of the eight 64-bit initialization words, which BLAKE2b shares with SHA-512.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>index</code></dt><dd>0 to 7</dd>
+</dl>
+<h4>Returns</h4>
+<p>the word</p>
+</section>
+<section class="symbol" id="BLAKE2b.update">
+<h3><span class="kind">method</span> BLAKE2b.update</h3>
+<pre class="signature"><code>public void update(unsigned char* data, int length)</code></pre>
+<p>Adds <code>length</code> bytes to the message.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>borrowed for the call only</dd>
+<dt><code>length</code></dt><dd>how many bytes to add; zero or less adds nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the hash is finished</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.finish">
+<h3><span class="kind">method</span> BLAKE2b.finish</h3>
+<pre class="signature"><code>public void finish(unsigned char* out)</code></pre>
+<p>Writes the digest to <code>out</code> and clears everything the message left in this instance.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives the digest, as many bytes as the constructor's <code>digestLength</code></dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the hash is already finished</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.digest">
+<h3><span class="kind">method</span> BLAKE2b.digest</h3>
+<pre class="signature"><code>class void digest(unsigned char* out, int digestLength, unsigned char* data, int length)</code></pre>
+<p>Writes the <code>digestLength</code>-byte digest of one buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>out</code></dt><dd>receives <code>digestLength</code> bytes</dd>
+<dt><code>digestLength</code></dt><dd>1 to 64</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>digestLength</code> is outside 1 to 64</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.updateBytes">
+<h3><span class="kind">method</span> BLAKE2b.updateBytes</h3>
+<pre class="signature"><code>public void updateBytes(Bytes data)</code></pre>
+<p>Adds the bytes of <code>data</code> to the message, copying them through a stack buffer that is wiped afterwards.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>data</code></dt><dd>the bytes to add; null or empty adds nothing</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when the hash is finished and <code>data</code> is not empty</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.finishBytes">
+<h3><span class="kind">method</span> BLAKE2b.finishBytes</h3>
+<pre class="signature"><code>public Bytes finishBytes()</code></pre>
+<p>Finishes the hash and returns the digest.</p>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> of the constructor's <code>digestLength</code> bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>when the hash is already finished</li>
+</ul>
+</section>
+<section class="symbol" id="BLAKE2b.digestBytes">
+<h3><span class="kind">method</span> BLAKE2b.digestBytes</h3>
+<pre class="signature"><code>class Bytes digestBytes(int digestLength, Bytes data)</code></pre>
+<p>The <code>digestLength</code>-byte digest of one <code>Bytes</code> buffer.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>digestLength</code></dt><dd>1 to 64</dd>
+<dt><code>data</code></dt><dd>the message; null hashes the empty message</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new <code>Bytes</code> of <code>digestLength</code> bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>digestLength</code> is outside 1 to 64</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

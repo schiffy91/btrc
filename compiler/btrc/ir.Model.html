@@ -1,0 +1,3475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.Model · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.Model</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#IRKind"><code>IRKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRPayloadDomain"><code>IRPayloadDomain</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRNodePayload"><code>IRNodePayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRUnaryPayload"><code>IRUnaryPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRConversionPayload"><code>IRConversionPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRProjectionPayload"><code>IRProjectionPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRCallPayload"><code>IRCallPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRDeclarationPayload"><code>IRDeclarationPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRControlPayload"><code>IRControlPayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRNativePayload"><code>IRNativePayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRSourcePayload"><code>IRSourcePayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRValuePayload"><code>IRValuePayload</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRNode"><code>IRNode</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRParam"><code>IRParam</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRStructField"><code>IRStructField</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRStructDef"><code>IRStructDef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRObjectiveCMethod"><code>IRObjectiveCMethod</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRObjectiveCClass"><code>IRObjectiveCClass</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTypedefDef"><code>IRTypedefDef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTaggedUnionVariant"><code>IRTaggedUnionVariant</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTaggedUnionDef"><code>IRTaggedUnionDef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGlobalDecl"><code>IRGlobalDecl</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRFunction"><code>IRFunction</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRPreprocessorKind"><code>IRPreprocessorKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRPreprocessorDecl"><code>IRPreprocessorDecl</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRStructForward"><code>IRStructForward</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRFunctionPointerTypedef"><code>IRFunctionPointerTypedef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRFunctionDecl"><code>IRFunctionDecl</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRStaticAssert"><code>IRStaticAssert</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuDescriptor"><code>IRGpuDescriptor</code></a> <span class="kind">class</span> </li>
+<li><a href="#IREnumValue"><code>IREnumValue</code></a> <span class="kind">class</span> </li>
+<li><a href="#IREnumDef"><code>IREnumDef</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuStage"><code>IRGpuStage</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuScalar"><code>IRGpuScalar</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuTypeKind"><code>IRGpuTypeKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuResourceKind"><code>IRGpuResourceKind</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuAccess"><code>IRGpuAccess</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuDispatchShape"><code>IRGpuDispatchShape</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuInterfaceRole"><code>IRGpuInterfaceRole</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuOp"><code>IRGpuOp</code></a> <span class="kind">enum</span> </li>
+<li><a href="#IRGpuType"><code>IRGpuType</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuField"><code>IRGpuField</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuStruct"><code>IRGpuStruct</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuResource"><code>IRGpuResource</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuSharedMemory"><code>IRGpuSharedMemory</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuInterfaceField"><code>IRGpuInterfaceField</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuVertexBuffer"><code>IRGpuVertexBuffer</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuSlot"><code>IRGpuSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuInstruction"><code>IRGpuInstruction</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuFunction"><code>IRGpuFunction</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuEntry"><code>IRGpuEntry</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuModule"><code>IRGpuModule</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRGpuModuleRenderer"><code>IRGpuModuleRenderer</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRTemporaryNames"><code>IRTemporaryNames</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRModule"><code>IRModule</code></a> <span class="kind">class</span> </li>
+<li><a href="#IRCanonicalRenderer"><code>IRCanonicalRenderer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="IRKind">
+<h2><span class="kind">enum</span> IRKind</h2>
+<pre class="signature"><code>enum IRKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRKind.IRK_NONE">
+<h3><span class="kind">value</span> IRKind.IRK_NONE</h3>
+<pre class="signature"><code>IRK_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_LITERAL">
+<h3><span class="kind">value</span> IRKind.IRK_LITERAL</h3>
+<pre class="signature"><code>IRK_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_VAR">
+<h3><span class="kind">value</span> IRKind.IRK_VAR</h3>
+<pre class="signature"><code>IRK_VAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_FUNCTION_REF">
+<h3><span class="kind">value</span> IRKind.IRK_FUNCTION_REF</h3>
+<pre class="signature"><code>IRK_FUNCTION_REF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_BINOP">
+<h3><span class="kind">value</span> IRKind.IRK_BINOP</h3>
+<pre class="signature"><code>IRK_BINOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_COMMA_EXPR">
+<h3><span class="kind">value</span> IRKind.IRK_COMMA_EXPR</h3>
+<pre class="signature"><code>IRK_COMMA_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_UNARYOP">
+<h3><span class="kind">value</span> IRKind.IRK_UNARYOP</h3>
+<pre class="signature"><code>IRK_UNARYOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CALL">
+<h3><span class="kind">value</span> IRKind.IRK_CALL</h3>
+<pre class="signature"><code>IRK_CALL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CXX_NEW">
+<h3><span class="kind">value</span> IRKind.IRK_CXX_NEW</h3>
+<pre class="signature"><code>IRK_CXX_NEW</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_OBJECTIVE_C_MESSAGE">
+<h3><span class="kind">value</span> IRKind.IRK_OBJECTIVE_C_MESSAGE</h3>
+<pre class="signature"><code>IRK_OBJECTIVE_C_MESSAGE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_OBJECTIVE_C_SELECTOR">
+<h3><span class="kind">value</span> IRKind.IRK_OBJECTIVE_C_SELECTOR</h3>
+<pre class="signature"><code>IRK_OBJECTIVE_C_SELECTOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_OBJECTIVE_C_BLOCK">
+<h3><span class="kind">value</span> IRKind.IRK_OBJECTIVE_C_BLOCK</h3>
+<pre class="signature"><code>IRK_OBJECTIVE_C_BLOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CAST">
+<h3><span class="kind">value</span> IRKind.IRK_CAST</h3>
+<pre class="signature"><code>IRK_CAST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_TERNARY">
+<h3><span class="kind">value</span> IRKind.IRK_TERNARY</h3>
+<pre class="signature"><code>IRK_TERNARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_INDEX">
+<h3><span class="kind">value</span> IRKind.IRK_INDEX</h3>
+<pre class="signature"><code>IRK_INDEX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_FIELD_ACCESS">
+<h3><span class="kind">value</span> IRKind.IRK_FIELD_ACCESS</h3>
+<pre class="signature"><code>IRK_FIELD_ACCESS</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_ADDRESS_OF">
+<h3><span class="kind">value</span> IRKind.IRK_ADDRESS_OF</h3>
+<pre class="signature"><code>IRK_ADDRESS_OF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_DEREF">
+<h3><span class="kind">value</span> IRKind.IRK_DEREF</h3>
+<pre class="signature"><code>IRK_DEREF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_SIZEOF">
+<h3><span class="kind">value</span> IRKind.IRK_SIZEOF</h3>
+<pre class="signature"><code>IRK_SIZEOF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_INITIALIZER_LIST">
+<h3><span class="kind">value</span> IRKind.IRK_INITIALIZER_LIST</h3>
+<pre class="signature"><code>IRK_INITIALIZER_LIST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_COMPOUND_LITERAL">
+<h3><span class="kind">value</span> IRKind.IRK_COMPOUND_LITERAL</h3>
+<pre class="signature"><code>IRK_COMPOUND_LITERAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_DESIGNATION">
+<h3><span class="kind">value</span> IRKind.IRK_DESIGNATION</h3>
+<pre class="signature"><code>IRK_DESIGNATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_STMT_EXPR">
+<h3><span class="kind">value</span> IRKind.IRK_STMT_EXPR</h3>
+<pre class="signature"><code>IRK_STMT_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_INVALID_EXPR">
+<h3><span class="kind">value</span> IRKind.IRK_INVALID_EXPR</h3>
+<pre class="signature"><code>IRK_INVALID_EXPR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_VAR_DECL">
+<h3><span class="kind">value</span> IRKind.IRK_VAR_DECL</h3>
+<pre class="signature"><code>IRK_VAR_DECL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_ASSIGN">
+<h3><span class="kind">value</span> IRKind.IRK_ASSIGN</h3>
+<pre class="signature"><code>IRK_ASSIGN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_RETURN">
+<h3><span class="kind">value</span> IRKind.IRK_RETURN</h3>
+<pre class="signature"><code>IRK_RETURN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_EXPR_STMT">
+<h3><span class="kind">value</span> IRKind.IRK_EXPR_STMT</h3>
+<pre class="signature"><code>IRK_EXPR_STMT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_IF">
+<h3><span class="kind">value</span> IRKind.IRK_IF</h3>
+<pre class="signature"><code>IRK_IF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_WHILE">
+<h3><span class="kind">value</span> IRKind.IRK_WHILE</h3>
+<pre class="signature"><code>IRK_WHILE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_DO_WHILE">
+<h3><span class="kind">value</span> IRKind.IRK_DO_WHILE</h3>
+<pre class="signature"><code>IRK_DO_WHILE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_FOR">
+<h3><span class="kind">value</span> IRKind.IRK_FOR</h3>
+<pre class="signature"><code>IRK_FOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_BREAK">
+<h3><span class="kind">value</span> IRKind.IRK_BREAK</h3>
+<pre class="signature"><code>IRK_BREAK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CONTINUE">
+<h3><span class="kind">value</span> IRKind.IRK_CONTINUE</h3>
+<pre class="signature"><code>IRK_CONTINUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_BLOCK">
+<h3><span class="kind">value</span> IRKind.IRK_BLOCK</h3>
+<pre class="signature"><code>IRK_BLOCK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_SWITCH">
+<h3><span class="kind">value</span> IRKind.IRK_SWITCH</h3>
+<pre class="signature"><code>IRK_SWITCH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CASE">
+<h3><span class="kind">value</span> IRKind.IRK_CASE</h3>
+<pre class="signature"><code>IRK_CASE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_OBJECTIVE_C_AUTORELEASE_POOL">
+<h3><span class="kind">value</span> IRKind.IRK_OBJECTIVE_C_AUTORELEASE_POOL</h3>
+<pre class="signature"><code>IRK_OBJECTIVE_C_AUTORELEASE_POOL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY">
+<h3><span class="kind">value</span> IRKind.IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY</h3>
+<pre class="signature"><code>IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CXX_DELETE">
+<h3><span class="kind">value</span> IRKind.IRK_CXX_DELETE</h3>
+<pre class="signature"><code>IRK_CXX_DELETE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_CXX_EXCEPTION_BOUNDARY">
+<h3><span class="kind">value</span> IRKind.IRK_CXX_EXCEPTION_BOUNDARY</h3>
+<pre class="signature"><code>IRK_CXX_EXCEPTION_BOUNDARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_LINE_MARKER">
+<h3><span class="kind">value</span> IRKind.IRK_LINE_MARKER</h3>
+<pre class="signature"><code>IRK_LINE_MARKER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_GOTO">
+<h3><span class="kind">value</span> IRKind.IRK_GOTO</h3>
+<pre class="signature"><code>IRK_GOTO</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRKind.IRK_LABEL">
+<h3><span class="kind">value</span> IRKind.IRK_LABEL</h3>
+<pre class="signature"><code>IRK_LABEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRPayloadDomain">
+<h2><span class="kind">enum</span> IRPayloadDomain</h2>
+<pre class="signature"><code>enum IRPayloadDomain</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_NONE">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_NONE</h3>
+<pre class="signature"><code>IR_PAYLOAD_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_UNARY">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_UNARY</h3>
+<pre class="signature"><code>IR_PAYLOAD_UNARY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_CONVERSION_AGGREGATE">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_CONVERSION_AGGREGATE</h3>
+<pre class="signature"><code>IR_PAYLOAD_CONVERSION_AGGREGATE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_PROJECTION_DESIGNATION">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_PROJECTION_DESIGNATION</h3>
+<pre class="signature"><code>IR_PAYLOAD_PROJECTION_DESIGNATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_CALL">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_CALL</h3>
+<pre class="signature"><code>IR_PAYLOAD_CALL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_DECLARATION">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_DECLARATION</h3>
+<pre class="signature"><code>IR_PAYLOAD_DECLARATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_CONTROL_SEQUENCE">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_CONTROL_SEQUENCE</h3>
+<pre class="signature"><code>IR_PAYLOAD_CONTROL_SEQUENCE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_NATIVE">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_NATIVE</h3>
+<pre class="signature"><code>IR_PAYLOAD_NATIVE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_SOURCE">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_SOURCE</h3>
+<pre class="signature"><code>IR_PAYLOAD_SOURCE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPayloadDomain.IR_PAYLOAD_VALUE_FLOW">
+<h3><span class="kind">value</span> IRPayloadDomain.IR_PAYLOAD_VALUE_FLOW</h3>
+<pre class="signature"><code>IR_PAYLOAD_VALUE_FLOW</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRNodePayload">
+<h2><span class="kind">class</span> IRNodePayload</h2>
+<pre class="signature"><code>class IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRNodePayload.domain">
+<h3><span class="kind">field</span> IRNodePayload.domain</h3>
+<pre class="signature"><code>public int domain</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRUnaryPayload">
+<h2><span class="kind">class</span> IRUnaryPayload</h2>
+<pre class="signature"><code>class IRUnaryPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRUnaryPayload.operand">
+<h3><span class="kind">field</span> IRUnaryPayload.operand</h3>
+<pre class="signature"><code>public IRNode operand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRUnaryPayload.prefix">
+<h3><span class="kind">field</span> IRUnaryPayload.prefix</h3>
+<pre class="signature"><code>public bool prefix</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRUnaryPayload.IRUnaryPayload">
+<h3><span class="kind">constructor</span> IRUnaryPayload.IRUnaryPayload</h3>
+<pre class="signature"><code>public IRUnaryPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRConversionPayload">
+<h2><span class="kind">class</span> IRConversionPayload</h2>
+<pre class="signature"><code>class IRConversionPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRConversionPayload.targetType">
+<h3><span class="kind">field</span> IRConversionPayload.targetType</h3>
+<pre class="signature"><code>public string targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRConversionPayload.bridge">
+<h3><span class="kind">field</span> IRConversionPayload.bridge</h3>
+<pre class="signature"><code>public string bridge</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRConversionPayload.operand">
+<h3><span class="kind">field</span> IRConversionPayload.operand</h3>
+<pre class="signature"><code>public IRNode operand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRConversionPayload.fieldNamesStorage">
+<h3><span class="kind">field</span> IRConversionPayload.fieldNamesStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? fieldNamesStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRConversionPayload.IRConversionPayload">
+<h3><span class="kind">constructor</span> IRConversionPayload.IRConversionPayload</h3>
+<pre class="signature"><code>public IRConversionPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRProjectionPayload">
+<h2><span class="kind">class</span> IRProjectionPayload</h2>
+<pre class="signature"><code>class IRProjectionPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRProjectionPayload.obj">
+<h3><span class="kind">field</span> IRProjectionPayload.obj</h3>
+<pre class="signature"><code>public IRNode obj</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.index">
+<h3><span class="kind">field</span> IRProjectionPayload.index</h3>
+<pre class="signature"><code>public IRNode index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.field">
+<h3><span class="kind">field</span> IRProjectionPayload.field</h3>
+<pre class="signature"><code>public string field</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.value">
+<h3><span class="kind">field</span> IRProjectionPayload.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.arrow">
+<h3><span class="kind">field</span> IRProjectionPayload.arrow</h3>
+<pre class="signature"><code>public bool arrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.bitField">
+<h3><span class="kind">field</span> IRProjectionPayload.bitField</h3>
+<pre class="signature"><code>public bool bitField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRProjectionPayload.IRProjectionPayload">
+<h3><span class="kind">constructor</span> IRProjectionPayload.IRProjectionPayload</h3>
+<pre class="signature"><code>public IRProjectionPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRCallPayload">
+<h2><span class="kind">class</span> IRCallPayload</h2>
+<pre class="signature"><code>class IRCallPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRCallPayload.callee">
+<h3><span class="kind">field</span> IRCallPayload.callee</h3>
+<pre class="signature"><code>public string callee</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCallPayload.helperRef">
+<h3><span class="kind">field</span> IRCallPayload.helperRef</h3>
+<pre class="signature"><code>public string helperRef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCallPayload.realtimeProvenance">
+<h3><span class="kind">field</span> IRCallPayload.realtimeProvenance</h3>
+<pre class="signature"><code>public string realtimeProvenance</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCallPayload.neverReturns">
+<h3><span class="kind">field</span> IRCallPayload.neverReturns</h3>
+<pre class="signature"><code>public bool neverReturns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCallPayload.unwind">
+<h3><span class="kind">field</span> IRCallPayload.unwind</h3>
+<pre class="signature"><code>public string unwind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCallPayload.IRCallPayload">
+<h3><span class="kind">constructor</span> IRCallPayload.IRCallPayload</h3>
+<pre class="signature"><code>public IRCallPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRDeclarationPayload">
+<h2><span class="kind">class</span> IRDeclarationPayload</h2>
+<pre class="signature"><code>class IRDeclarationPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRDeclarationPayload.cType">
+<h3><span class="kind">field</span> IRDeclarationPayload.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.arraySize">
+<h3><span class="kind">field</span> IRDeclarationPayload.arraySize</h3>
+<pre class="signature"><code>public IRNode arraySize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.init">
+<h3><span class="kind">field</span> IRDeclarationPayload.init</h3>
+<pre class="signature"><code>public IRNode init</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isArrayDecl">
+<h3><span class="kind">field</span> IRDeclarationPayload.isArrayDecl</h3>
+<pre class="signature"><code>public bool isArrayDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isVolatile">
+<h3><span class="kind">field</span> IRDeclarationPayload.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.effectiveIsVolatile">
+<h3><span class="kind">field</span> IRDeclarationPayload.effectiveIsVolatile</h3>
+<pre class="signature"><code>public bool effectiveIsVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isStatic">
+<h3><span class="kind">field</span> IRDeclarationPayload.isStatic</h3>
+<pre class="signature"><code>public bool isStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isExtern">
+<h3><span class="kind">field</span> IRDeclarationPayload.isExtern</h3>
+<pre class="signature"><code>public bool isExtern</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isRegister">
+<h3><span class="kind">field</span> IRDeclarationPayload.isRegister</h3>
+<pre class="signature"><code>public bool isRegister</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.isCycleReturnTemp">
+<h3><span class="kind">field</span> IRDeclarationPayload.isCycleReturnTemp</h3>
+<pre class="signature"><code>public bool isCycleReturnTemp</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.nativeSlot">
+<h3><span class="kind">field</span> IRDeclarationPayload.nativeSlot</h3>
+<pre class="signature"><code>public bool nativeSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRDeclarationPayload.IRDeclarationPayload">
+<h3><span class="kind">constructor</span> IRDeclarationPayload.IRDeclarationPayload</h3>
+<pre class="signature"><code>public IRDeclarationPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRControlPayload">
+<h2><span class="kind">class</span> IRControlPayload</h2>
+<pre class="signature"><code>class IRControlPayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRControlPayload.condition">
+<h3><span class="kind">field</span> IRControlPayload.condition</h3>
+<pre class="signature"><code>public IRNode condition</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.trueExpr">
+<h3><span class="kind">field</span> IRControlPayload.trueExpr</h3>
+<pre class="signature"><code>public IRNode trueExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.falseExpr">
+<h3><span class="kind">field</span> IRControlPayload.falseExpr</h3>
+<pre class="signature"><code>public IRNode falseExpr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.init">
+<h3><span class="kind">field</span> IRControlPayload.init</h3>
+<pre class="signature"><code>public IRNode init</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.value">
+<h3><span class="kind">field</span> IRControlPayload.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.target">
+<h3><span class="kind">field</span> IRControlPayload.target</h3>
+<pre class="signature"><code>public IRNode target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.thenBlock">
+<h3><span class="kind">field</span> IRControlPayload.thenBlock</h3>
+<pre class="signature"><code>public IRNode thenBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.elseBlock">
+<h3><span class="kind">field</span> IRControlPayload.elseBlock</h3>
+<pre class="signature"><code>public IRNode elseBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.body">
+<h3><span class="kind">field</span> IRControlPayload.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.update">
+<h3><span class="kind">field</span> IRControlPayload.update</h3>
+<pre class="signature"><code>public IRNode update</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.stmtsStorage">
+<h3><span class="kind">field</span> IRControlPayload.stmtsStorage</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt;? stmtsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.result">
+<h3><span class="kind">field</span> IRControlPayload.result</h3>
+<pre class="signature"><code>public IRNode result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.fallsThrough">
+<h3><span class="kind">field</span> IRControlPayload.fallsThrough</h3>
+<pre class="signature"><code>public bool fallsThrough</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.realtimeBounded">
+<h3><span class="kind">field</span> IRControlPayload.realtimeBounded</h3>
+<pre class="signature"><code>public bool realtimeBounded</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRControlPayload.IRControlPayload">
+<h3><span class="kind">constructor</span> IRControlPayload.IRControlPayload</h3>
+<pre class="signature"><code>public IRControlPayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRNativePayload">
+<h2><span class="kind">class</span> IRNativePayload</h2>
+<pre class="signature"><code>class IRNativePayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRNativePayload.params">
+<h3><span class="kind">field</span> IRNativePayload.params</h3>
+<pre class="signature"><code>public Vector&lt;IRParam&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.targetType">
+<h3><span class="kind">field</span> IRNativePayload.targetType</h3>
+<pre class="signature"><code>public string targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.obj">
+<h3><span class="kind">field</span> IRNativePayload.obj</h3>
+<pre class="signature"><code>public IRNode obj</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.body">
+<h3><span class="kind">field</span> IRNativePayload.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.elseBlock">
+<h3><span class="kind">field</span> IRNativePayload.elseBlock</h3>
+<pre class="signature"><code>public IRNode elseBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.thenBlock">
+<h3><span class="kind">field</span> IRNativePayload.thenBlock</h3>
+<pre class="signature"><code>public IRNode thenBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.value">
+<h3><span class="kind">field</span> IRNativePayload.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNativePayload.IRNativePayload">
+<h3><span class="kind">constructor</span> IRNativePayload.IRNativePayload</h3>
+<pre class="signature"><code>public IRNativePayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRSourcePayload">
+<h2><span class="kind">class</span> IRSourcePayload</h2>
+<pre class="signature"><code>class IRSourcePayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRSourcePayload.sourceFile">
+<h3><span class="kind">field</span> IRSourcePayload.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRSourcePayload.sourceLine">
+<h3><span class="kind">field</span> IRSourcePayload.sourceLine</h3>
+<pre class="signature"><code>public int sourceLine</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRSourcePayload.IRSourcePayload">
+<h3><span class="kind">constructor</span> IRSourcePayload.IRSourcePayload</h3>
+<pre class="signature"><code>public IRSourcePayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRValuePayload">
+<h2><span class="kind">class</span> IRValuePayload</h2>
+<pre class="signature"><code>class IRValuePayload extends IRNodePayload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRValuePayload.target">
+<h3><span class="kind">field</span> IRValuePayload.target</h3>
+<pre class="signature"><code>public IRNode target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRValuePayload.value">
+<h3><span class="kind">field</span> IRValuePayload.value</h3>
+<pre class="signature"><code>public IRNode value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRValuePayload.IRValuePayload">
+<h3><span class="kind">constructor</span> IRValuePayload.IRValuePayload</h3>
+<pre class="signature"><code>public IRValuePayload()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRNode">
+<h2><span class="kind">class</span> IRNode</h2>
+<pre class="signature"><code>class IRNode</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRNode.text">
+<h3><span class="kind">field</span> IRNode.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.name">
+<h3><span class="kind">field</span> IRNode.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.op">
+<h3><span class="kind">field</span> IRNode.op</h3>
+<pre class="signature"><code>public string op</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.left">
+<h3><span class="kind">field</span> IRNode.left</h3>
+<pre class="signature"><code>public IRNode left</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.right">
+<h3><span class="kind">field</span> IRNode.right</h3>
+<pre class="signature"><code>public IRNode right</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.expr">
+<h3><span class="kind">field</span> IRNode.expr</h3>
+<pre class="signature"><code>public IRNode expr</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.argsStorage">
+<h3><span class="kind">field</span> IRNode.argsStorage</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt;? argsStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.storageRoot">
+<h3><span class="kind">field</span> IRNode.storageRoot</h3>
+<pre class="signature"><code>public string storageRoot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.arrayStorageRoot">
+<h3><span class="kind">field</span> IRNode.arrayStorageRoot</h3>
+<pre class="signature"><code>public string arrayStorageRoot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.payload">
+<h3><span class="kind">field</span> IRNode.payload</h3>
+<pre class="signature"><code>public IRNodePayload payload</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.kind">
+<h3><span class="kind">field</span> IRNode.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.sourceAddress">
+<h3><span class="kind">field</span> IRNode.sourceAddress</h3>
+<pre class="signature"><code>public bool sourceAddress</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.storageRootKnown">
+<h3><span class="kind">field</span> IRNode.storageRootKnown</h3>
+<pre class="signature"><code>public bool storageRootKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.arrayStorageKnown">
+<h3><span class="kind">field</span> IRNode.arrayStorageKnown</h3>
+<pre class="signature"><code>public bool arrayStorageKnown</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.canFallThrough">
+<h3><span class="kind">field</span> IRNode.canFallThrough</h3>
+<pre class="signature"><code>public bool canFallThrough</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.IRNode">
+<h3><span class="kind">constructor</span> IRNode.IRNode</h3>
+<pre class="signature"><code>public IRNode(int kind = IRK_NONE)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.payloadDomain">
+<h3><span class="kind">method</span> IRNode.payloadDomain</h3>
+<pre class="signature"><code>public int payloadDomain()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.requirePayload">
+<h3><span class="kind">method</span> IRNode.requirePayload</h3>
+<pre class="signature"><code>public void requirePayload(int expected)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.sharedEmptyNodes">
+<h3><span class="kind">field</span> IRNode.sharedEmptyNodes</h3>
+<pre class="signature"><code>class Vector&lt;IRNode&gt;? sharedEmptyNodes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.sharedEmptyStrings">
+<h3><span class="kind">field</span> IRNode.sharedEmptyStrings</h3>
+<pre class="signature"><code>class Vector&lt;string&gt;? sharedEmptyStrings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.args">
+<h3><span class="kind">method</span> IRNode.args</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; args()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.argsMut">
+<h3><span class="kind">method</span> IRNode.argsMut</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; argsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.stmts">
+<h3><span class="kind">method</span> IRNode.stmts</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; stmts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.stmtsMut">
+<h3><span class="kind">method</span> IRNode.stmtsMut</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; stmtsMut()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.fieldNames">
+<h3><span class="kind">method</span> IRNode.fieldNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; fieldNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.nextInPreorder">
+<h3><span class="kind">method</span> IRNode.nextInPreorder</h3>
+<pre class="signature"><code>class IRNode nextInPreorder(Vector&lt;IRNode&gt; pending, bool initializerFirst = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.pushChildrenInReverse">
+<h3><span class="kind">method</span> IRNode.pushChildrenInReverse</h3>
+<pre class="signature"><code>public void pushChildrenInReverse(Vector&lt;IRNode&gt; pending, bool initializerFirst = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.children">
+<h3><span class="kind">method</span> IRNode.children</h3>
+<pre class="signature"><code>public Vector&lt;IRNode&gt; children()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.appendChildren">
+<h3><span class="kind">method</span> IRNode.appendChildren</h3>
+<pre class="signature"><code>public void appendChildren(Vector&lt;IRNode&gt; result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.copyForEvaluation">
+<h3><span class="kind">method</span> IRNode.copyForEvaluation</h3>
+<pre class="signature"><code>public IRNode copyForEvaluation(Map&lt;IRNode, IRNode&gt; origins)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.directStorageRoot">
+<h3><span class="kind">method</span> IRNode.directStorageRoot</h3>
+<pre class="signature"><code>class string directStorageRoot(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.arrayStorageRootValue">
+<h3><span class="kind">method</span> IRNode.arrayStorageRootValue</h3>
+<pre class="signature"><code>class string arrayStorageRootValue(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.recordArrayProjection">
+<h3><span class="kind">method</span> IRNode.recordArrayProjection</h3>
+<pre class="signature"><code>class IRNode recordArrayProjection(IRNode field, bool isArray)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.recordArrayValue">
+<h3><span class="kind">method</span> IRNode.recordArrayValue</h3>
+<pre class="signature"><code>class IRNode recordArrayValue(IRNode value, bool isArray)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.domainOfKind">
+<h3><span class="kind">method</span> IRNode.domainOfKind</h3>
+<pre class="signature"><code>class int domainOfKind(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.literal">
+<h3><span class="kind">method</span> IRNode.literal</h3>
+<pre class="signature"><code>class IRNode literal(string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.initializerList">
+<h3><span class="kind">method</span> IRNode.initializerList</h3>
+<pre class="signature"><code>class IRNode initializerList(Vector&lt;IRNode&gt; elements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.compoundLiteral">
+<h3><span class="kind">method</span> IRNode.compoundLiteral</h3>
+<pre class="signature"><code>class IRNode compoundLiteral(string cType, Vector&lt;string&gt; fieldNames, Vector&lt;IRNode&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.designation">
+<h3><span class="kind">method</span> IRNode.designation</h3>
+<pre class="signature"><code>class IRNode designation(string field, IRNode? index, IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.variable">
+<h3><span class="kind">method</span> IRNode.variable</h3>
+<pre class="signature"><code>class IRNode variable(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.functionReference">
+<h3><span class="kind">method</span> IRNode.functionReference</h3>
+<pre class="signature"><code>class IRNode functionReference(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.binary">
+<h3><span class="kind">method</span> IRNode.binary</h3>
+<pre class="signature"><code>class IRNode binary(IRNode left, string op, IRNode right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.unary">
+<h3><span class="kind">method</span> IRNode.unary</h3>
+<pre class="signature"><code>class IRNode unary(string op, IRNode operand, bool prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.call">
+<h3><span class="kind">method</span> IRNode.call</h3>
+<pre class="signature"><code>class IRNode call(string callee, Vector&lt;IRNode&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.indirectCall">
+<h3><span class="kind">method</span> IRNode.indirectCall</h3>
+<pre class="signature"><code>class IRNode indirectCall(IRNode callee, Vector&lt;IRNode&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.objectiveCMessage">
+<h3><span class="kind">method</span> IRNode.objectiveCMessage</h3>
+<pre class="signature"><code>class IRNode objectiveCMessage(IRNode receiver, string selector, Vector&lt;IRNode&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.objectiveCSelector">
+<h3><span class="kind">method</span> IRNode.objectiveCSelector</h3>
+<pre class="signature"><code>class IRNode objectiveCSelector(string selector)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.objectiveCAutoreleasePool">
+<h3><span class="kind">method</span> IRNode.objectiveCAutoreleasePool</h3>
+<pre class="signature"><code>class IRNode objectiveCAutoreleasePool(IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.objectiveCExceptionBoundary">
+<h3><span class="kind">method</span> IRNode.objectiveCExceptionBoundary</h3>
+<pre class="signature"><code>class IRNode objectiveCExceptionBoundary(IRNode body, IRNode failure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.cxxNew">
+<h3><span class="kind">method</span> IRNode.cxxNew</h3>
+<pre class="signature"><code>class IRNode cxxNew(string valueType, Vector&lt;IRNode&gt; args)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.cxxDelete">
+<h3><span class="kind">method</span> IRNode.cxxDelete</h3>
+<pre class="signature"><code>class IRNode cxxDelete(IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.cxxExceptionBoundary">
+<h3><span class="kind">method</span> IRNode.cxxExceptionBoundary</h3>
+<pre class="signature"><code>class IRNode cxxExceptionBoundary(IRNode body, IRNode failure, IRNode? allocationFailure = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.cast">
+<h3><span class="kind">method</span> IRNode.cast</h3>
+<pre class="signature"><code>class IRNode cast(string targetType, IRNode expr, string bridge = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.ternary">
+<h3><span class="kind">method</span> IRNode.ternary</h3>
+<pre class="signature"><code>class IRNode ternary(IRNode condition, IRNode trueExpr, IRNode falseExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.indexAccess">
+<h3><span class="kind">method</span> IRNode.indexAccess</h3>
+<pre class="signature"><code>class IRNode indexAccess(IRNode obj, IRNode index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.fieldAccess">
+<h3><span class="kind">method</span> IRNode.fieldAccess</h3>
+<pre class="signature"><code>class IRNode fieldAccess(IRNode obj, string field, bool arrow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.addressOf">
+<h3><span class="kind">method</span> IRNode.addressOf</h3>
+<pre class="signature"><code>class IRNode addressOf(IRNode expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.dereference">
+<h3><span class="kind">method</span> IRNode.dereference</h3>
+<pre class="signature"><code>class IRNode dereference(IRNode expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.sizeofType">
+<h3><span class="kind">method</span> IRNode.sizeofType</h3>
+<pre class="signature"><code>class IRNode sizeofType(string operandType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.sizeofExpression">
+<h3><span class="kind">method</span> IRNode.sizeofExpression</h3>
+<pre class="signature"><code>class IRNode sizeofExpression(IRNode operand)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.variableDeclaration">
+<h3><span class="kind">method</span> IRNode.variableDeclaration</h3>
+<pre class="signature"><code>class IRNode variableDeclaration(string cType, string name, IRNode? init)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.arrayDeclaration">
+<h3><span class="kind">method</span> IRNode.arrayDeclaration</h3>
+<pre class="signature"><code>class IRNode arrayDeclaration(string cType, string name, IRNode? arraySize, IRNode? init)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.assignment">
+<h3><span class="kind">method</span> IRNode.assignment</h3>
+<pre class="signature"><code>class IRNode assignment(IRNode target, IRNode value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.returnStatement">
+<h3><span class="kind">method</span> IRNode.returnStatement</h3>
+<pre class="signature"><code>class IRNode returnStatement(IRNode? value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.lineMarker">
+<h3><span class="kind">method</span> IRNode.lineMarker</h3>
+<pre class="signature"><code>class IRNode lineMarker(string file, int line)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.expressionStatement">
+<h3><span class="kind">method</span> IRNode.expressionStatement</h3>
+<pre class="signature"><code>class IRNode expressionStatement(IRNode expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.ifStatement">
+<h3><span class="kind">method</span> IRNode.ifStatement</h3>
+<pre class="signature"><code>class IRNode ifStatement(IRNode condition, IRNode thenBlock, IRNode? elseBlock)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.whileStatement">
+<h3><span class="kind">method</span> IRNode.whileStatement</h3>
+<pre class="signature"><code>class IRNode whileStatement(IRNode condition, IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.doWhileStatement">
+<h3><span class="kind">method</span> IRNode.doWhileStatement</h3>
+<pre class="signature"><code>class IRNode doWhileStatement(IRNode body, IRNode condition)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.forStatement">
+<h3><span class="kind">method</span> IRNode.forStatement</h3>
+<pre class="signature"><code>class IRNode forStatement(IRNode? init, IRNode condition, IRNode? update, IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.gotoStatement">
+<h3><span class="kind">method</span> IRNode.gotoStatement</h3>
+<pre class="signature"><code>class IRNode gotoStatement(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.labelStatement">
+<h3><span class="kind">method</span> IRNode.labelStatement</h3>
+<pre class="signature"><code>class IRNode labelStatement(string name, bool fallsThrough = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.breakStatement">
+<h3><span class="kind">method</span> IRNode.breakStatement</h3>
+<pre class="signature"><code>class IRNode breakStatement()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.continueStatement">
+<h3><span class="kind">method</span> IRNode.continueStatement</h3>
+<pre class="signature"><code>class IRNode continueStatement()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.block">
+<h3><span class="kind">method</span> IRNode.block</h3>
+<pre class="signature"><code>class IRNode block(Vector&lt;IRNode&gt; stmts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.switchStatement">
+<h3><span class="kind">method</span> IRNode.switchStatement</h3>
+<pre class="signature"><code>class IRNode switchStatement(IRNode value, Vector&lt;IRNode&gt; cases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.caseClause">
+<h3><span class="kind">method</span> IRNode.caseClause</h3>
+<pre class="signature"><code>class IRNode caseClause(IRNode? value, Vector&lt;IRNode&gt; body, bool fallsThrough)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.statementExpression">
+<h3><span class="kind">method</span> IRNode.statementExpression</h3>
+<pre class="signature"><code>class IRNode statementExpression(Vector&lt;IRNode&gt; stmts, IRNode result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.commaExpression">
+<h3><span class="kind">method</span> IRNode.commaExpression</h3>
+<pre class="signature"><code>class IRNode commaExpression(Vector&lt;IRNode&gt; expressions)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRNode.invalidExpression">
+<h3><span class="kind">method</span> IRNode.invalidExpression</h3>
+<pre class="signature"><code>class IRNode invalidExpression(string message)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRParam">
+<h2><span class="kind">class</span> IRParam</h2>
+<pre class="signature"><code>class IRParam</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRParam.isRegister">
+<h3><span class="kind">field</span> IRParam.isRegister</h3>
+<pre class="signature"><code>public bool isRegister</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRParam.cType">
+<h3><span class="kind">field</span> IRParam.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRParam.name">
+<h3><span class="kind">field</span> IRParam.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRParam.isVolatile">
+<h3><span class="kind">field</span> IRParam.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRParam.effectiveIsVolatile">
+<h3><span class="kind">field</span> IRParam.effectiveIsVolatile</h3>
+<pre class="signature"><code>public bool effectiveIsVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRParam.IRParam">
+<h3><span class="kind">constructor</span> IRParam.IRParam</h3>
+<pre class="signature"><code>public IRParam(string cType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRStructField">
+<h2><span class="kind">class</span> IRStructField</h2>
+<pre class="signature"><code>class IRStructField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRStructField.cType">
+<h3><span class="kind">field</span> IRStructField.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.name">
+<h3><span class="kind">field</span> IRStructField.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.arraySize">
+<h3><span class="kind">field</span> IRStructField.arraySize</h3>
+<pre class="signature"><code>public IRNode? arraySize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.recordFields">
+<h3><span class="kind">field</span> IRStructField.recordFields</h3>
+<pre class="signature"><code>public Vector&lt;IRStructField&gt;? recordFields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.bitWidth">
+<h3><span class="kind">field</span> IRStructField.bitWidth</h3>
+<pre class="signature"><code>public int bitWidth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.isVolatile">
+<h3><span class="kind">field</span> IRStructField.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.effectiveIsVolatile">
+<h3><span class="kind">field</span> IRStructField.effectiveIsVolatile</h3>
+<pre class="signature"><code>public bool effectiveIsVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.isUnsizedArray">
+<h3><span class="kind">field</span> IRStructField.isUnsizedArray</h3>
+<pre class="signature"><code>public bool isUnsizedArray</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructField.IRStructField">
+<h3><span class="kind">constructor</span> IRStructField.IRStructField</h3>
+<pre class="signature"><code>public IRStructField(string cType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRStructDef">
+<h2><span class="kind">class</span> IRStructDef</h2>
+<pre class="signature"><code>class IRStructDef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRStructDef.name">
+<h3><span class="kind">field</span> IRStructDef.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructDef.fields">
+<h3><span class="kind">field</span> IRStructDef.fields</h3>
+<pre class="signature"><code>public Vector&lt;IRStructField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructDef.packAlignment">
+<h3><span class="kind">field</span> IRStructDef.packAlignment</h3>
+<pre class="signature"><code>public int packAlignment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructDef.isUnion">
+<h3><span class="kind">field</span> IRStructDef.isUnion</h3>
+<pre class="signature"><code>public bool isUnion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructDef.isGpuUniformBlock">
+<h3><span class="kind">field</span> IRStructDef.isGpuUniformBlock</h3>
+<pre class="signature"><code>public bool isGpuUniformBlock</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructDef.IRStructDef">
+<h3><span class="kind">constructor</span> IRStructDef.IRStructDef</h3>
+<pre class="signature"><code>public IRStructDef()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRObjectiveCMethod">
+<h2><span class="kind">class</span> IRObjectiveCMethod</h2>
+<pre class="signature"><code>class IRObjectiveCMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRObjectiveCMethod.selector">
+<h3><span class="kind">field</span> IRObjectiveCMethod.selector</h3>
+<pre class="signature"><code>public string selector</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCMethod.returnType">
+<h3><span class="kind">field</span> IRObjectiveCMethod.returnType</h3>
+<pre class="signature"><code>public string returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCMethod.params">
+<h3><span class="kind">field</span> IRObjectiveCMethod.params</h3>
+<pre class="signature"><code>public Vector&lt;IRParam&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCMethod.body">
+<h3><span class="kind">field</span> IRObjectiveCMethod.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCMethod.isClassMethod">
+<h3><span class="kind">field</span> IRObjectiveCMethod.isClassMethod</h3>
+<pre class="signature"><code>public bool isClassMethod</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCMethod.IRObjectiveCMethod">
+<h3><span class="kind">constructor</span> IRObjectiveCMethod.IRObjectiveCMethod</h3>
+<pre class="signature"><code>public IRObjectiveCMethod(string selector, string returnType, Vector&lt;IRParam&gt; params, IRNode body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRObjectiveCClass">
+<h2><span class="kind">class</span> IRObjectiveCClass</h2>
+<pre class="signature"><code>class IRObjectiveCClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRObjectiveCClass.name">
+<h3><span class="kind">field</span> IRObjectiveCClass.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCClass.superclass">
+<h3><span class="kind">field</span> IRObjectiveCClass.superclass</h3>
+<pre class="signature"><code>public string superclass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCClass.fields">
+<h3><span class="kind">field</span> IRObjectiveCClass.fields</h3>
+<pre class="signature"><code>public Vector&lt;IRStructField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCClass.methods">
+<h3><span class="kind">field</span> IRObjectiveCClass.methods</h3>
+<pre class="signature"><code>public Vector&lt;IRObjectiveCMethod&gt; methods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCClass.protocols">
+<h3><span class="kind">field</span> IRObjectiveCClass.protocols</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; protocols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRObjectiveCClass.IRObjectiveCClass">
+<h3><span class="kind">constructor</span> IRObjectiveCClass.IRObjectiveCClass</h3>
+<pre class="signature"><code>public IRObjectiveCClass(string name, string superclass)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTypedefDef">
+<h2><span class="kind">class</span> IRTypedefDef</h2>
+<pre class="signature"><code>class IRTypedefDef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTypedefDef.targetType">
+<h3><span class="kind">field</span> IRTypedefDef.targetType</h3>
+<pre class="signature"><code>public string targetType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypedefDef.name">
+<h3><span class="kind">field</span> IRTypedefDef.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypedefDef.isVolatile">
+<h3><span class="kind">field</span> IRTypedefDef.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypedefDef.arraySize">
+<h3><span class="kind">field</span> IRTypedefDef.arraySize</h3>
+<pre class="signature"><code>public IRNode? arraySize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTypedefDef.IRTypedefDef">
+<h3><span class="kind">constructor</span> IRTypedefDef.IRTypedefDef</h3>
+<pre class="signature"><code>public IRTypedefDef(string targetType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTaggedUnionVariant">
+<h2><span class="kind">class</span> IRTaggedUnionVariant</h2>
+<pre class="signature"><code>class IRTaggedUnionVariant</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTaggedUnionVariant.name">
+<h3><span class="kind">field</span> IRTaggedUnionVariant.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTaggedUnionVariant.fields">
+<h3><span class="kind">field</span> IRTaggedUnionVariant.fields</h3>
+<pre class="signature"><code>public Vector&lt;IRStructField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTaggedUnionVariant.IRTaggedUnionVariant">
+<h3><span class="kind">constructor</span> IRTaggedUnionVariant.IRTaggedUnionVariant</h3>
+<pre class="signature"><code>public IRTaggedUnionVariant(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTaggedUnionDef">
+<h2><span class="kind">class</span> IRTaggedUnionDef</h2>
+<pre class="signature"><code>class IRTaggedUnionDef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTaggedUnionDef.name">
+<h3><span class="kind">field</span> IRTaggedUnionDef.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTaggedUnionDef.tagType">
+<h3><span class="kind">field</span> IRTaggedUnionDef.tagType</h3>
+<pre class="signature"><code>public string tagType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTaggedUnionDef.variants">
+<h3><span class="kind">field</span> IRTaggedUnionDef.variants</h3>
+<pre class="signature"><code>public Vector&lt;IRTaggedUnionVariant&gt; variants</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTaggedUnionDef.IRTaggedUnionDef">
+<h3><span class="kind">constructor</span> IRTaggedUnionDef.IRTaggedUnionDef</h3>
+<pre class="signature"><code>public IRTaggedUnionDef(string name, string tagType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGlobalDecl">
+<h2><span class="kind">class</span> IRGlobalDecl</h2>
+<pre class="signature"><code>class IRGlobalDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGlobalDecl.cType">
+<h3><span class="kind">field</span> IRGlobalDecl.cType</h3>
+<pre class="signature"><code>public string cType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.name">
+<h3><span class="kind">field</span> IRGlobalDecl.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.init">
+<h3><span class="kind">field</span> IRGlobalDecl.init</h3>
+<pre class="signature"><code>public IRNode? init</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.arraySize">
+<h3><span class="kind">field</span> IRGlobalDecl.arraySize</h3>
+<pre class="signature"><code>public IRNode arraySize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.isUnsizedArray">
+<h3><span class="kind">field</span> IRGlobalDecl.isUnsizedArray</h3>
+<pre class="signature"><code>public bool isUnsizedArray</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.isStatic">
+<h3><span class="kind">field</span> IRGlobalDecl.isStatic</h3>
+<pre class="signature"><code>public bool isStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.isExtern">
+<h3><span class="kind">field</span> IRGlobalDecl.isExtern</h3>
+<pre class="signature"><code>public bool isExtern</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.isVolatile">
+<h3><span class="kind">field</span> IRGlobalDecl.isVolatile</h3>
+<pre class="signature"><code>public bool isVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.effectiveIsVolatile">
+<h3><span class="kind">field</span> IRGlobalDecl.effectiveIsVolatile</h3>
+<pre class="signature"><code>public bool effectiveIsVolatile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGlobalDecl.IRGlobalDecl">
+<h3><span class="kind">constructor</span> IRGlobalDecl.IRGlobalDecl</h3>
+<pre class="signature"><code>public IRGlobalDecl(string cType, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRFunction">
+<h2><span class="kind">class</span> IRFunction</h2>
+<pre class="signature"><code>class IRFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRFunction.name">
+<h3><span class="kind">field</span> IRFunction.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.returnType">
+<h3><span class="kind">field</span> IRFunction.returnType</h3>
+<pre class="signature"><code>public string returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.params">
+<h3><span class="kind">field</span> IRFunction.params</h3>
+<pre class="signature"><code>public Vector&lt;IRParam&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.body">
+<h3><span class="kind">field</span> IRFunction.body</h3>
+<pre class="signature"><code>public IRNode body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.isStatic">
+<h3><span class="kind">field</span> IRFunction.isStatic</h3>
+<pre class="signature"><code>public bool isStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.archiveExport">
+<h3><span class="kind">field</span> IRFunction.archiveExport</h3>
+<pre class="signature"><code>public bool archiveExport</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.isRealtime">
+<h3><span class="kind">field</span> IRFunction.isRealtime</h3>
+<pre class="signature"><code>public bool isRealtime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.cLinkage">
+<h3><span class="kind">field</span> IRFunction.cLinkage</h3>
+<pre class="signature"><code>public bool cLinkage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.sourceFile">
+<h3><span class="kind">field</span> IRFunction.sourceFile</h3>
+<pre class="signature"><code>public string sourceFile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.onDemand">
+<h3><span class="kind">field</span> IRFunction.onDemand</h3>
+<pre class="signature"><code>public bool onDemand</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.role">
+<h3><span class="kind">field</span> IRFunction.role</h3>
+<pre class="signature"><code>public string role</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.implementsDispatcher">
+<h3><span class="kind">field</span> IRFunction.implementsDispatcher</h3>
+<pre class="signature"><code>public string implementsDispatcher</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.errorExit">
+<h3><span class="kind">field</span> IRFunction.errorExit</h3>
+<pre class="signature"><code>public string errorExit</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.errorState">
+<h3><span class="kind">field</span> IRFunction.errorState</h3>
+<pre class="signature"><code>public string errorState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.mayThrow">
+<h3><span class="kind">field</span> IRFunction.mayThrow</h3>
+<pre class="signature"><code>public bool mayThrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.roleIsKnown">
+<h3><span class="kind">method</span> IRFunction.roleIsKnown</h3>
+<pre class="signature"><code>class bool roleIsKnown(string role)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunction.IRFunction">
+<h3><span class="kind">constructor</span> IRFunction.IRFunction</h3>
+<pre class="signature"><code>public IRFunction()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRPreprocessorKind">
+<h2><span class="kind">enum</span> IRPreprocessorKind</h2>
+<pre class="signature"><code>enum IRPreprocessorKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRPreprocessorKind.IR_PREPROCESSOR_INCLUDE">
+<h3><span class="kind">value</span> IRPreprocessorKind.IR_PREPROCESSOR_INCLUDE</h3>
+<pre class="signature"><code>IR_PREPROCESSOR_INCLUDE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorKind.IR_PREPROCESSOR_MACRO">
+<h3><span class="kind">value</span> IRPreprocessorKind.IR_PREPROCESSOR_MACRO</h3>
+<pre class="signature"><code>IR_PREPROCESSOR_MACRO = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorKind.IR_PREPROCESSOR_UNDEF">
+<h3><span class="kind">value</span> IRPreprocessorKind.IR_PREPROCESSOR_UNDEF</h3>
+<pre class="signature"><code>IR_PREPROCESSOR_UNDEF = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRPreprocessorDecl">
+<h2><span class="kind">class</span> IRPreprocessorDecl</h2>
+<pre class="signature"><code>class IRPreprocessorDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRPreprocessorDecl.kind">
+<h3><span class="kind">field</span> IRPreprocessorDecl.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.header">
+<h3><span class="kind">field</span> IRPreprocessorDecl.header</h3>
+<pre class="signature"><code>public string header</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.isSystem">
+<h3><span class="kind">field</span> IRPreprocessorDecl.isSystem</h3>
+<pre class="signature"><code>public bool isSystem</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.name">
+<h3><span class="kind">field</span> IRPreprocessorDecl.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.functionLike">
+<h3><span class="kind">field</span> IRPreprocessorDecl.functionLike</h3>
+<pre class="signature"><code>public bool functionLike</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.params">
+<h3><span class="kind">field</span> IRPreprocessorDecl.params</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.replacement">
+<h3><span class="kind">field</span> IRPreprocessorDecl.replacement</h3>
+<pre class="signature"><code>public string replacement</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.IRPreprocessorDecl">
+<h3><span class="kind">constructor</span> IRPreprocessorDecl.IRPreprocessorDecl</h3>
+<pre class="signature"><code>public IRPreprocessorDecl()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.include">
+<h3><span class="kind">method</span> IRPreprocessorDecl.include</h3>
+<pre class="signature"><code>class IRPreprocessorDecl include(string header, bool isSystem)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.macro">
+<h3><span class="kind">method</span> IRPreprocessorDecl.macro</h3>
+<pre class="signature"><code>class IRPreprocessorDecl macro(string name, bool functionLike, Vector&lt;string&gt; params, string replacement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRPreprocessorDecl.undef">
+<h3><span class="kind">method</span> IRPreprocessorDecl.undef</h3>
+<pre class="signature"><code>class IRPreprocessorDecl undef(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRStructForward">
+<h2><span class="kind">class</span> IRStructForward</h2>
+<pre class="signature"><code>class IRStructForward</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRStructForward.name">
+<h3><span class="kind">field</span> IRStructForward.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructForward.isUnion">
+<h3><span class="kind">field</span> IRStructForward.isUnion</h3>
+<pre class="signature"><code>public bool isUnion</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStructForward.IRStructForward">
+<h3><span class="kind">constructor</span> IRStructForward.IRStructForward</h3>
+<pre class="signature"><code>public IRStructForward(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRFunctionPointerTypedef">
+<h2><span class="kind">class</span> IRFunctionPointerTypedef</h2>
+<pre class="signature"><code>class IRFunctionPointerTypedef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRFunctionPointerTypedef.name">
+<h3><span class="kind">field</span> IRFunctionPointerTypedef.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionPointerTypedef.returnType">
+<h3><span class="kind">field</span> IRFunctionPointerTypedef.returnType</h3>
+<pre class="signature"><code>public string returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionPointerTypedef.paramTypes">
+<h3><span class="kind">field</span> IRFunctionPointerTypedef.paramTypes</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; paramTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionPointerTypedef.IRFunctionPointerTypedef">
+<h3><span class="kind">constructor</span> IRFunctionPointerTypedef.IRFunctionPointerTypedef</h3>
+<pre class="signature"><code>public IRFunctionPointerTypedef(string name, string returnType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRFunctionDecl">
+<h2><span class="kind">class</span> IRFunctionDecl</h2>
+<pre class="signature"><code>class IRFunctionDecl</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRFunctionDecl.name">
+<h3><span class="kind">field</span> IRFunctionDecl.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.returnType">
+<h3><span class="kind">field</span> IRFunctionDecl.returnType</h3>
+<pre class="signature"><code>public string returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.params">
+<h3><span class="kind">field</span> IRFunctionDecl.params</h3>
+<pre class="signature"><code>public Vector&lt;IRParam&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.isStatic">
+<h3><span class="kind">field</span> IRFunctionDecl.isStatic</h3>
+<pre class="signature"><code>public bool isStatic</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.cLinkage">
+<h3><span class="kind">field</span> IRFunctionDecl.cLinkage</h3>
+<pre class="signature"><code>public bool cLinkage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.mayThrow">
+<h3><span class="kind">field</span> IRFunctionDecl.mayThrow</h3>
+<pre class="signature"><code>public bool mayThrow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRFunctionDecl.IRFunctionDecl">
+<h3><span class="kind">constructor</span> IRFunctionDecl.IRFunctionDecl</h3>
+<pre class="signature"><code>public IRFunctionDecl(string name, string returnType, bool isStatic)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRStaticAssert">
+<h2><span class="kind">class</span> IRStaticAssert</h2>
+<pre class="signature"><code>class IRStaticAssert</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRStaticAssert.record">
+<h3><span class="kind">field</span> IRStaticAssert.record</h3>
+<pre class="signature"><code>public string record</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.measure">
+<h3><span class="kind">field</span> IRStaticAssert.measure</h3>
+<pre class="signature"><code>public string measure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.value">
+<h3><span class="kind">field</span> IRStaticAssert.value</h3>
+<pre class="signature"><code>public int value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.message">
+<h3><span class="kind">field</span> IRStaticAssert.message</h3>
+<pre class="signature"><code>public string message</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.member">
+<h3><span class="kind">field</span> IRStaticAssert.member</h3>
+<pre class="signature"><code>public string member</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.IRStaticAssert">
+<h3><span class="kind">constructor</span> IRStaticAssert.IRStaticAssert</h3>
+<pre class="signature"><code>public IRStaticAssert(string record, string measure, int value, string message, string member = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRStaticAssert.recordName">
+<h3><span class="kind">method</span> IRStaticAssert.recordName</h3>
+<pre class="signature"><code>public string recordName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuDescriptor">
+<h2><span class="kind">class</span> IRGpuDescriptor</h2>
+<pre class="signature"><code>class IRGpuDescriptor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuDescriptor.entry">
+<h3><span class="kind">field</span> IRGpuDescriptor.entry</h3>
+<pre class="signature"><code>public string entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.bindingNames">
+<h3><span class="kind">field</span> IRGpuDescriptor.bindingNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; bindingNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.lengthOffsets">
+<h3><span class="kind">field</span> IRGpuDescriptor.lengthOffsets</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; lengthOffsets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.elementSizes">
+<h3><span class="kind">field</span> IRGpuDescriptor.elementSizes</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; elementSizes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.uniformSize">
+<h3><span class="kind">field</span> IRGpuDescriptor.uniformSize</h3>
+<pre class="signature"><code>public int uniformSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.attributeNames">
+<h3><span class="kind">field</span> IRGpuDescriptor.attributeNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; attributeNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.elementByteSize">
+<h3><span class="kind">field</span> IRGpuDescriptor.elementByteSize</h3>
+<pre class="signature"><code>public int elementByteSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDescriptor.IRGpuDescriptor">
+<h3><span class="kind">constructor</span> IRGpuDescriptor.IRGpuDescriptor</h3>
+<pre class="signature"><code>public IRGpuDescriptor(string entry, int uniformSize)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IREnumValue">
+<h2><span class="kind">class</span> IREnumValue</h2>
+<pre class="signature"><code>class IREnumValue</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IREnumValue.name">
+<h3><span class="kind">field</span> IREnumValue.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IREnumValue.value">
+<h3><span class="kind">field</span> IREnumValue.value</h3>
+<pre class="signature"><code>public IRNode? value</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IREnumValue.IREnumValue">
+<h3><span class="kind">constructor</span> IREnumValue.IREnumValue</h3>
+<pre class="signature"><code>public IREnumValue(string name, IRNode? value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IREnumDef">
+<h2><span class="kind">class</span> IREnumDef</h2>
+<pre class="signature"><code>class IREnumDef</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IREnumDef.name">
+<h3><span class="kind">field</span> IREnumDef.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IREnumDef.values">
+<h3><span class="kind">field</span> IREnumDef.values</h3>
+<pre class="signature"><code>public Vector&lt;IREnumValue&gt; values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IREnumDef.IREnumDef">
+<h3><span class="kind">constructor</span> IREnumDef.IREnumDef</h3>
+<pre class="signature"><code>public IREnumDef(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuStage">
+<h2><span class="kind">enum</span> IRGpuStage</h2>
+<pre class="signature"><code>enum IRGpuStage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuStage.IRGPU_STAGE_COMPUTE">
+<h3><span class="kind">value</span> IRGpuStage.IRGPU_STAGE_COMPUTE</h3>
+<pre class="signature"><code>IRGPU_STAGE_COMPUTE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStage.IRGPU_STAGE_VERTEX">
+<h3><span class="kind">value</span> IRGpuStage.IRGPU_STAGE_VERTEX</h3>
+<pre class="signature"><code>IRGPU_STAGE_VERTEX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStage.IRGPU_STAGE_PIXEL">
+<h3><span class="kind">value</span> IRGpuStage.IRGPU_STAGE_PIXEL</h3>
+<pre class="signature"><code>IRGPU_STAGE_PIXEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStage.IRGPU_STAGE_POINTWISE">
+<h3><span class="kind">value</span> IRGpuStage.IRGPU_STAGE_POINTWISE</h3>
+<pre class="signature"><code>IRGPU_STAGE_POINTWISE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStage.IRGPU_STAGE_ELEMENT">
+<h3><span class="kind">value</span> IRGpuStage.IRGPU_STAGE_ELEMENT</h3>
+<pre class="signature"><code>IRGPU_STAGE_ELEMENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuScalar">
+<h2><span class="kind">enum</span> IRGpuScalar</h2>
+<pre class="signature"><code>enum IRGpuScalar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_NONE">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_NONE</h3>
+<pre class="signature"><code>IRGPU_SCALAR_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_BOOL">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_BOOL</h3>
+<pre class="signature"><code>IRGPU_SCALAR_BOOL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_UINT8">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_UINT8</h3>
+<pre class="signature"><code>IRGPU_SCALAR_UINT8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_INT">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_INT</h3>
+<pre class="signature"><code>IRGPU_SCALAR_INT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_UINT">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_UINT</h3>
+<pre class="signature"><code>IRGPU_SCALAR_UINT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_INT64">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_INT64</h3>
+<pre class="signature"><code>IRGPU_SCALAR_INT64</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_UINT64">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_UINT64</h3>
+<pre class="signature"><code>IRGPU_SCALAR_UINT64</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_FLOAT">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_FLOAT</h3>
+<pre class="signature"><code>IRGPU_SCALAR_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_FLOAT16">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_FLOAT16</h3>
+<pre class="signature"><code>IRGPU_SCALAR_FLOAT16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuScalar.IRGPU_SCALAR_BFLOAT16">
+<h3><span class="kind">value</span> IRGpuScalar.IRGPU_SCALAR_BFLOAT16</h3>
+<pre class="signature"><code>IRGPU_SCALAR_BFLOAT16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuTypeKind">
+<h2><span class="kind">enum</span> IRGpuTypeKind</h2>
+<pre class="signature"><code>enum IRGpuTypeKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_VOID">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_VOID</h3>
+<pre class="signature"><code>IRGPU_TYPE_VOID = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_SCALAR">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_SCALAR</h3>
+<pre class="signature"><code>IRGPU_TYPE_SCALAR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_VECTOR">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_VECTOR</h3>
+<pre class="signature"><code>IRGPU_TYPE_VECTOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_MATRIX">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_MATRIX</h3>
+<pre class="signature"><code>IRGPU_TYPE_MATRIX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_ARRAY">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_ARRAY</h3>
+<pre class="signature"><code>IRGPU_TYPE_ARRAY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_STRUCT">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_STRUCT</h3>
+<pre class="signature"><code>IRGPU_TYPE_STRUCT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuTypeKind.IRGPU_TYPE_ATOMIC">
+<h3><span class="kind">value</span> IRGpuTypeKind.IRGPU_TYPE_ATOMIC</h3>
+<pre class="signature"><code>IRGPU_TYPE_ATOMIC</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuResourceKind">
+<h2><span class="kind">enum</span> IRGpuResourceKind</h2>
+<pre class="signature"><code>enum IRGpuResourceKind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_UNIFORM_BLOCK">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_UNIFORM_BLOCK</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_UNIFORM_BLOCK = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_BUFFER">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_BUFFER</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_BUFFER = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_TEXTURE">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_TEXTURE</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_TEXTURE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_STORAGE_TEXTURE">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_STORAGE_TEXTURE</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_STORAGE_TEXTURE = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_SAMPLED_TEXTURE">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_SAMPLED_TEXTURE</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_SAMPLED_TEXTURE = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResourceKind.IRGPU_RESOURCE_SAMPLER">
+<h3><span class="kind">value</span> IRGpuResourceKind.IRGPU_RESOURCE_SAMPLER</h3>
+<pre class="signature"><code>IRGPU_RESOURCE_SAMPLER = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuAccess">
+<h2><span class="kind">enum</span> IRGpuAccess</h2>
+<pre class="signature"><code>enum IRGpuAccess</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuAccess.IRGPU_ACCESS_READ">
+<h3><span class="kind">value</span> IRGpuAccess.IRGPU_ACCESS_READ</h3>
+<pre class="signature"><code>IRGPU_ACCESS_READ = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuAccess.IRGPU_ACCESS_WRITE">
+<h3><span class="kind">value</span> IRGpuAccess.IRGPU_ACCESS_WRITE</h3>
+<pre class="signature"><code>IRGPU_ACCESS_WRITE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuAccess.IRGPU_ACCESS_READ_WRITE">
+<h3><span class="kind">value</span> IRGpuAccess.IRGPU_ACCESS_READ_WRITE</h3>
+<pre class="signature"><code>IRGPU_ACCESS_READ_WRITE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuDispatchShape">
+<h2><span class="kind">enum</span> IRGpuDispatchShape</h2>
+<pre class="signature"><code>enum IRGpuDispatchShape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuDispatchShape.IRGPU_DISPATCH_NONE">
+<h3><span class="kind">value</span> IRGpuDispatchShape.IRGPU_DISPATCH_NONE</h3>
+<pre class="signature"><code>IRGPU_DISPATCH_NONE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDispatchShape.IRGPU_DISPATCH_ELEMENTS">
+<h3><span class="kind">value</span> IRGpuDispatchShape.IRGPU_DISPATCH_ELEMENTS</h3>
+<pre class="signature"><code>IRGPU_DISPATCH_ELEMENTS = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDispatchShape.IRGPU_DISPATCH_PIXELS">
+<h3><span class="kind">value</span> IRGpuDispatchShape.IRGPU_DISPATCH_PIXELS</h3>
+<pre class="signature"><code>IRGPU_DISPATCH_PIXELS = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuDispatchShape.IRGPU_DISPATCH_GROUPS">
+<h3><span class="kind">value</span> IRGpuDispatchShape.IRGPU_DISPATCH_GROUPS</h3>
+<pre class="signature"><code>IRGPU_DISPATCH_GROUPS = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuInterfaceRole">
+<h2><span class="kind">enum</span> IRGpuInterfaceRole</h2>
+<pre class="signature"><code>enum IRGpuInterfaceRole</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuInterfaceRole.IRGPU_ROLE_POSITION">
+<h3><span class="kind">value</span> IRGpuInterfaceRole.IRGPU_ROLE_POSITION</h3>
+<pre class="signature"><code>IRGPU_ROLE_POSITION = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceRole.IRGPU_ROLE_VARYING">
+<h3><span class="kind">value</span> IRGpuInterfaceRole.IRGPU_ROLE_VARYING</h3>
+<pre class="signature"><code>IRGPU_ROLE_VARYING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceRole.IRGPU_ROLE_FLAT">
+<h3><span class="kind">value</span> IRGpuInterfaceRole.IRGPU_ROLE_FLAT</h3>
+<pre class="signature"><code>IRGPU_ROLE_FLAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceRole.IRGPU_ROLE_ATTRIBUTE">
+<h3><span class="kind">value</span> IRGpuInterfaceRole.IRGPU_ROLE_ATTRIBUTE</h3>
+<pre class="signature"><code>IRGPU_ROLE_ATTRIBUTE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceRole.IRGPU_ROLE_COLOR">
+<h3><span class="kind">value</span> IRGpuInterfaceRole.IRGPU_ROLE_COLOR</h3>
+<pre class="signature"><code>IRGPU_ROLE_COLOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuOp">
+<h2><span class="kind">enum</span> IRGpuOp</h2>
+<pre class="signature"><code>enum IRGpuOp</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CONST">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CONST</h3>
+<pre class="signature"><code>IRGPU_OP_CONST = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_PARAM">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_PARAM</h3>
+<pre class="signature"><code>IRGPU_OP_PARAM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_INPUT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_INPUT</h3>
+<pre class="signature"><code>IRGPU_OP_INPUT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_LOCAL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_LOCAL</h3>
+<pre class="signature"><code>IRGPU_OP_REF_LOCAL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_UNIFORM">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_UNIFORM</h3>
+<pre class="signature"><code>IRGPU_OP_REF_UNIFORM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_BUFFER">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_BUFFER</h3>
+<pre class="signature"><code>IRGPU_OP_REF_BUFFER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_SHARED">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_SHARED</h3>
+<pre class="signature"><code>IRGPU_OP_REF_SHARED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_FIELD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_FIELD</h3>
+<pre class="signature"><code>IRGPU_OP_REF_FIELD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_INDEX">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_INDEX</h3>
+<pre class="signature"><code>IRGPU_OP_REF_INDEX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REF_COMPONENT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REF_COMPONENT</h3>
+<pre class="signature"><code>IRGPU_OP_REF_COMPONENT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LOAD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LOAD</h3>
+<pre class="signature"><code>IRGPU_OP_LOAD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_STORE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_STORE</h3>
+<pre class="signature"><code>IRGPU_OP_STORE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_NEG">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_NEG</h3>
+<pre class="signature"><code>IRGPU_OP_NEG</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_NOT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_NOT</h3>
+<pre class="signature"><code>IRGPU_OP_NOT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BIT_NOT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BIT_NOT</h3>
+<pre class="signature"><code>IRGPU_OP_BIT_NOT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_ADD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_ADD</h3>
+<pre class="signature"><code>IRGPU_OP_ADD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SUB">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SUB</h3>
+<pre class="signature"><code>IRGPU_OP_SUB</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_MUL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_MUL</h3>
+<pre class="signature"><code>IRGPU_OP_MUL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_DIV">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_DIV</h3>
+<pre class="signature"><code>IRGPU_OP_DIV</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_REM">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_REM</h3>
+<pre class="signature"><code>IRGPU_OP_REM</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BIT_AND">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BIT_AND</h3>
+<pre class="signature"><code>IRGPU_OP_BIT_AND</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BIT_OR">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BIT_OR</h3>
+<pre class="signature"><code>IRGPU_OP_BIT_OR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BIT_XOR">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BIT_XOR</h3>
+<pre class="signature"><code>IRGPU_OP_BIT_XOR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SHL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SHL</h3>
+<pre class="signature"><code>IRGPU_OP_SHL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SHR">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SHR</h3>
+<pre class="signature"><code>IRGPU_OP_SHR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LOGICAL_AND">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LOGICAL_AND</h3>
+<pre class="signature"><code>IRGPU_OP_LOGICAL_AND</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LOGICAL_OR">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LOGICAL_OR</h3>
+<pre class="signature"><code>IRGPU_OP_LOGICAL_OR</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_EQ">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_EQ</h3>
+<pre class="signature"><code>IRGPU_OP_EQ</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_NE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_NE</h3>
+<pre class="signature"><code>IRGPU_OP_NE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LT</h3>
+<pre class="signature"><code>IRGPU_OP_LT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LE</h3>
+<pre class="signature"><code>IRGPU_OP_LE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_GT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_GT</h3>
+<pre class="signature"><code>IRGPU_OP_GT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_GE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_GE</h3>
+<pre class="signature"><code>IRGPU_OP_GE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_MAT_MUL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_MAT_MUL</h3>
+<pre class="signature"><code>IRGPU_OP_MAT_MUL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SELECT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SELECT</h3>
+<pre class="signature"><code>IRGPU_OP_SELECT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CONVERT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CONVERT</h3>
+<pre class="signature"><code>IRGPU_OP_CONVERT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BITCAST">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BITCAST</h3>
+<pre class="signature"><code>IRGPU_OP_BITCAST</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SPLAT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SPLAT</h3>
+<pre class="signature"><code>IRGPU_OP_SPLAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CONSTRUCT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CONSTRUCT</h3>
+<pre class="signature"><code>IRGPU_OP_CONSTRUCT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_EXTRACT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_EXTRACT</h3>
+<pre class="signature"><code>IRGPU_OP_EXTRACT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SWIZZLE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SWIZZLE</h3>
+<pre class="signature"><code>IRGPU_OP_SWIZZLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CALL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CALL</h3>
+<pre class="signature"><code>IRGPU_OP_CALL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BUILTIN">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BUILTIN</h3>
+<pre class="signature"><code>IRGPU_OP_BUILTIN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_TEXTURE_SIZE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_TEXTURE_SIZE</h3>
+<pre class="signature"><code>IRGPU_OP_TEXTURE_SIZE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_TEXTURE_LOAD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_TEXTURE_LOAD</h3>
+<pre class="signature"><code>IRGPU_OP_TEXTURE_LOAD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_TEXTURE_STORE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_TEXTURE_STORE</h3>
+<pre class="signature"><code>IRGPU_OP_TEXTURE_STORE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_TEXTURE_SAMPLE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_TEXTURE_SAMPLE</h3>
+<pre class="signature"><code>IRGPU_OP_TEXTURE_SAMPLE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_TEXTURE_SAMPLE_LEVEL">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_TEXTURE_SAMPLE_LEVEL</h3>
+<pre class="signature"><code>IRGPU_OP_TEXTURE_SAMPLE_LEVEL</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_ATOMIC_LOAD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_ATOMIC_LOAD</h3>
+<pre class="signature"><code>IRGPU_OP_ATOMIC_LOAD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_ATOMIC_STORE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_ATOMIC_STORE</h3>
+<pre class="signature"><code>IRGPU_OP_ATOMIC_STORE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_ATOMIC_UPDATE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_ATOMIC_UPDATE</h3>
+<pre class="signature"><code>IRGPU_OP_ATOMIC_UPDATE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BARRIER">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BARRIER</h3>
+<pre class="signature"><code>IRGPU_OP_BARRIER</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_IF">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_IF</h3>
+<pre class="signature"><code>IRGPU_OP_IF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_ELSE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_ELSE</h3>
+<pre class="signature"><code>IRGPU_OP_ELSE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_END_IF">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_END_IF</h3>
+<pre class="signature"><code>IRGPU_OP_END_IF</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_LOOP">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_LOOP</h3>
+<pre class="signature"><code>IRGPU_OP_LOOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_END_LOOP">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_END_LOOP</h3>
+<pre class="signature"><code>IRGPU_OP_END_LOOP</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_BREAK">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_BREAK</h3>
+<pre class="signature"><code>IRGPU_OP_BREAK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CONTINUE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CONTINUE</h3>
+<pre class="signature"><code>IRGPU_OP_CONTINUE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SWITCH">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SWITCH</h3>
+<pre class="signature"><code>IRGPU_OP_SWITCH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_CASE">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_CASE</h3>
+<pre class="signature"><code>IRGPU_OP_CASE</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_DEFAULT">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_DEFAULT</h3>
+<pre class="signature"><code>IRGPU_OP_DEFAULT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_END_SWITCH">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_END_SWITCH</h3>
+<pre class="signature"><code>IRGPU_OP_END_SWITCH</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SWITCH_BREAK">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SWITCH_BREAK</h3>
+<pre class="signature"><code>IRGPU_OP_SWITCH_BREAK</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_RETURN">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_RETURN</h3>
+<pre class="signature"><code>IRGPU_OP_RETURN</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_DISCARD">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_DISCARD</h3>
+<pre class="signature"><code>IRGPU_OP_DISCARD</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuOp.IRGPU_OP_SPECIALIZATION">
+<h3><span class="kind">value</span> IRGpuOp.IRGPU_OP_SPECIALIZATION</h3>
+<pre class="signature"><code>IRGPU_OP_SPECIALIZATION</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuType">
+<h2><span class="kind">class</span> IRGpuType</h2>
+<pre class="signature"><code>class IRGpuType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuType.kind">
+<h3><span class="kind">field</span> IRGpuType.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.scalar">
+<h3><span class="kind">field</span> IRGpuType.scalar</h3>
+<pre class="signature"><code>public int scalar</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.rows">
+<h3><span class="kind">field</span> IRGpuType.rows</h3>
+<pre class="signature"><code>public int rows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.columns">
+<h3><span class="kind">field</span> IRGpuType.columns</h3>
+<pre class="signature"><code>public int columns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.element">
+<h3><span class="kind">field</span> IRGpuType.element</h3>
+<pre class="signature"><code>public IRGpuType? element</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.length">
+<h3><span class="kind">field</span> IRGpuType.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.structName">
+<h3><span class="kind">field</span> IRGpuType.structName</h3>
+<pre class="signature"><code>public string structName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuType.IRGpuType">
+<h3><span class="kind">constructor</span> IRGpuType.IRGpuType</h3>
+<pre class="signature"><code>public IRGpuType(int kind, int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuField">
+<h2><span class="kind">class</span> IRGpuField</h2>
+<pre class="signature"><code>class IRGpuField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuField.name">
+<h3><span class="kind">field</span> IRGpuField.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuField.type">
+<h3><span class="kind">field</span> IRGpuField.type</h3>
+<pre class="signature"><code>public IRGpuType type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuField.offset">
+<h3><span class="kind">field</span> IRGpuField.offset</h3>
+<pre class="signature"><code>public int offset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuField.size">
+<h3><span class="kind">field</span> IRGpuField.size</h3>
+<pre class="signature"><code>public int size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuField.align">
+<h3><span class="kind">field</span> IRGpuField.align</h3>
+<pre class="signature"><code>public int align</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuField.IRGpuField">
+<h3><span class="kind">constructor</span> IRGpuField.IRGpuField</h3>
+<pre class="signature"><code>public IRGpuField(string name, IRGpuType type, int offset, int size, int align)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuStruct">
+<h2><span class="kind">class</span> IRGpuStruct</h2>
+<pre class="signature"><code>class IRGpuStruct</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuStruct.name">
+<h3><span class="kind">field</span> IRGpuStruct.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStruct.fields">
+<h3><span class="kind">field</span> IRGpuStruct.fields</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuField&gt; fields</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStruct.size">
+<h3><span class="kind">field</span> IRGpuStruct.size</h3>
+<pre class="signature"><code>public int size</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStruct.align">
+<h3><span class="kind">field</span> IRGpuStruct.align</h3>
+<pre class="signature"><code>public int align</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStruct.cName">
+<h3><span class="kind">field</span> IRGpuStruct.cName</h3>
+<pre class="signature"><code>public string cName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuStruct.IRGpuStruct">
+<h3><span class="kind">constructor</span> IRGpuStruct.IRGpuStruct</h3>
+<pre class="signature"><code>public IRGpuStruct(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuResource">
+<h2><span class="kind">class</span> IRGpuResource</h2>
+<pre class="signature"><code>class IRGpuResource</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuResource.name">
+<h3><span class="kind">field</span> IRGpuResource.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.slot">
+<h3><span class="kind">field</span> IRGpuResource.slot</h3>
+<pre class="signature"><code>public int slot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.kind">
+<h3><span class="kind">field</span> IRGpuResource.kind</h3>
+<pre class="signature"><code>public int kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.access">
+<h3><span class="kind">field</span> IRGpuResource.access</h3>
+<pre class="signature"><code>public int access</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.element">
+<h3><span class="kind">field</span> IRGpuResource.element</h3>
+<pre class="signature"><code>public IRGpuType? element</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.dimension">
+<h3><span class="kind">field</span> IRGpuResource.dimension</h3>
+<pre class="signature"><code>public int dimension</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.sampleType">
+<h3><span class="kind">field</span> IRGpuResource.sampleType</h3>
+<pre class="signature"><code>public int sampleType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.format">
+<h3><span class="kind">field</span> IRGpuResource.format</h3>
+<pre class="signature"><code>public int format</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.elementIndexed">
+<h3><span class="kind">field</span> IRGpuResource.elementIndexed</h3>
+<pre class="signature"><code>public bool elementIndexed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuResource.IRGpuResource">
+<h3><span class="kind">constructor</span> IRGpuResource.IRGpuResource</h3>
+<pre class="signature"><code>public IRGpuResource(string name, int slot, int kind, int access)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuSharedMemory">
+<h2><span class="kind">class</span> IRGpuSharedMemory</h2>
+<pre class="signature"><code>class IRGpuSharedMemory</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuSharedMemory.name">
+<h3><span class="kind">field</span> IRGpuSharedMemory.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuSharedMemory.element">
+<h3><span class="kind">field</span> IRGpuSharedMemory.element</h3>
+<pre class="signature"><code>public IRGpuType element</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuSharedMemory.length">
+<h3><span class="kind">field</span> IRGpuSharedMemory.length</h3>
+<pre class="signature"><code>public int length</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuSharedMemory.IRGpuSharedMemory">
+<h3><span class="kind">constructor</span> IRGpuSharedMemory.IRGpuSharedMemory</h3>
+<pre class="signature"><code>public IRGpuSharedMemory(string name, IRGpuType element, int length)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuInterfaceField">
+<h2><span class="kind">class</span> IRGpuInterfaceField</h2>
+<pre class="signature"><code>class IRGpuInterfaceField</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuInterfaceField.name">
+<h3><span class="kind">field</span> IRGpuInterfaceField.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.type">
+<h3><span class="kind">field</span> IRGpuInterfaceField.type</h3>
+<pre class="signature"><code>public IRGpuType type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.role">
+<h3><span class="kind">field</span> IRGpuInterfaceField.role</h3>
+<pre class="signature"><code>public int role</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.location">
+<h3><span class="kind">field</span> IRGpuInterfaceField.location</h3>
+<pre class="signature"><code>public int location</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.fieldIndex">
+<h3><span class="kind">field</span> IRGpuInterfaceField.fieldIndex</h3>
+<pre class="signature"><code>public int fieldIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.buffer">
+<h3><span class="kind">field</span> IRGpuInterfaceField.buffer</h3>
+<pre class="signature"><code>public int buffer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.offset">
+<h3><span class="kind">field</span> IRGpuInterfaceField.offset</h3>
+<pre class="signature"><code>public int offset</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInterfaceField.IRGpuInterfaceField">
+<h3><span class="kind">constructor</span> IRGpuInterfaceField.IRGpuInterfaceField</h3>
+<pre class="signature"><code>public IRGpuInterfaceField(string name, IRGpuType type, int role, int location, int fieldIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuVertexBuffer">
+<h2><span class="kind">class</span> IRGpuVertexBuffer</h2>
+<pre class="signature"><code>class IRGpuVertexBuffer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuVertexBuffer.structName">
+<h3><span class="kind">field</span> IRGpuVertexBuffer.structName</h3>
+<pre class="signature"><code>public string structName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuVertexBuffer.stride">
+<h3><span class="kind">field</span> IRGpuVertexBuffer.stride</h3>
+<pre class="signature"><code>public int stride</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuVertexBuffer.perInstance">
+<h3><span class="kind">field</span> IRGpuVertexBuffer.perInstance</h3>
+<pre class="signature"><code>public bool perInstance</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuVertexBuffer.IRGpuVertexBuffer">
+<h3><span class="kind">constructor</span> IRGpuVertexBuffer.IRGpuVertexBuffer</h3>
+<pre class="signature"><code>public IRGpuVertexBuffer(string structName, int stride, bool perInstance)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuSlot">
+<h2><span class="kind">class</span> IRGpuSlot</h2>
+<pre class="signature"><code>class IRGpuSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuSlot.name">
+<h3><span class="kind">field</span> IRGpuSlot.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuSlot.type">
+<h3><span class="kind">field</span> IRGpuSlot.type</h3>
+<pre class="signature"><code>public IRGpuType type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuSlot.IRGpuSlot">
+<h3><span class="kind">constructor</span> IRGpuSlot.IRGpuSlot</h3>
+<pre class="signature"><code>public IRGpuSlot(string name, IRGpuType type)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuInstruction">
+<h2><span class="kind">class</span> IRGpuInstruction</h2>
+<pre class="signature"><code>class IRGpuInstruction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuInstruction.op">
+<h3><span class="kind">field</span> IRGpuInstruction.op</h3>
+<pre class="signature"><code>public int op</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.result">
+<h3><span class="kind">field</span> IRGpuInstruction.result</h3>
+<pre class="signature"><code>public int result</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.type">
+<h3><span class="kind">field</span> IRGpuInstruction.type</h3>
+<pre class="signature"><code>public IRGpuType? type</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.operands">
+<h3><span class="kind">field</span> IRGpuInstruction.operands</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; operands</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.index">
+<h3><span class="kind">field</span> IRGpuInstruction.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.text">
+<h3><span class="kind">field</span> IRGpuInstruction.text</h3>
+<pre class="signature"><code>public string text</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.labels">
+<h3><span class="kind">field</span> IRGpuInstruction.labels</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.line">
+<h3><span class="kind">field</span> IRGpuInstruction.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuInstruction.IRGpuInstruction">
+<h3><span class="kind">constructor</span> IRGpuInstruction.IRGpuInstruction</h3>
+<pre class="signature"><code>public IRGpuInstruction(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuFunction">
+<h2><span class="kind">class</span> IRGpuFunction</h2>
+<pre class="signature"><code>class IRGpuFunction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuFunction.name">
+<h3><span class="kind">field</span> IRGpuFunction.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.returnType">
+<h3><span class="kind">field</span> IRGpuFunction.returnType</h3>
+<pre class="signature"><code>public IRGpuType returnType</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.params">
+<h3><span class="kind">field</span> IRGpuFunction.params</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuSlot&gt; params</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.locals">
+<h3><span class="kind">field</span> IRGpuFunction.locals</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuSlot&gt; locals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.instructions">
+<h3><span class="kind">field</span> IRGpuFunction.instructions</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuInstruction&gt; instructions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.valueCount">
+<h3><span class="kind">field</span> IRGpuFunction.valueCount</h3>
+<pre class="signature"><code>public int valueCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.labelCount">
+<h3><span class="kind">field</span> IRGpuFunction.labelCount</h3>
+<pre class="signature"><code>public int labelCount</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuFunction.IRGpuFunction">
+<h3><span class="kind">constructor</span> IRGpuFunction.IRGpuFunction</h3>
+<pre class="signature"><code>public IRGpuFunction(string name, IRGpuType returnType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuEntry">
+<h2><span class="kind">class</span> IRGpuEntry</h2>
+<pre class="signature"><code>class IRGpuEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuEntry.name">
+<h3><span class="kind">field</span> IRGpuEntry.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.cName">
+<h3><span class="kind">field</span> IRGpuEntry.cName</h3>
+<pre class="signature"><code>public string cName</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.symbol">
+<h3><span class="kind">field</span> IRGpuEntry.symbol</h3>
+<pre class="signature"><code>public string symbol</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.stage">
+<h3><span class="kind">field</span> IRGpuEntry.stage</h3>
+<pre class="signature"><code>public int stage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.functionIndex">
+<h3><span class="kind">field</span> IRGpuEntry.functionIndex</h3>
+<pre class="signature"><code>public int functionIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.functions">
+<h3><span class="kind">field</span> IRGpuEntry.functions</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.structs">
+<h3><span class="kind">field</span> IRGpuEntry.structs</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; structs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.uniformStruct">
+<h3><span class="kind">field</span> IRGpuEntry.uniformStruct</h3>
+<pre class="signature"><code>public string uniformStruct</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.resources">
+<h3><span class="kind">field</span> IRGpuEntry.resources</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuResource&gt; resources</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.shared">
+<h3><span class="kind">field</span> IRGpuEntry.shared</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuSharedMemory&gt; shared</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.dispatchShape">
+<h3><span class="kind">field</span> IRGpuEntry.dispatchShape</h3>
+<pre class="signature"><code>public int dispatchShape</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.workgroupX">
+<h3><span class="kind">field</span> IRGpuEntry.workgroupX</h3>
+<pre class="signature"><code>public int workgroupX</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.workgroupY">
+<h3><span class="kind">field</span> IRGpuEntry.workgroupY</h3>
+<pre class="signature"><code>public int workgroupY</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.workgroupZ">
+<h3><span class="kind">field</span> IRGpuEntry.workgroupZ</h3>
+<pre class="signature"><code>public int workgroupZ</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.inputs">
+<h3><span class="kind">field</span> IRGpuEntry.inputs</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuInterfaceField&gt; inputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.outputs">
+<h3><span class="kind">field</span> IRGpuEntry.outputs</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuInterfaceField&gt; outputs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.vertexBuffers">
+<h3><span class="kind">field</span> IRGpuEntry.vertexBuffers</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuVertexBuffer&gt; vertexBuffers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.interfaceHash">
+<h3><span class="kind">field</span> IRGpuEntry.interfaceHash</h3>
+<pre class="signature"><code>public unsigned long long interfaceHash</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.requiredFeatures">
+<h3><span class="kind">field</span> IRGpuEntry.requiredFeatures</h3>
+<pre class="signature"><code>public int requiredFeatures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.specializations">
+<h3><span class="kind">field</span> IRGpuEntry.specializations</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuSlot&gt; specializations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuEntry.IRGpuEntry">
+<h3><span class="kind">constructor</span> IRGpuEntry.IRGpuEntry</h3>
+<pre class="signature"><code>public IRGpuEntry(string name, int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuModule">
+<h2><span class="kind">class</span> IRGpuModule</h2>
+<pre class="signature"><code>class IRGpuModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuModule.structs">
+<h3><span class="kind">field</span> IRGpuModule.structs</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuStruct&gt; structs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModule.functions">
+<h3><span class="kind">field</span> IRGpuModule.functions</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuFunction&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModule.entries">
+<h3><span class="kind">field</span> IRGpuModule.entries</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuEntry&gt; entries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModule.IRGpuModule">
+<h3><span class="kind">constructor</span> IRGpuModule.IRGpuModule</h3>
+<pre class="signature"><code>public IRGpuModule()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer">
+<h2><span class="kind">class</span> IRGpuModuleRenderer</h2>
+<pre class="signature"><code>class IRGpuModuleRenderer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRGpuModuleRenderer.scalarText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.scalarText</h3>
+<pre class="signature"><code>class string scalarText(int scalar)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.typeText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.typeText</h3>
+<pre class="signature"><code>class string typeText(IRGpuType? gpuType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.opText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.opText</h3>
+<pre class="signature"><code>class string opText(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.stageText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.stageText</h3>
+<pre class="signature"><code>class string stageText(int stage)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.roleText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.roleText</h3>
+<pre class="signature"><code>class string roleText(int role)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.resourceKindText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.resourceKindText</h3>
+<pre class="signature"><code>class string resourceKindText(int kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.accessText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.accessText</h3>
+<pre class="signature"><code>class string accessText(int access)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.shapeText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.shapeText</h3>
+<pre class="signature"><code>class string shapeText(int shape)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.hexText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.hexText</h3>
+<pre class="signature"><code>class string hexText(unsigned long long value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.paddedHex">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.paddedHex</h3>
+<pre class="signature"><code>class string paddedHex(unsigned long long value, int width)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.structLines">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.structLines</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; structLines(IRGpuStruct structure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.instructionText">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.instructionText</h3>
+<pre class="signature"><code>class string instructionText(IRGpuInstruction instruction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.opener">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.opener</h3>
+<pre class="signature"><code>class bool opener(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.closer">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.closer</h3>
+<pre class="signature"><code>class bool closer(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.divider">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.divider</h3>
+<pre class="signature"><code>class bool divider(int op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.functionLines">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.functionLines</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; functionLines(int index, IRGpuFunction gpuFunction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.interfaceLine">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.interfaceLine</h3>
+<pre class="signature"><code>class string interfaceLine(string direction, IRGpuInterfaceField field)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.entryLines">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.entryLines</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; entryLines(int index, IRGpuEntry entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.lines">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.lines</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; lines(IRGpuModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.render">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.render</h3>
+<pre class="signature"><code>class string render(IRGpuModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRGpuModuleRenderer.interfaceHash">
+<h3><span class="kind">method</span> IRGpuModuleRenderer.interfaceHash</h3>
+<pre class="signature"><code>class unsigned long long interfaceHash(IRGpuStruct structure, Vector&lt;IRGpuInterfaceField&gt; fields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRTemporaryNames">
+<h2><span class="kind">class</span> IRTemporaryNames</h2>
+<pre class="signature"><code>class IRTemporaryNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRTemporaryNames.nextIdentity">
+<h3><span class="kind">field</span> IRTemporaryNames.nextIdentity</h3>
+<pre class="signature"><code>private int nextIdentity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTemporaryNames.generated">
+<h3><span class="kind">field</span> IRTemporaryNames.generated</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; generated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTemporaryNames.IRTemporaryNames">
+<h3><span class="kind">constructor</span> IRTemporaryNames.IRTemporaryNames</h3>
+<pre class="signature"><code>public IRTemporaryNames()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRTemporaryNames.fresh">
+<h3><span class="kind">method</span> IRTemporaryNames.fresh</h3>
+<pre class="signature"><code>public string fresh(string prefix)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRModule">
+<h2><span class="kind">class</span> IRModule</h2>
+<pre class="signature"><code>class IRModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRModule.archiveErrorClauses">
+<h3><span class="kind">field</span> IRModule.archiveErrorClauses</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; archiveErrorClauses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.archiveEntryRefs">
+<h3><span class="kind">field</span> IRModule.archiveEntryRefs</h3>
+<pre class="signature"><code>public Map&lt;IRNode, string&gt;? archiveEntryRefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.errorDefinitions">
+<h3><span class="kind">field</span> IRModule.errorDefinitions</h3>
+<pre class="signature"><code>public Map&lt;string, IRFunction&gt; errorDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.errorEntries">
+<h3><span class="kind">field</span> IRModule.errorEntries</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; errorEntries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.language">
+<h3><span class="kind">field</span> IRModule.language</h3>
+<pre class="signature"><code>public string language</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.debug">
+<h3><span class="kind">field</span> IRModule.debug</h3>
+<pre class="signature"><code>public bool debug</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.debugCfile">
+<h3><span class="kind">field</span> IRModule.debugCfile</h3>
+<pre class="signature"><code>public string debugCfile</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.nativeUnits">
+<h3><span class="kind">field</span> IRModule.nativeUnits</h3>
+<pre class="signature"><code>public Map&lt;string, IRModule&gt; nativeUnits</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.preprocessorDecls">
+<h3><span class="kind">field</span> IRModule.preprocessorDecls</h3>
+<pre class="signature"><code>public Vector&lt;IRPreprocessorDecl&gt; preprocessorDecls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.enumDefs">
+<h3><span class="kind">field</span> IRModule.enumDefs</h3>
+<pre class="signature"><code>public Vector&lt;IREnumDef&gt; enumDefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.structForwards">
+<h3><span class="kind">field</span> IRModule.structForwards</h3>
+<pre class="signature"><code>public Vector&lt;IRStructForward&gt; structForwards</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.functionPointerTypedefs">
+<h3><span class="kind">field</span> IRModule.functionPointerTypedefs</h3>
+<pre class="signature"><code>public Vector&lt;IRFunctionPointerTypedef&gt; functionPointerTypedefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.functionDecls">
+<h3><span class="kind">field</span> IRModule.functionDecls</h3>
+<pre class="signature"><code>public Vector&lt;IRFunctionDecl&gt; functionDecls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.typedefDefs">
+<h3><span class="kind">field</span> IRModule.typedefDefs</h3>
+<pre class="signature"><code>public Vector&lt;IRTypedefDef&gt; typedefDefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.taggedUnionDefs">
+<h3><span class="kind">field</span> IRModule.taggedUnionDefs</h3>
+<pre class="signature"><code>public Vector&lt;IRTaggedUnionDef&gt; taggedUnionDefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.structDefs">
+<h3><span class="kind">field</span> IRModule.structDefs</h3>
+<pre class="signature"><code>public Vector&lt;IRStructDef&gt; structDefs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.staticAsserts">
+<h3><span class="kind">field</span> IRModule.staticAsserts</h3>
+<pre class="signature"><code>public Vector&lt;IRStaticAssert&gt; staticAsserts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.globalDecls">
+<h3><span class="kind">field</span> IRModule.globalDecls</h3>
+<pre class="signature"><code>public Vector&lt;IRGlobalDecl&gt; globalDecls</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.objectiveCClasses">
+<h3><span class="kind">field</span> IRModule.objectiveCClasses</h3>
+<pre class="signature"><code>public Vector&lt;IRObjectiveCClass&gt; objectiveCClasses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.functions">
+<h3><span class="kind">field</span> IRModule.functions</h3>
+<pre class="signature"><code>public Vector&lt;IRFunction&gt; functions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuModule">
+<h3><span class="kind">field</span> IRModule.gpuModule</h3>
+<pre class="signature"><code>public IRGpuModule? gpuModule</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuDescriptors">
+<h3><span class="kind">field</span> IRModule.gpuDescriptors</h3>
+<pre class="signature"><code>public Vector&lt;IRGpuDescriptor&gt; gpuDescriptors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.externalGpuEntries">
+<h3><span class="kind">field</span> IRModule.externalGpuEntries</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; externalGpuEntries</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuTargets">
+<h3><span class="kind">field</span> IRModule.gpuTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; gpuTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuRuntimeTargets">
+<h3><span class="kind">field</span> IRModule.gpuRuntimeTargets</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; gpuRuntimeTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuMetallib">
+<h3><span class="kind">field</span> IRModule.gpuMetallib</h3>
+<pre class="signature"><code>public bool gpuMetallib</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.gpuIncludes">
+<h3><span class="kind">field</span> IRModule.gpuIncludes</h3>
+<pre class="signature"><code>public Vector&lt;IRPreprocessorDecl&gt; gpuIncludes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.realtimeSafeExternals">
+<h3><span class="kind">field</span> IRModule.realtimeSafeExternals</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; realtimeSafeExternals</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.realtimeIntrinsicTargets">
+<h3><span class="kind">field</span> IRModule.realtimeIntrinsicTargets</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; realtimeIntrinsicTargets</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.temporaryNames">
+<h3><span class="kind">field</span> IRModule.temporaryNames</h3>
+<pre class="signature"><code>public IRTemporaryNames temporaryNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.helpers">
+<h3><span class="kind">field</span> IRModule.helpers</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; helpers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.runtimeHelperNames">
+<h3><span class="kind">field</span> IRModule.runtimeHelperNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; runtimeHelperNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.generatedRuntimePreprocessor">
+<h3><span class="kind">field</span> IRModule.generatedRuntimePreprocessor</h3>
+<pre class="signature"><code>public Vector&lt;IRPreprocessorDecl&gt; generatedRuntimePreprocessor</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.errorEffects">
+<h3><span class="kind">field</span> IRModule.errorEffects</h3>
+<pre class="signature"><code>public Vector&lt;string&gt;? errorEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.IRModule">
+<h3><span class="kind">constructor</span> IRModule.IRModule</h3>
+<pre class="signature"><code>public IRModule()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.sameStructuredInclude">
+<h3><span class="kind">method</span> IRModule.sameStructuredInclude</h3>
+<pre class="signature"><code>private bool sameStructuredInclude(IRPreprocessorDecl left, IRPreprocessorDecl right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.hasInclude">
+<h3><span class="kind">method</span> IRModule.hasInclude</h3>
+<pre class="signature"><code>public bool hasInclude(string header, bool isSystem)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRModule.appendPreprocessorDecl">
+<h3><span class="kind">method</span> IRModule.appendPreprocessorDecl</h3>
+<pre class="signature"><code>public void appendPreprocessorDecl(IRPreprocessorDecl declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="IRCanonicalRenderer">
+<h2><span class="kind">class</span> IRCanonicalRenderer</h2>
+<pre class="signature"><code>class IRCanonicalRenderer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="IRCanonicalRenderer.lines">
+<h3><span class="kind">field</span> IRCanonicalRenderer.lines</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; lines</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.render">
+<h3><span class="kind">method</span> IRCanonicalRenderer.render</h3>
+<pre class="signature"><code>public string render(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.line">
+<h3><span class="kind">method</span> IRCanonicalRenderer.line</h3>
+<pre class="signature"><code>private void line(int depth, string text)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.quoted">
+<h3><span class="kind">method</span> IRCanonicalRenderer.quoted</h3>
+<pre class="signature"><code>private string quoted(string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.text">
+<h3><span class="kind">method</span> IRCanonicalRenderer.text</h3>
+<pre class="signature"><code>private string text(string name, string value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.flag">
+<h3><span class="kind">method</span> IRCanonicalRenderer.flag</h3>
+<pre class="signature"><code>private string flag(string name, bool value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.module">
+<h3><span class="kind">method</span> IRCanonicalRenderer.module</h3>
+<pre class="signature"><code>private void module(IRModule module, int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.strings">
+<h3><span class="kind">method</span> IRCanonicalRenderer.strings</h3>
+<pre class="signature"><code>private void strings(int depth, string role, Vector&lt;string&gt; values)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.params">
+<h3><span class="kind">method</span> IRCanonicalRenderer.params</h3>
+<pre class="signature"><code>private void params(int depth, Vector&lt;IRParam&gt;? params)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.structure">
+<h3><span class="kind">method</span> IRCanonicalRenderer.structure</h3>
+<pre class="signature"><code>private void structure(int depth, IRStructDef structure)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.fields">
+<h3><span class="kind">method</span> IRCanonicalRenderer.fields</h3>
+<pre class="signature"><code>private void fields(int depth, Vector&lt;IRStructField&gt; fields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="IRCanonicalRenderer.child">
+<h3><span class="kind">method</span> IRCanonicalRenderer.child</h3>
+<pre class="signature"><code>private void child(int depth, string role, IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

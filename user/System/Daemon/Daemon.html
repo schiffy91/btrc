@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daemon · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li class="current"><a href="../../System/Daemon/index.html">System.Daemon</a>
+<ul>
+<li><a href="../../System/Daemon/Daemon.html">Daemon</a></li>
+<li><a href="../../System/Daemon/DaemonControl.html">DaemonControl</a></li>
+<li><a href="../../System/Daemon/DaemonControlFiles.html">DaemonControlFiles</a></li>
+<li><a href="../../System/Daemon/DaemonControlProtocol.html">DaemonControlProtocol</a></li>
+</ul>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Daemon</h1>
+<p class="crumbs"><a href="../../System/Daemon/index.html">System.Daemon</a></p>
+<pre class="import"><code>import Library.System.Daemon;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A background service described as data, and the controller that starts, checks and stops it through protected control files.</p>
+<p><code>DaemonSpec</code> names the service and the <code>Command</code> it runs. Its fields stay declarative, so a platform's own service manager can read them as they are. <code>DaemonController</code> runs the service under a supervisor of its own: the supervisor writes a control record holding a fresh 128-bit token and answers liveness probes that echo it, and a stop request is a file named and filled with that token. The token is the capability; the record's process id is informational, and the controller never signals a process.</p>
+<p>On Unix the supervisor is a <code>/bin/sh</code> script started under <code>nohup</code>. It runs the command in a process group of its own (with <code>setsid</code> when there is one, shell job control otherwise), sends <code>TERM</code> to the group on stop and <code>KILL</code> about a second later, and with <code>restart(true)</code> starts the command again whenever it exits. Control files and logs live in private (<code>0700</code>) directories and are owner-only (<code>0600</code>) regular files.</p>
+<p>On Windows the supervisor is a companion executable built with the application: the native build writes <code>&lt;application&gt;.btrc-supervisor.exe</code> beside it, and the two must ship together under those names. The application embeds the companion's digest, so a missing or changed companion fails <code>start</code>. The companion starts the command suspended, assigns it to a kill-on-close job object and only then resumes it; stop ends the whole job. It runs as the launching user and registers no Windows service.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers cannot launch or supervise background OS daemons.</p>
+<h4>Example: Starting, checking and stopping a service</h4>
+<pre class="example"><code>import Library.System.Daemon;
+import Library.System.FileSystem;
+import Library.System.Process;
+
+string state = FileSystem.tempDir(&quot;daemon-&quot;);
+if (state.isEmpty()) { return 1; }
+DaemonSpec spec = DaemonSpec(&quot;sleeper&quot;, Command(&quot;/bin/sleep&quot;).arg(&quot;30&quot;)).control(PathTools.join(state, &quot;sleeper.control&quot;)).log(PathTools.join(state, &quot;sleeper.log&quot;));
+DaemonController controller = DaemonController();
+bool ok = controller.start(spec).ok() &amp;&amp; controller.status(spec).ok();
+ok = ok &amp;&amp; controller.start(spec).code == 1;
+ok = ok &amp;&amp; controller.stop(spec).ok() &amp;&amp; controller.status(spec).code == 1;
+FileSystem.removeRecursive(state);
+if (!ok) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DaemonSpec"><code>DaemonSpec</code></a> <span class="kind">class</span> What a background service is: its name, the command it runs, where its control record and log live, its working directory, and whether it restarts.</li>
+<li><a href="#DaemonController"><code>DaemonController</code></a> <span class="kind">class</span> Starts, checks and stops the services <code>DaemonSpec</code>s describe.</li>
+</ul>
+<section class="symbol" id="DaemonSpec">
+<h2><span class="kind">class</span> DaemonSpec</h2>
+<pre class="signature"><code>class DaemonSpec</code></pre>
+<p>What a background service is: its name, the command it runs, where its control record and log live, its working directory, and whether it restarts.</p>
+<p>The setters return the spec, so they chain. Nothing is checked until the spec is used: <code>DaemonController</code> refuses a bad name or an unsafe path with code 125.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.Daemon;
+import Library.System.Process;
+
+DaemonSpec spec = DaemonSpec(&quot;indexer&quot;, Command(&quot;indexer&quot;).arg(&quot;--watch&quot;)).restart(true).cwd(&quot;/&quot;);
+if (!spec.controlFile.endsWith(&quot;indexer.control&quot;) || !spec.logFile.endsWith(&quot;indexer.log&quot;)) { return 1; }
+if (!spec.autoRestart || spec.workingDirectory != &quot;/&quot;) { return 1; }
+if (spec.renderStartCommand(&quot;relative.control&quot;, &quot;relative.log&quot;) != &quot;exit 125&quot;) { return 1; }</code></pre>
+<section class="symbol" id="DaemonSpec.name">
+<h3><span class="kind">field</span> DaemonSpec.name</h3>
+<pre class="signature"><code>public string name</code></pre>
+<p>The service's name: letters, digits, &quot;-&quot;, &quot;_&quot; and &quot;.&quot;; not &quot;.&quot; or &quot;..&quot;.</p>
+</section>
+<section class="symbol" id="DaemonSpec.command">
+<h3><span class="kind">field</span> DaemonSpec.command</h3>
+<pre class="signature"><code>public Command command</code></pre>
+<p>The program and arguments the service runs.</p>
+</section>
+<section class="symbol" id="DaemonSpec.controlFile">
+<h3><span class="kind">field</span> DaemonSpec.controlFile</h3>
+<pre class="signature"><code>public string controlFile</code></pre>
+<p>The absolute path of the control record.</p>
+</section>
+<section class="symbol" id="DaemonSpec.logFile">
+<h3><span class="kind">field</span> DaemonSpec.logFile</h3>
+<pre class="signature"><code>public string logFile</code></pre>
+<p>The absolute path of the log that receives the service's stdout and stderr.</p>
+</section>
+<section class="symbol" id="DaemonSpec.workingDirectory">
+<h3><span class="kind">field</span> DaemonSpec.workingDirectory</h3>
+<pre class="signature"><code>public string workingDirectory</code></pre>
+<p>The directory the service runs in; &quot;&quot; for the controller's own.</p>
+</section>
+<section class="symbol" id="DaemonSpec.autoRestart">
+<h3><span class="kind">field</span> DaemonSpec.autoRestart</h3>
+<pre class="signature"><code>public bool autoRestart</code></pre>
+<p>Whether the supervisor starts the command again each time it exits.</p>
+</section>
+<section class="symbol" id="DaemonSpec.DaemonSpec">
+<h3><span class="kind">constructor</span> DaemonSpec.DaemonSpec</h3>
+<pre class="signature"><code>public DaemonSpec(string name, Command command)</code></pre>
+<p>Describes a service with the default control record and log, <code>&lt;name&gt;.control</code> and <code>&lt;name&gt;.log</code> in <code>DaemonControlPaths.defaultDirectory()</code>, no working directory and no restart.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the service's name</dd>
+<dt><code>command</code></dt><dd>what it runs</dd>
+</dl>
+</section>
+<section class="symbol" id="DaemonSpec.control">
+<h3><span class="kind">method</span> DaemonSpec.control</h3>
+<pre class="signature"><code>public DaemonSpec control(string path)</code></pre>
+<p>Sets where the control record lives.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>an absolute path in a private directory</dd>
+</dl>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="DaemonSpec.log">
+<h3><span class="kind">method</span> DaemonSpec.log</h3>
+<pre class="signature"><code>public DaemonSpec log(string path)</code></pre>
+<p>Sets where the service's output goes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>path</code></dt><dd>an absolute path in a private directory, not the control record</dd>
+</dl>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="DaemonSpec.cwd">
+<h3><span class="kind">method</span> DaemonSpec.cwd</h3>
+<pre class="signature"><code>public DaemonSpec cwd(string path)</code></pre>
+<p>Sets the directory the service runs in.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="DaemonSpec.restart">
+<h3><span class="kind">method</span> DaemonSpec.restart</h3>
+<pre class="signature"><code>public DaemonSpec restart(bool enabled)</code></pre>
+<p>Sets whether the supervisor starts the command again each time it exits.</p>
+<h4>Returns</h4>
+<p>this spec</p>
+</section>
+<section class="symbol" id="DaemonSpec.renderStartCommand">
+<h3><span class="kind">method</span> DaemonSpec.renderStartCommand</h3>
+<pre class="signature"><code>public string renderStartCommand(string controlFile, string logFile)</code></pre>
+<p>The <code>/bin/sh</code> command line that starts the Unix supervisor for this spec, as <code>DaemonController.start</code> runs it.</p>
+<p>The caller must already have prepared the paths: each one canonical, as <code>DaemonControlFiles.canonicalFilePath</code> returns it, in a private directory, with the control record absent and the log absent or an owner-only file. It never changes the spec, and each call draws a new token.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>controlFile</code></dt><dd>the canonical control record path</dd>
+<dt><code>logFile</code></dt><dd>the canonical log path</dd>
+</dl>
+<h4>Returns</h4>
+<p>the command line; &quot;exit 125&quot; when the name, the command or a path is not acceptable, or no token can be drawn</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;DaemonSpec.renderStartCommand is unavailable on Windows: the supervisor is a POSIX /bin/sh script; use DaemonController.start&quot; on Windows</li>
+</ul>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> Always throws: the Windows supervisor is a companion executable, not a shell script; use <code>DaemonController.start</code>.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> The command runs <code>/bin/sh</code>, and Android's shell is <code>/system/bin/sh</code>.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> The command starts a detached <code>/bin/sh</code> supervisor, which an iOS app cannot run.</p>
+</section>
+</section>
+<section class="symbol" id="DaemonController">
+<h2><span class="kind">class</span> DaemonController</h2>
+<pre class="signature"><code>class DaemonController</code></pre>
+<p>Starts, checks and stops the services <code>DaemonSpec</code>s describe.</p>
+<p>Every operation returns an <code>ExecResult</code> whose <code>code</code> is 0 on success, 1 when no supervisor answers or a control record already exists, 124 when a stop missed its deadline, and 125 for an unsafe spec or a supervisor that failed to start or answer; <code>err</code> says which. Each call blocks while it waits for the supervisor.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A companion executable supervises instead of <code>/bin/sh</code>; build the application with its native link plan and ship the <code>.btrc-supervisor.exe</code> beside it. A start whose outcome cannot be confirmed returns 125 with <code>startIndeterminate</code> set: check <code>status</code> before starting again. The token provider's <code>BCryptGenRandom</code> binding is selected only for the MinGW (<code>windows-gnu</code>) targets.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> <code>start</code> launches the supervisor with <code>/bin/sh</code>, and Android's shell is <code>/system/bin/sh</code>, so it fails with code 127.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="iOS: unsupported">iOS</span> <strong>unsupported</strong> Does not build: <code>start</code> launches the supervisor through <code>UnixShell</code>, whose provider uses <code>posix_spawn_file_actions_addchdir_np</code>, which the iOS SDK marks unavailable, and an iOS app cannot run a detached background process.</p>
+<p class="see">See also: <a href="../../System/Daemon/Daemon.html#DaemonSpec"><code>DaemonSpec</code></a></p>
+<section class="symbol" id="DaemonController.shell">
+<h3><span class="kind">field</span> DaemonController.shell</h3>
+<pre class="signature"><code>public UnixShell shell</code></pre>
+<p>The shell <code>start</code> launches the Unix supervisor with; unused on Windows.</p>
+</section>
+<section class="symbol" id="DaemonController.DaemonController">
+<h3><span class="kind">constructor</span> DaemonController.DaemonController</h3>
+<pre class="signature"><code>public DaemonController()</code></pre>
+<p>Makes a controller.</p>
+</section>
+<section class="symbol" id="DaemonController.start">
+<h3><span class="kind">method</span> DaemonController.start</h3>
+<pre class="signature"><code>public ExecResult start(DaemonSpec spec)</code></pre>
+<p>Starts the service and waits until its supervisor answers a probe.</p>
+<p>It creates the default state directories when the spec uses them, refuses an existing control record, and creates the log as an owner-only file. It returns after the supervisor has written its record and echoed a probe, waiting up to about 8 seconds in all.</p>
+<h4>Returns</h4>
+<p>code 0 when the service runs; 1 with &quot;daemon control record already exists&quot;; 125 with &quot;unsafe daemon specification&quot;, &quot;unsafe daemon log file&quot;, &quot;daemon supervisor did not publish control state&quot; or &quot;daemon supervisor failed its liveness handshake&quot;; on Unix the launching shell's code with &quot;failed to launch daemon supervisor&quot; when the shell failed</p>
+</section>
+<section class="symbol" id="DaemonController.stop">
+<h3><span class="kind">method</span> DaemonController.stop</h3>
+<pre class="signature"><code>public ExecResult stop(DaemonSpec spec, int timeoutMilliseconds = 7500)</code></pre>
+<p>Asks the supervisor to stop the service and waits until its control record is gone.</p>
+<p>The supervisor ends the command's process group (on Windows, its job) and removes its control files before it exits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutMilliseconds</code></dt><dd>how long to wait for the record to go; more than 0</dd>
+</dl>
+<h4>Returns</h4>
+<p>code 0 once the record is gone; 1 with &quot;daemon supervisor is not responding&quot; when there is no valid record; 124 with &quot;daemon did not confirm termination before the deadline&quot;; 125 with &quot;invalid daemon stop timeout&quot;, &quot;unsafe daemon stop capability&quot;, &quot;failed to create daemon stop capability&quot; or &quot;unsafe daemon specification&quot;</p>
+</section>
+<section class="symbol" id="DaemonController.status">
+<h3><span class="kind">method</span> DaemonController.status</h3>
+<pre class="signature"><code>public ExecResult status(DaemonSpec spec)</code></pre>
+<p>Checks that the supervisor answers a fresh probe, waiting up to 1.5 seconds.</p>
+<h4>Returns</h4>
+<p>code 0 when it answers; 1 with &quot;daemon supervisor is not responding&quot;; 125 with &quot;unsafe daemon specification&quot;</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileSystemHandles · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li class="current"><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+<ul>
+<li><a href="../../System/FileSystem/ApplicationDirectories.html">ApplicationDirectories</a></li>
+<li><a href="../../System/FileSystem/FileSystem.html">FileSystem</a></li>
+<li><a href="../../System/FileSystem/FileSystemHandles.html">FileSystemHandles</a></li>
+<li><a href="../../System/FileSystem/FileSystemTypes.html">FileSystemTypes</a></li>
+<li><a href="../../System/FileSystem/FileTree.html">FileTree</a></li>
+<li><a href="../../System/FileSystem/FileWatcher.html">FileWatcher</a></li>
+<li><a href="../../System/FileSystem/IO.html">IO</a></li>
+<li><a href="../../System/FileSystem/MappedFile.html">MappedFile</a></li>
+</ul>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>FileSystemHandles</h1>
+<p class="crumbs"><a href="../../System/FileSystem/index.html">System.FileSystem</a></p>
+<pre class="import"><code>import Library.System.FileSystem.FileSystemHandles;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Handles pinned to the file or directory that was opened, for code that must not act on a path that changed underneath it.</p>
+<p>A path names whatever is there when it is used; a handle keeps referring to the object it opened. Every open here refuses a symbolic link as the last component, checks that the object it opened is the one the path named, and reports a swap as <code>FS_CHANGED</code>. An entry listed by a <code>DirectoryHandle</code> is opened only while its name still holds the version that was listed, and <code>RegularFileSnapshot</code> adds reads of an exact length that fail if the file changed. <code>TemporaryDirectory</code>, <code>PrivateDirectory</code> with its <code>ExclusiveFileLease</code>, and <code>AdvisoryFileLock</code> build scratch space, owner-only state and cross-process locks on the same checks.</p>
+<p>No call throws for an expected failure. Each returns an outcome (<code>FileHandleOpen</code>, <code>DirectoryStep</code>, <code>FileSystemCloseResult</code> and the like) holding the value or a <code>FileSystemError</code>. What leaves a handle is a copy: a snapshot, a name or bytes, never a native descriptor. Each read or directory step does one bounded piece of work, and the caller sets the byte and entry budgets.</p>
+<p>A handle closes itself when it is released, but a destructor cannot report a failure, so call <code>close()</code> where one matters. Handles are not synchronized: use each from one thread at a time.</p>
+<p>On Windows the provider opens names relative to the open directory's handle, treats every name-surrogate reparse point (symbolic link, junction, mount point) as <code>FS_SYMLINK</code>, reports a file marked for deletion as <code>FS_NOT_FOUND</code>, refuses a name Windows paths cannot address as <code>FS_INVALID_ARGUMENT</code>, and refuses a file whose ID is wider than 64 bits (ReFS) as <code>FS_UNSUPPORTED</code>.</p>
+<ul class="contents">
+<li><a href="#StagedFile"><code>StagedFile</code></a> <span class="kind">class</span> A flushed replacement that stays at a temporary name until publication.</li>
+<li><a href="#FileHandleOpen"><code>FileHandleOpen</code></a> <span class="kind">class</span> A <code>FileHandle</code> that opened, or the error that stopped it.</li>
+<li><a href="#DirectoryHandleOpen"><code>DirectoryHandleOpen</code></a> <span class="kind">class</span> A <code>DirectoryHandle</code> that opened, or the error that stopped it.</li>
+<li><a href="#RegularFileSnapshotOpen"><code>RegularFileSnapshotOpen</code></a> <span class="kind">class</span> A <code>RegularFileSnapshot</code> that opened, or the error that stopped it.</li>
+<li><a href="#DirectoryStepKind"><code>DirectoryStepKind</code></a> <span class="kind">enum</span> What one step of a directory listing produced.</li>
+<li><a href="#DirectoryStep"><code>DirectoryStep</code></a> <span class="kind">class</span> One step of a <code>DirectoryHandle</code> listing: an entry, the end, or a failure.</li>
+<li><a href="#TemporaryDirectoryOpen"><code>TemporaryDirectoryOpen</code></a> <span class="kind">class</span> A <code>TemporaryDirectory</code> that was created, or the error that stopped it.</li>
+<li><a href="#PrivateDirectoryOpen"><code>PrivateDirectoryOpen</code></a> <span class="kind">class</span> A <code>PrivateDirectory</code> that opened, or the error that stopped it.</li>
+<li><a href="#ExclusiveLeaseOpen"><code>ExclusiveLeaseOpen</code></a> <span class="kind">class</span> An <code>ExclusiveFileLease</code> that was acquired, or the error that stopped it.</li>
+<li><a href="#AdvisoryLockOpen"><code>AdvisoryLockOpen</code></a> <span class="kind">class</span> An <code>AdvisoryFileLock</code> that was acquired, or the error that stopped it.</li>
+<li><a href="#DirectoryEntry"><code>DirectoryEntry</code></a> <span class="kind">class</span> One name in a directory, as a <code>DirectoryHandle</code> listed it, with a snapshot of what the name held at that moment.</li>
+<li><a href="#FileHandle"><code>FileHandle</code></a> <span class="kind">class</span> A regular file open for reading, pinned to the object that was opened.</li>
+<li><a href="#ExactFileSnapshot"><code>ExactFileSnapshot</code></a> <span class="kind">class</span> The check that an open entry is still the version it was when opened.</li>
+<li><a href="#RegularFileSnapshot"><code>RegularFileSnapshot</code></a> <span class="kind">class</span> A regular file opened for reads of an exact length, each checked against the version that was opened.</li>
+<li><a href="#DirectoryHandle"><code>DirectoryHandle</code></a> <span class="kind">class</span> A directory open for listing, pinned to the object that was opened.</li>
+<li><a href="#TemporaryDirectory"><code>TemporaryDirectory</code></a> <span class="kind">class</span> A private directory in the system's temporary directory, removed with everything in it by <code>close()</code> or when the object is released.</li>
+<li><a href="#PrivateDirectory"><code>PrivateDirectory</code></a> <span class="kind">class</span> A directory only the current user can use, opened without following symbolic links, for state such as keys, tokens or control files.</li>
+<li><a href="#ExclusiveFileLease"><code>ExclusiveFileLease</code></a> <span class="kind">class</span> The exclusive lock on a lock file in a <code>PrivateDirectory</code>, under which the directory's other files are read, replaced and removed.</li>
+<li><a href="#AdvisoryFileLock"><code>AdvisoryFileLock</code></a> <span class="kind">class</span> An exclusive lock on a coordination file, for processes that agree to take it before some piece of work.</li>
+</ul>
+<section class="symbol" id="StagedFile">
+<h2><span class="kind">class</span> StagedFile</h2>
+<pre class="signature"><code>class StagedFile</code></pre>
+<p>A flushed replacement that stays at a temporary name until publication.</p>
+<section class="symbol" id="StagedFile.prepare">
+<h3><span class="kind">method</span> StagedFile.prepare</h3>
+<pre class="signature"><code>class StagedFile? prepare(string parentPath, string destination, string text, int mode)</code></pre>
+<p>Creates an exclusive candidate on the same filesystem as <code>destination</code>. Package plumbing for <code>FileSystem.stageText</code>.</p>
+</section>
+<section class="symbol" id="StagedFile.publish">
+<h3><span class="kind">method</span> StagedFile.publish</h3>
+<pre class="signature"><code>public DurableReplaceResult publish()</code></pre>
+<p>Atomically replaces the destination with this candidate and flushes its directory. A failed replacement can be retried or discarded. A successful rename consumes the candidate even when the following barrier or close reports uncertain durability.</p>
+</section>
+<section class="symbol" id="StagedFile.discard">
+<h3><span class="kind">method</span> StagedFile.discard</h3>
+<pre class="signature"><code>public bool discard()</code></pre>
+<p>Removes the candidate if its name still holds the same file. Missing and already-consumed candidates succeed. A different file at that name is retained.</p>
+</section>
+</section>
+<section class="symbol" id="FileHandleOpen">
+<h2><span class="kind">class</span> FileHandleOpen</h2>
+<pre class="signature"><code>class FileHandleOpen</code></pre>
+<p>A <code>FileHandle</code> that opened, or the error that stopped it.</p>
+<section class="symbol" id="FileHandleOpen.Ok">
+<h3><span class="kind">method</span> FileHandleOpen.Ok</h3>
+<pre class="signature"><code>class FileHandleOpen Ok(FileHandle value)</code></pre>
+<p>Wraps an open handle as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileHandleOpen.Err">
+<h3><span class="kind">method</span> FileHandleOpen.Err</h3>
+<pre class="signature"><code>class FileHandleOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed open.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="FileHandleOpen.ok">
+<h3><span class="kind">method</span> FileHandleOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the open succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the handle</p>
+</section>
+<section class="symbol" id="FileHandleOpen.value">
+<h3><span class="kind">method</span> FileHandleOpen.value</h3>
+<pre class="signature"><code>public FileHandle value()</code></pre>
+<p>The open handle.</p>
+<h4>Returns</h4>
+<p>the handle</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileHandleOpen failed&quot; when the open failed</li>
+</ul>
+</section>
+<section class="symbol" id="FileHandleOpen.error">
+<h3><span class="kind">method</span> FileHandleOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the open failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;FileHandleOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="DirectoryHandleOpen">
+<h2><span class="kind">class</span> DirectoryHandleOpen</h2>
+<pre class="signature"><code>class DirectoryHandleOpen</code></pre>
+<p>A <code>DirectoryHandle</code> that opened, or the error that stopped it.</p>
+<section class="symbol" id="DirectoryHandleOpen.Ok">
+<h3><span class="kind">method</span> DirectoryHandleOpen.Ok</h3>
+<pre class="signature"><code>class DirectoryHandleOpen Ok(DirectoryHandle value)</code></pre>
+<p>Wraps an open handle as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="DirectoryHandleOpen.Err">
+<h3><span class="kind">method</span> DirectoryHandleOpen.Err</h3>
+<pre class="signature"><code>class DirectoryHandleOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed open.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="DirectoryHandleOpen.ok">
+<h3><span class="kind">method</span> DirectoryHandleOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the open succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the handle</p>
+</section>
+<section class="symbol" id="DirectoryHandleOpen.value">
+<h3><span class="kind">method</span> DirectoryHandleOpen.value</h3>
+<pre class="signature"><code>public DirectoryHandle value()</code></pre>
+<p>The open handle.</p>
+<h4>Returns</h4>
+<p>the handle</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;DirectoryHandleOpen failed&quot; when the open failed</li>
+</ul>
+</section>
+<section class="symbol" id="DirectoryHandleOpen.error">
+<h3><span class="kind">method</span> DirectoryHandleOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the open failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;DirectoryHandleOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="RegularFileSnapshotOpen">
+<h2><span class="kind">class</span> RegularFileSnapshotOpen</h2>
+<pre class="signature"><code>class RegularFileSnapshotOpen</code></pre>
+<p>A <code>RegularFileSnapshot</code> that opened, or the error that stopped it.</p>
+<section class="symbol" id="RegularFileSnapshotOpen.Ok">
+<h3><span class="kind">method</span> RegularFileSnapshotOpen.Ok</h3>
+<pre class="signature"><code>class RegularFileSnapshotOpen Ok(RegularFileSnapshot value)</code></pre>
+<p>Wraps an open snapshot as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="RegularFileSnapshotOpen.Err">
+<h3><span class="kind">method</span> RegularFileSnapshotOpen.Err</h3>
+<pre class="signature"><code>class RegularFileSnapshotOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed open.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="RegularFileSnapshotOpen.ok">
+<h3><span class="kind">method</span> RegularFileSnapshotOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the open succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the snapshot</p>
+</section>
+<section class="symbol" id="RegularFileSnapshotOpen.value">
+<h3><span class="kind">method</span> RegularFileSnapshotOpen.value</h3>
+<pre class="signature"><code>public RegularFileSnapshot value()</code></pre>
+<p>The open snapshot.</p>
+<h4>Returns</h4>
+<p>the snapshot</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RegularFileSnapshotOpen failed&quot; when the open failed</li>
+</ul>
+</section>
+<section class="symbol" id="RegularFileSnapshotOpen.error">
+<h3><span class="kind">method</span> RegularFileSnapshotOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the open failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;RegularFileSnapshotOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="DirectoryStepKind">
+<h2><span class="kind">enum</span> DirectoryStepKind</h2>
+<pre class="signature"><code>enum DirectoryStepKind</code></pre>
+<p>What one step of a directory listing produced.</p>
+<section class="symbol" id="DirectoryStepKind.DIRECTORY_STEP_ENTRY">
+<h3><span class="kind">value</span> DirectoryStepKind.DIRECTORY_STEP_ENTRY</h3>
+<pre class="signature"><code>DIRECTORY_STEP_ENTRY = 0</code></pre>
+<p>An entry.</p>
+</section>
+<section class="symbol" id="DirectoryStepKind.DIRECTORY_STEP_DONE">
+<h3><span class="kind">value</span> DirectoryStepKind.DIRECTORY_STEP_DONE</h3>
+<pre class="signature"><code>DIRECTORY_STEP_DONE = 1</code></pre>
+<p>The directory has no more entries.</p>
+</section>
+<section class="symbol" id="DirectoryStepKind.DIRECTORY_STEP_ERR">
+<h3><span class="kind">value</span> DirectoryStepKind.DIRECTORY_STEP_ERR</h3>
+<pre class="signature"><code>DIRECTORY_STEP_ERR = 2</code></pre>
+<p>Reading the directory failed.</p>
+</section>
+</section>
+<section class="symbol" id="DirectoryStep">
+<h2><span class="kind">class</span> DirectoryStep</h2>
+<pre class="signature"><code>class DirectoryStep</code></pre>
+<p>One step of a <code>DirectoryHandle</code> listing: an entry, the end, or a failure.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#DirectoryHandle.next"><code>DirectoryHandle.next</code></a></p>
+<section class="symbol" id="DirectoryStep.Entry">
+<h3><span class="kind">method</span> DirectoryStep.Entry</h3>
+<pre class="signature"><code>class DirectoryStep Entry(DirectoryEntry entry)</code></pre>
+<p>Wraps a listed entry.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="DirectoryStep.Done">
+<h3><span class="kind">method</span> DirectoryStep.Done</h3>
+<pre class="signature"><code>class DirectoryStep Done()</code></pre>
+<p>The step after the last entry.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="DirectoryStep.Err">
+<h3><span class="kind">method</span> DirectoryStep.Err</h3>
+<pre class="signature"><code>class DirectoryStep Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed step.</p>
+<h4>Returns</h4>
+<p>the step</p>
+</section>
+<section class="symbol" id="DirectoryStep.kind">
+<h3><span class="kind">method</span> DirectoryStep.kind</h3>
+<pre class="signature"><code>public DirectoryStepKind kind()</code></pre>
+<p>Which of the three steps this is.</p>
+<h4>Returns</h4>
+<p>the kind</p>
+</section>
+<section class="symbol" id="DirectoryStep.isEntry">
+<h3><span class="kind">method</span> DirectoryStep.isEntry</h3>
+<pre class="signature"><code>public bool isEntry()</code></pre>
+<p>Whether the step produced an entry.</p>
+<h4>Returns</h4>
+<p>true when <code>entry</code> holds one</p>
+</section>
+<section class="symbol" id="DirectoryStep.isDone">
+<h3><span class="kind">method</span> DirectoryStep.isDone</h3>
+<pre class="signature"><code>public bool isDone()</code></pre>
+<p>Whether the listing is finished.</p>
+<h4>Returns</h4>
+<p>true after the last entry</p>
+</section>
+<section class="symbol" id="DirectoryStep.isFailed">
+<h3><span class="kind">method</span> DirectoryStep.isFailed</h3>
+<pre class="signature"><code>public bool isFailed()</code></pre>
+<p>Whether reading failed.</p>
+<h4>Returns</h4>
+<p>true on failure</p>
+</section>
+<section class="symbol" id="DirectoryStep.entry">
+<h3><span class="kind">method</span> DirectoryStep.entry</h3>
+<pre class="signature"><code>public DirectoryEntry entry()</code></pre>
+<p>The entry this step produced.</p>
+<h4>Returns</h4>
+<p>the entry</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;directory step has no entry&quot; unless <code>isEntry()</code></li>
+</ul>
+</section>
+<section class="symbol" id="DirectoryStep.error">
+<h3><span class="kind">method</span> DirectoryStep.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why reading failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;directory step has no error&quot; unless <code>isFailed()</code></li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="TemporaryDirectoryOpen">
+<h2><span class="kind">class</span> TemporaryDirectoryOpen</h2>
+<pre class="signature"><code>class TemporaryDirectoryOpen</code></pre>
+<p>A <code>TemporaryDirectory</code> that was created, or the error that stopped it.</p>
+<section class="symbol" id="TemporaryDirectoryOpen.Ok">
+<h3><span class="kind">method</span> TemporaryDirectoryOpen.Ok</h3>
+<pre class="signature"><code>class TemporaryDirectoryOpen Ok(TemporaryDirectory value)</code></pre>
+<p>Wraps a created directory as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="TemporaryDirectoryOpen.Err">
+<h3><span class="kind">method</span> TemporaryDirectoryOpen.Err</h3>
+<pre class="signature"><code>class TemporaryDirectoryOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="TemporaryDirectoryOpen.ok">
+<h3><span class="kind">method</span> TemporaryDirectoryOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the directory was created.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds it</p>
+</section>
+<section class="symbol" id="TemporaryDirectoryOpen.value">
+<h3><span class="kind">method</span> TemporaryDirectoryOpen.value</h3>
+<pre class="signature"><code>public TemporaryDirectory value()</code></pre>
+<p>The created directory.</p>
+<h4>Returns</h4>
+<p>the directory</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TemporaryDirectoryOpen failed&quot; when creation failed</li>
+</ul>
+</section>
+<section class="symbol" id="TemporaryDirectoryOpen.error">
+<h3><span class="kind">method</span> TemporaryDirectoryOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why creation failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TemporaryDirectoryOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="PrivateDirectoryOpen">
+<h2><span class="kind">class</span> PrivateDirectoryOpen</h2>
+<pre class="signature"><code>class PrivateDirectoryOpen</code></pre>
+<p>A <code>PrivateDirectory</code> that opened, or the error that stopped it.</p>
+<section class="symbol" id="PrivateDirectoryOpen.Ok">
+<h3><span class="kind">method</span> PrivateDirectoryOpen.Ok</h3>
+<pre class="signature"><code>class PrivateDirectoryOpen Ok(PrivateDirectory value)</code></pre>
+<p>Wraps an open directory as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="PrivateDirectoryOpen.Err">
+<h3><span class="kind">method</span> PrivateDirectoryOpen.Err</h3>
+<pre class="signature"><code>class PrivateDirectoryOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failed open.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="PrivateDirectoryOpen.ok">
+<h3><span class="kind">method</span> PrivateDirectoryOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the open succeeded.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds the directory</p>
+</section>
+<section class="symbol" id="PrivateDirectoryOpen.value">
+<h3><span class="kind">method</span> PrivateDirectoryOpen.value</h3>
+<pre class="signature"><code>public PrivateDirectory value()</code></pre>
+<p>The open directory.</p>
+<h4>Returns</h4>
+<p>the directory</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;PrivateDirectoryOpen failed&quot; when the open failed</li>
+</ul>
+</section>
+<section class="symbol" id="PrivateDirectoryOpen.error">
+<h3><span class="kind">method</span> PrivateDirectoryOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why the open failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;PrivateDirectoryOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="ExclusiveLeaseOpen">
+<h2><span class="kind">class</span> ExclusiveLeaseOpen</h2>
+<pre class="signature"><code>class ExclusiveLeaseOpen</code></pre>
+<p>An <code>ExclusiveFileLease</code> that was acquired, or the error that stopped it.</p>
+<section class="symbol" id="ExclusiveLeaseOpen.Ok">
+<h3><span class="kind">method</span> ExclusiveLeaseOpen.Ok</h3>
+<pre class="signature"><code>class ExclusiveLeaseOpen Ok(ExclusiveFileLease value)</code></pre>
+<p>Wraps an acquired lease as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ExclusiveLeaseOpen.Err">
+<h3><span class="kind">method</span> ExclusiveLeaseOpen.Err</h3>
+<pre class="signature"><code>class ExclusiveLeaseOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="ExclusiveLeaseOpen.ok">
+<h3><span class="kind">method</span> ExclusiveLeaseOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the lease was acquired.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds it</p>
+</section>
+<section class="symbol" id="ExclusiveLeaseOpen.value">
+<h3><span class="kind">method</span> ExclusiveLeaseOpen.value</h3>
+<pre class="signature"><code>public ExclusiveFileLease value()</code></pre>
+<p>The acquired lease.</p>
+<h4>Returns</h4>
+<p>the lease</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ExclusiveLeaseOpen failed&quot; when acquiring failed</li>
+</ul>
+</section>
+<section class="symbol" id="ExclusiveLeaseOpen.error">
+<h3><span class="kind">method</span> ExclusiveLeaseOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why acquiring failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;ExclusiveLeaseOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="AdvisoryLockOpen">
+<h2><span class="kind">class</span> AdvisoryLockOpen</h2>
+<pre class="signature"><code>class AdvisoryLockOpen</code></pre>
+<p>An <code>AdvisoryFileLock</code> that was acquired, or the error that stopped it.</p>
+<section class="symbol" id="AdvisoryLockOpen.Ok">
+<h3><span class="kind">method</span> AdvisoryLockOpen.Ok</h3>
+<pre class="signature"><code>class AdvisoryLockOpen Ok(AdvisoryFileLock value)</code></pre>
+<p>Wraps an acquired lock as a success.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="AdvisoryLockOpen.Err">
+<h3><span class="kind">method</span> AdvisoryLockOpen.Err</h3>
+<pre class="signature"><code>class AdvisoryLockOpen Err(FileSystemError error)</code></pre>
+<p>Wraps an error as a failure.</p>
+<h4>Returns</h4>
+<p>the result</p>
+</section>
+<section class="symbol" id="AdvisoryLockOpen.ok">
+<h3><span class="kind">method</span> AdvisoryLockOpen.ok</h3>
+<pre class="signature"><code>public bool ok()</code></pre>
+<p>Whether the lock was acquired.</p>
+<h4>Returns</h4>
+<p>true when <code>value</code> holds it</p>
+</section>
+<section class="symbol" id="AdvisoryLockOpen.value">
+<h3><span class="kind">method</span> AdvisoryLockOpen.value</h3>
+<pre class="signature"><code>public AdvisoryFileLock value()</code></pre>
+<p>The acquired lock.</p>
+<h4>Returns</h4>
+<p>the lock</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;AdvisoryLockOpen failed&quot; when acquiring failed</li>
+</ul>
+</section>
+<section class="symbol" id="AdvisoryLockOpen.error">
+<h3><span class="kind">method</span> AdvisoryLockOpen.error</h3>
+<pre class="signature"><code>public FileSystemError error()</code></pre>
+<p>Why acquiring failed.</p>
+<h4>Returns</h4>
+<p>the error</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;AdvisoryLockOpen succeeded&quot; when it succeeded</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="DirectoryEntry">
+<h2><span class="kind">class</span> DirectoryEntry</h2>
+<pre class="signature"><code>class DirectoryEntry</code></pre>
+<p>One name in a directory, as a <code>DirectoryHandle</code> listed it, with a snapshot of what the name held at that moment.</p>
+<p>The snapshot describes a symbolic link itself, not its target. An entry can be inspected or opened only through the handle that listed it.</p>
+<section class="symbol" id="DirectoryEntry.DirectoryEntry">
+<h3><span class="kind">constructor</span> DirectoryEntry.DirectoryEntry</h3>
+<pre class="signature"><code>public DirectoryEntry(DirectoryHandle owner, string name, string path, FileSnapshot snapshot)</code></pre>
+<p>Records a listed entry.</p>
+<p>Package plumbing: <code>DirectoryHandle.next</code> makes entries.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the handle that listed the entry</dd>
+<dt><code>path</code></dt><dd>the directory's path joined with <code>name</code></dd>
+<dt><code>snapshot</code></dt><dd>what the name held when it was listed</dd>
+</dl>
+</section>
+<section class="symbol" id="DirectoryEntry.name">
+<h3><span class="kind">method</span> DirectoryEntry.name</h3>
+<pre class="signature"><code>public string name()</code></pre>
+<p>The entry's name.</p>
+<h4>Returns</h4>
+<p>the name alone, never &quot;.&quot; or &quot;..&quot;</p>
+</section>
+<section class="symbol" id="DirectoryEntry.path">
+<h3><span class="kind">method</span> DirectoryEntry.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The entry's path.</p>
+<h4>Returns</h4>
+<p>the listing handle's path joined with the name</p>
+</section>
+<section class="symbol" id="DirectoryEntry.snapshot">
+<h3><span class="kind">method</span> DirectoryEntry.snapshot</h3>
+<pre class="signature"><code>public FileSnapshot snapshot()</code></pre>
+<p>What the name held when it was listed.</p>
+<h4>Returns</h4>
+<p>the snapshot, which does not follow a link</p>
+</section>
+<section class="symbol" id="DirectoryEntry.belongsTo">
+<h3><span class="kind">method</span> DirectoryEntry.belongsTo</h3>
+<pre class="signature"><code>public bool belongsTo(DirectoryHandle directory)</code></pre>
+<p>Whether <code>directory</code> is the handle that listed this entry.</p>
+<h4>Returns</h4>
+<p>false for null and for any other handle, even one open on the same directory</p>
+</section>
+</section>
+<section class="symbol" id="FileHandle">
+<h2><span class="kind">class</span> FileHandle</h2>
+<pre class="signature"><code>class FileHandle</code></pre>
+<p>A regular file open for reading, pinned to the object that was opened.</p>
+<p>Each read names its offset, so no file position moves, and returns at most the bytes asked for. The handle sees later writes to the same file: compare <code>snapshot()</code> with <code>openedSnapshot()</code> to notice them, or use <code>RegularFileSnapshot</code>, which checks around every read.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+string directory = FileSystem.tempDir(&quot;handle-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;data.txt&quot;);
+if (!FileSystem.writeText(path, &quot;hello&quot;)) { return 1; }
+FileHandleOpen opened = FileSystem.openFileExact(path);
+bool refused = !FileSystem.openFileExact(directory).ok();
+if (!opened.ok()) { return 1; }
+FileHandle file = opened.value();
+FileReadResult read = file.readAt(1LL, 3);
+bool ok = refused &amp;&amp; !read.isFailed() &amp;&amp; !read.isEnd() &amp;&amp; read.bytes().toString() == &quot;ell&quot;;
+ok = ok &amp;&amp; file.readAt(5LL, 16).isEnd() &amp;&amp; file.close().kind() == FS_CLOSED_NOW;
+ok = ok &amp;&amp; file.close().kind() == FS_ALREADY_CLOSED &amp;&amp; file.readAt(0LL, 1).isFailed();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="FileHandle.adoptNativeState">
+<h3><span class="kind">method</span> FileHandle.adoptNativeState</h3>
+<pre class="signature"><code>class FileHandle adoptNativeState(NativeFileState state, string path, FileSnapshot openedSnapshot)</code></pre>
+<p>Wraps a file a provider opened, and counts it as open.</p>
+<p>Package plumbing for the providers and <code>DirectoryHandle.openFile</code>.</p>
+<h4>Returns</h4>
+<p>the handle</p>
+</section>
+<section class="symbol" id="FileHandle.inspectExact">
+<h3><span class="kind">method</span> FileHandle.inspectExact</h3>
+<pre class="signature"><code>class FileSnapshotResult inspectExact(string path)</code></pre>
+<p>Describes what is at <code>path</code> without following a final symbolic link.</p>
+<h4>Returns</h4>
+<p>the snapshot, or the error (<code>FS_NOT_FOUND</code> when nothing is there)</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.inspectExact"><code>FileSystem.inspectExact</code></a></p>
+</section>
+<section class="symbol" id="FileHandle.openExact">
+<h3><span class="kind">method</span> FileHandle.openExact</h3>
+<pre class="signature"><code>class FileHandleOpen openExact(string path)</code></pre>
+<p>Opens a regular file for reading.</p>
+<p>The last component must not be a symbolic link. On Unix the path is examined before and after the open, and both looks must match what was opened.</p>
+<h4>Returns</h4>
+<p>the handle, or the error: <code>FS_SYMLINK</code> for a link, <code>FS_WRONG_TYPE</code> for anything but a regular file, <code>FS_CHANGED</code> when the path changed during the open, <code>FS_INVALID_ARGUMENT</code> for a null or empty path</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openFileExact"><code>FileSystem.openFileExact</code></a></p>
+</section>
+<section class="symbol" id="FileHandle.isOpen">
+<h3><span class="kind">method</span> FileHandle.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the handle is open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="FileHandle.path">
+<h3><span class="kind">method</span> FileHandle.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the handle was opened with.</p>
+<h4>Returns</h4>
+<p>the path, which may name another object by now</p>
+</section>
+<section class="symbol" id="FileHandle.openedSnapshot">
+<h3><span class="kind">method</span> FileHandle.openedSnapshot</h3>
+<pre class="signature"><code>public FileSnapshot openedSnapshot()</code></pre>
+<p>The file as it was when it was opened.</p>
+<h4>Returns</h4>
+<p>the snapshot taken through the new handle</p>
+</section>
+<section class="symbol" id="FileHandle.snapshot">
+<h3><span class="kind">method</span> FileHandle.snapshot</h3>
+<pre class="signature"><code>public FileSnapshotResult snapshot()</code></pre>
+<p>The file as it is now, read through the handle.</p>
+<h4>Returns</h4>
+<p>the snapshot, or <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="FileHandle.readAt">
+<h3><span class="kind">method</span> FileHandle.readAt</h3>
+<pre class="signature"><code>public FileReadResult readAt(long long offset, int maximumBytes)</code></pre>
+<p>Reads up to <code>maximumBytes</code> bytes at <code>offset</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>offset</code></dt><dd>the byte offset to read from</dd>
+<dt><code>maximumBytes</code></dt><dd>the most bytes to return; a buffer of this size is allocated for the call</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes, possibly fewer than asked; <code>isEnd()</code> at or past the end of the file; <code>FS_INVALID_ARGUMENT</code> for a negative offset or a count below 1; <code>FS_CLOSED</code> after <code>close</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A request for 0 bytes returns <code>isEnd()</code>, where Unix reports <code>FS_INVALID_ARGUMENT</code>.</p>
+</section>
+<section class="symbol" id="FileHandle.close">
+<h3><span class="kind">method</span> FileHandle.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Closes the handle.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call, or the error closing reported</p>
+</section>
+</section>
+<section class="symbol" id="ExactFileSnapshot">
+<h2><span class="kind">class</span> ExactFileSnapshot</h2>
+<pre class="signature"><code>class ExactFileSnapshot</code></pre>
+<p>The check that an open entry is still the version it was when opened.</p>
+<section class="symbol" id="ExactFileSnapshot.validate">
+<h3><span class="kind">method</span> ExactFileSnapshot.validate</h3>
+<pre class="signature"><code>class FileSystemError? validate(FileSnapshot expected, FileSnapshotResult held, string path, string operation)</code></pre>
+<p>Compares a fresh snapshot with the expected one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>expected</code></dt><dd>the snapshot taken when the entry was opened</dd>
+<dt><code>held</code></dt><dd>a fresh snapshot, or the error from taking it</dd>
+<dt><code>path</code></dt><dd>the path an error names</dd>
+<dt><code>operation</code></dt><dd>the operation an error names</dd>
+</dl>
+<h4>Returns</h4>
+<p>null when <code>held</code> succeeded and is the same version as <code>expected</code>; otherwise <code>held</code>'s own error (<code>FS_NOT_FOUND</code> restated as <code>FS_CHANGED</code>) or an <code>FS_CHANGED</code> error</p>
+</section>
+</section>
+<section class="symbol" id="RegularFileSnapshot">
+<h2><span class="kind">class</span> RegularFileSnapshot</h2>
+<pre class="signature"><code>@resource class RegularFileSnapshot</code></pre>
+<p>A regular file opened for reads of an exact length, each checked against the version that was opened.</p>
+<p>Before and after every read, the file's current snapshot must be the same version as at the open: the same object, kind, size, mode and times. A read therefore never returns bytes of a file that changed, and the size is fixed at the open.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+string directory = FileSystem.tempDir(&quot;regular-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;config.txt&quot;);
+if (!FileSystem.writeText(path, &quot;key=value&quot;)) { return 1; }
+RegularFileSnapshotOpen tooSmall = FileSystem.openRegularFileSnapshot(path, 4LL);
+RegularFileSnapshotOpen opened = FileSystem.openRegularFileSnapshot(path, 1024LL);
+bool ok = !tooSmall.ok() &amp;&amp; tooSmall.error().kind() == FS_RESOURCE_EXHAUSTED &amp;&amp; opened.ok();
+if (ok) {
+	RegularFileSnapshot snapshot = opened.value();
+	ExactBytesRead value = snapshot.readExactAt(4LL, 5);
+	ok = snapshot.size() == 9LL &amp;&amp; value.ok() &amp;&amp; value.value().toString() == &quot;value&quot;;
+	ok = ok &amp;&amp; !snapshot.readExactAt(4LL, 6).ok() &amp;&amp; snapshot.close().ok();
+}
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.readBytes"><code>FileSystem.readBytes</code></a></p>
+<section class="symbol" id="RegularFileSnapshot.open">
+<h3><span class="kind">method</span> RegularFileSnapshot.open</h3>
+<pre class="signature"><code>class RegularFileSnapshotOpen open(string path, long long maximumBytes)</code></pre>
+<p>Opens a regular file no larger than <code>maximumBytes</code>.</p>
+<p>Nothing is read yet; the open only checks the size.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maximumBytes</code></dt><dd>the largest size accepted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the snapshot, or the error: <code>FS_INVALID_ARGUMENT</code> for a negative budget, <code>FS_RESOURCE_EXHAUSTED</code> for a larger file, and the errors of <code>FileHandle.openExact</code></p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openRegularFileSnapshot"><code>FileSystem.openRegularFileSnapshot</code></a></p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.isOpen">
+<h3><span class="kind">method</span> RegularFileSnapshot.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the snapshot is open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.path">
+<h3><span class="kind">method</span> RegularFileSnapshot.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the snapshot was opened with.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.size">
+<h3><span class="kind">method</span> RegularFileSnapshot.size</h3>
+<pre class="signature"><code>public long long size()</code></pre>
+<p>The file's size when it was opened.</p>
+<h4>Returns</h4>
+<p>the size in bytes</p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.revision">
+<h3><span class="kind">method</span> RegularFileSnapshot.revision</h3>
+<pre class="signature"><code>public FileSnapshot revision()</code></pre>
+<p>The version that was opened.</p>
+<h4>Returns</h4>
+<p>the snapshot every read is checked against</p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.readExactAt">
+<h3><span class="kind">method</span> RegularFileSnapshot.readExactAt</h3>
+<pre class="signature"><code>public ExactBytesRead readExactAt(long long offset, int byteCount)</code></pre>
+<p>Reads exactly <code>byteCount</code> bytes at <code>offset</code>, in chunks of up to 64 KiB.</p>
+<h4>Returns</h4>
+<p>the bytes, or the error: <code>FS_INVALID_ARGUMENT</code> when the range is not within the opened size, <code>FS_CHANGED</code> when the file changed before, during or after the read, <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="RegularFileSnapshot.close">
+<h3><span class="kind">method</span> RegularFileSnapshot.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Closes the file.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call, or the error closing reported</p>
+</section>
+</section>
+<section class="symbol" id="DirectoryHandle">
+<h2><span class="kind">class</span> DirectoryHandle</h2>
+<pre class="signature"><code>class DirectoryHandle</code></pre>
+<p>A directory open for listing, pinned to the object that was opened.</p>
+<p><code>next</code> returns one entry per call, without &quot;.&quot; and &quot;..&quot;, in the order the system returns them, each with a snapshot that does not follow links. <code>inspect</code>, <code>openFile</code> and <code>openDirectory</code> accept only an entry this handle listed, and refuse one whose name now holds another version.</p>
+<h4>Example: Counting files and subdirectories</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.FileSystem.IO;
+
+string directory = FileSystem.tempDir(&quot;listing-&quot;);
+if (directory.isEmpty()) { return 1; }
+bool ok = FileSystem.writeText(PathTools.join(directory, &quot;a.txt&quot;), &quot;a&quot;) &amp;&amp; FileSystem.mkdir(PathTools.join(directory, &quot;sub&quot;), 0o700) == 0;
+DirectoryHandleOpen opened = FileSystem.openDirectoryExact(directory);
+if (!opened.ok()) { return 1; }
+DirectoryHandle listing = opened.value();
+int files = 0;
+int directories = 0;
+while (ok) {
+	DirectoryStep step = listing.next();
+	if (step.isFailed()) { ok = false; }
+	else if (step.isDone()) { break; }
+	else if (step.entry().snapshot().kind() == FILE_REGULAR) {
+		FileHandleOpen file = listing.openFile(step.entry());
+		ok = file.ok() &amp;&amp; file.value().close().ok();
+		files++;
+	} else if (step.entry().snapshot().kind() == FILE_DIRECTORY) {
+		directories++;
+	}
+}
+ok = ok &amp;&amp; files == 1 &amp;&amp; directories == 1 &amp;&amp; listing.close().ok();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="DirectoryHandle.adoptNativeState">
+<h3><span class="kind">method</span> DirectoryHandle.adoptNativeState</h3>
+<pre class="signature"><code>class DirectoryHandle adoptNativeState(NativeDirectoryState state, string path, FileSnapshot openedSnapshot)</code></pre>
+<p>Wraps a directory a provider opened, and counts it as open.</p>
+<p>Package plumbing for the providers and <code>openDirectory</code>.</p>
+<h4>Returns</h4>
+<p>the handle</p>
+</section>
+<section class="symbol" id="DirectoryHandle.openExact">
+<h3><span class="kind">method</span> DirectoryHandle.openExact</h3>
+<pre class="signature"><code>class DirectoryHandleOpen openExact(string path)</code></pre>
+<p>Opens a directory for listing.</p>
+<p>The last component must not be a symbolic link. On Unix the path is examined before and after the open, and both looks must match what was opened.</p>
+<h4>Returns</h4>
+<p>the handle, or the error: <code>FS_SYMLINK</code> for a link, <code>FS_WRONG_TYPE</code> for anything but a directory, <code>FS_CHANGED</code> when the path changed during the open, <code>FS_INVALID_ARGUMENT</code> for a null or empty path</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openDirectoryExact"><code>FileSystem.openDirectoryExact</code></a></p>
+</section>
+<section class="symbol" id="DirectoryHandle.isOpen">
+<h3><span class="kind">method</span> DirectoryHandle.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the handle is open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryHandle.path">
+<h3><span class="kind">method</span> DirectoryHandle.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the handle was opened with.</p>
+<h4>Returns</h4>
+<p>the path, which may name another object by now</p>
+</section>
+<section class="symbol" id="DirectoryHandle.openedSnapshot">
+<h3><span class="kind">method</span> DirectoryHandle.openedSnapshot</h3>
+<pre class="signature"><code>public FileSnapshot openedSnapshot()</code></pre>
+<p>The directory as it was when it was opened.</p>
+<h4>Returns</h4>
+<p>the snapshot taken through the new handle</p>
+</section>
+<section class="symbol" id="DirectoryHandle.snapshot">
+<h3><span class="kind">method</span> DirectoryHandle.snapshot</h3>
+<pre class="signature"><code>public FileSnapshotResult snapshot()</code></pre>
+<p>The directory as it is now, read through the handle.</p>
+<h4>Returns</h4>
+<p>the snapshot, or <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryHandle.next">
+<h3><span class="kind">method</span> DirectoryHandle.next</h3>
+<pre class="signature"><code>public DirectoryStep next()</code></pre>
+<p>Reads the next entry and takes a snapshot of it that does not follow links.</p>
+<h4>Returns</h4>
+<p>the entry, <code>isDone()</code> after the last one, or the error; on Unix an entry removed between the listing and its snapshot is <code>FS_CHANGED</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Entries that disappear before the snapshot are skipped.</p>
+</section>
+<section class="symbol" id="DirectoryHandle.inspect">
+<h3><span class="kind">method</span> DirectoryHandle.inspect</h3>
+<pre class="signature"><code>public FileSnapshotResult inspect(DirectoryEntry entry)</code></pre>
+<p>Takes a fresh snapshot of a listed entry and checks that it is the version that was listed.</p>
+<h4>Returns</h4>
+<p>the current snapshot; <code>FS_CHANGED</code> when the name now holds something else or nothing; <code>FS_INVALID_ARGUMENT</code> for an entry another handle listed; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryHandle.openFile">
+<h3><span class="kind">method</span> DirectoryHandle.openFile</h3>
+<pre class="signature"><code>public FileHandleOpen openFile(DirectoryEntry entry)</code></pre>
+<p>Opens a listed regular file.</p>
+<h4>Returns</h4>
+<p>the handle; <code>FS_SYMLINK</code> or <code>FS_WRONG_TYPE</code> when the entry was not a regular file; <code>FS_CHANGED</code> when its name now holds another version; <code>FS_INVALID_ARGUMENT</code> for an entry another handle listed; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryHandle.openDirectory">
+<h3><span class="kind">method</span> DirectoryHandle.openDirectory</h3>
+<pre class="signature"><code>public DirectoryHandleOpen openDirectory(DirectoryEntry entry)</code></pre>
+<p>Opens a listed subdirectory.</p>
+<h4>Returns</h4>
+<p>the handle; <code>FS_SYMLINK</code> or <code>FS_WRONG_TYPE</code> when the entry was not a directory; <code>FS_CHANGED</code> when its name now holds another version; <code>FS_INVALID_ARGUMENT</code> for an entry another handle listed; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="DirectoryHandle.close">
+<h3><span class="kind">method</span> DirectoryHandle.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Closes the handle.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call, or the error closing reported</p>
+</section>
+</section>
+<section class="symbol" id="TemporaryDirectory">
+<h2><span class="kind">class</span> TemporaryDirectory</h2>
+<pre class="signature"><code>class TemporaryDirectory</code></pre>
+<p>A private directory in the system's temporary directory, removed with everything in it by <code>close()</code> or when the object is released.</p>
+<p>The name is the prefix, a dot and six random characters, and the path is canonical. Only the current user can use the directory: it has mode 0700 in <code>$TMPDIR</code> (else <code>/tmp</code>) on Unix, and an owner-only access list in the user's temporary directory on Windows. The object holds a handle on the directory, and <code>close()</code> removes the tree only while the path still names that directory, without following any link inside it.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+
+TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory(&quot;scratch-&quot;);
+if (!created.ok()) { return 1; }
+TemporaryDirectory scratch = created.value();
+string path = scratch.path();
+bool ok = FileSystem.writeText(PathTools.join(path, &quot;work.txt&quot;), &quot;data&quot;) &amp;&amp; FileSystem.mkdir(PathTools.join(path, &quot;nested&quot;), 0o700) == 0;
+ok = ok &amp;&amp; scratch.close().ok() &amp;&amp; !scratch.isOpen() &amp;&amp; !FileSystem.exists(path);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.tempDir"><code>FileSystem.tempDir</code></a></p>
+<section class="symbol" id="TemporaryDirectory.validPrefix">
+<h3><span class="kind">method</span> TemporaryDirectory.validPrefix</h3>
+<pre class="signature"><code>class bool validPrefix(string prefix)</code></pre>
+<p>Whether a string can start a temporary directory's name.</p>
+<h4>Returns</h4>
+<p>true for a non-empty name other than &quot;.&quot; and &quot;..&quot; with no <code>/</code>, <code>\</code> or <code>:</code></p>
+</section>
+<section class="symbol" id="TemporaryDirectory.reserveDir">
+<h3><span class="kind">method</span> TemporaryDirectory.reserveDir</h3>
+<pre class="signature"><code>class string reserveDir(string prefix)</code></pre>
+<p>Creates a fresh private directory in the system's temporary directory and returns its path, leaving its removal to the caller.</p>
+<h4>Returns</h4>
+<p>the canonical path, or &quot;&quot; when the prefix is invalid or the directory cannot be created</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.tempDir"><code>FileSystem.tempDir</code></a></p>
+</section>
+<section class="symbol" id="TemporaryDirectory.reserveDirIn">
+<h3><span class="kind">method</span> TemporaryDirectory.reserveDirIn</h3>
+<pre class="signature"><code>class string reserveDirIn(string parent, string prefix)</code></pre>
+<p>Creates a fresh private directory inside the existing directory <code>parent</code> and returns its canonical path, leaving its removal to the caller.</p>
+<p>The name is <code>prefix</code>, a dot and six random characters. <code>reserveDir</code> uses the system's temporary directory; use this one when the new directory must be on the same file system as <code>parent</code>, for a rename into place.</p>
+<h4>Returns</h4>
+<p>the canonical path</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;TemporaryDirectory.reserveDirIn requires a parent directory&quot; for a null or empty <code>parent</code></li>
+<li>&quot;TemporaryDirectory.reserveDirIn requires a prefix&quot; for a null <code>prefix</code></li>
+<li>&quot;Invalid temporary directory prefix '&lt;prefix&gt;': it must name one entry&quot; for a prefix <code>validPrefix</code> refuses</li>
+<li>&quot;Cannot create a temporary directory in &lt;parent&gt;: &lt;reason&gt;&quot; when the directory cannot be created</li>
+</ul>
+</section>
+<section class="symbol" id="TemporaryDirectory.create">
+<h3><span class="kind">method</span> TemporaryDirectory.create</h3>
+<pre class="signature"><code>class TemporaryDirectoryOpen create(string prefix)</code></pre>
+<p>Creates a temporary directory and keeps a handle on it.</p>
+<h4>Returns</h4>
+<p>the directory, <code>FS_INVALID_ARGUMENT</code> for a bad prefix, or the error from creating or opening it; on Windows a creation failure is <code>FS_IO</code> with no further reason</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.createTemporaryDirectory"><code>FileSystem.createTemporaryDirectory</code></a></p>
+</section>
+<section class="symbol" id="TemporaryDirectory.isOpen">
+<h3><span class="kind">method</span> TemporaryDirectory.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether <code>close</code> has not run yet.</p>
+<h4>Returns</h4>
+<p>false once <code>close</code> has run, whether or not it succeeded</p>
+</section>
+<section class="symbol" id="TemporaryDirectory.path">
+<h3><span class="kind">method</span> TemporaryDirectory.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>Where the directory is.</p>
+<h4>Returns</h4>
+<p>the canonical path</p>
+</section>
+<section class="symbol" id="TemporaryDirectory.close">
+<h3><span class="kind">method</span> TemporaryDirectory.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Removes the directory and everything in it, then lets go of the handle.</p>
+<p>On Unix a directory inside that lacks owner write or search permission is given it, so its contents can be removed.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code> when the directory is gone, including when someone else removed it; <code>FS_CHANGED</code> when the path now names another object, which is left alone; <code>FS_IO</code> when removing fails; <code>FS_ALREADY_CLOSED</code> on a later call</p>
+</section>
+</section>
+<section class="symbol" id="PrivateDirectory">
+<h2><span class="kind">class</span> PrivateDirectory</h2>
+<pre class="signature"><code>class PrivateDirectory</code></pre>
+<p>A directory only the current user can use, opened without following symbolic links, for state such as keys, tokens or control files.</p>
+<p>On Unix each component of the absolute path is opened relative to the one before it, never through a link, and only the last is created if missing, with mode 0700. The directory must be owned by the effective user and have mode 0700 exactly, or the open fails with <code>FS_ACCESS_DENIED</code>. Its files are read, replaced and removed under the <code>ExclusiveFileLease</code> that <code>acquireExclusiveLease</code> grants; one lease at a time per object.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Privacy is an access list instead of a mode: the directory must be owned by the current user and have a protected access list that grants only that user, and one that grants anyone else is refused as <code>FS_ACCESS_DENIED</code>. The lease behaves differently too; see <code>acquireExclusiveLease</code> and <code>close</code>.</p>
+<h4>Example: A secret kept under a lease</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+string parent = FileSystem.tempDir(&quot;private-&quot;);
+if (parent.isEmpty()) { return 1; }
+string path = PathTools.join(parent, &quot;state&quot;);
+bool ok = false;
+PrivateDirectoryOpen opened = FileSystem.openPrivateDirectory(path);
+if (opened.ok()) {
+	PrivateDirectory state = opened.value();
+	ExclusiveLeaseOpen acquired = state.acquireExclusiveLease(&quot;owner.lock&quot;);
+	if (acquired.ok()) {
+		ExclusiveFileLease lease = acquired.value();
+		ok = lease.readRegularChild(&quot;token&quot;, 64).isMissing();
+		ok = ok &amp;&amp; lease.replaceRegularChildDurably(&quot;token&quot;, Bytes.fromString(&quot;secret&quot;)).ok();
+		PrivateFileRead read = lease.readRegularChild(&quot;token&quot;, 64);
+		ok = ok &amp;&amp; read.isRead() &amp;&amp; read.bytes().toString() == &quot;secret&quot;;
+		ok = ok &amp;&amp; lease.removeRegularChildDurably(&quot;token&quot;).ok() &amp;&amp; lease.close().ok();
+	}
+	ok = ok &amp;&amp; state.close().ok();
+}
+FileSystem.removeRecursive(parent);
+if (!ok) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#ExclusiveFileLease"><code>ExclusiveFileLease</code></a></p>
+<section class="symbol" id="PrivateDirectory.openAbsoluteLeaf">
+<h3><span class="kind">method</span> PrivateDirectory.openAbsoluteLeaf</h3>
+<pre class="signature"><code>class PrivateDirectoryOpen openAbsoluteLeaf(string absolutePath)</code></pre>
+<p>Opens the private directory at an absolute path, creating its last component if it is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>absolutePath</code></dt><dd>an absolute path with no &quot;.&quot; or &quot;..&quot; component, no repeated separator and no trailing separator</dd>
+</dl>
+<h4>Returns</h4>
+<p>the directory, or the error: <code>FS_INVALID_ARGUMENT</code> for a path that breaks those rules, <code>FS_NOT_FOUND</code> for a missing ancestor, <code>FS_SYMLINK</code> for a link anywhere on the path, <code>FS_WRONG_TYPE</code> for a component that is not a directory, <code>FS_ACCESS_DENIED</code> when the directory is not private</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystem.html#FileSystem.openPrivateDirectory"><code>FileSystem.openPrivateDirectory</code></a></p>
+</section>
+<section class="symbol" id="PrivateDirectory.openChildDirectory">
+<h3><span class="kind">method</span> PrivateDirectory.openChildDirectory</h3>
+<pre class="signature"><code>public PrivateDirectoryOpen openChildDirectory(string name)</code></pre>
+<p>Opens a private directory inside this one, creating it if it is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>one component, not &quot;.&quot; or &quot;..&quot;, without a separator</dd>
+</dl>
+<h4>Returns</h4>
+<p>the directory, whose path is this one's joined with <code>name</code>, or the error as for <code>openAbsoluteLeaf</code>; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="PrivateDirectory.isOpen">
+<h3><span class="kind">method</span> PrivateDirectory.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the directory is open.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="PrivateDirectory.path">
+<h3><span class="kind">method</span> PrivateDirectory.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the directory was opened with.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+<section class="symbol" id="PrivateDirectory.validatePath">
+<h3><span class="kind">method</span> PrivateDirectory.validatePath</h3>
+<pre class="signature"><code>public FileSnapshotResult validatePath()</code></pre>
+<p>Checks that the path still names the directory that was opened and that the directory is still private.</p>
+<h4>Returns</h4>
+<p>the directory's snapshot; <code>FS_CHANGED</code> when the path names another object now; <code>FS_ACCESS_DENIED</code> when the owner or mode changed; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="PrivateDirectory.acquireExclusiveLease">
+<h3><span class="kind">method</span> PrivateDirectory.acquireExclusiveLease</h3>
+<pre class="signature"><code>public ExclusiveLeaseOpen acquireExclusiveLease(string childName, bool wait = false)</code></pre>
+<p>Takes the exclusive lock on a lock file in this directory, creating the file if it is missing.</p>
+<p>On Unix the lock file is <code>childName</code> itself: a regular file owned by the user, with one link and mode 0600. The lock is <code>flock</code>, advisory, and held until the lease is closed.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>childName</code></dt><dd>the lock file's name: one component, not &quot;.&quot; or &quot;..&quot;</dd>
+<dt><code>wait</code></dt><dd>whether to block until the lock is free; when false a held lock fails at once</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lease, or the error: <code>FS_RESOURCE_EXHAUSTED</code> when another holder has the lock or this object already holds a lease, <code>FS_ACCESS_DENIED</code> for an insecure lock file, <code>FS_SYMLINK</code> or <code>FS_WRONG_TYPE</code> when the name holds something else, <code>FS_INVALID_ARGUMENT</code> for a bad name, <code>FS_CLOSED</code> after <code>close</code></p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> The lock file is <code>childName</code> with &quot;.lock&quot; appended, locked with <code>LockFileEx</code>, which is mandatory: other handles cannot read or write the file while the lock is held. Contention without <code>wait</code> fails with the lock-violation error, classified as <code>FS_ACCESS_DENIED</code>, and a second lease on the same object replaces the first instead of failing.</p>
+</section>
+<section class="symbol" id="PrivateDirectory.close">
+<h3><span class="kind">method</span> PrivateDirectory.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Closes the directory.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call, or the error; on Unix <code>FS_RESOURCE_EXHAUSTED</code> while a lease is held, leaving the directory open, so close the lease first</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A held lease is released and the directory closed, instead of the call failing.</p>
+</section>
+<section class="symbol" id="PrivateDirectory.readRegularChildForLease">
+<h3><span class="kind">method</span> PrivateDirectory.readRegularChildForLease</h3>
+<pre class="signature"><code>public PrivateFileRead readRegularChildForLease(int generation, string lockName, string childName, int maximumBytes)</code></pre>
+<p>Package plumbing behind <code>ExclusiveFileLease.readRegularChild</code>; call that instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the read, or <code>FS_CLOSED</code> when the lease is not the current one</p>
+</section>
+<section class="symbol" id="PrivateDirectory.replaceRegularChildDurablyForLease">
+<h3><span class="kind">method</span> PrivateDirectory.replaceRegularChildDurablyForLease</h3>
+<pre class="signature"><code>public DurableReplaceResult replaceRegularChildDurablyForLease(int generation, string lockName, string childName, Bytes content)</code></pre>
+<p>Package plumbing behind <code>ExclusiveFileLease.replaceRegularChildDurably</code>; call that instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, failed with <code>FS_CLOSED</code> when the lease is not the current one</p>
+</section>
+<section class="symbol" id="PrivateDirectory.removeRegularChildDurablyForLease">
+<h3><span class="kind">method</span> PrivateDirectory.removeRegularChildDurablyForLease</h3>
+<pre class="signature"><code>public DurableReplaceResult removeRegularChildDurablyForLease(int generation, string lockName, string childName)</code></pre>
+<p>Package plumbing behind <code>ExclusiveFileLease.removeRegularChildDurably</code>; call that instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the result, failed with <code>FS_CLOSED</code> when the lease is not the current one</p>
+</section>
+<section class="symbol" id="PrivateDirectory.validateLeaseFor">
+<h3><span class="kind">method</span> PrivateDirectory.validateLeaseFor</h3>
+<pre class="signature"><code>public FileSnapshotResult validateLeaseFor(int generation, string lockName)</code></pre>
+<p>Package plumbing behind <code>ExclusiveFileLease.validate</code>; call that instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lock file's snapshot, or <code>FS_CLOSED</code> when the lease is not the current one</p>
+</section>
+<section class="symbol" id="PrivateDirectory.leaseActive">
+<h3><span class="kind">method</span> PrivateDirectory.leaseActive</h3>
+<pre class="signature"><code>public bool leaseActive(int generation, string lockName)</code></pre>
+<p>Whether a lease is the one this directory currently holds.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p>false after the directory or the lease closed, or once a newer lease was granted</p>
+</section>
+<section class="symbol" id="PrivateDirectory.releaseExclusiveLease">
+<h3><span class="kind">method</span> PrivateDirectory.releaseExclusiveLease</h3>
+<pre class="signature"><code>public FileSystemCloseResult releaseExclusiveLease(int generation, string lockName)</code></pre>
+<p>Package plumbing behind <code>ExclusiveFileLease.close</code>; call that instead.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>generation</code></dt><dd>the lease's generation</dd>
+<dt><code>lockName</code></dt><dd>the lease's lock file name</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>FS_ALREADY_CLOSED</code> when the lease is not the current one</p>
+</section>
+</section>
+<section class="symbol" id="ExclusiveFileLease">
+<h2><span class="kind">class</span> ExclusiveFileLease</h2>
+<pre class="signature"><code>@resource class ExclusiveFileLease</code></pre>
+<p>The exclusive lock on a lock file in a <code>PrivateDirectory</code>, under which the directory's other files are read, replaced and removed.</p>
+<p>Every call first checks that the lease is still the directory's current one. On Unix the files used under it must be regular, owned by the user, with one link and mode 0600, or the call fails with <code>FS_ACCESS_DENIED</code>. The lock file's own name cannot be used for data.</p>
+<p class="see">See also: <a href="../../System/FileSystem/FileSystemHandles.html#PrivateDirectory"><code>PrivateDirectory</code></a></p>
+<section class="symbol" id="ExclusiveFileLease.ExclusiveFileLease">
+<h3><span class="kind">constructor</span> ExclusiveFileLease.ExclusiveFileLease</h3>
+<pre class="signature"><code>public ExclusiveFileLease(PrivateDirectory owner, int generation, string lockName)</code></pre>
+<p>Wraps a lease the directory granted, and counts it as open.</p>
+<p>Package plumbing: <code>PrivateDirectory.acquireExclusiveLease</code> makes leases.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>owner</code></dt><dd>the directory that granted the lease</dd>
+<dt><code>generation</code></dt><dd>the lease's generation in that directory</dd>
+<dt><code>lockName</code></dt><dd>the lock file's name</dd>
+</dl>
+</section>
+<section class="symbol" id="ExclusiveFileLease.isOpen">
+<h3><span class="kind">method</span> ExclusiveFileLease.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the lease is still held.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code>, and once the directory closed or granted a newer lease</p>
+</section>
+<section class="symbol" id="ExclusiveFileLease.validate">
+<h3><span class="kind">method</span> ExclusiveFileLease.validate</h3>
+<pre class="signature"><code>public FileSnapshotResult validate()</code></pre>
+<p>Checks that the lock file is still the one that was locked, and still secure.</p>
+<h4>Returns</h4>
+<p>the lock file's snapshot; <code>FS_CHANGED</code> when the file was replaced or its owner or mode changed; <code>FS_CLOSED</code> when the lease is no longer held</p>
+</section>
+<section class="symbol" id="ExclusiveFileLease.readRegularChild">
+<h3><span class="kind">method</span> ExclusiveFileLease.readRegularChild</h3>
+<pre class="signature"><code>public PrivateFileRead readRegularChild(string childName, int maximumBytes)</code></pre>
+<p>Reads a whole file in the directory.</p>
+<p>On Unix the file is checked before and after it is opened and read, and one that changed is <code>FS_CHANGED</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>childName</code></dt><dd>the file's name: one component, not the lock file's</dd>
+<dt><code>maximumBytes</code></dt><dd>the largest size accepted</dd>
+</dl>
+<h4>Returns</h4>
+<p>the bytes; <code>isMissing()</code> when no such file exists; or the error: <code>FS_RESOURCE_EXHAUSTED</code> for a larger file, <code>FS_ACCESS_DENIED</code> for an insecure one, <code>FS_INVALID_ARGUMENT</code> for a bad name or a negative budget, <code>FS_CLOSED</code> when the lease is no longer held</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> A file larger than <code>maximumBytes</code> is <code>FS_INVALID_ARGUMENT</code>, and the file is not checked for a change after it is read.</p>
+</section>
+<section class="symbol" id="ExclusiveFileLease.removeRegularChildDurably">
+<h3><span class="kind">method</span> ExclusiveFileLease.removeRegularChildDurably</h3>
+<pre class="signature"><code>public DurableReplaceResult removeRegularChildDurably(string childName)</code></pre>
+<p>Removes a file in the directory, then syncs the directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>childName</code></dt><dd>the file's name: one component, not the lock file's</dd>
+</dl>
+<h4>Returns</h4>
+<p>committed when the file is gone, including when it never existed; uncertain when the removal succeeded but the sync failed; otherwise failed</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> Nothing is flushed after the removal, so the result is never <code>isDurabilityUncertain()</code> and the removal may not survive a crash.</p>
+</section>
+<section class="symbol" id="ExclusiveFileLease.replaceRegularChildDurably">
+<h3><span class="kind">method</span> ExclusiveFileLease.replaceRegularChildDurably</h3>
+<pre class="signature"><code>public DurableReplaceResult replaceRegularChildDurably(string childName, Bytes content)</code></pre>
+<p>Replaces a file's contents so a crash leaves the old contents or the new, never a mix.</p>
+<p>On Unix it writes a 0600 temporary file <code>.btrc-tmp-&lt;pid&gt;-&lt;seed&gt;-&lt;n&gt;</code> in the directory and syncs it, checks that the target is still the version seen at the start (or still absent), renames the temporary file over it and syncs the directory.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>childName</code></dt><dd>the file's name: one component, not the lock file's</dd>
+</dl>
+<h4>Returns</h4>
+<p>committed; failed, with the old file untouched and the temporary file removed; or uncertain when only the directory sync failed</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> It writes and flushes an owner-only temporary file <code>.&lt;name&gt;.tmp.&lt;pid&gt;.&lt;ticks&gt;</code> and renames it over the target by handle. The target is not checked for a concurrent change, nothing is flushed after the rename, and the result is never <code>isDurabilityUncertain()</code>.</p>
+</section>
+<section class="symbol" id="ExclusiveFileLease.close">
+<h3><span class="kind">method</span> ExclusiveFileLease.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Releases the lock and the lease's handles; the lock file stays.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call or when the lease was no longer held, or the error releasing reported</p>
+</section>
+</section>
+<section class="symbol" id="AdvisoryFileLock">
+<h2><span class="kind">class</span> AdvisoryFileLock</h2>
+<pre class="signature"><code>class AdvisoryFileLock</code></pre>
+<p>An exclusive lock on a coordination file, for processes that agree to take it before some piece of work.</p>
+<p>On Unix the lock is <code>flock</code>. It is advisory: it stops only processes that also take it, and it grants no permission. Two acquisitions in one process conflict as well. <code>acquire</code> creates the file with mode 0600 if it is missing and never removes it; the file must be a regular file with one link, not a symbolic link.</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> The lock is <code>LockFileEx</code> over the whole file and is mandatory: while it is held, other handles cannot read or write the file. The file is created with an owner-only access list, and contention without <code>wait</code> fails with the lock-violation error, classified as <code>FS_ACCESS_DENIED</code> instead of <code>FS_RESOURCE_EXHAUSTED</code>.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+string directory = FileSystem.tempDir(&quot;advisory-&quot;);
+if (directory.isEmpty()) { return 1; }
+string path = PathTools.join(directory, &quot;run.lock&quot;);
+AdvisoryLockOpen first = AdvisoryFileLock.acquire(path);
+AdvisoryLockOpen second = AdvisoryFileLock.acquire(path);
+bool ok = first.ok() &amp;&amp; !second.ok() &amp;&amp; second.error().kind() == FS_RESOURCE_EXHAUSTED;
+ok = ok &amp;&amp; first.value().validate().ok() &amp;&amp; first.value().close().ok();
+ok = ok &amp;&amp; AdvisoryFileLock.acquire(path).ok();
+FileSystem.removeRecursive(directory);
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="AdvisoryFileLock.acquire">
+<h3><span class="kind">method</span> AdvisoryFileLock.acquire</h3>
+<pre class="signature"><code>class AdvisoryLockOpen acquire(string path, bool wait = false)</code></pre>
+<p>Opens or creates the file and takes the exclusive lock.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>wait</code></dt><dd>whether to block until the lock is free; when false a held lock fails at once</dd>
+</dl>
+<h4>Returns</h4>
+<p>the lock, or the error: <code>FS_RESOURCE_EXHAUSTED</code> when another holder has it, <code>FS_SYMLINK</code> for a link, <code>FS_WRONG_TYPE</code> for anything but a regular file with one link, <code>FS_CHANGED</code> when the file was replaced during the open, <code>FS_INVALID_ARGUMENT</code> for a null or empty path</p>
+</section>
+<section class="symbol" id="AdvisoryFileLock.isOpen">
+<h3><span class="kind">method</span> AdvisoryFileLock.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Whether the lock is held.</p>
+<h4>Returns</h4>
+<p>false after <code>close</code></p>
+</section>
+<section class="symbol" id="AdvisoryFileLock.path">
+<h3><span class="kind">method</span> AdvisoryFileLock.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The path the lock was taken on.</p>
+<h4>Returns</h4>
+<p>the path</p>
+</section>
+<section class="symbol" id="AdvisoryFileLock.identity">
+<h3><span class="kind">method</span> AdvisoryFileLock.identity</h3>
+<pre class="signature"><code>public FileSnapshot identity()</code></pre>
+<p>The file that was locked.</p>
+<h4>Returns</h4>
+<p>its snapshot when the lock was taken</p>
+</section>
+<section class="symbol" id="AdvisoryFileLock.validate">
+<h3><span class="kind">method</span> AdvisoryFileLock.validate</h3>
+<pre class="signature"><code>public FileSnapshotResult validate()</code></pre>
+<p>Checks that the path still names the locked file.</p>
+<h4>Returns</h4>
+<p>the file's current snapshot; <code>FS_CHANGED</code> when the path names another file or the file gained a link; <code>FS_CLOSED</code> after <code>close</code></p>
+</section>
+<section class="symbol" id="AdvisoryFileLock.close">
+<h3><span class="kind">method</span> AdvisoryFileLock.close</h3>
+<pre class="signature"><code>public FileSystemCloseResult close()</code></pre>
+<p>Releases the lock and closes the file, which stays on disk.</p>
+<h4>Returns</h4>
+<p><code>FS_CLOSED_NOW</code>, <code>FS_ALREADY_CLOSED</code> on a later call, or the error releasing reported</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

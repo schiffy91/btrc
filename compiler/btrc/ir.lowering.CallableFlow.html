@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.CallableFlow · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.CallableFlow</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#CallableFlowSnapshot"><code>CallableFlowSnapshot</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableExceptionalCapture"><code>CallableExceptionalCapture</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableLoopCapture"><code>CallableLoopCapture</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableSwitchCapture"><code>CallableSwitchCapture</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableMutationCapture"><code>CallableMutationCapture</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableConditionalCapture"><code>CallableConditionalCapture</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableEvaluationFrame"><code>CallableEvaluationFrame</code></a> <span class="kind">class</span> </li>
+<li><a href="#CallableFlowState"><code>CallableFlowState</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="CallableFlowSnapshot">
+<h2><span class="kind">class</span> CallableFlowSnapshot</h2>
+<pre class="signature"><code>class CallableFlowSnapshot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableFlowSnapshot.owned">
+<h3><span class="kind">field</span> CallableFlowSnapshot.owned</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; owned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowSnapshot.ambiguous">
+<h3><span class="kind">field</span> CallableFlowSnapshot.ambiguous</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; ambiguous</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowSnapshot.environmentNames">
+<h3><span class="kind">field</span> CallableFlowSnapshot.environmentNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; environmentNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowSnapshot.environmentFunctions">
+<h3><span class="kind">field</span> CallableFlowSnapshot.environmentFunctions</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; environmentFunctions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowSnapshot.environmentStorage">
+<h3><span class="kind">field</span> CallableFlowSnapshot.environmentStorage</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; environmentStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowSnapshot.CallableFlowSnapshot">
+<h3><span class="kind">constructor</span> CallableFlowSnapshot.CallableFlowSnapshot</h3>
+<pre class="signature"><code>public CallableFlowSnapshot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableExceptionalCapture">
+<h2><span class="kind">class</span> CallableExceptionalCapture</h2>
+<pre class="signature"><code>class CallableExceptionalCapture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableExceptionalCapture.names">
+<h3><span class="kind">field</span> CallableExceptionalCapture.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableExceptionalCapture.states">
+<h3><span class="kind">field</span> CallableExceptionalCapture.states</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; states</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableExceptionalCapture.scopeDepth">
+<h3><span class="kind">field</span> CallableExceptionalCapture.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableExceptionalCapture.CallableExceptionalCapture">
+<h3><span class="kind">constructor</span> CallableExceptionalCapture.CallableExceptionalCapture</h3>
+<pre class="signature"><code>public CallableExceptionalCapture()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableLoopCapture">
+<h2><span class="kind">class</span> CallableLoopCapture</h2>
+<pre class="signature"><code>class CallableLoopCapture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableLoopCapture.names">
+<h3><span class="kind">field</span> CallableLoopCapture.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLoopCapture.breaks">
+<h3><span class="kind">field</span> CallableLoopCapture.breaks</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; breaks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLoopCapture.continues">
+<h3><span class="kind">field</span> CallableLoopCapture.continues</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; continues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLoopCapture.scopeDepth">
+<h3><span class="kind">field</span> CallableLoopCapture.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableLoopCapture.CallableLoopCapture">
+<h3><span class="kind">constructor</span> CallableLoopCapture.CallableLoopCapture</h3>
+<pre class="signature"><code>public CallableLoopCapture()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableSwitchCapture">
+<h2><span class="kind">class</span> CallableSwitchCapture</h2>
+<pre class="signature"><code>class CallableSwitchCapture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableSwitchCapture.names">
+<h3><span class="kind">field</span> CallableSwitchCapture.names</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSwitchCapture.breaks">
+<h3><span class="kind">field</span> CallableSwitchCapture.breaks</h3>
+<pre class="signature"><code>public Vector&lt;CallableFlowSnapshot&gt; breaks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSwitchCapture.scopeDepth">
+<h3><span class="kind">field</span> CallableSwitchCapture.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableSwitchCapture.CallableSwitchCapture">
+<h3><span class="kind">constructor</span> CallableSwitchCapture.CallableSwitchCapture</h3>
+<pre class="signature"><code>public CallableSwitchCapture()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableMutationCapture">
+<h2><span class="kind">class</span> CallableMutationCapture</h2>
+<pre class="signature"><code>class CallableMutationCapture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableMutationCapture.tracked">
+<h3><span class="kind">field</span> CallableMutationCapture.tracked</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; tracked</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableMutationCapture.mutated">
+<h3><span class="kind">field</span> CallableMutationCapture.mutated</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; mutated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableMutationCapture.scopeDepth">
+<h3><span class="kind">field</span> CallableMutationCapture.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableMutationCapture.CallableMutationCapture">
+<h3><span class="kind">constructor</span> CallableMutationCapture.CallableMutationCapture</h3>
+<pre class="signature"><code>public CallableMutationCapture()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableConditionalCapture">
+<h2><span class="kind">class</span> CallableConditionalCapture</h2>
+<pre class="signature"><code>class CallableConditionalCapture</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableConditionalCapture.expression">
+<h3><span class="kind">field</span> CallableConditionalCapture.expression</h3>
+<pre class="signature"><code>public Node expression</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableConditionalCapture.incoming">
+<h3><span class="kind">field</span> CallableConditionalCapture.incoming</h3>
+<pre class="signature"><code>public CallableFlowSnapshot incoming</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableConditionalCapture.branchEntry">
+<h3><span class="kind">field</span> CallableConditionalCapture.branchEntry</h3>
+<pre class="signature"><code>public CallableFlowSnapshot branchEntry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableConditionalCapture.CallableConditionalCapture">
+<h3><span class="kind">constructor</span> CallableConditionalCapture.CallableConditionalCapture</h3>
+<pre class="signature"><code>public CallableConditionalCapture(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableEvaluationFrame">
+<h2><span class="kind">class</span> CallableEvaluationFrame</h2>
+<pre class="signature"><code>class CallableEvaluationFrame</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableEvaluationFrame.node">
+<h3><span class="kind">field</span> CallableEvaluationFrame.node</h3>
+<pre class="signature"><code>public Node? node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableEvaluationFrame.phase">
+<h3><span class="kind">field</span> CallableEvaluationFrame.phase</h3>
+<pre class="signature"><code>public int phase</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableEvaluationFrame.entry">
+<h3><span class="kind">field</span> CallableEvaluationFrame.entry</h3>
+<pre class="signature"><code>public CallableFlowSnapshot? entry</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableEvaluationFrame.branch">
+<h3><span class="kind">field</span> CallableEvaluationFrame.branch</h3>
+<pre class="signature"><code>public CallableFlowSnapshot? branch</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableEvaluationFrame.abi">
+<h3><span class="kind">field</span> CallableEvaluationFrame.abi</h3>
+<pre class="signature"><code>public int abi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableEvaluationFrame.CallableEvaluationFrame">
+<h3><span class="kind">constructor</span> CallableEvaluationFrame.CallableEvaluationFrame</h3>
+<pre class="signature"><code>public CallableEvaluationFrame(Node? node, int phase)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CallableFlowState">
+<h2><span class="kind">class</span> CallableFlowState</h2>
+<pre class="signature"><code>class CallableFlowState implements ICallableAbiEvaluator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CallableFlowState.ownedBindings">
+<h3><span class="kind">field</span> CallableFlowState.ownedBindings</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ownedBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.ambiguousBindings">
+<h3><span class="kind">field</span> CallableFlowState.ambiguousBindings</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; ambiguousBindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.environmentFunctions">
+<h3><span class="kind">field</span> CallableFlowState.environmentFunctions</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; environmentFunctions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.environmentStorage">
+<h3><span class="kind">field</span> CallableFlowState.environmentStorage</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; environmentStorage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declarations">
+<h3><span class="kind">field</span> CallableFlowState.declarations</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; declarations</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.scopeStarts">
+<h3><span class="kind">field</span> CallableFlowState.scopeStarts</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; scopeStarts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.scopeEnclosings">
+<h3><span class="kind">field</span> CallableFlowState.scopeEnclosings</h3>
+<pre class="signature"><code>private Vector&lt;CallableFlowSnapshot&gt; scopeEnclosings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.exceptionCaptures">
+<h3><span class="kind">field</span> CallableFlowState.exceptionCaptures</h3>
+<pre class="signature"><code>private Vector&lt;CallableExceptionalCapture&gt; exceptionCaptures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.loopCaptures">
+<h3><span class="kind">field</span> CallableFlowState.loopCaptures</h3>
+<pre class="signature"><code>private Vector&lt;CallableLoopCapture&gt; loopCaptures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.switchCaptures">
+<h3><span class="kind">field</span> CallableFlowState.switchCaptures</h3>
+<pre class="signature"><code>private Vector&lt;CallableSwitchCapture&gt; switchCaptures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.mutationCaptures">
+<h3><span class="kind">field</span> CallableFlowState.mutationCaptures</h3>
+<pre class="signature"><code>private Vector&lt;CallableMutationCapture&gt; mutationCaptures</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.callableAssignMemo">
+<h3><span class="kind">field</span> CallableFlowState.callableAssignMemo</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; callableAssignMemo</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.planningDepth">
+<h3><span class="kind">field</span> CallableFlowState.planningDepth</h3>
+<pre class="signature"><code>private int planningDepth</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.CallableFlowState">
+<h3><span class="kind">constructor</span> CallableFlowState.CallableFlowState</h3>
+<pre class="signature"><code>public CallableFlowState()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.isEmpty">
+<h3><span class="kind">method</span> CallableFlowState.isEmpty</h3>
+<pre class="signature"><code>public bool isEmpty()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.boundaryContext">
+<h3><span class="kind">method</span> CallableFlowState.boundaryContext</h3>
+<pre class="signature"><code>public CallableBoundaryContext boundaryContext(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typeParameters, bool resolvesTypeParameters)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.setBindingAbi">
+<h3><span class="kind">method</span> CallableFlowState.setBindingAbi</h3>
+<pre class="signature"><code>public void setBindingAbi(string name, int abi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.initializeBindingAbi">
+<h3><span class="kind">method</span> CallableFlowState.initializeBindingAbi</h3>
+<pre class="signature"><code>public void initializeBindingAbi(string name, int abi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.hasEnvironment">
+<h3><span class="kind">method</span> CallableFlowState.hasEnvironment</h3>
+<pre class="signature"><code>public bool hasEnvironment(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.setEnvironment">
+<h3><span class="kind">method</span> CallableFlowState.setEnvironment</h3>
+<pre class="signature"><code>public void setEnvironment(string name, string functionName, string storageName)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.clearEnvironment">
+<h3><span class="kind">method</span> CallableFlowState.clearEnvironment</h3>
+<pre class="signature"><code>public void clearEnvironment(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.recordMutation">
+<h3><span class="kind">method</span> CallableFlowState.recordMutation</h3>
+<pre class="signature"><code>private void recordMutation(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendOwnedBindings">
+<h3><span class="kind">method</span> CallableFlowState.appendOwnedBindings</h3>
+<pre class="signature"><code>private void appendOwnedBindings(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendAmbiguousBindings">
+<h3><span class="kind">method</span> CallableFlowState.appendAmbiguousBindings</h3>
+<pre class="signature"><code>private void appendAmbiguousBindings(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.restoreOwnedBindings">
+<h3><span class="kind">method</span> CallableFlowState.restoreOwnedBindings</h3>
+<pre class="signature"><code>private void restoreOwnedBindings(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.restoreAmbiguousBindings">
+<h3><span class="kind">method</span> CallableFlowState.restoreAmbiguousBindings</h3>
+<pre class="signature"><code>private void restoreAmbiguousBindings(Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendEnvironments">
+<h3><span class="kind">method</span> CallableFlowState.appendEnvironments</h3>
+<pre class="signature"><code>private void appendEnvironments(CallableFlowSnapshot flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.restoreEnvironments">
+<h3><span class="kind">method</span> CallableFlowState.restoreEnvironments</h3>
+<pre class="signature"><code>private void restoreEnvironments(CallableFlowSnapshot flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.snapshot">
+<h3><span class="kind">method</span> CallableFlowState.snapshot</h3>
+<pre class="signature"><code>public CallableFlowSnapshot snapshot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.restore">
+<h3><span class="kind">method</span> CallableFlowState.restore</h3>
+<pre class="signature"><code>public void restore(CallableFlowSnapshot flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.contains">
+<h3><span class="kind">method</span> CallableFlowState.contains</h3>
+<pre class="signature"><code>private bool contains(Vector&lt;string&gt; names, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.snapshotAbi">
+<h3><span class="kind">method</span> CallableFlowState.snapshotAbi</h3>
+<pre class="signature"><code>private int snapshotAbi(CallableFlowSnapshot flow, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.snapshotEnvironmentIndex">
+<h3><span class="kind">method</span> CallableFlowState.snapshotEnvironmentIndex</h3>
+<pre class="signature"><code>private int snapshotEnvironmentIndex(CallableFlowSnapshot flow, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.sameEnvironment">
+<h3><span class="kind">method</span> CallableFlowState.sameEnvironment</h3>
+<pre class="signature"><code>private bool sameEnvironment(CallableFlowSnapshot left, CallableFlowSnapshot right, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendSnapshotNames">
+<h3><span class="kind">method</span> CallableFlowState.appendSnapshotNames</h3>
+<pre class="signature"><code>private void appendSnapshotNames(CallableFlowSnapshot flow, Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.join">
+<h3><span class="kind">method</span> CallableFlowState.join</h3>
+<pre class="signature"><code>public void join(Vector&lt;CallableFlowSnapshot&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendSnapshotBinding">
+<h3><span class="kind">method</span> CallableFlowState.appendSnapshotBinding</h3>
+<pre class="signature"><code>private void appendSnapshotBinding(CallableFlowSnapshot destination, CallableFlowSnapshot source, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declaredInScope">
+<h3><span class="kind">method</span> CallableFlowState.declaredInScope</h3>
+<pre class="signature"><code>private bool declaredInScope(int scopeIndex, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declaredAfterScopeDepth">
+<h3><span class="kind">method</span> CallableFlowState.declaredAfterScopeDepth</h3>
+<pre class="signature"><code>private bool declaredAfterScopeDepth(int scopeDepth, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.restrictedSnapshot">
+<h3><span class="kind">method</span> CallableFlowState.restrictedSnapshot</h3>
+<pre class="signature"><code>private CallableFlowSnapshot restrictedSnapshot(Vector&lt;string&gt; names, int scopeDepth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginExceptionalCapture">
+<h3><span class="kind">method</span> CallableFlowState.beginExceptionalCapture</h3>
+<pre class="signature"><code>public CallableExceptionalCapture beginExceptionalCapture(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typedefTable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishExceptionalCapture">
+<h3><span class="kind">method</span> CallableFlowState.finishExceptionalCapture</h3>
+<pre class="signature"><code>public void finishExceptionalCapture(CallableExceptionalCapture capture)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.recordExceptional">
+<h3><span class="kind">method</span> CallableFlowState.recordExceptional</h3>
+<pre class="signature"><code>public void recordExceptional()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginLoopCapture">
+<h3><span class="kind">method</span> CallableFlowState.beginLoopCapture</h3>
+<pre class="signature"><code>public CallableLoopCapture beginLoopCapture()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginLoopCaptureFor">
+<h3><span class="kind">method</span> CallableFlowState.beginLoopCaptureFor</h3>
+<pre class="signature"><code>public CallableLoopCapture beginLoopCaptureFor(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typedefTable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishLoopCapture">
+<h3><span class="kind">method</span> CallableFlowState.finishLoopCapture</h3>
+<pre class="signature"><code>public void finishLoopCapture(CallableLoopCapture capture)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginSwitchCapture">
+<h3><span class="kind">method</span> CallableFlowState.beginSwitchCapture</h3>
+<pre class="signature"><code>public CallableSwitchCapture beginSwitchCapture(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typedefTable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishSwitchCapture">
+<h3><span class="kind">method</span> CallableFlowState.finishSwitchCapture</h3>
+<pre class="signature"><code>public void finishSwitchCapture(CallableSwitchCapture capture)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.appendCallableNames">
+<h3><span class="kind">method</span> CallableFlowState.appendCallableNames</h3>
+<pre class="signature"><code>private void appendCallableNames(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typedefTable, Vector&lt;string&gt; names)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.recordControlExit">
+<h3><span class="kind">method</span> CallableFlowState.recordControlExit</h3>
+<pre class="signature"><code>public void recordControlExit(bool isBreak, Vector&lt;string&gt; controlContext)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.requireInvariant">
+<h3><span class="kind">method</span> CallableFlowState.requireInvariant</h3>
+<pre class="signature"><code>public void requireInvariant(CallableFlowSnapshot expected, CallableFlowSnapshot actual, string edge)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.changedBindings">
+<h3><span class="kind">method</span> CallableFlowState.changedBindings</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; changedBindings(CallableFlowSnapshot expected, CallableFlowSnapshot actual)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.merged">
+<h3><span class="kind">method</span> CallableFlowState.merged</h3>
+<pre class="signature"><code>public CallableFlowSnapshot merged(Vector&lt;CallableFlowSnapshot&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.joinedAbi">
+<h3><span class="kind">method</span> CallableFlowState.joinedAbi</h3>
+<pre class="signature"><code>private int joinedAbi(int left, int right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.evaluationOperands">
+<h3><span class="kind">method</span> CallableFlowState.evaluationOperands</h3>
+<pre class="signature"><code>private Vector&lt;Node?&gt; evaluationOperands(Node expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.pushEvaluation">
+<h3><span class="kind">method</span> CallableFlowState.pushEvaluation</h3>
+<pre class="signature"><code>private void pushEvaluation(Vector&lt;CallableEvaluationFrame&gt; frames, Node? operand)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.hasCallableAssignment">
+<h3><span class="kind">method</span> CallableFlowState.hasCallableAssignment</h3>
+<pre class="signature"><code>private bool hasCallableAssignment(Node? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.staticExpressionAbi">
+<h3><span class="kind">method</span> CallableFlowState.staticExpressionAbi</h3>
+<pre class="signature"><code>private int staticExpressionAbi(Node? expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.evaluateExpression">
+<h3><span class="kind">method</span> CallableFlowState.evaluateExpression</h3>
+<pre class="signature"><code>private int evaluateExpression(Node? expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.advanceEvaluation">
+<h3><span class="kind">method</span> CallableFlowState.advanceEvaluation</h3>
+<pre class="signature"><code>private int advanceEvaluation(CallableEvaluationFrame frame, int result, Vector&lt;CallableEvaluationFrame&gt; frames, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.applyEvaluation">
+<h3><span class="kind">method</span> CallableFlowState.applyEvaluation</h3>
+<pre class="signature"><code>public int applyEvaluation(Node? expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.evaluatedAbi">
+<h3><span class="kind">method</span> CallableFlowState.evaluatedAbi</h3>
+<pre class="signature"><code>public int evaluatedAbi(Node? expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.unsafePersistentValue">
+<h3><span class="kind">method</span> CallableFlowState.unsafePersistentValue</h3>
+<pre class="signature"><code>private bool unsafePersistentValue(Node? expectedType, Node? value, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.persistentStorageUnsafe">
+<h3><span class="kind">method</span> CallableFlowState.persistentStorageUnsafe</h3>
+<pre class="signature"><code>public bool persistentStorageUnsafe(Node? expectedType, Node? value, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.assignmentStorageUnsafe">
+<h3><span class="kind">method</span> CallableFlowState.assignmentStorageUnsafe</h3>
+<pre class="signature"><code>public bool assignmentStorageUnsafe(Node assignment, Node? targetType, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginConditionalFacts">
+<h3><span class="kind">method</span> CallableFlowState.beginConditionalFacts</h3>
+<pre class="signature"><code>public CallableConditionalCapture beginConditionalFacts(Node expression, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.selectConditionalRight">
+<h3><span class="kind">method</span> CallableFlowState.selectConditionalRight</h3>
+<pre class="signature"><code>public void selectConditionalRight(CallableConditionalCapture capture, CallableValueSemantics values, CallableBoundaryContext context)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishConditionalFacts">
+<h3><span class="kind">method</span> CallableFlowState.finishConditionalFacts</h3>
+<pre class="signature"><code>public void finishConditionalFacts(CallableConditionalCapture capture)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginMutationCapture">
+<h3><span class="kind">method</span> CallableFlowState.beginMutationCapture</h3>
+<pre class="signature"><code>public CallableMutationCapture beginMutationCapture(Map&lt;string, Node&gt; variableTypes, Map&lt;string, Node&gt; typedefTable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishMutationCapture">
+<h3><span class="kind">method</span> CallableFlowState.finishMutationCapture</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; finishMutationCapture(CallableMutationCapture capture)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.projectMutations">
+<h3><span class="kind">method</span> CallableFlowState.projectMutations</h3>
+<pre class="signature"><code>public CallableFlowSnapshot projectMutations(CallableFlowSnapshot allResult, CallableFlowSnapshot continuation, Vector&lt;string&gt; mutated)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.beginScope">
+<h3><span class="kind">method</span> CallableFlowState.beginScope</h3>
+<pre class="signature"><code>public CallableFlowSnapshot beginScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.scopeDepth">
+<h3><span class="kind">method</span> CallableFlowState.scopeDepth</h3>
+<pre class="signature"><code>public int scopeDepth()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declaredNames">
+<h3><span class="kind">method</span> CallableFlowState.declaredNames</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; declaredNames(int depth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.projectGoto">
+<h3><span class="kind">method</span> CallableFlowState.projectGoto</h3>
+<pre class="signature"><code>public CallableFlowSnapshot projectGoto(int depth, Vector&lt;string&gt;? declared, Vector&lt;string&gt; entered)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.enterLabel">
+<h3><span class="kind">method</span> CallableFlowState.enterLabel</h3>
+<pre class="signature"><code>public CallableFlowSnapshot enterLabel(Vector&lt;CallableFlowSnapshot&gt; pending, bool fallsIn)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.requireGotoBackEdge">
+<h3><span class="kind">method</span> CallableFlowState.requireGotoBackEdge</h3>
+<pre class="signature"><code>public void requireGotoBackEdge(string name, CallableFlowSnapshot entry, CallableFlowSnapshot incoming)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declare">
+<h3><span class="kind">method</span> CallableFlowState.declare</h3>
+<pre class="signature"><code>public void declare(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.declaredSince">
+<h3><span class="kind">method</span> CallableFlowState.declaredSince</h3>
+<pre class="signature"><code>private bool declaredSince(int start, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CallableFlowState.finishScope">
+<h3><span class="kind">method</span> CallableFlowState.finishScope</h3>
+<pre class="signature"><code>public void finishScope(CallableFlowSnapshot enclosing)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

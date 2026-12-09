@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory.BufferPool · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Memory.BufferPool</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Memory.BufferPool;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Size-classed reusable pools for <code>Bytes</code>, <code>Array&lt;float&gt;</code> and <code>Array&lt;int&gt;</code>.</p>
+<p><code>BufferPool</code> eliminates repeated heap allocation and zeroing for temporary decode, compression, I/O and render buffers. Buckets cover 15 power-of-two byte classes from 4 KiB (<code>2^12</code>) up to 64 MiB (<code>2^26</code>), bounded by both <code>maxPerClass</code> and a hard <code>maxTotalBytes</code> RSS cap. Oversized outlier buffers are freed immediately on release instead of sticking in the pool.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Memory.BufferPool;
+
+BufferPool pool = BufferPool(1048576L, 4, 262144);
+Bytes raw = pool.acquireBytes(5000);
+if (raw.length != 0 || raw.capacity &lt; 8192) { return 1; }
+raw.append(42);
+pool.releaseBytes(raw);
+if (pool.retainedBytes &lt; 8192L) { return 1; }
+Array&lt;float&gt; samples = pool.acquireFloats(1200);
+if (samples.length != 1200) { return 1; }
+pool.releaseFloats(samples);
+pool.clear();
+if (pool.retainedBytes != 0L) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#BytesBufferBucket"><code>BytesBufferBucket</code></a> <span class="kind">class</span> Size-class bucket holding idle <code>Bytes</code> buffers inside a <code>BufferPool</code>.</li>
+<li><a href="#FloatBufferBucket"><code>FloatBufferBucket</code></a> <span class="kind">class</span> Size-class bucket holding idle <code>Array&lt;float&gt;</code> buffers inside a <code>BufferPool</code>.</li>
+<li><a href="#IntBufferBucket"><code>IntBufferBucket</code></a> <span class="kind">class</span> Size-class bucket holding idle <code>Array&lt;int&gt;</code> buffers inside a <code>BufferPool</code>.</li>
+<li><a href="#BufferPool"><code>BufferPool</code></a> <span class="kind">class</span> Power-of-two size-classed pool of reusable <code>Bytes</code>, <code>Array&lt;float&gt;</code> and <code>Array&lt;int&gt;</code> buffers.</li>
+</ul>
+<section class="symbol" id="BytesBufferBucket">
+<h2><span class="kind">class</span> BytesBufferBucket</h2>
+<pre class="signature"><code>class BytesBufferBucket</code></pre>
+<p>Size-class bucket holding idle <code>Bytes</code> buffers inside a <code>BufferPool</code>.</p>
+<section class="symbol" id="BytesBufferBucket.items">
+<h3><span class="kind">field</span> BytesBufferBucket.items</h3>
+<pre class="signature"><code>public Vector&lt;Bytes&gt; items</code></pre>
+<p>Idle <code>Bytes</code> instances retained in this size class.</p>
+</section>
+<section class="symbol" id="BytesBufferBucket.BytesBufferBucket">
+<h3><span class="kind">constructor</span> BytesBufferBucket.BytesBufferBucket</h3>
+<pre class="signature"><code>public BytesBufferBucket()</code></pre>
+<p>Creates an empty <code>Bytes</code> bucket.</p>
+</section>
+</section>
+<section class="symbol" id="FloatBufferBucket">
+<h2><span class="kind">class</span> FloatBufferBucket</h2>
+<pre class="signature"><code>class FloatBufferBucket</code></pre>
+<p>Size-class bucket holding idle <code>Array&lt;float&gt;</code> buffers inside a <code>BufferPool</code>.</p>
+<section class="symbol" id="FloatBufferBucket.items">
+<h3><span class="kind">field</span> FloatBufferBucket.items</h3>
+<pre class="signature"><code>public Vector&lt;Array&lt;float&gt;&gt; items</code></pre>
+<p>Idle <code>Array&lt;float&gt;</code> instances retained in this size class.</p>
+</section>
+<section class="symbol" id="FloatBufferBucket.FloatBufferBucket">
+<h3><span class="kind">constructor</span> FloatBufferBucket.FloatBufferBucket</h3>
+<pre class="signature"><code>public FloatBufferBucket()</code></pre>
+<p>Creates an empty <code>Array&lt;float&gt;</code> bucket.</p>
+</section>
+</section>
+<section class="symbol" id="IntBufferBucket">
+<h2><span class="kind">class</span> IntBufferBucket</h2>
+<pre class="signature"><code>class IntBufferBucket</code></pre>
+<p>Size-class bucket holding idle <code>Array&lt;int&gt;</code> buffers inside a <code>BufferPool</code>.</p>
+<section class="symbol" id="IntBufferBucket.items">
+<h3><span class="kind">field</span> IntBufferBucket.items</h3>
+<pre class="signature"><code>public Vector&lt;Array&lt;int&gt;&gt; items</code></pre>
+<p>Idle <code>Array&lt;int&gt;</code> instances retained in this size class.</p>
+</section>
+<section class="symbol" id="IntBufferBucket.IntBufferBucket">
+<h3><span class="kind">constructor</span> IntBufferBucket.IntBufferBucket</h3>
+<pre class="signature"><code>public IntBufferBucket()</code></pre>
+<p>Creates an empty <code>Array&lt;int&gt;</code> bucket.</p>
+</section>
+</section>
+<section class="symbol" id="BufferPool">
+<h2><span class="kind">class</span> BufferPool</h2>
+<pre class="signature"><code>class BufferPool</code></pre>
+<p>Power-of-two size-classed pool of reusable <code>Bytes</code>, <code>Array&lt;float&gt;</code> and <code>Array&lt;int&gt;</code> buffers.</p>
+<p>One thread owns a <code>BufferPool</code>. Guard with a mutex or keep one pool per worker thread when pooling across threads.</p>
+<section class="symbol" id="BufferPool.BufferPool">
+<h3><span class="kind">constructor</span> BufferPool.BufferPool</h3>
+<pre class="signature"><code>@requires(maxTotalBytes &gt;= 0L &amp;&amp; maxPerClass &gt;= 0 &amp;&amp; maxBucketBytes &gt;= 4096 &amp;&amp; maxBucketBytes &lt;= 67108864) @ensures(self._retainedBytes == 0L) public BufferPool(long maxTotalBytes = 67108864L, int maxPerClass = 8, int maxBucketBytes = 16777216)</code></pre>
+<p>Creates a size-classed buffer pool bounded by total retained bytes and per-class depth.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxTotalBytes</code></dt><dd>maximum retained backing bytes across all classes (default 64 MiB)</dd>
+<dt><code>maxPerClass</code></dt><dd>maximum idle buffers retained per size class and type (default 8)</dd>
+<dt><code>maxBucketBytes</code></dt><dd>largest buffer capacity eligible for pooling, up to 64 MiB (default 16 MiB)</dd>
+</dl>
+</section>
+<section class="symbol" id="BufferPool.acquireBytes">
+<h3><span class="kind">method</span> BufferPool.acquireBytes</h3>
+<pre class="signature"><code>@requires(minBytes &gt;= 0 &amp;&amp; minBytes &lt;= 2147483646) @ensures(result.length == 0) public Bytes acquireBytes(int minBytes)</code></pre>
+<p>Acquires an empty <code>Bytes</code> buffer with pre-reserved capacity of at least <code>minBytes</code>.</p>
+</section>
+<section class="symbol" id="BufferPool.releaseBytes">
+<h3><span class="kind">method</span> BufferPool.releaseBytes</h3>
+<pre class="signature"><code>public void releaseBytes(Bytes? buffer)</code></pre>
+<p>Returns a <code>Bytes</code> buffer to the pool, or frees it immediately if oversized or over budget.</p>
+</section>
+<section class="symbol" id="BufferPool.acquireFloats">
+<h3><span class="kind">method</span> BufferPool.acquireFloats</h3>
+<pre class="signature"><code>@requires(count &gt;= 0 &amp;&amp; count &lt;= 536870911) @ensures(result.length == count) public Array&lt;float&gt; acquireFloats(int count, bool zeroFill = false)</code></pre>
+<p>Acquires an <code>Array&lt;float&gt;</code> whose <code>.length</code> equals <code>count</code>, backed by a pooled power-of-two capacity.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>requested element count</dd>
+<dt><code>zeroFill</code></dt><dd>whether to zero the active elements before returning</dd>
+</dl>
+</section>
+<section class="symbol" id="BufferPool.releaseFloats">
+<h3><span class="kind">method</span> BufferPool.releaseFloats</h3>
+<pre class="signature"><code>public void releaseFloats(Array&lt;float&gt;? buffer)</code></pre>
+<p>Returns an <code>Array&lt;float&gt;</code> to the pool, or frees it immediately if oversized or over budget.</p>
+</section>
+<section class="symbol" id="BufferPool.acquireInts">
+<h3><span class="kind">method</span> BufferPool.acquireInts</h3>
+<pre class="signature"><code>@requires(count &gt;= 0 &amp;&amp; count &lt;= 536870911) @ensures(result.length == count) public Array&lt;int&gt; acquireInts(int count, bool zeroFill = false)</code></pre>
+<p>Acquires an <code>Array&lt;int&gt;</code> whose <code>.length</code> equals <code>count</code>, backed by a pooled power-of-two capacity.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>count</code></dt><dd>requested element count</dd>
+<dt><code>zeroFill</code></dt><dd>whether to zero the active elements before returning</dd>
+</dl>
+</section>
+<section class="symbol" id="BufferPool.releaseInts">
+<h3><span class="kind">method</span> BufferPool.releaseInts</h3>
+<pre class="signature"><code>public void releaseInts(Array&lt;int&gt;? buffer)</code></pre>
+<p>Returns an <code>Array&lt;int&gt;</code> to the pool, or frees it immediately if oversized or over budget.</p>
+</section>
+<section class="symbol" id="BufferPool.retainedBytes">
+<h3><span class="kind">property</span> BufferPool.retainedBytes</h3>
+<pre class="signature"><code>public long retainedBytes</code></pre>
+<p>Total backing bytes currently retained across all idle pooled buffers.</p>
+</section>
+<section class="symbol" id="BufferPool.maxTotalBytes">
+<h3><span class="kind">property</span> BufferPool.maxTotalBytes</h3>
+<pre class="signature"><code>public long maxTotalBytes</code></pre>
+<p>Configured hard cap on total retained backing bytes.</p>
+</section>
+<section class="symbol" id="BufferPool.trim">
+<h3><span class="kind">method</span> BufferPool.trim</h3>
+<pre class="signature"><code>@requires(targetBytes &gt;= 0L) @ensures(self._retainedBytes &gt;= 0L &amp;&amp; self._retainedBytes &lt;= targetBytes) public void trim(long targetBytes = 0L)</code></pre>
+<p>Evicts and frees the largest idle buffers until <code>retainedBytes &lt;= targetBytes</code>.</p>
+</section>
+<section class="symbol" id="BufferPool.clear">
+<h3><span class="kind">method</span> BufferPool.clear</h3>
+<pre class="signature"><code>@ensures(self._retainedBytes == 0L) public void clear()</code></pre>
+<p>Frees every idle pooled buffer immediately.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

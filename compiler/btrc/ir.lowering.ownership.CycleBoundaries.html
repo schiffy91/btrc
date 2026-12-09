@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ir.lowering.ownership.CycleBoundaries · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>ir.lowering.ownership.CycleBoundaries</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#CycleReturnBoundaryLowerer"><code>CycleReturnBoundaryLowerer</code></a> <span class="kind">class</span> </li>
+<li><a href="#CycleBoundaryLowerer"><code>CycleBoundaryLowerer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="CycleReturnBoundaryLowerer">
+<h2><span class="kind">class</span> CycleReturnBoundaryLowerer</h2>
+<pre class="signature"><code>class CycleReturnBoundaryLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CycleReturnBoundaryLowerer.returnCounter">
+<h3><span class="kind">field</span> CycleReturnBoundaryLowerer.returnCounter</h3>
+<pre class="signature"><code>private int returnCounter</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.localNames">
+<h3><span class="kind">field</span> CycleReturnBoundaryLowerer.localNames</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; localNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.drain">
+<h3><span class="kind">field</span> CycleReturnBoundaryLowerer.drain</h3>
+<pre class="signature"><code>private string drain</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.CycleReturnBoundaryLowerer">
+<h3><span class="kind">constructor</span> CycleReturnBoundaryLowerer.CycleReturnBoundaryLowerer</h3>
+<pre class="signature"><code>public CycleReturnBoundaryLowerer()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.collectDeclaredNames">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.collectDeclaredNames</h3>
+<pre class="signature"><code>private void collectDeclaredNames(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.nextReturnName">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.nextReturnName</h3>
+<pre class="signature"><code>private string nextReturnName()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.containsCyclableRelease">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.containsCyclableRelease</h3>
+<pre class="signature"><code>private bool containsCyclableRelease(IRNode? root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.forcedFlush">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.forcedFlush</h3>
+<pre class="signature"><code>private IRNode forcedFlush()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.drainCallee">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.drainCallee</h3>
+<pre class="signature"><code>private string drainCallee(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.isForcedFlush">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.isForcedFlush</h3>
+<pre class="signature"><code>private bool isForcedFlush(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.isProgramDrain">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.isProgramDrain</h3>
+<pre class="signature"><code>public bool isProgramDrain(IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.isProgramEntry">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.isProgramEntry</h3>
+<pre class="signature"><code>public bool isProgramEntry(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.endsWithFlush">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.endsWithFlush</h3>
+<pre class="signature"><code>private bool endsWithFlush(Vector&lt;IRNode&gt; statements)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.isMaterializedReturn">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.isMaterializedReturn</h3>
+<pre class="signature"><code>private bool isMaterializedReturn(Vector&lt;IRNode&gt; statements, IRNode statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.rewriteNestedReturns">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.rewriteNestedReturns</h3>
+<pre class="signature"><code>private void rewriteNestedReturns(IRFunction definition, IRNode node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.rewriteReturns">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.rewriteReturns</h3>
+<pre class="signature"><code>private void rewriteReturns(IRFunction definition, IRNode block)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.forceBoundary">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.forceBoundary</h3>
+<pre class="signature"><code>private void forceBoundary(IRFunction definition, string drain)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.installBatchedReleaseBoundary">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.installBatchedReleaseBoundary</h3>
+<pre class="signature"><code>public bool installBatchedReleaseBoundary(IRFunction definition, bool hasBatchedRelease)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.installProgramBoundary">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.installProgramBoundary</h3>
+<pre class="signature"><code>public bool installProgramBoundary(IRFunction definition)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleReturnBoundaryLowerer.releasesCyclableValues">
+<h3><span class="kind">method</span> CycleReturnBoundaryLowerer.releasesCyclableValues</h3>
+<pre class="signature"><code>public bool releasesCyclableValues(IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer">
+<h2><span class="kind">class</span> CycleBoundaryLowerer</h2>
+<pre class="signature"><code>class CycleBoundaryLowerer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="CycleBoundaryLowerer.analyzed">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.managedValues">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.managedValues</h3>
+<pre class="signature"><code>private ManagedValueSemantics managedValues</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.cycles">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.cycles</h3>
+<pre class="signature"><code>private CycleSemantics cycles</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.slotAdapters">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.slotAdapters</h3>
+<pre class="signature"><code>private TypedSlotAdapters slotAdapters</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.context">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.context</h3>
+<pre class="signature"><code>private LoweringContext context</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.cTypes">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.cTypes</h3>
+<pre class="signature"><code>private CTypeLowerer cTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.lifetime">
+<h3><span class="kind">field</span> CycleBoundaryLowerer.lifetime</h3>
+<pre class="signature"><code>private ManagedLifetimeLowerer lifetime</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.CycleBoundaryLowerer">
+<h3><span class="kind">constructor</span> CycleBoundaryLowerer.CycleBoundaryLowerer</h3>
+<pre class="signature"><code>public CycleBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, LoweringContext context, CTypeLowerer cTypes, ManagedLifetimeLowerer lifetime)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.publicCollectionBase">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.publicCollectionBase</h3>
+<pre class="signature"><code>public bool publicCollectionBase(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendCycleCallback">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendCycleCallback</h3>
+<pre class="signature"><code>private void appendCycleCallback(Node typeExpr, IRNode slot, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendClassFieldVisit">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendClassFieldVisit</h3>
+<pre class="signature"><code>public bool appendClassFieldVisit(Node typeExpr, IRNode slot, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendGenericFieldVisit">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendGenericFieldVisit</h3>
+<pre class="signature"><code>public bool appendGenericFieldVisit(Node typeExpr, IRNode slot, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendCollectionSlotVisit">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendCollectionSlotVisit</h3>
+<pre class="signature"><code>private void appendCollectionSlotVisit(Node typeExpr, IRNode slot, Vector&lt;IRNode&gt; output)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.collectionIndexedLoop">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.collectionIndexedLoop</h3>
+<pre class="signature"><code>private IRNode collectionIndexedLoop(string bound, Vector&lt;string&gt; fields, Vector&lt;Node&gt; types, bool occupiedOnly)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendListBody">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendListBody</h3>
+<pre class="signature"><code>private void appendListBody(Node element, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendBuiltinCollectionBody">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendBuiltinCollectionBody</h3>
+<pre class="signature"><code>private bool appendBuiltinCollectionBody(GenInstance instance, Vector&lt;IRNode&gt; body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.emitGenericVisitor">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.emitGenericVisitor</h3>
+<pre class="signature"><code>public void emitGenericVisitor(GenInstance instance, Node declaration, Map&lt;string, Node&gt; substitutions, Map&lt;string, IRNode&gt; arrayBounds, IRModule module)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.topologyAssignmentOperator">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.topologyAssignmentOperator</h3>
+<pre class="signature"><code>private bool topologyAssignmentOperator(string op)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.topologyRootedInSelf">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.topologyRootedInSelf</h3>
+<pre class="signature"><code>private bool topologyRootedInSelf(IRNode? node, Map&lt;string, bool&gt; aliases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.selfTopologyStorage">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.selfTopologyStorage</h3>
+<pre class="signature"><code>private bool selfTopologyStorage(IRNode? node, Map&lt;string, bool&gt; aliases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.addTopologyAlias">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.addTopologyAlias</h3>
+<pre class="signature"><code>private bool addTopologyAlias(string name, IRNode? source, Map&lt;string, bool&gt; aliases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.collectTopologyAliases">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.collectTopologyAliases</h3>
+<pre class="signature"><code>private bool collectTopologyAliases(IRNode? root, Map&lt;string, bool&gt; aliases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.topologyMutatingCallSlot">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.topologyMutatingCallSlot</h3>
+<pre class="signature"><code>private int topologyMutatingCallSlot(string callee)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.containsTopologyMutation">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.containsTopologyMutation</h3>
+<pre class="signature"><code>private bool containsTopologyMutation(IRNode? root, Map&lt;string, bool&gt; aliases)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.containsSelfTopologyMutation">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.containsSelfTopologyMutation</h3>
+<pre class="signature"><code>public bool containsSelfTopologyMutation(IRNode? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.collectionEpilogue">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.collectionEpilogue</h3>
+<pre class="signature"><code>private Vector&lt;IRNode&gt; collectionEpilogue(string token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.appendCollectionEpilogue">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.appendCollectionEpilogue</h3>
+<pre class="signature"><code>private void appendCollectionEpilogue(Vector&lt;IRNode&gt; output, string token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.rewriteNestedCollectionReturns">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.rewriteNestedCollectionReturns</h3>
+<pre class="signature"><code>private void rewriteNestedCollectionReturns(IRFunction definition, IRNode node, string token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.rewriteCollectionReturns">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.rewriteCollectionReturns</h3>
+<pre class="signature"><code>private void rewriteCollectionReturns(IRFunction definition, IRNode block, string token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.collectionPrologue">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.collectionPrologue</h3>
+<pre class="signature"><code>private Vector&lt;IRNode&gt; collectionPrologue(string token)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="CycleBoundaryLowerer.installCollectionBoundary">
+<h3><span class="kind">method</span> CycleBoundaryLowerer.installCollectionBoundary</h3>
+<pre class="signature"><code>public bool installCollectionBoundary(IRFunction definition, bool topologyEligible)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

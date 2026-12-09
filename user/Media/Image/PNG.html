@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNG · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li class="current"><a href="../../Media/Image/index.html">Media.Image</a>
+<ul>
+<li><a href="../../Media/Image/DDSEncodedImageDecoder.html">DDSEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/EncodedImage.html">EncodedImage</a></li>
+<li><a href="../../Media/Image/EncodedImageDispatch.html">EncodedImageDispatch</a></li>
+<li><a href="../../Media/Image/FloatImage.html">FloatImage</a></li>
+<li><a href="../../Media/Image/Image.html">Image</a></li>
+<li><a href="../../Media/Image/ImageCodec.html">ImageCodec</a></li>
+<li><a href="../../Media/Image/JPEG.html">JPEG</a></li>
+<li><a href="../../Media/Image/PNG.html">PNG</a></li>
+<li><a href="../../Media/Image/Pixels.html">Pixels</a></li>
+<li><a href="../../Media/Image/PortableEncodedImageDecoder.html">PortableEncodedImageDecoder</a></li>
+<li><a href="../../Media/Image/RawMosaic.html">RawMosaic</a></li>
+<li><a href="../../Media/Image/SystemImageDecoder.html">SystemImageDecoder</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>PNG</h1>
+<p class="crumbs"><a href="../../Media/Image/index.html">Media.Image</a></p>
+<pre class="import"><code>import Library.Media.Image.PNG;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>PNG decoding and encoding written in btrc, with its own DEFLATE, CRC-32 and Adler-32, the same on every platform.</p>
+<p><code>PNG.decode</code> reads every colour type and bit depth of PNG 1.2: grayscale at 1, 2, 4, 8 and 16 bits, RGB at 8 and 16, palettes at 1, 2, 4 and 8, and grayscale or RGB with alpha at 8 and 16. It reads all five scanline filters, Adam7 interlacing, palette transparency and <code>tRNS</code> colour keys, and returns straight 8-bit RGBA; a 16-bit sample is rounded to the nearest 8-bit level, and a colour key is matched against the whole 16-bit sample first. An animated PNG decodes to its default image. No ICC profile is applied.</p>
+<p>Decoding is bounded for untrusted input. It checks the whole container first: the signature and <code>IHDR</code>, then every chunk's length, name and CRC-32 through <code>IEND</code>. It refuses image data too short to inflate to the raster before allocating the raster, and then needs only the raster, two scanlines and the 32 KiB DEFLATE window. Malformed input throws; <code>PortableEncodedImageDecoder</code> turns the throw into a status.</p>
+<p><code>PNG.encode</code> writes a non-interlaced 8-bit file. Each row takes the filter with the smallest sum of absolute differences, and the zlib stream is one block of fixed Huffman codes, which is quick and compact for flat or smooth images; a photograph compresses less well than with a tuned encoder.</p>
+<ul class="contents">
+<li><a href="#PNG"><code>PNG</code></a> <span class="kind">class</span> PNG decoding and encoding.</li>
+<li><a href="#PNGHeader"><code>PNGHeader</code></a> <span class="kind">class</span> The fields of a PNG's <code>IHDR</code> chunk, read and CRC-checked without reading any other chunk.</li>
+</ul>
+<section class="symbol" id="PNG">
+<h2><span class="kind">class</span> PNG</h2>
+<pre class="signature"><code>class PNG</code></pre>
+<p>PNG decoding and encoding.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+
+Image image = Image(3, 2);
+image.fill(RGBA(255, 255, 255));
+image.setRGBA(1, 0, 0, 128, 255, 77);
+Bytes png = PNG.encode(image);
+if (!PNG.decode(png).diff(image).exact()) { return 1; }
+try {
+    PNG.decode(png, 5);
+    return 1;
+} catch (string error) {
+    if (error != &quot;PNG exceeds pixel limit&quot;) { return 1; }
+}</code></pre>
+<section class="symbol" id="PNG.decode">
+<h3><span class="kind">method</span> PNG.decode</h3>
+<pre class="signature"><code>@blocking(compute) class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null)</code></pre>
+<p>Decodes a PNG to straight 8-bit RGBA, with colour samples as stored.</p>
+<p>Gamma and colour chunks are not applied; <code>decodeForDisplay</code> applies <code>gAMA</code> and <code>sRGB</code>. Some malformed files decode, as they do in libpng, because nothing in them is ambiguous: a misplaced, repeated or wrong-length <code>tRNS</code> is ignored, a palette index past the palette is opaque black, a <code>PLTE</code> in a grayscale image is ignored, and data after a complete raster is not read.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxPixels</code></dt><dd>the most pixels to accept</dd>
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing the 32 KiB DEFLATE window</dd>
+<dt><code>scratch</code></dt><dd>optional owner-thread <code>Arena</code> for scanline scratch buffers</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;PNG exceeds pixel limit&quot; when the image has more than <code>maxPixels</code> pixels or more than an <code>Image</code> holds</li>
+<li>&quot;PNG row exceeds limit&quot; when one scanline would need more than 1,073,740,800 bytes</li>
+<li>&quot;Could not allocate PNG raster&quot; or &quot;Could not allocate PNG scanlines&quot; when memory runs out</li>
+<li>&quot;Invalid PNG decode request&quot; when <code>bytes</code> is null or <code>maxPixels</code> is 0 or less</li>
+<li>another message, such as &quot;Invalid PNG signature&quot;, &quot;PNG chunk fails its CRC&quot; or &quot;Unknown critical PNG chunk&quot;, when the file is malformed, truncated or uses a critical chunk this reader does not know</li>
+</ul>
+</section>
+<section class="symbol" id="PNG.decodeForDisplay">
+<h3><span class="kind">method</span> PNG.decodeForDisplay</h3>
+<pre class="signature"><code>@blocking(compute) class Image decodeForDisplay(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null)</code></pre>
+<p>Decodes a PNG to 8-bit RGBA for display, as <code>SystemImageDecoder</code> does on Linux, Windows and Android.</p>
+<p>Colour samples are converted to the sRGB encoding with the file's <code>gAMA</code> chunk, unless it has an <code>sRGB</code> chunk. Untagged 8-bit input is taken as sRGB and untagged 16-bit input as linear. Alpha and transparency keys keep their stored values, and no ICC profile is applied. Since only the pixels matter, a damaged ancillary chunk is skipped, and decoding stops once the consecutive, CRC-checked <code>IDAT</code> chunks have produced the whole raster, even when the rest of the file is missing.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxPixels</code></dt><dd>the most pixels to accept</dd>
+<dt><code>pool</code></dt><dd>optional owner-thread <code>BufferPool</code> for reusing the 32 KiB DEFLATE window</dd>
+<dt><code>scratch</code></dt><dd>optional owner-thread <code>Arena</code> for scanline scratch buffers</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new image</p>
+<h4>Throws</h4>
+<ul>
+<li>the same messages as <code>decode</code></li>
+</ul>
+</section>
+<section class="symbol" id="PNG.encode">
+<h3><span class="kind">method</span> PNG.encode</h3>
+<pre class="signature"><code>@blocking(compute) class Bytes encode(Image image)</code></pre>
+<p>Encodes an image as a non-interlaced 8-bit PNG.</p>
+<p>The file is RGB when every pixel is opaque and RGBA otherwise, and it has no <code>gAMA</code>, <code>sRGB</code> or other colour chunk. The writer holds the filtered image in memory.</p>
+<h4>Returns</h4>
+<p>the file's bytes</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Cannot encode an empty image as PNG&quot; when <code>image</code> is null or empty</li>
+<li>&quot;Could not allocate PNG encode buffer&quot; when memory runs out</li>
+</ul>
+</section>
+</section>
+<section class="symbol" id="PNGHeader">
+<h2><span class="kind">class</span> PNGHeader</h2>
+<pre class="signature"><code>class PNGHeader</code></pre>
+<p>The fields of a PNG's <code>IHDR</code> chunk, read and CRC-checked without reading any other chunk.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+
+Image opaque = Image(7, 5);
+opaque.fill(RGBA(9, 9, 9));
+PNGHeader header = PNGHeader.inspect(PNG.encode(opaque));
+if (header.width != 7 || header.height != 5 || header.bitDepth != 8 || header.colorType != 2 || header.interlaced) { return 1; }
+if (PNGHeader.inspect(PNG.encode(Image(7, 5))).colorType != 6) { return 1; }</code></pre>
+<section class="symbol" id="PNGHeader.width">
+<h3><span class="kind">field</span> PNGHeader.width</h3>
+<pre class="signature"><code>public int width</code></pre>
+<p>The width in pixels, 1 to 2,147,483,647.</p>
+</section>
+<section class="symbol" id="PNGHeader.height">
+<h3><span class="kind">field</span> PNGHeader.height</h3>
+<pre class="signature"><code>public int height</code></pre>
+<p>The height in pixels, 1 to 2,147,483,647.</p>
+</section>
+<section class="symbol" id="PNGHeader.bitDepth">
+<h3><span class="kind">field</span> PNGHeader.bitDepth</h3>
+<pre class="signature"><code>public int bitDepth</code></pre>
+<p>Bits per sample: 1, 2, 4, 8 or 16, as the colour type allows.</p>
+</section>
+<section class="symbol" id="PNGHeader.colorType">
+<h3><span class="kind">field</span> PNGHeader.colorType</h3>
+<pre class="signature"><code>public int colorType</code></pre>
+<p>The colour type: 0 grayscale, 2 RGB, 3 palette, 4 grayscale with alpha, 6 RGBA.</p>
+</section>
+<section class="symbol" id="PNGHeader.interlaced">
+<h3><span class="kind">field</span> PNGHeader.interlaced</h3>
+<pre class="signature"><code>public bool interlaced</code></pre>
+<p>Whether the pixels are stored with Adam7 interlacing.</p>
+</section>
+<section class="symbol" id="PNGHeader.PNGHeader">
+<h3><span class="kind">constructor</span> PNGHeader.PNGHeader</h3>
+<pre class="signature"><code>public PNGHeader(int width, int height, int bitDepth, int colorType, bool interlaced)</code></pre>
+<p>Records the header fields; <code>inspect</code> reads them from a file.</p>
+</section>
+<section class="symbol" id="PNGHeader.inspect">
+<h3><span class="kind">method</span> PNGHeader.inspect</h3>
+<pre class="signature"><code>class PNGHeader inspect(Bytes bytes)</code></pre>
+<p>Reads a PNG's header.</p>
+<h4>Returns</h4>
+<p>the header</p>
+<h4>Throws</h4>
+<ul>
+<li>&quot;Invalid PNG decode request&quot; when <code>bytes</code> is null</li>
+<li>&quot;Invalid PNG signature&quot; when the bytes do not start with the PNG signature</li>
+<li>&quot;Missing PNG header&quot; when the first chunk is not a 13-byte <code>IHDR</code> with a correct CRC</li>
+<li>&quot;Invalid PNG dimensions&quot; or &quot;Invalid PNG header&quot; when a field of the header is out of range</li>
+<li>&quot;Truncated PNG chunk&quot; or &quot;Invalid PNG chunk type&quot; when the first chunk is cut short or misnamed</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

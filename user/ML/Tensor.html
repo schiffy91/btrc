@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensor · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li class="current"><a href="../ML/index.html">ML</a>
+<ul>
+<li><a href="../ML/GGUF.html">GGUF</a></li>
+<li><a href="../ML/GGUFHeader.html">GGUFHeader</a></li>
+<li><a href="../ML/KernelMath.html">KernelMath</a></li>
+<li><a href="../ML/Kernels.html">Kernels</a></li>
+<li><a href="../ML/Optimizers.html">Optimizers</a></li>
+<li><a href="../ML/Safetensors.html">Safetensors</a></li>
+<li><a href="../ML/SafetensorsHeader.html">SafetensorsHeader</a></li>
+<li><a href="../ML/Tape.html">Tape</a></li>
+<li><a href="../ML/Tensor.html">Tensor</a></li>
+<li><a href="../ML/TensorShape.html">TensorShape</a></li>
+</ul>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Tensor</h1>
+<p class="crumbs"><a href="../ML/index.html">ML</a></p>
+<pre class="import"><code>import Library.ML.Tensor;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>GPU tensor allocations and strided views. Shapes and strides count logical elements. Device transfers depend on the storage type and backend.</p>
+<ul class="contents">
+<li><a href="#TensorType"><code>TensorType</code></a> <span class="kind">enum</span> Logical element representation of a tensor, including packed quantized weight blocks.</li>
+<li><a href="#TENSOR_BLOCK_WEIGHTS"><code>TENSOR_BLOCK_WEIGHTS</code></a> <span class="kind">variable</span> GGUF block sizes: 32 weights per block.</li>
+<li><a href="#TENSOR_Q4_0_BLOCK_BYTES"><code>TENSOR_Q4_0_BLOCK_BYTES</code></a> <span class="kind">variable</span> Encoded size of a Q4_0 block, including its per-block scale.</li>
+<li><a href="#TENSOR_Q8_0_BLOCK_BYTES"><code>TENSOR_Q8_0_BLOCK_BYTES</code></a> <span class="kind">variable</span> Encoded size of a Q8_0 block, including its per-block scale.</li>
+<li><a href="#TensorTypes"><code>TensorTypes</code></a> <span class="kind">class</span> Storage layout, byte counts and printable names for supported tensor element types.</li>
+<li><a href="#TensorStorage"><code>TensorStorage</code></a> <span class="kind">class</span> The buffer behind one or more views, typed so the host can read and write it in bulk. Exactly one handle is set; <code>_foreign</code> marks a buffer this package did not create.</li>
+<li><a href="#Tensor"><code>Tensor</code></a> <span class="kind">class</span> GPU tensor view with shape, strides and an element offset into shared storage.</li>
+</ul>
+<section class="symbol" id="TensorType">
+<h2><span class="kind">enum</span> TensorType</h2>
+<pre class="signature"><code>enum TensorType</code></pre>
+<p>Logical element representation of a tensor, including packed quantized weight blocks.</p>
+<section class="symbol" id="TensorType.TENSOR_FLOAT">
+<h3><span class="kind">value</span> TensorType.TENSOR_FLOAT</h3>
+<pre class="signature"><code>TENSOR_FLOAT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_FLOAT16">
+<h3><span class="kind">value</span> TensorType.TENSOR_FLOAT16</h3>
+<pre class="signature"><code>TENSOR_FLOAT16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_BFLOAT16">
+<h3><span class="kind">value</span> TensorType.TENSOR_BFLOAT16</h3>
+<pre class="signature"><code>TENSOR_BFLOAT16</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_INT">
+<h3><span class="kind">value</span> TensorType.TENSOR_INT</h3>
+<pre class="signature"><code>TENSOR_INT</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_UINT8">
+<h3><span class="kind">value</span> TensorType.TENSOR_UINT8</h3>
+<pre class="signature"><code>TENSOR_UINT8</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_Q4_0">
+<h3><span class="kind">value</span> TensorType.TENSOR_Q4_0</h3>
+<pre class="signature"><code>TENSOR_Q4_0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="TensorType.TENSOR_Q8_0">
+<h3><span class="kind">value</span> TensorType.TENSOR_Q8_0</h3>
+<pre class="signature"><code>TENSOR_Q8_0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="TENSOR_BLOCK_WEIGHTS">
+<h2><span class="kind">variable</span> TENSOR_BLOCK_WEIGHTS</h2>
+<pre class="signature"><code>const int TENSOR_BLOCK_WEIGHTS</code></pre>
+<p>GGUF block sizes: 32 weights per block.</p>
+</section>
+<section class="symbol" id="TENSOR_Q4_0_BLOCK_BYTES">
+<h2><span class="kind">variable</span> TENSOR_Q4_0_BLOCK_BYTES</h2>
+<pre class="signature"><code>const int TENSOR_Q4_0_BLOCK_BYTES</code></pre>
+<p>Encoded size of a Q4_0 block, including its per-block scale.</p>
+</section>
+<section class="symbol" id="TENSOR_Q8_0_BLOCK_BYTES">
+<h2><span class="kind">variable</span> TENSOR_Q8_0_BLOCK_BYTES</h2>
+<pre class="signature"><code>const int TENSOR_Q8_0_BLOCK_BYTES</code></pre>
+<p>Encoded size of a Q8_0 block, including its per-block scale.</p>
+</section>
+<section class="symbol" id="TensorTypes">
+<h2><span class="kind">class</span> TensorTypes</h2>
+<pre class="signature"><code>class TensorTypes</code></pre>
+<p>Storage layout, byte counts and printable names for supported tensor element types.</p>
+<section class="symbol" id="TensorTypes.elementSize">
+<h3><span class="kind">method</span> TensorTypes.elementSize</h3>
+<pre class="signature"><code>class int elementSize(TensorType type)</code></pre>
+<p>The byte size of one storage element: quantized blocks are bound as 32-bit words.</p>
+</section>
+<section class="symbol" id="TensorTypes.byteCount">
+<h3><span class="kind">method</span> TensorTypes.byteCount</h3>
+<pre class="signature"><code>class long byteCount(TensorType type, long elementCount)</code></pre>
+<p>The bytes <code>elementCount</code> values of <code>type</code> occupy in a file.</p>
+</section>
+<section class="symbol" id="TensorTypes.storageByteCount">
+<h3><span class="kind">method</span> TensorTypes.storageByteCount</h3>
+<pre class="signature"><code>class long storageByteCount(TensorType type, long elementCount)</code></pre>
+<p>byteCount rounded up to whole storage elements.</p>
+</section>
+<section class="symbol" id="TensorTypes.isQuantized">
+<h3><span class="kind">method</span> TensorTypes.isQuantized</h3>
+<pre class="signature"><code>class bool isQuantized(TensorType type)</code></pre>
+<p>Reports whether the type stores weights in Q4_0 or Q8_0 blocks.</p>
+</section>
+<section class="symbol" id="TensorTypes.isFloating">
+<h3><span class="kind">method</span> TensorTypes.isFloating</h3>
+<pre class="signature"><code>class bool isFloating(TensorType type)</code></pre>
+<p>Reports whether the type is a supported floating-point representation.</p>
+</section>
+<section class="symbol" id="TensorTypes.name">
+<h3><span class="kind">method</span> TensorTypes.name</h3>
+<pre class="signature"><code>class string name(TensorType type)</code></pre>
+<p>Returns the Library.ML spelling of the element type.</p>
+</section>
+</section>
+<section class="symbol" id="TensorStorage">
+<h2><span class="kind">class</span> TensorStorage</h2>
+<pre class="signature"><code>class TensorStorage</code></pre>
+<p>The buffer behind one or more views, typed so the host can read and write it in bulk. Exactly one handle is set; <code>_foreign</code> marks a buffer this package did not create.</p>
+<section class="symbol" id="TensorStorage.allocate">
+<h3><span class="kind">method</span> TensorStorage.allocate</h3>
+<pre class="signature"><code>class TensorStorage allocate(GPUDevice device, TensorType type, long elementCount)</code></pre>
+<p>Zeroed storage for <code>elementCount</code> values of <code>type</code>.</p>
+</section>
+<section class="symbol" id="TensorStorage.wrap">
+<h3><span class="kind">method</span> TensorStorage.wrap</h3>
+<pre class="signature"><code>class TensorStorage wrap(IGPUBuffer buffer, TensorType type)</code></pre>
+<p>Retains an existing GPU buffer as tensor storage with the supplied tensor element type.</p>
+</section>
+<section class="symbol" id="TensorStorage.device">
+<h3><span class="kind">method</span> TensorStorage.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the device that owns the storage allocation.</p>
+</section>
+<section class="symbol" id="TensorStorage.buffer">
+<h3><span class="kind">method</span> TensorStorage.buffer</h3>
+<pre class="signature"><code>public IGPUBuffer buffer()</code></pre>
+<p>Returns the underlying buffer for typed dispatch or transfer.</p>
+</section>
+<section class="symbol" id="TensorStorage.isWritable">
+<h3><span class="kind">method</span> TensorStorage.isWritable</h3>
+<pre class="signature"><code>public bool isWritable()</code></pre>
+<p>Reports whether the backing storage permits writes.</p>
+</section>
+<section class="symbol" id="TensorStorage.clear">
+<h3><span class="kind">method</span> TensorStorage.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Clears each element of an owned allocation to zero. Wrapped buffers are left intact.</p>
+</section>
+<section class="symbol" id="TensorStorage.floats">
+<h3><span class="kind">method</span> TensorStorage.floats</h3>
+<pre class="signature"><code>public GPUBuffer&lt;float&gt; floats(string operation)</code></pre>
+<p>The float buffer, for bulk float copies.</p>
+</section>
+<section class="symbol" id="TensorStorage.ints">
+<h3><span class="kind">method</span> TensorStorage.ints</h3>
+<pre class="signature"><code>public GPUBuffer&lt;int&gt; ints(string operation)</code></pre>
+<p>Returns the integer buffer for integer storage, rejecting other representations.</p>
+</section>
+<section class="symbol" id="TensorStorage.writeBytes">
+<h3><span class="kind">method</span> TensorStorage.writeBytes</h3>
+<pre class="signature"><code>public void writeBytes(Bytes data, long byteOffset)</code></pre>
+<p>Writes host bytes into the backing allocation at a byte offset.</p>
+</section>
+<section class="symbol" id="TensorStorage.readBytes">
+<h3><span class="kind">method</span> TensorStorage.readBytes</h3>
+<pre class="signature"><code>public Bytes readBytes(long byteOffset, long byteCount, long timeoutMilliseconds)</code></pre>
+<p><code>byteCount</code> bytes from <code>byteOffset</code>, read back within the time limit. A foreign buffer is first copied into a readable one.</p>
+</section>
+<section class="symbol" id="TensorStorage.close">
+<h3><span class="kind">method</span> TensorStorage.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the storage's owned buffer reference.</p>
+</section>
+</section>
+<section class="symbol" id="Tensor">
+<h2><span class="kind">class</span> Tensor</h2>
+<pre class="signature"><code>class Tensor</code></pre>
+<p>GPU tensor view with shape, strides and an element offset into shared storage.</p>
+<h4>Example: Transpose a row-major view</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+
+var device = GPUDevice.openForCompute();
+var values = Tensor.zeros(device, [2, 3], TENSOR_FLOAT);
+var columns = values.transpose(0, 1);
+if (columns.dimension(0) != 3 || columns.strides()[0] != 1) { return 1; }</code></pre>
+<section class="symbol" id="Tensor.contiguousView">
+<h3><span class="kind">method</span> Tensor.contiguousView</h3>
+<pre class="signature"><code>class Tensor contiguousView(TensorStorage storage, TensorType type, Vector&lt;int&gt; shape)</code></pre>
+<p>Creates a row-major view over existing storage with zero offset.</p>
+</section>
+<section class="symbol" id="Tensor.zeros">
+<h3><span class="kind">method</span> Tensor.zeros</h3>
+<pre class="signature"><code>class Tensor zeros(GPUDevice device, Vector&lt;int&gt; shape, TensorType type = TENSOR_FLOAT)</code></pre>
+<p>Allocates zero-initialized device storage for the shape and element type.</p>
+</section>
+<section class="symbol" id="Tensor.fromFloats">
+<h3><span class="kind">method</span> Tensor.fromFloats</h3>
+<pre class="signature"><code>class Tensor fromFloats(GPUDevice device, Vector&lt;int&gt; shape, Array&lt;float&gt; values, TensorType type = TENSOR_FLOAT)</code></pre>
+<p><code>values</code> row-major; Float16 and BFloat16 round to nearest even.</p>
+</section>
+<section class="symbol" id="Tensor.fromInts">
+<h3><span class="kind">method</span> Tensor.fromInts</h3>
+<pre class="signature"><code>class Tensor fromInts(GPUDevice device, Vector&lt;int&gt; shape, Array&lt;int&gt; values)</code></pre>
+<p>Uploads a host array of integer values into a tensor of the supplied shape.</p>
+</section>
+<section class="symbol" id="Tensor.fromBuffer">
+<h3><span class="kind">method</span> Tensor.fromBuffer</h3>
+<pre class="signature"><code>class Tensor fromBuffer(IGPUBuffer buffer, Vector&lt;int&gt; shape, TensorType type, long elementOffset = 0)</code></pre>
+<p>A contiguous view of <code>buffer</code> from <code>elementOffset</code>. The buffer's element size must be the type's, and it must hold the whole view.</p>
+</section>
+<section class="symbol" id="Tensor.fromBytes">
+<h3><span class="kind">method</span> Tensor.fromBytes</h3>
+<pre class="signature"><code>class Tensor fromBytes(GPUDevice device, Vector&lt;int&gt; shape, TensorType type, Bytes data)</code></pre>
+<p>A new tensor holding <code>data</code>: the type's file encoding, little-endian.</p>
+</section>
+<section class="symbol" id="Tensor.encodeHalves">
+<h3><span class="kind">method</span> Tensor.encodeHalves</h3>
+<pre class="signature"><code>class Bytes encodeHalves(Array&lt;float&gt; values, TensorType type)</code></pre>
+<p>Converts a host float array into packed half or bfloat16 bytes for upload.</p>
+</section>
+<section class="symbol" id="Tensor.bfloat16Bits">
+<h3><span class="kind">method</span> Tensor.bfloat16Bits</h3>
+<pre class="signature"><code>class unsigned int bfloat16Bits(unsigned int bits)</code></pre>
+<p>binary32 to bfloat16, round to nearest even; NaN stays NaN.</p>
+</section>
+<section class="symbol" id="Tensor.halfBits">
+<h3><span class="kind">method</span> Tensor.halfBits</h3>
+<pre class="signature"><code>class unsigned int halfBits(unsigned int bits)</code></pre>
+<p>binary32 to binary16, round to nearest even, with subnormals, overflow to infinity and NaN.</p>
+</section>
+<section class="symbol" id="Tensor.device">
+<h3><span class="kind">method</span> Tensor.device</h3>
+<pre class="signature"><code>public GPUDevice device()</code></pre>
+<p>Returns the device of the underlying storage.</p>
+</section>
+<section class="symbol" id="Tensor.type">
+<h3><span class="kind">method</span> Tensor.type</h3>
+<pre class="signature"><code>public TensorType type()</code></pre>
+<p>Returns the tensor's logical element encoding.</p>
+</section>
+<section class="symbol" id="Tensor.rank">
+<h3><span class="kind">method</span> Tensor.rank</h3>
+<pre class="signature"><code>public int rank()</code></pre>
+<p>Returns the number of axes in the view.</p>
+</section>
+<section class="symbol" id="Tensor.shape">
+<h3><span class="kind">method</span> Tensor.shape</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; shape()</code></pre>
+<p>Returns the extents of the view's axes in row-major order.</p>
+</section>
+<section class="symbol" id="Tensor.strides">
+<h3><span class="kind">method</span> Tensor.strides</h3>
+<pre class="signature"><code>public Vector&lt;int&gt; strides()</code></pre>
+<p>Returns strides in elements for each axis of this view.</p>
+</section>
+<section class="symbol" id="Tensor.dimension">
+<h3><span class="kind">method</span> Tensor.dimension</h3>
+<pre class="signature"><code>public int dimension(int axis)</code></pre>
+<p>Looks up an axis extent after normalizing its index.</p>
+</section>
+<section class="symbol" id="Tensor.elementCount">
+<h3><span class="kind">method</span> Tensor.elementCount</h3>
+<pre class="signature"><code>public long elementCount()</code></pre>
+<p>Returns the product of the visible extents, independent of the backing allocation size.</p>
+</section>
+<section class="symbol" id="Tensor.isContiguous">
+<h3><span class="kind">method</span> Tensor.isContiguous</h3>
+<pre class="signature"><code>public bool isContiguous()</code></pre>
+<p>Reports whether the view has contiguous row-major strides.</p>
+</section>
+<section class="symbol" id="Tensor.buffer">
+<h3><span class="kind">method</span> Tensor.buffer</h3>
+<pre class="signature"><code>public IGPUBuffer buffer()</code></pre>
+<p>Returns the erased GPU buffer backing this view. Account for the view's offset and strides.</p>
+</section>
+<section class="symbol" id="Tensor.elementOffset">
+<h3><span class="kind">method</span> Tensor.elementOffset</h3>
+<pre class="signature"><code>public long elementOffset()</code></pre>
+<p>Returns the first element's offset in the backing storage.</p>
+</section>
+<section class="symbol" id="Tensor.operand">
+<h3><span class="kind">method</span> Tensor.operand</h3>
+<pre class="signature"><code>public StridedOperand operand()</code></pre>
+<p>The layout a kernel's settings describe.</p>
+</section>
+<section class="symbol" id="Tensor.tapeId">
+<h3><span class="kind">method</span> Tensor.tapeId</h3>
+<pre class="signature"><code>public int tapeId()</code></pre>
+<p>Library.ML.Tape's identity for a tensor it produced; 0 for any other.</p>
+</section>
+<section class="symbol" id="Tensor.markTape">
+<h3><span class="kind">method</span> Tensor.markTape</h3>
+<pre class="signature"><code>public void markTape(int id)</code></pre>
+<p>Records the identifier the differentiation tape uses to find this tensor.</p>
+</section>
+<section class="symbol" id="Tensor.reshape">
+<h3><span class="kind">method</span> Tensor.reshape</h3>
+<pre class="signature"><code>public Tensor reshape(Vector&lt;int&gt; shape)</code></pre>
+<p>Reinterprets a contiguous view with a new shape of the same element count.</p>
+</section>
+<section class="symbol" id="Tensor.transpose">
+<h3><span class="kind">method</span> Tensor.transpose</h3>
+<pre class="signature"><code>public Tensor transpose(int axisA, int axisB)</code></pre>
+<p>Returns a view with two axes and their strides interchanged.</p>
+</section>
+<section class="symbol" id="Tensor.slice">
+<h3><span class="kind">method</span> Tensor.slice</h3>
+<pre class="signature"><code>public Tensor slice(int axis, int start, int length)</code></pre>
+<p>Returns a view into a contiguous range of indices along one axis.</p>
+</section>
+<section class="symbol" id="Tensor.select">
+<h3><span class="kind">method</span> Tensor.select</h3>
+<pre class="signature"><code>public Tensor select(int axis, int index)</code></pre>
+<p>Fixes one axis at the supplied index and returns a view with that axis removed.</p>
+</section>
+<section class="symbol" id="Tensor.contiguous">
+<h3><span class="kind">method</span> Tensor.contiguous</h3>
+<pre class="signature"><code>public Tensor contiguous(GPUCommandBatch batch)</code></pre>
+<p>This view, when it is contiguous from element 0 of its storage; otherwise a contiguous float copy recorded into <code>batch</code>.</p>
+</section>
+<section class="symbol" id="Tensor.copyInto">
+<h3><span class="kind">method</span> Tensor.copyInto</h3>
+<pre class="signature"><code>public void copyInto(GPUCommandBatch batch, Tensor destination)</code></pre>
+<p>Records a copy of this float view into <code>destination</code>, a float view of the same shape that may be strided.</p>
+</section>
+<section class="symbol" id="Tensor.cast">
+<h3><span class="kind">method</span> Tensor.cast</h3>
+<pre class="signature"><code>public Tensor cast(GPUCommandBatch batch, TensorType type)</code></pre>
+<p>A new contiguous tensor of <code>type</code> with this tensor's values, converted on the GPU: float to and from Float16 and BFloat16.</p>
+</section>
+<section class="symbol" id="Tensor.dequantize">
+<h3><span class="kind">method</span> Tensor.dequantize</h3>
+<pre class="signature"><code>public Tensor dequantize(GPUCommandBatch batch, TensorType type = TENSOR_FLOAT)</code></pre>
+<p>Q4_0 or Q8_0 blocks decoded into a new tensor of <code>type</code>.</p>
+</section>
+<section class="symbol" id="Tensor.writeFloats">
+<h3><span class="kind">method</span> Tensor.writeFloats</h3>
+<pre class="signature"><code>public void writeFloats(Array&lt;float&gt; values, long elementOffset = 0)</code></pre>
+<p>Bulk host writes into a contiguous float tensor from <code>elementOffset</code>.</p>
+</section>
+<section class="symbol" id="Tensor.toFloats">
+<h3><span class="kind">method</span> Tensor.toFloats</h3>
+<pre class="signature"><code>public Array&lt;float&gt; toFloats(long timeoutMilliseconds = 30000)</code></pre>
+<p>The values as floats, waiting for the GPU within the time limit.</p>
+</section>
+<section class="symbol" id="Tensor.toInts">
+<h3><span class="kind">method</span> Tensor.toInts</h3>
+<pre class="signature"><code>public Array&lt;int&gt; toInts(long timeoutMilliseconds = 30000)</code></pre>
+<p>Copies a contiguous integer view into a host array. Throws when the view has noncontiguous strides.</p>
+</section>
+<section class="symbol" id="Tensor.item">
+<h3><span class="kind">method</span> Tensor.item</h3>
+<pre class="signature"><code>public float item(long timeoutMilliseconds = 30000)</code></pre>
+<p>The value of a one-element tensor.</p>
+</section>
+<section class="symbol" id="Tensor.toBytes">
+<h3><span class="kind">method</span> Tensor.toBytes</h3>
+<pre class="signature"><code>public Bytes toBytes(long timeoutMilliseconds = 30000)</code></pre>
+<p>The contiguous values in the type's file encoding.</p>
+</section>
+<section class="symbol" id="Tensor.close">
+<h3><span class="kind">method</span> Tensor.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Drops this view's reference to the storage; the storage closes when no view holds it.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

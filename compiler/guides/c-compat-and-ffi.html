@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C compatibility and FFI · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li class="current"><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li><a href="../btrc/index.html">btrc</a>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1 id="c-compatibility-and-ffi">C compatibility and FFI</h1>
+<p>btrc relates to C in two ways. It accepts C syntax in btrc source, so a C program is close to a btrc program. And it binds existing native libraries through typed declarations read from their real headers.</p>
+<h2 id="c-in-btrc-source">C in btrc source</h2>
+<p>Most C11 compiles as written: declarations, pointers, structs and unions, function pointers, <code>goto</code> and labels, variable-length arrays, flexible array members, <code>#include</code> and <code>#define</code>. The corpus under <code>tests/corpus/c_compat/</code> holds one program per construct, and <code>tests/unit/btrc/test_c_compatibility_inventory.py</code> records, for each construct, that both compilers accept it.</p>
+<p>btrc refuses some valid C on purpose, where a btrc rule and a C rule cannot both hold. Each refusal has the same diagnostic in both compilers and a test in <code>tests/unit/btrc/test_c_compatibility_refusals.py</code>. The ones a C programmer meets first:</p>
+<table>
+<thead><tr><th>C source</th><th>btrc's rule</th></tr></thead>
+<tbody>
+<tr><td><code>int x = (1, 2);</code></td><td>A parenthesized comma list is a tuple. The comma operator is accepted only in a C <code>for</code> header.</td></tr>
+<tr><td><code>strlen(s) == 2</code></td><td>An ABI-dependent integer (<code>size_t</code>, <code>ptrdiff_t</code>) does not mix with a built-in integer. Write <code>(int)strlen(s) == 2</code>.</td></tr>
+<tr><td><code>bool b = 1;</code></td><td>An integer does not convert to <code>bool</code>. Write <code>b = n != 0</code>.</td></tr>
+<tr><td><code>int string = 0;</code></td><td>Every btrc keyword is reserved, including <code>string</code>, <code>self</code>, <code>in</code>, <code>keep</code>, <code>class</code> and <code>new</code>.</td></tr>
+<tr><td><code>struct Buffer b;</code> where <code>Buffer</code> ends in a flexible array member</td><td>Such a struct exists only behind a pointer.</td></tr>
+<tr><td><code>_Atomic int n;</code>, <code>double _Complex z;</code></td><td>Not supported yet. Use <code>Atomic&lt;T&gt;</code> for atomics.</td></tr>
+</tbody>
+</table>
+<p>The known gaps has the complete table, the supported forms of each construct and the open gaps. The C compatibility design records the decisions row by row.</p>
+<h3 id="the-preprocessor">The preprocessor</h3>
+<p>btrc evaluates <code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code> and <code>#elif</code> itself, per file, before lexing. A condition can test the selected target's predefined macros (from <code>src/language/targets.toml</code>) and the file's own earlier <code>#define</code>s. It cannot test a name that a C header or a compiler flag would define, such as <code>PATH_MAX</code> or <code>__GNUC__</code>, because btrc decides before the C compiler runs and would decide wrongly. Those tests are errors, not silent zeros.</p>
+<p>Object-like <code>#define</code>s in btrc source are source macros that the compiler knows about, and strict imports apply to them. <code>#include</code> of a C header is passed through to the generated C.</p>
+<h3 id="generated-c">Generated C</h3>
+<p>The output is strict C11 with no compiler extensions. <code>make test-c11</code> builds the corpus output with GCC and Clang at <code>-O0</code> and <code>-O2</code>, and the nightly set adds <code>-O1</code> and <code>-O3</code>. <code>--freestanding</code> routes every runtime symbol through <code>btrc_rt.h</code> so the output can target a kernel or firmware (freestanding).</p>
+<p>On Windows the generated C still uses POSIX names. Header overlays in <code>src/runtime/windows-posix/</code> supply them over Win32, and <code>src/runtime/windows-win32/</code> holds the runtime's Win32 services. Neither is a stdlib module.</p>
+<h2 id="typed-native-bindings">Typed native bindings</h2>
+<p>A <code>[[native.bindings]]</code> entry in a package's <code>btrc.toml</code> names a header, a language and the symbols to import, with ownership facts the header cannot express (Packages and interop shows one). The path from that entry to generated code:</p>
+<ol>
+<li>The frontend runs the native header reader on the header, with the real target, SDK, language standard and the package's defines and include directories. The reader is <code>src/compiler/native_readers/NativeHeaderReader.cpp</code>, built on Clang; <code>JavaClassReader.c</code> does the same for Java classes. The dev shell provides both through <code>BTRC_NATIVE_HEADER_READER</code> and <code>BTRC_JAVA_CLASS_READER</code>.</li>
+<li>The reader reports declarations, records, layouts, enums and ownership attributes in the schema of <code>src/language/native_abi.asdl</code>. Both compilers decode that data with generated models. Results are cached by the inputs and the contents of every header read, never by path alone.</li>
+<li>The imported declarations join the module the binding names. Visibility, analysis and types treat them like btrc declarations.</li>
+<li>IR generation lowers calls, ownership and callbacks. The adapter lowerers live under <code>ir/lowering/native/</code> in both compilers, one per language (<code>c</code>, <code>cpp</code>, <code>objc</code>, <code>java</code>, <code>com</code>) with a shared boundary owner.</li>
+<li>Generated btrc translation units stay C11. Where a language needs it, the compiler emits a separate adapter unit: one <code>extern &quot;C&quot;</code> unit for C++, an Objective-C unit for message sends and blocks, JNI glue for Java.</li>
+</ol>
+<p>The compiler refuses what it cannot type. An unknown layout, ambiguous ownership or an API unavailable on the target is a source-mapped error. It does not erase a type to <code>void*</code> or guess a return type.</p>
+<h3 id="ownership-across-the-boundary">Ownership across the boundary</h3>
+<p>The manifest states who owns what, and the compiler enforces it:</p>
+<ul>
+<li>A unique resource (<code>ownership = &quot;unique&quot;</code> with a <code>release</code> function) has one owner and is released when that owner goes away.</li>
+<li>A reference-counted C resource maps its retain and release functions onto btrc's counting.</li>
+<li>A parameter is borrowed for the call unless the binding says the callee keeps it.</li>
+<li>A callback is either call-scoped, with its receiver kept alive until the native call returns, or stored until an unregister call.</li>
+</ul>
+<p>An error thrown in btrc code that C called does not unwind through the C frames. <a href="../guides/runtime-and-arc.html#errors">Runtime and ARC</a> describes the boundary. The contracts are in callback representations and native interop ownership.</p>
+<h3 id="realtime-and-native-calls"><code>@realtime</code> and native calls</h3>
+<p>A hosted or native function is callable from <code>@realtime</code> code only when its row in the hosted ABI or its binding says it is safe. A function with no summary is treated as unsafe.</p>
+<h2 id="the-link-plan">The link plan</h2>
+<p>A program with native inputs cannot be built from one C file. The compiler therefore produces a link plan: canonical JSON, written by <code>--emit-link-plan PATH</code>, that lists for one target the translation units, headers, include directories, defines, frameworks, libraries and pkg-config packages of the modules the program imports. Both compilers write byte-identical plans.</p>
+<p><code>src/runtime/link_plan/native_plan.py</code> (installed as <code>btrc-native-plan</code>) compiles and links from a plan. It compiles generated C and native units at <code>-O2</code> with strict warnings by default; <code>--optimization</code> selects a level from 0 to 3, <code>--object-cache</code> reuses unchanged objects and <code>--debug-info</code> keeps debugger sources. A manifest cannot add flags or commands, so a plan can be followed by Make, Nix or CMake without running package-supplied code.</p>
+<p><code>--target OS-ARCH[-ENV]</code> selects a row of <code>targets.toml</code>, which decides the <code>os</code> and <code>arch</code> predicates of every manifest entry and provider. The plan schema is specified in <code>src/language/package-manifest.md</code>.</p>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

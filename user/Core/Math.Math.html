@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math.Math · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li class="current"><a href="../Core/index.html">Core</a>
+<ul>
+<li><a href="../Core/AOP.CallSite.html">AOP.CallSite</a></li>
+<li><a href="../Core/Bytes.Base64.html">Bytes.Base64</a></li>
+<li><a href="../Core/Bytes.BitPattern.html">Bytes.BitPattern</a></li>
+<li><a href="../Core/Bytes.BitReader.html">Bytes.BitReader</a></li>
+<li><a href="../Core/Bytes.Bits.html">Bytes.Bits</a></li>
+<li><a href="../Core/Bytes.Bytes.html">Bytes.Bytes</a></li>
+<li><a href="../Core/Collections.Array.html">Collections.Array</a></li>
+<li><a href="../Core/Collections.FixedArray.html">Collections.FixedArray</a></li>
+<li><a href="../Core/Collections.Iterable.html">Collections.Iterable</a></li>
+<li><a href="../Core/Collections.List.html">Collections.List</a></li>
+<li><a href="../Core/Collections.Map.html">Collections.Map</a></li>
+<li><a href="../Core/Collections.Set.html">Collections.Set</a></li>
+<li><a href="../Core/Collections.Vector.html">Collections.Vector</a></li>
+<li><a href="../Core/Compression.Brotli.Decoder.html">Compression.Brotli.Decoder</a></li>
+<li><a href="../Core/Compression.Gzip.html">Compression.Gzip</a></li>
+<li><a href="../Core/Compression.ZlibReader.html">Compression.ZlibReader</a></li>
+<li><a href="../Core/Data.JSON.html">Data.JSON</a></li>
+<li><a href="../Core/Data.TOML.html">Data.TOML</a></li>
+<li><a href="../Core/Math.Float.html">Math.Float</a></li>
+<li><a href="../Core/Math.Math.html">Math.Math</a></li>
+<li><a href="../Core/Math.Random.html">Math.Random</a></li>
+<li><a href="../Core/Memory.Arena.html">Memory.Arena</a></li>
+<li><a href="../Core/Memory.BufferPool.html">Memory.BufferPool</a></li>
+<li><a href="../Core/Memory.SlabPool.html">Memory.SlabPool</a></li>
+<li><a href="../Core/Reactive.StateCell.html">Reactive.StateCell</a></li>
+<li><a href="../Core/Text.Glob.html">Text.Glob</a></li>
+<li><a href="../Core/Text.Grapheme.html">Text.Grapheme</a></li>
+<li><a href="../Core/Text.LineBreak.html">Text.LineBreak</a></li>
+<li><a href="../Core/Text.Plurals.html">Text.Plurals</a></li>
+<li><a href="../Core/Text.Regex.html">Text.Regex</a></li>
+<li><a href="../Core/Text.StringBuilder.html">Text.StringBuilder</a></li>
+<li><a href="../Core/Text.Strings.html">Text.Strings</a></li>
+<li><a href="../Core/Time.DateTime.html">Time.DateTime</a></li>
+<li><a href="../Core/Time.Timer.html">Time.Timer</a></li>
+</ul>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Math.Math</h1>
+<p class="crumbs"><a href="../Core/index.html">Core</a></p>
+<pre class="import"><code>import Library.Core.Math.Math;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Integer and floating-point math: constants, rounding, trigonometry, logarithms and a few number-theory helpers.</p>
+<p>Every member of <code>Math</code> is static. The plain name is the <code>int</code> or <code>float</code> form (<code>abs</code>, <code>sqrt</code>, <code>exp</code>) and a <code>Double</code> suffix names the <code>double</code> form (<code>absDouble</code>, <code>sqrtDouble</code>, <code>expDouble</code>). The older f-prefixed float names (<code>fabs</code>, <code>fmax</code>, <code>fmin</code>, <code>fsum</code>, <code>fclamp</code>, <code>fsign</code>) and the constants <code>PI</code>, <code>E</code>, <code>TAU</code> and <code>INF</code> remain beside their <code>Double</code> counterparts.</p>
+<p>Integer results that do not fit in an <code>int</code> saturate at its limits instead of wrapping. The <code>float</code> and <code>double</code> functions call the C math library and follow its rules for NaN, infinities and arguments outside a function's domain. Angles are in radians.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Math;
+
+if (Math.gcd(12, 18) != 6 || Math.lcm(4, 6) != 12) { return 1; }
+if (Math.clamp(15, 0, 10) != 10 || Math.factorial(5) != 120) { return 1; }
+if (Math.round(2.5f) != 3 || Math.truncate(-2.7f) != -2) { return 1; }
+if (Math.powerDouble(2.0, -2) != 0.25 || Math.abs(-7) != 7) { return 1; }
+if (!Math.isPrime(97) || Math.isPrime(91)) { return 1; }
+double hypotenuse = Math.sqrtDouble(3.0 * 3.0 + 4.0 * 4.0);
+if (Math.absDouble(hypotenuse - 5.0) &gt; 1e-12) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#Math"><code>Math</code></a> <span class="kind">class</span> Static math functions and constants for <code>int</code>, <code>float</code> and <code>double</code>.</li>
+</ul>
+<section class="symbol" id="Math">
+<h2><span class="kind">class</span> Math</h2>
+<pre class="signature"><code>class Math</code></pre>
+<p>Static math functions and constants for <code>int</code>, <code>float</code> and <code>double</code>.</p>
+<p class="see">See also: <a href="../Core/Math.Random.html#Random"><code>Random</code></a></p>
+<section class="symbol" id="Math.PI">
+<h3><span class="kind">method</span> Math.PI</h3>
+<pre class="signature"><code>class float PI()</code></pre>
+<p>pi, the ratio of a circle's circumference to its diameter, as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>3.1415927</p>
+</section>
+<section class="symbol" id="Math.E">
+<h3><span class="kind">method</span> Math.E</h3>
+<pre class="signature"><code>class float E()</code></pre>
+<p>Euler's number e, the base of the natural logarithm, as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>2.7182817</p>
+</section>
+<section class="symbol" id="Math.TAU">
+<h3><span class="kind">method</span> Math.TAU</h3>
+<pre class="signature"><code>class float TAU()</code></pre>
+<p>tau, two times pi, as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>6.2831855</p>
+</section>
+<section class="symbol" id="Math.INF">
+<h3><span class="kind">method</span> Math.INF</h3>
+<pre class="signature"><code>class float INF()</code></pre>
+<p>Positive infinity as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>the IEEE 754 positive infinity</p>
+</section>
+<section class="symbol" id="Math.PIDouble">
+<h3><span class="kind">method</span> Math.PIDouble</h3>
+<pre class="signature"><code>class double PIDouble()</code></pre>
+<p>pi as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>3.141592653589793</p>
+</section>
+<section class="symbol" id="Math.EDouble">
+<h3><span class="kind">method</span> Math.EDouble</h3>
+<pre class="signature"><code>class double EDouble()</code></pre>
+<p>Euler's number e as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>2.718281828459045</p>
+</section>
+<section class="symbol" id="Math.TAUDouble">
+<h3><span class="kind">method</span> Math.TAUDouble</h3>
+<pre class="signature"><code>class double TAUDouble()</code></pre>
+<p>tau, two times pi, as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>6.283185307179586</p>
+</section>
+<section class="symbol" id="Math.INFDouble">
+<h3><span class="kind">method</span> Math.INFDouble</h3>
+<pre class="signature"><code>class double INFDouble()</code></pre>
+<p>Positive infinity as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>the IEEE 754 positive infinity</p>
+</section>
+<section class="symbol" id="Math.maximumFiniteFloat">
+<h3><span class="kind">method</span> Math.maximumFiniteFloat</h3>
+<pre class="signature"><code>class double maximumFiniteFloat()</code></pre>
+<p>The largest finite <code>float</code> value, <code>FLT_MAX</code>, widened to <code>double</code>.</p>
+<h4>Returns</h4>
+<p>about 3.4028235e38</p>
+</section>
+<section class="symbol" id="Math.abs">
+<h3><span class="kind">method</span> Math.abs</h3>
+<pre class="signature"><code>class int abs(int x)</code></pre>
+<p>The absolute value of an <code>int</code>.</p>
+<h4>Returns</h4>
+<p><code>x</code> without its sign; 2147483647 for -2147483648, whose absolute value does not fit</p>
+</section>
+<section class="symbol" id="Math.fabs">
+<h3><span class="kind">method</span> Math.fabs</h3>
+<pre class="signature"><code>class float fabs(float x)</code></pre>
+<p>The absolute value of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p><code>x</code> without its sign</p>
+</section>
+<section class="symbol" id="Math.isFinite">
+<h3><span class="kind">method</span> Math.isFinite</h3>
+<pre class="signature"><code>class bool isFinite(double x)</code></pre>
+<p>Whether a <code>double</code> is neither infinite nor NaN.</p>
+<h4>Returns</h4>
+<p>false for both infinities and for NaN</p>
+</section>
+<section class="symbol" id="Math.isFiniteFloat">
+<h3><span class="kind">method</span> Math.isFiniteFloat</h3>
+<pre class="signature"><code>class bool isFiniteFloat(float x)</code></pre>
+<p>Whether a <code>float</code> is neither infinite nor NaN.</p>
+<h4>Returns</h4>
+<p>false for both infinities and for NaN</p>
+</section>
+<section class="symbol" id="Math.max">
+<h3><span class="kind">method</span> Math.max</h3>
+<pre class="signature"><code>class int max(int a, int b)</code></pre>
+<p>The larger of two <code>int</code> values.</p>
+<h4>Returns</h4>
+<p><code>a</code> or <code>b</code>, whichever is larger</p>
+</section>
+<section class="symbol" id="Math.min">
+<h3><span class="kind">method</span> Math.min</h3>
+<pre class="signature"><code>class int min(int a, int b)</code></pre>
+<p>The smaller of two <code>int</code> values.</p>
+<h4>Returns</h4>
+<p><code>a</code> or <code>b</code>, whichever is smaller</p>
+</section>
+<section class="symbol" id="Math.fmax">
+<h3><span class="kind">method</span> Math.fmax</h3>
+<pre class="signature"><code>class float fmax(float a, float b)</code></pre>
+<p>The larger of two <code>float</code> values.</p>
+<h4>Returns</h4>
+<p>the larger argument; the other one when an argument is NaN</p>
+</section>
+<section class="symbol" id="Math.fmin">
+<h3><span class="kind">method</span> Math.fmin</h3>
+<pre class="signature"><code>class float fmin(float a, float b)</code></pre>
+<p>The smaller of two <code>float</code> values.</p>
+<h4>Returns</h4>
+<p>the smaller argument; the other one when an argument is NaN</p>
+</section>
+<section class="symbol" id="Math.absDouble">
+<h3><span class="kind">method</span> Math.absDouble</h3>
+<pre class="signature"><code>class double absDouble(double x)</code></pre>
+<p>The absolute value of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p><code>x</code> without its sign</p>
+</section>
+<section class="symbol" id="Math.maxDouble">
+<h3><span class="kind">method</span> Math.maxDouble</h3>
+<pre class="signature"><code>class double maxDouble(double a, double b)</code></pre>
+<p>The larger of two <code>double</code> values.</p>
+<h4>Returns</h4>
+<p>the larger argument; the other one when an argument is NaN</p>
+</section>
+<section class="symbol" id="Math.minDouble">
+<h3><span class="kind">method</span> Math.minDouble</h3>
+<pre class="signature"><code>class double minDouble(double a, double b)</code></pre>
+<p>The smaller of two <code>double</code> values.</p>
+<h4>Returns</h4>
+<p>the smaller argument; the other one when an argument is NaN</p>
+</section>
+<section class="symbol" id="Math.clamp">
+<h3><span class="kind">method</span> Math.clamp</h3>
+<pre class="signature"><code>class int clamp(int x, int lo, int hi)</code></pre>
+<p>Limits an <code>int</code> to the range from <code>lo</code> to <code>hi</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the value to limit</dd>
+<dt><code>lo</code></dt><dd>the lower limit</dd>
+<dt><code>hi</code></dt><dd>the upper limit, not below <code>lo</code></dd>
+</dl>
+<h4>Returns</h4>
+<p><code>lo</code> when <code>x</code> is below it, <code>hi</code> when <code>x</code> is above it, otherwise <code>x</code></p>
+</section>
+<section class="symbol" id="Math.clampDouble">
+<h3><span class="kind">method</span> Math.clampDouble</h3>
+<pre class="signature"><code>class double clampDouble(double x, double lo, double hi)</code></pre>
+<p>Limits a <code>double</code> to the range from <code>lo</code> to <code>hi</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>the value to limit; a NaN is returned unchanged</dd>
+<dt><code>lo</code></dt><dd>the lower limit</dd>
+<dt><code>hi</code></dt><dd>the upper limit, not below <code>lo</code></dd>
+</dl>
+<h4>Returns</h4>
+<p><code>lo</code> when <code>x</code> is below it, <code>hi</code> when <code>x</code> is above it, otherwise <code>x</code></p>
+</section>
+<section class="symbol" id="Math.power">
+<h3><span class="kind">method</span> Math.power</h3>
+<pre class="signature"><code>class float power(float base, int exp)</code></pre>
+<p>Raises a <code>float</code> to an integer power by repeated squaring.</p>
+<p>It takes O(log |exp|) multiplications.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>base</code></dt><dd>the number to raise</dd>
+<dt><code>exp</code></dt><dd>the exponent; a negative one gives the reciprocal</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>base</code> to the power <code>exp</code>; 1 when <code>exp</code> is 0, even for a base of 0; positive infinity when <code>exp</code> is negative and the positive power is 0</p>
+</section>
+<section class="symbol" id="Math.powerDouble">
+<h3><span class="kind">method</span> Math.powerDouble</h3>
+<pre class="signature"><code>class double powerDouble(double base, int exp)</code></pre>
+<p>Raises a <code>double</code> to an integer power by repeated squaring.</p>
+<p>It takes O(log |exp|) multiplications.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>base</code></dt><dd>the number to raise</dd>
+<dt><code>exp</code></dt><dd>the exponent; a negative one gives the reciprocal</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>base</code> to the power <code>exp</code>; 1 when <code>exp</code> is 0, even for a base of 0; positive infinity when <code>exp</code> is negative and the positive power is 0</p>
+</section>
+<section class="symbol" id="Math.pow">
+<h3><span class="kind">method</span> Math.pow</h3>
+<pre class="signature"><code>class float pow(float base, float exp)</code></pre>
+<p>Raises a <code>float</code> to a floating-point power.</p>
+<p>Supports fractional and negative exponents via C11 <code>powf</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>base</code></dt><dd>the number to raise</dd>
+<dt><code>exp</code></dt><dd>the floating-point exponent</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>base</code> to the power <code>exp</code>; NaN when <code>base</code> is finite and negative and <code>exp</code> is finite and non-integral</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Math;
+
+if (Math.fabs(Math.pow(9.0f, 0.5f) - 3.0f) &gt; 1e-6f) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Math.powDouble">
+<h3><span class="kind">method</span> Math.powDouble</h3>
+<pre class="signature"><code>class double powDouble(double base, double exp)</code></pre>
+<p>Raises a <code>double</code> to a floating-point power.</p>
+<p>Supports fractional and negative exponents via C11 <code>pow</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>base</code></dt><dd>the number to raise</dd>
+<dt><code>exp</code></dt><dd>the floating-point exponent</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>base</code> to the power <code>exp</code>; NaN when <code>base</code> is finite and negative and <code>exp</code> is finite and non-integral</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Math;
+
+if (Math.absDouble(Math.powDouble(2.0, 0.5) - Math.sqrtDouble(2.0)) &gt; 1e-12) { return 1; }</code></pre>
+</section>
+<section class="symbol" id="Math.sqrt">
+<h3><span class="kind">method</span> Math.sqrt</h3>
+<pre class="signature"><code>class float sqrt(float x)</code></pre>
+<p>The square root of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>the non-negative root; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.sqrtDouble">
+<h3><span class="kind">method</span> Math.sqrtDouble</h3>
+<pre class="signature"><code>class double sqrtDouble(double x)</code></pre>
+<p>The square root of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>the non-negative root; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.factorial">
+<h3><span class="kind">method</span> Math.factorial</h3>
+<pre class="signature"><code>class int factorial(int n)</code></pre>
+<p>The factorial of <code>n</code>, the product of 1 through <code>n</code>.</p>
+<h4>Returns</h4>
+<p>1 for 0 and 1; 0 for a negative <code>n</code>; 2147483647 from <code>n</code> = 13 on, where the result does not fit in an <code>int</code></p>
+</section>
+<section class="symbol" id="Math.gcd">
+<h3><span class="kind">method</span> Math.gcd</h3>
+<pre class="signature"><code>class int gcd(int a, int b)</code></pre>
+<p>The greatest common divisor of two integers, ignoring their signs.</p>
+<h4>Returns</h4>
+<p>a value of 0 or more; 0 when both are 0; 2147483647 when the divisor is 2147483648, as for -2147483648 and 0</p>
+</section>
+<section class="symbol" id="Math.lcm">
+<h3><span class="kind">method</span> Math.lcm</h3>
+<pre class="signature"><code>class int lcm(int a, int b)</code></pre>
+<p>The least common multiple of two integers, ignoring their signs.</p>
+<h4>Returns</h4>
+<p>0 when either is 0; 2147483647 when the result does not fit in an <code>int</code></p>
+</section>
+<section class="symbol" id="Math.fibonacci">
+<h3><span class="kind">method</span> Math.fibonacci</h3>
+<pre class="signature"><code>class int fibonacci(int n)</code></pre>
+<p>The <code>n</code>th Fibonacci number, counting <code>fibonacci(0)</code> as 0 and <code>fibonacci(1)</code> as 1.</p>
+<p>It takes O(n) additions.</p>
+<h4>Returns</h4>
+<p>0 when <code>n</code> is 0 or less; 2147483647 from <code>n</code> = 47 on, where the value does not fit in an <code>int</code></p>
+</section>
+<section class="symbol" id="Math.isPrime">
+<h3><span class="kind">method</span> Math.isPrime</h3>
+<pre class="signature"><code>class bool isPrime(int n)</code></pre>
+<p>Whether <code>n</code> is a prime number.</p>
+<p>It tries odd divisors up to the square root of <code>n</code>, so it costs O(sqrt n).</p>
+<h4>Returns</h4>
+<p>false for every <code>n</code> below 2</p>
+</section>
+<section class="symbol" id="Math.isEven">
+<h3><span class="kind">method</span> Math.isEven</h3>
+<pre class="signature"><code>class bool isEven(int n)</code></pre>
+<p>Whether <code>n</code> is divisible by 2.</p>
+<h4>Returns</h4>
+<p>true for 0 and for even negative numbers</p>
+</section>
+<section class="symbol" id="Math.isOdd">
+<h3><span class="kind">method</span> Math.isOdd</h3>
+<pre class="signature"><code>class bool isOdd(int n)</code></pre>
+<p>Whether <code>n</code> is not divisible by 2.</p>
+<h4>Returns</h4>
+<p>true for odd negative numbers too</p>
+</section>
+<section class="symbol" id="Math.sum">
+<h3><span class="kind">method</span> Math.sum</h3>
+<pre class="signature"><code>class int sum(Vector&lt;int&gt; items)</code></pre>
+<p>The sum of a vector of <code>int</code> values.</p>
+<p>The total is kept in 64 bits and saturated to the <code>int</code> range at the end.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>items</code></dt><dd>the values to add</dd>
+</dl>
+<h4>Returns</h4>
+<p>the total; 0 for a null or empty vector</p>
+</section>
+<section class="symbol" id="Math.fsum">
+<h3><span class="kind">method</span> Math.fsum</h3>
+<pre class="signature"><code>class float fsum(Vector&lt;float&gt; items)</code></pre>
+<p>The sum of a vector of <code>float</code> values, added in <code>double</code> precision.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>items</code></dt><dd>the values to add</dd>
+</dl>
+<h4>Returns</h4>
+<p>the total rounded to <code>float</code>; 0 for a null or empty vector</p>
+</section>
+<section class="symbol" id="Math.sumDouble">
+<h3><span class="kind">method</span> Math.sumDouble</h3>
+<pre class="signature"><code>class double sumDouble(Vector&lt;double&gt; items)</code></pre>
+<p>The sum of a vector of <code>double</code> values.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>items</code></dt><dd>the values to add</dd>
+</dl>
+<h4>Returns</h4>
+<p>the total; 0 for a null or empty vector</p>
+</section>
+<section class="symbol" id="Math.sin">
+<h3><span class="kind">method</span> Math.sin</h3>
+<pre class="signature"><code>class float sin(float x)</code></pre>
+<p>The sine of an angle in radians, as a <code>float</code>.</p>
+</section>
+<section class="symbol" id="Math.cos">
+<h3><span class="kind">method</span> Math.cos</h3>
+<pre class="signature"><code>class float cos(float x)</code></pre>
+<p>The cosine of an angle in radians, as a <code>float</code>.</p>
+</section>
+<section class="symbol" id="Math.tan">
+<h3><span class="kind">method</span> Math.tan</h3>
+<pre class="signature"><code>class float tan(float x)</code></pre>
+<p>The tangent of an angle in radians, as a <code>float</code>.</p>
+</section>
+<section class="symbol" id="Math.asin">
+<h3><span class="kind">method</span> Math.asin</h3>
+<pre class="signature"><code>class float asin(float x)</code></pre>
+<p>The arcsine of a <code>float</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from -pi/2 to pi/2; NaN when <code>x</code> is outside -1 to 1</p>
+</section>
+<section class="symbol" id="Math.acos">
+<h3><span class="kind">method</span> Math.acos</h3>
+<pre class="signature"><code>class float acos(float x)</code></pre>
+<p>The arccosine of a <code>float</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from 0 to pi; NaN when <code>x</code> is outside -1 to 1</p>
+</section>
+<section class="symbol" id="Math.atan">
+<h3><span class="kind">method</span> Math.atan</h3>
+<pre class="signature"><code>class float atan(float x)</code></pre>
+<p>The arctangent of a <code>float</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from -pi/2 to pi/2</p>
+</section>
+<section class="symbol" id="Math.atan2">
+<h3><span class="kind">method</span> Math.atan2</h3>
+<pre class="signature"><code>class float atan2(float y, float x)</code></pre>
+<p>The angle from the positive x axis to the point (<code>x</code>, <code>y</code>), in radians, as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>an angle from -pi to pi</p>
+</section>
+<section class="symbol" id="Math.sinDouble">
+<h3><span class="kind">method</span> Math.sinDouble</h3>
+<pre class="signature"><code>class double sinDouble(double x)</code></pre>
+<p>The sine of an angle in radians, as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="Math.cosDouble">
+<h3><span class="kind">method</span> Math.cosDouble</h3>
+<pre class="signature"><code>class double cosDouble(double x)</code></pre>
+<p>The cosine of an angle in radians, as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="Math.tanDouble">
+<h3><span class="kind">method</span> Math.tanDouble</h3>
+<pre class="signature"><code>class double tanDouble(double x)</code></pre>
+<p>The tangent of an angle in radians, as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="Math.asinDouble">
+<h3><span class="kind">method</span> Math.asinDouble</h3>
+<pre class="signature"><code>class double asinDouble(double x)</code></pre>
+<p>The arcsine of a <code>double</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from -pi/2 to pi/2; NaN when <code>x</code> is outside -1 to 1</p>
+</section>
+<section class="symbol" id="Math.acosDouble">
+<h3><span class="kind">method</span> Math.acosDouble</h3>
+<pre class="signature"><code>class double acosDouble(double x)</code></pre>
+<p>The arccosine of a <code>double</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from 0 to pi; NaN when <code>x</code> is outside -1 to 1</p>
+</section>
+<section class="symbol" id="Math.atanDouble">
+<h3><span class="kind">method</span> Math.atanDouble</h3>
+<pre class="signature"><code>class double atanDouble(double x)</code></pre>
+<p>The arctangent of a <code>double</code>, in radians.</p>
+<h4>Returns</h4>
+<p>an angle from -pi/2 to pi/2</p>
+</section>
+<section class="symbol" id="Math.atan2Double">
+<h3><span class="kind">method</span> Math.atan2Double</h3>
+<pre class="signature"><code>class double atan2Double(double y, double x)</code></pre>
+<p>The angle from the positive x axis to the point (<code>x</code>, <code>y</code>), in radians, as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>an angle from -pi to pi</p>
+</section>
+<section class="symbol" id="Math.ceil">
+<h3><span class="kind">method</span> Math.ceil</h3>
+<pre class="signature"><code>class float ceil(float x)</code></pre>
+<p>Rounds a <code>float</code> up to a whole number.</p>
+<h4>Returns</h4>
+<p>the smallest whole <code>float</code> not below <code>x</code></p>
+</section>
+<section class="symbol" id="Math.floor">
+<h3><span class="kind">method</span> Math.floor</h3>
+<pre class="signature"><code>class float floor(float x)</code></pre>
+<p>Rounds a <code>float</code> down to a whole number.</p>
+<h4>Returns</h4>
+<p>the largest whole <code>float</code> not above <code>x</code></p>
+</section>
+<section class="symbol" id="Math.ceilDouble">
+<h3><span class="kind">method</span> Math.ceilDouble</h3>
+<pre class="signature"><code>class double ceilDouble(double x)</code></pre>
+<p>Rounds a <code>double</code> up to a whole number.</p>
+<h4>Returns</h4>
+<p>the smallest whole <code>double</code> not below <code>x</code></p>
+</section>
+<section class="symbol" id="Math.floorDouble">
+<h3><span class="kind">method</span> Math.floorDouble</h3>
+<pre class="signature"><code>class double floorDouble(double x)</code></pre>
+<p>Rounds a <code>double</code> down to a whole number.</p>
+<h4>Returns</h4>
+<p>the largest whole <code>double</code> not above <code>x</code></p>
+</section>
+<section class="symbol" id="Math.round">
+<h3><span class="kind">method</span> Math.round</h3>
+<pre class="signature"><code>class int round(float x)</code></pre>
+<p>Rounds a <code>float</code> to the nearest <code>int</code>, with halves going away from zero.</p>
+<h4>Returns</h4>
+<p>the rounded value; 0 for NaN; the <code>int</code> limit nearest <code>x</code> when it is outside the <code>int</code> range</p>
+</section>
+<section class="symbol" id="Math.truncate">
+<h3><span class="kind">method</span> Math.truncate</h3>
+<pre class="signature"><code>class int truncate(float x)</code></pre>
+<p>Drops the fraction of a <code>float</code>, rounding toward zero, as an <code>int</code>.</p>
+<h4>Returns</h4>
+<p>the whole part; 0 for NaN; the <code>int</code> limit nearest <code>x</code> when it is outside the <code>int</code> range</p>
+</section>
+<section class="symbol" id="Math.roundDouble">
+<h3><span class="kind">method</span> Math.roundDouble</h3>
+<pre class="signature"><code>class double roundDouble(double x)</code></pre>
+<p>Rounds a <code>double</code> to the nearest whole number, with halves going away from zero.</p>
+<h4>Returns</h4>
+<p>the rounded <code>double</code>; 0 for NaN; an infinity unchanged</p>
+</section>
+<section class="symbol" id="Math.truncateDouble">
+<h3><span class="kind">method</span> Math.truncateDouble</h3>
+<pre class="signature"><code>class double truncateDouble(double x)</code></pre>
+<p>Drops the fraction of a <code>double</code>, rounding toward zero.</p>
+<h4>Returns</h4>
+<p>the whole part as a <code>double</code>; 0 for NaN; an infinity unchanged</p>
+</section>
+<section class="symbol" id="Math.log">
+<h3><span class="kind">method</span> Math.log</h3>
+<pre class="signature"><code>class float log(float x)</code></pre>
+<p>The natural logarithm of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.log10">
+<h3><span class="kind">method</span> Math.log10</h3>
+<pre class="signature"><code>class float log10(float x)</code></pre>
+<p>The base-10 logarithm of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.log2">
+<h3><span class="kind">method</span> Math.log2</h3>
+<pre class="signature"><code>class float log2(float x)</code></pre>
+<p>The base-2 logarithm of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.exp">
+<h3><span class="kind">method</span> Math.exp</h3>
+<pre class="signature"><code>class float exp(float x)</code></pre>
+<p>e raised to the power <code>x</code>, as a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>positive infinity when the result is too large for a <code>float</code></p>
+</section>
+<section class="symbol" id="Math.logDouble">
+<h3><span class="kind">method</span> Math.logDouble</h3>
+<pre class="signature"><code>class double logDouble(double x)</code></pre>
+<p>The natural logarithm of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.log10Double">
+<h3><span class="kind">method</span> Math.log10Double</h3>
+<pre class="signature"><code>class double log10Double(double x)</code></pre>
+<p>The base-10 logarithm of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.log2Double">
+<h3><span class="kind">method</span> Math.log2Double</h3>
+<pre class="signature"><code>class double log2Double(double x)</code></pre>
+<p>The base-2 logarithm of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>negative infinity for 0; NaN for a negative <code>x</code></p>
+</section>
+<section class="symbol" id="Math.expDouble">
+<h3><span class="kind">method</span> Math.expDouble</h3>
+<pre class="signature"><code>class double expDouble(double x)</code></pre>
+<p>e raised to the power <code>x</code>, as a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>positive infinity when the result is too large for a <code>double</code></p>
+</section>
+<section class="symbol" id="Math.toRadians">
+<h3><span class="kind">method</span> Math.toRadians</h3>
+<pre class="signature"><code>class float toRadians(float degrees)</code></pre>
+<p>Converts an angle from degrees to radians, as a <code>float</code>.</p>
+</section>
+<section class="symbol" id="Math.toDegrees">
+<h3><span class="kind">method</span> Math.toDegrees</h3>
+<pre class="signature"><code>class float toDegrees(float radians)</code></pre>
+<p>Converts an angle from radians to degrees, as a <code>float</code>.</p>
+</section>
+<section class="symbol" id="Math.toRadiansDouble">
+<h3><span class="kind">method</span> Math.toRadiansDouble</h3>
+<pre class="signature"><code>class double toRadiansDouble(double degrees)</code></pre>
+<p>Converts an angle from degrees to radians, as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="Math.toDegreesDouble">
+<h3><span class="kind">method</span> Math.toDegreesDouble</h3>
+<pre class="signature"><code>class double toDegreesDouble(double radians)</code></pre>
+<p>Converts an angle from radians to degrees, as a <code>double</code>.</p>
+</section>
+<section class="symbol" id="Math.fclamp">
+<h3><span class="kind">method</span> Math.fclamp</h3>
+<pre class="signature"><code>class float fclamp(float val, float lo, float hi)</code></pre>
+<p>Limits a <code>float</code> to the range from <code>lo</code> to <code>hi</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>val</code></dt><dd>the value to limit; a NaN is returned unchanged</dd>
+<dt><code>lo</code></dt><dd>the lower limit</dd>
+<dt><code>hi</code></dt><dd>the upper limit, not below <code>lo</code></dd>
+</dl>
+<h4>Returns</h4>
+<p><code>lo</code> when <code>val</code> is below it, <code>hi</code> when <code>val</code> is above it, otherwise <code>val</code></p>
+</section>
+<section class="symbol" id="Math.sign">
+<h3><span class="kind">method</span> Math.sign</h3>
+<pre class="signature"><code>class int sign(int x)</code></pre>
+<p>The sign of an <code>int</code>.</p>
+<h4>Returns</h4>
+<p>1 for a positive <code>x</code>, -1 for a negative one, 0 for 0</p>
+</section>
+<section class="symbol" id="Math.fsign">
+<h3><span class="kind">method</span> Math.fsign</h3>
+<pre class="signature"><code>class float fsign(float x)</code></pre>
+<p>The sign of a <code>float</code>.</p>
+<h4>Returns</h4>
+<p>1 for a positive <code>x</code>, -1 for a negative one; 0 for either zero and for NaN</p>
+</section>
+<section class="symbol" id="Math.signDouble">
+<h3><span class="kind">method</span> Math.signDouble</h3>
+<pre class="signature"><code>class double signDouble(double x)</code></pre>
+<p>The sign of a <code>double</code>.</p>
+<h4>Returns</h4>
+<p>1 for a positive <code>x</code>, -1 for a negative one; 0 for either zero and for NaN</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

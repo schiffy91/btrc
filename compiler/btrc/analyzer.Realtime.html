@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.Realtime · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.Realtime</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#RealtimeEvent"><code>RealtimeEvent</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeCallable"><code>RealtimeCallable</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeWitness"><code>RealtimeWitness</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeIntegralRange"><code>RealtimeIntegralRange</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeLoopProof"><code>RealtimeLoopProof</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeLoopGuard"><code>RealtimeLoopGuard</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeCallGraphComponents"><code>RealtimeCallGraphComponents</code></a> <span class="kind">class</span> </li>
+<li><a href="#RealtimeAnalyzer"><code>RealtimeAnalyzer</code></a> <span class="kind">class</span> </li>
+<li><a href="#UiEffectAnalyzer"><code>UiEffectAnalyzer</code></a> <span class="kind">class</span> Transitive UI-thread effect proof for <code>@ui</code> roots and interface callbacks.</li>
+<li><a href="#MustCloseSlot"><code>MustCloseSlot</code></a> <span class="kind">class</span> </li>
+<li><a href="#VerifiabilityAnalyzer"><code>VerifiabilityAnalyzer</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="RealtimeEvent">
+<h2><span class="kind">class</span> RealtimeEvent</h2>
+<pre class="signature"><code>class RealtimeEvent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeEvent.isEffect">
+<h3><span class="kind">field</span> RealtimeEvent.isEffect</h3>
+<pre class="signature"><code>public bool isEffect</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.target">
+<h3><span class="kind">field</span> RealtimeEvent.target</h3>
+<pre class="signature"><code>public string target</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.category">
+<h3><span class="kind">field</span> RealtimeEvent.category</h3>
+<pre class="signature"><code>public string category</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.operation">
+<h3><span class="kind">field</span> RealtimeEvent.operation</h3>
+<pre class="signature"><code>public string operation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.line">
+<h3><span class="kind">field</span> RealtimeEvent.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.col">
+<h3><span class="kind">field</span> RealtimeEvent.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeEvent.RealtimeEvent">
+<h3><span class="kind">constructor</span> RealtimeEvent.RealtimeEvent</h3>
+<pre class="signature"><code>public RealtimeEvent()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeCallable">
+<h2><span class="kind">class</span> RealtimeCallable</h2>
+<pre class="signature"><code>class RealtimeCallable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeCallable.key">
+<h3><span class="kind">field</span> RealtimeCallable.key</h3>
+<pre class="signature"><code>public string key</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.label">
+<h3><span class="kind">field</span> RealtimeCallable.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.owner">
+<h3><span class="kind">field</span> RealtimeCallable.owner</h3>
+<pre class="signature"><code>public string owner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.declaration">
+<h3><span class="kind">field</span> RealtimeCallable.declaration</h3>
+<pre class="signature"><code>public Node declaration</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.body">
+<h3><span class="kind">field</span> RealtimeCallable.body</h3>
+<pre class="signature"><code>public Node? body</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.variables">
+<h3><span class="kind">field</span> RealtimeCallable.variables</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt; variables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.localNames">
+<h3><span class="kind">field</span> RealtimeCallable.localNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; localNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.addressTakenNames">
+<h3><span class="kind">field</span> RealtimeCallable.addressTakenNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; addressTakenNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.events">
+<h3><span class="kind">field</span> RealtimeCallable.events</h3>
+<pre class="signature"><code>public Vector&lt;RealtimeEvent&gt; events</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.settled">
+<h3><span class="kind">field</span> RealtimeCallable.settled</h3>
+<pre class="signature"><code>public bool settled</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.displacedNames">
+<h3><span class="kind">field</span> RealtimeCallable.displacedNames</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; displacedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.displacedTypes">
+<h3><span class="kind">field</span> RealtimeCallable.displacedTypes</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; displacedTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.displacedPresent">
+<h3><span class="kind">field</span> RealtimeCallable.displacedPresent</h3>
+<pre class="signature"><code>private Vector&lt;bool&gt; displacedPresent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.scopeMarks">
+<h3><span class="kind">field</span> RealtimeCallable.scopeMarks</h3>
+<pre class="signature"><code>private Vector&lt;int&gt; scopeMarks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.RealtimeCallable">
+<h3><span class="kind">constructor</span> RealtimeCallable.RealtimeCallable</h3>
+<pre class="signature"><code>public RealtimeCallable(string key, string label, Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.enterScope">
+<h3><span class="kind">method</span> RealtimeCallable.enterScope</h3>
+<pre class="signature"><code>public void enterScope(Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.leaveScope">
+<h3><span class="kind">method</span> RealtimeCallable.leaveScope</h3>
+<pre class="signature"><code>public void leaveScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.openScope">
+<h3><span class="kind">method</span> RealtimeCallable.openScope</h3>
+<pre class="signature"><code>public void openScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.closeScope">
+<h3><span class="kind">method</span> RealtimeCallable.closeScope</h3>
+<pre class="signature"><code>public void closeScope()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallable.bindLocal">
+<h3><span class="kind">method</span> RealtimeCallable.bindLocal</h3>
+<pre class="signature"><code>public void bindLocal(string? name, Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeWitness">
+<h2><span class="kind">class</span> RealtimeWitness</h2>
+<pre class="signature"><code>class RealtimeWitness</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeWitness.category">
+<h3><span class="kind">field</span> RealtimeWitness.category</h3>
+<pre class="signature"><code>public string category</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeWitness.operation">
+<h3><span class="kind">field</span> RealtimeWitness.operation</h3>
+<pre class="signature"><code>public string operation</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeWitness.line">
+<h3><span class="kind">field</span> RealtimeWitness.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeWitness.col">
+<h3><span class="kind">field</span> RealtimeWitness.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeWitness.path">
+<h3><span class="kind">field</span> RealtimeWitness.path</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeWitness.RealtimeWitness">
+<h3><span class="kind">constructor</span> RealtimeWitness.RealtimeWitness</h3>
+<pre class="signature"><code>public RealtimeWitness()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeIntegralRange">
+<h2><span class="kind">class</span> RealtimeIntegralRange</h2>
+<pre class="signature"><code>class RealtimeIntegralRange</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeIntegralRange.valid">
+<h3><span class="kind">field</span> RealtimeIntegralRange.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.isSigned">
+<h3><span class="kind">field</span> RealtimeIntegralRange.isSigned</h3>
+<pre class="signature"><code>public bool isSigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.minSigned">
+<h3><span class="kind">field</span> RealtimeIntegralRange.minSigned</h3>
+<pre class="signature"><code>public long long minSigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.maxUnsigned">
+<h3><span class="kind">field</span> RealtimeIntegralRange.maxUnsigned</h3>
+<pre class="signature"><code>public unsigned long long maxUnsigned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.RealtimeIntegralRange">
+<h3><span class="kind">constructor</span> RealtimeIntegralRange.RealtimeIntegralRange</h3>
+<pre class="signature"><code>public RealtimeIntegralRange(bool valid = false, bool isSigned = false, long long minSigned = 0LL, unsigned long long maxUnsigned = 0ULL)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.forBase">
+<h3><span class="kind">method</span> RealtimeIntegralRange.forBase</h3>
+<pre class="signature"><code>class RealtimeIntegralRange forBase(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.containsUnsigned">
+<h3><span class="kind">method</span> RealtimeIntegralRange.containsUnsigned</h3>
+<pre class="signature"><code>class bool containsUnsigned(RealtimeIntegralRange range, unsigned long long value)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.exceedsMax">
+<h3><span class="kind">method</span> RealtimeIntegralRange.exceedsMax</h3>
+<pre class="signature"><code>class bool exceedsMax(RealtimeIntegralRange bound, RealtimeIntegralRange ind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeIntegralRange.belowMin">
+<h3><span class="kind">method</span> RealtimeIntegralRange.belowMin</h3>
+<pre class="signature"><code>class bool belowMin(RealtimeIntegralRange bound, RealtimeIntegralRange ind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeLoopProof">
+<h2><span class="kind">class</span> RealtimeLoopProof</h2>
+<pre class="signature"><code>class RealtimeLoopProof</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeLoopProof.valid">
+<h3><span class="kind">field</span> RealtimeLoopProof.valid</h3>
+<pre class="signature"><code>public bool valid</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopProof.induction">
+<h3><span class="kind">field</span> RealtimeLoopProof.induction</h3>
+<pre class="signature"><code>public string induction</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopProof.bound">
+<h3><span class="kind">field</span> RealtimeLoopProof.bound</h3>
+<pre class="signature"><code>public string bound</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopProof.inductionIndex">
+<h3><span class="kind">field</span> RealtimeLoopProof.inductionIndex</h3>
+<pre class="signature"><code>public int inductionIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopProof.stepIndex">
+<h3><span class="kind">field</span> RealtimeLoopProof.stepIndex</h3>
+<pre class="signature"><code>public int stepIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopProof.RealtimeLoopProof">
+<h3><span class="kind">constructor</span> RealtimeLoopProof.RealtimeLoopProof</h3>
+<pre class="signature"><code>public RealtimeLoopProof()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeLoopGuard">
+<h2><span class="kind">class</span> RealtimeLoopGuard</h2>
+<pre class="signature"><code>class RealtimeLoopGuard</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeLoopGuard.names">
+<h3><span class="kind">field</span> RealtimeLoopGuard.names</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopGuard.site">
+<h3><span class="kind">field</span> RealtimeLoopGuard.site</h3>
+<pre class="signature"><code>public Node site</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopGuard.violated">
+<h3><span class="kind">field</span> RealtimeLoopGuard.violated</h3>
+<pre class="signature"><code>public bool violated</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeLoopGuard.RealtimeLoopGuard">
+<h3><span class="kind">constructor</span> RealtimeLoopGuard.RealtimeLoopGuard</h3>
+<pre class="signature"><code>public RealtimeLoopGuard(Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents">
+<h2><span class="kind">class</span> RealtimeCallGraphComponents</h2>
+<pre class="signature"><code>class RealtimeCallGraphComponents</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeCallGraphComponents.callables">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.callables</h3>
+<pre class="signature"><code>private Map&lt;string, RealtimeCallable&gt; callables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.indexes">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.indexes</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; indexes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.lowLinks">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.lowLinks</h3>
+<pre class="signature"><code>private Map&lt;string, int&gt; lowLinks</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.onStack">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.onStack</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; onStack</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.stack">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.stack</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; stack</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.nextIndex">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.nextIndex</h3>
+<pre class="signature"><code>private int nextIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.recursive">
+<h3><span class="kind">field</span> RealtimeCallGraphComponents.recursive</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; recursive</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.RealtimeCallGraphComponents">
+<h3><span class="kind">constructor</span> RealtimeCallGraphComponents.RealtimeCallGraphComponents</h3>
+<pre class="signature"><code>public RealtimeCallGraphComponents(Map&lt;string, RealtimeCallable&gt; callables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.connect">
+<h3><span class="kind">method</span> RealtimeCallGraphComponents.connect</h3>
+<pre class="signature"><code>public void connect(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.lowerLink">
+<h3><span class="kind">method</span> RealtimeCallGraphComponents.lowerLink</h3>
+<pre class="signature"><code>private void lowerLink(string key, int candidate)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeCallGraphComponents.strongConnect">
+<h3><span class="kind">method</span> RealtimeCallGraphComponents.strongConnect</h3>
+<pre class="signature"><code>private void strongConnect(string key)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="RealtimeAnalyzer">
+<h2><span class="kind">class</span> RealtimeAnalyzer</h2>
+<pre class="signature"><code>class RealtimeAnalyzer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="RealtimeAnalyzer.program">
+<h3><span class="kind">field</span> RealtimeAnalyzer.program</h3>
+<pre class="signature"><code>private Node program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.analyzed">
+<h3><span class="kind">field</span> RealtimeAnalyzer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.hostedAbi">
+<h3><span class="kind">field</span> RealtimeAnalyzer.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.runtimeSymbols">
+<h3><span class="kind">field</span> RealtimeAnalyzer.runtimeSymbols</h3>
+<pre class="signature"><code>private SourceRuntimeSymbols runtimeSymbols</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.expressionTypes">
+<h3><span class="kind">field</span> RealtimeAnalyzer.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.callables">
+<h3><span class="kind">field</span> RealtimeAnalyzer.callables</h3>
+<pre class="signature"><code>private Map&lt;string, RealtimeCallable&gt; callables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.order">
+<h3><span class="kind">field</span> RealtimeAnalyzer.order</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; order</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.declarationKeys">
+<h3><span class="kind">field</span> RealtimeAnalyzer.declarationKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; declarationKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.propertyKeys">
+<h3><span class="kind">field</span> RealtimeAnalyzer.propertyKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; propertyKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.loopGuards">
+<h3><span class="kind">field</span> RealtimeAnalyzer.loopGuards</h3>
+<pre class="signature"><code>private Vector&lt;RealtimeLoopGuard&gt; loopGuards</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.jumpRoot">
+<h3><span class="kind">field</span> RealtimeAnalyzer.jumpRoot</h3>
+<pre class="signature"><code>private Node? jumpRoot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.jumpIndexes">
+<h3><span class="kind">field</span> RealtimeAnalyzer.jumpIndexes</h3>
+<pre class="signature"><code>private Map&lt;string, JumpScopeIndex&gt; jumpIndexes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.records">
+<h3><span class="kind">field</span> RealtimeAnalyzer.records</h3>
+<pre class="signature"><code>private IValidationRecords? records</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.indexOwner">
+<h3><span class="kind">field</span> RealtimeAnalyzer.indexOwner</h3>
+<pre class="signature"><code>private Node? indexOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.ownerOfCallable">
+<h3><span class="kind">field</span> RealtimeAnalyzer.ownerOfCallable</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; ownerOfCallable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.replays">
+<h3><span class="kind">field</span> RealtimeAnalyzer.replays</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;ValidationFact&gt;&gt; replays</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.externalBlockingEffects">
+<h3><span class="kind">field</span> RealtimeAnalyzer.externalBlockingEffects</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; externalBlockingEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.RealtimeAnalyzer">
+<h3><span class="kind">constructor</span> RealtimeAnalyzer.RealtimeAnalyzer</h3>
+<pre class="signature"><code>public RealtimeAnalyzer(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceRuntimeSymbols runtimeSymbols, ExpressionTypeResolver expressionTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.useRecords">
+<h3><span class="kind">method</span> RealtimeAnalyzer.useRecords</h3>
+<pre class="signature"><code>public void useRecords(IValidationRecords? records)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.configureExternalBlockingEffects">
+<h3><span class="kind">method</span> RealtimeAnalyzer.configureExternalBlockingEffects</h3>
+<pre class="signature"><code>public void configureExternalBlockingEffects(Map&lt;string, string&gt; effects)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.validate">
+<h3><span class="kind">method</span> RealtimeAnalyzer.validate</h3>
+<pre class="signature"><code>public void validate()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.indexCallables">
+<h3><span class="kind">method</span> RealtimeAnalyzer.indexCallables</h3>
+<pre class="signature"><code>private void indexCallables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.addPropertyCallable">
+<h3><span class="kind">method</span> RealtimeAnalyzer.addPropertyCallable</h3>
+<pre class="signature"><code>private void addPropertyCallable(string owner, Node declaration, string kind, Node? body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.addCallable">
+<h3><span class="kind">method</span> RealtimeAnalyzer.addCallable</h3>
+<pre class="signature"><code>private void addCallable(string key, string label, Node declaration, Node? body, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.collectLocals">
+<h3><span class="kind">method</span> RealtimeAnalyzer.collectLocals</h3>
+<pre class="signature"><code>private void collectLocals(Node? node, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.scanCallable">
+<h3><span class="kind">method</span> RealtimeAnalyzer.scanCallable</h3>
+<pre class="signature"><code>private void scanCallable(RealtimeCallable callable, Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.visit">
+<h3><span class="kind">method</span> RealtimeAnalyzer.visit</h3>
+<pre class="signature"><code>private void visit(Node? node, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.visitCFor">
+<h3><span class="kind">method</span> RealtimeAnalyzer.visitCFor</h3>
+<pre class="signature"><code>private void visitCFor(Node node, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.visitCallee">
+<h3><span class="kind">method</span> RealtimeAnalyzer.visitCallee</h3>
+<pre class="signature"><code>private void visitCallee(Node callee, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.collectChildren">
+<h3><span class="kind">method</span> RealtimeAnalyzer.collectChildren</h3>
+<pre class="signature"><code>private void collectChildren(Node node, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.dispatchChild">
+<h3><span class="kind">method</span> RealtimeAnalyzer.dispatchChild</h3>
+<pre class="signature"><code>private void dispatchChild(Node? node, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.dispatchVector">
+<h3><span class="kind">method</span> RealtimeAnalyzer.dispatchVector</h3>
+<pre class="signature"><code>private void dispatchVector(Vector&lt;Node&gt; nodes, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.directDeclaration">
+<h3><span class="kind">method</span> RealtimeAnalyzer.directDeclaration</h3>
+<pre class="signature"><code>private Node? directDeclaration(Node call, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.visitOmittedDefaults">
+<h3><span class="kind">method</span> RealtimeAnalyzer.visitOmittedDefaults</h3>
+<pre class="signature"><code>private void visitOmittedDefaults(Node call, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.callEvent">
+<h3><span class="kind">method</span> RealtimeAnalyzer.callEvent</h3>
+<pre class="signature"><code>private void callEvent(Node call, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.methodDeclaration">
+<h3><span class="kind">method</span> RealtimeAnalyzer.methodDeclaration</h3>
+<pre class="signature"><code>private Node? methodDeclaration(Node callee, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.propertyEvent">
+<h3><span class="kind">method</span> RealtimeAnalyzer.propertyEvent</h3>
+<pre class="signature"><code>private void propertyEvent(Node access, string kind, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.sourceCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.sourceCall</h3>
+<pre class="signature"><code>private void sourceCall(Node declaration, Node call, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.methodForType">
+<h3><span class="kind">method</span> RealtimeAnalyzer.methodForType</h3>
+<pre class="signature"><code>private Node? methodForType(Node? receiver, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.operatorEvent">
+<h3><span class="kind">method</span> RealtimeAnalyzer.operatorEvent</h3>
+<pre class="signature"><code>private bool operatorEvent(Node operand, string op, bool unary, Node site, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.indexEvent">
+<h3><span class="kind">method</span> RealtimeAnalyzer.indexEvent</h3>
+<pre class="signature"><code>private void indexEvent(Node index, string kind, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.iterationEvents">
+<h3><span class="kind">method</span> RealtimeAnalyzer.iterationEvents</h3>
+<pre class="signature"><code>private void iterationEvents(Node loop, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.forUpdateOperands">
+<h3><span class="kind">method</span> RealtimeAnalyzer.forUpdateOperands</h3>
+<pre class="signature"><code>class Vector&lt;Node&gt; forUpdateOperands(Node? update)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.canonicalCFor">
+<h3><span class="kind">method</span> RealtimeAnalyzer.canonicalCFor</h3>
+<pre class="signature"><code>private RealtimeLoopProof canonicalCFor(Node loop, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.canonicalInduction">
+<h3><span class="kind">method</span> RealtimeAnalyzer.canonicalInduction</h3>
+<pre class="signature"><code>private RealtimeLoopProof canonicalInduction(Node loop, RealtimeCallable callable, string name, Node bound, string direction)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.integralRange">
+<h3><span class="kind">method</span> RealtimeAnalyzer.integralRange</h3>
+<pre class="signature"><code>private RealtimeIntegralRange integralRange(Node? typeExpr, Map&lt;string, bool&gt; seen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.integralScalar">
+<h3><span class="kind">method</span> RealtimeAnalyzer.integralScalar</h3>
+<pre class="signature"><code>private bool integralScalar(Node? typeExpr, Map&lt;string, bool&gt; seen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.guardMutation">
+<h3><span class="kind">method</span> RealtimeAnalyzer.guardMutation</h3>
+<pre class="signature"><code>private void guardMutation(Node? expression, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.guardMutationName">
+<h3><span class="kind">method</span> RealtimeAnalyzer.guardMutationName</h3>
+<pre class="signature"><code>private void guardMutationName(string name, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.valueEffect">
+<h3><span class="kind">method</span> RealtimeAnalyzer.valueEffect</h3>
+<pre class="signature"><code>private void valueEffect(Node expression, string operation, Node? fallback, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.valueCategory">
+<h3><span class="kind">method</span> RealtimeAnalyzer.valueCategory</h3>
+<pre class="signature"><code>private string valueCategory(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.collectionType">
+<h3><span class="kind">method</span> RealtimeAnalyzer.collectionType</h3>
+<pre class="signature"><code>private bool collectionType(string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.allocationCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.allocationCall</h3>
+<pre class="signature"><code>private bool allocationCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.lockCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.lockCall</h3>
+<pre class="signature"><code>private bool lockCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.logCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.logCall</h3>
+<pre class="signature"><code>private bool logCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.blockingCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.blockingCall</h3>
+<pre class="signature"><code>private bool blockingCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.ioCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.ioCall</h3>
+<pre class="signature"><code>private bool ioCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.externalCall">
+<h3><span class="kind">method</span> RealtimeAnalyzer.externalCall</h3>
+<pre class="signature"><code>private void externalCall(string name, Node call, RealtimeCallable callable, bool reviewedNative = false)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.catalogCategory">
+<h3><span class="kind">method</span> RealtimeAnalyzer.catalogCategory</h3>
+<pre class="signature"><code>private string catalogCategory(string effect)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.managedType">
+<h3><span class="kind">method</span> RealtimeAnalyzer.managedType</h3>
+<pre class="signature"><code>private bool managedType(Node? typeExpr, Map&lt;string, bool&gt; seen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.nextSeen">
+<h3><span class="kind">method</span> RealtimeAnalyzer.nextSeen</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; nextSeen(Map&lt;string, bool&gt; seen, string base)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.effect">
+<h3><span class="kind">method</span> RealtimeAnalyzer.effect</h3>
+<pre class="signature"><code>private void effect(RealtimeCallable callable, string category, string operation, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.edge">
+<h3><span class="kind">method</span> RealtimeAnalyzer.edge</h3>
+<pre class="signature"><code>private void edge(RealtimeCallable callable, string target, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.installReplays">
+<h3><span class="kind">method</span> RealtimeAnalyzer.installReplays</h3>
+<pre class="signature"><code>private void installReplays()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.replayMismatch">
+<h3><span class="kind">method</span> RealtimeAnalyzer.replayMismatch</h3>
+<pre class="signature"><code>private void replayMismatch(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.beginJournal">
+<h3><span class="kind">method</span> RealtimeAnalyzer.beginJournal</h3>
+<pre class="signature"><code>private ValidationJournal? beginJournal(Node declaration)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.endJournal">
+<h3><span class="kind">method</span> RealtimeAnalyzer.endJournal</h3>
+<pre class="signature"><code>private void endJournal(Node? declaration, ValidationJournal? journal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.unsafeFixedPoint">
+<h3><span class="kind">method</span> RealtimeAnalyzer.unsafeFixedPoint</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unsafeFixedPoint()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.recursiveCallables">
+<h3><span class="kind">method</span> RealtimeAnalyzer.recursiveCallables</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; recursiveCallables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.firstWitness">
+<h3><span class="kind">method</span> RealtimeAnalyzer.firstWitness</h3>
+<pre class="signature"><code>private RealtimeWitness? firstWitness(string key, Map&lt;string, bool&gt; unsafe, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="RealtimeAnalyzer.fail">
+<h3><span class="kind">method</span> RealtimeAnalyzer.fail</h3>
+<pre class="signature"><code>private void fail(RealtimeCallable root, RealtimeWitness witness)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="UiEffectAnalyzer">
+<h2><span class="kind">class</span> UiEffectAnalyzer</h2>
+<pre class="signature"><code>class UiEffectAnalyzer</code></pre>
+<p>Transitive UI-thread effect proof for <code>@ui</code> roots and interface callbacks.</p>
+<section class="symbol" id="UiEffectAnalyzer.program">
+<h3><span class="kind">field</span> UiEffectAnalyzer.program</h3>
+<pre class="signature"><code>private Node program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.analyzed">
+<h3><span class="kind">field</span> UiEffectAnalyzer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.expressionTypes">
+<h3><span class="kind">field</span> UiEffectAnalyzer.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.callables">
+<h3><span class="kind">field</span> UiEffectAnalyzer.callables</h3>
+<pre class="signature"><code>private Map&lt;string, RealtimeCallable&gt; callables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.order">
+<h3><span class="kind">field</span> UiEffectAnalyzer.order</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; order</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.declarationKeys">
+<h3><span class="kind">field</span> UiEffectAnalyzer.declarationKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; declarationKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.propertyKeys">
+<h3><span class="kind">field</span> UiEffectAnalyzer.propertyKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; propertyKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.uiRoots">
+<h3><span class="kind">field</span> UiEffectAnalyzer.uiRoots</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; uiRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.interfaceUiMethods">
+<h3><span class="kind">field</span> UiEffectAnalyzer.interfaceUiMethods</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; interfaceUiMethods</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.interfaceImplementors">
+<h3><span class="kind">field</span> UiEffectAnalyzer.interfaceImplementors</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; interfaceImplementors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.overrideImplementors">
+<h3><span class="kind">field</span> UiEffectAnalyzer.overrideImplementors</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; overrideImplementors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.currentOwner">
+<h3><span class="kind">field</span> UiEffectAnalyzer.currentOwner</h3>
+<pre class="signature"><code>private string currentOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.externalBlockingEffects">
+<h3><span class="kind">field</span> UiEffectAnalyzer.externalBlockingEffects</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; externalBlockingEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.UiEffectAnalyzer">
+<h3><span class="kind">constructor</span> UiEffectAnalyzer.UiEffectAnalyzer</h3>
+<pre class="signature"><code>public UiEffectAnalyzer(Node program, Analyzed analyzed, ExpressionTypeResolver expressionTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.validate">
+<h3><span class="kind">method</span> UiEffectAnalyzer.validate</h3>
+<pre class="signature"><code>public void validate(bool reportEscapes, bool warnUnmarkedBlocking, bool errorUnmarkedBlocking, Map&lt;string, bool&gt; exportedPackageFiles, bool collectBlockingEffects, Map&lt;string, string&gt; externalEffects)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.isUserSourceNode">
+<h3><span class="kind">method</span> UiEffectAnalyzer.isUserSourceNode</h3>
+<pre class="signature"><code>private bool isUserSourceNode(Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.reportUiEscapes">
+<h3><span class="kind">method</span> UiEffectAnalyzer.reportUiEscapes</h3>
+<pre class="signature"><code>private void reportUiEscapes()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.collectInterfaceUiMethods">
+<h3><span class="kind">method</span> UiEffectAnalyzer.collectInterfaceUiMethods</h3>
+<pre class="signature"><code>private void collectInterfaceUiMethods()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.classInterfaces">
+<h3><span class="kind">method</span> UiEffectAnalyzer.classInterfaces</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; classInterfaces(string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.classMethodIsUiRoot">
+<h3><span class="kind">method</span> UiEffectAnalyzer.classMethodIsUiRoot</h3>
+<pre class="signature"><code>private bool classMethodIsUiRoot(string className, Node member)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.hasUiRoot">
+<h3><span class="kind">method</span> UiEffectAnalyzer.hasUiRoot</h3>
+<pre class="signature"><code>private bool hasUiRoot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.indexCallables">
+<h3><span class="kind">method</span> UiEffectAnalyzer.indexCallables</h3>
+<pre class="signature"><code>private void indexCallables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.addCallable">
+<h3><span class="kind">method</span> UiEffectAnalyzer.addCallable</h3>
+<pre class="signature"><code>private void addCallable(string key, string label, Node declaration, Node? body, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.indexDispatchTables">
+<h3><span class="kind">method</span> UiEffectAnalyzer.indexDispatchTables</h3>
+<pre class="signature"><code>private void indexDispatchTables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.scanCallable">
+<h3><span class="kind">method</span> UiEffectAnalyzer.scanCallable</h3>
+<pre class="signature"><code>private void scanCallable(RealtimeCallable callable, Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.collectLocals">
+<h3><span class="kind">method</span> UiEffectAnalyzer.collectLocals</h3>
+<pre class="signature"><code>private void collectLocals(Node? node, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.visit">
+<h3><span class="kind">method</span> UiEffectAnalyzer.visit</h3>
+<pre class="signature"><code>private void visit(Node? node, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.visitCallee">
+<h3><span class="kind">method</span> UiEffectAnalyzer.visitCallee</h3>
+<pre class="signature"><code>private void visitCallee(Node callee, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.forInElementType">
+<h3><span class="kind">method</span> UiEffectAnalyzer.forInElementType</h3>
+<pre class="signature"><code>private Node? forInElementType(Node? iterableType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.forInValueType">
+<h3><span class="kind">method</span> UiEffectAnalyzer.forInValueType</h3>
+<pre class="signature"><code>private Node? forInValueType(Node? iterableType)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.callEvent">
+<h3><span class="kind">method</span> UiEffectAnalyzer.callEvent</h3>
+<pre class="signature"><code>private void callEvent(Node call, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.sourceCall">
+<h3><span class="kind">method</span> UiEffectAnalyzer.sourceCall</h3>
+<pre class="signature"><code>private void sourceCall(Node declaration, Node call, RealtimeCallable callable, string owner = &quot;&quot;)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.propertyEvent">
+<h3><span class="kind">method</span> UiEffectAnalyzer.propertyEvent</h3>
+<pre class="signature"><code>private void propertyEvent(Node access, string kind, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.externalUiCategory">
+<h3><span class="kind">method</span> UiEffectAnalyzer.externalUiCategory</h3>
+<pre class="signature"><code>private class string externalUiCategory(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.externalCall">
+<h3><span class="kind">method</span> UiEffectAnalyzer.externalCall</h3>
+<pre class="signature"><code>private void externalCall(string name, Node site, RealtimeCallable callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.edge">
+<h3><span class="kind">method</span> UiEffectAnalyzer.edge</h3>
+<pre class="signature"><code>private void edge(RealtimeCallable callable, string target, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.effect">
+<h3><span class="kind">method</span> UiEffectAnalyzer.effect</h3>
+<pre class="signature"><code>private void effect(RealtimeCallable callable, string category, string operation, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.walkChildren">
+<h3><span class="kind">method</span> UiEffectAnalyzer.walkChildren</h3>
+<pre class="signature"><code>private void walkChildren(Node node, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.dispatchChild">
+<h3><span class="kind">method</span> UiEffectAnalyzer.dispatchChild</h3>
+<pre class="signature"><code>private void dispatchChild(Node? node, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.dispatchVector">
+<h3><span class="kind">method</span> UiEffectAnalyzer.dispatchVector</h3>
+<pre class="signature"><code>private void dispatchVector(Vector&lt;Node&gt; nodes, RealtimeCallable callable, bool collecting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.unsafeFixedPoint">
+<h3><span class="kind">method</span> UiEffectAnalyzer.unsafeFixedPoint</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unsafeFixedPoint()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.firstWitness">
+<h3><span class="kind">method</span> UiEffectAnalyzer.firstWitness</h3>
+<pre class="signature"><code>private RealtimeWitness? firstWitness(string key, Map&lt;string, bool&gt; unsafe, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.callableCustomTags">
+<h3><span class="kind">method</span> UiEffectAnalyzer.callableCustomTags</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; callableCustomTags(RealtimeCallable callable, Map&lt;string, Map&lt;string, bool&gt;&gt; classDecorators)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.findTagPath">
+<h3><span class="kind">method</span> UiEffectAnalyzer.findTagPath</h3>
+<pre class="signature"><code>private string findTagPath(string rootKey, string wantTag, Map&lt;string, Map&lt;string, bool&gt;&gt; callableTags, string* outTargetLabel)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.findCategoryPath">
+<h3><span class="kind">method</span> UiEffectAnalyzer.findCategoryPath</h3>
+<pre class="signature"><code>private RealtimeEvent? findCategoryPath(string rootKey, string wantCat, string* outPath)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.checkCustomEffects">
+<h3><span class="kind">method</span> UiEffectAnalyzer.checkCustomEffects</h3>
+<pre class="signature"><code>private void checkCustomEffects(Map&lt;string, bool&gt; unsafe)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.fail">
+<h3><span class="kind">method</span> UiEffectAnalyzer.fail</h3>
+<pre class="signature"><code>private void fail(RealtimeCallable root, RealtimeWitness witness)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.isExportedPackageNode">
+<h3><span class="kind">method</span> UiEffectAnalyzer.isExportedPackageNode</h3>
+<pre class="signature"><code>private bool isExportedPackageNode(Node node, Map&lt;string, bool&gt; exportedPackageFiles)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="UiEffectAnalyzer.reportUnmarkedBlocking">
+<h3><span class="kind">method</span> UiEffectAnalyzer.reportUnmarkedBlocking</h3>
+<pre class="signature"><code>private void reportUnmarkedBlocking(Map&lt;string, bool&gt; unsafe, Map&lt;string, bool&gt; exportedPackageFiles, bool asError)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="MustCloseSlot">
+<h2><span class="kind">class</span> MustCloseSlot</h2>
+<pre class="signature"><code>class MustCloseSlot</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="MustCloseSlot.className">
+<h3><span class="kind">field</span> MustCloseSlot.className</h3>
+<pre class="signature"><code>public string className</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MustCloseSlot.line">
+<h3><span class="kind">field</span> MustCloseSlot.line</h3>
+<pre class="signature"><code>public int line</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MustCloseSlot.col">
+<h3><span class="kind">field</span> MustCloseSlot.col</h3>
+<pre class="signature"><code>public int col</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MustCloseSlot.MustCloseSlot">
+<h3><span class="kind">constructor</span> MustCloseSlot.MustCloseSlot</h3>
+<pre class="signature"><code>public MustCloseSlot(string className, int line, int col)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer">
+<h2><span class="kind">class</span> VerifiabilityAnalyzer</h2>
+<pre class="signature"><code>class VerifiabilityAnalyzer</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="VerifiabilityAnalyzer.program">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.program</h3>
+<pre class="signature"><code>private Node program</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.analyzed">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.analyzed</h3>
+<pre class="signature"><code>private Analyzed analyzed</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.expressionTypes">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.expressionTypes</h3>
+<pre class="signature"><code>private ExpressionTypeResolver expressionTypes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.callables">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.callables</h3>
+<pre class="signature"><code>private Map&lt;string, RealtimeCallable&gt; callables</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.order">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.order</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; order</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.declarationKeys">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.declarationKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; declarationKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.propertyKeys">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.propertyKeys</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; propertyKeys</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.interfaceImplementors">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.interfaceImplementors</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; interfaceImplementors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.overrideImplementors">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.overrideImplementors</h3>
+<pre class="signature"><code>private Map&lt;string, Vector&lt;string&gt;&gt; overrideImplementors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.nothrowRoots">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.nothrowRoots</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; nothrowRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.noallocRoots">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.noallocRoots</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; noallocRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.allocArenaRoots">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.allocArenaRoots</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; allocArenaRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mustCloseClasses">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.mustCloseClasses</h3>
+<pre class="signature"><code>private Map&lt;string, Map&lt;string, bool&gt;&gt; mustCloseClasses</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.consumingParams">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.consumingParams</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; consumingParams</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.borrowingReturns">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.borrowingReturns</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; borrowingReturns</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.currentOwner">
+<h3><span class="kind">field</span> VerifiabilityAnalyzer.currentOwner</h3>
+<pre class="signature"><code>private string currentOwner</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.VerifiabilityAnalyzer">
+<h3><span class="kind">constructor</span> VerifiabilityAnalyzer.VerifiabilityAnalyzer</h3>
+<pre class="signature"><code>public VerifiabilityAnalyzer(Node program, Analyzed analyzed, ExpressionTypeResolver expressionTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isHeapCall">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isHeapCall</h3>
+<pre class="signature"><code>private class bool isHeapCall(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isStringAllocMethod">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isStringAllocMethod</h3>
+<pre class="signature"><code>private class bool isStringAllocMethod(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isCollectionAllocType">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isCollectionAllocType</h3>
+<pre class="signature"><code>private class bool isCollectionAllocType(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isCollectionAllocMethod">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isCollectionAllocMethod</h3>
+<pre class="signature"><code>private class bool isCollectionAllocMethod(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isArenaExemptType">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isArenaExemptType</h3>
+<pre class="signature"><code>private class bool isArenaExemptType(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.isStorageMethod">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.isStorageMethod</h3>
+<pre class="signature"><code>private class bool isStorageMethod(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.defaultCloseMethods">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.defaultCloseMethods</h3>
+<pre class="signature"><code>private class Map&lt;string, bool&gt; defaultCloseMethods()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.validate">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.validate</h3>
+<pre class="signature"><code>public void validate()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.collectMustCloseClasses">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.collectMustCloseClasses</h3>
+<pre class="signature"><code>private void collectMustCloseClasses()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.hasEffectRoots">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.hasEffectRoots</h3>
+<pre class="signature"><code>private void hasEffectRoots(bool* outNt, bool* outNa, bool* outAa)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.indexCallables">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.indexCallables</h3>
+<pre class="signature"><code>private void indexCallables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.addCallable">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.addCallable</h3>
+<pre class="signature"><code>private void addCallable(string key, string label, Node declaration, Node? body, string owner)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.classInterfaces">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.classInterfaces</h3>
+<pre class="signature"><code>private Vector&lt;string&gt; classInterfaces(string className)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.indexDispatchTables">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.indexDispatchTables</h3>
+<pre class="signature"><code>private void indexDispatchTables()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.resetEvents">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.resetEvents</h3>
+<pre class="signature"><code>private void resetEvents()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.ownerOf">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.ownerOf</h3>
+<pre class="signature"><code>private string ownerOf(RealtimeCallable c)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.addEdge">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.addEdge</h3>
+<pre class="signature"><code>private void addEdge(RealtimeCallable c, string target, Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.addEffect">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.addEffect</h3>
+<pre class="signature"><code>private void addEffect(RealtimeCallable c, string category, string operation, Node node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.resolveCallEdges">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.resolveCallEdges</h3>
+<pre class="signature"><code>private void resolveCallEdges(RealtimeCallable c, Node call, bool arenaAllowed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.resolvePropertyEdge">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.resolvePropertyEdge</h3>
+<pre class="signature"><code>private void resolvePropertyEdge(RealtimeCallable c, Node access, string kind)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.unsafeFixedPoint">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.unsafeFixedPoint</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; unsafeFixedPoint()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.firstWitness">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.firstWitness</h3>
+<pre class="signature"><code>private RealtimeWitness? firstWitness(string key, Map&lt;string, bool&gt; unsafe, Map&lt;string, bool&gt; visiting)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.witnessPath">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.witnessPath</h3>
+<pre class="signature"><code>private string witnessPath(RealtimeCallable root, RealtimeWitness witness)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.checkNothrow">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.checkNothrow</h3>
+<pre class="signature"><code>private void checkNothrow(Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.scanNothrowNode">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.scanNothrowNode</h3>
+<pre class="signature"><code>private void scanNothrowNode(RealtimeCallable c, Node? node, int catchDepth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.checkAlloc">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.checkAlloc</h3>
+<pre class="signature"><code>private void checkAlloc(bool arenaAllowed, Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.scanAllocNode">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.scanAllocNode</h3>
+<pre class="signature"><code>private void scanAllocNode(RealtimeCallable c, Node? node, bool arenaAllowed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.checkMustClose">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.checkMustClose</h3>
+<pre class="signature"><code>private void checkMustClose(Map&lt;string, Node&gt; sharedGlobals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.computeConsumingParams">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.computeConsumingParams</h3>
+<pre class="signature"><code>private void computeConsumingParams()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcFindConsumedParams">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcFindConsumedParams</h3>
+<pre class="signature"><code>private void mcFindConsumedParams(Node? node, Map&lt;string, int&gt; paramIdx, Map&lt;string, string&gt; paramCls, Map&lt;int, bool&gt; consumed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcCollectReturnedParamNames">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcCollectReturnedParamNames</h3>
+<pre class="signature"><code>private void mcCollectReturnedParamNames(Node? expr, Map&lt;string, int&gt; paramIdx, Map&lt;int, bool&gt; consumed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcResolveCalleeKey">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcResolveCalleeKey</h3>
+<pre class="signature"><code>private string mcResolveCalleeKey(RealtimeCallable c, Node call)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcUnwrapCast">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcUnwrapCast</h3>
+<pre class="signature"><code>private class Node? mcUnwrapCast(Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.computeBorrowingReturns">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.computeBorrowingReturns</h3>
+<pre class="signature"><code>private void computeBorrowingReturns()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcFindClosedFields">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcFindClosedFields</h3>
+<pre class="signature"><code>private void mcFindClosedFields(Node? node, Map&lt;string, string&gt; fieldTypes, Map&lt;string, string&gt; aliases, Map&lt;string, bool&gt; ownedTypes)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcIsBorrowedExpr">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcIsBorrowedExpr</h3>
+<pre class="signature"><code>private bool mcIsBorrowedExpr(RealtimeCallable c, Node? expr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcTransferReturnExpr">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcTransferReturnExpr</h3>
+<pre class="signature"><code>private class void mcTransferReturnExpr(Node? expr, Map&lt;string, MustCloseSlot&gt; openVars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcNullNarrow">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcNullNarrow</h3>
+<pre class="signature"><code>private class void mcNullNarrow(Node? condition, Map&lt;string, MustCloseSlot&gt; thenOpen, Map&lt;string, MustCloseSlot&gt; elseOpen)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.copyBoolSet">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.copyBoolSet</h3>
+<pre class="signature"><code>private class Map&lt;string, bool&gt; copyBoolSet(Map&lt;string, bool&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.copySlots">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.copySlots</h3>
+<pre class="signature"><code>private class Map&lt;string, MustCloseSlot&gt; copySlots(Map&lt;string, MustCloseSlot&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.replaceSlots">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.replaceSlots</h3>
+<pre class="signature"><code>private class void replaceSlots(Map&lt;string, MustCloseSlot&gt; dst, Map&lt;string, MustCloseSlot&gt; src)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mergeSlots">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mergeSlots</h3>
+<pre class="signature"><code>private class void mergeSlots(Map&lt;string, MustCloseSlot&gt; dst, Map&lt;string, MustCloseSlot&gt; extra)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcCoveredByFinally">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcCoveredByFinally</h3>
+<pre class="signature"><code>private bool mcCoveredByFinally(string name, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcReportOne">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcReportOne</h3>
+<pre class="signature"><code>private void mcReportOne(string name, MustCloseSlot slot, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack, int exitLine, int exitCol, Map&lt;string, bool&gt; reported)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcReportLeaks">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcReportLeaks</h3>
+<pre class="signature"><code>private void mcReportLeaks(Map&lt;string, MustCloseSlot&gt; openVars, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack, int exitLine, int exitCol, Map&lt;string, bool&gt; reported, Map&lt;string, bool&gt; skipNames)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcClassForDecl">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcClassForDecl</h3>
+<pre class="signature"><code>private string mcClassForDecl(RealtimeCallable c, Node stmt)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcCollectCloses">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcCollectCloses</h3>
+<pre class="signature"><code>private void mcCollectCloses(RealtimeCallable c, Node? node, Map&lt;string, bool&gt; out)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcScanExpr">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcScanExpr</h3>
+<pre class="signature"><code>private void mcScanExpr(RealtimeCallable c, Node? expr, Map&lt;string, MustCloseSlot&gt; openVars, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack, Map&lt;string, bool&gt; reported)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcStmt">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcStmt</h3>
+<pre class="signature"><code>private bool mcStmt(RealtimeCallable c, Node? stmt, Map&lt;string, MustCloseSlot&gt; openVars, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack, Map&lt;string, bool&gt; reported, Map&lt;string, bool&gt; catchVisible)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="VerifiabilityAnalyzer.mcBlock">
+<h3><span class="kind">method</span> VerifiabilityAnalyzer.mcBlock</h3>
+<pre class="signature"><code>private bool mcBlock(RealtimeCallable c, Node? block, Map&lt;string, MustCloseSlot&gt; openVars, Vector&lt;Map&lt;string, bool&gt;&gt; finallyStack, Map&lt;string, bool&gt; reported, Map&lt;string, bool&gt; catchVisible)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

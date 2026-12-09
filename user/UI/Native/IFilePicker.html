@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFilePicker · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>IFilePicker</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.IFilePicker;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Models native open and save requests, filters and multiple selection.</p>
+<ul class="contents">
+<li><a href="#FilePickerMode"><code>FilePickerMode</code></a> <span class="kind">enum</span> Selects an open or save operation and the kinds of paths the dialog accepts.</li>
+<li><a href="#FilePickerFilter"><code>FilePickerFilter</code></a> <span class="kind">class</span> Named group of filename extensions offered by a native file chooser.</li>
+<li><a href="#FilePickerRequest"><code>FilePickerRequest</code></a> <span class="kind">class</span> Dialog title, initial location, selection mode and file filters for a native file chooser.</li>
+<li><a href="#IFilePickerHandler"><code>IFilePickerHandler</code></a> <span class="kind">interface</span> Receives the result of an asynchronous native file chooser on the UI executor.</li>
+<li><a href="#IFilePicker"><code>IFilePicker</code></a> <span class="kind">interface</span> Presents a file or directory chooser through the selected native provider.</li>
+</ul>
+<section class="symbol" id="FilePickerMode">
+<h2><span class="kind">enum</span> FilePickerMode</h2>
+<pre class="signature"><code>enum FilePickerMode</code></pre>
+<p>Selects an open or save operation and the kinds of paths the dialog accepts.</p>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_OPEN_FILE">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_OPEN_FILE</h3>
+<pre class="signature"><code>FILE_PICKER_OPEN_FILE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_OPEN_FILES">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_OPEN_FILES</h3>
+<pre class="signature"><code>FILE_PICKER_OPEN_FILES = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_OPEN_DIRECTORY">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_OPEN_DIRECTORY</h3>
+<pre class="signature"><code>FILE_PICKER_OPEN_DIRECTORY = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_OPEN_DIRECTORIES">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_OPEN_DIRECTORIES</h3>
+<pre class="signature"><code>FILE_PICKER_OPEN_DIRECTORIES = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_OPEN_FILES_AND_DIRECTORIES">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_OPEN_FILES_AND_DIRECTORIES</h3>
+<pre class="signature"><code>FILE_PICKER_OPEN_FILES_AND_DIRECTORIES = 5</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="FilePickerMode.FILE_PICKER_SAVE_FILE">
+<h3><span class="kind">value</span> FilePickerMode.FILE_PICKER_SAVE_FILE</h3>
+<pre class="signature"><code>FILE_PICKER_SAVE_FILE = 6</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="FilePickerFilter">
+<h2><span class="kind">class</span> FilePickerFilter</h2>
+<pre class="signature"><code>class FilePickerFilter</code></pre>
+<p>Named group of filename extensions offered by a native file chooser.</p>
+<section class="symbol" id="FilePickerFilter.label">
+<h3><span class="kind">field</span> FilePickerFilter.label</h3>
+<pre class="signature"><code>public string label</code></pre>
+<p>Human-readable text shown for this item.</p>
+</section>
+<section class="symbol" id="FilePickerFilter.extensions">
+<h3><span class="kind">field</span> FilePickerFilter.extensions</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; extensions</code></pre>
+<p>Filename extensions accepted by this filter.</p>
+</section>
+<section class="symbol" id="FilePickerFilter.FilePickerFilter">
+<h3><span class="kind">constructor</span> FilePickerFilter.FilePickerFilter</h3>
+<pre class="signature"><code>public FilePickerFilter(string label, Vector&lt;string&gt; extensions)</code></pre>
+<p>Groups filename extensions under a visible chooser label.</p>
+</section>
+<section class="symbol" id="FilePickerFilter.isValidExtension">
+<h3><span class="kind">method</span> FilePickerFilter.isValidExtension</h3>
+<pre class="signature"><code>class bool isValidExtension(string extension)</code></pre>
+<p>Each extension is a bare filename suffix without dots, wildcards, or separators (for example &quot;raw&quot;, &quot;qcow2&quot;, &quot;png&quot;).</p>
+</section>
+<section class="symbol" id="FilePickerFilter.isValid">
+<h3><span class="kind">method</span> FilePickerFilter.isValid</h3>
+<pre class="signature"><code>public bool isValid()</code></pre>
+<p>Checks the filter label and each accepted extension.</p>
+</section>
+</section>
+<section class="symbol" id="FilePickerRequest">
+<h2><span class="kind">class</span> FilePickerRequest</h2>
+<pre class="signature"><code>class FilePickerRequest</code></pre>
+<p>Dialog title, initial location, selection mode and file filters for a native file chooser.</p>
+<h4>Example: Restrict an open dialog to image files</h4>
+<pre class="example"><code>import Library.UI.Native.IFilePicker;
+
+var images = FilePickerFilter(&quot;Images&quot;, [&quot;png&quot;, &quot;jpg&quot;]);
+var open = FilePickerRequest.openFiles(&quot;Choose images&quot;, &quot;&quot;, [images]);
+if (!open.isValid() || !open.allowsMultiple()) { return 1; }</code></pre>
+<section class="symbol" id="FilePickerRequest.title">
+<h3><span class="kind">field</span> FilePickerRequest.title</h3>
+<pre class="signature"><code>public string title</code></pre>
+<p>Title shown to the user.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.mode">
+<h3><span class="kind">field</span> FilePickerRequest.mode</h3>
+<pre class="signature"><code>public FilePickerMode mode</code></pre>
+<p>Mode selected for this operation.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.initialDirectory">
+<h3><span class="kind">field</span> FilePickerRequest.initialDirectory</h3>
+<pre class="signature"><code>public string initialDirectory</code></pre>
+<p>Directory in which the chooser should initially open.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.defaultName">
+<h3><span class="kind">field</span> FilePickerRequest.defaultName</h3>
+<pre class="signature"><code>public string defaultName</code></pre>
+<p>Suggested filename for a save operation.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.filters">
+<h3><span class="kind">field</span> FilePickerRequest.filters</h3>
+<pre class="signature"><code>public Vector&lt;FilePickerFilter&gt; filters</code></pre>
+<p>File types available to the chooser.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.canCreateDirectories">
+<h3><span class="kind">field</span> FilePickerRequest.canCreateDirectories</h3>
+<pre class="signature"><code>public bool canCreateDirectories</code></pre>
+<p>Whether the chooser may offer directory creation.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.FilePickerRequest">
+<h3><span class="kind">constructor</span> FilePickerRequest.FilePickerRequest</h3>
+<pre class="signature"><code>public FilePickerRequest(string title, FilePickerMode mode = FILE_PICKER_OPEN_FILE, string initialDirectory = &quot;&quot;, string defaultName = &quot;&quot;, Vector&lt;FilePickerFilter&gt;? filters = null, bool canCreateDirectories = true)</code></pre>
+<p>Builds a chooser request with its mode, location, default name, filters and directory-creation policy.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.openFile">
+<h3><span class="kind">method</span> FilePickerRequest.openFile</h3>
+<pre class="signature"><code>class FilePickerRequest openFile(string title, string initialDirectory = &quot;&quot;, Vector&lt;FilePickerFilter&gt;? filters = null)</code></pre>
+<p>Creates a request to open one existing file.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.openFiles">
+<h3><span class="kind">method</span> FilePickerRequest.openFiles</h3>
+<pre class="signature"><code>class FilePickerRequest openFiles(string title, string initialDirectory = &quot;&quot;, Vector&lt;FilePickerFilter&gt;? filters = null)</code></pre>
+<p>Creates a request that allows several existing files to be selected.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>initialDirectory</code></dt><dd>starting directory, or an empty string for the provider default</dd>
+<dt><code>filters</code></dt><dd>optional named groups of bare filename extensions</dd>
+</dl>
+<h4>Returns</h4>
+<p>an open-dialog request that accepts several files</p>
+</section>
+<section class="symbol" id="FilePickerRequest.openDirectory">
+<h3><span class="kind">method</span> FilePickerRequest.openDirectory</h3>
+<pre class="signature"><code>class FilePickerRequest openDirectory(string title, string initialDirectory = &quot;&quot;, bool canCreateDirectories = true)</code></pre>
+<p>Creates a request to choose one directory.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.openDirectories">
+<h3><span class="kind">method</span> FilePickerRequest.openDirectories</h3>
+<pre class="signature"><code>class FilePickerRequest openDirectories(string title, string initialDirectory = &quot;&quot;, bool canCreateDirectories = true)</code></pre>
+<p>Creates a request to choose several directories.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.openFilesAndDirectories">
+<h3><span class="kind">method</span> FilePickerRequest.openFilesAndDirectories</h3>
+<pre class="signature"><code>class FilePickerRequest openFilesAndDirectories(string title, string initialDirectory = &quot;&quot;, Vector&lt;FilePickerFilter&gt;? filters = null, bool canCreateDirectories = true)</code></pre>
+<p>Creates a request that accepts both files and directories.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.saveFile">
+<h3><span class="kind">method</span> FilePickerRequest.saveFile</h3>
+<pre class="signature"><code>class FilePickerRequest saveFile(string title, string defaultName = &quot;&quot;, string initialDirectory = &quot;&quot;, Vector&lt;FilePickerFilter&gt;? filters = null, bool canCreateDirectories = true)</code></pre>
+<p>Creates a save dialog request with a suggested filename.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.allowsMultiple">
+<h3><span class="kind">method</span> FilePickerRequest.allowsMultiple</h3>
+<pre class="signature"><code>public bool allowsMultiple()</code></pre>
+<p>Reports whether the request permits more than one selected path.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.choosesDirectories">
+<h3><span class="kind">method</span> FilePickerRequest.choosesDirectories</h3>
+<pre class="signature"><code>public bool choosesDirectories()</code></pre>
+<p>Reports whether the request permits directory selection.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.choosesFiles">
+<h3><span class="kind">method</span> FilePickerRequest.choosesFiles</h3>
+<pre class="signature"><code>public bool choosesFiles()</code></pre>
+<p>Reports whether the request permits file selection.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.isSave">
+<h3><span class="kind">method</span> FilePickerRequest.isSave</h3>
+<pre class="signature"><code>public bool isSave()</code></pre>
+<p>Reports whether the requested operation is a save dialog.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.encodedFilters">
+<h3><span class="kind">method</span> FilePickerRequest.encodedFilters</h3>
+<pre class="signature"><code>public string encodedFilters()</code></pre>
+<p>Wire encoding shared across native C/ObjC/JNI bridges: one &quot;label\text1,ext2&quot; record per line. Safe because isValid() forbids tabs, newlines, and commas in labels/extensions.</p>
+</section>
+<section class="symbol" id="FilePickerRequest.isValid">
+<h3><span class="kind">method</span> FilePickerRequest.isValid</h3>
+<pre class="signature"><code>public bool isValid()</code></pre>
+<p>Checks that the dialog mode, paths, title and filters form a valid request.</p>
+</section>
+</section>
+<section class="symbol" id="IFilePickerHandler">
+<h2><span class="kind">interface</span> IFilePickerHandler</h2>
+<pre class="signature"><code>interface IFilePickerHandler</code></pre>
+<p>Receives the result of an asynchronous native file chooser on the UI executor.</p>
+<section class="symbol" id="IFilePickerHandler.filePickerCompleted">
+<h3><span class="kind">method</span> IFilePickerHandler.filePickerCompleted</h3>
+<pre class="signature"><code>@ui void filePickerCompleted(Vector&lt;string&gt;? paths)</code></pre>
+<p>Receives the selected paths, or null when the dialog was cancelled.</p>
+</section>
+</section>
+<section class="symbol" id="IFilePicker">
+<h2><span class="kind">interface</span> IFilePicker</h2>
+<pre class="signature"><code>interface IFilePicker</code></pre>
+<p>Presents a file or directory chooser through the selected native provider.</p>
+<section class="symbol" id="IFilePicker.chooseFile">
+<h3><span class="kind">method</span> IFilePicker.chooseFile</h3>
+<pre class="signature"><code>Vector&lt;string&gt;? chooseFile(FilePickerRequest request)</code></pre>
+<p>Presents the request and returns the selected paths, or null when the user cancels.</p>
+</section>
+<section class="symbol" id="IFilePicker.chooseFileAsync">
+<h3><span class="kind">method</span> IFilePicker.chooseFileAsync</h3>
+<pre class="signature"><code>ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner)</code></pre>
+<p>Presents the request without blocking the event loop and delivers the result to the handler under the callback scope.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

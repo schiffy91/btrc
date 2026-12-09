@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBusAddress · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li class="current"><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+<ul>
+<li><a href="../../Interop/DBus/DBus.html">DBus</a></li>
+<li><a href="../../Interop/DBus/DBusAddress.html">DBusAddress</a></li>
+<li><a href="../../Interop/DBus/DBusConnection.html">DBusConnection</a></li>
+<li><a href="../../Interop/DBus/DBusMessage.html">DBusMessage</a></li>
+</ul>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>DBusAddress</h1>
+<p class="crumbs"><a href="../../Interop/DBus/index.html">Interop.DBus</a></p>
+<pre class="import"><code>import Library.Interop.DBus.DBusAddress;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>D-Bus server addresses: parsing, escaping, and where the session and system buses are.</p>
+<p>The specification writes an address list as addresses separated by &quot;;&quot;, each a transport, &quot;:&quot;, and &quot;key=value&quot; pairs separated by &quot;,&quot;, with any byte of a value other than a letter, a digit or one of <code>-_/.\*</code> written as &quot;%xx&quot;. A client tries the addresses it can use in order. An explicit <code>guid</code> pins the server that must answer. Parsing opens no socket and starts no process, and works on every platform.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Collections.Vector;
+import Library.Interop.DBus.DBusAddress;
+
+Vector&lt;DBusAddress&gt; addresses = DBusAddress.parse(&quot;unix:path=/run/user/1000/bus;mystery:x=1;tcp:host=localhost,port=4000&quot;);
+if (addresses.length != 2) { return 1; }
+DBusAddress local = addresses.get(0);
+DBusAddress remote = addresses.get(1);
+if (local.transport() != &quot;unix&quot; || local.path() != &quot;/run/user/1000/bus&quot; || local.isAbstract()) { return 1; }
+if (remote.transport() != &quot;tcp&quot; || remote.option(&quot;port&quot;) != &quot;4000&quot; || remote.hasOption(&quot;family&quot;)) { return 1; }
+if (DBusAddress.escape(&quot;/tmp/my bus&quot;) != &quot;/tmp/my%20bus&quot;) { return 1; }</code></pre>
+<ul class="contents">
+<li><a href="#DBusAddress"><code>DBusAddress</code></a> <span class="kind">class</span> One server address this client can connect to.</li>
+</ul>
+<section class="symbol" id="DBusAddress">
+<h2><span class="kind">class</span> DBusAddress</h2>
+<pre class="signature"><code>class DBusAddress</code></pre>
+<p>One server address this client can connect to.</p>
+<p>Values are kept with their escapes undone. Only addresses that pass <code>parseOne</code> exist, so every instance names a transport the client supports with the options that transport needs.</p>
+<p class="see">See also: <a href="../../Interop/DBus/DBusConnection.html#DBusConnection.open"><code>DBusConnection.open</code></a></p>
+<section class="symbol" id="DBusAddress.transport">
+<h3><span class="kind">method</span> DBusAddress.transport</h3>
+<pre class="signature"><code>public string transport()</code></pre>
+<p>The transport: &quot;unix&quot;, &quot;unixexec&quot;, &quot;tcp&quot;, &quot;nonce-tcp&quot; or &quot;autolaunch&quot;.</p>
+<h4>Returns</h4>
+<p>the text before the address's &quot;:&quot;</p>
+</section>
+<section class="symbol" id="DBusAddress.option">
+<h3><span class="kind">method</span> DBusAddress.option</h3>
+<pre class="signature"><code>public string option(string name)</code></pre>
+<p>One of the address's options, unescaped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the key, such as &quot;port&quot; or &quot;guid&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the value, or &quot;&quot; when the address has no such key</p>
+</section>
+<section class="symbol" id="DBusAddress.hasOption">
+<h3><span class="kind">method</span> DBusAddress.hasOption</h3>
+<pre class="signature"><code>public bool hasOption(string name)</code></pre>
+<p>Whether the address sets an option.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>name</code></dt><dd>the key</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the key is present, even with an empty value</p>
+</section>
+<section class="symbol" id="DBusAddress.path">
+<h3><span class="kind">method</span> DBusAddress.path</h3>
+<pre class="signature"><code>public string path()</code></pre>
+<p>The socket path of a &quot;unix&quot; address, or the program of a &quot;unixexec&quot; one.</p>
+<p>For <code>unix:runtime=yes</code> it is <code>$XDG_RUNTIME_DIR/bus</code>, read when the address was parsed.</p>
+<h4>Returns</h4>
+<p>the path, or &quot;&quot; for the other transports</p>
+</section>
+<section class="symbol" id="DBusAddress.isAbstract">
+<h3><span class="kind">method</span> DBusAddress.isAbstract</h3>
+<pre class="signature"><code>public bool isAbstract()</code></pre>
+<p>Whether a &quot;unix&quot; address names a socket in Linux's abstract namespace (<code>abstract=</code>) rather than a file.</p>
+<h4>Returns</h4>
+<p>true for <code>abstract=</code></p>
+</section>
+<section class="symbol" id="DBusAddress.validGuid">
+<h3><span class="kind">method</span> DBusAddress.validGuid</h3>
+<pre class="signature"><code>class bool validGuid(string id)</code></pre>
+<p>Whether text is a server GUID: 32 hexadecimal digits.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>id</code></dt><dd>the text to check</dd>
+</dl>
+<h4>Returns</h4>
+<p>true for 32 hexadecimal digits in either case</p>
+</section>
+<section class="symbol" id="DBusAddress.unescape">
+<h3><span class="kind">method</span> DBusAddress.unescape</h3>
+<pre class="signature"><code>class string? unescape(string value)</code></pre>
+<p>What an address value stands for once its &quot;%xx&quot; escapes are undone.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the escaped text</dd>
+</dl>
+<h4>Returns</h4>
+<p>the plain text; null when an escape is cut short, is not hexadecimal, or stands for a NUL, which no path holds</p>
+</section>
+<section class="symbol" id="DBusAddress.parseOne">
+<h3><span class="kind">method</span> DBusAddress.parseOne</h3>
+<pre class="signature"><code>class DBusAddress? parseOne(string entry)</code></pre>
+<p>Parses one address, without the &quot;;&quot; that separates a list.</p>
+<p>An address is refused when an option is not &quot;key=value&quot;, a key is repeated, an escape is bad or <code>guid</code> is not 32 hexadecimal digits. A &quot;unix&quot; address needs exactly one of <code>path</code>, <code>abstract</code> and <code>runtime=yes</code> (which needs <code>XDG_RUNTIME_DIR</code>); &quot;unixexec&quot; needs <code>path</code> and consecutive <code>argv1</code>, <code>argv2</code>, ... keys; &quot;tcp&quot; needs a <code>port</code> from 1 to 65535 and allows <code>family</code> &quot;ipv4&quot; or &quot;ipv6&quot;; &quot;nonce-tcp&quot; also needs <code>noncefile</code>; &quot;autolaunch&quot; must have no options.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>entry</code></dt><dd>the address, such as &quot;unix:path=/run/dbus/system_bus_socket&quot;</dd>
+</dl>
+<h4>Returns</h4>
+<p>the address, or null when this client cannot use it</p>
+</section>
+<section class="symbol" id="DBusAddress.parse">
+<h3><span class="kind">method</span> DBusAddress.parse</h3>
+<pre class="signature"><code>class Vector&lt;DBusAddress&gt; parse(string list)</code></pre>
+<p>Parses an address list, keeping the addresses this client can use.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>list</code></dt><dd>addresses separated by &quot;;&quot;, as in <code>DBUS_SESSION_BUS_ADDRESS</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>the usable addresses in the order to try them; empty for a null list or when none is usable</p>
+</section>
+<section class="symbol" id="DBusAddress.session">
+<h3><span class="kind">method</span> DBusAddress.session</h3>
+<pre class="signature"><code>class string session()</code></pre>
+<p>The address list of the user's session bus.</p>
+<p>No bus is ever started to find one.</p>
+<h4>Returns</h4>
+<p><code>DBUS_SESSION_BUS_ADDRESS</code> when it is set, otherwise <code>unix:path=$XDG_RUNTIME_DIR/bus</code>; &quot;&quot; when neither variable is set</p>
+</section>
+<section class="symbol" id="DBusAddress.system">
+<h3><span class="kind">method</span> DBusAddress.system</h3>
+<pre class="signature"><code>class string system()</code></pre>
+<p>The address list of the system bus.</p>
+<h4>Returns</h4>
+<p><code>DBUS_SYSTEM_BUS_ADDRESS</code> when it is set, otherwise &quot;unix:path=/var/run/dbus/system_bus_socket&quot;</p>
+</section>
+<section class="symbol" id="DBusAddress.escape">
+<h3><span class="kind">method</span> DBusAddress.escape</h3>
+<pre class="signature"><code>class string escape(string value)</code></pre>
+<p>Escapes text so an address can carry it as a value.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>value</code></dt><dd>the plain text, such as a socket path</dd>
+</dl>
+<h4>Returns</h4>
+<p>the text with every byte other than a letter, a digit or one of <code>-_/.\*</code> written as a lowercase &quot;%xx&quot;</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

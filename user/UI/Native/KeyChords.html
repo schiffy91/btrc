@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyChords · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>KeyChords</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.KeyChords;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Parses portable keyboard shortcuts and dispatches matching keyboard events to application action IDs.</p>
+<ul class="contents">
+<li><a href="#KeyChord"><code>KeyChord</code></a> <span class="kind">class</span> One key with exactly these modifiers held. Text names a chord as modifiers and a key joined by '+', in any case: &quot;Primary+Shift+Z&quot;, &quot;Ctrl+Alt+Delete&quot;, &quot;Cmd+,&quot;. Modifiers are Shift, Ctrl (Control), Alt (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp, PageDown, Left, Right, Up, Down, and the characters [ ] - = , . / \</li>
+<li><a href="#IKeyChordHandler"><code>IKeyChordHandler</code></a> <span class="kind">interface</span> A chord's action, for IKeyChordHandler.</li>
+<li><a href="#KeyChordMap"><code>KeyChordMap</code></a> <span class="kind">class</span> Configurable shortcuts: actions (the caller's numbers) bound to chords. A chord belongs to one action at a time, so binding it again moves it; an action can have several chords. As a window's key handler it calls its IKeyChordHandler for the first chord a key press matches and consumes that press. Repeats count only for chords bound with <code>repeats</code>.</li>
+</ul>
+<section class="symbol" id="KeyChord">
+<h2><span class="kind">class</span> KeyChord</h2>
+<pre class="signature"><code>class KeyChord</code></pre>
+<p>One key with exactly these modifiers held. Text names a chord as modifiers and a key joined by '+', in any case: &quot;Primary+Shift+Z&quot;, &quot;Ctrl+Alt+Delete&quot;, &quot;Cmd+,&quot;. Modifiers are Shift, Ctrl (Control), Alt (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp, PageDown, Left, Right, Up, Down, and the characters [ ] - = , . / \</p>
+<section class="symbol" id="KeyChord.key">
+<h3><span class="kind">field</span> KeyChord.key</h3>
+<pre class="signature"><code>public AppKeyCode key</code></pre>
+<p>Portable key identity used for keyboard dispatch.</p>
+</section>
+<section class="symbol" id="KeyChord.modifiers">
+<h3><span class="kind">field</span> KeyChord.modifiers</h3>
+<pre class="signature"><code>public AppKeyModifiers modifiers</code></pre>
+<p>Modifier keys held when this event was captured.</p>
+</section>
+<section class="symbol" id="KeyChord.KeyChord">
+<h3><span class="kind">constructor</span> KeyChord.KeyChord</h3>
+<pre class="signature"><code>public KeyChord(AppKeyCode key, AppKeyModifiers? modifiers = null)</code></pre>
+<p>Combines a portable key with optional modifier keys to form a shortcut.</p>
+</section>
+<section class="symbol" id="KeyChord.primaryIsCommand">
+<h3><span class="kind">method</span> KeyChord.primaryIsCommand</h3>
+<pre class="signature"><code>class bool primaryIsCommand()</code></pre>
+<p>The modifier menus and shortcuts lead with on this target.</p>
+</section>
+<section class="symbol" id="KeyChord.matches">
+<h3><span class="kind">method</span> KeyChord.matches</h3>
+<pre class="signature"><code>public bool matches(AppKeyboardEvent event)</code></pre>
+<p>A press or a repeat of the key with exactly the chord's modifiers.</p>
+</section>
+<section class="symbol" id="KeyChord.equals">
+<h3><span class="kind">method</span> KeyChord.equals</h3>
+<pre class="signature"><code>public bool equals(KeyChord other)</code></pre>
+<p>Compares the stored components for equality.</p>
+</section>
+<section class="symbol" id="KeyChord.toString">
+<h3><span class="kind">method</span> KeyChord.toString</h3>
+<pre class="signature"><code>public string toString()</code></pre>
+<p>Canonical text: Ctrl, Alt, Shift, Cmd, then the key.</p>
+</section>
+<section class="symbol" id="KeyChord.parse">
+<h3><span class="kind">method</span> KeyChord.parse</h3>
+<pre class="signature"><code>class KeyChord parse(string text)</code></pre>
+<p>Parses a textual modifier and key combination into a chord.</p>
+</section>
+<section class="symbol" id="KeyChord.keyNames">
+<h3><span class="kind">method</span> KeyChord.keyNames</h3>
+<pre class="signature"><code>class Vector&lt;string&gt; keyNames()</code></pre>
+<p>Returns the canonical names recognized by the key chord parser.</p>
+</section>
+<section class="symbol" id="KeyChord.keyName">
+<h3><span class="kind">method</span> KeyChord.keyName</h3>
+<pre class="signature"><code>class string keyName(AppKeyCode key)</code></pre>
+<p>Returns the canonical text spelling of a portable key.</p>
+</section>
+<section class="symbol" id="KeyChord.keyNamed">
+<h3><span class="kind">method</span> KeyChord.keyNamed</h3>
+<pre class="signature"><code>class AppKeyCode keyNamed(string name)</code></pre>
+<p>Looks up a portable key by its textual name.</p>
+</section>
+</section>
+<section class="symbol" id="IKeyChordHandler">
+<h2><span class="kind">interface</span> IKeyChordHandler</h2>
+<pre class="signature"><code>interface IKeyChordHandler</code></pre>
+<p>A chord's action, for IKeyChordHandler.</p>
+<section class="symbol" id="IKeyChordHandler.chord">
+<h3><span class="kind">method</span> IKeyChordHandler.chord</h3>
+<pre class="signature"><code>void chord(int action, AppKeyboardEvent event)</code></pre>
+<p>Receives the bound action ID and keyboard event that matched the shortcut.</p>
+</section>
+</section>
+<section class="symbol" id="KeyChordMap">
+<h2><span class="kind">class</span> KeyChordMap</h2>
+<pre class="signature"><code>class KeyChordMap implements IWindowKeyHandler</code></pre>
+<p>Configurable shortcuts: actions (the caller's numbers) bound to chords. A chord belongs to one action at a time, so binding it again moves it; an action can have several chords. As a window's key handler it calls its IKeyChordHandler for the first chord a key press matches and consumes that press. Repeats count only for chords bound with <code>repeats</code>.</p>
+<h4>Example: Bind a portable save shortcut</h4>
+<pre class="example"><code>import Library.UI.Native.KeyChords;
+
+var shortcuts = KeyChordMap();
+shortcuts.bindText(1, &quot;Primary+S&quot;);
+if (shortcuts.length() != 1) { return 1; }</code></pre>
+<section class="symbol" id="KeyChordMap.KeyChordMap">
+<h3><span class="kind">constructor</span> KeyChordMap.KeyChordMap</h3>
+<pre class="signature"><code>public KeyChordMap(IKeyChordHandler? handler = null)</code></pre>
+<p>Starts an empty shortcut map with an optional action receiver.</p>
+</section>
+<section class="symbol" id="KeyChordMap.setHandler">
+<h3><span class="kind">method</span> KeyChordMap.setHandler</h3>
+<pre class="signature"><code>public void setHandler(IKeyChordHandler? handler)</code></pre>
+<p>Installs the callback that receives a matched action.</p>
+</section>
+<section class="symbol" id="KeyChordMap.length">
+<h3><span class="kind">method</span> KeyChordMap.length</h3>
+<pre class="signature"><code>public int length()</code></pre>
+<p>Number of shortcuts currently bound to actions.</p>
+</section>
+<section class="symbol" id="KeyChordMap.bind">
+<h3><span class="kind">method</span> KeyChordMap.bind</h3>
+<pre class="signature"><code>public void bind(int action, KeyChord chord, bool repeats = false)</code></pre>
+<p>Associates a key chord with an application action ID.</p>
+</section>
+<section class="symbol" id="KeyChordMap.bindText">
+<h3><span class="kind">method</span> KeyChordMap.bindText</h3>
+<pre class="signature"><code>public void bindText(int action, string text, bool repeats = false)</code></pre>
+<p>KeyChord.parse(text), bound to <code>action</code>.</p>
+</section>
+<section class="symbol" id="KeyChordMap.unbind">
+<h3><span class="kind">method</span> KeyChordMap.unbind</h3>
+<pre class="signature"><code>public void unbind(KeyChord chord)</code></pre>
+<p>Removes the binding for one key chord.</p>
+</section>
+<section class="symbol" id="KeyChordMap.unbindAction">
+<h3><span class="kind">method</span> KeyChordMap.unbindAction</h3>
+<pre class="signature"><code>public void unbindAction(int action)</code></pre>
+<p>Removes all shortcuts for the supplied action ID.</p>
+</section>
+<section class="symbol" id="KeyChordMap.chordsFor">
+<h3><span class="kind">method</span> KeyChordMap.chordsFor</h3>
+<pre class="signature"><code>public Vector&lt;KeyChord&gt; chordsFor(int action)</code></pre>
+<p>Returns the chords currently bound to a particular action.</p>
+</section>
+<section class="symbol" id="KeyChordMap.actionFor">
+<h3><span class="kind">method</span> KeyChordMap.actionFor</h3>
+<pre class="signature"><code>public int actionFor(AppKeyboardEvent event)</code></pre>
+<p>The action a key event triggers, or -1.</p>
+</section>
+<section class="symbol" id="KeyChordMap.key">
+<h3><span class="kind">method</span> KeyChordMap.key</h3>
+<pre class="signature"><code>public bool key(AppKeyboardEvent event)</code></pre>
+<p>Attempts to match a keyboard event and deliver its bound action.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

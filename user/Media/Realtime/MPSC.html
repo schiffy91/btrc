@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPSC · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li class="current"><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+<ul>
+<li><a href="../../Media/Realtime/MPSC.html">MPSC</a></li>
+<li><a href="../../Media/Realtime/OwnedBuffer.html">OwnedBuffer</a></li>
+<li><a href="../../Media/Realtime/RealtimeClock.html">RealtimeClock</a></li>
+<li><a href="../../Media/Realtime/SPSC.html">SPSC</a></li>
+</ul>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>MPSC</h1>
+<p class="crumbs"><a href="../../Media/Realtime/index.html">Media.Realtime</a></p>
+<pre class="import"><code>import Library.Media.Realtime.MPSC;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Bounded lock-free multi-producer, single-consumer queues that never lock or allocate after they are opened.</p>
+<p>Multiple producer threads may push concurrently while one consumer thread drains values without locks or heap allocation. Uses one bounded power-of-two <code>Atomic&lt;uint&gt;</code> sequence ring (<code>ringSize &gt;= 2</code>) so arbitrary capacities up to <code>1u &lt;&lt; 29</code> work cleanly under 32-bit wraparound and <code>@realtime</code> rules without slot-recycling races.</p>
+<ul class="contents">
+<li><a href="#MPSCQueueOpenKind"><code>MPSCQueueOpenKind</code></a> <span class="kind">enum</span> The outcome of opening an MPSC queue.</li>
+<li><a href="#MPSCQueuePushKind"><code>MPSCQueuePushKind</code></a> <span class="kind">enum</span> The outcome of a realtime borrowed push attempt.</li>
+<li><a href="#MPSCQueueCursor"><code>MPSCQueueCursor</code></a> <span class="kind">enum</span> The indexes of the four atomic cursors in <code>MPSCQueueStorage.cursors</code>.</li>
+<li><a href="#MPSCQueueStorage"><code>MPSCQueueStorage</code></a> <span class="kind">struct</span> Opaque storage for one lock-free bounded MPSC queue.</li>
+<li><a href="#MPSCQueues"><code>MPSCQueues</code></a> <span class="kind">class</span> Raw lock-free MPSC queue operations usable from <code>@realtime</code> callbacks.</li>
+<li><a href="#MPSCQueue"><code>MPSCQueue</code></a> <span class="kind">class</span> Managed, typed lock-free bounded multi-producer, single-consumer queue for POD payloads.</li>
+</ul>
+<section class="symbol" id="MPSCQueueOpenKind">
+<h2><span class="kind">enum</span> MPSCQueueOpenKind</h2>
+<pre class="signature"><code>enum MPSCQueueOpenKind</code></pre>
+<p>The outcome of opening an MPSC queue.</p>
+<section class="symbol" id="MPSCQueueOpenKind.MPSC_QUEUE_OPENED">
+<h3><span class="kind">value</span> MPSCQueueOpenKind.MPSC_QUEUE_OPENED</h3>
+<pre class="signature"><code>MPSC_QUEUE_OPENED = 0</code></pre>
+<p>The queue is allocated and empty.</p>
+</section>
+<section class="symbol" id="MPSCQueueOpenKind.MPSC_QUEUE_INVALID_ARGUMENT">
+<h3><span class="kind">value</span> MPSCQueueOpenKind.MPSC_QUEUE_INVALID_ARGUMENT</h3>
+<pre class="signature"><code>MPSC_QUEUE_INVALID_ARGUMENT = 1</code></pre>
+<p>The output pointer was null or the value size was 0.</p>
+</section>
+<section class="symbol" id="MPSCQueueOpenKind.MPSC_QUEUE_CAPACITY_OUT_OF_RANGE">
+<h3><span class="kind">value</span> MPSCQueueOpenKind.MPSC_QUEUE_CAPACITY_OUT_OF_RANGE</h3>
+<pre class="signature"><code>MPSC_QUEUE_CAPACITY_OUT_OF_RANGE = 2</code></pre>
+<p>The capacity was 0 or exceeded <code>1u &lt;&lt; 29</code>.</p>
+</section>
+<section class="symbol" id="MPSCQueueOpenKind.MPSC_QUEUE_SIZE_OVERFLOW">
+<h3><span class="kind">value</span> MPSCQueueOpenKind.MPSC_QUEUE_SIZE_OVERFLOW</h3>
+<pre class="signature"><code>MPSC_QUEUE_SIZE_OVERFLOW = 3</code></pre>
+<p>The slots' total size does not fit in a <code>size_t</code>.</p>
+</section>
+<section class="symbol" id="MPSCQueueOpenKind.MPSC_QUEUE_OUT_OF_MEMORY">
+<h3><span class="kind">value</span> MPSCQueueOpenKind.MPSC_QUEUE_OUT_OF_MEMORY</h3>
+<pre class="signature"><code>MPSC_QUEUE_OUT_OF_MEMORY = 4</code></pre>
+<p>An allocation failed.</p>
+</section>
+</section>
+<section class="symbol" id="MPSCQueuePushKind">
+<h2><span class="kind">enum</span> MPSCQueuePushKind</h2>
+<pre class="signature"><code>enum MPSCQueuePushKind</code></pre>
+<p>The outcome of a realtime borrowed push attempt.</p>
+<section class="symbol" id="MPSCQueuePushKind.MPSC_PUSH_OK">
+<h3><span class="kind">value</span> MPSCQueuePushKind.MPSC_PUSH_OK</h3>
+<pre class="signature"><code>MPSC_PUSH_OK = 0</code></pre>
+<p>The value was copied and published for the consumer.</p>
+</section>
+<section class="symbol" id="MPSCQueuePushKind.MPSC_PUSH_FULL">
+<h3><span class="kind">value</span> MPSCQueuePushKind.MPSC_PUSH_FULL</h3>
+<pre class="signature"><code>MPSC_PUSH_FULL = 1</code></pre>
+<p>The queue was full at the time of the attempt.</p>
+</section>
+<section class="symbol" id="MPSCQueuePushKind.MPSC_PUSH_CONTENDED">
+<h3><span class="kind">value</span> MPSCQueuePushKind.MPSC_PUSH_CONTENDED</h3>
+<pre class="signature"><code>MPSC_PUSH_CONTENDED = 2</code></pre>
+<p>The bounded CAS retry budget was exhausted under heavy producer contention.</p>
+</section>
+<section class="symbol" id="MPSCQueuePushKind.MPSC_PUSH_INVALID">
+<h3><span class="kind">value</span> MPSCQueuePushKind.MPSC_PUSH_INVALID</h3>
+<pre class="signature"><code>MPSC_PUSH_INVALID = 3</code></pre>
+<p>The queue or value pointer was null.</p>
+</section>
+</section>
+<section class="symbol" id="MPSCQueueCursor">
+<h2><span class="kind">enum</span> MPSCQueueCursor</h2>
+<pre class="signature"><code>enum MPSCQueueCursor</code></pre>
+<p>The indexes of the four atomic cursors in <code>MPSCQueueStorage.cursors</code>.</p>
+<section class="symbol" id="MPSCQueueCursor.MPSC_FREE_ENQUEUE">
+<h3><span class="kind">value</span> MPSCQueueCursor.MPSC_FREE_ENQUEUE</h3>
+<pre class="signature"><code>MPSC_FREE_ENQUEUE = 0</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueCursor.MPSC_FREE_DEQUEUE">
+<h3><span class="kind">value</span> MPSCQueueCursor.MPSC_FREE_DEQUEUE</h3>
+<pre class="signature"><code>MPSC_FREE_DEQUEUE = 1</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueCursor.MPSC_READY_ENQUEUE">
+<h3><span class="kind">value</span> MPSCQueueCursor.MPSC_READY_ENQUEUE</h3>
+<pre class="signature"><code>MPSC_READY_ENQUEUE = 2</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueCursor.MPSC_READY_DEQUEUE">
+<h3><span class="kind">value</span> MPSCQueueCursor.MPSC_READY_DEQUEUE</h3>
+<pre class="signature"><code>MPSC_READY_DEQUEUE = 3</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueCursor.MPSC_CURSOR_COUNT">
+<h3><span class="kind">value</span> MPSCQueueCursor.MPSC_CURSOR_COUNT</h3>
+<pre class="signature"><code>MPSC_CURSOR_COUNT = 4</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="MPSCQueueStorage">
+<h2><span class="kind">struct</span> MPSCQueueStorage</h2>
+<pre class="signature"><code>struct MPSCQueueStorage</code></pre>
+<p>Opaque storage for one lock-free bounded MPSC queue.</p>
+<section class="symbol" id="MPSCQueueStorage.values">
+<h3><span class="kind">field</span> MPSCQueueStorage.values</h3>
+<pre class="signature"><code>unsigned char* values</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.valueSize">
+<h3><span class="kind">field</span> MPSCQueueStorage.valueSize</h3>
+<pre class="signature"><code>size_t valueSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.capacity">
+<h3><span class="kind">field</span> MPSCQueueStorage.capacity</h3>
+<pre class="signature"><code>uint capacity</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.ringSize">
+<h3><span class="kind">field</span> MPSCQueueStorage.ringSize</h3>
+<pre class="signature"><code>uint ringSize</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.ringMask">
+<h3><span class="kind">field</span> MPSCQueueStorage.ringMask</h3>
+<pre class="signature"><code>uint ringMask</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.freeSeqs">
+<h3><span class="kind">field</span> MPSCQueueStorage.freeSeqs</h3>
+<pre class="signature"><code>Atomic&lt;uint&gt;* freeSeqs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.freeSlots">
+<h3><span class="kind">field</span> MPSCQueueStorage.freeSlots</h3>
+<pre class="signature"><code>uint* freeSlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.readySeqs">
+<h3><span class="kind">field</span> MPSCQueueStorage.readySeqs</h3>
+<pre class="signature"><code>Atomic&lt;uint&gt;* readySeqs</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.readySlots">
+<h3><span class="kind">field</span> MPSCQueueStorage.readySlots</h3>
+<pre class="signature"><code>uint* readySlots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="MPSCQueueStorage.cursors">
+<h3><span class="kind">field</span> MPSCQueueStorage.cursors</h3>
+<pre class="signature"><code>Atomic&lt;uint&gt;* cursors</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="MPSCQueues">
+<h2><span class="kind">class</span> MPSCQueues</h2>
+<pre class="signature"><code>class MPSCQueues</code></pre>
+<p>Raw lock-free MPSC queue operations usable from <code>@realtime</code> callbacks.</p>
+<section class="symbol" id="MPSCQueues.nextPowerOfTwo">
+<h3><span class="kind">method</span> MPSCQueues.nextPowerOfTwo</h3>
+<pre class="signature"><code>class uint nextPowerOfTwo(uint value)</code></pre>
+<p>Smallest power of two &gt;= <code>value</code>, bounded by <code>1u &lt;&lt; 29</code>.</p>
+</section>
+<section class="symbol" id="MPSCQueues.tryOpen">
+<h3><span class="kind">method</span> MPSCQueues.tryOpen</h3>
+<pre class="signature"><code>class MPSCQueueOpenKind tryOpen(uint capacity, size_t valueSize, struct MPSCQueueStorage** output)</code></pre>
+<p>Allocates an empty MPSC queue holding up to <code>capacity</code> POD values of <code>valueSize</code> bytes.</p>
+</section>
+<section class="symbol" id="MPSCQueues.tryPushBorrowedStatus">
+<h3><span class="kind">method</span> MPSCQueues.tryPushBorrowedStatus</h3>
+<pre class="signature"><code>@realtime class MPSCQueuePushKind tryPushBorrowedStatus(struct MPSCQueueStorage* queue, const void* value)</code></pre>
+<p>Realtime bounded-retry push from any producer thread.</p>
+</section>
+<section class="symbol" id="MPSCQueues.tryPushBorrowed">
+<h3><span class="kind">method</span> MPSCQueues.tryPushBorrowed</h3>
+<pre class="signature"><code>@realtime class bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value)</code></pre>
+<p>Realtime boolean wrapper over <code>tryPushBorrowedStatus</code>.</p>
+</section>
+<section class="symbol" id="MPSCQueues.tryPopBorrowed">
+<h3><span class="kind">method</span> MPSCQueues.tryPopBorrowed</h3>
+<pre class="signature"><code>@realtime class bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output)</code></pre>
+<p>Wait-free single-consumer pop usable from <code>@realtime</code> callbacks.</p>
+</section>
+<section class="symbol" id="MPSCQueues.approximateLength">
+<h3><span class="kind">method</span> MPSCQueues.approximateLength</h3>
+<pre class="signature"><code>class uint approximateLength(struct MPSCQueueStorage* queue)</code></pre>
+<p>Non-realtime count estimate of queued items.</p>
+</section>
+<section class="symbol" id="MPSCQueues.close">
+<h3><span class="kind">method</span> MPSCQueues.close</h3>
+<pre class="signature"><code>class void close(struct MPSCQueueStorage** owner)</code></pre>
+<p>Frees a queue and nulls the caller's pointer. Call only after all threads finish using it.</p>
+</section>
+</section>
+<section class="symbol" id="MPSCQueue">
+<h2><span class="kind">class</span> MPSCQueue</h2>
+<pre class="signature"><code>class MPSCQueue&lt;T&gt;</code></pre>
+<p>Managed, typed lock-free bounded multi-producer, single-consumer queue for POD payloads.</p>
+<section class="symbol" id="MPSCQueue.MPSCQueue">
+<h3><span class="kind">constructor</span> MPSCQueue.MPSCQueue</h3>
+<pre class="signature"><code>public MPSCQueue(uint capacity)</code></pre>
+<p>Opens a queue holding up to <code>capacity</code> values.</p>
+</section>
+<section class="symbol" id="MPSCQueue.length">
+<h3><span class="kind">property</span> MPSCQueue.length</h3>
+<pre class="signature"><code>public uint length</code></pre>
+<p>Approximate number of items currently queued.</p>
+</section>
+<section class="symbol" id="MPSCQueue.capacity">
+<h3><span class="kind">method</span> MPSCQueue.capacity</h3>
+<pre class="signature"><code>public uint capacity()</code></pre>
+<p>Maximum number of items the queue holds, or 0 if closed.</p>
+</section>
+<section class="symbol" id="MPSCQueue.tryPush">
+<h3><span class="kind">method</span> MPSCQueue.tryPush</h3>
+<pre class="signature"><code>public bool tryPush(T value)</code></pre>
+<p>Lock-free push from any producer thread, retrying on contention until pushed or full.</p>
+</section>
+<section class="symbol" id="MPSCQueue.tryPop">
+<h3><span class="kind">method</span> MPSCQueue.tryPop</h3>
+<pre class="signature"><code>public bool tryPop(T* output)</code></pre>
+<p>Pops the oldest value into <code>*output</code>, returning false when empty or closed.</p>
+</section>
+<section class="symbol" id="MPSCQueue.close">
+<h3><span class="kind">method</span> MPSCQueue.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases queue storage. Call only after all threads have finished using the queue.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

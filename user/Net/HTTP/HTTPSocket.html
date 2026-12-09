@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTPSocket · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li class="current"><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+<ul>
+<li><a href="../../Net/HTTP/HTTP.html">HTTP</a></li>
+<li><a href="../../Net/HTTP/HTTPClient.html">HTTPClient</a></li>
+<li><a href="../../Net/HTTP/HTTPExchange.html">HTTPExchange</a></li>
+<li><a href="../../Net/HTTP/HTTPFraming.html">HTTPFraming</a></li>
+<li><a href="../../Net/HTTP/HTTPRequest.html">HTTPRequest</a></li>
+<li><a href="../../Net/HTTP/HTTPResponse.html">HTTPResponse</a></li>
+<li><a href="../../Net/HTTP/HTTPResponseHeaders.html">HTTPResponseHeaders</a></li>
+<li><a href="../../Net/HTTP/HTTPServer.html">HTTPServer</a></li>
+<li><a href="../../Net/HTTP/HTTPSocket.html">HTTPSocket</a></li>
+<li><a href="../../Net/HTTP/HTTPStatus.html">HTTPStatus</a></li>
+<li><a href="../../Net/HTTP/HTTPUrl.html">HTTPUrl</a></li>
+</ul>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>HTTPSocket</h1>
+<p class="crumbs"><a href="../../Net/HTTP/index.html">Net.HTTP</a></p>
+<pre class="import"><code>import Library.Net.HTTP.HTTPSocket;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Bounded socket I/O for the HTTP server and the first-party client, on raw socket handles of <code>Library.Net.Sockets</code>.</p>
+<p>Every wait is bounded by a deadline counted in whole seconds. A handle is a file descriptor on the Unix systems and a token of the Windows socket registry on Windows; see <code>SocketPrimitives</code>.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> Browsers do not expose raw TCP sockets for direct HTTP framing.</p>
+<ul class="contents">
+<li><a href="#HTTPSocket"><code>HTTPSocket</code></a> <span class="kind">class</span> Socket operations with deadlines in seconds, for HTTP.</li>
+<li><a href="#WinsockDiagnostics"><code>WinsockDiagnostics</code></a> <span class="kind">class</span> Socket counters of the Windows provider, for leak and inheritance checks in tests.</li>
+</ul>
+<section class="symbol" id="HTTPSocket">
+<h2><span class="kind">class</span> HTTPSocket</h2>
+<pre class="signature"><code>class HTTPSocket</code></pre>
+<p>Socket operations with deadlines in seconds, for HTTP.</p>
+<h4>Example: Reading one request from a raw connection</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Net.HTTP.HTTPSocket;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPStream;
+
+int listener = HTTPSocket.openListener(0, false);
+if (listener &lt; 0) { return 1; }
+TCPStream client = TCPStream.connect(IPv4Address.loopback(), HTTPSocket.localPort(listener), 2000);
+int connection = HTTPSocket.acceptConnection(listener, 2);
+if (connection &lt; 0) { return 1; }
+string sent = &quot;GET / HTTP/1.1\r\nHost: localhost\r\n\r\n&quot;;
+if (!client.writeBytes(Bytes.fromString(sent), 2000)) { return 1; }
+Bytes request = HTTPSocket.readRequest(connection, 65536, 0, 65536, 2);
+bool ok = request.toString() == sent &amp;&amp; HTTPSocket.sendAll(connection, &quot;HTTP/1.1 204 No Content\r\n\r\n&quot;, 2);
+HTTPSocket.closeConnection(connection);
+HTTPSocket.closeConnection(listener);
+client.close();
+if (!ok) { return 1; }</code></pre>
+<section class="symbol" id="HTTPSocket.deadlineAfter">
+<h3><span class="kind">method</span> HTTPSocket.deadlineAfter</h3>
+<pre class="signature"><code>class long long deadlineAfter(int timeoutSecs)</code></pre>
+<p>The <code>MonotonicClock</code> deadline <code>timeoutSecs</code> seconds from now.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutSecs</code></dt><dd>the delay, held between 1 and 86400 seconds: 0 or less still waits one second</dd>
+</dl>
+<h4>Returns</h4>
+<p>the deadline</p>
+</section>
+<section class="symbol" id="HTTPSocket.waitFor">
+<h3><span class="kind">method</span> HTTPSocket.waitFor</h3>
+<pre class="signature"><code>class bool waitFor(int descriptor, short events, long long deadline)</code></pre>
+<p>Waits until a socket is ready for <code>events</code> or the deadline passes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>events</code></dt><dd>a poll mask: 1 for readable, 4 for writable</dd>
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when the socket became ready</p>
+</section>
+<section class="symbol" id="HTTPSocket.openListener">
+<h3><span class="kind">method</span> HTTPSocket.openListener</h3>
+<pre class="signature"><code>class int openListener(int port, bool bindAny)</code></pre>
+<p>Opens a listening socket on 127.0.0.1 or on every local address, with a backlog of 64.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>port</code></dt><dd>the port, or 0 to let the system choose one</dd>
+<dt><code>bindAny</code></dt><dd>true for 0.0.0.0, false for 127.0.0.1</dd>
+</dl>
+<h4>Returns</h4>
+<p>the listener's handle, or -1 on failure</p>
+<p class="callout partial"><span class="badge partial" title="Windows: partial">Windows</span> <strong>partial</strong> With <code>bindAny</code>, it prints to standard error that other machines reach the listener only after Windows Firewall allows it. Keep the loopback default, or add an inbound firewall rule when installing.</p>
+</section>
+<section class="symbol" id="HTTPSocket.acceptConnection">
+<h3><span class="kind">method</span> HTTPSocket.acceptConnection</h3>
+<pre class="signature"><code>class int acceptConnection(int listener, int timeoutSecs)</code></pre>
+<p>Waits up to <code>timeoutSecs</code> for the next connection on a listener.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutSecs</code></dt><dd>the wait, held between 1 and 86400 seconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>the connection's handle, or -1 when none arrived, accepting failed, or <code>listener</code> is negative</p>
+</section>
+<section class="symbol" id="HTTPSocket.closeConnection">
+<h3><span class="kind">method</span> HTTPSocket.closeConnection</h3>
+<pre class="signature"><code>class void closeConnection(int descriptor)</code></pre>
+<p>Shuts a socket down in both directions and closes it.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>descriptor</code></dt><dd>the handle; a negative one is ignored</dd>
+</dl>
+</section>
+<section class="symbol" id="HTTPSocket.shutdownSend">
+<h3><span class="kind">method</span> HTTPSocket.shutdownSend</h3>
+<pre class="signature"><code>class bool shutdownSend(int descriptor)</code></pre>
+<p>Tells the peer no more bytes are coming; it reads end of input after every byte already sent arrives.</p>
+<h4>Returns</h4>
+<p>false for a negative handle or when the system refuses</p>
+</section>
+<section class="symbol" id="HTTPSocket.localPort">
+<h3><span class="kind">method</span> HTTPSocket.localPort</h3>
+<pre class="signature"><code>class int localPort(int descriptor)</code></pre>
+<p>The local port a listener or connection is bound to, such as the port the system chose for an <code>HTTPServer(0)</code>.</p>
+<h4>Returns</h4>
+<p>the port, or -1 for a negative or unknown handle</p>
+</section>
+<section class="symbol" id="HTTPSocket.emptyBytes">
+<h3><span class="kind">method</span> HTTPSocket.emptyBytes</h3>
+<pre class="signature"><code>class Bytes emptyBytes()</code></pre>
+<p>A new empty buffer, the result of every failed read.</p>
+<h4>Returns</h4>
+<p>an empty <code>Bytes</code></p>
+</section>
+<section class="symbol" id="HTTPSocket.readRequest">
+<h3><span class="kind">method</span> HTTPSocket.readRequest</h3>
+<pre class="signature"><code>class Bytes readRequest(int descriptor, int maxHeaderBytes, int maxBodyBytes, int maxRequestBytes, int timeoutSecs)</code></pre>
+<p>Reads exactly one request, head and body, within <code>timeoutSecs</code>.</p>
+<p>The body is framed by <code>Content-Length</code> or chunked encoding, and a request with neither has none. Bytes that arrive after the request in the same read are dropped.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>maxHeaderBytes</code></dt><dd>the largest head, blank line included; at least 4</dd>
+<dt><code>maxBodyBytes</code></dt><dd>the largest body</dd>
+<dt><code>maxRequestBytes</code></dt><dd>the largest whole request; at least <code>maxHeaderBytes</code></dd>
+<dt><code>timeoutSecs</code></dt><dd>the deadline, held between 1 and 86400 seconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>the request's bytes; empty for invalid arguments, when the time ran out or the peer closed first, for a NUL in the head, for an invalid or conflicting <code>Content-Length</code> or <code>Transfer-Encoding</code>, and when any limit is exceeded</p>
+</section>
+<section class="symbol" id="HTTPSocket.sendBytesUntil">
+<h3><span class="kind">method</span> HTTPSocket.sendBytesUntil</h3>
+<pre class="signature"><code>class bool sendBytesUntil(int descriptor, Bytes? data, long long deadline)</code></pre>
+<p>Sends every byte of <code>data</code> before the deadline; the length is the buffer's own, so NUL bytes are sent too.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when every byte was sent (also for empty data); false for a negative handle, null data, a failure or the deadline passing, in which case some bytes may have been sent</p>
+</section>
+<section class="symbol" id="HTTPSocket.sendAllUntil">
+<h3><span class="kind">method</span> HTTPSocket.sendAllUntil</h3>
+<pre class="signature"><code>class bool sendAllUntil(int descriptor, string? data, long long deadline)</code></pre>
+<p>Sends all of a text before the deadline.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>deadline</code></dt><dd>a <code>MonotonicClock</code> deadline</dd>
+</dl>
+<h4>Returns</h4>
+<p>true when every byte was sent (also for &quot;&quot;); false for a negative handle, null text, a failure or the deadline passing, in which case some bytes may have been sent</p>
+</section>
+<section class="symbol" id="HTTPSocket.sendAll">
+<h3><span class="kind">method</span> HTTPSocket.sendAll</h3>
+<pre class="signature"><code>class bool sendAll(int descriptor, string data, int timeoutSecs)</code></pre>
+<p>Sends all of a text within <code>timeoutSecs</code>.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>timeoutSecs</code></dt><dd>the deadline, held between 1 and 86400 seconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>the same as <code>sendAllUntil</code></p>
+</section>
+</section>
+<section class="symbol" id="WinsockDiagnostics">
+<h2><span class="kind">class</span> WinsockDiagnostics</h2>
+<pre class="signature"><code>class WinsockDiagnostics</code></pre>
+<p>Socket counters of the Windows provider, for leak and inheritance checks in tests.</p>
+<p>On the Unix systems every counter is 0 and <code>inheritable</code> is false, because those providers keep no registry.</p>
+<section class="symbol" id="WinsockDiagnostics.openSockets">
+<h3><span class="kind">method</span> WinsockDiagnostics.openSockets</h3>
+<pre class="signature"><code>class int openSockets()</code></pre>
+<p>How many sockets the Windows registry holds open.</p>
+<h4>Returns</h4>
+<p>the count on Windows; 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="WinsockDiagnostics.startups">
+<h3><span class="kind">method</span> WinsockDiagnostics.startups</h3>
+<pre class="signature"><code>class int startups()</code></pre>
+<p>How many times Winsock was started.</p>
+<h4>Returns</h4>
+<p>the <code>WSAStartup</code> count on Windows; 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="WinsockDiagnostics.cleanups">
+<h3><span class="kind">method</span> WinsockDiagnostics.cleanups</h3>
+<pre class="signature"><code>class int cleanups()</code></pre>
+<p>How many times Winsock was shut down again.</p>
+<h4>Returns</h4>
+<p>the <code>WSACleanup</code> count on Windows; 0 on the Unix systems</p>
+</section>
+<section class="symbol" id="WinsockDiagnostics.inheritable">
+<h3><span class="kind">method</span> WinsockDiagnostics.inheritable</h3>
+<pre class="signature"><code>class bool inheritable(int descriptor)</code></pre>
+<p>Whether a child process would inherit a socket.</p>
+<h4>Returns</h4>
+<p>the handle's inherit flag on Windows; false on the Unix systems, which do not check</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

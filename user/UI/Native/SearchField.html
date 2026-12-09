@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SearchField · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li class="current"><a href="../../UI/Native/index.html">UI.Native</a>
+<ul>
+<li><a href="../../UI/Native/ActionMailbox.html">ActionMailbox</a></li>
+<li><a href="../../UI/Native/App.html">App</a></li>
+<li><a href="../../UI/Native/BackgroundDispatch.html">BackgroundDispatch</a></li>
+<li><a href="../../UI/Native/Clipboard.html">Clipboard</a></li>
+<li><a href="../../UI/Native/ControlEvents.html">ControlEvents</a></li>
+<li><a href="../../UI/Native/FilmstripScrubber.html">FilmstripScrubber</a></li>
+<li><a href="../../UI/Native/GUICaptureLayer.html">GUICaptureLayer</a></li>
+<li><a href="../../UI/Native/IApplication.html">IApplication</a></li>
+<li><a href="../../UI/Native/IButton.html">IButton</a></li>
+<li><a href="../../UI/Native/IClipboard.html">IClipboard</a></li>
+<li><a href="../../UI/Native/IContainer.html">IContainer</a></li>
+<li><a href="../../UI/Native/IDirectoryPicker.html">IDirectoryPicker</a></li>
+<li><a href="../../UI/Native/IFilePicker.html">IFilePicker</a></li>
+<li><a href="../../UI/Native/IGPUView.html">IGPUView</a></li>
+<li><a href="../../UI/Native/IGrid.html">IGrid</a></li>
+<li><a href="../../UI/Native/IImageHandle.html">IImageHandle</a></li>
+<li><a href="../../UI/Native/IImageView.html">IImageView</a></li>
+<li><a href="../../UI/Native/ILabel.html">ILabel</a></li>
+<li><a href="../../UI/Native/ILevelIndicator.html">ILevelIndicator</a></li>
+<li><a href="../../UI/Native/IPanel.html">IPanel</a></li>
+<li><a href="../../UI/Native/IProgressIndicator.html">IProgressIndicator</a></li>
+<li><a href="../../UI/Native/IScrollView.html">IScrollView</a></li>
+<li><a href="../../UI/Native/ISelect.html">ISelect</a></li>
+<li><a href="../../UI/Native/ISharedFrameView.html">ISharedFrameView</a></li>
+<li><a href="../../UI/Native/ISlider.html">ISlider</a></li>
+<li><a href="../../UI/Native/IStack.html">IStack</a></li>
+<li><a href="../../UI/Native/ITextField.html">ITextField</a></li>
+<li><a href="../../UI/Native/IView.html">IView</a></li>
+<li><a href="../../UI/Native/IWebView.html">IWebView</a></li>
+<li><a href="../../UI/Native/IWindow.html">IWindow</a></li>
+<li><a href="../../UI/Native/ImageGallery.html">ImageGallery</a></li>
+<li><a href="../../UI/Native/ImageGrid.html">ImageGrid</a></li>
+<li><a href="../../UI/Native/ImageTileCache.html">ImageTileCache</a></li>
+<li><a href="../../UI/Native/KeyChords.html">KeyChords</a></li>
+<li><a href="../../UI/Native/MacOS.AppKitText.html">MacOS.AppKitText</a></li>
+<li><a href="../../UI/Native/MacOS.MacOSRunLoop.html">MacOS.MacOSRunLoop</a></li>
+<li><a href="../../UI/Native/MediaPagerInteraction.html">MediaPagerInteraction</a></li>
+<li><a href="../../UI/Native/Menu.html">Menu</a></li>
+<li><a href="../../UI/Native/Native.html">Native</a></li>
+<li><a href="../../UI/Native/Popover.html">Popover</a></li>
+<li><a href="../../UI/Native/SearchField.html">SearchField</a></li>
+<li><a href="../../UI/Native/SharedFrameView.html">SharedFrameView</a></li>
+<li><a href="../../UI/Native/SliderInteraction.html">SliderInteraction</a></li>
+<li><a href="../../UI/Native/SliderValue.html">SliderValue</a></li>
+<li><a href="../../UI/Native/SplitView.html">SplitView</a></li>
+<li><a href="../../UI/Native/SymbolRasterizer.html">SymbolRasterizer</a></li>
+<li><a href="../../UI/Native/TextCache.html">TextCache</a></li>
+<li><a href="../../UI/Native/TouchGestures.html">TouchGestures</a></li>
+<li><a href="../../UI/Native/TouchRecording.html">TouchRecording</a></li>
+<li><a href="../../UI/Native/UIAppDriver.html">UIAppDriver</a></li>
+<li><a href="../../UI/Native/UIMonkey.html">UIMonkey</a></li>
+<li><a href="../../UI/Native/UITelemetry.html">UITelemetry</a></li>
+<li><a href="../../UI/Native/UIWatchdog.html">UIWatchdog</a></li>
+<li><a href="../../UI/Native/WebView.html">WebView</a></li>
+<li><a href="../../UI/Native/ZoomGridInteraction.html">ZoomGridInteraction</a></li>
+</ul>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>SearchField</h1>
+<p class="crumbs"><a href="../../UI/Native/index.html">UI.Native</a></p>
+<pre class="import"><code>import Library.UI.Native.SearchField;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Reusable native search bar composed of a styled panel, vector search icon, borderless text field and clear button.</p>
+<p><code>SearchField</code> wraps <code>IPanel</code>, <code>IImageView</code>, borderless <code>ITextField</code> and an overlay clear <code>IButton</code> with optional <code>GUI.postAfter</code> debounce coalescing so rapid keystrokes deliver only the latest query while Enter submits immediately.</p>
+<ul class="contents">
+<li><a href="#ISearchFieldHandler"><code>ISearchFieldHandler</code></a> <span class="kind">interface</span> Receives search query changes and explicit submissions from a <code>SearchField</code>.</li>
+<li><a href="#SearchFieldRegistration"><code>SearchFieldRegistration</code></a> <span class="kind">class</span> Scoped subscription handle returned by <code>SearchField.onSearch</code>.</li>
+<li><a href="#SearchFieldLifecycle"><code>SearchFieldLifecycle</code></a> <span class="kind">class</span> Cancels any pending debounce timer when the search field's owning <code>CallbackScope</code> closes.</li>
+<li><a href="#SearchFieldDraftAdapter"><code>SearchFieldDraftAdapter</code></a> <span class="kind">class</span> Routes native <code>ITextField</code> draft changes to <code>SearchField</code>.</li>
+<li><a href="#SearchFieldCommitAdapter"><code>SearchFieldCommitAdapter</code></a> <span class="kind">class</span> Routes native <code>ITextField</code> commit events to <code>SearchField</code>.</li>
+<li><a href="#SearchFieldClearAdapter"><code>SearchFieldClearAdapter</code></a> <span class="kind">class</span> Routes clear-button activations to <code>SearchField.clear</code>.</li>
+<li><a href="#SearchFieldDebounceWork"><code>SearchFieldDebounceWork</code></a> <span class="kind">class</span> Delayed UI executor item that delivers one coalesced debounced search query.</li>
+<li><a href="#SearchField"><code>SearchField</code></a> <span class="kind">class</span> Reusable search bar composite with vector search icon, borderless text field, clear button and optional debounce.</li>
+</ul>
+<section class="symbol" id="ISearchFieldHandler">
+<h2><span class="kind">interface</span> ISearchFieldHandler</h2>
+<pre class="signature"><code>interface ISearchFieldHandler</code></pre>
+<p>Receives search query changes and explicit submissions from a <code>SearchField</code>.</p>
+<section class="symbol" id="ISearchFieldHandler.searchChanged">
+<h3><span class="kind">method</span> ISearchFieldHandler.searchChanged</h3>
+<pre class="signature"><code>@ui void searchChanged(string query)</code></pre>
+<p>Invoked when the search query changes (after any configured debounce delay) or is cleared.</p>
+</section>
+<section class="symbol" id="ISearchFieldHandler.searchSubmitted">
+<h3><span class="kind">method</span> ISearchFieldHandler.searchSubmitted</h3>
+<pre class="signature"><code>@ui void searchSubmitted(string query)</code></pre>
+<p>Invoked immediately when the user submits the search query.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldRegistration">
+<h2><span class="kind">class</span> SearchFieldRegistration</h2>
+<pre class="signature"><code>class SearchFieldRegistration implements ICallbackRegistration</code></pre>
+<p>Scoped subscription handle returned by <code>SearchField.onSearch</code>.</p>
+<section class="symbol" id="SearchFieldRegistration.SearchFieldRegistration">
+<h3><span class="kind">constructor</span> SearchFieldRegistration.SearchFieldRegistration</h3>
+<pre class="signature"><code>public SearchFieldRegistration(SearchField owner, ISearchFieldHandler handler)</code></pre>
+<p>Binds <code>handler</code> to <code>owner</code> until cancelled.</p>
+</section>
+<section class="symbol" id="SearchFieldRegistration.activeHandler">
+<h3><span class="kind">method</span> SearchFieldRegistration.activeHandler</h3>
+<pre class="signature"><code>public ISearchFieldHandler? activeHandler()</code></pre>
+<p>Returns the active handler while open, or null after cancellation.</p>
+</section>
+<section class="symbol" id="SearchFieldRegistration.isOpen">
+<h3><span class="kind">method</span> SearchFieldRegistration.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether this subscription is still receiving search callbacks.</p>
+</section>
+<section class="symbol" id="SearchFieldRegistration.cancel">
+<h3><span class="kind">method</span> SearchFieldRegistration.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Unsubscribes this handler from the search field without waiting.</p>
+</section>
+<section class="symbol" id="SearchFieldRegistration.pollCompletion">
+<h3><span class="kind">method</span> SearchFieldRegistration.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports whether cancellation has completed.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldLifecycle">
+<h2><span class="kind">class</span> SearchFieldLifecycle</h2>
+<pre class="signature"><code>class SearchFieldLifecycle implements ICallbackRegistration</code></pre>
+<p>Cancels any pending debounce timer when the search field's owning <code>CallbackScope</code> closes.</p>
+<section class="symbol" id="SearchFieldLifecycle.SearchFieldLifecycle">
+<h3><span class="kind">constructor</span> SearchFieldLifecycle.SearchFieldLifecycle</h3>
+<pre class="signature"><code>public SearchFieldLifecycle(SearchField owner)</code></pre>
+<p>Tracks <code>owner</code> so its pending debounce timer is cancelled on scope shutdown.</p>
+</section>
+<section class="symbol" id="SearchFieldLifecycle.isOpen">
+<h3><span class="kind">method</span> SearchFieldLifecycle.isOpen</h3>
+<pre class="signature"><code>public bool isOpen()</code></pre>
+<p>Reports whether the search field's lifecycle scope remains open.</p>
+</section>
+<section class="symbol" id="SearchFieldLifecycle.cancel">
+<h3><span class="kind">method</span> SearchFieldLifecycle.cancel</h3>
+<pre class="signature"><code>public CallbackCancellation cancel()</code></pre>
+<p>Cancels any pending debounce timer and releases the lifecycle reference.</p>
+</section>
+<section class="symbol" id="SearchFieldLifecycle.pollCompletion">
+<h3><span class="kind">method</span> SearchFieldLifecycle.pollCompletion</h3>
+<pre class="signature"><code>public CallbackCancellation pollCompletion()</code></pre>
+<p>Reports whether lifecycle cancellation has completed.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldDraftAdapter">
+<h2><span class="kind">class</span> SearchFieldDraftAdapter</h2>
+<pre class="signature"><code>class SearchFieldDraftAdapter implements ITextControlEventHandler</code></pre>
+<p>Routes native <code>ITextField</code> draft changes to <code>SearchField</code>.</p>
+<section class="symbol" id="SearchFieldDraftAdapter.SearchFieldDraftAdapter">
+<h3><span class="kind">constructor</span> SearchFieldDraftAdapter.SearchFieldDraftAdapter</h3>
+<pre class="signature"><code>public SearchFieldDraftAdapter(SearchField owner)</code></pre>
+<p>Wraps <code>owner</code> to receive draft change events.</p>
+</section>
+<section class="symbol" id="SearchFieldDraftAdapter.textEvent">
+<h3><span class="kind">method</span> SearchFieldDraftAdapter.textEvent</h3>
+<pre class="signature"><code>@ui public void textEvent(TextControlEvent event)</code></pre>
+<p>Forwards a live text draft snapshot into <code>SearchField</code>.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldCommitAdapter">
+<h2><span class="kind">class</span> SearchFieldCommitAdapter</h2>
+<pre class="signature"><code>class SearchFieldCommitAdapter implements ITextControlEventHandler</code></pre>
+<p>Routes native <code>ITextField</code> commit events to <code>SearchField</code>.</p>
+<section class="symbol" id="SearchFieldCommitAdapter.SearchFieldCommitAdapter">
+<h3><span class="kind">constructor</span> SearchFieldCommitAdapter.SearchFieldCommitAdapter</h3>
+<pre class="signature"><code>public SearchFieldCommitAdapter(SearchField owner)</code></pre>
+<p>Wraps <code>owner</code> to receive commit events.</p>
+</section>
+<section class="symbol" id="SearchFieldCommitAdapter.textEvent">
+<h3><span class="kind">method</span> SearchFieldCommitAdapter.textEvent</h3>
+<pre class="signature"><code>@ui public void textEvent(TextControlEvent event)</code></pre>
+<p>Forwards a committed text snapshot into <code>SearchField</code>.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldClearAdapter">
+<h2><span class="kind">class</span> SearchFieldClearAdapter</h2>
+<pre class="signature"><code>class SearchFieldClearAdapter implements IButtonAction</code></pre>
+<p>Routes clear-button activations to <code>SearchField.clear</code>.</p>
+<section class="symbol" id="SearchFieldClearAdapter.SearchFieldClearAdapter">
+<h3><span class="kind">constructor</span> SearchFieldClearAdapter.SearchFieldClearAdapter</h3>
+<pre class="signature"><code>public SearchFieldClearAdapter(SearchField owner)</code></pre>
+<p>Wraps <code>owner</code> to handle clear-button clicks.</p>
+</section>
+<section class="symbol" id="SearchFieldClearAdapter.invoke">
+<h3><span class="kind">method</span> SearchFieldClearAdapter.invoke</h3>
+<pre class="signature"><code>@ui public void invoke()</code></pre>
+<p>Clears the search field when its clear button is activated.</p>
+</section>
+</section>
+<section class="symbol" id="SearchFieldDebounceWork">
+<h2><span class="kind">class</span> SearchFieldDebounceWork</h2>
+<pre class="signature"><code>class SearchFieldDebounceWork implements IApplicationWork</code></pre>
+<p>Delayed UI executor item that delivers one coalesced debounced search query.</p>
+<section class="symbol" id="SearchFieldDebounceWork.SearchFieldDebounceWork">
+<h3><span class="kind">constructor</span> SearchFieldDebounceWork.SearchFieldDebounceWork</h3>
+<pre class="signature"><code>public SearchFieldDebounceWork(SearchField owner, long long token, string query)</code></pre>
+<p>Captures the search field, coalescing token and query string for delayed delivery.</p>
+</section>
+<section class="symbol" id="SearchFieldDebounceWork.run">
+<h3><span class="kind">method</span> SearchFieldDebounceWork.run</h3>
+<pre class="signature"><code>@ui public void run()</code></pre>
+<p>Delivers the debounced query if no newer edit superseded <code>token</code>.</p>
+</section>
+</section>
+<section class="symbol" id="SearchField">
+<h2><span class="kind">class</span> SearchField</h2>
+<pre class="signature"><code>class SearchField</code></pre>
+<p>Reusable search bar composite with vector search icon, borderless text field, clear button and optional debounce.</p>
+<p>Attach <code>root()</code> into any container or window, lay it out with <code>setFrame</code> or <code>layout</code>, style it with <code>setAppearance</code> and subscribe with <code>onSearch</code>.</p>
+<h4>Example: Create and configure a debounced search bar</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.SearchField;
+
+GUI.initialize();
+var scope = CallbackScope();
+var search = SearchField(&quot;Filter tracks&quot;, scope, 0.15);
+search.setAppearance(RGBA(34, 36, 42, 255), RGBA(70, 74, 84, 255), RGBA(238, 240, 244, 255), RGBA(150, 156, 170, 255));
+scope.cancel();
+GUI.close();</code></pre>
+<section class="symbol" id="SearchField.SearchField">
+<h3><span class="kind">constructor</span> SearchField.SearchField</h3>
+<pre class="signature"><code>public SearchField(string placeholder, CallbackScope owner, double debounceSeconds = 0.0)</code></pre>
+<p>Builds a search bar with the given placeholder text, callback scope and optional debounce interval.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>placeholder</code></dt><dd>hint shown when the search field is empty</dd>
+<dt><code>owner</code></dt><dd>callback scope owning internal control subscriptions and debounce timers</dd>
+<dt><code>debounceSeconds</code></dt><dd>delay in seconds to coalesce rapid keystrokes; 0 delivers immediately</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>placeholder</code> or <code>owner</code> is null, <code>owner</code> is closed or <code>debounceSeconds</code> is invalid</li>
+</ul>
+</section>
+<section class="symbol" id="SearchField.cancelPendingDebounce">
+<h3><span class="kind">method</span> SearchField.cancelPendingDebounce</h3>
+<pre class="signature"><code>public void cancelPendingDebounce()</code></pre>
+<p>Cancels any scheduled debounce callback that has not fired yet.</p>
+</section>
+<section class="symbol" id="SearchField.handleDraft">
+<h3><span class="kind">method</span> SearchField.handleDraft</h3>
+<pre class="signature"><code>public void handleDraft(string text)</code></pre>
+<p>Processes a live text draft update, syncing clear-button visibility and scheduling debounce when configured.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>latest draft text in the search field</dd>
+</dl>
+</section>
+<section class="symbol" id="SearchField.handleCommit">
+<h3><span class="kind">method</span> SearchField.handleCommit</h3>
+<pre class="signature"><code>public void handleCommit(string text)</code></pre>
+<p>Processes an explicit Enter/Return submission, cancelling any pending debounce and notifying immediately.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>committed query text</dd>
+</dl>
+</section>
+<section class="symbol" id="SearchField.deliverDebounced">
+<h3><span class="kind">method</span> SearchField.deliverDebounced</h3>
+<pre class="signature"><code>public void deliverDebounced(long long token, string query)</code></pre>
+<p>Delivers a scheduled debounced query if <code>token</code> is still current.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>token</code></dt><dd>coalescing generation assigned when the timer was scheduled</dd>
+<dt><code>query</code></dt><dd>query string captured for that generation</dd>
+</dl>
+</section>
+<section class="symbol" id="SearchField.removeRegistration">
+<h3><span class="kind">method</span> SearchField.removeRegistration</h3>
+<pre class="signature"><code>public void removeRegistration(SearchFieldRegistration registration)</code></pre>
+<p>Removes a cancelled handler registration from this search field.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>registration</code></dt><dd>registration to detach</dd>
+</dl>
+</section>
+<section class="symbol" id="SearchField.root">
+<h3><span class="kind">method</span> SearchField.root</h3>
+<pre class="signature"><code>public IView root()</code></pre>
+<p>Returns the root <code>IPanel</code> view to attach into a parent container or window.</p>
+<h4>Returns</h4>
+<p>the composite root view</p>
+</section>
+<section class="symbol" id="SearchField.textField">
+<h3><span class="kind">method</span> SearchField.textField</h3>
+<pre class="signature"><code>public ITextField textField()</code></pre>
+<p>Returns the underlying borderless native <code>ITextField</code>.</p>
+<h4>Returns</h4>
+<p>the embedded text field</p>
+</section>
+<section class="symbol" id="SearchField.clearButton">
+<h3><span class="kind">method</span> SearchField.clearButton</h3>
+<pre class="signature"><code>public IButton clearButton()</code></pre>
+<p>Returns the overlay clear <code>IButton</code>.</p>
+<h4>Returns</h4>
+<p>the embedded clear button</p>
+</section>
+<section class="symbol" id="SearchField.isClearVisible">
+<h3><span class="kind">method</span> SearchField.isClearVisible</h3>
+<pre class="signature"><code>public bool isClearVisible()</code></pre>
+<p>Reports whether the clear button is currently visible.</p>
+<h4>Returns</h4>
+<p>true when the query is non-empty</p>
+</section>
+<section class="symbol" id="SearchField.setVisible">
+<h3><span class="kind">method</span> SearchField.setVisible</h3>
+<pre class="signature"><code>public void setVisible(bool visible)</code></pre>
+<p>Shows or hides the search bar root view.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>visible</code></dt><dd>true to show the search bar, false to hide it</dd>
+</dl>
+<h4>Example: Hide and show a search bar</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.SearchField;
+
+GUI.initialize();
+var scope = CallbackScope();
+var search = SearchField(&quot;Filter&quot;, scope);
+search.setVisible(false);
+search.setVisible(true);
+scope.cancel();
+GUI.close();</code></pre>
+</section>
+<section class="symbol" id="SearchField.iconRevision">
+<h3><span class="kind">method</span> SearchField.iconRevision</h3>
+<pre class="signature"><code>public int iconRevision()</code></pre>
+<p>Returns how many times the search and clear vector icons have been rasterized.</p>
+<p>Repeated <code>setAppearance</code> calls with an unchanged <code>iconColor</code> reuse the cached icon handles and leave this counter unchanged.</p>
+<h4>Returns</h4>
+<p>number of icon rasterization passes performed since construction</p>
+<h4>Example: Check icon rasterization caching</h4>
+<pre class="example"><code>import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.SearchField;
+
+GUI.initialize();
+var scope = CallbackScope();
+var search = SearchField(&quot;Filter&quot;, scope);
+var c = RGBA(40, 42, 48, 255);
+search.setAppearance(c, c, RGBA(240, 240, 240, 255), RGBA(150, 156, 170, 255));
+int rev = search.iconRevision();
+search.setAppearance(c, c, RGBA(240, 240, 240, 255), RGBA(150, 156, 170, 255));
+if (search.iconRevision() != rev) { throw &quot;Unexpected icon re-rasterization&quot;; }
+scope.cancel();
+GUI.close();</code></pre>
+</section>
+<section class="symbol" id="SearchField.layout">
+<h3><span class="kind">method</span> SearchField.layout</h3>
+<pre class="signature"><code>public void layout(double width, double height)</code></pre>
+<p>Arranges the search bar's children inside a <code>(width, height)</code> box in logical points.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>inner width in logical points</dd>
+<dt><code>height</code></dt><dd>inner height in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>width</code> or <code>height</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SearchField.setFrame">
+<h3><span class="kind">method</span> SearchField.setFrame</h3>
+<pre class="signature"><code>public void setFrame(double x, double y, double width, double height)</code></pre>
+<p>Positions the root panel at <code>(x, y, width, height)</code> in its parent and lays out all inner controls.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>x</code></dt><dd>horizontal position in logical points</dd>
+<dt><code>y</code></dt><dd>vertical position in logical points</dd>
+<dt><code>width</code></dt><dd>outer width in logical points</dd>
+<dt><code>height</code></dt><dd>outer height in logical points</dd>
+</dl>
+</section>
+<section class="symbol" id="SearchField.setAppearance">
+<h3><span class="kind">method</span> SearchField.setAppearance</h3>
+<pre class="signature"><code>public void setAppearance(RGBA background, RGBA border, RGBA textColor, RGBA iconColor, double cornerRadius = 7.0)</code></pre>
+<p>Styles the search bar's background, border, dark/light text contrast, vector icons and corner radius.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>background</code></dt><dd>panel fill colour</dd>
+<dt><code>border</code></dt><dd>panel outline colour</dd>
+<dt><code>textColor</code></dt><dd>desired foreground text colour used to choose light or dark native control appearance</dd>
+<dt><code>iconColor</code></dt><dd>foreground colour used to rasterize the search and clear vector symbols</dd>
+<dt><code>cornerRadius</code></dt><dd>panel corner radius in logical points</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when any colour is null or <code>cornerRadius</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SearchField.query">
+<h3><span class="kind">method</span> SearchField.query</h3>
+<pre class="signature"><code>public string query()</code></pre>
+<p>Returns the current search query text.</p>
+<h4>Returns</h4>
+<p>the live search query</p>
+</section>
+<section class="symbol" id="SearchField.setQuery">
+<h3><span class="kind">method</span> SearchField.setQuery</h3>
+<pre class="signature"><code>public void setQuery(string text, bool notify = false)</code></pre>
+<p>Replaces the displayed query text and updates clear-button visibility.</p>
+<p>When <code>notify</code> is false (the default), model state updates silently without synthesizing a user callback; when true, the update runs through the configured debounce and delivery path.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>text</code></dt><dd>replacement query string</dd>
+<dt><code>notify</code></dt><dd>whether to deliver the update to <code>onSearch</code> handlers</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>text</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="SearchField.clear">
+<h3><span class="kind">method</span> SearchField.clear</h3>
+<pre class="signature"><code>public void clear()</code></pre>
+<p>Clears the search text, hides the clear button, cancels pending debounce work and notifies handlers if non-empty.</p>
+</section>
+<section class="symbol" id="SearchField.focus">
+<h3><span class="kind">method</span> SearchField.focus</h3>
+<pre class="signature"><code>public void focus()</code></pre>
+<p>Requests keyboard focus for the embedded text field.</p>
+</section>
+<section class="symbol" id="SearchField.submit">
+<h3><span class="kind">method</span> SearchField.submit</h3>
+<pre class="signature"><code>public void submit()</code></pre>
+<p>Immediately submits the current query, cancelling any pending debounce timer.</p>
+</section>
+<section class="symbol" id="SearchField.setDebounceSeconds">
+<h3><span class="kind">method</span> SearchField.setDebounceSeconds</h3>
+<pre class="signature"><code>public void setDebounceSeconds(double seconds)</code></pre>
+<p>Sets the debounce interval in seconds for coalescing rapid keystrokes.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>seconds</code></dt><dd>delay in seconds; 0 delivers every change immediately</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>seconds</code> is negative or not finite</li>
+</ul>
+</section>
+<section class="symbol" id="SearchField.debounceSeconds">
+<h3><span class="kind">method</span> SearchField.debounceSeconds</h3>
+<pre class="signature"><code>public double debounceSeconds()</code></pre>
+<p>Returns the currently configured debounce delay in seconds.</p>
+<h4>Returns</h4>
+<p>debounce interval in seconds</p>
+</section>
+<section class="symbol" id="SearchField.onSearch">
+<h3><span class="kind">method</span> SearchField.onSearch</h3>
+<pre class="signature"><code>public ICallbackRegistration onSearch(ISearchFieldHandler handler, CallbackScope owner)</code></pre>
+<p>Registers a scoped handler for search changes and submissions.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>handler</code></dt><dd>callback receiver invoked on the UI executor</dd>
+<dt><code>owner</code></dt><dd>scope whose cancellation unsubscribes <code>handler</code></dd>
+</dl>
+<h4>Returns</h4>
+<p>a cancellation handle for this subscription</p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>handler</code> or <code>owner</code> is null or <code>owner</code> is closed</li>
+</ul>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

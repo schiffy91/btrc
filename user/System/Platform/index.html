@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System.Platform · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li class="current"><a href="../../System/Platform/index.html">System.Platform</a>
+<ul>
+<li><a href="../../System/Platform/Locale.html">Locale</a></li>
+<li><a href="../../System/Platform/Platform.html">Platform</a></li>
+</ul>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>System.Platform</h1>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>What the running program can learn about its platform and its process.</p>
+<p><code>Platform</code> answers which operating system the program was compiled for and who is running it; <code>Environment</code> reads and changes environment variables. One provider implements the package on the Unix platforms and another on Windows, chosen by the compilation target.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> A browser gives a program no process id, user id, working directory or environment, and btrc has no web target yet.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../System/Platform/Locale.html">Locale</a></td><td>Operating-system preferred-language queries.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../System/Platform/Platform.html">Platform</a></td><td>Platform probes, process identity and environment access.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell partial" title="Android: partial">partial</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>Locale</code></td><td><code>Linux.LocaleProvider</code></td><td><code>Apple.LocaleProvider</code></td><td><code>Windows.LocaleProvider</code></td><td><code>Apple.LocaleProvider</code></td><td><code>Android.LocaleProvider</code></td><td class="none">none</td></tr>
+<tr><td><code>Platform</code></td><td><code>Unix.PlatformProvider</code></td><td><code>Unix.PlatformProvider</code></td><td><code>Windows.PlatformProvider</code></td><td><code>Unix.PlatformProvider</code></td><td><code>Unix.PlatformProvider</code></td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>Android.LocaleProvider</code></td><td><code>Android/AndroidLocale.h</code></td><td>c</td><td>Android</td></tr>
+<tr><td><code>Unix.PlatformProvider</code></td><td><code>Unix/PosixPlatform.h</code></td><td>c</td><td>Android, iOS, Linux, macOS</td></tr>
+<tr><td><code>Windows.PlatformProvider</code></td><td><code>Windows/Win32Platform.h</code></td><td>c</td><td>Windows</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../System/Platform/index.html"><code>System.Platform</code></a> <strong>unsupported</strong> A browser gives a program no process id, user id, working directory or environment, and btrc has no web target yet.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Platform/Platform.html#Platform.uid"><code>Platform.uid</code></a> <strong>partial</strong> Always 0: Windows has no POSIX user ids. The value is a placeholder and must never grant privileges; use <code>isRoot</code>.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Platform/Platform.html#Platform.euid"><code>Platform.euid</code></a> <strong>partial</strong> Always 0: Windows has no POSIX user ids. The value is a placeholder and must never grant privileges; use <code>isRoot</code>.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Platform/Platform.html#Platform.isRoot"><code>Platform.isRoot</code></a> <strong>partial</strong> Always false: Windows has no POSIX root identity, and an elevated process is not reported as root.</li>
+<li class="partial"><span class="badge partial" title="iOS: partial">iOS</span> <a href="../../System/Platform/Platform.html#Platform.openPath"><code>Platform.openPath</code></a> <strong>partial</strong> Always false: iOS has no desktop file launcher.</li>
+<li class="partial"><span class="badge partial" title="Android: partial">Android</span> <a href="../../System/Platform/Platform.html#Platform.openPath"><code>Platform.openPath</code></a> <strong>partial</strong> Always false: Android requires scoped Activity intents.</li>
+<li class="partial"><span class="badge partial" title="iOS: partial">iOS</span> <a href="../../System/Platform/Platform.html#Platform.revealPath"><code>Platform.revealPath</code></a> <strong>partial</strong> Always false: iOS has no desktop file manager.</li>
+<li class="partial"><span class="badge partial" title="Android: partial">Android</span> <a href="../../System/Platform/Platform.html#Platform.revealPath"><code>Platform.revealPath</code></a> <strong>partial</strong> Always false: Android has no desktop file manager.</li>
+<li class="partial"><span class="badge partial" title="Windows: partial">Windows</span> <a href="../../System/Platform/Platform.html#Platform.disableCoreDumps"><code>Platform.disableCoreDumps</code></a> <strong>partial</strong> Changes nothing and returns true: a Windows process has no core-file size limit to lower.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

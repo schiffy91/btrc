@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>analyzer.validation.ControlFlow · btrc compiler reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc compiler reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/architecture.html">Compiler architecture</a></li>
+<li><a href="../guides/c-compat-and-ffi.html">C compatibility and FFI</a></li>
+<li><a href="../guides/devex-and-ci.html">DevEx and CI</a></li>
+<li><a href="../guides/gpu-ir-and-backends.html">GPU IR and backends</a></li>
+<li><a href="../guides/runtime-and-arc.html">Runtime and ARC</a></li>
+<li><a href="../guides/specs-and-codegen.html">Specs and code generation</a></li>
+</ul>
+<h2>btrc</h2>
+<ul>
+<li class="current"><a href="../btrc/index.html">btrc</a>
+<ul>
+<li><a href="../btrc/BtrccMain.html">BtrccMain</a></li>
+<li><a href="../btrc/Compiler.html">Compiler</a></li>
+<li><a href="../btrc/analyzer.Analyzer.html">analyzer.Analyzer</a></li>
+<li><a href="../btrc/analyzer.Declarations.html">analyzer.Declarations</a></li>
+<li><a href="../btrc/analyzer.Expressions.html">analyzer.Expressions</a></li>
+<li><a href="../btrc/analyzer.GPU.html">analyzer.GPU</a></li>
+<li><a href="../btrc/analyzer.Generics.html">analyzer.Generics</a></li>
+<li><a href="../btrc/analyzer.HostedAbi.html">analyzer.HostedAbi</a></li>
+<li><a href="../btrc/analyzer.Models.html">analyzer.Models</a></li>
+<li><a href="../btrc/analyzer.Operators.html">analyzer.Operators</a></li>
+<li><a href="../btrc/analyzer.Reachability.html">analyzer.Reachability</a></li>
+<li><a href="../btrc/analyzer.Realtime.html">analyzer.Realtime</a></li>
+<li><a href="../btrc/analyzer.SourceMacros.html">analyzer.SourceMacros</a></li>
+<li><a href="../btrc/analyzer.Stage.html">analyzer.Stage</a></li>
+<li><a href="../btrc/analyzer.Types.html">analyzer.Types</a></li>
+<li><a href="../btrc/analyzer.ownership.Cycles.html">analyzer.ownership.Cycles</a></li>
+<li><a href="../btrc/analyzer.ownership.Values.html">analyzer.ownership.Values</a></li>
+<li><a href="../btrc/analyzer.validation.Borrows.html">analyzer.validation.Borrows</a></li>
+<li><a href="../btrc/analyzer.validation.Calls.html">analyzer.validation.Calls</a></li>
+<li><a href="../btrc/analyzer.validation.Constants.html">analyzer.validation.Constants</a></li>
+<li><a href="../btrc/analyzer.validation.ControlFlow.html">analyzer.validation.ControlFlow</a></li>
+<li><a href="../btrc/analyzer.validation.Declarations.html">analyzer.validation.Declarations</a></li>
+<li><a href="../btrc/analyzer.validation.Expressions.html">analyzer.validation.Expressions</a></li>
+<li><a href="../btrc/analyzer.validation.Names.html">analyzer.validation.Names</a></li>
+<li><a href="../btrc/analyzer.validation.Ownership.html">analyzer.validation.Ownership</a></li>
+<li><a href="../btrc/analyzer.validation.Storage.html">analyzer.validation.Storage</a></li>
+<li><a href="../btrc/analyzer.validation.Types.html">analyzer.validation.Types</a></li>
+<li><a href="../btrc/analyzer.validation.Validator.html">analyzer.validation.Validator</a></li>
+<li><a href="../btrc/artifacts.PackageArchive.html">artifacts.PackageArchive</a></li>
+<li><a href="../btrc/cli.Driver.html">cli.Driver</a></li>
+<li><a href="../btrc/cli.MacOSMain.html">cli.MacOSMain</a></li>
+<li><a href="../btrc/cli.Output.html">cli.Output</a></li>
+<li><a href="../btrc/cli.WindowsMain.html">cli.WindowsMain</a></li>
+<li><a href="../btrc/frontend.Models.html">frontend.Models</a></li>
+<li><a href="../btrc/frontend.NativeHeaderProcess.html">frontend.NativeHeaderProcess</a></li>
+<li><a href="../btrc/frontend.NativeImports.html">frontend.NativeImports</a></li>
+<li><a href="../btrc/frontend.Packages.html">frontend.Packages</a></li>
+<li><a href="../btrc/frontend.Resolver.html">frontend.Resolver</a></li>
+<li><a href="../btrc/frontend.SourceIo.html">frontend.SourceIo</a></li>
+<li><a href="../btrc/frontend.Stage.html">frontend.Stage</a></li>
+<li><a href="../btrc/frontend.Stdlib.html">frontend.Stdlib</a></li>
+<li><a href="../btrc/frontend.Timing.html">frontend.Timing</a></li>
+<li><a href="../btrc/frontend.Visibility.html">frontend.Visibility</a></li>
+<li><a href="../btrc/frontend.native.C.html">frontend.native.C</a></li>
+<li><a href="../btrc/frontend.native.Callbacks.html">frontend.native.Callbacks</a></li>
+<li><a href="../btrc/frontend.native.Com.html">frontend.native.Com</a></li>
+<li><a href="../btrc/frontend.native.Cpp.html">frontend.native.Cpp</a></li>
+<li><a href="../btrc/frontend.native.Java.html">frontend.native.Java</a></li>
+<li><a href="../btrc/frontend.native.Objc.html">frontend.native.Objc</a></li>
+<li><a href="../btrc/frontend.native.State.html">frontend.native.State</a></li>
+<li><a href="../btrc/frontend.native.Types.html">frontend.native.Types</a></li>
+<li><a href="../btrc/generated.ast.Node.html">generated.ast.Node</a></li>
+<li><a href="../btrc/generated.gpu.Tables.html">generated.gpu.Tables</a></li>
+<li><a href="../btrc/generated.hosted_abi.Tables.html">generated.hosted_abi.Tables</a></li>
+<li><a href="../btrc/generated.native_abi.Models.html">generated.native_abi.Models</a></li>
+<li><a href="../btrc/generated.runtime.Catalog.html">generated.runtime.Catalog</a></li>
+<li><a href="../btrc/generated.syntax.Operators.html">generated.syntax.Operators</a></li>
+<li><a href="../btrc/ir.Emitter.html">ir.Emitter</a></li>
+<li><a href="../btrc/ir.Model.html">ir.Model</a></li>
+<li><a href="../btrc/ir.RuntimeState.html">ir.RuntimeState</a></li>
+<li><a href="../btrc/ir.Stage.html">ir.Stage</a></li>
+<li><a href="../btrc/ir.gpu.Catalog.html">ir.gpu.Catalog</a></li>
+<li><a href="../btrc/ir.gpu.CpuStage.html">ir.gpu.CpuStage</a></li>
+<li><a href="../btrc/ir.gpu.Msl.html">ir.gpu.Msl</a></li>
+<li><a href="../btrc/ir.gpu.Pipeline.html">ir.gpu.Pipeline</a></li>
+<li><a href="../btrc/ir.gpu.Ptx.html">ir.gpu.Ptx</a></li>
+<li><a href="../btrc/ir.gpu.Shaders.html">ir.gpu.Shaders</a></li>
+<li><a href="../btrc/ir.gpu.Spirv.html">ir.gpu.Spirv</a></li>
+<li><a href="../btrc/ir.gpu.Verifier.html">ir.gpu.Verifier</a></li>
+<li><a href="../btrc/ir.gpu.Wgsl.html">ir.gpu.Wgsl</a></li>
+<li><a href="../btrc/ir.lowering.Aggregates.html">ir.lowering.Aggregates</a></li>
+<li><a href="../btrc/ir.lowering.Assignments.html">ir.lowering.Assignments</a></li>
+<li><a href="../btrc/ir.lowering.CallableFlow.html">ir.lowering.CallableFlow</a></li>
+<li><a href="../btrc/ir.lowering.Callables.html">ir.lowering.Callables</a></li>
+<li><a href="../btrc/ir.lowering.Calls.html">ir.lowering.Calls</a></li>
+<li><a href="../btrc/ir.lowering.Concurrency.html">ir.lowering.Concurrency</a></li>
+<li><a href="../btrc/ir.lowering.Context.html">ir.lowering.Context</a></li>
+<li><a href="../btrc/ir.lowering.ControlFlow.html">ir.lowering.ControlFlow</a></li>
+<li><a href="../btrc/ir.lowering.Declarations.html">ir.lowering.Declarations</a></li>
+<li><a href="../btrc/ir.lowering.Exceptions.html">ir.lowering.Exceptions</a></li>
+<li><a href="../btrc/ir.lowering.Expressions.html">ir.lowering.Expressions</a></li>
+<li><a href="../btrc/ir.lowering.Functions.html">ir.lowering.Functions</a></li>
+<li><a href="../btrc/ir.lowering.Generics.html">ir.lowering.Generics</a></li>
+<li><a href="../btrc/ir.lowering.Lowerer.html">ir.lowering.Lowerer</a></li>
+<li><a href="../btrc/ir.lowering.Statements.html">ir.lowering.Statements</a></li>
+<li><a href="../btrc/ir.lowering.Strings.html">ir.lowering.Strings</a></li>
+<li><a href="../btrc/ir.lowering.Types.html">ir.lowering.Types</a></li>
+<li><a href="../btrc/ir.lowering.native.Boundary.html">ir.lowering.native.Boundary</a></li>
+<li><a href="../btrc/ir.lowering.native.C.html">ir.lowering.native.C</a></li>
+<li><a href="../btrc/ir.lowering.native.Com.html">ir.lowering.native.Com</a></li>
+<li><a href="../btrc/ir.lowering.native.Cpp.html">ir.lowering.native.Cpp</a></li>
+<li><a href="../btrc/ir.lowering.native.Java.html">ir.lowering.native.Java</a></li>
+<li><a href="../btrc/ir.lowering.native.Objc.html">ir.lowering.native.Objc</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Calls.html">ir.lowering.ownership.Calls</a></li>
+<li><a href="../btrc/ir.lowering.ownership.CycleBoundaries.html">ir.lowering.ownership.CycleBoundaries</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Lifetime.html">ir.lowering.ownership.Lifetime</a></li>
+<li><a href="../btrc/ir.lowering.ownership.ManagedTypes.html">ir.lowering.ownership.ManagedTypes</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Operands.html">ir.lowering.ownership.Operands</a></li>
+<li><a href="../btrc/ir.lowering.ownership.Semantics.html">ir.lowering.ownership.Semantics</a></li>
+<li><a href="../btrc/ir.optimization.ArcElision.html">ir.optimization.ArcElision</a></li>
+<li><a href="../btrc/ir.optimization.JavaAdapters.html">ir.optimization.JavaAdapters</a></li>
+<li><a href="../btrc/ir.optimization.Optimizer.html">ir.optimization.Optimizer</a></li>
+<li><a href="../btrc/ir.optimization.Realtime.html">ir.optimization.Realtime</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Effects.html">ir.optimization.exceptions.Effects</a></li>
+<li><a href="../btrc/ir.optimization.exceptions.Guards.html">ir.optimization.exceptions.Guards</a></li>
+<li><a href="../btrc/ir.runtime.Catalog.html">ir.runtime.Catalog</a></li>
+<li><a href="../btrc/ir.runtime.References.html">ir.runtime.References</a></li>
+<li><a href="../btrc/lexer.Lexer.html">lexer.Lexer</a></li>
+<li><a href="../btrc/lexer.Stage.html">lexer.Stage</a></li>
+<li><a href="../btrc/parser.Parser.html">parser.Parser</a></li>
+<li><a href="../btrc/parser.SourceMacros.html">parser.SourceMacros</a></li>
+<li><a href="../btrc/parser.Stage.html">parser.Stage</a></li>
+<li><a href="../btrc/pipeline.Models.html">pipeline.Models</a></li>
+<li><a href="../btrc/pipeline.ModuleUnits.html">pipeline.ModuleUnits</a></li>
+<li><a href="../btrc/pipeline.Pipeline.html">pipeline.Pipeline</a></li>
+<li><a href="../btrc/pipeline.Stage.html">pipeline.Stage</a></li>
+<li><a href="../btrc/syntax.Grammar.html">syntax.Grammar</a></li>
+<li><a href="../btrc/syntax.Identity.html">syntax.Identity</a></li>
+<li><a href="../btrc/syntax.Literals.html">syntax.Literals</a></li>
+<li><a href="../btrc/syntax.Tokens.html">syntax.Tokens</a></li>
+<li><a href="../btrc/syntax.Types.html">syntax.Types</a></li>
+<li><a href="../btrc/tools.FrontendMain.html">tools.FrontendMain</a></li>
+<li><a href="../btrc/tools.LexMain.html">tools.LexMain</a></li>
+<li><a href="../btrc/tools.ParseMain.html">tools.ParseMain</a></li>
+</ul>
+</li>
+</ul>
+<h2>docgen</h2>
+<ul>
+<li><a href="../docgen/index.html">docgen</a>
+</li>
+</ul>
+<h2>runtime</h2>
+<ul>
+<li><a href="../runtime/index.html">runtime</a>
+</li>
+</ul>
+<h2>testkit</h2>
+<ul>
+<li><a href="../testkit/index.html">testkit</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>analyzer.validation.ControlFlow</h1>
+<p class="crumbs"><a href="../btrc/index.html">btrc</a> · not exported</p>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<ul class="contents">
+<li><a href="#JumpList"><code>JumpList</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpStep"><code>JumpStep</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpSite"><code>JumpSite</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpEnclosure"><code>JumpEnclosure</code></a> <span class="kind">class</span> </li>
+<li><a href="#JumpScopeIndex"><code>JumpScopeIndex</code></a> <span class="kind">class</span> </li>
+<li><a href="#ControlFlowValidator"><code>ControlFlowValidator</code></a> <span class="kind">class</span> </li>
+<li><a href="#NullableFlowState"><code>NullableFlowState</code></a> <span class="kind">class</span> </li>
+<li><a href="#NullableFlowEffects"><code>NullableFlowEffects</code></a> <span class="kind">class</span> </li>
+<li><a href="#NullableFlow"><code>NullableFlow</code></a> <span class="kind">class</span> </li>
+</ul>
+<section class="symbol" id="JumpList">
+<h2><span class="kind">class</span> JumpList</h2>
+<pre class="signature"><code>class JumpList</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpList.node">
+<h3><span class="kind">field</span> JumpList.node</h3>
+<pre class="signature"><code>public Node node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpList.kind">
+<h3><span class="kind">field</span> JumpList.kind</h3>
+<pre class="signature"><code>public string kind</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpList.parent">
+<h3><span class="kind">field</span> JumpList.parent</h3>
+<pre class="signature"><code>public JumpList? parent</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpList.parentIndex">
+<h3><span class="kind">field</span> JumpList.parentIndex</h3>
+<pre class="signature"><code>public int parentIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpList.JumpList">
+<h3><span class="kind">constructor</span> JumpList.JumpList</h3>
+<pre class="signature"><code>public JumpList(Node node, string kind, JumpList? parent, int parentIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpList.statements">
+<h3><span class="kind">method</span> JumpList.statements</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; statements()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpStep">
+<h2><span class="kind">class</span> JumpStep</h2>
+<pre class="signature"><code>class JumpStep</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpStep.scope">
+<h3><span class="kind">field</span> JumpStep.scope</h3>
+<pre class="signature"><code>public JumpList scope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpStep.index">
+<h3><span class="kind">field</span> JumpStep.index</h3>
+<pre class="signature"><code>public int index</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpStep.JumpStep">
+<h3><span class="kind">constructor</span> JumpStep.JumpStep</h3>
+<pre class="signature"><code>public JumpStep(JumpList scope, int index)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpSite">
+<h2><span class="kind">class</span> JumpSite</h2>
+<pre class="signature"><code>class JumpSite</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpSite.node">
+<h3><span class="kind">field</span> JumpSite.node</h3>
+<pre class="signature"><code>public Node node</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpSite.path">
+<h3><span class="kind">field</span> JumpSite.path</h3>
+<pre class="signature"><code>public Vector&lt;JumpStep&gt; path</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpSite.ordinal">
+<h3><span class="kind">field</span> JumpSite.ordinal</h3>
+<pre class="signature"><code>public int ordinal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpSite.JumpSite">
+<h3><span class="kind">constructor</span> JumpSite.JumpSite</h3>
+<pre class="signature"><code>public JumpSite(Node node, Vector&lt;JumpStep&gt; path, int ordinal)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpEnclosure">
+<h2><span class="kind">class</span> JumpEnclosure</h2>
+<pre class="signature"><code>class JumpEnclosure</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpEnclosure.scope">
+<h3><span class="kind">field</span> JumpEnclosure.scope</h3>
+<pre class="signature"><code>public JumpList scope</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpEnclosure.start">
+<h3><span class="kind">field</span> JumpEnclosure.start</h3>
+<pre class="signature"><code>public int start</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpEnclosure.end">
+<h3><span class="kind">field</span> JumpEnclosure.end</h3>
+<pre class="signature"><code>public int end</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpEnclosure.JumpEnclosure">
+<h3><span class="kind">constructor</span> JumpEnclosure.JumpEnclosure</h3>
+<pre class="signature"><code>public JumpEnclosure(JumpList scope, int start, int end)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="JumpScopeIndex">
+<h2><span class="kind">class</span> JumpScopeIndex</h2>
+<pre class="signature"><code>class JumpScopeIndex</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="JumpScopeIndex.lists">
+<h3><span class="kind">field</span> JumpScopeIndex.lists</h3>
+<pre class="signature"><code>public Map&lt;string, JumpList&gt; lists</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.sites">
+<h3><span class="kind">field</span> JumpScopeIndex.sites</h3>
+<pre class="signature"><code>public Map&lt;string, JumpSite&gt; sites</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.labels">
+<h3><span class="kind">field</span> JumpScopeIndex.labels</h3>
+<pre class="signature"><code>public Map&lt;string, JumpSite&gt; labels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.gotos">
+<h3><span class="kind">field</span> JumpScopeIndex.gotos</h3>
+<pre class="signature"><code>public Vector&lt;JumpSite&gt; gotos</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.targetedNames">
+<h3><span class="kind">field</span> JumpScopeIndex.targetedNames</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; targetedNames</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.nestedLabels">
+<h3><span class="kind">field</span> JumpScopeIndex.nestedLabels</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; nestedLabels</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.ordinal">
+<h3><span class="kind">field</span> JumpScopeIndex.ordinal</h3>
+<pre class="signature"><code>private int ordinal</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.build">
+<h3><span class="kind">method</span> JumpScopeIndex.build</h3>
+<pre class="signature"><code>class JumpScopeIndex build(Node root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.target">
+<h3><span class="kind">method</span> JumpScopeIndex.target</h3>
+<pre class="signature"><code>public JumpSite? target(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.targeted">
+<h3><span class="kind">method</span> JumpScopeIndex.targeted</h3>
+<pre class="signature"><code>public bool targeted(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.isBackward">
+<h3><span class="kind">method</span> JumpScopeIndex.isBackward</h3>
+<pre class="signature"><code>public bool isBackward(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.enclosing">
+<h3><span class="kind">method</span> JumpScopeIndex.enclosing</h3>
+<pre class="signature"><code>public JumpEnclosure? enclosing(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.commonDepth">
+<h3><span class="kind">method</span> JumpScopeIndex.commonDepth</h3>
+<pre class="signature"><code>private int commonDepth(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.leftLists">
+<h3><span class="kind">method</span> JumpScopeIndex.leftLists</h3>
+<pre class="signature"><code>public Vector&lt;JumpList&gt; leftLists(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.enteredLists">
+<h3><span class="kind">method</span> JumpScopeIndex.enteredLists</h3>
+<pre class="signature"><code>public Vector&lt;JumpList&gt; enteredLists(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.enteredDeclarations">
+<h3><span class="kind">method</span> JumpScopeIndex.enteredDeclarations</h3>
+<pre class="signature"><code>public Vector&lt;Node&gt; enteredDeclarations(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.collectDeclaration">
+<h3><span class="kind">method</span> JumpScopeIndex.collectDeclaration</h3>
+<pre class="signature"><code>class void collectDeclaration(Node statement, Vector&lt;Node&gt; result)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.nestedLambdaLabel">
+<h3><span class="kind">method</span> JumpScopeIndex.nestedLambdaLabel</h3>
+<pre class="signature"><code>public Node? nestedLambdaLabel(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.reachStart">
+<h3><span class="kind">method</span> JumpScopeIndex.reachStart</h3>
+<pre class="signature"><code>public int reachStart(JumpList scope, int declarationIndex, int labelIndex)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.walkList">
+<h3><span class="kind">method</span> JumpScopeIndex.walkList</h3>
+<pre class="signature"><code>private void walkList(Node node, string kind, Vector&lt;JumpStep&gt; path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.walkStatement">
+<h3><span class="kind">method</span> JumpScopeIndex.walkStatement</h3>
+<pre class="signature"><code>private void walkStatement(Node statement, Vector&lt;JumpStep&gt; path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="JumpScopeIndex.collectNested">
+<h3><span class="kind">method</span> JumpScopeIndex.collectNested</h3>
+<pre class="signature"><code>private void collectNested(Node? root, bool insideLambda)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="ControlFlowValidator">
+<h2><span class="kind">class</span> ControlFlowValidator</h2>
+<pre class="signature"><code>class ControlFlowValidator</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="ControlFlowValidator.state">
+<h3><span class="kind">field</span> ControlFlowValidator.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.operators">
+<h3><span class="kind">field</span> ControlFlowValidator.operators</h3>
+<pre class="signature"><code>private OperatorSemantics operators</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.types">
+<h3><span class="kind">field</span> ControlFlowValidator.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.constants">
+<h3><span class="kind">field</span> ControlFlowValidator.constants</h3>
+<pre class="signature"><code>private ConstantValidator constants</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.names">
+<h3><span class="kind">field</span> ControlFlowValidator.names</h3>
+<pre class="signature"><code>private NameValidator names</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.storage">
+<h3><span class="kind">field</span> ControlFlowValidator.storage</h3>
+<pre class="signature"><code>private StorageValidator storage</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.ownership">
+<h3><span class="kind">field</span> ControlFlowValidator.ownership</h3>
+<pre class="signature"><code>private OwnershipValidator ownership</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.borrows">
+<h3><span class="kind">field</span> ControlFlowValidator.borrows</h3>
+<pre class="signature"><code>private BorrowValidator borrows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.expressions">
+<h3><span class="kind">field</span> ControlFlowValidator.expressions</h3>
+<pre class="signature"><code>private ExpressionValidator expressions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.flow">
+<h3><span class="kind">field</span> ControlFlowValidator.flow</h3>
+<pre class="signature"><code>public NullableFlow flow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.jumpRoots">
+<h3><span class="kind">field</span> ControlFlowValidator.jumpRoots</h3>
+<pre class="signature"><code>private Vector&lt;Node&gt; jumpRoots</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.jumpIndexes">
+<h3><span class="kind">field</span> ControlFlowValidator.jumpIndexes</h3>
+<pre class="signature"><code>private Map&lt;string, JumpScopeIndex&gt; jumpIndexes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.jumpInitializers">
+<h3><span class="kind">field</span> ControlFlowValidator.jumpInitializers</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; jumpInitializers</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.jumpIndex">
+<h3><span class="kind">method</span> ControlFlowValidator.jumpIndex</h3>
+<pre class="signature"><code>private JumpScopeIndex jumpIndex(Node root)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.targetedLabel">
+<h3><span class="kind">method</span> ControlFlowValidator.targetedLabel</h3>
+<pre class="signature"><code>private bool targetedLabel(Node statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.activeJumpTargets">
+<h3><span class="kind">method</span> ControlFlowValidator.activeJumpTargets</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt;? activeJumpTargets()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.callableTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.callableTerminates</h3>
+<pre class="signature"><code>public bool callableTerminates(Node body)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.enterLabelFlow">
+<h3><span class="kind">method</span> ControlFlowValidator.enterLabelFlow</h3>
+<pre class="signature"><code>private void enterLabelFlow(Node label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.decisiveStart">
+<h3><span class="kind">method</span> ControlFlowValidator.decisiveStart</h3>
+<pre class="signature"><code>class int decisiveStart(Vector&lt;Node&gt; statements, Map&lt;string, bool&gt;? targets)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateCallableBlock">
+<h3><span class="kind">method</span> ControlFlowValidator.validateCallableBlock</h3>
+<pre class="signature"><code>public void validateCallableBlock(Node body, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateGoto">
+<h3><span class="kind">method</span> ControlFlowValidator.validateGoto</h3>
+<pre class="signature"><code>private void validateGoto(Node jump)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateLabelIdentity">
+<h3><span class="kind">method</span> ControlFlowValidator.validateLabelIdentity</h3>
+<pre class="signature"><code>private void validateLabelIdentity(Node label, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.namesAfterJump">
+<h3><span class="kind">method</span> ControlFlowValidator.namesAfterJump</h3>
+<pre class="signature"><code>class bool namesAfterJump(Node node, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateJumpDeclarations">
+<h3><span class="kind">method</span> ControlFlowValidator.validateJumpDeclarations</h3>
+<pre class="signature"><code>private void validateJumpDeclarations(Node label, JumpScopeIndex index, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.ControlFlowValidator">
+<h3><span class="kind">constructor</span> ControlFlowValidator.ControlFlowValidator</h3>
+<pre class="signature"><code>public ControlFlowValidator(SemanticValidationState state, OperatorSemantics operators, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, ExpressionValidator expressions, NullableFlow flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.prepareLambdaBody">
+<h3><span class="kind">method</span> ControlFlowValidator.prepareLambdaBody</h3>
+<pre class="signature"><code>private void prepareLambdaBody(Node expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.prepareArrayBound">
+<h3><span class="kind">method</span> ControlFlowValidator.prepareArrayBound</h3>
+<pre class="signature"><code>private void prepareArrayBound(Node? typeExpr, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateArrayBound">
+<h3><span class="kind">method</span> ControlFlowValidator.validateArrayBound</h3>
+<pre class="signature"><code>public void validateArrayBound(Node? typeExpr, string subject, string context, Node site, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.prepareExpression">
+<h3><span class="kind">method</span> ControlFlowValidator.prepareExpression</h3>
+<pre class="signature"><code>public void prepareExpression(Node? root, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateExpression">
+<h3><span class="kind">method</span> ControlFlowValidator.validateExpression</h3>
+<pre class="signature"><code>private void validateExpression(Node? expression, Map&lt;string, Node&gt; variables)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.scalarConditionType">
+<h3><span class="kind">method</span> ControlFlowValidator.scalarConditionType</h3>
+<pre class="signature"><code>public bool scalarConditionType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.freshThreadResult">
+<h3><span class="kind">method</span> ControlFlowValidator.freshThreadResult</h3>
+<pre class="signature"><code>public bool freshThreadResult(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.threadValue">
+<h3><span class="kind">method</span> ControlFlowValidator.threadValue</h3>
+<pre class="signature"><code>public bool threadValue(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.rejectThreadObservation">
+<h3><span class="kind">method</span> ControlFlowValidator.rejectThreadObservation</h3>
+<pre class="signature"><code>public void rejectThreadObservation(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateThreadTransferSource">
+<h3><span class="kind">method</span> ControlFlowValidator.validateThreadTransferSource</h3>
+<pre class="signature"><code>public void validateThreadTransferSource(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateThreadExpressionDiscard">
+<h3><span class="kind">method</span> ControlFlowValidator.validateThreadExpressionDiscard</h3>
+<pre class="signature"><code>public void validateThreadExpressionDiscard(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.rejectThreadValueEscape">
+<h3><span class="kind">method</span> ControlFlowValidator.rejectThreadValueEscape</h3>
+<pre class="signature"><code>public void rejectThreadValueEscape(Node? expression, string destination, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateCondition">
+<h3><span class="kind">method</span> ControlFlowValidator.validateCondition</h3>
+<pre class="signature"><code>public void validateCondition(Node? expression, string subject, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.statementSequenceTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.statementSequenceTerminates</h3>
+<pre class="signature"><code>class bool statementSequenceTerminates(Vector&lt;Node&gt; statements, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.blockTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.blockTerminates</h3>
+<pre class="signature"><code>class bool blockTerminates(Node? block, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.elseTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.elseTerminates</h3>
+<pre class="signature"><code>class bool elseTerminates(Node? elseNode, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.switchTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.switchTerminates</h3>
+<pre class="signature"><code>class bool switchTerminates(Node statement, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.containsLoopBreak">
+<h3><span class="kind">method</span> ControlFlowValidator.containsLoopBreak</h3>
+<pre class="signature"><code>class bool containsLoopBreak(Node? node)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.statementTerminates">
+<h3><span class="kind">method</span> ControlFlowValidator.statementTerminates</h3>
+<pre class="signature"><code>class bool statementTerminates(Node statement, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.knownSwitchValue">
+<h3><span class="kind">method</span> ControlFlowValidator.knownSwitchValue</h3>
+<pre class="signature"><code>public bool knownSwitchValue(Vector&lt;long long&gt; values, long long candidate)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateSwitchContracts">
+<h3><span class="kind">method</span> ControlFlowValidator.validateSwitchContracts</h3>
+<pre class="signature"><code>public void validateSwitchContracts(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.isRangeForm">
+<h3><span class="kind">method</span> ControlFlowValidator.isRangeForm</h3>
+<pre class="signature"><code>class bool isRangeForm(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateRangeForm">
+<h3><span class="kind">method</span> ControlFlowValidator.validateRangeForm</h3>
+<pre class="signature"><code>public void validateRangeForm(Node call, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.iterableMethod">
+<h3><span class="kind">method</span> ControlFlowValidator.iterableMethod</h3>
+<pre class="signature"><code>class Node? iterableMethod(Node iterableType, string name, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.iterableResolvedTypeFor">
+<h3><span class="kind">method</span> ControlFlowValidator.iterableResolvedTypeFor</h3>
+<pre class="signature"><code>class Node iterableResolvedTypeFor(Node declared, Node iterableType, string methodName, Analyzed analyzed)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateIterableMethod">
+<h3><span class="kind">method</span> ControlFlowValidator.validateIterableMethod</h3>
+<pre class="signature"><code>public Node validateIterableMethod(Node iterableType, string methodName, int arity, Node site)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.iterableElementType">
+<h3><span class="kind">method</span> ControlFlowValidator.iterableElementType</h3>
+<pre class="signature"><code>public Node iterableElementType(Node iterableType, Node site, bool second)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateForIn">
+<h3><span class="kind">method</span> ControlFlowValidator.validateForIn</h3>
+<pre class="signature"><code>public void validateForIn(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateLoopBody">
+<h3><span class="kind">method</span> ControlFlowValidator.validateLoopBody</h3>
+<pre class="signature"><code>private void validateLoopBody(Node? body, Map&lt;string, Node&gt; vars, Map&lt;string, bool&gt; proven, Vector&lt;Node&gt; backEdge, NullableFlowState? entry)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateLoop">
+<h3><span class="kind">method</span> ControlFlowValidator.validateLoop</h3>
+<pre class="signature"><code>public void validateLoop(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateSwitch">
+<h3><span class="kind">method</span> ControlFlowValidator.validateSwitch</h3>
+<pre class="signature"><code>public void validateSwitch(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateSequenced">
+<h3><span class="kind">method</span> ControlFlowValidator.validateSequenced</h3>
+<pre class="signature"><code>private void validateSequenced(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.directTerminal">
+<h3><span class="kind">method</span> ControlFlowValidator.directTerminal</h3>
+<pre class="signature"><code>public bool directTerminal(Node statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateBlock">
+<h3><span class="kind">method</span> ControlFlowValidator.validateBlock</h3>
+<pre class="signature"><code>public void validateBlock(Node? block, Map&lt;string, Node&gt; outerVars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateVariable">
+<h3><span class="kind">method</span> ControlFlowValidator.validateVariable</h3>
+<pre class="signature"><code>public void validateVariable(Node declaration, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateReturn">
+<h3><span class="kind">method</span> ControlFlowValidator.validateReturn</h3>
+<pre class="signature"><code>public void validateReturn(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateCFor">
+<h3><span class="kind">method</span> ControlFlowValidator.validateCFor</h3>
+<pre class="signature"><code>public void validateCFor(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateTry">
+<h3><span class="kind">method</span> ControlFlowValidator.validateTry</h3>
+<pre class="signature"><code>public void validateTry(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateIf">
+<h3><span class="kind">method</span> ControlFlowValidator.validateIf</h3>
+<pre class="signature"><code>private void validateIf(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="ControlFlowValidator.validateStmt">
+<h3><span class="kind">method</span> ControlFlowValidator.validateStmt</h3>
+<pre class="signature"><code>public void validateStmt(Node statement, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="NullableFlowState">
+<h2><span class="kind">class</span> NullableFlowState</h2>
+<pre class="signature"><code>class NullableFlowState</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NullableFlowState.facts">
+<h3><span class="kind">field</span> NullableFlowState.facts</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; facts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowState.reachable">
+<h3><span class="kind">field</span> NullableFlowState.reachable</h3>
+<pre class="signature"><code>public bool reachable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowState.NullableFlowState">
+<h3><span class="kind">constructor</span> NullableFlowState.NullableFlowState</h3>
+<pre class="signature"><code>public NullableFlowState(Map&lt;string, bool&gt; facts, bool reachable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="NullableFlowEffects">
+<h2><span class="kind">class</span> NullableFlowEffects</h2>
+<pre class="signature"><code>class NullableFlowEffects</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NullableFlowEffects.assignments">
+<h3><span class="kind">field</span> NullableFlowEffects.assignments</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; assignments</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowEffects.unknownAssignment">
+<h3><span class="kind">field</span> NullableFlowEffects.unknownAssignment</h3>
+<pre class="signature"><code>public bool unknownAssignment</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowEffects.addressEscapes">
+<h3><span class="kind">field</span> NullableFlowEffects.addressEscapes</h3>
+<pre class="signature"><code>public Vector&lt;string&gt; addressEscapes</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowEffects.hasCall">
+<h3><span class="kind">field</span> NullableFlowEffects.hasCall</h3>
+<pre class="signature"><code>public bool hasCall</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlowEffects.NullableFlowEffects">
+<h3><span class="kind">constructor</span> NullableFlowEffects.NullableFlowEffects</h3>
+<pre class="signature"><code>public NullableFlowEffects()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="NullableFlow">
+<h2><span class="kind">class</span> NullableFlow</h2>
+<pre class="signature"><code>class NullableFlow</code></pre>
+<p class="undocumented">Not documented yet.</p>
+<section class="symbol" id="NullableFlow.state">
+<h3><span class="kind">field</span> NullableFlow.state</h3>
+<pre class="signature"><code>private SemanticValidationState state</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.types">
+<h3><span class="kind">field</span> NullableFlow.types</h3>
+<pre class="signature"><code>private TypeValidator types</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.hostedAbi">
+<h3><span class="kind">field</span> NullableFlow.hostedAbi</h3>
+<pre class="signature"><code>private HostedAbiRepository hostedAbi</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.facts">
+<h3><span class="kind">field</span> NullableFlow.facts</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; facts</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.unreachable">
+<h3><span class="kind">field</span> NullableFlow.unreachable</h3>
+<pre class="signature"><code>private bool unreachable</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.escaped">
+<h3><span class="kind">field</span> NullableFlow.escaped</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; escaped</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.bindings">
+<h3><span class="kind">field</span> NullableFlow.bindings</h3>
+<pre class="signature"><code>private Map&lt;string, string&gt; bindings</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.nextBinding">
+<h3><span class="kind">field</span> NullableFlow.nextBinding</h3>
+<pre class="signature"><code>private int nextBinding</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.ownerClass">
+<h3><span class="kind">field</span> NullableFlow.ownerClass</h3>
+<pre class="signature"><code>public string ownerClass</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.nonreturning">
+<h3><span class="kind">field</span> NullableFlow.nonreturning</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; nonreturning</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.functionDefinitions">
+<h3><span class="kind">field</span> NullableFlow.functionDefinitions</h3>
+<pre class="signature"><code>private Map&lt;string, Node&gt; functionDefinitions</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.warned">
+<h3><span class="kind">field</span> NullableFlow.warned</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; warned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.storeWarned">
+<h3><span class="kind">field</span> NullableFlow.storeWarned</h3>
+<pre class="signature"><code>private Map&lt;Node, bool&gt; storeWarned</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.jumpFlows">
+<h3><span class="kind">field</span> NullableFlow.jumpFlows</h3>
+<pre class="signature"><code>private Map&lt;Node, NullableFlowState&gt; jumpFlows</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.returnTarget">
+<h3><span class="kind">field</span> NullableFlow.returnTarget</h3>
+<pre class="signature"><code>public Node? returnTarget</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.activeVars">
+<h3><span class="kind">field</span> NullableFlow.activeVars</h3>
+<pre class="signature"><code>public Map&lt;string, Node&gt;? activeVars</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.NullableFlow">
+<h3><span class="kind">constructor</span> NullableFlow.NullableFlow</h3>
+<pre class="signature"><code>public NullableFlow(SemanticValidationState state, TypeValidator types, HostedAbiRepository hostedAbi)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.copyFacts">
+<h3><span class="kind">method</span> NullableFlow.copyFacts</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; copyFacts(Map&lt;string, bool&gt; source)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.saveBindings">
+<h3><span class="kind">method</span> NullableFlow.saveBindings</h3>
+<pre class="signature"><code>public Map&lt;string, string&gt; saveBindings()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.restoreBindings">
+<h3><span class="kind">method</span> NullableFlow.restoreBindings</h3>
+<pre class="signature"><code>public void restoreBindings(Map&lt;string, string&gt; saved)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.bind">
+<h3><span class="kind">method</span> NullableFlow.bind</h3>
+<pre class="signature"><code>public void bind(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.resolvesLocally">
+<h3><span class="kind">method</span> NullableFlow.resolvesLocally</h3>
+<pre class="signature"><code>private bool resolvesLocally(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.snapshot">
+<h3><span class="kind">method</span> NullableFlow.snapshot</h3>
+<pre class="signature"><code>public NullableFlowState snapshot()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.restore">
+<h3><span class="kind">method</span> NullableFlow.restore</h3>
+<pre class="signature"><code>public void restore(NullableFlowState flow)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.enter">
+<h3><span class="kind">method</span> NullableFlow.enter</h3>
+<pre class="signature"><code>public void enter(NullableFlowState base, Map&lt;string, bool&gt; proven)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.enterBody">
+<h3><span class="kind">method</span> NullableFlow.enterBody</h3>
+<pre class="signature"><code>public void enterBody()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.recordGoto">
+<h3><span class="kind">method</span> NullableFlow.recordGoto</h3>
+<pre class="signature"><code>public void recordGoto(Node label)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.enterLabel">
+<h3><span class="kind">method</span> NullableFlow.enterLabel</h3>
+<pre class="signature"><code>public void enterLabel(Node label, bool backward)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.reachable">
+<h3><span class="kind">method</span> NullableFlow.reachable</h3>
+<pre class="signature"><code>public bool reachable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.markUnreachable">
+<h3><span class="kind">method</span> NullableFlow.markUnreachable</h3>
+<pre class="signature"><code>public void markUnreachable()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.currentFacts">
+<h3><span class="kind">method</span> NullableFlow.currentFacts</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; currentFacts()</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.replaceFacts">
+<h3><span class="kind">method</span> NullableFlow.replaceFacts</h3>
+<pre class="signature"><code>public void replaceFacts(Map&lt;string, bool&gt; facts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.join">
+<h3><span class="kind">method</span> NullableFlow.join</h3>
+<pre class="signature"><code>class NullableFlowState join(Vector&lt;NullableFlowState&gt; flows)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.intersect">
+<h3><span class="kind">method</span> NullableFlow.intersect</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; intersect(Map&lt;string, bool&gt; left, Map&lt;string, bool&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.unite">
+<h3><span class="kind">method</span> NullableFlow.unite</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; unite(Map&lt;string, bool&gt; left, Map&lt;string, bool&gt; right)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.path">
+<h3><span class="kind">method</span> NullableFlow.path</h3>
+<pre class="signature"><code>public string path(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.pathTraversesWeakFields">
+<h3><span class="kind">method</span> NullableFlow.pathTraversesWeakFields</h3>
+<pre class="signature"><code>private bool pathTraversesWeakFields(Node? root, Vector&lt;string&gt; fields)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.bindingPath">
+<h3><span class="kind">method</span> NullableFlow.bindingPath</h3>
+<pre class="signature"><code>private string bindingPath(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.root">
+<h3><span class="kind">method</span> NullableFlow.root</h3>
+<pre class="signature"><code>class string root(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.hasFields">
+<h3><span class="kind">method</span> NullableFlow.hasFields</h3>
+<pre class="signature"><code>class bool hasFields(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.globalPath">
+<h3><span class="kind">method</span> NullableFlow.globalPath</h3>
+<pre class="signature"><code>class bool globalPath(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.covers">
+<h3><span class="kind">method</span> NullableFlow.covers</h3>
+<pre class="signature"><code>class bool covers(string path, string fact)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.nullLiteral">
+<h3><span class="kind">method</span> NullableFlow.nullLiteral</h3>
+<pre class="signature"><code>class bool nullLiteral(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.collectEffects">
+<h3><span class="kind">method</span> NullableFlow.collectEffects</h3>
+<pre class="signature"><code>private void collectEffects(Node? root, NullableFlowEffects effects, bool skipUndeclaredStores)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.undeclaredStore">
+<h3><span class="kind">method</span> NullableFlow.undeclaredStore</h3>
+<pre class="signature"><code>private bool undeclaredStore(Node? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.surviving">
+<h3><span class="kind">method</span> NullableFlow.surviving</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; surviving(Map&lt;string, bool&gt; facts, NullableFlowEffects effects)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.withoutFieldPaths">
+<h3><span class="kind">method</span> NullableFlow.withoutFieldPaths</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; withoutFieldPaths(Map&lt;string, bool&gt; facts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.survivingUnknownWrite">
+<h3><span class="kind">method</span> NullableFlow.survivingUnknownWrite</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; survivingUnknownWrite(Map&lt;string, bool&gt; facts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.survivingExpression">
+<h3><span class="kind">method</span> NullableFlow.survivingExpression</h3>
+<pre class="signature"><code>private Map&lt;string, bool&gt; survivingExpression(Map&lt;string, bool&gt; facts, Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.invalidateEffects">
+<h3><span class="kind">method</span> NullableFlow.invalidateEffects</h3>
+<pre class="signature"><code>private void invalidateEffects(Node? expression)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.invalidateTarget">
+<h3><span class="kind">method</span> NullableFlow.invalidateTarget</h3>
+<pre class="signature"><code>private void invalidateTarget(Node? target)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.recordPath">
+<h3><span class="kind">method</span> NullableFlow.recordPath</h3>
+<pre class="signature"><code>private void recordPath(string path)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.survivingLoop">
+<h3><span class="kind">method</span> NullableFlow.survivingLoop</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; survivingLoop(Map&lt;string, bool&gt; facts, Vector&lt;Node&gt; parts)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.outcome">
+<h3><span class="kind">method</span> NullableFlow.outcome</h3>
+<pre class="signature"><code>public Map&lt;string, bool&gt; outcome(Node? root, bool truth)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.expression">
+<h3><span class="kind">method</span> NullableFlow.expression</h3>
+<pre class="signature"><code>public void expression(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.check">
+<h3><span class="kind">method</span> NullableFlow.check</h3>
+<pre class="signature"><code>private void check(Node? root, Map&lt;string, bool&gt; initial, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.checkAccess">
+<h3><span class="kind">method</span> NullableFlow.checkAccess</h3>
+<pre class="signature"><code>private void checkAccess(Node access, Map&lt;string, bool&gt; facts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.checkNullableCallee">
+<h3><span class="kind">method</span> NullableFlow.checkNullableCallee</h3>
+<pre class="signature"><code>private void checkNullableCallee(Node call, Map&lt;string, bool&gt; facts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.nullableType">
+<h3><span class="kind">method</span> NullableFlow.nullableType</h3>
+<pre class="signature"><code>private bool nullableType(Node? typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.checkStore">
+<h3><span class="kind">method</span> NullableFlow.checkStore</h3>
+<pre class="signature"><code>public void checkStore(Node? targetType, Node? value, string context, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.checkStoreWith">
+<h3><span class="kind">method</span> NullableFlow.checkStoreWith</h3>
+<pre class="signature"><code>private void checkStoreWith(Node? targetType, bool targetNullable, Node? value, string context, Map&lt;string, bool&gt; facts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.nonnullReference">
+<h3><span class="kind">method</span> NullableFlow.nonnullReference</h3>
+<pre class="signature"><code>private bool nonnullReference(Node typeExpr)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.mayBeNull">
+<h3><span class="kind">method</span> NullableFlow.mayBeNull</h3>
+<pre class="signature"><code>private bool mayBeNull(Node root, Map&lt;string, bool&gt; initial, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.checkArguments">
+<h3><span class="kind">method</span> NullableFlow.checkArguments</h3>
+<pre class="signature"><code>private void checkArguments(Node call, Map&lt;string, bool&gt; facts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.storesNonnull">
+<h3><span class="kind">method</span> NullableFlow.storesNonnull</h3>
+<pre class="signature"><code>public bool storesNonnull(Node? expression, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.storesNonnullWith">
+<h3><span class="kind">method</span> NullableFlow.storesNonnullWith</h3>
+<pre class="signature"><code>private bool storesNonnullWith(Node? expression, Map&lt;string, bool&gt; facts, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.declared">
+<h3><span class="kind">method</span> NullableFlow.declared</h3>
+<pre class="signature"><code>public void declared(string name, Node? declaredType, Node? initializer, Map&lt;string, Node&gt; vars)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.identifier">
+<h3><span class="kind">method</span> NullableFlow.identifier</h3>
+<pre class="signature"><code>class Node identifier(string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.stopsFallthrough">
+<h3><span class="kind">method</span> NullableFlow.stopsFallthrough</h3>
+<pre class="signature"><code>class bool stopsFallthrough(Node? statement, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.blockStopsFallthrough">
+<h3><span class="kind">method</span> NullableFlow.blockStopsFallthrough</h3>
+<pre class="signature"><code>class bool blockStopsFallthrough(Node? block, Map&lt;string, bool&gt;? targets = null)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.endsFlow">
+<h3><span class="kind">method</span> NullableFlow.endsFlow</h3>
+<pre class="signature"><code>public bool endsFlow(Node statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.computeNonreturning">
+<h3><span class="kind">method</span> NullableFlow.computeNonreturning</h3>
+<pre class="signature"><code>public void computeNonreturning(Node program)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.localNames">
+<h3><span class="kind">method</span> NullableFlow.localNames</h3>
+<pre class="signature"><code>class Map&lt;string, bool&gt; localNames(Node callable)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.callDiverges">
+<h3><span class="kind">method</span> NullableFlow.callDiverges</h3>
+<pre class="signature"><code>private bool callDiverges(Node call, string owner, Map&lt;string, bool&gt; locals, bool scoped, Vector&lt;string&gt;? asked)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.askDivergence">
+<h3><span class="kind">method</span> NullableFlow.askDivergence</h3>
+<pre class="signature"><code>private bool askDivergence(string kind, string owner, string name, Vector&lt;string&gt;? asked)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.divergenceReadsBodies">
+<h3><span class="kind">method</span> NullableFlow.divergenceReadsBodies</h3>
+<pre class="signature"><code>private bool divergenceReadsBodies(string kind, string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.divergenceAnswer">
+<h3><span class="kind">method</span> NullableFlow.divergenceAnswer</h3>
+<pre class="signature"><code>public bool divergenceAnswer(string kind, string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.selfFieldClass">
+<h3><span class="kind">method</span> NullableFlow.selfFieldClass</h3>
+<pre class="signature"><code>private string selfFieldClass(string owner, Node access)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.shadowed">
+<h3><span class="kind">method</span> NullableFlow.shadowed</h3>
+<pre class="signature"><code>private bool shadowed(string name, Map&lt;string, bool&gt; locals, bool scoped)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.method">
+<h3><span class="kind">method</span> NullableFlow.method</h3>
+<pre class="signature"><code>private Node? method(string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.dispatchNeverReturns">
+<h3><span class="kind">method</span> NullableFlow.dispatchNeverReturns</h3>
+<pre class="signature"><code>private bool dispatchNeverReturns(string owner, string name)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.statementsDiverge">
+<h3><span class="kind">method</span> NullableFlow.statementsDiverge</h3>
+<pre class="signature"><code>private bool statementsDiverge(Vector&lt;Node&gt; statements, string owner, Map&lt;string, bool&gt; locals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.statementDiverges">
+<h3><span class="kind">method</span> NullableFlow.statementDiverges</h3>
+<pre class="signature"><code>private bool statementDiverges(Node? statement, string owner, Map&lt;string, bool&gt; locals)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="NullableFlow.containsReturnOrJump">
+<h3><span class="kind">method</span> NullableFlow.containsReturnOrJump</h3>
+<pre class="signature"><code>class bool containsReturnOrJump(Node? statement)</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

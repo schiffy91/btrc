@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUFence · btrc library reference</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../">
+<header class="top">
+<a class="brand" href="../index.html">btrc library reference</a>
+<nav><a href="../guides/index.html">Guides</a><a href="../index.html">Packages</a><a href="../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../guides/getting-started.html">Getting started</a></li>
+<li><a href="../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../guides/language.html">The language</a></li>
+<li><a href="../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li class="current"><a href="../GPU/index.html">GPU</a>
+<ul>
+<li><a href="../GPU/Blas.html">Blas</a></li>
+<li><a href="../GPU/Collective.html">Collective</a></li>
+<li><a href="../GPU/GPUBuffer.html">GPUBuffer</a></li>
+<li><a href="../GPU/GPUCommandBatch.html">GPUCommandBatch</a></li>
+<li><a href="../GPU/GPUDevice.html">GPUDevice</a></li>
+<li><a href="../GPU/GPUFence.html">GPUFence</a></li>
+<li><a href="../GPU/GPUReadback.html">GPUReadback</a></li>
+<li><a href="../GPU/GPURenderPass.html">GPURenderPass</a></li>
+<li><a href="../GPU/GPURenderPipeline.html">GPURenderPipeline</a></li>
+<li><a href="../GPU/GPUSampler.html">GPUSampler</a></li>
+<li><a href="../GPU/GPUStageChain.html">GPUStageChain</a></li>
+<li><a href="../GPU/GPUStagingPool.html">GPUStagingPool</a></li>
+<li><a href="../GPU/GPUSurfaceRenderer.html">GPUSurfaceRenderer</a></li>
+<li><a href="../GPU/GPUTexture.html">GPUTexture</a></li>
+</ul>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li><a href="../Hardware/USB/index.html">Hardware.USB</a>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>GPUFence</h1>
+<p class="crumbs"><a href="../GPU/index.html">GPU</a></p>
+<pre class="import"><code>import Library.GPU.GPUFence;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Waits for GPU submissions and reports their completion or failure.</p>
+<ul class="contents">
+<li><a href="#GPUFenceState"><code>GPUFenceState</code></a> <span class="kind">enum</span> Progress of submitted GPU work, including failure and release of the fence.</li>
+<li><a href="#GPUFence"><code>GPUFence</code></a> <span class="kind">class</span> The completion of one submitted batch. Safe from any thread. A wait that runs out of time returns GPU_FENCE_PENDING and cancels nothing: the work keeps running and the fence can be waited on again.</li>
+</ul>
+<section class="symbol" id="GPUFenceState">
+<h2><span class="kind">enum</span> GPUFenceState</h2>
+<pre class="signature"><code>enum GPUFenceState</code></pre>
+<p>Progress of submitted GPU work, including failure and release of the fence.</p>
+<section class="symbol" id="GPUFenceState.GPU_FENCE_PENDING">
+<h3><span class="kind">value</span> GPUFenceState.GPU_FENCE_PENDING</h3>
+<pre class="signature"><code>GPU_FENCE_PENDING</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFenceState.GPU_FENCE_SIGNALED">
+<h3><span class="kind">value</span> GPUFenceState.GPU_FENCE_SIGNALED</h3>
+<pre class="signature"><code>GPU_FENCE_SIGNALED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="GPUFenceState.GPU_FENCE_FAILED">
+<h3><span class="kind">value</span> GPUFenceState.GPU_FENCE_FAILED</h3>
+<pre class="signature"><code>GPU_FENCE_FAILED</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="GPUFence">
+<h2><span class="kind">class</span> GPUFence</h2>
+<pre class="signature"><code>@resource(close, wait, driverAwait) class GPUFence</code></pre>
+<p>The completion of one submitted batch. Safe from any thread. A wait that runs out of time returns GPU_FENCE_PENDING and cancels nothing: the work keeps running and the fence can be waited on again.</p>
+<h4>Example: Wait for a submitted batch</h4>
+<pre class="example"><code>import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPUCommandBatch;
+
+var device = GPUDevice.openForCompute();
+var batch = GPUCommandBatch.begin(device);
+var fence = batch.submit();
+fence.wait(1000);
+fence.close();</code></pre>
+<section class="symbol" id="GPUFence.GPUFence">
+<h3><span class="kind">constructor</span> GPUFence.GPUFence</h3>
+<pre class="signature"><code>public GPUFence(GPUDevice device, BtrcGpuFence* fence)</code></pre>
+<p>For GPUCommandBatch: takes ownership of the driver fence.</p>
+</section>
+<section class="symbol" id="GPUFence.state">
+<h3><span class="kind">method</span> GPUFence.state</h3>
+<pre class="signature"><code>public GPUFenceState state()</code></pre>
+<p>Never blocks.</p>
+</section>
+<section class="symbol" id="GPUFence.wait">
+<h3><span class="kind">method</span> GPUFence.wait</h3>
+<pre class="signature"><code>@blocking(gpuWait) public GPUFenceState wait(long timeoutMilliseconds = 30000)</code></pre>
+<p>Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out.</p>
+</section>
+<section class="symbol" id="GPUFence.error">
+<h3><span class="kind">method</span> GPUFence.error</h3>
+<pre class="signature"><code>public string error()</code></pre>
+<p>The driver's message once the fence has failed; empty otherwise.</p>
+</section>
+<section class="symbol" id="GPUFence.driverAwait">
+<h3><span class="kind">method</span> GPUFence.driverAwait</h3>
+<pre class="signature"><code>@blocking(gpuWait) public void driverAwait(long timeoutMilliseconds)</code></pre>
+<p>For the blocking methods of Library.GPU: wait, and throw the timeout or failure message of the package.</p>
+</section>
+<section class="symbol" id="GPUFence.driverRetain">
+<h3><span class="kind">method</span> GPUFence.driverRetain</h3>
+<pre class="signature"><code>public void driverRetain()</code></pre>
+<p>For Library.GPU objects that watch the same work (a readback of the batch): the driver fence stays until the last holder lets go, so a caller's close() cannot take the state away from them.</p>
+</section>
+<section class="symbol" id="GPUFence.driverRelease">
+<h3><span class="kind">method</span> GPUFence.driverRelease</h3>
+<pre class="signature"><code>public void driverRelease()</code></pre>
+<p>Releases one driver's hold on the fence.</p>
+</section>
+<section class="symbol" id="GPUFence.close">
+<h3><span class="kind">method</span> GPUFence.close</h3>
+<pre class="signature"><code>public void close()</code></pre>
+<p>Releases the fence. The work it stands for is not cancelled. A fence closed before its work finished keeps reporting GPU_FENCE_PENDING: read the state first when the outcome matters. Idempotent.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+</body>
+</html>

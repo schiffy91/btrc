@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBHID · btrc library reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">btrc library reference</a>
+<nav><a href="../../guides/index.html">Guides</a><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Guides</h2>
+<ul>
+<li><a href="../../guides/cookbook.html">Cookbook</a></li>
+<li><a href="../../guides/getting-started.html">Getting started</a></li>
+<li><a href="../../guides/gpu-and-ml.html">GPU and ML</a></li>
+<li><a href="../../guides/language.html">The language</a></li>
+<li><a href="../../guides/memory-and-concurrency.html">Memory and concurrency</a></li>
+<li><a href="../../guides/packages-and-interop.html">Packages and interop</a></li>
+</ul>
+<h2>Core</h2>
+<ul>
+<li><a href="../../Core/index.html">Core</a>
+</li>
+</ul>
+<h2>Crypto</h2>
+<ul>
+<li><a href="../../Crypto/Channel/index.html">Crypto.Channel</a>
+</li>
+<li><a href="../../Crypto/Hash/index.html">Crypto.Hash</a>
+</li>
+<li><a href="../../Crypto/Keys/index.html">Crypto.Keys</a>
+</li>
+<li><a href="../../Crypto/Primitives/index.html">Crypto.Primitives</a>
+</li>
+</ul>
+<h2>GPU</h2>
+<ul>
+<li><a href="../../GPU/index.html">GPU</a>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li><a href="../../Hardware/Bluetooth/index.html">Hardware.Bluetooth</a>
+</li>
+<li><a href="../../Hardware/HID/index.html">Hardware.HID</a>
+</li>
+<li class="current"><a href="../../Hardware/USB/index.html">Hardware.USB</a>
+<ul>
+<li><a href="../../Hardware/USB/USB.html">USB</a></li>
+<li><a href="../../Hardware/USB/USBDescriptors.html">USBDescriptors</a></li>
+<li><a href="../../Hardware/USB/USBGadget.html">USBGadget</a></li>
+<li><a href="../../Hardware/USB/USBHID.html">USBHID</a></li>
+<li><a href="../../Hardware/USB/USBHost.html">USBHost</a></li>
+<li><a href="../../Hardware/USB/USBIP.html">USBIP</a></li>
+<li><a href="../../Hardware/USB/USBVirtualDevice.html">USBVirtualDevice</a></li>
+</ul>
+</li>
+</ul>
+<h2>Interop</h2>
+<ul>
+<li><a href="../../Interop/COM/index.html">Interop.COM</a>
+</li>
+<li><a href="../../Interop/Callback/index.html">Interop.Callback</a>
+</li>
+<li><a href="../../Interop/DBus/index.html">Interop.DBus</a>
+</li>
+<li><a href="../../Interop/Java/index.html">Interop.Java</a>
+</li>
+</ul>
+<h2>ML</h2>
+<ul>
+<li><a href="../../ML/index.html">ML</a>
+</li>
+</ul>
+<h2>Media</h2>
+<ul>
+<li><a href="../../Media/Audio/index.html">Media.Audio</a>
+</li>
+<li><a href="../../Media/Image/index.html">Media.Image</a>
+</li>
+<li><a href="../../Media/Realtime/index.html">Media.Realtime</a>
+</li>
+<li><a href="../../Media/Transport/index.html">Media.Transport</a>
+</li>
+</ul>
+<h2>Net</h2>
+<ul>
+<li><a href="../../Net/HTTP/index.html">Net.HTTP</a>
+</li>
+<li><a href="../../Net/IPC/index.html">Net.IPC</a>
+</li>
+<li><a href="../../Net/Sockets/index.html">Net.Sockets</a>
+</li>
+<li><a href="../../Net/TLS/index.html">Net.TLS</a>
+</li>
+</ul>
+<h2>Scripting</h2>
+<ul>
+<li><a href="../../Scripting/index.html">Scripting</a>
+</li>
+</ul>
+<h2>System</h2>
+<ul>
+<li><a href="../../System/CLI/index.html">System.CLI</a>
+</li>
+<li><a href="../../System/Concurrency/index.html">System.Concurrency</a>
+</li>
+<li><a href="../../System/Daemon/index.html">System.Daemon</a>
+</li>
+<li><a href="../../System/FUSE/index.html">System.FUSE</a>
+</li>
+<li><a href="../../System/FileSystem/index.html">System.FileSystem</a>
+</li>
+<li><a href="../../System/Graph/index.html">System.Graph</a>
+</li>
+<li><a href="../../System/Platform/index.html">System.Platform</a>
+</li>
+<li><a href="../../System/Process/index.html">System.Process</a>
+</li>
+<li><a href="../../System/Terminal/index.html">System.Terminal</a>
+</li>
+</ul>
+<h2>Testing</h2>
+<ul>
+<li><a href="../../Testing/index.html">Testing</a>
+</li>
+</ul>
+<h2>UI</h2>
+<ul>
+<li><a href="../../UI/Canvas/index.html">UI.Canvas</a>
+</li>
+<li><a href="../../UI/Declarative/index.html">UI.Declarative</a>
+</li>
+<li><a href="../../UI/Fonts/index.html">UI.Fonts</a>
+</li>
+<li><a href="../../UI/Native/index.html">UI.Native</a>
+</li>
+<li><a href="../../UI/Native/Tray/index.html">UI.Native.Tray</a>
+</li>
+<li><a href="../../UI/Native/WebView/index.html">UI.Native.WebView</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>USBHID</h1>
+<p class="crumbs"><a href="../../Hardware/USB/index.html">Hardware.USB</a></p>
+<pre class="import"><code>import Library.Hardware.USB.USBHID;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>A HID device as a USB interface.</p>
+<p><code>USBHIDFunction</code> is the <code>IUSBFunction</code> for a <code>Library.Hardware.HID</code> <code>IHIDDevice</code>. It answers the HID class requests from the device's reports, carries input reports on an interrupt IN endpoint, and carries output reports on an interrupt OUT endpoint when the interface has one. <code>describe</code> builds the matching <code>USBInterface</code>. Like the rest of the emulated device it does no I/O, so it builds on every target.</p>
+<h4>Example</h4>
+<pre class="example"><code>import Library.Core.Bytes;
+import Library.Hardware.HID.HIDDevice;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBHID;
+import Library.Hardware.USB.USBVirtualDevice;
+
+class Button implements IHIDDevice {
+	public bool pressed = false;
+	public bool changed = false;
+
+	public Bytes reportDescriptor() { return Bytes.fromHex(&quot;05010905a1010509190129011500250175019501810275078103c0&quot;) ?? Bytes(); }
+
+	public bool getReport(int kind, int id, Bytes report) {
+		if (kind != HID_REPORT_INPUT) { return false; }
+		report.append(self.pressed ? 1 : 0);
+		return true;
+	}
+
+	public bool setReport(int kind, int id, Bytes report) { return false; }
+
+	public bool nextInput(Bytes report) {
+		if (!self.changed) { return false; }
+		self.changed = false;
+		return self.getReport(HID_REPORT_INPUT, 0, report);
+	}
+}
+
+int main() {
+	Button button = Button();
+	USBHIDFunction pad = USBHIDFunction(button, 0x81);
+	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named(&quot;btrc&quot;, &quot;Button&quot;, &quot;&quot;).add(pad.describe(0));
+	USBVirtualDevice device = USBVirtualDevice(description, pad);
+	Bytes report = Bytes();
+	if (device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_HID_REPORT &lt;&lt; 8, 0, 255), report) != 27) { return 1; }
+	Bytes packet = Bytes();
+	if (device.produce(0x81, packet)) { return 1; }
+	button.pressed = true;
+	button.changed = true;
+	if (!device.produce(0x81, packet) || packet.get(0) != 1) { return 1; }
+	Bytes polled = Bytes();
+	if (device.control(USBSetup(0xA1, USB_HID_GET_REPORT, HID_REPORT_INPUT &lt;&lt; 8, 0, 1), polled) != 1 || polled.get(0) != 1) { return 1; }
+	return 0;
+}</code></pre>
+<ul class="contents">
+<li><a href="#USBHIDRequest"><code>USBHIDRequest</code></a> <span class="kind">enum</span> The HID class request codes (HID 1.11, section 7.2) a <code>USBSetup.request</code> carries when its scope is <code>USB_REQUEST_CLASS</code>.</li>
+<li><a href="#USBHIDFunction"><code>USBHIDFunction</code></a> <span class="kind">class</span> The <code>IUSBFunction</code> of a HID device: its class requests and its reports on interrupt endpoints.</li>
+</ul>
+<section class="symbol" id="USBHIDRequest">
+<h2><span class="kind">enum</span> USBHIDRequest</h2>
+<pre class="signature"><code>enum USBHIDRequest</code></pre>
+<p>The HID class request codes (HID 1.11, section 7.2) a <code>USBSetup.request</code> carries when its scope is <code>USB_REQUEST_CLASS</code>.</p>
+<section class="symbol" id="USBHIDRequest.USB_HID_GET_REPORT">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_GET_REPORT</h3>
+<pre class="signature"><code>USB_HID_GET_REPORT = 0x01</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBHIDRequest.USB_HID_GET_IDLE">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_GET_IDLE</h3>
+<pre class="signature"><code>USB_HID_GET_IDLE = 0x02</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBHIDRequest.USB_HID_GET_PROTOCOL">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_GET_PROTOCOL</h3>
+<pre class="signature"><code>USB_HID_GET_PROTOCOL = 0x03</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBHIDRequest.USB_HID_SET_REPORT">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_SET_REPORT</h3>
+<pre class="signature"><code>USB_HID_SET_REPORT = 0x09</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBHIDRequest.USB_HID_SET_IDLE">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_SET_IDLE</h3>
+<pre class="signature"><code>USB_HID_SET_IDLE = 0x0A</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+<section class="symbol" id="USBHIDRequest.USB_HID_SET_PROTOCOL">
+<h3><span class="kind">value</span> USBHIDRequest.USB_HID_SET_PROTOCOL</h3>
+<pre class="signature"><code>USB_HID_SET_PROTOCOL = 0x0B</code></pre>
+<p class="undocumented">Not documented yet.</p>
+</section>
+</section>
+<section class="symbol" id="USBHIDFunction">
+<h2><span class="kind">class</span> USBHIDFunction</h2>
+<pre class="signature"><code>class USBHIDFunction implements IUSBFunction</code></pre>
+<p>The <code>IUSBFunction</code> of a HID device: its class requests and its reports on interrupt endpoints.</p>
+<p>It keeps the idle rate and protocol a host sets and reports them back, but does not act on them: input reports go out whenever the device's <code>nextInput</code> has one. Report protocol (1) is in force until a host asks for boot protocol.</p>
+<section class="symbol" id="USBHIDFunction.USBHIDFunction">
+<h3><span class="kind">constructor</span> USBHIDFunction.USBHIDFunction</h3>
+<pre class="signature"><code>public USBHIDFunction(IHIDDevice device, int inEndpoint = 0x81, int outEndpoint = 0)</code></pre>
+<p>Wraps a HID device.</p>
+<p>Reads the device's report descriptor once to learn whether its reports are numbered.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>device</code></dt><dd>the device; the function keeps it</dd>
+<dt><code>inEndpoint</code></dt><dd>the address of the interrupt IN endpoint for input reports</dd>
+<dt><code>outEndpoint</code></dt><dd>the address of an interrupt OUT endpoint for output reports, or 0 for none, in which case the host sends them as SET_REPORT requests</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>device</code> is null</li>
+</ul>
+</section>
+<section class="symbol" id="USBHIDFunction.describe">
+<h3><span class="kind">method</span> USBHIDFunction.describe</h3>
+<pre class="signature"><code>public USBInterface describe(int number, int maxPacket = 64, int interval = 1)</code></pre>
+<p>The interface this function serves, to add to a <code>USBDeviceDescription</code>.</p>
+<p>It has class 3 (HID) with no boot subclass or protocol, the HID descriptor for the device's report descriptor, the IN endpoint, and the OUT endpoint when there is one.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>number</code></dt><dd>the interface number</dd>
+<dt><code>maxPacket</code></dt><dd>the endpoints' largest packet, in bytes</dd>
+<dt><code>interval</code></dt><dd>the polling period in milliseconds</dd>
+</dl>
+<h4>Returns</h4>
+<p>a new interface</p>
+</section>
+<section class="symbol" id="USBHIDFunction.control">
+<h3><span class="kind">method</span> USBHIDFunction.control</h3>
+<pre class="signature"><code>public int control(USBSetup setup, Bytes data)</code></pre>
+<p>Answers the HID requests that reach the function.</p>
+<p>A standard GET_DESCRIPTOR returns the report descriptor (type 0x22) or the HID descriptor (type 0x21). GET_REPORT and SET_REPORT go to the device with the report type from the high byte of <code>setup.value</code> and the report id from its low byte. GET_IDLE, SET_IDLE, GET_PROTOCOL and SET_PROTOCOL are answered here. Everything else is refused.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>setup</code></dt><dd>the request</dd>
+<dt><code>data</code></dt><dd>the reply buffer, or the report the host sent</dd>
+</dl>
+<h4>Returns</h4>
+<p>the reply or accepted length, or <code>USB_CONTROL_STALL</code></p>
+</section>
+<section class="symbol" id="USBHIDFunction.produce">
+<h3><span class="kind">method</span> USBHIDFunction.produce</h3>
+<pre class="signature"><code>public bool produce(int endpoint, Bytes packet)</code></pre>
+<p>Takes the device's next input report for the IN endpoint.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address</dd>
+<dt><code>packet</code></dt><dd>the bytes to append the report to</dd>
+</dl>
+<h4>Returns</h4>
+<p>false for any other endpoint, or when the device has no report due</p>
+</section>
+<section class="symbol" id="USBHIDFunction.consume">
+<h3><span class="kind">method</span> USBHIDFunction.consume</h3>
+<pre class="signature"><code>public void consume(int endpoint, Bytes packet)</code></pre>
+<p>Hands an output report from the OUT endpoint to the device.</p>
+<p>The report id is the packet's first byte when the device numbers its reports. A refusal from the device is dropped: an interrupt transfer has no way to report it. Packets for any other endpoint are ignored.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>endpoint</code></dt><dd>the endpoint address</dd>
+<dt><code>packet</code></dt><dd>the output report</dd>
+</dl>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>
