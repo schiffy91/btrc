@@ -1,9 +1,13 @@
 import Library.UI.Native.Shim.Features;
 import Library.Interop.Callback;
+import Library.Core.Data.JSON;
 import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
 import Library.Media.Image;
+import Library.System.Platform;
+import Library.UI.Native.DriverBridge;
+import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IClipboard;
 import Library.UI.Native.RetiringScopeQueue;
@@ -29,6 +33,8 @@ import Library.UI.Native.IGrid;
 import Library.UI.Native.Shim;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
+import Library.UI.Native.UIAppDriver;
+import Library.UI.Native.UITelemetry;
 import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
@@ -158,8 +164,164 @@ class ShimClipboard implements IClipboard {
 	}
 }
 
+class ShimDriverHost implements IUIAppDriverHost, IUIAppDriverNativeHost {
+	private ShimApplication? _application;
+
+	public ShimDriverHost(ShimApplication application) { self._application = application; }
+
+	public void clear() { self._application = null; }
+
+	public Vector<IWindow> openWindows() {
+		var app = self._application;
+		if (app == null) { return []; }
+		return app.driverWindows();
+	}
+
+	public void post(IApplicationWork work) {
+		var app = self._application;
+		if (app != null) { app.post(work); }
+	}
+
+	public ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) {
+		var app = self._application;
+		if (app == null) { throw "Shim driver application is unavailable"; }
+		return app.postAfter(delaySeconds, work);
+	}
+
+	public void requestQuit() {
+		var app = self._application;
+		if (app != null) { app.requestQuit(); }
+	}
+
+	public bool isQuitting() {
+		var app = self._application;
+		return app == null || app.quitRequested();
+	}
+
+	public Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers) {
+		var app = self._application;
+		if (app == null) { return null; }
+		var window = app.driverWindowAt(windowIndex);
+		if (window == null || !window.isOpen()) { return null; }
+		int width = 0;
+		int height = 0;
+		unsigned char* rgba = btrcShimCaptureWindowRgba(window.nativeId(), &width, &height);
+		if (rgba != null && width > 0 && height > 0 && width <= 16384 && height <= 16384) {
+			try {
+				var image = Image(width, height);
+				memcpy(image.data, rgba, (size_t)width * (size_t)height * (size_t)4);
+				return image;
+			} finally {
+				btrcShimFreePixels(rgba);
+			}
+		}
+		if (rgba != null) { btrcShimFreePixels(rgba); }
+		try {
+			return window.render(true);
+		} catch (string ignored) {
+			return null;
+		}
+	}
+
+	private void appendViewNode(JSONValue arr, IShimView view, double originX, double originY) {
+		var node = view.node();
+		double absX = originX + node.x;
+		double absY = originY + node.y;
+		var obj = JSONValue.makeObject();
+		obj.set("id", JSONValue.makeInt(node.id));
+		obj.set("visible", JSONValue.makeBool(node.visible));
+		obj.set("enabled", JSONValue.makeBool(view.locallyEnabled()));
+		obj.set("accessibilityLabel", JSONValue.makeString(node.accessibilityLabel));
+		var frame = JSONValue.makeObject();
+		frame.set("x", JSONValue.makeFloat(absX));
+		frame.set("y", JSONValue.makeFloat(absY));
+		frame.set("w", JSONValue.makeFloat(node.width));
+		frame.set("h", JSONValue.makeFloat(node.height));
+		obj.set("frame", frame);
+		arr.push(obj);
+		for child in node.children {
+			self.appendViewNode(arr, child, absX - node.contentOffsetX, absY - node.contentOffsetY);
+		}
+	}
+
+	public string inspectWindowsJson() {
+		var app = self._application;
+		var out = JSONValue.makeArray();
+		if (app == null) { return "[]"; }
+		int idx = 0;
+		for window in app.openShimWindows() {
+			if (!window.isOpen()) { continue; }
+			var winObj = JSONValue.makeObject();
+			winObj.set("index", JSONValue.makeInt(idx));
+			winObj.set("id", JSONValue.makeInt((int)window.nativeId()));
+			winObj.set("title", JSONValue.makeString(window.windowTitle()));
+			winObj.set("visible", JSONValue.makeBool(window.isVisible()));
+			var st = window.state();
+			var frame = JSONValue.makeObject();
+			frame.set("x", JSONValue.makeFloat(0.0));
+			frame.set("y", JSONValue.makeFloat(0.0));
+			frame.set("w", JSONValue.makeFloat(st.contentWidth));
+			frame.set("h", JSONValue.makeFloat(st.contentHeight));
+			winObj.set("frame", frame);
+			var views = JSONValue.makeArray();
+			var root = window.rootView();
+			if (root != null) { self.appendViewNode(views, root, 0.0, 0.0); }
+			winObj.set("views", views);
+			out.push(winObj);
+			idx++;
+		}
+		return out.stringify();
+	}
+
+	private unsigned int targetWindowId(int windowIndex) {
+		var app = self._application;
+		if (app == null) { return 0u; }
+		var win = app.driverWindowAt(windowIndex);
+		return win != null && win.isOpen() ? win.nativeId() : 0u;
+	}
+
+	public bool injectPointer(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec) {
+		unsigned int wid = self.targetWindowId(windowIndex);
+		if (wid == 0u) { return false; }
+		if (action == 1 || action == 2) {
+			if (action == 2) { return true; }
+			return btrcShimInjectClick(wid, x, y, button, clickCount);
+		}
+		return btrcShimInjectDrag(wid, x, y, x, y, 1);
+	}
+
+	public bool injectScroll(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec) {
+		unsigned int wid = self.targetWindowId(windowIndex);
+		if (wid == 0u) { return false; }
+		return btrcShimInjectScroll(wid, x, y, deltaX, deltaY, momentumPhase != 0);
+	}
+
+	public bool injectMagnify(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec) {
+		unsigned int wid = self.targetWindowId(windowIndex);
+		if (wid == 0u) { return false; }
+		return btrcShimInjectPinch(wid, x, y, magnification, 1);
+	}
+
+	public bool injectTwoFingerTouch(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) {
+		unsigned int wid = self.targetWindowId(windowIndex);
+		if (wid == 0u) { return false; }
+		return btrcShimInjectTwoFingerSwipe(wid, x, y, (normX1 - 0.44) * 120.0, (normY1 - 0.50) * 120.0, 1);
+	}
+
+	public bool injectKey(int windowIndex, string keyName, unsigned int modifiers, string text) {
+		unsigned int wid = self.targetWindowId(windowIndex);
+		if (wid == 0u) { return false; }
+		return btrcShimInjectKey(wid, keyName, text, modifiers);
+	}
+
+	public double monotonicSeconds() { return btrcShimDriverMonotonicSeconds(); }
+
+	public bool writeScreenshotPng(string path, Image pixels) { return false; }
+}
+
 class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetirer {
 	class ShimApplication? liveResizeOwner = null;
+	class ShimApplication? telemetryOwner = null;
 	private ShimContext _context;
 	private Vector<ShimWindow> _windows = [];
 	private Vector<ShimMenuSession> _menus = [];
@@ -174,6 +336,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 	private int _semanticCursor = 0;
 	private IApplicationHost? _host = null;
 	private ShimHostAttachment? _attachment = null;
+	private ShimDriverHost? _driverHost = null;
 	private ApplicationActivity _activity = APPLICATION_ACTIVITY_UNKNOWN;
 	private bool _turnActive = false;
 	private int _rotation = 0;
@@ -198,7 +361,56 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 		self._scheduler = ApplicationScheduler(workCapacity);
 		self._context = ShimContext(workCapacity, captureCapacity);
 		ShimApplication.liveResizeOwner = self;
+		ShimApplication.telemetryOwner = self;
 		btrcShimSetLiveResizeCallback(shimLiveResizeCallback);
+		btrcShimTelemetrySetWakeFn(shimTelemetryWakeCallback);
+		btrcShimTelemetrySetRefreshHzFn(shimTelemetryRefreshHzCallback);
+		btrc_register_ui_destructor_dispatcher(ShimApplication.dispatchUiDestroy, btrc_current_thread_token());
+		if (Environment.has("BTRC_DRIVER_SOCK") || Environment.has("BTRC_DRIVER_ADDR")) {
+			var driverHost = ShimDriverHost(self);
+			if (UIAppDriver.configureFromEnvironment(driverHost)) {
+				self._driverHost = driverHost;
+			} else {
+				driverHost.clear();
+			}
+		}
+	}
+
+	private class void dispatchUiDestroy(BtrcShimUiDestroyFn destroyFn, void* obj) { btrcShimUiDestroyDispatch(destroyFn, obj); }
+
+	public Vector<IWindow> driverWindows() {
+		Vector<IWindow> out = [];
+		for window in self._windows {
+			if (window.isOpen()) { out.push(window); }
+		}
+		return out;
+	}
+
+	public Vector<ShimWindow> openShimWindows() {
+		Vector<ShimWindow> out = [];
+		for window in self._windows {
+			if (window.isOpen()) { out.push(window); }
+		}
+		return out;
+	}
+
+	public ShimWindow? driverWindowAt(int index) {
+		int seen = 0;
+		for window in self._windows {
+			if (!window.isOpen()) { continue; }
+			if (seen == index) { return window; }
+			seen++;
+		}
+		return null;
+	}
+
+	public double currentDisplayRefreshHz() {
+		for window in self._windows {
+			if (!window.isOpen()) { continue; }
+			int mhz = window.refreshRateMillihertz();
+			if (mhz > 0) { return (double)mhz / 1000.0; }
+		}
+		return 0.0;
 	}
 
 	public ShimContext context() { return self._context; }
@@ -230,6 +442,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 		self.requireUIThread();
 		if (self._closed || self._quitRequested) { return; }
 		self._quitRequested = true;
+		UITelemetry.finishApplicationSession();
 		self._scheduler.close();
 		btrcShimPushWake();
 	}
@@ -520,6 +733,9 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 				}
 			}
 			else if (event.window != 0u) {
+				if (event.type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_MOTION || event.type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN || event.type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_BUTTON_UP || event.type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_WHEEL || event.type == (unsigned int)BTRC_SHIM_EVENT_KEY_DOWN || event.type == (unsigned int)BTRC_SHIM_EVENT_KEY_UP || event.type == (unsigned int)BTRC_SHIM_EVENT_TOUCH || event.type == (unsigned int)BTRC_SHIM_EVENT_TOUCH_GESTURE) {
+					btrcShimTelemetryRecordInputEvent((uint64_t)1);
+				}
 				var target = self.windowFor(event.window);
 				if (target != null) { target.dispatch(&event); }
 			}
@@ -583,7 +799,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 	}
 
 	private bool runnable() {
-		if (self._quitRequested || self._scheduler.runnable(btrcShimTicksNS()) || self._context.actions.pendingCount() > 0 || self._context.detachedEvents.pendingCount() > 0) { return true; }
+		if (btrcShimPendingPostedCount() > 0 || self._quitRequested || self._scheduler.runnable(btrcShimTicksNS()) || self._context.actions.pendingCount() > 0 || self._context.detachedEvents.pendingCount() > 0) { return true; }
 		for publisher in self._publishers { if (publisher.pending()) { return true; } }
 		for window in self._windows { if (window.semanticPending() > 0 || (window.isOpen() && window.needsFrame())) { return true; } }
 		return false;
@@ -640,10 +856,12 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 		if (readyTimeout == 0 || (readyTimeout > 0 && (timeoutMilliseconds < 0 || readyTimeout < timeoutMilliseconds))) { timeoutMilliseconds = readyTimeout; }
 		self._scheduler.beginRound(); self._turnActive = true;
 		try {
+			(void)btrcShimDrainPosted(64);
 			/* Only the initial input phase may wait. Other classes rotate; each
 			 * gets its own count/time slice and cleanup always gets a turn. */
 			self._dispatching = true;
 			try { self.pumpEvents(timeoutMilliseconds); } finally { self._dispatching = false; }
+			(void)btrcShimDrainPosted(64);
 			self.serviceNativeQuit();
 			for window in self._windows { if (window.isOpen()) { window.settle(); } }
 			for (int offset = 0; offset < 5; offset++) {
@@ -665,14 +883,16 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 		self.requireUIThread();
 		if (self._running || self._dispatching || self._attachment != null) { throw "Native application loop is already active or host-attached"; }
 		if (self._closed) { throw "Application shutdown has completed"; }
+		UITelemetry.configureFromEnvironment();
 		self._running = true;
 		try {
 			while (true) {
 				if (self._quitRequested && self._scheduler.pendingCount() == 0) { break; }
 				self.pumpOnce(self.waitMilliseconds());
 			}
-		} catch (string error) { self._running = false; self.close(); throw error; }
+		} catch (string error) { self._running = false; UITelemetry.finishApplicationSession(); self.close(); throw error; }
 		self._running = false;
+		UITelemetry.finishApplicationSession();
 		self.requestQuit();
 		/* A subtree that never drains (a GPU device that never reaches CLOSED)
 		 * fails the run after one deadline; its pending owners stay retained. */
@@ -734,6 +954,14 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 		if (self._turnActive) { return CALLBACK_CANCELLATION_PENDING; }
 		self._quitRequested = true;
 		self._closing = true;
+		UITelemetry.finishApplicationSession();
+		var driverHost = self._driverHost;
+		self._driverHost = null;
+		if (driverHost != null) {
+			UIAppDriver.detachHost(driverHost);
+			driverHost.clear();
+		}
+		(void)btrcShimDrainPosted(256);
 		for menu in self._menus { if (menu.cancel() != CALLBACK_CANCELLATION_COMPLETE) { return CALLBACK_CANCELLATION_PENDING; } }
 		self._menus.clear();
 		var scheduled = self._scheduler.close();
@@ -751,6 +979,13 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 			self._context.actions.close(); self._context.detachedEvents.close(); self._context.semanticWake.host = null;
 		} catch (string error) { self._closeFailure = error; throw error; }
 		self._closed = true;
+		(void)btrcShimDrainPosted(256);
+		btrc_clear_ui_destructor_dispatcher();
+		if (ShimApplication.telemetryOwner == self) {
+			ShimApplication.telemetryOwner = null;
+			btrcShimTelemetrySetWakeFn(null);
+			btrcShimTelemetrySetRefreshHzFn(null);
+		}
 		if (ShimApplication.liveResizeOwner == self) {
 			ShimApplication.liveResizeOwner = null;
 			btrcShimSetLiveResizeCallback(null);
@@ -768,4 +1003,11 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 void shimLiveResizeCallback(unsigned int windowId, int width, int height) {
 	var app = ShimApplication.liveResizeOwner;
 	if (app != null) { app.handleLiveResize(windowId, width, height); }
+}
+
+bool shimTelemetryWakeCallback() { return btrcShimPushWake(); }
+
+double shimTelemetryRefreshHzCallback() {
+	var app = ShimApplication.telemetryOwner;
+	return app != null ? app.currentDisplayRefreshHz() : 0.0;
 }

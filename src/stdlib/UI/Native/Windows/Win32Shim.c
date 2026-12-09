@@ -5,6 +5,7 @@
  * (Win32Surface.c); controls are child windows above it (Win32Controls.c).
  * Window procedures only queue events: BTRC polls them each turn. */
 #include "Win32ShimPrivate.h"
+#include "../Shim/ShimInjectUtil.h"
 
 #include <math.h>
 
@@ -1177,9 +1178,20 @@ void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int wi
 	(void)height;
 }
 
+static bool btrcWinOpenClipboardWithRetry(HWND owner) {
+	for (int attempt = 0; attempt < 5; attempt++) {
+		if (OpenClipboard(owner)) { return true; }
+		Sleep(2u);
+	}
+	return owner != NULL && OpenClipboard(NULL) != 0;
+}
+
 bool btrcShimSetClipboardText(const char* text) {
+	if (text == NULL) { return false; }
 	wchar_t* wide = btrcWinWide(text);
-	if (wide == NULL || !OpenClipboard(NULL)) { free(wide); return false; }
+	BtrcShimWindow* first = btrcWinFirstWindow();
+	HWND owner = first != NULL ? first->handle : NULL;
+	if (wide == NULL || !btrcWinOpenClipboardWithRetry(owner)) { free(wide); return false; }
 	size_t bytes = (wcslen(wide) + 1u) * sizeof *wide;
 	HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
 	bool set = false;
@@ -1188,8 +1200,9 @@ bool btrcShimSetClipboardText(const char* text) {
 		if (target != NULL) {
 			memcpy(target, wide, bytes);
 			GlobalUnlock(memory);
-			EmptyClipboard();
-			set = SetClipboardData(CF_UNICODETEXT, memory) != NULL;
+			if (EmptyClipboard()) {
+				set = SetClipboardData(CF_UNICODETEXT, memory) != NULL;
+			}
 		}
 		if (!set) { GlobalFree(memory); }
 	}
@@ -1202,7 +1215,9 @@ bool btrcShimHasClipboardText(void) { return IsClipboardFormatAvailable(CF_UNICO
 
 char* btrcShimGetClipboardText(void) {
 	char* text = NULL;
-	if (!OpenClipboard(NULL)) { return NULL; }
+	BtrcShimWindow* first = btrcWinFirstWindow();
+	HWND owner = first != NULL ? first->handle : NULL;
+	if (!btrcWinOpenClipboardWithRetry(owner)) { return NULL; }
 	HANDLE memory = GetClipboardData(CF_UNICODETEXT);
 	if (memory != NULL) {
 		const wchar_t* wide = GlobalLock(memory);
@@ -1745,4 +1760,116 @@ int btrcShimAutomationTextFocused(unsigned int window) {
 		return focus != NULL && IsChild(candidate->handle, focus) && GetClassNameW(focus, name, 32) > 0 && lstrcmpiW(name, L"Edit") == 0 ? 1 : 0;
 	}
 	return 0;
+}
+
+static BtrcShimWindow* btrcWinWindowById(unsigned int windowId) {
+	for (BtrcShimWindow* candidate = btrcWinWindows; candidate != NULL; candidate = candidate->next) {
+		if (candidate->id == windowId) { return candidate; }
+	}
+	return NULL;
+}
+
+static bool btrcWinInjectEmit(void* ctx, const BtrcShimEvent* event, const char* text) {
+	(void)ctx;
+	return btrcWinPush(event, text);
+}
+
+bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitClickEvents(btrcWinInjectEmit, NULL, windowId, x, y, button, clickCount);
+}
+
+bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitDragEvents(btrcWinInjectEmit, NULL, windowId, fromX, fromY, toX, toY, steps);
+}
+
+bool btrcShimInjectScroll(unsigned int windowId, double x, double y, double dx, double dy, bool momentum) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitScrollEvents(btrcWinInjectEmit, NULL, windowId, x, y, dx, dy, momentum);
+}
+
+bool btrcShimInjectTwoFingerSwipe(unsigned int windowId, double x, double y, double dx, double dy, int steps) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitTwoFingerSwipeEvents(btrcWinInjectEmit, NULL, windowId, x, y, dx, dy, steps, nowSec);
+}
+
+bool btrcShimInjectPinch(unsigned int windowId, double x, double y, double magnification, int steps) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitPinchEvents(btrcWinInjectEmit, NULL, windowId, x, y, magnification, steps, nowSec);
+}
+
+bool btrcShimInjectKey(unsigned int windowId, const char* keyName, const char* text, unsigned int modifiers) {
+	if (btrcWinWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitKeyEvents(btrcWinInjectEmit, NULL, windowId, keyName, text, modifiers);
+}
+
+#ifndef PW_CLIENTONLY
+#define PW_CLIENTONLY 0x00000001u
+#endif
+#ifndef PW_RENDERFULLCONTENT
+#define PW_RENDERFULLCONTENT 0x00000002u
+#endif
+
+unsigned char* btrcShimCaptureWindowRgba(unsigned int windowId, int* outWidth, int* outHeight) {
+	if (outWidth == NULL || outHeight == NULL) { return NULL; }
+	*outWidth = 0;
+	*outHeight = 0;
+	BtrcShimWindow* window = btrcWinWindowById(windowId);
+	if (window == NULL || window->handle == NULL) { return NULL; }
+	int pw = btrcShimWindowPixelWidth(window);
+	int ph = btrcShimWindowPixelHeight(window);
+	if (pw <= 0 || ph <= 0) { return NULL; }
+	if ((size_t)pw > SIZE_MAX / 4u || (size_t)ph > (SIZE_MAX / 4u) / (size_t)pw) { return NULL; }
+	size_t byteCount = (size_t)pw * (size_t)ph * 4u;
+	unsigned char* rgba = (unsigned char*)calloc(1u, byteCount);
+	if (rgba == NULL) { return NULL; }
+
+	bool captured = false;
+	HDC windowDc = GetDC(window->handle);
+	if (windowDc != NULL) {
+		HDC memDc = CreateCompatibleDC(windowDc);
+		if (memDc != NULL) {
+			BITMAPINFO bmi;
+			memset(&bmi, 0, sizeof(bmi));
+			bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+			bmi.bmiHeader.biWidth = pw;
+			bmi.bmiHeader.biHeight = -ph;
+			bmi.bmiHeader.biPlanes = 1;
+			bmi.bmiHeader.biBitCount = 32;
+			bmi.bmiHeader.biCompression = BI_RGB;
+			void* bits = NULL;
+			HBITMAP dib = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0u);
+			if (dib != NULL && bits != NULL) {
+				HGDIOBJ prev = SelectObject(memDc, dib);
+				if (PrintWindow(window->handle, memDc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) ||
+				    PrintWindow(window->handle, memDc, PW_CLIENTONLY) ||
+				    BitBlt(memDc, 0, 0, pw, ph, windowDc, 0, 0, SRCCOPY)) {
+					const unsigned char* bgra = (const unsigned char*)bits;
+					for (size_t i = 0u; i < byteCount; i += 4u) {
+						rgba[i + 0u] = bgra[i + 2u];
+						rgba[i + 1u] = bgra[i + 1u];
+						rgba[i + 2u] = bgra[i + 0u];
+						rgba[i + 3u] = 255u;
+					}
+					captured = true;
+				}
+				SelectObject(memDc, prev);
+			}
+			if (dib != NULL) { DeleteObject(dib); }
+			DeleteDC(memDc);
+		}
+		ReleaseDC(window->handle, windowDc);
+	}
+	if (!captured) {
+		for (size_t i = 0u; i < byteCount; i += 4u) {
+			rgba[i + 3u] = 255u;
+		}
+		(void)btrcShimWindowDrawControls(window, rgba, pw, ph);
+	}
+	*outWidth = pw;
+	*outHeight = ph;
+	return rgba;
 }

@@ -9,6 +9,7 @@ import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
 import Library.Media.Image;
+import Library.UI.Native.DriverBridge;
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.Web.WebView;
 
@@ -29,6 +30,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 	/// Creates a `<canvas>` element sized for WebGPU or 2D canvas rendering.
 	public WebGPUCanvas(bool capture = false) {
 		self._capture = capture;
+		UITelemetryBridgeSlot.ensure(WebTelemetryBridge());
 		self.adoptElement(btrcWebDomCanvasCreate(300.0, 150.0, capture));
 	}
 
@@ -116,8 +118,10 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		self._webGPUReady = ready;
 		if (!ready) {
 			self._error = "WebGPU and 2D canvas contexts are unavailable on this browser canvas";
+			btrcWebTelemetryRecordGpuError();
 			return false;
 		}
+		btrcWebTelemetryRecordGpuMemory((uint64_t)((unsigned long long)width * (unsigned long long)height * 4ULL));
 		self.ensureRenderer(width, height);
 		return true;
 	}
@@ -158,8 +162,19 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 	/// Presents an RGBA software or readback image directly onto the HTML5 `<canvas>` surface.
 	public bool presentRGBA(Image pixels) {
 		self.requireOpen();
-		if (pixels == null || pixels.isEmpty() || pixels.data == null) { return false; }
-		return btrcWebDomCanvasPresentRGBA(self.elementId(), pixels.width, pixels.height, pixels.data);
+		if (pixels == null || pixels.isEmpty() || pixels.data == null) {
+			btrcWebTelemetryRecordGpuError();
+			return false;
+		}
+		uint64_t startNs = btrcWebDomMonotonicNowNs();
+		bool ok = btrcWebDomCanvasPresentRGBA(self.elementId(), pixels.width, pixels.height, pixels.data);
+		uint64_t endNs = btrcWebDomMonotonicNowNs();
+		double execMs = endNs >= startNs ? (double)(endNs - startNs) / 1000000.0 : 0.0;
+		btrcWebTelemetryRecordGpuExecution(execMs, !ok);
+		if (ok) {
+			btrcWebTelemetryRecordGpuPresent((double)endNs / 1000000000.0);
+		}
+		return ok;
 	}
 
 	/// Acquires a drawable frame for the canvas, clearing its 2D/WebGPU backing surface when no native GPU driver is bound.
@@ -168,22 +183,44 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		if (!self.isVisible() || self.pixelWidth() <= 0 || self.pixelHeight() <= 0) {
 			return GPU_SURFACE_FRAME_EMPTY;
 		}
-		if (!self._webGPUReady && !self.poll()) {
-			return GPU_SURFACE_FRAME_UNAVAILABLE;
+		uint64_t acquireStartNs = btrcWebDomMonotonicNowNs();
+		bool retried = false;
+		if (!self._webGPUReady) {
+			retried = true;
+			if (!self.poll()) {
+				btrcWebTelemetryRecordGpuError();
+				return GPU_SURFACE_FRAME_UNAVAILABLE;
+			}
 		}
 		if (self._renderer == null) {
 			self.ensureRenderer(self.pixelWidth(), self.pixelHeight());
 		}
-		btrcWebDomCanvasClearRGBA(self.elementId(), self.clampChannel(red), self.clampChannel(green), self.clampChannel(blue), self.clampChannel(alpha));
+		uint64_t acquiredNs = btrcWebDomMonotonicNowNs();
+		btrcWebTelemetryRecordGpuAcquire(acquiredNs >= acquireStartNs ? (acquiredNs - acquireStartNs) : (uint64_t)0, retried);
+		bool cleared = btrcWebDomCanvasClearRGBA(self.elementId(), self.clampChannel(red), self.clampChannel(green), self.clampChannel(blue), self.clampChannel(alpha));
 		var renderer = self._renderer;
 		if (renderer == null) {
-			return GPU_SURFACE_FRAME_READY;
+			uint64_t endNs = btrcWebDomMonotonicNowNs();
+			double execMs = endNs >= acquiredNs ? (double)(endNs - acquiredNs) / 1000000.0 : 0.0;
+			btrcWebTelemetryRecordGpuExecution(execMs, !cleared);
+			if (cleared) {
+				btrcWebTelemetryRecordGpuPresent((double)endNs / 1000000000.0);
+			}
+			return cleared ? GPU_SURFACE_FRAME_READY : GPU_SURFACE_FRAME_UNAVAILABLE;
 		}
 		if (self._capture || self._captureRequested) {
 			renderer.requestCapture();
 			self._captureRequested = false;
 		}
-		return renderer.beginFrame(red, green, blue, alpha);
+		var avail = renderer.beginFrame(red, green, blue, alpha);
+		uint64_t endNs = btrcWebDomMonotonicNowNs();
+		double execMs = endNs >= acquiredNs ? (double)(endNs - acquiredNs) / 1000000.0 : 0.0;
+		bool hadError = avail == GPU_SURFACE_FRAME_UNAVAILABLE;
+		btrcWebTelemetryRecordGpuExecution(execMs, hadError);
+		if (avail == GPU_SURFACE_FRAME_READY) {
+			btrcWebTelemetryRecordGpuPresent((double)endNs / 1000000000.0);
+		}
+		return avail;
 	}
 
 	/// Creates a render pipeline on the canvas renderer's GPU device.

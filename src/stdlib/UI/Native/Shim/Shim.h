@@ -379,4 +379,15 @@ int btrcShimAutomationPointer(unsigned int window, double* x, double* y);
 int btrcShimAutomationWindows(void);
 /* 1 when the window's keyboard focus is in a text field. */
 int btrcShimAutomationTextFocused(unsigned int window);
+
+/* Live app-driver synthetic input injection and window framebuffer capture.
+ * All calls run on the UI thread; btrcShimCaptureWindowRgba returns a malloc'd
+ * RGBA8888 pixel buffer to be freed with btrcShimFreePixels (or NULL). */
+bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount);
+bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps);
+bool btrcShimInjectScroll(unsigned int windowId, double x, double y, double dx, double dy, bool momentum);
+bool btrcShimInjectTwoFingerSwipe(unsigned int windowId, double x, double y, double dx, double dy, int steps);
+bool btrcShimInjectPinch(unsigned int windowId, double x, double y, double magnification, int steps);
+bool btrcShimInjectKey(unsigned int windowId, const char* keyName, const char* text, unsigned int modifiers);
+unsigned char* btrcShimCaptureWindowRgba(unsigned int windowId, int* outWidth, int* outHeight);
 #endif

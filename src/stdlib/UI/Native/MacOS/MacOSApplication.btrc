@@ -499,7 +499,7 @@ class MacOSApplication implements IMacOSApplication {
 		try {
 			btrc_register_ui_destructor_dispatcher(MacOSApplication.dispatchUiDestroy, btrc_current_thread_token());
 			self._signal.subscribe(self._events, self._callbacks, self._events);
-			if (Environment.has("BTRC_DRIVER_SOCK")) {
+			if (Environment.has("BTRC_DRIVER_SOCK") || Environment.has("BTRC_DRIVER_ADDR")) {
 				var driverHost = MacOSDriverHost(self);
 				if (UIAppDriver.configureFromEnvironment(driverHost)) {
 					self._driverHost = driverHost;

@@ -351,4 +351,91 @@ bool btrcWebDomCanvasSupportsHDR(int elementId);
 bool btrcWebDomCanvasClearRGBA(int elementId, int red, int green, int blue, int alpha);
 bool btrcWebDomCanvasPresentRGBA(int elementId, int width, int height, const unsigned char* pixels);
 
+/* Web telemetry (requestAnimationFrame hitches, GPU pacing, linear memory). */
+bool btrcWebTelemetryStart(void);
+void btrcWebTelemetryStop(void);
+bool btrcWebTelemetryIsRunning(void);
+void btrcWebTelemetryReset(void);
+void btrcWebTelemetryRecordInputEvent(uint64_t count);
+void btrcWebTelemetryUpdateDisplayRefresh(double hz);
+void btrcWebTelemetryRecordRafFrame(uint64_t timestampNs, double intervalMs, int refreshRateMillihertz);
+void btrcWebTelemetryRecordGpuAcquire(uint64_t waitNs, bool retried);
+void btrcWebTelemetryRecordGpuPresent(double presentedTimeSec);
+void btrcWebTelemetryRecordGpuExecution(double gpuExecMs, bool hadError);
+void btrcWebTelemetryRecordGpuError(void);
+void btrcWebTelemetryRecordGpuMemory(uint64_t bytes);
+const char* btrcWebTelemetrySnapshotJson(void);
+bool btrcWebTelemetryWriteSnapshot(const char* path);
+double btrcWebTelemetryMaxHitchMs(void);
+uint64_t btrcWebTelemetryHitches16Ms(void);
+uint64_t btrcWebTelemetryHitches33Ms(void);
+uint64_t btrcWebTelemetryHitches100Ms(void);
+uint64_t btrcWebTelemetryHitches500Ms(void);
+uint64_t btrcWebTelemetryFrameCount(void);
+uint64_t btrcWebTelemetryGpuErrorCount(void);
+uint64_t btrcWebTelemetryInputEventsReceived(void);
+double btrcWebTelemetryDisplayRefreshHz(void);
+double btrcWebTelemetryPhysFootprintMb(void);
+double btrcWebTelemetryGpuAllocatedMb(void);
+
+/* Web live app-driver bridge (window.__btrcDriver.send(jsonRpc)). */
+typedef void (*BtrcWebDriverCommandFn)(void);
+bool btrcWebDriverStart(BtrcWebDriverCommandFn handler);
+void btrcWebDriverStop(void);
+bool btrcWebDriverIsRunning(void);
+const char* btrcWebDriverCurrentRequest(void);
+void btrcWebDriverSetResponse(const char* responseJson);
+const char* btrcWebDriverSendJson(const char* requestJson);
+const char* btrcWebDriverInspectWindowsJson(void);
+bool btrcWebDriverInjectPointer(
+	int windowIndex,
+	int action,
+	int button,
+	double x,
+	double y,
+	int clickCount,
+	unsigned int modifiers
+);
+bool btrcWebDriverInjectScroll(
+	int windowIndex,
+	double x,
+	double y,
+	double deltaX,
+	double deltaY,
+	bool precise,
+	unsigned int modifiers
+);
+bool btrcWebDriverInjectMagnify(
+	int windowIndex,
+	double x,
+	double y,
+	double magnification,
+	int phase,
+	unsigned int modifiers
+);
+bool btrcWebDriverInjectTwoFingerTouch(
+	int windowIndex,
+	double x,
+	double y,
+	int touchPhase,
+	long long id1,
+	double normX1,
+	double normY1,
+	long long id2,
+	double normX2,
+	double normY2,
+	double surfaceWidth,
+	double surfaceHeight,
+	unsigned int modifiers,
+	double timestampSec
+);
+bool btrcWebDriverInjectKey(int windowIndex, const char* keyName, unsigned int modifiers, const char* text);
+bool btrcWebDriverWritePng(const char* path, const unsigned char* rgba, int width, int height, uint64_t* outHash);
+
+/* Web main-thread @ui class destructor affinity queue. */
+typedef void (*BtrcWebUiDestroyFn)(void* obj);
+void btrcWebUiDestroyDispatch(BtrcWebUiDestroyFn destroyFn, void* obj);
+int btrcWebUiDrainDestructors(int maxItems);
+int btrcWebUiPendingDestructorCount(void);
+
 #endif

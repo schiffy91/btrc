@@ -11,6 +11,7 @@ import Library.UI.Native.ApplicationNativeWake;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
 import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.DriverBridge;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
@@ -36,6 +37,8 @@ import Library.UI.Native.IWindow;
 import Library.UI.Native.KeyChords;
 import Library.UI.Native.Menu;
 import Library.UI.Native.RetiringScopeQueue;
+import Library.UI.Native.UIAppDriver;
+import Library.UI.Native.UITelemetry;
 import Library.UI.Native.Web.WebGPUCanvas;
 import Library.UI.Native.Web.WebView;
 import Library.UI.Native.Web.WebWindow;
@@ -452,6 +455,167 @@ class WebClipboard implements IClipboard {
 	public bool hasText() { return btrcWebDomClipboardHasText(); }
 }
 
+/// Browser telemetry facade exposing `requestAnimationFrame` hitch buckets, GPU pacing, and WASM linear memory stats.
+class WebTelemetry {
+	/// Starts browser telemetry collection and registers the Web telemetry bridge on `UITelemetry`.
+	class bool start() {
+		UITelemetryBridgeSlot.set(WebTelemetryBridge());
+		return btrcWebTelemetryStart();
+	}
+
+	/// Stops browser telemetry collection.
+	class void stop() { btrcWebTelemetryStop(); }
+
+	/// Reports whether browser telemetry collection is active.
+	class bool isRunning() { return btrcWebTelemetryIsRunning(); }
+
+	/// Resets browser telemetry counters and frame rings.
+	class void reset() { btrcWebTelemetryReset(); }
+
+	/// Returns the serialized JSON telemetry snapshot.
+	class string snapshotJson() { return Strings.copy((char*)btrcWebTelemetrySnapshotJson()); }
+
+	/// Records a single `requestAnimationFrame` interval into Web telemetry.
+	class void recordRafFrame(unsigned long long timestampNs, double intervalMs, int refreshRateMillihertz = 0) { btrcWebTelemetryRecordRafFrame((uint64_t)timestampNs, intervalMs, refreshRateMillihertz); }
+}
+
+/// Live in-process Web app-driver adapter backing `window.__btrcDriver.send(jsonRpc)` and `UIAppDriver`.
+class WebDriverHost implements IUIAppDriverHost, IUIAppDriverNativeHost {
+	private class WebDriverHost? _active = null;
+	private WebApplication? _application;
+
+	/// Creates a Web driver host bound to `application`.
+	public WebDriverHost(WebApplication application) { self._application = application; }
+
+	/// Installs this driver host as the active `window.__btrcDriver` and `UIAppDriver` endpoint.
+	public bool install() {
+		WebDriverHost._active = self;
+		(void)UIAppDriver.start("web://window.__btrcDriver", self);
+		return btrcWebDriverStart(WebDriverHost.dispatchNativeCommand);
+	}
+
+	/// Detaches this driver host from `window.__btrcDriver` and `UIAppDriver`.
+	public void clear() {
+		if (WebDriverHost._active == self) {
+			WebDriverHost._active = null;
+			btrcWebDriverStop();
+		}
+		UIAppDriver.detachHost(self);
+		self._application = null;
+	}
+
+	/// Dispatches one JSON-RPC string sent through `window.__btrcDriver.send(jsonRpc)` on the UI thread.
+	public string sendJson(string requestJson) {
+		var app = self._application;
+		if (app == null) { return "{\"ok\":false,\"error\":\"web application is closed\"}"; }
+		string reply = UIAppDriver.executeJsonCommand(requestJson, false);
+		app.serviceTurn();
+		return reply;
+	}
+
+	/// Native callback invoked by `btrcWebDriverSendJson` / `window.__btrcDriver.send`.
+	class void dispatchNativeCommand() {
+		var host = WebDriverHost._active;
+		if (host == null) {
+			btrcWebDriverSetResponse("{\"ok\":false,\"error\":\"web driver host is inactive\"}");
+			return;
+		}
+		string req = Strings.copy((char*)btrcWebDriverCurrentRequest());
+		string reply = host.sendJson(req);
+		btrcWebDriverSetResponse(reply);
+	}
+
+	/// Returns all currently open `WebWindow` instances owned by the application.
+	public Vector<IWindow> openWindows() {
+		var app = self._application;
+		if (app == null) { return []; }
+		return app.driverWindows();
+	}
+
+	/// Queues work to run on the browser application UI loop.
+	public void post(IApplicationWork work) {
+		var app = self._application;
+		if (app != null) { app.post(work); }
+	}
+
+	/// Schedules delayed work on the browser application UI loop.
+	public ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) {
+		var app = self._application;
+		if (app == null) { throw "Web driver application is unavailable"; }
+		return app.postAfter(delaySeconds, work);
+	}
+
+	/// Requests clean termination of the browser application.
+	public void requestQuit() {
+		var app = self._application;
+		if (app != null) { app.requestQuit(); }
+	}
+
+	/// Reports whether browser application quit has been requested.
+	public bool isQuitting() {
+		var app = self._application;
+		return app == null || app.isQuitting();
+	}
+
+	/// Captures the live composed RGBA pixels of the window at `windowIndex`.
+	public Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers) {
+		var app = self._application;
+		if (app == null) { return null; }
+		var win = app.driverWindowAt(windowIndex);
+		if (win == null || !win.isOpen()) { return null; }
+		var root = win.root();
+		if (root != null) {
+			try {
+				return GUIProvider.capture(app, root, layers);
+			} catch (string ignored) {
+				/* Fall through to direct window element capture. */
+			}
+		}
+		int width = 0;
+		int height = 0;
+		unsigned char* pixels = btrcWebDomCaptureElement(win.elementId(), &width, &height);
+		if (pixels == null || width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+			if (pixels != null) { btrcWebDomFreePixels(pixels); }
+			return null;
+		}
+		try {
+			var image = Image(width, height);
+			memcpy(image.data, pixels, (size_t)width * (size_t)height * (size_t)4);
+			return image;
+		} finally {
+			btrcWebDomFreePixels(pixels);
+		}
+	}
+
+	/// Returns the serialized JSON array describing open browser windows and DOM view subtrees.
+	public string inspectWindowsJson() { return Strings.copy((char*)btrcWebDriverInspectWindowsJson()); }
+
+	/// Injects one low-level pointer event into the target browser window.
+	public bool injectPointer(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec) { return btrcWebDriverInjectPointer(windowIndex, action, button, x, y, clickCount, modifiers); }
+
+	/// Injects one scroll event into the target browser window.
+	public bool injectScroll(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec) { return btrcWebDriverInjectScroll(windowIndex, x, y, deltaX, deltaY, precise, modifiers); }
+
+	/// Injects one magnification gesture update into the target browser window.
+	public bool injectMagnify(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec) { return btrcWebDriverInjectMagnify(windowIndex, x, y, magnification, phase, modifiers); }
+
+	/// Injects one two-finger touch update into the target browser window.
+	public bool injectTwoFingerTouch(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) { return btrcWebDriverInjectTwoFingerTouch(windowIndex, x, y, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec); }
+
+	/// Injects one keyboard press/release event into the target browser window.
+	public bool injectKey(int windowIndex, string keyName, unsigned int modifiers, string text) { return btrcWebDriverInjectKey(windowIndex, keyName, modifiers, text); }
+
+	/// Returns the monotonic browser clock in seconds.
+	public double monotonicSeconds() { return (double)btrcWebDomMonotonicNowNs() / 1000000000.0; }
+
+	/// Encodes and writes an RGBA screenshot image as a PNG file at `path`.
+	public bool writeScreenshotPng(string path, Image pixels) {
+		if (path == null || path.isEmpty() || pixels == null || pixels.isEmpty() || pixels.data == null) { return false; }
+		uint64_t hash = (uint64_t)0;
+		return btrcWebDriverWritePng(path, pixels.data, pixels.width, pixels.height, &hash);
+	}
+}
+
 /// Browser DOM application owning windows, views, menus, pickers, event dispatch and scheduled UI work.
 class WebApplication implements IApplication, IScopeRetirer {
 	private ApplicationScheduler _scheduler;
@@ -465,13 +629,50 @@ class WebApplication implements IApplication, IScopeRetirer {
 	private Vector<WebDirectoryPickerSession> _dirPickerSessions = [];
 	private int _nextMenuToken = 1;
 	private IApplicationHost? _host = null;
+	private WebDriverHost? _driverHost = null;
 	private bool _running = false;
 	private bool _quitRequested = false;
 	private bool _closed = false;
 	private string _appName = "";
 
 	/// Creates a browser application with a bounded UI work queue.
-	public WebApplication(int workCapacity) { self._scheduler = ApplicationScheduler(workCapacity); }
+	public WebApplication(int workCapacity) {
+		self._scheduler = ApplicationScheduler(workCapacity);
+		UITelemetryBridgeSlot.set(WebTelemetryBridge());
+		btrc_register_ui_destructor_dispatcher(WebApplication.dispatchUiDestroy, btrc_current_thread_token());
+		var driverHost = WebDriverHost(self);
+		if (driverHost.install()) {
+			self._driverHost = driverHost;
+		} else {
+			driverHost.clear();
+		}
+	}
+
+	/// Queues cross-thread `@ui` destructor execution onto the browser UI turn.
+	private class void dispatchUiDestroy(BtrcWebUiDestroyFn destroyFn, void* obj) { btrcWebUiDestroyDispatch(destroyFn, obj); }
+
+	/// Returns currently open windows for `WebDriverHost`.
+	public Vector<IWindow> driverWindows() {
+		Vector<IWindow> out = [];
+		for window in self._windows {
+			if (window.isOpen()) { out.push(window); }
+		}
+		return out;
+	}
+
+	/// Returns the open `WebWindow` at `index`, or null when out of range.
+	public WebWindow? driverWindowAt(int index) {
+		int seen = 0;
+		for window in self._windows {
+			if (!window.isOpen()) { continue; }
+			if (seen == index) { return window; }
+			seen++;
+		}
+		return null;
+	}
+
+	/// Reports whether quit or shutdown has been requested on this browser application.
+	public bool isQuitting() { return self._quitRequested || self._closed; }
 
 	private void requireOpen() {
 		if (self._closed) { throw "Browser GUI application is closed"; }
@@ -757,6 +958,7 @@ class WebApplication implements IApplication, IScopeRetirer {
 	/// Executes one nonblocking UI turn: DOM events, publisher deliveries and scheduled work.
 	public void serviceTurn() {
 		if (self._closed) { return; }
+		btrcWebUiDrainDestructors(64);
 		self.drainEvents();
 		for publisher in self._publishers {
 			if (publisher.isOpen() && publisher.pending()) { publisher.deliverOne(); }
@@ -767,6 +969,7 @@ class WebApplication implements IApplication, IScopeRetirer {
 			if (!self._scheduler.runOne(now)) { break; }
 		}
 		self._retiring.drain();
+		btrcWebUiDrainDestructors(64);
 	}
 
 	/// Transitions the application scheduler and open windows to a new activity state.
@@ -1014,6 +1217,7 @@ class WebApplication implements IApplication, IScopeRetirer {
 	public void run() {
 		self.requireOpen();
 		if (self._running || self._host != null) { throw "Application is already running"; }
+		UITelemetry.configureFromEnvironment();
 		self._running = true;
 		try {
 			while (!self._quitRequested && !self._closed && !btrcWebDomQuitRequested()) {
@@ -1030,12 +1234,14 @@ class WebApplication implements IApplication, IScopeRetirer {
 			}
 		} finally {
 			self._running = false;
+			UITelemetry.finishApplicationSession();
 		}
 	}
 
 	/// Requests graceful exit of the browser UI event loop.
 	public void requestQuit() {
 		self._quitRequested = true;
+		UITelemetry.finishApplicationSession();
 		btrcWebDomRequestQuit();
 	}
 
@@ -1044,6 +1250,10 @@ class WebApplication implements IApplication, IScopeRetirer {
 		if (self._closed) { return self.pollClose(); }
 		self._closed = true;
 		self._quitRequested = true;
+		UITelemetry.finishApplicationSession();
+		var driverHost = self._driverHost;
+		self._driverHost = null;
+		if (driverHost != null) { driverHost.clear(); }
 		for (int index = self._menuSessions.length - 1; index >= 0; index--) {
 			self._menuSessions.get(index).cancel();
 		}
@@ -1065,6 +1275,9 @@ class WebApplication implements IApplication, IScopeRetirer {
 		self._publishers.clear();
 		self._scheduler.close();
 		self._host = null;
+		btrcWebUiDrainDestructors(1024);
+		btrc_clear_ui_destructor_dispatcher();
+		UITelemetryBridgeSlot.set(null);
 		WebDomView.clearRegistry();
 		btrcWebDomShutdown();
 		return CALLBACK_CANCELLATION_COMPLETE;

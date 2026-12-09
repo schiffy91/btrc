@@ -1,0 +1,81 @@
+//! Internal platform bridge interfaces connecting `UITelemetry` and `UIAppDriver` to Shim and Web providers.
+
+import Library.Media.Image;
+
+/// Internal platform bridge backing `UITelemetry` when a provider registers a dynamic implementation.
+interface IUITelemetryBridge {
+	/// Starts telemetry collection on this platform backend.
+	bool start();
+	/// Stops telemetry collection on this platform backend.
+	void stop();
+	/// Reports whether telemetry collection is active.
+	bool isRunning();
+	/// Resets all telemetry hitch, frame pacing, and input counters.
+	void reset();
+	/// Records `count` delivered input events.
+	void recordInputEvent(unsigned long long count);
+	/// Updates the live display refresh rate in Hertz.
+	void updateDisplayRefresh(double hz);
+	/// Returns the serialized JSON telemetry snapshot.
+	string snapshotJson();
+	/// Writes the serialized JSON telemetry snapshot to `path`.
+	bool writeSnapshot(string path);
+	/// Returns the longest main-thread hitch observed in milliseconds.
+	double maxHitchMillis();
+	/// Returns the count of hitches exceeding 16.67 ms.
+	unsigned long long hitches16ms();
+	/// Returns the count of hitches exceeding 33.33 ms.
+	unsigned long long hitches33ms();
+	/// Returns the count of hitches exceeding 100 ms.
+	unsigned long long hitches100ms();
+	/// Returns the count of hitches exceeding 500 ms.
+	unsigned long long hitches500ms();
+	/// Returns the total presented frame count.
+	unsigned long long frameCount();
+	/// Returns the total GPU error count.
+	unsigned long long gpuErrorCount();
+	/// Returns the total input events received.
+	unsigned long long inputEventsReceived();
+	/// Returns the live display refresh rate in Hertz.
+	double displayRefreshHz();
+	/// Returns process physical or WASM linear memory footprint in megabytes.
+	double physicalFootprintMb();
+	/// Returns allocated GPU memory in megabytes.
+	double gpuAllocatedMb();
+}
+
+/// Optional native inspection and synthetic input adapter implemented by Shim and Web driver hosts.
+interface IUIAppDriverNativeHost {
+	/// Serializes open windows and their view subtrees as a JSON array string.
+	@ui string inspectWindowsJson();
+	/// Injects one low-level pointer event into window `windowIndex`.
+	@ui bool injectPointer(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec);
+	/// Injects one scroll event into window `windowIndex`.
+	@ui bool injectScroll(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec);
+	/// Injects one magnification gesture update into window `windowIndex`.
+	@ui bool injectMagnify(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec);
+	/// Injects one two-finger swipe or touch update into window `windowIndex`.
+	@ui bool injectTwoFingerTouch(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec);
+	/// Injects one key press/release and optional text into window `windowIndex`.
+	@ui bool injectKey(int windowIndex, string keyName, unsigned int modifiers, string text);
+	/// Returns a monotonic timestamp in seconds.
+	@ui double monotonicSeconds();
+	/// Writes an RGBA screenshot PNG synchronously to `path` when no worker thread handles encoding.
+	@ui bool writeScreenshotPng(string path, Image pixels);
+}
+
+/// Process-wide slot holding the dynamically registered provider telemetry bridge.
+class UITelemetryBridgeSlot {
+	private class IUITelemetryBridge? _bridge = null;
+
+	/// Registers or clears the active provider telemetry bridge.
+	class void set(IUITelemetryBridge? bridge) { UITelemetryBridgeSlot._bridge = bridge; }
+
+	/// Installs `bridge` only when no telemetry bridge is currently registered.
+	class void ensure(IUITelemetryBridge bridge) {
+		if (UITelemetryBridgeSlot._bridge == null) { UITelemetryBridgeSlot._bridge = bridge; }
+	}
+
+	/// Returns the currently registered provider telemetry bridge, or null.
+	class IUITelemetryBridge? current() { return UITelemetryBridgeSlot._bridge; }
+}

@@ -13,6 +13,7 @@
  * on the screen. Its content keeps clear of the bars and the sensor housing
  * (the safe area), and is a whole number of points each way. */
 #import "UIKitShimPrivate.h"
+#include "../Shim/ShimInjectUtil.h"
 
 #import <CoreText/CoreText.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -1717,6 +1718,7 @@ void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int wi
 }
 
 bool btrcShimSetClipboardText(const char* text) {
+	if (text == NULL) { return false; }
 	NSString* string = btrcUIKitString(text);
 	btrcUIKitOnMain(^{ UIPasteboard.generalPasteboard.string = string; });
 	[string release];
@@ -2242,4 +2244,99 @@ void btrcUIKitAutomationScreen(double* width, double* height) {
 		*width = size.width;
 		*height = size.height;
 	});
+}
+
+static bool btrcUIKitWindowExists(unsigned int windowId) {
+	__block bool found = false;
+	btrcUIKitOnMain(^{ found = btrcUIKitWindowWith(windowId) != nil; });
+	return found;
+}
+
+static bool btrcUIKitInjectEmit(void* ctx, const BtrcShimEvent* event, const char* text) {
+	(void)ctx;
+	return btrcUIKitPush(event, text);
+}
+
+bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	return btrcShimEmitClickEvents(btrcUIKitInjectEmit, NULL, windowId, x, y, button, clickCount);
+}
+
+bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	return btrcShimEmitDragEvents(btrcUIKitInjectEmit, NULL, windowId, fromX, fromY, toX, toY, steps);
+}
+
+bool btrcShimInjectScroll(unsigned int windowId, double x, double y, double dx, double dy, bool momentum) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	return btrcShimEmitScrollEvents(btrcUIKitInjectEmit, NULL, windowId, x, y, dx, dy, momentum);
+}
+
+bool btrcShimInjectTwoFingerSwipe(unsigned int windowId, double x, double y, double dx, double dy, int steps) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitTwoFingerSwipeEvents(btrcUIKitInjectEmit, NULL, windowId, x, y, dx, dy, steps, nowSec);
+}
+
+bool btrcShimInjectPinch(unsigned int windowId, double x, double y, double magnification, int steps) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitPinchEvents(btrcUIKitInjectEmit, NULL, windowId, x, y, magnification, steps, nowSec);
+}
+
+bool btrcShimInjectKey(unsigned int windowId, const char* keyName, const char* text, unsigned int modifiers) {
+	if (!btrcUIKitWindowExists(windowId)) { return false; }
+	return btrcShimEmitKeyEvents(btrcUIKitInjectEmit, NULL, windowId, keyName, text, modifiers);
+}
+
+unsigned char* btrcShimCaptureWindowRgba(unsigned int windowId, int* outWidth, int* outHeight) {
+	if (outWidth == NULL || outHeight == NULL) { return NULL; }
+	*outWidth = 0;
+	*outHeight = 0;
+	__block unsigned char* rgba = NULL;
+	__block int capturedW = 0;
+	__block int capturedH = 0;
+	btrcUIKitOnMain(^{
+		BtrcUIKitWindow* window = btrcUIKitWindowWith(windowId);
+		if (window == nil || window->content == nil) { return; }
+		CGSize size = window->content.bounds.size;
+		CGFloat scale = window->native.screen != nil ? window->native.screen.scale : UIScreen.mainScreen.scale;
+		if (scale <= 0.0) { scale = 1.0; }
+		int pw = (int)(size.width * scale + 0.5);
+		int ph = (int)(size.height * scale + 0.5);
+		if (pw <= 0 || ph <= 0) {
+			pw = window->askedWidth > 0 ? window->askedWidth : 0;
+			ph = window->askedHeight > 0 ? window->askedHeight : 0;
+		}
+		if (pw <= 0 || ph <= 0) { return; }
+		if ((size_t)pw > SIZE_MAX / 4u || (size_t)ph > (SIZE_MAX / 4u) / (size_t)pw) { return; }
+		size_t byteCount = (size_t)pw * (size_t)ph * 4u;
+		unsigned char* pixels = (unsigned char*)calloc(1u, byteCount);
+		if (pixels == NULL) { return; }
+		CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		CGContextRef ctx = CGBitmapContextCreate(
+			pixels,
+			(size_t)pw,
+			(size_t)ph,
+			8u,
+			(size_t)pw * 4u,
+			space,
+			(CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big
+		);
+		CGColorSpaceRelease(space);
+		if (ctx != NULL) {
+			if (size.width > 0.0 && size.height > 0.0) {
+				CGContextTranslateCTM(ctx, 0.0, (CGFloat)ph);
+				CGContextScaleCTM(ctx, (CGFloat)pw / size.width, -(CGFloat)ph / size.height);
+				[window->content.layer renderInContext:ctx];
+			}
+			CGContextRelease(ctx);
+		}
+		rgba = pixels;
+		capturedW = pw;
+		capturedH = ph;
+	});
+	*outWidth = capturedW;
+	*outHeight = capturedH;
+	return rgba;
 }
