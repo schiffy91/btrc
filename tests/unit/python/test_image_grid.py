@@ -1,5 +1,6 @@
 """End-to-end headless GPU and interaction tests for Library.GUI ImageGrid, ImageTileCache, and ImageGallery."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -574,3 +575,192 @@ def test_image_grid_matches_committed_reference(native_project, native_compile):
     res = _run_btrc(native_project, native_compile, program)
     assert res.returncode == 0, (res.stdout, res.stderr)
     assert "PASS_IMAGE_GRID_REFERENCE" in res.stdout, res.stdout
+
+
+def test_image_gallery_preserves_window_handlers_and_reentrant_close(native_project, native_compile):
+    """ImageGallery leaves window state/screen slots free for hosts and retires its scope on re-entrant close."""
+    source, _sdk, _triple = native_project
+    root = source.parent.parent
+    (root / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "imageGalleryLifecycleE2E"\n')
+    program = """import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Media.Image.Pixels;
+import Library.Testing;
+import Library.UI.Native;
+import Library.UI.Native.App;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ImageGallery;
+import Library.UI.Native.ImageGrid;
+import Library.UI.Native.ImageTileCache;
+
+class LifecycleSource implements IImageGridSource {
+	public int itemCount() { return 1; }
+	public bool itemHasKnownAspectRatio(int index) { return true; }
+	public float itemAspectRatio(int index) { return 1.0f; }
+	public bool itemDimmed(int index) { return false; }
+	public bool itemFlagged(int index) { return false; }
+	public Image decodeItem(int index, int maxEdge) { return Image(8, 8); }
+	public void onAspectRatioResolved(int index, float aspectRatio) {}
+}
+
+class HostStateObserver implements IWindowStateHandler {
+	public int calls = 0;
+	public @ui void stateChanged(WindowState state) { self.calls++; }
+}
+
+class HostScreenObserver implements IWindowScreenHandler {
+	public int calls = 0;
+	public @ui void screenChanged(WindowState state) { self.calls++; }
+}
+
+class ActiveDisplayFrameReg implements ICallbackRegistration {
+	private IWindowDisplayFrameHandler? _handler;
+	private bool _open = true;
+	private int _active = 0;
+
+	public ActiveDisplayFrameReg(IWindowDisplayFrameHandler handler) {
+		self._handler = handler;
+	}
+
+	public bool isOpen() { return self._open; }
+
+	public void invoke(DisplayFrameEvent event) {
+		if (!self._open) { return; }
+		var handler = self._handler;
+		if (handler == null) { return; }
+		self._active++;
+		try { handler.displayFrame(event); }
+		finally {
+			self._active--;
+			if (!self._open && self._active == 0) { self._handler = null; }
+		}
+	}
+
+	public CallbackCancellation cancel() {
+		self._open = false;
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	public CallbackCancellation pollCompletion() {
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+class ReentrantCloseWindow implements IWindow {
+	private IWindow _inner;
+	public bool simulatedOpen = true;
+	public Vector<ActiveDisplayFrameReg> frameRegs = [];
+
+	public ReentrantCloseWindow(IWindow inner) { self._inner = inner; }
+
+	public IWindowCloseTransaction? requestClose(WindowCloseReason reason) { return self._inner.requestClose(reason); }
+	public ICallbackRegistration onCloseRequested(IWindowCloseRequestHandler handler, CallbackScope owner) { return self._inner.onCloseRequested(handler, owner); }
+	public WindowState state() { return self._inner.state(); }
+	public ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner) { return self._inner.onStateChanged(handler, owner); }
+	public ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner) { return self._inner.onScreenChanged(handler, owner); }
+	public bool isOpen() { return self.simulatedOpen && self._inner.isOpen(); }
+	public string title() { return self._inner.title(); }
+	public void setTitle(string title) { self._inner.setTitle(title); }
+	public double contentWidth() { return self._inner.contentWidth(); }
+	public double contentHeight() { return self._inner.contentHeight(); }
+	public void setContentSize(double width, double height) { self._inner.setContentSize(width, height); }
+	public void setMinimumContentSize(double width, double height) { self._inner.setMinimumContentSize(width, height); }
+	public void setDarkAppearance(bool dark) { self._inner.setDarkAppearance(dark); }
+	public void inheritAppearance() { self._inner.inheritAppearance(); }
+	public IView? root() { return self._inner.root(); }
+	public void attachRoot(IView view) { self._inner.attachRoot(view); }
+	public IView? detachRoot() { return self._inner.detachRoot(); }
+	public void show() { self._inner.show(); }
+	public void presentSheet(IWindow parent) { self._inner.presentSheet(parent); }
+	public void hide() { self._inner.hide(); }
+	public bool isVisible() { return self._inner.isVisible(); }
+	public bool isFocused() { return self._inner.isFocused(); }
+	public void showAlert(string title, string message) { self._inner.showAlert(title, message); }
+	public int confirm(string title, string message, Vector<string> buttons) { return self._inner.confirm(title, message, buttons); }
+	public ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner) { return self._inner.onKey(handler, owner); }
+	public CallbackScope scope() { return self._inner.scope(); }
+	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {
+		var reg = ActiveDisplayFrameReg(handler);
+		owner.track(reg);
+		self.frameRegs.push(reg);
+		return reg;
+	}
+	public void setDisplayFrameActive(bool active) {}
+	public bool isDisplayFrameActive() { return false; }
+	public CallbackCancellation close() { return self._inner.close(); }
+	public CallbackCancellation pollClose() { return self._inner.pollClose(); }
+
+	public void fireClosedDisplayFrame() {
+		self.simulatedOpen = false;
+		var ev = DisplayFrameEvent(1000000000ULL, 1016666667ULL, 60000, 2.0, 1ULL);
+		for reg in self.frameRegs {
+			if (reg.isOpen()) { reg.invoke(ev); }
+		}
+	}
+}
+
+int main() {
+	GUI.initialize(32);
+	var realWindow = GUI.createWindow("GalleryLifecycle", 320.0, 240.0);
+	var view = GUI.createGPUView(false);
+	realWindow.attachRoot(view);
+
+	// 1. Host app must be able to register onStateChanged and onScreenChanged AFTER constructing ImageGallery.
+	var gallery = ImageGallery(realWindow, view, LifecycleSource(), null, false, false);
+	var hostScope = CallbackScope();
+	var stateObs = HostStateObserver();
+	var screenObs = HostScreenObserver();
+	realWindow.onStateChanged(stateObs, hostScope);
+	realWindow.onScreenChanged(screenObs, hostScope);
+	gallery.close();
+	hostScope.cancel();
+
+	// 2. Re-entrant ImageGallery.close() from inside displayFrame() must retire its pending scope without SIGABRT.
+	var reentrantWindow = ReentrantCloseWindow(realWindow);
+	var gallery2 = ImageGallery(reentrantWindow, view, LifecycleSource(), null, false, false);
+	Expect.isTrue(reentrantWindow.frameRegs.length == 1, "gallery registered display-frame handler");
+	reentrantWindow.fireClosedDisplayFrame();
+	Expect.isTrue(!reentrantWindow.frameRegs.get(0).isOpen(), "re-entrant close cancelled display-frame registration");
+
+	realWindow.close();
+	GUI.close();
+	print("PASS_IMAGE_GALLERY_LIFECYCLE\\n");
+	return 0;
+}
+"""
+    source.write_text(program, encoding="utf-8")
+    plan = root / "Probe.link.json"
+    compiled = native_compile(source, plan_path=plan)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    generated = root / "Probe.c"
+    generated.write_text(compiled.c_source, encoding="utf-8")
+
+    def runner(command, **kwargs):
+        flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
+
+    binary = root / "probe"
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan,
+        generated_c=generated,
+        output=binary,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
+    )
+    res = subprocess.run(
+        [str(binary)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+        env={**os.environ, "BTRC_GUI_BACKGROUND": "1"},
+    )
+    assert res.returncode == 0, (res.returncode, res.stdout, res.stderr)
+    assert "PASS_IMAGE_GALLERY_LIFECYCLE" in res.stdout, (res.stdout, res.stderr)

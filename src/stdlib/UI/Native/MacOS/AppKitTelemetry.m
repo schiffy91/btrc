@@ -1506,15 +1506,14 @@ static NSPoint btrcDriverTopLeftToWindowPoint(NSWindow* win, double x, double y)
 	return [content convertPoint:NSMakePoint(cx, cy) toView:nil];
 }
 
-static NSPoint btrcDriverTopLeftToContentPoint(NSWindow* win, double x, double y) {
+static NSView* btrcDriverHitTestContent(NSWindow* win, NSPoint winLoc) {
 	NSView* content = win.contentView;
 	if (content == nil) {
-		return NSMakePoint((CGFloat)x, (CGFloat)y);
+		return nil;
 	}
-	NSRect bounds = content.bounds;
-	CGFloat cx = bounds.origin.x + (CGFloat)x;
-	CGFloat cy = content.isFlipped ? (bounds.origin.y + (CGFloat)y) : (bounds.origin.y + bounds.size.height - (CGFloat)y);
-	return NSMakePoint(cx, cy);
+	NSView* superview = content.superview;
+	NSPoint hitPt = superview != nil ? [superview convertPoint:winLoc fromView:nil] : winLoc;
+	return [content hitTest:hitPt];
 }
 
 static NSEventModifierFlags btrcDriverModifierFlags(unsigned int modifiers) {
@@ -1833,8 +1832,7 @@ bool btrcDriverInjectPointer(
 		}
 
 		/* Native AppKit control fallback (safe in background/headless Accessory mode). */
-		NSPoint contentPt = btrcDriverTopLeftToContentPoint(win, x, y);
-		NSView* hit = [win.contentView hitTest:contentPt];
+		NSView* hit = btrcDriverHitTestContent(win, winLoc);
 		NSView* cursor = hit;
 		while (cursor != nil && cursor != win.contentView) {
 			if ([cursor isKindOfClass:[NSButton class]] && ![cursor isKindOfClass:[NSPopUpButton class]]) {
@@ -1918,8 +1916,7 @@ bool btrcDriverInjectScroll(
 		}
 
 		/* Native NSScrollView fallback when no onScroll monitor consumed the wheel event. */
-		NSPoint contentPt = btrcDriverTopLeftToContentPoint(win, x, y);
-		NSView* cursor = [win.contentView hitTest:contentPt];
+		NSView* cursor = btrcDriverHitTestContent(win, winLoc);
 		while (cursor != nil) {
 			if ([cursor isKindOfClass:[NSScrollView class]]) {
 				NSScrollView* sv = (NSScrollView*)cursor;

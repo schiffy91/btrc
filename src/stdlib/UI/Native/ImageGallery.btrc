@@ -303,8 +303,6 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			if (touch.direct || touch.indirect) { view.onTouch(self, scope); }
 			window.onKey(ImageGalleryKeyAdapter(self), scope);
 			window.onDisplayFrame(self, scope);
-			try { window.onScreenChanged(ImageGalleryScreenAdapter(self), scope); } catch (string ignored) {}
-			try { window.onStateChanged(ImageGalleryStateAdapter(self), scope); } catch (string ignored) {}
 			self.refreshDisplayCadence();
 		} catch (string error) {
 			try { scope.cancel(); } catch (string ignored) {}
@@ -1361,6 +1359,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		if (ready) {
 			var surface = self._view.frameRenderer();
 			if (self._grid == null) { self.initializeGPU(surface); }
+			if (self._closed) { return; }
 
 			double now = self.nowMs();
 			bool scrollingNow = (now < self._scrollQuietUntilMs);
@@ -1590,7 +1589,11 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		if (self._window.isOpen()) {
 			try { self._window.setDisplayFrameActive(false); } catch (string ignored) {}
 		}
-		if (scope != null) { try { scope.cancel(); } catch (string ignored) {} }
+		if (scope != null) {
+			try { GUI.retireScope(scope); } catch (string ignored) {
+				try { scope.cancel(); } catch (string cancelIgnored) {}
+			}
+		}
 		self._scope = null;
 		self._customKeyHandler = null;
 		self._setupHook = null;

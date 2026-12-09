@@ -22,7 +22,7 @@ from src.compiler.python.frontend.packages import (
     PackageTarget,
 )
 from src.devex.driver import btrc_drive
-from src.runtime.link_plan.native_plan import NativePlanBuilder
+from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, TargetToolchain
 
 REPO = Path(__file__).resolve().parents[3]
 UI_NATIVE = REPO / "src/stdlib/UI/Native"
@@ -835,25 +835,34 @@ def test_cross_compile_all_six_platforms_strict_c11_and_objc(tmp_path: Path) -> 
     """Verify strict -Wall -Wextra -Werror compilation across macOS, Linux, Windows, iOS Simulator, Android, and Web."""
     cc = _host_clang()
 
-    # 1. macOS ObjC AppKitTelemetry.m
-    mac_res = subprocess.run(
-        [
-            cc,
-            "-x",
-            "objective-c",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-c",
-            str(UI_NATIVE / "MacOS/AppKitTelemetry.m"),
-            "-o",
-            str(tmp_path / "appkit_tel.o"),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert mac_res.returncode == 0, mac_res.stderr
+    # 1. macOS ObjC AppKitTelemetry.m and AppKitSharedFrame.m (both MRC and ARC)
+    if sys.platform == "darwin":
+        apple_env = {k: v for k, v in os.environ.items() if k not in ("SDKROOT", "DEVELOPER_DIR")}
+        for src_rel, extra, out_name in (
+            ("MacOS/AppKitTelemetry.m", [], "appkit_tel.o"),
+            ("MacOS/AppKitSharedFrame.m", [], "appkit_shared_frame_mrc.o"),
+            ("MacOS/AppKitSharedFrame.m", ["-fobjc-arc"], "appkit_shared_frame_arc.o"),
+        ):
+            mac_res = subprocess.run(
+                [
+                    cc,
+                    "-x",
+                    "objective-c",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    *extra,
+                    "-c",
+                    str(UI_NATIVE / src_rel),
+                    "-o",
+                    str(tmp_path / out_name),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                env=apple_env,
+            )
+            assert mac_res.returncode == 0, f"{src_rel} {extra}: {mac_res.stderr}"
 
     # 2. WebDom.c (both host strict C11 -pedantic-errors AND -D__EMSCRIPTEN__)
     em_stub = tmp_path / "em_stub"
@@ -1433,3 +1442,264 @@ int main(int argc, char** argv) {
         assert m_snap["gpu_errors"] == 0
         assert m_snap["frames_presented"] == 0
         assert m_snap["gpu_exec_max_ms"] >= 0.0
+
+
+def _build_zig_linux_like_sysroot(zig_libc: Path, root: Path, arch_dirs: tuple[str, ...], *, android: bool) -> Path:
+    """Assemble a sysroot from zig's bundled glibc/kernel headers for cross-target native header reading."""
+    zig_inc = zig_libc / "include"
+    inc = root / "usr" / "include"
+    inc.mkdir(parents=True, exist_ok=True)
+    for src_name in (*arch_dirs, "any-linux-any", "generic-glibc"):
+        src = zig_inc / src_name
+        if not src.is_dir():
+            continue
+        for dirpath, _, filenames in os.walk(src):
+            rel = Path(dirpath).relative_to(src)
+            dst_dir = inc / rel
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            for filename in filenames:
+                dst = dst_dir / filename
+                if not dst.exists():
+                    os.symlink(Path(dirpath) / filename, dst)
+    if android:
+        (inc / "android").mkdir(parents=True, exist_ok=True)
+        (inc / "android" / "api-level.h").write_text("#define __ANDROID_API__ 29\n", encoding="utf-8")
+        (root / "usr" / "lib" / "aarch64-linux-android" / "29").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def test_cross_target_ui_native_and_image_compile_all_six_platforms(
+    tmp_path: Path,
+    immutable_btrcc: Path,
+) -> None:
+    """Compile UI.Native, UITelemetry, UIAppDriver and PortableEncodedImageDecoder across all 6 targets on both compilers."""
+    probe = tmp_path / "CrossTargetUIProbe.btrc"
+    probe.write_text(
+        """import Library.UI.Native.Native;
+import Library.UI.Native.UITelemetry;
+import Library.UI.Native.UIAppDriver;
+import Library.Media.Image.PortableEncodedImageDecoder;
+
+int main() {
+	var dec = PortableEncodedImageDecoder();
+	bool running = UITelemetry.isRunning();
+	string reply = UIAppDriver.executeJsonCommand("{\\"id\\":1,\\"method\\":\\"ping\\",\\"params\\":{}}");
+	bool ok = dec != null && reply.length > 0 && (!running || running);
+	if (false) {
+		GUI.initialize();
+		GUI.close();
+	}
+	return ok ? 0 : 1;
+}
+""",
+        encoding="utf-8",
+    )
+
+    zig_libc = TargetToolchain(PackageTarget.parse("windows-x86_64").row).sysroot()
+    target_sysroots: list[tuple[str, Path]] = [
+        (
+            "linux-x86_64",
+            _build_zig_linux_like_sysroot(
+                zig_libc,
+                tmp_path / "sysroot_linux",
+                ("x86-linux-gnu", "x86-linux-any"),
+                android=False,
+            ),
+        ),
+        ("windows-x86_64", zig_libc),
+        (
+            "android-arm64",
+            _build_zig_linux_like_sysroot(
+                zig_libc,
+                tmp_path / "sysroot_android",
+                ("aarch64-linux-gnu", "aarch64-linux-any"),
+                android=True,
+            ),
+        ),
+    ]
+    if sys.platform == "darwin":
+        target_sysroots.insert(0, ("macos-arm64", TargetToolchain(PackageTarget.parse("macos-arm64").row).sysroot()))
+        try:
+            ios_sdk = TargetToolchain(PackageTarget.parse("ios-arm64").row).sysroot()
+        except NativePlanError:
+            ios_sdk = None
+        if ios_sdk is not None:
+            target_sysroots.append(("ios-arm64", ios_sdk))
+
+    for target, sysroot in target_sysroots:
+        row = PackageTarget.parse(target).row
+        env = {
+            **os.environ,
+            "BTRC_HOME": str(REPO / "src"),
+            "BTRC_NATIVE_TARGET": row.triple,
+            "BTRC_NATIVE_SYSROOT": str(sysroot),
+        }
+        for compiler_name, cmd in (
+            (
+                "btrcpy",
+                [
+                    sys.executable,
+                    "-m",
+                    "src.compiler.python.main",
+                    "--strict-imports",
+                    "--no-cache",
+                    "--target",
+                    target,
+                    str(probe),
+                    "-o",
+                    str(tmp_path / f"py_{target}.c"),
+                ],
+            ),
+            (
+                "btrcc",
+                [
+                    str(immutable_btrcc),
+                    "--strict-imports",
+                    "--no-cache",
+                    "--target",
+                    target,
+                    str(probe),
+                    "-o",
+                    str(tmp_path / f"cc_{target}.c"),
+                ],
+            ),
+        ):
+            res = subprocess.run(cmd, cwd=REPO, env=env, capture_output=True, text=True, timeout=180)
+            assert res.returncode == 0, f"{compiler_name} failed for {target}:\n{res.stdout}\n{res.stderr}"
+
+    # 6. Web platform: verify Web provider modules (WebApplication/WebWindow/WebView/WebGPUCanvas) + UITelemetry +
+    # UIAppDriver + PortableEncodedImageDecoder on BOTH compilers, plus --target web-wasm32 transpilation.
+    web_home = tmp_path / "web_home"
+    web_home.mkdir()
+    os.symlink(REPO / "src/runtime", web_home / "runtime")
+    os.symlink(REPO / "src/language", web_home / "language")
+    web_stdlib = web_home / "stdlib"
+    shutil.copytree(REPO / "src/stdlib", web_stdlib)
+    ui_native = web_stdlib / "UI/Native"
+    shutil.move(ui_native / "Web", ui_native / "DomHost")
+    for btrc_path in (ui_native / "DomHost").glob("*.btrc"):
+        btrc_path.write_text(
+            btrc_path.read_text(encoding="utf-8").replace("Library.UI.Native.Web.", "Library.UI.Native.DomHost."),
+            encoding="utf-8",
+        )
+    manifest_path = ui_native / "btrc.toml"
+    text = manifest_path.read_text(encoding="utf-8")
+    text = text.replace('implementation = "MacOS.GUIProvider"', 'implementation = "DomHost.WebApplication"')
+    text = text.replace('implementation = "Shim.GUIProvider"', 'implementation = "DomHost.WebApplication"')
+    text = text.replace('implementation = "MacOS.WebViewProvider"', 'implementation = "DomHost.WebView"')
+    text = text.replace('implementation = "Shim.WebViewProvider"', 'implementation = "DomHost.WebView"')
+    text = text.replace("Web.Web", "DomHost.Web")
+    text = text.replace("Web/WebDom", "DomHost/WebDom")
+    text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    for duplicate in (
+        '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+    ):
+        text = text.replace(duplicate, "", 1)
+    manifest_path.write_text(text, encoding="utf-8")
+
+    host_target = "macos-arm64" if sys.platform == "darwin" else "linux-x86_64"
+    host_row = PackageTarget.parse(host_target).row
+    host_sysroot = dict(target_sysroots)[host_target]
+    web_env = {
+        **os.environ,
+        "BTRC_HOME": str(web_home),
+        "BTRC_NATIVE_TARGET": host_row.triple,
+        "BTRC_NATIVE_SYSROOT": str(host_sysroot),
+    }
+    py_web_overlay = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; "
+                "from src.compiler.python.frontend import sources; "
+                "from src.compiler.python.application.compiler import Compiler, CompilerOptions; "
+                "sources._DEFAULT_STDLIB_DIRECTORY = sys.argv[1]; "
+                "src = open(sys.argv[2], encoding='utf-8').read(); "
+                "res = Compiler().compile(src, sys.argv[2], CompilerOptions(strict_imports=True, use_cache=False, use_ast_cache=False)); "
+                "assert res.successful, f'failure={res.failure} diagnostics={res.diagnostics}'"
+            ),
+            str(web_stdlib),
+            str(probe),
+        ],
+        cwd=REPO,
+        env=web_env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert py_web_overlay.returncode == 0, (
+        f"btrcpy failed for web provider:\n{py_web_overlay.stdout}\n{py_web_overlay.stderr}"
+    )
+
+    cc_web_overlay = subprocess.run(
+        [
+            str(immutable_btrcc),
+            "--strict-imports",
+            "--no-cache",
+            str(probe),
+            "-o",
+            str(tmp_path / "cc_web_provider.c"),
+        ],
+        cwd=REPO,
+        env=web_env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert cc_web_overlay.returncode == 0, (
+        f"btrcc failed for web provider:\n{cc_web_overlay.stdout}\n{cc_web_overlay.stderr}"
+    )
+
+    web_target_probe = tmp_path / "WebWasmProbe.btrc"
+    web_target_probe.write_text(
+        """#if defined(__EMSCRIPTEN__) && defined(__wasm32__) && defined(BTRC_PLATFORM_WEB)
+int webTargetReady() { return 1; }
+#else
+int webTargetReady() { return 0; }
+#endif
+int main() { return webTargetReady() == 1 ? 0 : 1; }
+""",
+        encoding="utf-8",
+    )
+    for compiler_name, cmd in (
+        (
+            "btrcpy",
+            [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                "--no-stdlib",
+                "--no-cache",
+                "--target",
+                "web-wasm32",
+                str(web_target_probe),
+                "-o",
+                str(tmp_path / "py_web_wasm32.c"),
+            ],
+        ),
+        (
+            "btrcc",
+            [
+                str(immutable_btrcc),
+                "--no-stdlib",
+                "--no-cache",
+                "--target",
+                "web-wasm32",
+                str(web_target_probe),
+                "-o",
+                str(tmp_path / "cc_web_wasm32.c"),
+            ],
+        ),
+    ):
+        res = subprocess.run(
+            cmd,
+            cwd=REPO,
+            env={**os.environ, "BTRC_HOME": str(REPO / "src")},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert res.returncode == 0, f"{compiler_name} failed for web-wasm32:\n{res.stdout}\n{res.stderr}"

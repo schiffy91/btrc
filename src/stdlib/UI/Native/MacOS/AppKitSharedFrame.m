@@ -104,12 +104,16 @@ static CMSampleBufferRef createSample(IOSurfaceRef surface) {
 	if (sample) {
 		if (@available(macOS 14.0, *)) {
 			AVSampleBufferVideoRenderer *renderer = _display.sampleBufferRenderer;
-			if (renderer.requiresFlushToResumeDecoding) { [renderer flush]; }
+			if (renderer.requiresFlushToResumeDecoding || renderer.status == AVQueuedSampleBufferRenderingStatusFailed) {
+				[renderer flush];
+			}
 			if (renderer.readyForMoreMediaData) { [renderer enqueueSampleBuffer:sample]; accepted = YES; }
 		} else {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-			if (_display.requiresFlushToResumeDecoding) { [_display flush]; }
+			if (_display.requiresFlushToResumeDecoding || _display.status == AVQueuedSampleBufferRenderingStatusFailed) {
+				[_display flush];
+			}
 			if (_display.readyForMoreMediaData) { [_display enqueueSampleBuffer:sample]; accepted = YES; }
 #pragma clang diagnostic pop
 		}

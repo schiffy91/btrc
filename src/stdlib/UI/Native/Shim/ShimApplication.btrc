@@ -261,8 +261,8 @@ class ShimDriverHost implements IUIAppDriverHost, IUIAppDriverNativeHost {
 			var frame = JSONValue.makeObject();
 			frame.set("x", JSONValue.makeFloat(0.0));
 			frame.set("y", JSONValue.makeFloat(0.0));
-			frame.set("w", JSONValue.makeFloat(st.contentWidth));
-			frame.set("h", JSONValue.makeFloat(st.contentHeight));
+			frame.set("w", JSONValue.makeFloat(st.width));
+			frame.set("h", JSONValue.makeFloat(st.height));
 			winObj.set("frame", frame);
 			var views = JSONValue.makeArray();
 			var root = window.rootView();

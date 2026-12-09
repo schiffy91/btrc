@@ -1181,16 +1181,16 @@ language = "objective-c"
 standard = "c11"
 os = ["macos"]
 symbols = [
-	"+[NSThread isMainThread]", "-[NSView convertPoint:fromView:]", "-[NSView hitTest:]", "-[NSView visibleRect]", "-[NSView isHiddenOrHasHiddenAncestor]", "-[NSView window]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView isDescendantOf:]",
+	"+[NSThread isMainThread]", "-[NSView convertPoint:fromView:]", "-[NSView hitTest:]", "-[NSView superview]", "-[NSView visibleRect]", "-[NSView isHiddenOrHasHiddenAncestor]", "-[NSView window]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView isDescendantOf:]",
 	"-[NSWindow setAcceptsMouseMovedEvents:]", "-[NSWindow contentView]",
 	"-[NSEvent locationInWindow]", "-[NSEvent buttonNumber]", "-[NSEvent clickCount]", "-[NSEvent scrollingDeltaX]", "-[NSEvent scrollingDeltaY]", "-[NSEvent hasPreciseScrollingDeltas]", "-[NSEvent magnification]", "-[NSEvent phase]", "-[NSEvent momentumPhase]", "-[NSEvent trackingArea]",
 	"NSEventTypeMouseMoved", "NSEventTypeMouseExited", "NSEventTypeLeftMouseDown", "NSEventTypeLeftMouseUp", "NSEventTypeLeftMouseDragged", "NSEventTypeRightMouseDown", "NSEventTypeRightMouseUp", "NSEventTypeRightMouseDragged", "NSEventTypeOtherMouseDown", "NSEventTypeOtherMouseUp", "NSEventTypeOtherMouseDragged", "NSEventTypeScrollWheel", "NSEventTypeMagnify", "NSEventTypeGesture",
 	"NSEventMaskMouseMoved", "NSEventMaskMouseEntered", "NSEventMaskMouseExited", "NSEventMaskLeftMouseDown", "NSEventMaskLeftMouseUp", "NSEventMaskLeftMouseDragged", "NSEventMaskRightMouseDown", "NSEventMaskRightMouseUp", "NSEventMaskRightMouseDragged", "NSEventMaskOtherMouseDown", "NSEventMaskOtherMouseUp", "NSEventMaskOtherMouseDragged", "NSEventMaskScrollWheel", "NSEventMaskMagnify", "NSEventMaskGesture",
 	"NSEventPhaseBegan", "NSEventPhaseChanged", "NSEventPhaseEnded", "NSEventPhaseCancelled", "NSEventPhaseMayBegin", "NSEventPhaseStationary",
 	"-[NSTrackingArea initWithRect:options:owner:userInfo:]", "-[NSView addTrackingArea:]", "-[NSView removeTrackingArea:]", "NSTrackingMouseEnteredAndExited", "NSTrackingMouseMoved", "NSTrackingActiveInKeyWindow", "NSTrackingInVisibleRect",
-	"NSWindowDidResignKeyNotification", "NSApplicationDidResignActiveNotification", "-[NSNotification name]", "-[NSNotification object]"
+	"NSWindowDidResignKeyNotification", "NSApplicationDidResignActiveNotification", "NSWindowWillEnterFullScreenNotification", "NSWindowDidEnterFullScreenNotification", "NSWindowWillExitFullScreenNotification", "NSWindowDidExitFullScreenNotification", "-[NSNotification name]", "-[NSNotification object]"
 ]
-main-thread-globals = ["NSWindowDidResignKeyNotification", "NSApplicationDidResignActiveNotification"]
+main-thread-globals = ["NSWindowDidResignKeyNotification", "NSApplicationDidResignActiveNotification", "NSWindowWillEnterFullScreenNotification", "NSWindowDidEnterFullScreenNotification", "NSWindowWillExitFullScreenNotification", "NSWindowDidExitFullScreenNotification"]
 
 [[native.bindings]]
 module = "MacOS.MacOSViewInput"

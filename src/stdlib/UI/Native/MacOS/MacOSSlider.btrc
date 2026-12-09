@@ -107,6 +107,10 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 			var focus = MacOSSliderFocus(self);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidResignKeyNotification, null, null, focus, self._native);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSApplicationDidResignActiveNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowWillEnterFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidEnterFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowWillExitFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidExitFullScreenNotification, null, null, focus, self._native);
 		} catch (string error) {
 			try { self._native.cancel(); } catch (string ignored) {}
 			try { self._view.close(); } catch (string ignored) {}
@@ -401,7 +405,9 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 		}
 		if (type == NSEventTypeLeftMouseDown) {
 			var content = window.contentView(); if (content == null) { return event; }
-			var hit = content.hitTest(content.convertPoint(event.locationInWindow(), null));
+			var superview = content.superview();
+			var hitPoint = superview != null ? superview.convertPoint(event.locationInWindow(), null) : event.locationInWindow();
+			var hit = content.hitTest(hitPoint);
 			if (hit != view && (hit == null || !hit.isDescendantOf(view))) { return event; }
 			if (!self.nativeInputAllowed() || self._interaction.active() || self._interaction.inert()) { return null; }
 			if (self._interaction.hasDefaultValue() && ((event.modifierFlags() & NSEventModifierFlagOption) != 0UL || event.clickCount() >= 2L)) {

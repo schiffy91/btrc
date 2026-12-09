@@ -88,6 +88,10 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			var focus = MacOSViewFocus(self);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidResignKeyNotification, null, null, focus, self._native);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSApplicationDidResignActiveNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowWillEnterFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidEnterFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowWillExitFullScreenNotification, null, null, focus, self._native);
+			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidExitFullScreenNotification, null, null, focus, self._native);
 		}
 		NSEvent.addLocalMonitorForEventsMatchingMask(mask, self, self._native);
 	}
@@ -261,6 +265,7 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 		try {
 			if (self._open) {
 				id? window = self._interactionWindow;
+				if (window == null && self._view != null) { window = self._view.window(); }
 				if (notification.name() == NSApplicationDidResignActiveNotification || (window != null && notification.object() == window)) { self.cancelCapture(); }
 			}
 		} catch (string error) { self._context.recordNativeFailure(error); }
@@ -292,7 +297,9 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			var content = window.contentView();
 			if (content == null) { inside = false; }
 			else {
-				var hit = content.hitTest(content.convertPoint(native.locationInWindow(), null));
+				var superview = content.superview();
+				var hitPoint = superview != null ? superview.convertPoint(native.locationInWindow(), null) : native.locationInWindow();
+				var hit = content.hitTest(hitPoint);
 				inside = hit != null && (hit == view || hit.isDescendantOf(view));
 			}
 		}
