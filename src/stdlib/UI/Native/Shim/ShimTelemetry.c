@@ -61,6 +61,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "../../../../runtime/gpu/gpu_telemetry_bridge.h"
+
 #define BTRC_SHIM_TEL_RING_CAP 2048u
 #define BTRC_SHIM_TEL_MAX_HITCH_SAMPLES 16u
 #define BTRC_SHIM_TEL_MAX_STACK_FRAMES 24u
@@ -1063,6 +1065,39 @@ static void* btrcShimWatchdogThreadMain(void* unused) {
 }
 #endif
 
+static void btrcShimRecordGpuPresentInternal(double tSec, double explicitIntervalMs);
+
+static void btrcShimGpuBridgeAcquire(uint64_t waitNs, bool retried) {
+	btrcShimTelemetryRecordGpuAcquire(waitNs, retried ? 1 : 0);
+}
+
+static void btrcShimGpuBridgePresent(uint64_t presentTimestampNs, uint64_t intervalNs) {
+	double tSec = presentTimestampNs > 0ULL ? ((double)presentTimestampNs / 1e9) : ((double)btrcShimNowNs() / 1e9);
+	double explicitIntervalMs = intervalNs > 0ULL ? ((double)intervalNs / 1e6) : -1.0;
+	btrcShimRecordGpuPresentInternal(tSec, explicitIntervalMs);
+}
+
+static void btrcShimGpuBridgeExecution(uint64_t gpuExecNs, bool hadError) {
+	btrcShimTelemetryRecordGpuExecution((double)gpuExecNs / 1e6, hadError ? 1 : 0);
+}
+
+static void btrcShimGpuBridgeError(int32_t errorCode) {
+	(void)errorCode;
+	btrcShimTelemetryRecordGpuError(1ULL);
+}
+
+static void btrcShimGpuBridgeMemory(uint64_t allocatedBytes) {
+	btrcShimTelemetryRecordGpuMemory(allocatedBytes);
+}
+
+static const BtrcGpuTelemetryHooks kShimGpuTelemetryHooks = {
+	.record_acquire = btrcShimGpuBridgeAcquire,
+	.record_present = btrcShimGpuBridgePresent,
+	.record_execution = btrcShimGpuBridgeExecution,
+	.record_error = btrcShimGpuBridgeError,
+	.record_memory = btrcShimGpuBridgeMemory,
+};
+
 bool btrcShimTelemetryStart(void) {
 	btrcShimTelCaptureCurrentUiThread();
 
@@ -1112,6 +1147,7 @@ bool btrcShimTelemetryStart(void) {
 	}
 #endif
 	gTel.threadRunning = true;
+	btrcGpuTelemetryRegister(&kShimGpuTelemetryHooks);
 	btrcShimMutexUnlock(&gTel.lock);
 	return true;
 }
@@ -1122,6 +1158,7 @@ void btrcShimTelemetryStop(void) {
 		btrcShimMutexUnlock(&gTel.lock);
 		return;
 	}
+	btrcGpuTelemetryClear();
 	atomic_store_explicit(&gTel.active, 0, memory_order_release);
 	gTel.stopRequested = true;
 	btrcShimCondBroadcast(&gTel.stopCond);
@@ -1235,30 +1272,38 @@ void btrcShimTelemetryRecordGpuAcquire(uint64_t waitNs, int retried) {
 	btrcShimMutexUnlock(&gTel.lock);
 }
 
+static void btrcShimRecordGpuPresentInternal(double tSec, double explicitIntervalMs) {
+	if (atomic_load_explicit(&gTel.active, memory_order_relaxed) == 0) {
+		return;
+	}
+	btrcShimMutexLock(&gTel.lock);
+	gTel.frameCount++;
+	double intervalMs = explicitIntervalMs;
+	if (intervalMs < 0.0 && gTel.lastPresentedSec > 0.0 && tSec >= gTel.lastPresentedSec) {
+		intervalMs = (tSec - gTel.lastPresentedSec) * 1000.0;
+	}
+	if (isfinite(intervalMs) && intervalMs >= 0.0 && intervalMs < 60000.0) {
+		gTel.presentIntervalsMs[gTel.presentWrite] = intervalMs;
+		gTel.presentWrite = (gTel.presentWrite + 1u) % BTRC_SHIM_TEL_RING_CAP;
+		if (gTel.presentCount < BTRC_SHIM_TEL_RING_CAP) {
+			gTel.presentCount++;
+		}
+		double hz = gTel.displayRefreshHz > 0.0 ? gTel.displayRefreshHz : 60.0;
+		double vsyncBudgetMs = (1000.0 / hz) + 1.0;
+		if (intervalMs > vsyncBudgetMs) {
+			gTel.droppedVsyncs++;
+		}
+	}
+	gTel.lastPresentedSec = tSec;
+	btrcShimMutexUnlock(&gTel.lock);
+}
+
 void btrcShimTelemetryRecordGpuPresent(double presentedTimeSec) {
 	if (atomic_load_explicit(&gTel.active, memory_order_relaxed) == 0) {
 		return;
 	}
 	double tSec = presentedTimeSec > 0.0 ? presentedTimeSec : ((double)btrcShimNowNs() / 1e9);
-	btrcShimMutexLock(&gTel.lock);
-	gTel.frameCount++;
-	if (gTel.lastPresentedSec > 0.0 && tSec >= gTel.lastPresentedSec) {
-		double intervalMs = (tSec - gTel.lastPresentedSec) * 1000.0;
-		if (isfinite(intervalMs) && intervalMs >= 0.0 && intervalMs < 60000.0) {
-			gTel.presentIntervalsMs[gTel.presentWrite] = intervalMs;
-			gTel.presentWrite = (gTel.presentWrite + 1u) % BTRC_SHIM_TEL_RING_CAP;
-			if (gTel.presentCount < BTRC_SHIM_TEL_RING_CAP) {
-				gTel.presentCount++;
-			}
-			double hz = gTel.displayRefreshHz > 0.0 ? gTel.displayRefreshHz : 60.0;
-			double vsyncBudgetMs = (1000.0 / hz) + 1.0;
-			if (intervalMs > vsyncBudgetMs) {
-				gTel.droppedVsyncs++;
-			}
-		}
-	}
-	gTel.lastPresentedSec = tSec;
-	btrcShimMutexUnlock(&gTel.lock);
+	btrcShimRecordGpuPresentInternal(tSec, -1.0);
 }
 
 void btrcShimTelemetryRecordGpuExecution(double gpuExecMs, int hadError) {

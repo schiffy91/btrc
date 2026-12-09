@@ -597,6 +597,10 @@ def test_live_appkit_metal_driver_healthy_freeze_and_mcp(native_project, native_
     assert int(counts["mag"]) >= 10, counts
     assert int(counts["keys"]) >= 1, counts
     assert int(counts["metal"]) >= 5, counts
+    # MetalDriver.m routes exclusively through the C11 bridge when active (zero double-counting).
+    assert tel["frames_presented"] == tel["frame_count"], tel
+    assert tel["frames_presented"] <= int(counts["metal"]) + 1, (tel["frames_presented"], counts["metal"])
+    assert tel["gpu_allocated_mb"] > 0.0, tel
 
     # 2. Deliberate 135 ms main-thread freeze MUST be caught by the background 5 ms pthread watchdog.
     freeze_report_path = tmp_path / "freeze_report.json"

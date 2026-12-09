@@ -1146,3 +1146,290 @@ def test_shim_clipboard_and_manifest_parity_across_all_platforms() -> None:
         if stripped.startswith(("import ", "from ")):
             mod = stripped.split()[1].split(".")[0]
             assert mod in sys.stdlib_module_names or mod == "__future__", f"Non-stdlib import in btrc_drive.py: {mod}"
+
+
+def test_gpu_telemetry_bridge_end_to_end_shim_and_appkit_asan(tmp_path: Path) -> None:
+    """Verify Wave G1 gpu_telemetry_bridge.h drives both ShimTelemetry.c and AppKitTelemetry.m with zero double-counting."""
+    cc = _host_clang()
+    apple_env = {k: v for k, v in os.environ.items() if k not in ("SDKROOT", "DEVELOPER_DIR")}
+    gpu_runtime = REPO / "src/runtime/gpu"
+
+    # Separate driver translation unit emitting solely through the portable C11 bridge.
+    driver_tu = tmp_path / "fake_gpu_driver_tu.c"
+    driver_tu.write_text(
+        r"""
+#include "gpu_telemetry_bridge.h"
+
+bool driver_tu_bridge_active(void) {
+    return btrcGpuTelemetryIsActive();
+}
+
+void driver_tu_emit_stream(int frames, uint64_t mem_bytes) {
+    uint64_t ts_ns = 10000000000ULL;
+    for (int i = 0; i < frames; i++) {
+        uint64_t wait_ns = (i % 5 == 0) ? 4000000ULL : 500000ULL;
+        bool retried = (i < 3);
+        btrcGpuTelemetryEmitAcquire(wait_ns, retried);
+
+        uint64_t interval_ns = (i == 0) ? 0ULL : ((i % 7 == 0) ? 30000000ULL : 16666667ULL);
+        ts_ns += (interval_ns > 0ULL) ? interval_ns : 16666667ULL;
+        btrcGpuTelemetryEmitPresent(ts_ns, interval_ns);
+
+        uint64_t exec_ns = (i % 4 == 0) ? 5000000ULL : 1200000ULL;
+        btrcGpuTelemetryEmitExecution(exec_ns, i == 2);
+    }
+    btrcGpuTelemetryEmitError(6);
+    btrcGpuTelemetryEmitMemory(mem_bytes);
+}
+""",
+        encoding="utf-8",
+    )
+
+    # 1. ShimTelemetry.c + driver_tu under ASan+UBSan
+    shim_snap = tmp_path / "shim_bridge_snap.json"
+    shim_main = tmp_path / "shim_bridge_main.c"
+    shim_main.write_text(
+        r"""
+#include "ShimTelemetry.h"
+#include "gpu_telemetry_bridge.h"
+
+#include <assert.h>
+#include <stdio.h>
+
+extern bool driver_tu_bridge_active(void);
+extern void driver_tu_emit_stream(int frames, uint64_t mem_bytes);
+
+int main(int argc, char** argv) {
+    assert(argc == 2);
+    const char* snap_path = argv[1];
+
+    /* Unregistered fast path before Start. */
+    assert(!btrcGpuTelemetryIsActive());
+    assert(!driver_tu_bridge_active());
+    driver_tu_emit_stream(5, 16ULL * 1024ULL * 1024ULL);
+    assert(btrcShimTelemetryFrameCount() == 0ULL);
+    assert(btrcShimTelemetryGpuErrorCount() == 0ULL);
+
+    /* Start registers kShimGpuTelemetryHooks across translation units. */
+    assert(btrcShimTelemetryStart());
+    assert(btrcGpuTelemetryIsActive());
+    assert(driver_tu_bridge_active());
+    btrcShimTelemetryReset();
+
+    driver_tu_emit_stream(20, 96ULL * 1024ULL * 1024ULL);
+    assert(btrcShimTelemetryFrameCount() == 20ULL);
+    assert(btrcShimTelemetryGpuErrorCount() == 2ULL);
+    assert(btrcShimTelemetryWriteSnapshot(snap_path));
+
+    /* Stop clears the C11 bridge so subsequent emissions are ignored. */
+    btrcShimTelemetryStop();
+    assert(!btrcGpuTelemetryIsActive());
+    assert(!driver_tu_bridge_active());
+    driver_tu_emit_stream(10, 128ULL * 1024ULL * 1024ULL);
+    assert(btrcShimTelemetryFrameCount() == 20ULL);
+    assert(btrcShimTelemetryGpuErrorCount() == 2ULL);
+
+    printf("SHIM_GPU_BRIDGE_E2E_OK\n");
+    return 0;
+}
+""",
+        encoding="utf-8",
+    )
+
+    shim_exe = tmp_path / "shim_gpu_bridge_e2e"
+    shim_build = subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-g",
+            "-fsanitize=address,undefined",
+            "-I",
+            str(UI_NATIVE / "Shim"),
+            "-I",
+            str(gpu_runtime),
+            str(UI_NATIVE / "Shim/ShimTelemetry.c"),
+            str(driver_tu),
+            str(shim_main),
+            "-lm",
+            "-lpthread",
+            "-o",
+            str(shim_exe),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=apple_env,
+    )
+    assert shim_build.returncode == 0, shim_build.stdout + shim_build.stderr
+
+    shim_run = subprocess.run(
+        [str(shim_exe), str(shim_snap)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={**apple_env, "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+    )
+    assert shim_run.returncode == 0, shim_run.stdout + shim_run.stderr
+    assert "SHIM_GPU_BRIDGE_E2E_OK" in shim_run.stdout
+
+    snap = json.loads(shim_snap.read_text(encoding="utf-8"))
+    assert EXPECTED_TELEMETRY_KEYS.issubset(snap.keys())
+    assert snap["frames_presented"] == 20
+    assert snap["frame_count"] == 20
+    assert snap["next_drawable_wait_p95_ms"] >= 3.5
+    assert snap["drawable_retries"] == 3
+    assert snap["dropped_vsyncs"] >= 2
+    assert snap["gpu_exec_p95_ms"] >= 4.5
+    assert snap["gpu_errors"] == 2
+    assert snap["gpu_allocated_mb"] == pytest.approx(96.0, abs=0.1)
+
+    # 2. macOS AppKitTelemetry.m + real MetalDriver.m + driver_tu under ASan+UBSan
+    if sys.platform == "darwin":
+        appkit_snap = tmp_path / "appkit_bridge_snap.json"
+        appkit_metal_snap = tmp_path / "appkit_metal_snap.json"
+        appkit_main = tmp_path / "appkit_bridge_main.m"
+        appkit_main.write_text(
+            r"""
+#import "AppKitTelemetry.h"
+#include "btrc_gpu_driver.h"
+#include "gpu_telemetry_bridge.h"
+
+#include <assert.h>
+#include <stdio.h>
+
+extern bool driver_tu_bridge_active(void);
+extern void driver_tu_emit_stream(int frames, uint64_t mem_bytes);
+extern const BtrcGpuDriver* btrc_gpu_metal_driver(void);
+
+int main(int argc, char** argv) {
+    assert(argc == 3);
+    const char* bridge_snap_path = argv[1];
+    const char* metal_snap_path = argv[2];
+
+    assert(!btrcGpuTelemetryIsActive());
+    assert(!driver_tu_bridge_active());
+
+    assert(btrcTelemetryStart());
+    assert(btrcGpuTelemetryIsActive());
+    assert(driver_tu_bridge_active());
+    btrcTelemetryReset();
+
+    /* Exercise portable C11 bridge across TUs (Vulkan/CUDA/Metal unified path). */
+    driver_tu_emit_stream(12, 48ULL * 1024ULL * 1024ULL);
+    assert(btrcTelemetryFrameCount() == 12ULL);
+    assert(btrcTelemetryGpuErrorCount() == 2ULL);
+    assert(btrcTelemetryWriteSnapshot(bridge_snap_path));
+
+    /* Exercise live MetalDriver.m batch submission with BOTH bridges linked:
+     * MetalDriver.m must prefer the C11 bridge and skip legacy ObjC hooks. */
+    btrcTelemetryReset();
+    const BtrcGpuDriver* metal = btrc_gpu_metal_driver();
+    if (metal != NULL && metal->available()) {
+        BtrcGpuDeviceDescriptor devDesc = {0};
+        devDesc.backend = BTRC_GPU_BACKEND_METAL;
+        devDesc.deviceIndex = -1;
+        BtrcGpuError err = {0};
+        BtrcGpuDevice* dev = metal->device_open(&devDesc, &err);
+        assert(dev != NULL);
+
+        BtrcGpuBufferDescriptor bufDesc = {0};
+        bufDesc.size = 4096u;
+        bufDesc.storage = BTRC_GPU_STORAGE_SHARED;
+        BtrcGpuBuffer* src = metal->buffer_create(dev, &bufDesc, &err);
+        BtrcGpuBuffer* dst = metal->buffer_create(dev, &bufDesc, &err);
+        assert(src != NULL && dst != NULL);
+
+        BtrcGpuBatch* batch = metal->batch_begin(dev, &err);
+        assert(batch != NULL);
+        assert(metal->batch_copy_buffer(batch, src, 0u, dst, 0u, 4096u, &err));
+        BtrcGpuFence* fence = metal->batch_submit(batch, &err);
+        assert(fence != NULL);
+        assert(metal->fence_wait(fence, 5000000000ULL, &err) == BTRC_GPU_FENCE_SIGNALED);
+        assert(btrcTelemetryGpuAllocatedMb() > 0.0);
+        assert(btrcTelemetryWriteSnapshot(metal_snap_path));
+        metal->fence_destroy(fence);
+        metal->buffer_destroy(dst);
+        metal->buffer_destroy(src);
+        metal->device_close(dev);
+    } else {
+        assert(btrcTelemetryWriteSnapshot(metal_snap_path));
+    }
+
+    btrcTelemetryStop();
+    assert(!btrcGpuTelemetryIsActive());
+    assert(!driver_tu_bridge_active());
+
+    printf("APPKIT_GPU_BRIDGE_E2E_OK\n");
+    return 0;
+}
+""",
+            encoding="utf-8",
+        )
+
+        appkit_exe = tmp_path / "appkit_gpu_bridge_e2e"
+        appkit_build = subprocess.run(
+            [
+                cc,
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-g",
+                "-fsanitize=address,undefined",
+                "-I",
+                str(UI_NATIVE / "MacOS"),
+                "-I",
+                str(gpu_runtime),
+                str(UI_NATIVE / "MacOS/AppKitTelemetry.m"),
+                str(REPO / "src/stdlib/GPU/Metal/MetalDriver.m"),
+                str(driver_tu),
+                str(appkit_main),
+                "-framework",
+                "AppKit",
+                "-framework",
+                "Foundation",
+                "-framework",
+                "QuartzCore",
+                "-framework",
+                "Metal",
+                "-framework",
+                "MetalPerformanceShaders",
+                "-lm",
+                "-lpthread",
+                "-o",
+                str(appkit_exe),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=apple_env,
+        )
+        assert appkit_build.returncode == 0, appkit_build.stdout + appkit_build.stderr
+
+        appkit_run = subprocess.run(
+            [str(appkit_exe), str(appkit_snap), str(appkit_metal_snap)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env={**apple_env, "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+        )
+        assert appkit_run.returncode == 0, appkit_run.stdout + appkit_run.stderr
+        assert "APPKIT_GPU_BRIDGE_E2E_OK" in appkit_run.stdout
+
+        a_snap = json.loads(appkit_snap.read_text(encoding="utf-8"))
+        assert EXPECTED_TELEMETRY_KEYS.issubset(a_snap.keys())
+        assert a_snap["frames_presented"] == 12
+        assert a_snap["frame_count"] == 12
+        assert a_snap["next_drawable_wait_p95_ms"] >= 3.5
+        assert a_snap["drawable_retries"] == 3
+        assert a_snap["gpu_exec_p95_ms"] >= 4.5
+        assert a_snap["gpu_errors"] == 2
+        assert a_snap["gpu_allocated_mb"] == pytest.approx(48.0, abs=0.1)
+
+        m_snap = json.loads(appkit_metal_snap.read_text(encoding="utf-8"))
+        assert EXPECTED_TELEMETRY_KEYS.issubset(m_snap.keys())
+        assert m_snap["gpu_errors"] == 0
+        assert m_snap["frames_presented"] == 0
+        assert m_snap["gpu_exec_max_ms"] >= 0.0

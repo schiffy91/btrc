@@ -36,6 +36,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../../../../runtime/gpu/gpu_telemetry_bridge.h"
+
 #if __has_feature(objc_arc)
 #define BTRC_TEL_RETAIN(obj) (obj)
 #define BTRC_TEL_RELEASE(obj) ((void)(obj))
@@ -404,30 +406,38 @@ static void btrcTelMetalRecordNextDrawable(uint64_t waitNs, int retried) {
 	pthread_mutex_unlock(&gTel.lock);
 }
 
+static void btrcTelRecordGpuPresentInternal(double tSec, double explicitIntervalMs) {
+	if (atomic_load_explicit(&gTel.active, memory_order_relaxed) == 0) {
+		return;
+	}
+	pthread_mutex_lock(&gTel.lock);
+	gTel.frameCount++;
+	double intervalMs = explicitIntervalMs;
+	if (intervalMs < 0.0 && gTel.lastPresentedSec > 0.0 && tSec >= gTel.lastPresentedSec) {
+		intervalMs = (tSec - gTel.lastPresentedSec) * 1000.0;
+	}
+	if (isfinite(intervalMs) && intervalMs >= 0.0 && intervalMs < 60000.0) {
+		gTel.presentIntervalsMs[gTel.presentWrite] = intervalMs;
+		gTel.presentWrite = (gTel.presentWrite + 1u) % BTRC_TEL_RING_CAP;
+		if (gTel.presentCount < BTRC_TEL_RING_CAP) {
+			gTel.presentCount++;
+		}
+		double hz = gTel.displayRefreshHz > 0.0 ? gTel.displayRefreshHz : 60.0;
+		double vsyncBudgetMs = (1000.0 / hz) + 1.0;
+		if (intervalMs > vsyncBudgetMs) {
+			gTel.droppedVsyncs++;
+		}
+	}
+	gTel.lastPresentedSec = tSec;
+	pthread_mutex_unlock(&gTel.lock);
+}
+
 static void btrcTelMetalRecordPresent(double presentedTimeSec) {
 	if (atomic_load_explicit(&gTel.active, memory_order_relaxed) == 0) {
 		return;
 	}
 	double tSec = presentedTimeSec > 0.0 ? presentedTimeSec : ((double)btrcTelNowNs() / 1e9);
-	pthread_mutex_lock(&gTel.lock);
-	gTel.frameCount++;
-	if (gTel.lastPresentedSec > 0.0 && tSec >= gTel.lastPresentedSec) {
-		double intervalMs = (tSec - gTel.lastPresentedSec) * 1000.0;
-		if (isfinite(intervalMs) && intervalMs >= 0.0 && intervalMs < 60000.0) {
-			gTel.presentIntervalsMs[gTel.presentWrite] = intervalMs;
-			gTel.presentWrite = (gTel.presentWrite + 1u) % BTRC_TEL_RING_CAP;
-			if (gTel.presentCount < BTRC_TEL_RING_CAP) {
-				gTel.presentCount++;
-			}
-			double hz = gTel.displayRefreshHz > 0.0 ? gTel.displayRefreshHz : 60.0;
-			double vsyncBudgetMs = (1000.0 / hz) + 1.0;
-			if (intervalMs > vsyncBudgetMs) {
-				gTel.droppedVsyncs++;
-			}
-		}
-	}
-	gTel.lastPresentedSec = tSec;
-	pthread_mutex_unlock(&gTel.lock);
+	btrcTelRecordGpuPresentInternal(tSec, -1.0);
 }
 
 static void btrcTelMetalRecordGpuExec(double gpuExecMs, int hadError) {
@@ -458,6 +468,42 @@ static const BtrcMetalTelemetryHooks kBtrcMetalTelemetryHooks = {
 	.recordPresent = btrcTelMetalRecordPresent,
 	.recordGpuExec = btrcTelMetalRecordGpuExec,
 	.recordAllocatedBytes = btrcTelMetalRecordAllocatedBytes,
+};
+
+static void btrcTelGpuBridgeAcquire(uint64_t waitNs, bool retried) {
+	btrcTelMetalRecordNextDrawable(waitNs, retried ? 1 : 0);
+}
+
+static void btrcTelGpuBridgePresent(uint64_t presentTimestampNs, uint64_t intervalNs) {
+	double tSec = presentTimestampNs > 0ULL ? ((double)presentTimestampNs / 1e9) : ((double)btrcTelNowNs() / 1e9);
+	double explicitIntervalMs = intervalNs > 0ULL ? ((double)intervalNs / 1e6) : -1.0;
+	btrcTelRecordGpuPresentInternal(tSec, explicitIntervalMs);
+}
+
+static void btrcTelGpuBridgeExecution(uint64_t gpuExecNs, bool hadError) {
+	btrcTelMetalRecordGpuExec((double)gpuExecNs / 1e6, hadError ? 1 : 0);
+}
+
+static void btrcTelGpuBridgeError(int32_t errorCode) {
+	(void)errorCode;
+	if (atomic_load_explicit(&gTel.active, memory_order_relaxed) == 0) {
+		return;
+	}
+	pthread_mutex_lock(&gTel.lock);
+	gTel.gpuErrorCount++;
+	pthread_mutex_unlock(&gTel.lock);
+}
+
+static void btrcTelGpuBridgeMemory(uint64_t allocatedBytes) {
+	btrcTelMetalRecordAllocatedBytes(allocatedBytes);
+}
+
+static const BtrcGpuTelemetryHooks kAppKitGpuTelemetryHooks = {
+	.record_acquire = btrcTelGpuBridgeAcquire,
+	.record_present = btrcTelGpuBridgePresent,
+	.record_execution = btrcTelGpuBridgeExecution,
+	.record_error = btrcTelGpuBridgeError,
+	.record_memory = btrcTelGpuBridgeMemory,
 };
 
 @interface BtrcTelemetryMetalBridge : NSObject
@@ -755,6 +801,7 @@ bool btrcTelemetryStart(void) {
 		return false;
 	}
 	gTel.threadRunning = true;
+	btrcGpuTelemetryRegister(&kAppKitGpuTelemetryHooks);
 	pthread_mutex_unlock(&gTel.lock);
 
 	if (mainThread == MACH_PORT_NULL) {
@@ -780,6 +827,7 @@ void btrcTelemetryStop(void) {
 		pthread_mutex_unlock(&gTel.lock);
 		return;
 	}
+	btrcGpuTelemetryClear();
 	atomic_store_explicit(&gTel.active, 0, memory_order_release);
 	gTel.stopRequested = true;
 	pthread_cond_broadcast(&gTel.stopCond);

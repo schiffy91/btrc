@@ -228,7 +228,8 @@ static void __btrc_spawn_attach_parent_death_watcher(
             EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
         if (kevent(kq, &watch_child, 1, NULL, 0, NULL) < 0) {
             unsigned char ack = 1u;
-            (void)write(ready_pipe[1], &ack, (size_t)1);
+            ssize_t written = write(ready_pipe[1], &ack, (size_t)1);
+            (void)written;
             (void)close(ready_pipe[1]);
             (void)close(kq);
             _exit(0);
@@ -243,7 +244,8 @@ static void __btrc_spawn_attach_parent_death_watcher(
             _exit(0);
         }
         unsigned char ack = 1u;
-        (void)write(ready_pipe[1], &ack, (size_t)1);
+        ssize_t written = write(ready_pipe[1], &ack, (size_t)1);
+        (void)written;
         (void)close(ready_pipe[1]);
         for (;;) {
             struct kevent fired;
@@ -412,7 +414,8 @@ static pid_t __btrc_posix_spawn_cloexec(
         (void)close(err_pipe[0]);
         if (prctl(PR_SET_PDEATHSIG, SIGTERM) != 0) {
             int fail = errno != 0 ? errno : EPERM;
-            (void)write(err_pipe[1], &fail, sizeof(fail));
+            ssize_t written = write(err_pipe[1], &fail, sizeof(fail));
+            (void)written;
             _exit(127);
         }
         if (getppid() != parent_pid) _exit(143);
@@ -443,7 +446,8 @@ static pid_t __btrc_posix_spawn_cloexec(
         }
         if (ok) (void)execve(executable, argv, envp);
         int fail = errno != 0 ? errno : ENOEXEC;
-        (void)write(err_pipe[1], &fail, sizeof(fail));
+        ssize_t written = write(err_pipe[1], &fail, sizeof(fail));
+        (void)written;
         _exit(127);
     }
     int saved = errno;
