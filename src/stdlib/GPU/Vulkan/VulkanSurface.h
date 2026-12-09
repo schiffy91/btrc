@@ -16,14 +16,17 @@
 #ifndef BTRC_GPU_VULKAN_SURFACE_H
 #define BTRC_GPU_VULKAN_SURFACE_H
 
-/* Destroys the swapchain, its image records and its semaphores. The device
+/* Destroys the swapchain's image records and semaphore rings. The device
  * is idle first, so no submitted work still uses them. */
 static void bvk_surface_release_swapchain(BtrcGpuSurface* surface) {
     BtrcGpuDevice* device = surface->device;
-    device->vk.DeviceWaitIdle(device->device);
-    bvk_collect(device);
+    if (device != NULL && device->device != VK_NULL_HANDLE && device->vk.DeviceWaitIdle != NULL) {
+        device->vk.DeviceWaitIdle(device->device);
+    }
+    if (device != NULL) { bvk_collect(device); }
     for (uint32_t index = 0; index < surface->imageCount; index++) {
         BtrcGpuTexture* texture = surface->images[index];
+        if (texture == NULL) { continue; }
         if (texture->object.uses == 0) {
             bvk_texture_free(texture);
         } else {
@@ -33,12 +36,36 @@ static void bvk_surface_release_swapchain(BtrcGpuSurface* surface) {
     free(surface->images);
     surface->images = NULL;
     surface->imageCount = 0;
-    if (surface->acquired != VK_NULL_HANDLE) { device->vk.DestroySemaphore(device->device, surface->acquired, NULL); }
-    if (surface->rendered != VK_NULL_HANDLE) { device->vk.DestroySemaphore(device->device, surface->rendered, NULL); }
+    if (device != NULL && device->vk.DestroySemaphore != NULL) {
+        if (surface->semaphoreCount > 0u) {
+            for (uint32_t index = 0; index < surface->semaphoreCount; index++) {
+                if (surface->acquiredSemaphores != NULL && surface->acquiredSemaphores[index] != VK_NULL_HANDLE) {
+                    device->vk.DestroySemaphore(device->device, surface->acquiredSemaphores[index], NULL);
+                }
+                if (surface->renderedSemaphores != NULL && surface->renderedSemaphores[index] != VK_NULL_HANDLE) {
+                    device->vk.DestroySemaphore(device->device, surface->renderedSemaphores[index], NULL);
+                }
+            }
+        } else {
+            if (surface->acquired != VK_NULL_HANDLE) { device->vk.DestroySemaphore(device->device, surface->acquired, NULL); }
+            if (surface->rendered != VK_NULL_HANDLE) { device->vk.DestroySemaphore(device->device, surface->rendered, NULL); }
+        }
+    }
+    free(surface->acquiredSemaphores);
+    free(surface->renderedSemaphores);
+    free(surface->acquireValues);
+    surface->acquiredSemaphores = NULL;
+    surface->renderedSemaphores = NULL;
+    surface->acquireValues = NULL;
+    surface->semaphoreCount = 0;
+    surface->acquireCursor = 0;
+    surface->acquiredSlot = 0;
     surface->acquired = VK_NULL_HANDLE;
     surface->rendered = VK_NULL_HANDLE;
     surface->holding = false;
     surface->waitPending = false;
+    surface->outdated = true;
+    surface->lastPresentNs = 0ull;
 }
 
 static void bvk_surface_destroy(BtrcGpuSurface* surface) {
@@ -191,23 +218,50 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
     uint32_t count = 16;
     result = device->vk.GetSwapchainImagesKHR(device->device, surface->swapchain, &count, handles);
     if (result == VK_INCOMPLETE) { result = VK_SUCCESS; }
-    VkSemaphoreCreateInfo semaphore = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-    if (result == VK_SUCCESS) { result = device->vk.CreateSemaphore(device->device, &semaphore, NULL, &surface->acquired); }
-    if (result == VK_SUCCESS) { result = device->vk.CreateSemaphore(device->device, &semaphore, NULL, &surface->rendered); }
-    if (!bvk_check(device, result, "listing the swapchain images", error)) { return false; }
+    if (result == VK_SUCCESS && count == 0u) { result = VK_ERROR_OUT_OF_DATE_KHR; }
+    if (!bvk_check(device, result, "listing the swapchain images", error)) {
+        device->vk.DestroySwapchainKHR(device->device, surface->swapchain, NULL);
+        surface->swapchain = VK_NULL_HANDLE;
+        return false;
+    }
+    surface->acquiredSemaphores = calloc(count, sizeof *surface->acquiredSemaphores);
+    surface->renderedSemaphores = calloc(count, sizeof *surface->renderedSemaphores);
+    surface->acquireValues = calloc(count, sizeof *surface->acquireValues);
     surface->images = calloc(count, sizeof *surface->images);
-    if (surface->images == NULL) {
+    if (surface->acquiredSemaphores == NULL || surface->renderedSemaphores == NULL || surface->acquireValues == NULL || surface->images == NULL) {
+        bvk_surface_release_swapchain(surface);
+        device->vk.DestroySwapchainKHR(device->device, surface->swapchain, NULL);
+        surface->swapchain = VK_NULL_HANDLE;
         bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory configuring a surface");
         return false;
     }
+    surface->semaphoreCount = count;
+    VkSemaphoreCreateInfo semaphore = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    for (uint32_t index = 0; index < count; index++) {
+        result = device->vk.CreateSemaphore(device->device, &semaphore, NULL, &surface->acquiredSemaphores[index]);
+        if (result == VK_SUCCESS) {
+            result = device->vk.CreateSemaphore(device->device, &semaphore, NULL, &surface->renderedSemaphores[index]);
+        }
+        if (!bvk_check(device, result, "creating swapchain semaphores", error)) {
+            bvk_surface_release_swapchain(surface);
+            device->vk.DestroySwapchainKHR(device->device, surface->swapchain, NULL);
+            surface->swapchain = VK_NULL_HANDLE;
+            return false;
+        }
+    }
+    surface->acquired = surface->acquiredSemaphores[0];
+    surface->rendered = surface->renderedSemaphores[0];
     surface->width = extent.width;
     surface->height = extent.height;
     surface->format = bvk_format_of(format.format);
+    surface->presentMode = create.presentMode;
     surface->extendedRange = extended;
-    surface->outdated = false;
     for (uint32_t index = 0; index < count; index++) {
         BtrcGpuTexture* texture = calloc(1, sizeof *texture);
         if (texture == NULL) {
+            bvk_surface_release_swapchain(surface);
+            device->vk.DestroySwapchainKHR(device->device, surface->swapchain, NULL);
+            surface->swapchain = VK_NULL_HANDLE;
             bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory configuring a surface");
             return false;
         }
@@ -230,32 +284,99 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
             .usage = BTRC_GPU_TEXTURE_RENDER_TARGET | ((usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0 ? (uint32_t)BTRC_GPU_TEXTURE_COPY_SOURCE : 0u),
         };
         surface->images[surface->imageCount++] = texture;
-        if (!bvk_texture_finish(texture, error)) { return false; }
+        if (!bvk_texture_finish(texture, error)) {
+            bvk_surface_release_swapchain(surface);
+            device->vk.DestroySwapchainKHR(device->device, surface->swapchain, NULL);
+            surface->swapchain = VK_NULL_HANDLE;
+            return false;
+        }
     }
+    surface->outdated = false;
     return true;
 }
 
 static bool bvk_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
     BtrcGpuDevice* device = surface->device;
     if (surface->swapchain == VK_NULL_HANDLE || surface->outdated) {
+        btrcGpuTelemetryEmitAcquire(0ull, true);
+        btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_SURFACE_OUTDATED);
         bvk_fail(error, BTRC_GPU_SURFACE_OUTDATED, "Vulkan: the surface must be configured again");
         return false;
     }
     if (!surface->holding) {
-        /* At most one second, as the driver contract allows. */
-        VkResult result = device->vk.AcquireNextImageKHR(device->device, surface->swapchain, 1000000000ull, surface->acquired, VK_NULL_HANDLE, &surface->current);
-        if (result == VK_ERROR_OUT_OF_DATE_KHR) { surface->outdated = true; }
-        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) { return bvk_check(device, result, "acquiring a surface frame", error); }
+        uint32_t slot = surface->semaphoreCount > 0u ? (surface->acquireCursor % surface->semaphoreCount) : 0u;
+        if (surface->acquireValues != NULL && surface->semaphoreCount > 0u && surface->acquireValues[slot] != 0u) {
+            bvk_collect(device);
+            if (!bvk_submission_complete(device, surface->acquireValues[slot])) {
+                /* All acquire semaphores still have in-flight GPU waits; retry
+                 * without stalling the UI thread (parity with Metal's inFlight cap). */
+                btrcGpuTelemetryEmitAcquire(0ull, true);
+                bvk_fail(error, BTRC_GPU_SURFACE_RETRY, "Vulkan: swapchain busy (all acquire semaphores in flight)");
+                return false;
+            }
+            surface->acquireValues[slot] = 0u;
+        }
+        VkSemaphore acquireSem = surface->semaphoreCount > 0u ? surface->acquiredSemaphores[slot] : surface->acquired;
+        bool telemetryActive = btrcGpuTelemetryIsActive();
+        uint64_t acquireStartNs = telemetryActive ? bvk_now_ns() : 0ull;
+        /* Non-blocking acquire (timeout = 0) so an exhausted swapchain returns
+         * BTRC_GPU_SURFACE_RETRY immediately instead of freezing the UI thread. */
+        VkResult result = device->vk.AcquireNextImageKHR(device->device, surface->swapchain, 0ull, acquireSem, VK_NULL_HANDLE, &surface->current);
+        uint64_t acquireEndNs = telemetryActive ? bvk_now_ns() : 0ull;
+        uint64_t waitNs = (telemetryActive && acquireEndNs >= acquireStartNs) ? (acquireEndNs - acquireStartNs) : 0ull;
+        if (result == VK_TIMEOUT || result == VK_NOT_READY) {
+            btrcGpuTelemetryEmitAcquire(waitNs, true);
+            bvk_fail(error, BTRC_GPU_SURFACE_RETRY, "Vulkan: swapchain image not ready");
+            return false;
+        }
+        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_SURFACE_LOST_KHR) {
+            surface->outdated = true;
+            btrcGpuTelemetryEmitAcquire(waitNs, true);
+            return bvk_check(device, result, "acquiring a surface frame", error);
+        }
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+            btrcGpuTelemetryEmitAcquire(waitNs, true);
+            return bvk_check(device, result, "acquiring a surface frame", error);
+        }
+        if (surface->current >= surface->imageCount || surface->images[surface->current] == NULL) {
+            surface->outdated = true;
+            btrcGpuTelemetryEmitAcquire(waitNs, true);
+            btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_INTERNAL);
+            bvk_fail(error, BTRC_GPU_INTERNAL, "Vulkan: AcquireNextImageKHR returned invalid image index %u", (unsigned)surface->current);
+            return false;
+        }
+        if (result == VK_SUBOPTIMAL_KHR) {
+            /* The image was acquired and its semaphore will signal; present or
+             * discard this frame, then trigger clean swapchain recreation on the
+             * next acquire without leaking semaphores or fences. */
+            surface->outdated = true;
+        }
+        btrcGpuTelemetryEmitAcquire(waitNs, false);
+        if (telemetryActive) {
+            btrcGpuTelemetryEmitMemory((uint64_t)atomic_load_explicit(&device->allocatedBytes, memory_order_relaxed));
+        }
+        surface->acquired = acquireSem;
+        surface->acquiredSlot = slot;
+        if (surface->semaphoreCount > 0u) {
+            surface->acquireCursor = (slot + 1u) % surface->semaphoreCount;
+            if (surface->current < surface->semaphoreCount) {
+                surface->rendered = surface->renderedSemaphores[surface->current];
+            }
+        }
         surface->holding = true;
         surface->waitPending = true;
         /* The submission waits for the image at every stage, so the first
          * transition out of the presented layout chains with that wait. */
-        BvkImageUse* use = &surface->images[surface->current]->uses[0];
-        use->syncStages = 0;
-        use->writeAccess = 0;
-        use->waitStages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-        use->visibleStages = 0;
-        use->visibleAccess = 0;
+        if (surface->images[surface->current]->uses != NULL) {
+            BvkImageUse* use = &surface->images[surface->current]->uses[0];
+            use->syncStages = 0;
+            use->writeAccess = 0;
+            use->waitStages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+            use->visibleStages = 0;
+            use->visibleAccess = 0;
+        }
+    } else {
+        btrcGpuTelemetryEmitAcquire(0ull, false);
     }
     frame->texture = surface->images[surface->current];
     frame->width = surface->width;

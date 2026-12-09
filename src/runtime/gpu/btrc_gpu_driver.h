@@ -110,6 +110,11 @@ typedef enum BtrcGpuStatus {
     BTRC_GPU_INTERNAL = 10
 } BtrcGpuStatus;
 
+/* Non-blocking swapchain acquire retry status (alias of BTRC_GPU_TIMEOUT so
+ * every existing surface_acquire caller and GPUSurfaceRenderer map it to
+ * GPU_SURFACE_FRAME_RETRY without changing the ABI). */
+#define BTRC_GPU_SURFACE_RETRY BTRC_GPU_TIMEOUT
+
 typedef struct BtrcGpuError {
     BtrcGpuStatus status;
     char message[252]; /* NUL-terminated UTF-8, truncated to fit */
@@ -816,9 +821,10 @@ typedef struct BtrcGpuDriver {
 
     BtrcGpuSurface* (*surface_create)(BtrcGpuDevice* device, const BtrcGpuSurfaceSource* source, BtrcGpuError* error);
     bool (*surface_configure)(BtrcGpuSurface* surface, const BtrcGpuSurfaceConfiguration* configuration, BtrcGpuError* error);
-    /* May block up to one second for a drawable. On failure the status says
-     * whether to retry (TIMEOUT), reconfigure (SURFACE_OUTDATED) or recreate
-     * (SURFACE_LOST). */
+    /* Non-blocking swapchain acquire: returns immediately when no image is
+     * ready so the UI thread never stalls. On failure the status says whether
+     * to retry (BTRC_GPU_SURFACE_RETRY / BTRC_GPU_TIMEOUT), reconfigure
+     * (BTRC_GPU_SURFACE_OUTDATED) or recreate (BTRC_GPU_SURFACE_LOST). */
     bool (*surface_acquire)(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error);
     /* Releases an acquired frame that will not be presented. */
     void (*surface_discard)(BtrcGpuSurface* surface);

@@ -34,6 +34,7 @@
 #include <unistd.h>
 
 #include "../../../runtime/gpu/btrc_gpu_driver.h"
+#include "../../../runtime/gpu/gpu_telemetry_bridge.h"
 
 #if __has_feature(objc_arc)
 #define BTRC_METAL_KEEP(object) (object)
@@ -145,6 +146,9 @@ static void btrcMetalUnhold(void* object) {
 
 __attribute__((format(printf, 3, 4)))
 static void btrcMetalFail(BtrcGpuError* error, BtrcGpuStatus status, const char* format, ...) {
+	if (status != BTRC_GPU_OK && status != BTRC_GPU_TIMEOUT) {
+		btrcGpuTelemetryEmitError((int32_t)status);
+	}
 	if (error == NULL) { return; }
 	error->status = status;
 	va_list arguments;
@@ -203,6 +207,8 @@ static const BtrcMetalTelemetryHooks* btrcMetalActiveTelemetry(void) {
 	}
 	return hooks;
 }
+
+static atomic_uint_least64_t gBtrcMetalLastPresentedNs = 0u;
 
 /* Waits on a condition whose mutex the caller holds, until it is signalled
  * or `deadline` (monotonic nanoseconds) passes. UINT64_MAX never expires.
@@ -544,6 +550,9 @@ static BtrcGpuBuffer* btrcMetalBufferCreate(BtrcGpuDevice* device, const BtrcGpu
 			options:btrcMetalBufferOptions(descriptor->storage)];
 		BtrcGpuBuffer* record = btrcMetalBufferRecord(buffer, descriptor, error);
 		BTRC_METAL_DROP(buffer);
+		if (record != NULL && btrcGpuTelemetryIsActive()) {
+			btrcGpuTelemetryEmitMemory((uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize]);
+		}
 		return record;
 	}
 }
@@ -573,14 +582,25 @@ static BtrcGpuBuffer* btrcMetalBufferWrapHost(BtrcGpuDevice* device, const BtrcG
 		BtrcGpuBuffer* record = btrcMetalBufferRecord(buffer, descriptor, error);
 		if (record != NULL) { record->storage = BTRC_GPU_STORAGE_SHARED; }
 		BTRC_METAL_DROP(buffer);
+		if (record != NULL && btrcGpuTelemetryIsActive()) {
+			btrcGpuTelemetryEmitMemory((uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize]);
+		}
 		return record;
 	}
 }
 
 static void btrcMetalBufferDestroy(BtrcGpuBuffer* buffer) {
 	if (buffer == NULL) { return; }
+	void* deviceRef = NULL;
+	if (btrcGpuTelemetryIsActive() && buffer->buffer != NULL) {
+		deviceRef = btrcMetalHold(BTRC_METAL(id<MTLBuffer>, buffer->buffer).device);
+	}
 	btrcMetalUnhold(buffer->buffer);
 	free(buffer);
+	if (deviceRef != NULL) {
+		btrcGpuTelemetryEmitMemory((uint64_t)[BTRC_METAL(id<MTLDevice>, deviceRef) currentAllocatedSize]);
+		btrcMetalUnhold(deviceRef);
+	}
 }
 
 static void* btrcMetalBufferContents(BtrcGpuBuffer* buffer) {
@@ -635,14 +655,25 @@ static BtrcGpuTexture* btrcMetalTextureCreate(BtrcGpuDevice* device, const BtrcG
 		}
 		BTRC_METAL_DROP(created);
 		BTRC_METAL_DROP(texture);
+		if (record != NULL && btrcGpuTelemetryIsActive()) {
+			btrcGpuTelemetryEmitMemory((uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize]);
+		}
 		return record;
 	}
 }
 
 static void btrcMetalTextureDestroy(BtrcGpuTexture* texture) {
 	if (texture == NULL) { return; }
+	void* deviceRef = NULL;
+	if (btrcGpuTelemetryIsActive() && texture->texture != NULL) {
+		deviceRef = btrcMetalHold(BTRC_METAL(id<MTLTexture>, texture->texture).device);
+	}
 	btrcMetalUnhold(texture->texture);
 	free(texture);
+	if (deviceRef != NULL) {
+		btrcGpuTelemetryEmitMemory((uint64_t)[BTRC_METAL(id<MTLDevice>, deviceRef) currentAllocatedSize]);
+		btrcMetalUnhold(deviceRef);
+	}
 }
 
 static BtrcGpuSampler* btrcMetalSamplerCreate(BtrcGpuDevice* device, const BtrcGpuSamplerDescriptor* descriptor, BtrcGpuError* error) {
@@ -1121,18 +1152,36 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 			}
 			btrcMetalUnhold(presentedDrawableRaw);
 		}
-		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
+		uint64_t submitNs = (btrcGpuTelemetryIsActive() || btrcMetalActiveTelemetry() != NULL) ? btrcMetalNow() : 0ull;
 		[commands addCompletedHandler:^(id<MTLCommandBuffer> completed) {
-			if (telemetry != NULL) {
-				int hadError = completed.status == MTLCommandBufferStatusError ? 1 : 0;
-				double gpuMs = 0.0;
+			/* Prefer the portable C11 bridge when registered so active dual
+			 * bridges (C11 + legacy ObjC BtrcTelemetryMetalBridge) never double-count. */
+			const BtrcGpuTelemetryHooks* c11Tel = btrcGpuTelemetryGet();
+			const BtrcMetalTelemetryHooks* legacyTel = c11Tel == NULL ? btrcMetalActiveTelemetry() : NULL;
+			if (c11Tel != NULL || legacyTel != NULL) {
+				bool hadError = completed.status != MTLCommandBufferStatusCompleted;
+				double gpuSec = -1.0;
 				if (@available(macOS 10.15, iOS 10.3, *)) {
 					double start = (double)completed.GPUStartTime;
 					double end = (double)completed.GPUEndTime;
-					if (end >= start && start > 0.0) { gpuMs = (end - start) * 1000.0; }
+					if (end >= start && start > 0.0) { gpuSec = end - start; }
 				}
-				telemetry->recordGpuExec(gpuMs, hadError);
-				telemetry->recordAllocatedBytes((uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize]);
+				uint64_t allocBytes = (uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize];
+				if (c11Tel != NULL) {
+					uint64_t execNs = 0ull;
+					if (gpuSec >= 0.0) {
+						execNs = (uint64_t)(gpuSec * 1e9);
+					} else if (submitNs != 0ull) {
+						uint64_t nowNs = btrcMetalNow();
+						execNs = nowNs >= submitNs ? (nowNs - submitNs) : 0ull;
+					}
+					btrcGpuTelemetryEmitExecution(execNs, hadError);
+					btrcGpuTelemetryEmitMemory(allocBytes);
+				} else {
+					double gpuMs = gpuSec >= 0.0 ? gpuSec * 1000.0 : 0.0;
+					legacyTel->recordGpuExec(gpuMs, hadError ? 1 : 0);
+					legacyTel->recordAllocatedBytes(allocBytes);
+				}
 			}
 			pthread_mutex_lock(&fence->lock);
 			if (completed.status == MTLCommandBufferStatusCompleted) {
@@ -1661,9 +1710,15 @@ static void btrcMetalSurfaceDiscard(BtrcGpuSurface* surface) {
 
 static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
 	@autoreleasepool {
-		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
+		const BtrcGpuTelemetryHooks* c11Tel = btrcGpuTelemetryGet();
+		const BtrcMetalTelemetryHooks* legacyTel = c11Tel == NULL ? btrcMetalActiveTelemetry() : NULL;
+		bool telActive = (c11Tel != NULL || legacyTel != NULL);
 		if (!surface->configured) {
-			if (telemetry != NULL) { telemetry->recordNextDrawable(0ull, 1); }
+			if (c11Tel != NULL) {
+				btrcGpuTelemetryEmitAcquire(0ull, true);
+			} else if (legacyTel != NULL) {
+				legacyTel->recordNextDrawable(0ull, 1);
+			}
 			btrcMetalFail(error, BTRC_GPU_SURFACE_OUTDATED, "Metal: the surface is not configured");
 			return false;
 		}
@@ -1687,20 +1742,31 @@ static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame
 		bool computeBackedUp = inFlight >= 1 && devicePending > (uint64_t)inFlight;
 		bool windowServerBusy = unpresented >= cap && nowNs >= lastNs && (nowNs - lastNs) < 500000000ULL;
 		if (inFlight >= cap || computeBackedUp || windowServerBusy) {
-			if (telemetry != NULL) { telemetry->recordNextDrawable(0ull, 1); }
-			btrcMetalFail(error, BTRC_GPU_TIMEOUT, "Metal: surface busy (%d in-flight, %d unpresented)", inFlight, unpresented);
+			if (c11Tel != NULL) {
+				btrcGpuTelemetryEmitAcquire(0ull, true);
+			} else if (legacyTel != NULL) {
+				legacyTel->recordNextDrawable(0ull, 1);
+			}
+			btrcMetalFail(error, BTRC_GPU_SURFACE_RETRY, "Metal: surface busy (%d in-flight, %d unpresented)", inFlight, unpresented);
 			return false;
 		}
 		/* Blocks for at most one second: allowsNextDrawableTimeout. */
-		uint64_t acquireStartNs = telemetry != NULL ? btrcMetalNow() : 0ull;
+		uint64_t acquireStartNs = telActive ? btrcMetalNow() : 0ull;
 		id<CAMetalDrawable> drawable = [layer nextDrawable];
-		if (telemetry != NULL) {
-			uint64_t waitNs = btrcMetalNow() - acquireStartNs;
-			telemetry->recordNextDrawable(waitNs, drawable == nil ? 1 : 0);
-			telemetry->recordAllocatedBytes((uint64_t)[BTRC_METAL(id<MTLDevice>, surface->device->device) currentAllocatedSize]);
+		if (telActive) {
+			uint64_t acquireEndNs = btrcMetalNow();
+			uint64_t waitNs = acquireEndNs >= acquireStartNs ? (acquireEndNs - acquireStartNs) : 0ull;
+			uint64_t allocBytes = (uint64_t)[BTRC_METAL(id<MTLDevice>, surface->device->device) currentAllocatedSize];
+			if (c11Tel != NULL) {
+				btrcGpuTelemetryEmitAcquire(waitNs, drawable == nil);
+				btrcGpuTelemetryEmitMemory(allocBytes);
+			} else if (legacyTel != NULL) {
+				legacyTel->recordNextDrawable(waitNs, drawable == nil ? 1 : 0);
+				legacyTel->recordAllocatedBytes(allocBytes);
+			}
 		}
 		if (drawable == nil) {
-			btrcMetalFail(error, BTRC_GPU_TIMEOUT, "Metal: no drawable became available within one second");
+			btrcMetalFail(error, BTRC_GPU_SURFACE_RETRY, "Metal: no drawable became available within one second");
 			return false;
 		}
 		surface->drawable = btrcMetalHold(drawable);
@@ -1733,14 +1799,34 @@ static bool btrcMetalBatchPresent(BtrcGpuBatch* batch, BtrcGpuSurface* surface, 
 		 * keeps the drawable until then. */
 		btrcMetalEndEncoders(batch);
 		id<CAMetalDrawable> drawable = BTRC_METAL(id<CAMetalDrawable>, surface->drawable);
-		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
-		if (telemetry != NULL) {
+		bool c11Active = btrcGpuTelemetryIsActive();
+		const BtrcMetalTelemetryHooks* legacyTel = c11Active ? NULL : btrcMetalActiveTelemetry();
+		if (!c11Active) {
+			atomic_store_explicit(&gBtrcMetalLastPresentedNs, 0ull, memory_order_relaxed);
+		}
+		if (c11Active || legacyTel != NULL) {
 			if (@available(macOS 10.15.4, iOS 10.3, *)) {
 				[drawable addPresentedHandler:^(id<MTLDrawable> presented) {
-					telemetry->recordPresent((double)presented.presentedTime);
+					double sec = (double)presented.presentedTime;
+					if (btrcGpuTelemetryIsActive()) {
+						uint64_t presentNs = sec > 0.0 ? (uint64_t)(sec * 1e9) : btrcMetalNow();
+						uint64_t prevNs = atomic_exchange_explicit(&gBtrcMetalLastPresentedNs, presentNs, memory_order_relaxed);
+						uint64_t intervalNs = (prevNs != 0ull && presentNs >= prevNs) ? (presentNs - prevNs) : 0ull;
+						btrcGpuTelemetryEmitPresent(presentNs, intervalNs);
+					} else {
+						const BtrcMetalTelemetryHooks* activeLegacy = btrcMetalActiveTelemetry();
+						if (activeLegacy != NULL) {
+							activeLegacy->recordPresent(sec);
+						}
+					}
 				}];
-			} else {
-				telemetry->recordPresent(0.0);
+			} else if (c11Active) {
+				uint64_t presentNs = btrcMetalNow();
+				uint64_t prevNs = atomic_exchange_explicit(&gBtrcMetalLastPresentedNs, presentNs, memory_order_relaxed);
+				uint64_t intervalNs = (prevNs != 0ull && presentNs >= prevNs) ? (presentNs - prevNs) : 0ull;
+				btrcGpuTelemetryEmitPresent(presentNs, intervalNs);
+			} else if (legacyTel != NULL) {
+				legacyTel->recordPresent(0.0);
 			}
 		}
 		[BTRC_METAL(id<MTLCommandBuffer>, batch->commands) presentDrawable:drawable];
