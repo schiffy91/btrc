@@ -1,5 +1,6 @@
 """Cross-TU ownership contracts for mutable stdlib-archive helper state."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -10,10 +11,14 @@ import pytest
 import src.compiler.python.artifacts.stdlib as archive
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.pipeline import CompilationPipeline
+from src.compiler.python.artifacts.package_archive import PackageArtifactRepository
+from src.compiler.python.cli.compiler import CompilerCommand
 from src.compiler.python.ir.nodes import IRHelperDecl, IRModule
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS, TOOL_TIMEOUT
 from tests.unit.python.stdlib_archive_state_fixture import PROGRAM_SOURCE
+
+REPO = Path(__file__).resolve().parents[3]
 
 ARCHIVE = CompilationPipeline().stdlib_archive
 SHARED = ARCHIVE
@@ -348,6 +353,23 @@ def test_runtime_directives_are_not_declarations_or_functions():
     assert declarations.count("extern int value;") == 2
 
 
+def test_derive_shared_declarations_preserves_existing_extern():
+    assert SHARED.derive_shared_declarations("extern int sched_yield(void);\n") == "extern int sched_yield(void);"
+    assert SHARED.derive_shared_declarations("extern\tint sched_yield(void);\n") == "extern\tint sched_yield(void);"
+    assert (
+        SHARED.derive_shared_declarations("    extern int SwitchToThread(void);\n")
+        == "    extern int SwitchToThread(void);"
+    )
+    assert SHARED.derive_shared_declarations("static int counter = 0;\n") == "extern int counter;"
+    assert SHARED.derive_shared_declarations("extern_type value = 0;\n") == "extern extern_type value;"
+
+    lock_declarations = SHARED.derive_shared_declarations(CYCLES["__btrc_arc_lock_state"].c_source)
+    assert "extern int sched_yield(void);" in lock_declarations
+    assert "extern int SwitchToThread(void);" in lock_declarations
+    assert "extern void Sleep(unsigned long dwMilliseconds);" in lock_declarations
+    assert "extern extern" not in lock_declarations
+
+
 def test_string_registry_declarations_are_derived_without_initializers():
     source = "\n".join(STRING_OWNERSHIP[name].c_source for name in SHARED.HELPER_GROUPS["string_registry"])
     declarations = SHARED.derive_shared_declarations(source)
@@ -501,3 +523,69 @@ def test_shared_capacity_growth_and_reset_cross_archive_boundary(
         timeout=120,
     )
     subprocess.run([binary], check=True, capture_output=True, text=True, timeout=30)
+
+
+@pytest.mark.skipif(
+    not HOST_C_COMPILERS or sys.platform == "win32",
+    reason="requires a hosted C11 compiler and POSIX package archive publication",
+)
+def test_package_archive_cycles_extern_declarations_compile_strict_c11_on_both_compilers(
+    tmp_path: Path,
+    immutable_btrcc: Path,
+):
+    package_dir = tmp_path / "cycles_pkg"
+    (package_dir / "src").mkdir(parents=True)
+    (package_dir / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "cycles_pkg"\nexports = ["Node"]\n',
+        encoding="utf-8",
+    )
+    (package_dir / "src" / "Node.btrc").write_text(
+        "class Node {\n"
+        "    public int value;\n"
+        "    public Node? next;\n\n"
+        "    public Node(int value) {\n"
+        "        self.value = value;\n"
+        "        self.next = null;\n"
+        "    }\n\n"
+        "    public int total() {\n"
+        "        var next = self.next;\n"
+        "        if (next != null) {\n"
+        "            return self.value + next.total();\n"
+        "        }\n"
+        "        return self.value;\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    py_archive = tmp_path / "archive-btrcpy"
+    btrcc_archive = tmp_path / "archive-btrcc"
+    command = CompilerCommand(Compiler(CompilationPipeline(package_archive_repository=PackageArtifactRepository())))
+    assert command.run(["--build-package", str(package_dir), "-o", str(py_archive)]) == 0
+
+    env = {**os.environ, "BTRC_HOME": str(REPO / "src")}
+    built = subprocess.run(
+        [str(immutable_btrcc), "--build-package", str(package_dir), "-o", str(btrcc_archive)],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=TOOL_TIMEOUT,
+        check=False,
+    )
+    assert built.returncode == 0, built.stderr
+
+    py_header_bytes = (py_archive / "cycles_pkg.h").read_bytes()
+    btrcc_header_bytes = (btrcc_archive / "cycles_pkg.h").read_bytes()
+    assert py_header_bytes == btrcc_header_bytes
+
+    header_text = py_header_bytes.decode("utf-8")
+    assert "extern int sched_yield(void);" in header_text
+    assert "extern int SwitchToThread(void);" in header_text
+    assert "extern void Sleep(unsigned long dwMilliseconds);" in header_text
+    assert "extern extern" not in header_text
+
+    for c_compiler in HOST_C_COMPILERS:
+        label = Path(c_compiler).name
+        _compile_object(c_compiler, py_archive, py_archive / "cycles_pkg.c", tmp_path / f"py_{label}.o")
+        _compile_object(c_compiler, btrcc_archive, btrcc_archive / "cycles_pkg.c", tmp_path / f"btrcc_{label}.o")

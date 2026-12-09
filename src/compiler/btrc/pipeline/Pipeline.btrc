@@ -216,7 +216,9 @@ class StdlibArchiveAdapter {
 			while (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
 			int initializer = declaration.find("=", 0);
 			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
-			output.push("extern " + declaration + ";");
+			string head = declaration.lstrip();
+			if (head.startsWith("extern ") || head.startsWith("extern\t")) { output.push(declaration + ";"); }
+			else { output.push("extern " + declaration + ";"); }
 		}
 		return Strings.join(output, "\n");
 	}

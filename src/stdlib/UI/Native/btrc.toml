@@ -1879,7 +1879,7 @@ symbols = [
 	"btrcShimDriverMonotonicSeconds"
 ]
 read-only-borrows = [
-	"btrcShimDriverStart.endpoint",
+	"btrcShimDriverStart.address",
 	"btrcShimDriverCompleteResponse.jsonResponse",
 	"btrcShimDriverCompleteScreenshotResponse.path",
 	"btrcShimDriverCompleteScreenshotResponse.rgba"

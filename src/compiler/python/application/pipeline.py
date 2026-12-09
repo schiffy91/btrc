@@ -459,7 +459,10 @@ class StdlibArchiveAdapter:
             initializer = declaration.find("=")
             if initializer != -1:
                 declaration = declaration[:initializer].rstrip()
-            output.append(f"extern {declaration};")
+            if declaration.lstrip().startswith(("extern ", "extern\t")):
+                output.append(f"{declaration};")
+            else:
+                output.append(f"extern {declaration};")
         return "\n".join(output)
 
     def derive_shared_implementation(self, source: str) -> str:
