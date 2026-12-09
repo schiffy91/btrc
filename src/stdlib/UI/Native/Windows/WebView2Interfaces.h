@@ -56,7 +56,9 @@ typedef struct {
 	HRESULT (STDMETHODCALLTYPE* AddScriptToExecuteOnDocumentCreated)(ICoreWebView2*, LPCWSTR, ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler*);
 	BtrcWebUnusedMethod slot28[1];
 	HRESULT (STDMETHODCALLTYPE* ExecuteScript)(ICoreWebView2*, LPCWSTR, ICoreWebView2ExecuteScriptCompletedHandler*);
-	BtrcWebUnusedMethod slot30[4];
+	BtrcWebUnusedMethod slot30[2];
+	HRESULT (STDMETHODCALLTYPE* PostWebMessageAsJson)(ICoreWebView2*, LPCWSTR);
+	BtrcWebUnusedMethod slot33[1];
 	HRESULT (STDMETHODCALLTYPE* add_WebMessageReceived)(ICoreWebView2*, ICoreWebView2WebMessageReceivedEventHandler*, EventRegistrationToken*);
 	BtrcWebUnusedMethod slot35[9];
 	HRESULT (STDMETHODCALLTYPE* add_NewWindowRequested)(ICoreWebView2*, ICoreWebView2NewWindowRequestedEventHandler*, EventRegistrationToken*);

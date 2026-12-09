@@ -6,6 +6,7 @@
  * Native sources are compiled without ARC, so these files retain and release
  * what they keep. */
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #include "../Shim/ShimControls.h"
 
 enum {
@@ -120,6 +121,11 @@ enum {
 	double* rectangles;
 	int placingCount;
 	int placingCapacity;
+	/* Demand-driven CADisplayLink state (paused/invalidated when inactive). */
+	id displayLinkTarget;
+	CADisplayLink* displayLink;
+	BOOL displayFrameActive;
+	unsigned long long displayFrameSeq;
 }
 @end
 

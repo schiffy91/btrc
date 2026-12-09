@@ -8,17 +8,17 @@ import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
 
-/* A filled, optionally rounded container: GTK draws the fill, under the
- * panel's children. Children clip to the panel's rectangular bounds; the
- * corner radius shapes only the fill. GTK has one colour scheme for the
- * whole application, so a panel's own dark or light appearance is kept and
- * changes nothing its controls show. */
+/* A filled, optionally rounded container: the native shim draws the fill under
+ * the panel's children. Children clip to the panel's rectangular bounds; the
+ * corner radius shapes only the fill. The panel stores and exposes its explicit
+ * light or dark appearance override so themed controls and callers can query it. */
 @RequireNodeOpen(self.node())
 class ShimPanel extends ShimContainerView implements IPanel {
 	private BtrcShimControl* _control;
 	private RGBA _fill;
 	private double _radius;
-	private int _appearance = 0;
+	private bool _darkAppearance = false;
+	private bool _hasCustomAppearance = false;
 
 	public ShimPanel(ShimContext context, RGBA fill, double radius) {
 		self.adoptNode(ShimViewNode(context));
@@ -52,9 +52,21 @@ class ShimPanel extends ShimContainerView implements IPanel {
 		self.show();
 	}
 
-	public void setDarkAppearance(bool dark) { self._appearance = dark ? 2 : 1; self.node().invalidate(); }
+	public void setDarkAppearance(bool dark) {
+		self._darkAppearance = dark;
+		self._hasCustomAppearance = true;
+		self.node().invalidate();
+	}
 
-	public void inheritAppearance() { self._appearance = 0; self.node().invalidate(); }
+	public void inheritAppearance() {
+		self._darkAppearance = false;
+		self._hasCustomAppearance = false;
+		self.node().invalidate();
+	}
+
+	public bool darkAppearance() { return self._darkAppearance; }
+
+	public bool hasCustomAppearance() { return self._hasCustomAppearance; }
 
 	public void setBorder(RGBA color, double width) {
 		if (color == null) { throw "Native panel border color is missing"; }

@@ -788,6 +788,7 @@ void btrcWinQueueDiscardWindow(unsigned int id) {
 
 void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	if (window == NULL) { return; }
+	btrcShimWindowSetDisplayFrameActive(window, false);
 	/* Controls still in the window leave it first: none keeps a pointer to it. */
 	btrcShimWindowBeginPlacement(window);
 	btrcShimWindowEndPlacement(window);
@@ -919,6 +920,76 @@ long long btrcShimWindowDisplayId(BtrcShimWindow* window) {
 	if (window == NULL || window->handle == NULL) { return 0; }
 	HMONITOR mon = MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST);
 	return (long long)(intptr_t)mon;
+}
+
+static DWORD WINAPI btrcWinDisplayThread(LPVOID param) {
+	BtrcShimWindow* window = (BtrcShimWindow*)param;
+	if (window == NULL) { return 0u; }
+	for (;;) {
+		if (WaitForSingleObject(window->displayStopEvent, 0u) != WAIT_TIMEOUT) { break; }
+		HRESULT hr = DwmFlush();
+		if (FAILED(hr)) {
+			int mhz = btrcShimWindowRefreshRateMillihertz(window);
+			DWORD waitMs = mhz > 0 ? (DWORD)(1000000 / mhz) : 16u;
+			if (waitMs < 4u) { waitMs = 4u; }
+			if (waitMs > 100u) { waitMs = 100u; }
+			if (WaitForSingleObject(window->displayStopEvent, waitMs) != WAIT_TIMEOUT) { break; }
+		} else if (WaitForSingleObject(window->displayStopEvent, 0u) != WAIT_TIMEOUT) {
+			break;
+		}
+		unsigned long long nowNs = btrcShimTicksNS();
+		int mhz = btrcShimWindowRefreshRateMillihertz(window);
+		if (mhz <= 0) { mhz = 60000; }
+		unsigned long long periodNs = 1000000000000ULL / (unsigned long long)mhz;
+		double scale = window->handle != NULL ? btrcWinScale(window->handle) : 1.0;
+		window->displayFrameSeq += 1ULL;
+		BtrcShimEvent ev;
+		memset(&ev, 0, sizeof ev);
+		ev.type = BTRC_SHIM_EVENT_DISPLAY_FRAME;
+		ev.window = window->id;
+		ev.frameTimestampNs = nowNs;
+		ev.frameTargetTimestampNs = nowNs + periodNs;
+		ev.frameRefreshRateMillihertz = mhz;
+		ev.frameDisplayScale = scale;
+		ev.frameSequence = window->displayFrameSeq;
+		(void)btrcWinPush(&ev, NULL);
+		(void)btrcShimPushWake();
+	}
+	return 0u;
+}
+
+void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active) {
+	if (window == NULL) { return; }
+	if (active) {
+		if (window->displayFrameActive && window->displayThread != NULL) { return; }
+		if (window->displayStopEvent == NULL) {
+			window->displayStopEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+			if (window->displayStopEvent == NULL) { return; }
+		} else {
+			ResetEvent(window->displayStopEvent);
+		}
+		window->displayFrameActive = true;
+		window->displayThread = CreateThread(NULL, 0u, btrcWinDisplayThread, window, 0u, NULL);
+		if (window->displayThread == NULL) {
+			window->displayFrameActive = false;
+			CloseHandle(window->displayStopEvent);
+			window->displayStopEvent = NULL;
+		}
+	} else {
+		window->displayFrameActive = false;
+		if (window->displayStopEvent != NULL) {
+			SetEvent(window->displayStopEvent);
+		}
+		if (window->displayThread != NULL) {
+			WaitForSingleObject(window->displayThread, 5000u);
+			CloseHandle(window->displayThread);
+			window->displayThread = NULL;
+		}
+		if (window->displayStopEvent != NULL) {
+			CloseHandle(window->displayStopEvent);
+			window->displayStopEvent = NULL;
+		}
+	}
 }
 
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {

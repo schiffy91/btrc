@@ -1,0 +1,16 @@
+//! Platform clipboard contract for reading and writing plain UTF-8 text.
+
+/// Cross-platform system clipboard interface exposed by `IApplication.clipboard()` and `GUI.clipboard()`.
+interface IClipboard {
+	/// Reads plain UTF-8 text from the system clipboard, or returns null when no text is available.
+	string? getText();
+
+	/// Replaces the system clipboard contents with plain UTF-8 text.
+	///
+	/// @param text UTF-8 string to place on the clipboard
+	/// @returns true when the platform clipboard accepted the text
+	bool setText(string text);
+
+	/// Reports whether plain UTF-8 text is currently available on the system clipboard.
+	bool hasText();
+}

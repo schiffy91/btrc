@@ -327,17 +327,23 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	double naturalHeight = fmax(22.0, ceil(font.ascender - font.descender + font.leading) + 7.0);
 	BOOL wantSingle = height > naturalHeight + 2.0;
 	NSTextFieldCell *existing = [self.cell isKindOfClass:[NSTextFieldCell class]] ? (NSTextFieldCell *)self.cell : nil;
+	BOOL isSingleBezel = [existing isKindOfClass:[BtrcCenteredTextFieldCell class]] && ((BtrcCenteredTextFieldCell *)existing).btrcSingleBezel;
+	if (!isSingleBezel && !self.bezeled && !self.bordered && !self.drawsBackground) {
+		return;
+	}
 	if (!wantSingle) {
-		if ([existing isKindOfClass:[BtrcCenteredTextFieldCell class]]) {
+		if (isSingleBezel) {
 			BtrcCenteredTextFieldCell *custom = (BtrcCenteredTextFieldCell *)existing;
-			if (custom.btrcSingleBezel) {
-				custom.btrcSingleBezel = NO;
-				self.bezeled = YES;
-				self.bezelStyle = NSTextFieldRoundedBezel;
-				self.drawsBackground = YES;
-				self.focusRingType = NSFocusRingTypeDefault;
-				[self setNeedsDisplay:YES];
+			custom.btrcSingleBezel = NO;
+			self.bezeled = YES;
+			self.bezelStyle = NSTextFieldRoundedBezel;
+			self.drawsBackground = YES;
+			NSNumber *savedRing = objc_getAssociatedObject(self, @selector(btrcApplySingleBezelForHeight:));
+			if (savedRing != nil) {
+				self.focusRingType = (NSFocusRingType)[savedRing unsignedIntegerValue];
+				objc_setAssociatedObject(self, @selector(btrcApplySingleBezelForHeight:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			}
+			[self setNeedsDisplay:YES];
 		}
 		return;
 	}
@@ -365,6 +371,12 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 		}
 	}
 	if (custom != nil && !custom.btrcSingleBezel) {
+		objc_setAssociatedObject(
+			self,
+			@selector(btrcApplySingleBezelForHeight:),
+			[NSNumber numberWithUnsignedInteger:(NSUInteger)self.focusRingType],
+			OBJC_ASSOCIATION_RETAIN_NONATOMIC
+		);
 		custom.btrcSingleBezel = YES;
 		self.bezeled = NO;
 		self.bordered = NO;
@@ -426,6 +438,27 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 			item.title = [@"Quit " stringByAppendingString:name];
 		}
 	}
+}
+@end
+
+@implementation NSApplication (BtrcClipboard)
+- (BOOL)btrcClipboardHasText {
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	if (pasteboard == nil) { return NO; }
+	return [pasteboard stringForType:NSPasteboardTypeString] != nil;
+}
+
+- (NSString *)btrcClipboardGetText {
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	if (pasteboard == nil) { return nil; }
+	return [pasteboard stringForType:NSPasteboardTypeString];
+}
+
+- (BOOL)btrcClipboardSetText:(NSString *)text {
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	if (pasteboard == nil) { return NO; }
+	[pasteboard clearContents];
+	return [pasteboard setString:(text != nil ? text : @"") forType:NSPasteboardTypeString];
 }
 @end
 

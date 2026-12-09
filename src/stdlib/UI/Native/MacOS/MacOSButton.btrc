@@ -118,7 +118,15 @@ class MacOSButton implements IButton, IMacOSView {
 		self._explicitAlignment = true;
 	}
 
-	public void cancelPendingActions() { var control = self.control(); if (self._actions != null) { self._actions.discard(control); } }
+	public void cancelPendingActions() {
+		var control = self.control();
+		var actions = self._actions;
+		if (actions != null) {
+			var action = self._action;
+			if (action != null) { actions.discardAction(action); }
+			else { actions.discard(control); }
+		}
+	}
 
 	public void setFont(double size) {
 		if (!Math.isFinite(size) || size <= 0.0 || size > ButtonTypography.maximumSize()) { throw "Invalid native button font size"; }
@@ -186,8 +194,11 @@ class MacOSButton implements IButton, IMacOSView {
 
 	public ICallbackRegistration onAction(IButtonAction action, CallbackScope scope) {
 		var control = self.control();
-		if (self._actions == null) { throw "Button actions require native application dispatch"; }
-		return self._actions.onAction(control, action, scope);
+		var actions = self._actions;
+		if (actions == null) { throw "Button actions require native application dispatch"; }
+		var owned = self._action;
+		if (owned != null) { return actions.onActionDirect(owned, action, scope); }
+		return actions.onAction(control, action, scope);
 	}
 
 	public CallbackCancellation pollClose() {

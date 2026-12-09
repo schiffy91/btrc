@@ -2,6 +2,7 @@
 #import "AppKit.h"
 #import <objc/runtime.h>
 #include <math.h>
+#include <stdint.h>
 
 /* ── Tinted NSProgressIndicator overlay ─────────────────────────────────── */
 
@@ -203,19 +204,40 @@ static const void *kBtrcSpinnerRunningKey = &kBtrcSpinnerRunningKey;
 
 /* ── Borderless NSTextField helper ──────────────────────────────────────── */
 
+static const void *kBtrcTextFieldBorderlessKey = &kBtrcTextFieldBorderlessKey;
+static const void *kBtrcTextFieldSavedRingKey = &kBtrcTextFieldSavedRingKey;
+
 @implementation NSTextField (BtrcBorderless)
 
 - (void)btrcSetBorderless:(BOOL)borderless height:(double)height {
+	NSNumber *priorBorderless = objc_getAssociatedObject(self, kBtrcTextFieldBorderlessKey);
+	BOOL wasBorderless = priorBorderless != nil && [priorBorderless boolValue];
 	if (borderless) {
+		if (!wasBorderless) {
+			objc_setAssociatedObject(
+				self,
+				kBtrcTextFieldSavedRingKey,
+				[NSNumber numberWithUnsignedInteger:(NSUInteger)[self focusRingType]],
+				OBJC_ASSOCIATION_RETAIN_NONATOMIC
+			);
+		}
+		objc_setAssociatedObject(self, kBtrcTextFieldBorderlessKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		[self setBordered:NO];
 		[self setBezeled:NO];
 		[self setDrawsBackground:NO];
 		[self setFocusRingType:NSFocusRingTypeNone];
 	} else {
-		[self setBezeled:YES];
+		objc_setAssociatedObject(self, kBtrcTextFieldBorderlessKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		[self setBordered:NO];
+		[self setBezeled:YES];
 		[self setDrawsBackground:YES];
-		[self setFocusRingType:NSFocusRingTypeDefault];
+		if (wasBorderless) {
+			NSNumber *savedRing = objc_getAssociatedObject(self, kBtrcTextFieldSavedRingKey);
+			if (savedRing != nil) {
+				[self setFocusRingType:(NSFocusRingType)[savedRing unsignedIntegerValue]];
+				objc_setAssociatedObject(self, kBtrcTextFieldSavedRingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			}
+		}
 		[self setBezelStyle:NSTextFieldRoundedBezel];
 		if (height > 0.0) { [self btrcApplySingleBezelForHeight:height]; }
 	}
@@ -373,6 +395,29 @@ static BtrcAccentSliderCell *btrcEnsureAccentCell(NSSlider *slider) {
 	[self setCell:fresh];
 	[fresh release];
 	[self setNeedsDisplay:YES];
+}
+
+@end
+
+@implementation NSButton (BtrcIdentity)
+
+- (long long)btrcObjectIdentity {
+	return (long long)(intptr_t)self;
+}
+
+@end
+
+@implementation NSPopUpButton (BtrcSizing)
+
+- (double)btrcIntrinsicHeight {
+	NSCell *cell = [self cell];
+	if (cell != nil) {
+		NSSize size = [cell cellSize];
+		if (isfinite(size.height) && size.height > 0.0) {
+			return (double)size.height;
+		}
+	}
+	return [self controlSize] == NSControlSizeLarge ? 28.0 : 24.0;
 }
 
 @end

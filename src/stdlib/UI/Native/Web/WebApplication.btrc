@@ -14,6 +14,7 @@ import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
+import Library.UI.Native.IClipboard;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
@@ -34,6 +35,7 @@ import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.KeyChords;
 import Library.UI.Native.Menu;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.Web.WebGPUCanvas;
 import Library.UI.Native.Web.WebView;
 import Library.UI.Native.Web.WebWindow;
@@ -432,10 +434,30 @@ class WebMenuSession implements ICallbackRegistration {
 	}
 }
 
+/// Browser clipboard backed by `WebDom` and `navigator.clipboard`.
+class WebClipboard implements IClipboard {
+	/// Reads UTF-8 text from the browser clipboard bridge, or null when empty.
+	public string? getText() {
+		if (!btrcWebDomClipboardHasText()) { return null; }
+		return Strings.copy((char*)btrcWebDomClipboardRead());
+	}
+
+	/// Writes UTF-8 text to the browser clipboard bridge.
+	public bool setText(string text) {
+		if (text == null) { return false; }
+		return btrcWebDomClipboardWrite(text);
+	}
+
+	/// Reports whether text is available in the browser clipboard bridge.
+	public bool hasText() { return btrcWebDomClipboardHasText(); }
+}
+
 /// Browser DOM application owning windows, views, menus, pickers, event dispatch and scheduled UI work.
-class WebApplication implements IApplication {
+class WebApplication implements IApplication, IScopeRetirer {
 	private ApplicationScheduler _scheduler;
 	private WebNativeWake _wake = WebNativeWake();
+	private WebClipboard _clipboard = WebClipboard();
+	private RetiringScopeQueue _retiring = RetiringScopeQueue();
 	private Vector<ApplicationPublisher> _publishers = [];
 	private Vector<WebWindow> _windows = [];
 	private Vector<WebMenuSession> _menuSessions = [];
@@ -526,6 +548,42 @@ class WebApplication implements IApplication {
 		if (keyCode == 220) { return APP_KEY_BACKSLASH; }
 		if (keyCode == 221) { return APP_KEY_RIGHT_BRACKET; }
 		return APP_KEY_UNKNOWN;
+	}
+
+	private AppGesturePhase decodeGesturePhase(int raw) {
+		if (raw == 1) { return APP_GESTURE_BEGAN; }
+		if (raw == 2) { return APP_GESTURE_CHANGED; }
+		if (raw == 3) { return APP_GESTURE_ENDED; }
+		if (raw == 4) { return APP_GESTURE_CANCELLED; }
+		return APP_GESTURE_NONE;
+	}
+
+	private AppTouchPhase decodeTouchPhase(int raw) {
+		if (raw == 0) { return APP_TOUCH_BEGAN; }
+		if (raw == 1) { return APP_TOUCH_MOVED; }
+		if (raw == 2) { return APP_TOUCH_STATIONARY; }
+		if (raw == 3) { return APP_TOUCH_ENDED; }
+		return APP_TOUCH_CANCELLED;
+	}
+
+	private Vector<AppTouch> decodeTouches(string packed, double surfaceW, double surfaceH) {
+		Vector<AppTouch> touches = [];
+		if (packed == null || packed.isEmpty()) { return touches; }
+		double safeW = surfaceW > 0.0 ? surfaceW : 1.0;
+		double safeH = surfaceH > 0.0 ? surfaceH : 1.0;
+		for item in Strings.split(packed, ";") {
+			if (item.isEmpty()) { continue; }
+			var parts = Strings.split(item, ",");
+			if (parts.length < 4) { continue; }
+			long long touchId = parts.get(0).toLong();
+			var phase = self.decodeTouchPhase(parts.get(1).toInt());
+			double tx = parts.get(2).toDouble();
+			double ty = parts.get(3).toDouble();
+			double nx = Math.maxDouble(0.0, Math.minDouble(1.0, tx / safeW));
+			double ny = Math.maxDouble(0.0, Math.minDouble(1.0, ty / safeH));
+			touches.push(AppTouch(touchId, phase, nx, ny, tx, ty, APP_TOUCH_DIRECT));
+		}
+		return touches;
 	}
 
 	private WebWindow? findWindow(int targetId) {
@@ -625,6 +683,14 @@ class WebApplication implements IApplication {
 				if (window != null) { window.handleCloseRequested(); }
 				continue;
 			}
+			if (kind == BTRC_WEB_DOM_EVENT_DISPLAY_FRAME) {
+				var window = self.findWindow(targetId);
+				if (window != null) {
+					var frame = DisplayFrameEvent((unsigned long long)btrcWebDomEventTimestampNs(), (unsigned long long)btrcWebDomEventTargetTimestampNs(), btrcWebDomEventIntData(), btrcWebDomEventValue(), (unsigned long long)btrcWebDomEventSequence());
+					window.handleDisplayFrame(frame);
+				}
+				continue;
+			}
 			if (kind == BTRC_WEB_DOM_EVENT_KEY_DOWN || kind == BTRC_WEB_DOM_EVENT_KEY_UP) {
 				int rawKey = btrcWebDomEventKey();
 				int rawMods = btrcWebDomEventModifiers();
@@ -653,6 +719,8 @@ class WebApplication implements IApplication {
 				view.dispatchSliderInput(btrcWebDomEventValue());
 			} else if (kind == BTRC_WEB_DOM_EVENT_SLIDER_COMMIT) {
 				view.dispatchSliderCommit(btrcWebDomEventValue());
+			} else if (kind == BTRC_WEB_DOM_EVENT_SLIDER_RESET) {
+				view.dispatchSliderReset();
 			} else if (kind == BTRC_WEB_DOM_EVENT_SELECT_CHANGE) {
 				view.dispatchSelectChange(btrcWebDomEventIntData());
 			} else if (kind == BTRC_WEB_DOM_EVENT_SCROLL) {
@@ -662,8 +730,18 @@ class WebApplication implements IApplication {
 			} else if (kind == BTRC_WEB_DOM_EVENT_WEB_NAVIGATION) {
 				view.dispatchWebNavigation(Strings.copy((char*)btrcWebDomEventText()), btrcWebDomEventIntData());
 			} else if (kind == BTRC_WEB_DOM_EVENT_WHEEL) {
-				var scrollEvent = AppScrollEvent(btrcWebDomEventDeltaX(), btrcWebDomEventDeltaY(), btrcWebDomEventX(), btrcWebDomEventY(), true, APP_SCROLL_CHANGED, APP_SCROLL_NONE, self.decodeModifiers(btrcWebDomEventModifiers()));
+				bool precise = btrcWebDomEventIntData() != 0;
+				var scrollEvent = AppScrollEvent(btrcWebDomEventDeltaX(), btrcWebDomEventDeltaY(), btrcWebDomEventX(), btrcWebDomEventY(), precise, APP_SCROLL_CHANGED, APP_SCROLL_NONE, self.decodeModifiers(btrcWebDomEventModifiers()));
 				view.dispatchScroll(scrollEvent);
+			} else if (kind == BTRC_WEB_DOM_EVENT_MAGNIFY) {
+				var magnifyEvent = AppMagnifyEvent(btrcWebDomEventValue(), btrcWebDomEventX(), btrcWebDomEventY(), self.decodeGesturePhase(btrcWebDomEventIntData()), self.decodeModifiers(btrcWebDomEventModifiers()));
+				view.dispatchMagnify(magnifyEvent);
+			} else if (kind == BTRC_WEB_DOM_EVENT_TOUCH) {
+				double surfaceW = btrcWebDomEventX();
+				double surfaceH = btrcWebDomEventY();
+				var touches = self.decodeTouches(Strings.copy((char*)btrcWebDomEventText()), surfaceW, surfaceH);
+				var touchEvent = AppTouchEvent(btrcWebDomEventValue(), touches, surfaceW, surfaceH, self.decodeModifiers(btrcWebDomEventModifiers()));
+				view.dispatchTouch(touchEvent);
 			} else if (kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_POINTER_LEAVE) {
 				var action = APP_POINTER_MOVED;
 				if (kind == BTRC_WEB_DOM_EVENT_POINTER_DOWN) { action = APP_POINTER_PRESSED; }
@@ -688,6 +766,7 @@ class WebApplication implements IApplication {
 		for (int step = 0; step < 64; step++) {
 			if (!self._scheduler.runOne(now)) { break; }
 		}
+		self._retiring.drain();
 	}
 
 	/// Transitions the application scheduler and open windows to a new activity state.
@@ -701,6 +780,22 @@ class WebApplication implements IApplication {
 
 	/// Detaches an external host driver from this application.
 	public void detachHost() { self._host = null; }
+
+	/// Cancels `scope` immediately and drains it automatically once pending callbacks settle.
+	public void retireScope(CallbackScope scope) {
+		self._retiring.retire(scope);
+		if (!self._closed) {
+			btrcWebDomRequestWake();
+			var host = self._host;
+			if (host != null) { host.requestTurn(); }
+		}
+	}
+
+	/// Returns the browser clipboard interface for this application.
+	public IClipboard clipboard() {
+		self.requireOpen();
+		return self._clipboard;
+	}
 
 	/// Writes UTF-8 text to the browser clipboard bridge.
 	public bool clipboardWrite(string text) {
@@ -782,7 +877,7 @@ class WebApplication implements IApplication {
 	/// Creates a browser viewport root window at the requested logical dimensions.
 	public IWindow createWindow(string title, double width, double height) {
 		self.requireOpen();
-		var window = WebWindow(title, width, height);
+		var window = WebWindow(title, width, height, self);
 		self._windows.push(window);
 		return window;
 	}
@@ -965,6 +1060,7 @@ class WebApplication implements IApplication {
 			self._windows.get(index).close();
 		}
 		self._windows.clear();
+		self._retiring.drain();
 		for publisher in self._publishers { publisher.cancel(); }
 		self._publishers.clear();
 		self._scheduler.close();

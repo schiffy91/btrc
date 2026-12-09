@@ -1,4 +1,4 @@
-btrc-symbols 1 b494ff25-4187445-282
+btrc-symbols 1 f85cede5-4171764-284
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -258,7 +258,6 @@ BUTTON_ROLE_PRIMARY	UI/Native/IButton.btrc
 BUTTON_ROLE_SUBTLE	UI/Native/IButton.btrc
 BackgroundDispatchHandle	UI/Native/BackgroundDispatch.btrc
 BackgroundDispatchJob	UI/Native/BackgroundDispatch.btrc
-BackgroundDispatchWakeState	UI/Native/BackgroundDispatch.btrc
 BackgroundJobAction	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancel	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancelKind	System/Concurrency/BackgroundJobExecutor.btrc
@@ -386,6 +385,7 @@ ChildDescriptorMapping	System/Process/Command.btrc
 ChildProcess	System/Process/ChildProcess.btrc
 ChildProcessCapture	System/Process/ChildProcess.btrc
 ChildStdin	System/Process/Command.btrc
+Clipboard	UI/Native/Clipboard.btrc
 Closed	Net/IPC/LocalApplicationChannel.btrc
 Collective	GPU/Collective.btrc
 Command	System/Process/Command.btrc
@@ -470,6 +470,7 @@ DirectoryStep	System/FileSystem/FileSystemHandles.btrc
 DirectoryStepKind	System/FileSystem/FileSystemHandles.btrc
 DirectoryStream	System/FileSystem/FileSystem.btrc
 Dismissed	UI/Native/MediaPagerInteraction.btrc
+DisplayFrameEvent	UI/Native/IWindow.btrc
 DuplexAudioNegotiatedFormat	Media/Audio/AudioDevice.btrc
 DuplexAudioOpenRequest	Media/Audio/AudioDevice.btrc
 DuplexAudioSession	Media/Audio/AudioDevice.btrc
@@ -601,6 +602,7 @@ FontGlyph	UI/Fonts/IFontFace.btrc
 FontMetrics	UI/Fonts/IFontFace.btrc
 FontPixelMode	UI/Fonts/IFontFace.btrc
 Fonts	UI/Fonts/Fonts.btrc
+ForegroundMask	Media/Image/ImageCodec.btrc
 GALLERY_MODE_GRID	UI/Native/ImageGallery.btrc
 GALLERY_MODE_VIEWER	UI/Native/ImageGallery.btrc
 GGML_TYPE_BF16	ML/GGUFHeader.btrc
@@ -781,9 +783,7 @@ GUI	UI/Native/Native.btrc
 GUIBackgroundDispatcher	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundSlot	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundValueAction	UI/Native/BackgroundDispatch.btrc
-GUIBackgroundValueUICompletion	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundWorkAction	UI/Native/BackgroundDispatch.btrc
-GUIBackgroundWorkUICompletion	UI/Native/BackgroundDispatch.btrc
 GUICaptureLayer	UI/Native/GUICaptureLayer.btrc
 GUIHostAttachment	UI/Native/Native.btrc
 GUIInt	UI/Fonts/GUIInt.btrc
@@ -856,7 +856,6 @@ IAudioSessionBackend	Media/Audio/AudioDevice.btrc
 IBackgroundCompletion	UI/Native/BackgroundDispatch.btrc
 IBackgroundDispatchAction	UI/Native/BackgroundDispatch.btrc
 IBackgroundErrorHandler	UI/Native/BackgroundDispatch.btrc
-IBackgroundUICompletion	UI/Native/BackgroundDispatch.btrc
 IBackgroundWork	UI/Native/BackgroundDispatch.btrc
 IBinaryDigest	Crypto/Hash/SHA256.btrc
 IBluetoothPairing	Hardware/Bluetooth/BluetoothPairing.btrc
@@ -866,6 +865,7 @@ IButtonAction	UI/Native/IButton.btrc
 ICallbackContext	Interop/Callback/Callback.btrc
 ICallbackRegistration	Interop/Callback/Callback.btrc
 ICheckpointBlock	ML/Tape.btrc
+IClipboard	UI/Native/IClipboard.btrc
 IContainer	UI/Native/IContainer.btrc
 IDBusDescriptors	Interop/DBus/DBusMessage.btrc
 IDirectoryPicker	UI/Native/IDirectoryPicker.btrc
@@ -998,6 +998,7 @@ IWebView	UI/Native/IWebView.btrc
 IWindow	UI/Native/IWindow.btrc
 IWindowCloseRequestHandler	UI/Native/IWindow.btrc
 IWindowCloseTransaction	UI/Native/IWindow.btrc
+IWindowDisplayFrameHandler	UI/Native/IWindow.btrc
 IWindowKeyHandler	UI/Native/IWindow.btrc
 IWindowScreenHandler	UI/Native/IWindow.btrc
 IWindowStateHandler	UI/Native/IWindow.btrc
@@ -1144,6 +1145,8 @@ LocalChannelReadKind	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelReadResult	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
+MASK_PROVENANCE_APPLE_VISION	Media/Image/ImageCodec.btrc
+MASK_PROVENANCE_BORDER_HEURISTIC	Media/Image/ImageCodec.btrc
 MENU_ITEM_ACTION	UI/Native/Menu.btrc
 MENU_ITEM_SEPARATOR	UI/Native/Menu.btrc
 MENU_ITEM_STANDARD_EDIT	UI/Native/Menu.btrc
@@ -1201,6 +1204,7 @@ MacOSRunLoopState	UI/Native/MacOS/MacOSRunLoop.btrc
 Map	Core/Collections/Map.btrc
 Mapped	Media/Realtime/RealtimeClock.btrc
 MappedFile	System/FileSystem/MappedFile.btrc
+MaskProvenance	Media/Image/ImageCodec.btrc
 Math	Core/Math/Math.btrc
 MediaPagerInteraction	UI/Native/MediaPagerInteraction.btrc
 Menu	UI/Native/Menu.btrc
@@ -1854,7 +1858,6 @@ TouchGestureState	UI/Native/TouchGestures.btrc
 TouchRecording	UI/Native/TouchRecording.btrc
 TouchVelocity	UI/Native/TouchGestures.btrc
 Tray	UI/Native/Tray/TrayModel.btrc
-TrayCommand	UI/Native/Tray/TrayModel.btrc
 TrayItem	UI/Native/Tray/TrayModel.btrc
 TraySignal	UI/Native/Tray/TrayModel.btrc
 TrustedKey	Crypto/Keys/TrustedKeys.btrc
@@ -2293,14 +2296,6 @@ btrcRealtimeAudioRouterSameRoute	Media/Audio/RealtimeAudioRouter.btrc
 btrcRealtimeAudioRouterSelect	Media/Audio/RealtimeAudioRouter.btrc
 btrcRealtimeAudioRouterSlotGate	Media/Audio/RealtimeAudioRouter.btrc
 btrcReleaseExactFileSystemHandle	System/FileSystem/FileSystemTypes.btrc
-btrcUiWatchdogAllowBlockingDepth	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogBlockingViolationCount	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogDispatchDepth	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogFailOnBlocking	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogFailOnStall	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogInitialized	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogStallCount	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogThreadToken	UI/Native/UIWatchdog.btrc
 callbackBackoff	Interop/Callback/Callback.btrc
 callbackGateCloseAdmission	Interop/Callback/Callback.btrc
 callbackGateDrain	Interop/Callback/Callback.btrc

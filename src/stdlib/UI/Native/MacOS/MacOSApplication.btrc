@@ -5,6 +5,8 @@ import Library.Core.Time.Timer;
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IApplication;
+import Library.UI.Native.IClipboard;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.MacOS.MacOSWindow;
 import Library.UI.Native.IButton;
@@ -54,9 +56,30 @@ import Library.UI.Native.MacOS.MacOSComposedCapture;
 import Library.Media.Image;
 import Library.Media.Image.SystemImageDecoder;
 
+/* Native clipboard backed by AppKit's general NSPasteboard. */
+class MacOSClipboard implements IClipboard {
+	public string? getText() {
+		if (!NSThread.isMainThread()) { throw "AppKit clipboard access requires the main thread"; }
+		NSString? raw = NSApplication.sharedApplication().btrcClipboardGetText();
+		if (raw == null) { return null; }
+		return AppKitText.ownedValue(raw);
+	}
+
+	public bool setText(string text) {
+		if (!NSThread.isMainThread()) { throw "AppKit clipboard access requires the main thread"; }
+		if (text == null) { return false; }
+		return NSApplication.sharedApplication().btrcClipboardSetText(AppKitText.nativeValue(text));
+	}
+
+	public bool hasText() {
+		if (!NSThread.isMainThread()) { throw "AppKit clipboard access requires the main thread"; }
+		return NSApplication.sharedApplication().btrcClipboardHasText();
+	}
+}
+
 /* Native quit captures a reversible group. Returning Cancel keeps AppKit
  * from exiting before the ordinary UI turn resolves it and runs shutdown. */
-class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotificationObserver, IMacOSRunLoopFailure {
+class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotificationObserver, IMacOSRunLoopFailure, IScopeRetirer {
 	public bool quitRequested = false;
 	public bool loopActive = false;
 	private MacOSApplicationExecutor _executor;
@@ -71,6 +94,7 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 	private ICallbackRegistration? _shutdownTick;
 	private bool _dispatchingEvents = false;
 	private MacOSWindowQuitCoordinator? _quitCoordinator;
+	private RetiringScopeQueue _retiring = RetiringScopeQueue();
 	private Timer _shutdownClock = Timer();
 	private bool _shutdownTimed = false;
 
@@ -110,8 +134,12 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 		finally {
 			self._viewContext.setTurnActive(false);
 			self._dispatchingEvents = false;
+			try { self._retiring.drain(); } catch (string error) { self.failWork(error); }
 			if (self.quitRequested && self._executor.pendingWork() == 0) { self.stop(NSApplication.sharedApplication()); }
-			else if (!self.quitRequested) { self._actions.wake(); if (self._viewContext.pending() && !self._viewContext.wake.requestTurn()) { self.failWork("Application semantic wake failed"); } }
+			else if (!self.quitRequested) {
+				self._actions.wake();
+				if ((self._viewContext.pending() || self._retiring.hasPending()) && !self._viewContext.wake.requestTurn()) { self.failWork("Application semantic wake failed"); }
+			}
 		}
 	}
 
@@ -124,6 +152,16 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 	}
 
 	public bool eventsActive() { return self._dispatchingEvents || self._viewContext.dispatching(); }
+
+	public void retireScope(CallbackScope scope) {
+		self._retiring.retire(scope);
+		if (self._retiring.hasPending()) {
+			self._viewContext.wake.requestTurn();
+			if (NSApplication.sharedApplication().isRunning()) { self.armShutdown(); }
+		}
+	}
+
+	public CallbackCancellation drainRetiringScopes() { return self._retiring.drain(); }
 
 	public void dispatchWindowEvents() {
 		bool pending = false;
@@ -196,7 +234,12 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 		self._shutdownTick = null;
 		if (tick != null) { tick.cancel(); }
 		try {
-			if (!self.quitRequested) { self.dispatchWindowEvents(); return; }
+			if (!self.quitRequested) {
+				self.dispatchWindowEvents();
+				self._retiring.drain();
+				if (self._retiring.hasPending() && NSApplication.sharedApplication().isRunning()) { self.armShutdown(); }
+				return;
+			}
 			var work = self._executor.pollClose();
 			if (work == CALLBACK_CANCELLATION_PENDING || self.eventsActive()) {
 				self.startShutdownDeadline();
@@ -205,6 +248,7 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 			}
 			if (work != CALLBACK_CANCELLATION_COMPLETE) { throw "Application work shutdown failed without completion"; }
 			var result = self.closeViews();
+			if (result == CALLBACK_CANCELLATION_COMPLETE) { result = self._retiring.drain(); }
 			if (result == CALLBACK_CANCELLATION_PENDING) {
 				self.startShutdownDeadline();
 				if (self.shutdownExpired()) { throw "Native subtree shutdown did not complete"; }
@@ -439,6 +483,7 @@ class MacOSApplication implements IMacOSApplication {
 	private string _closeFailure = "";
 	private string _appName = "";
 	private MacOSDriverHost? _driverHost = null;
+	private MacOSClipboard _clipboard = MacOSClipboard();
 
 	public MacOSApplication(int workCapacity = 256) {
 		self.requireMainThread();
@@ -592,6 +637,16 @@ class MacOSApplication implements IMacOSApplication {
 		return registration;
 	}
 
+	public void retireScope(CallbackScope scope) {
+		self.requireMainThread();
+		self._events.retireScope(scope);
+	}
+
+	public IClipboard clipboard() {
+		self.requireMainThread();
+		return self._clipboard;
+	}
+
 	public IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner) {
 		self.requireMainThread();
 		if (host == null || owner == null) { throw "Application host and owner are required"; }
@@ -645,7 +700,7 @@ class MacOSApplication implements IMacOSApplication {
 
 	public IWindow createWindow(string title, double width, double height) {
 		self.requireCreation();
-		var window = MacOSWindow(title, width, height, self._signal, self._viewContext);
+		var window = MacOSWindow(title, width, height, self._signal, self._viewContext, self._events);
 		window.applicationActivity(self._activity);
 		self._windows.push(window);
 		return window;
@@ -774,6 +829,8 @@ class MacOSApplication implements IMacOSApplication {
 		if (work != CALLBACK_CANCELLATION_COMPLETE) { return work; }
 		var views = self._events.closeViews();
 		if (views != CALLBACK_CANCELLATION_COMPLETE) { return views; }
+		var retired = self._events.drainRetiringScopes();
+		if (retired != CALLBACK_CANCELLATION_COMPLETE) { return retired; }
 		if (!self._signal.close()) { return CALLBACK_CANCELLATION_PENDING; }
 		try {
 			if (self._shutdown.cancel() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native subtree completions must drain before shutdown"; }

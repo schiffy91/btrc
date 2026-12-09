@@ -15,6 +15,14 @@ class PlatformProvider {
 		return __btrc_string_adopt(value);
 	}
 
+	class int cpuCount() { return btrcPlatformCpuCount(); }
+
+	class unsigned long long totalMemoryBytes() { return (unsigned long long)btrcPlatformTotalMemoryBytes(); }
+
+	class bool openPath(string path) { return btrcPlatformOpenPath(path); }
+
+	class bool revealPath(string path) { return btrcPlatformRevealPath(path); }
+
 	class int setUmask(int mask) { return __btrc_os_set_umask(mask); }
 
 	class bool disableCoreDumps() { return true; }

@@ -6,6 +6,7 @@ import Library.UI.Native.IApplication;
 import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.BackgroundDispatch;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.IClipboard;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
 import Library.UI.Native.IButton;
@@ -208,6 +209,14 @@ class GUI {
 	/// Queues work after the requested delay in seconds and returns its cancellation registration.
 	@RequireUIThread
 	class ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) { return GUIApplicationSlot.require().postAfter(delaySeconds, work); }
+
+	/// Cancels `scope` immediately and retains it until all pending native callbacks drain on the event loop.
+	@RequireUIThread
+	class void retireScope(CallbackScope scope) { GUIApplicationSlot.require().retireScope(scope); }
+
+	/// Returns the platform system clipboard for the active GUI application.
+	@RequireUIThread
+	class IClipboard clipboard() { return GUIApplicationSlot.require().clipboard(); }
 
 	/// Creates a bounded publisher that delivers snapshots through the handler and callback scope.
 	@RequireUIThread

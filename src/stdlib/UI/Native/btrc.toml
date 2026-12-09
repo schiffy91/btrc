@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -89,13 +89,13 @@ symbols = [
 	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowPresentSheet", "btrcShimWindowHide",
 	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize", "btrcShimWindowSetDarkAppearance", "btrcShimWindowInheritAppearance",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
-	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
+	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetDisplayFrameActive", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
 	"btrcShimWindowStopTextInput", "btrcShimWindowTextInputActive", "btrcShimWindowClearComposition", "btrcShimWindowSetTextInputArea",
 	"btrcShimModState", "btrcShimSetClipboardText", "btrcShimHasClipboardText", "btrcShimRasterizeText", "btrcShimFreePixels",
 	"btrcShimGetClipboardText", "btrcShimFree", "btrcShimPollEvent", "btrcShimWaitEvent", "btrcShimPushWake", "btrcShimFolderDialogOpen",
 	"btrcShimFolderDialogState", "btrcShimFolderDialogPath", "btrcShimFolderDialogRelease", "btrcShimFileDialogOpen", "btrcShimFileDialogState", "btrcShimFileDialogPathCount", "btrcShimFileDialogPathAt", "btrcShimFileDialogRelease", "BTRC_SHIM_EVENT_NONE", "BTRC_SHIM_EVENT_QUIT",
 	"BTRC_SHIM_EVENT_USER", "BTRC_SHIM_EVENT_WINDOW_SHOWN", "BTRC_SHIM_EVENT_WINDOW_HIDDEN", "BTRC_SHIM_EVENT_WINDOW_EXPOSED",
-	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED",
+	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED", "BTRC_SHIM_EVENT_DISPLAY_FRAME",
 	"BTRC_SHIM_EVENT_WINDOW_MINIMIZED", "BTRC_SHIM_EVENT_WINDOW_RESTORED", "BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER", "BTRC_SHIM_EVENT_WINDOW_MOUSE_LEAVE",
 	"BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED", "BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST", "BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED", "BTRC_SHIM_EVENT_KEY_DOWN",
 	"BTRC_SHIM_EVENT_KEY_UP", "BTRC_SHIM_EVENT_TEXT_EDITING", "BTRC_SHIM_EVENT_TEXT_INPUT", "BTRC_SHIM_EVENT_MOUSE_MOTION",
@@ -501,7 +501,8 @@ standard = "c11"
 symbols = [
 	"+[NSThread isMainThread]",
 	"-[NSButton setAction:]", "-[NSButton setTarget:]", "-[NSButton action]", "-[NSButton target]",
-	"-[NSButton initWithFrame:]", "-[NSButton performClick:]", "-[NSButton accessibilityPerformPress]", "-[NSButton mouseDown:]"
+	"-[NSButton initWithFrame:]", "-[NSButton performClick:]", "-[NSButton accessibilityPerformPress]", "-[NSButton mouseDown:]",
+	"-[NSButton btrcObjectIdentity]"
 ]
 os = ["macos"]
 
@@ -773,7 +774,8 @@ symbols = [
 	"-[NSPopUpButton numberOfItems]", "-[NSPopUpButton setEnabled:]", "-[NSPopUpButton isEnabled]",
 	"-[NSPopUpButton setFont:]", "+[NSFont systemFontOfSize:]", "-[NSPopUpButton setControlSize:]", "NSControlSizeRegular", "NSControlSizeLarge",
 	"+[NSMenu new]", "-[NSMenu setAutoenablesItems:]", "-[NSMenu addItem:]", "+[NSMenuItem new]", "-[NSMenuItem setTitle:]",
-	"-[NSPopUpButton itemAtIndex:]", "-[NSMenuItem setEnabled:]", "-[NSMenuItem isEnabled]"
+	"-[NSPopUpButton itemAtIndex:]", "-[NSMenuItem setEnabled:]", "-[NSMenuItem isEnabled]",
+	"-[NSPopUpButton btrcIntrinsicHeight]"
 ]
 os = ["macos"]
 main-thread-globals = ["NSAccessibilityPressAction", "NSAccessibilityPickAction", "NSAccessibilityCancelAction"]
@@ -867,6 +869,7 @@ language = "objective-c"
 standard = "c11"
 symbols = [
 	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow btrcBeginSheet:]", "-[NSWindow btrcEndSheet:]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
+	"-[NSWindow btrcSetDisplayFrameActive:wakeNotification:]", "-[NSWindow btrcRefreshDisplayFrameScreen]", "-[NSWindow btrcTakeDisplayFrame]", "-[NSWindow btrcDisplayFrameTimestampNs]", "-[NSWindow btrcDisplayFrameTargetTimestampNs]", "-[NSWindow btrcDisplayFrameRefreshRateMillihertz]", "-[NSWindow btrcDisplayFrameDisplayScale]", "-[NSWindow btrcDisplayFrameSequence]",
 	"-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]",
 	"+[NSThread isMainThread]", "+[NSWindow new]", "-[NSWindow setReleasedWhenClosed:]",
 	"-[NSWindow setDelegate:]", "-[NSWindow delegate]", "-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindow endEditingFor:]",
@@ -907,6 +910,7 @@ symbols = [
 	"+[NSTimer scheduledTimerWithTimeInterval:repeats:block:]", "-[NSTimer invalidate]", "-[NSTimer isValid]",
 	"+[NSThread isMainThread]", "+[NSApplication sharedApplication]", "-[NSApplication finishLaunching]",
 	"-[NSApplication mainMenu]", "-[NSApplication setMainMenu:]", "-[NSApplication setWindowsMenu:]", "-[NSApplication btrcSetAppName:]",
+	"-[NSApplication btrcClipboardHasText]", "-[NSApplication btrcClipboardGetText]", "-[NSApplication btrcClipboardSetText:]",
 	"+[NSMenu new]", "-[NSMenu setTitle:]", "-[NSMenu addItem:]", "-[NSMenu addItemWithTitle:action:keyEquivalent:]",
 	"+[NSMenuItem new]", "-[NSMenuItem setTitle:]", "-[NSMenuItem setSubmenu:]",
 	"-[NSApplication activationPolicy]", "-[NSApplication setActivationPolicy:]", "NSApplicationActivationPolicyRegular", "NSApplicationActivationPolicyAccessory",
@@ -996,6 +1000,13 @@ os = ["macos"]
 [[native.sources]]
 modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSViewCapture", "MacOS.MacOSContainer", "MacOS.MacOSGrid", "MacOS.MacOSButton", "MacOS.MacOSTextField", "MacOS.MacOSLabel", "MacOS.MacOSApplication", "MacOS.MacOSImageHandle"]
 path = "MacOS/AppKitDisplay.m"
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSWindow"]
+path = "MacOS/AppKitDisplayLink.m"
 language = "objective-c"
 standard = "c11"
 os = ["macos"]
@@ -1591,7 +1602,7 @@ os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreVideo"
-modules = ["MacOS.MacOSSharedFrameView"]
+modules = ["MacOS.MacOSSharedFrameView", "MacOS.MacOSWindow"]
 os = ["macos"]
 
 [[native.frameworks]]
@@ -1696,22 +1707,28 @@ symbols = [
 	"btrcWebDomElementSetVisible", "btrcWebDomElementSetEnabled", "btrcWebDomElementSetCursor",
 	"btrcWebDomElementSetFont", "btrcWebDomElementSetText", "btrcWebDomElementSetPlaceholder",
 	"btrcWebDomElementSetTooltip", "btrcWebDomElementSetAccessibilityLabel", "btrcWebDomElementFocus",
-	"btrcWebDomElementSetButtonRole", "btrcWebDomElementSetMonospacedDigits", "btrcWebDomElementSetTextColor",
+	"btrcWebDomElementSetButtonRole", "btrcWebDomElementSetButtonSymbol", "btrcWebDomElementSetMonospacedDigits", "btrcWebDomElementSetTextColor",
 	"btrcWebDomElementSetAlignment", "btrcWebDomElementSetSelected", "btrcWebDomElementSetCentered",
 	"btrcWebDomElementSetWrapping", "btrcWebDomElementSetSecondary", "btrcWebDomElementSetBordered",
 	"btrcWebDomElementSetTransparent", "btrcWebDomElementSetProgressColor",
 	"btrcWebDomElementSetSliderAccentColor", "btrcWebDomElementSetSliderTrackColor",
 	"btrcWebDomElementSetFlexLayout", "btrcWebDomElementSetPadding",
 	"btrcWebDomElementSetPanelStyle", "btrcWebDomElementSetPanelBorder", "btrcWebDomElementSetGridLayout",
+	"btrcWebDomElementSetGridTracks", "btrcWebDomElementSetGridCell",
 	"btrcWebDomElementSetScrollSize", "btrcWebDomElementSetScrollOffset", "btrcWebDomElementSetScrollBars",
-	"btrcWebDomElementSetRange", "btrcWebDomElementSetValue",
+	"btrcWebDomElementSetRange", "btrcWebDomElementSetValue", "btrcWebDomElementSetSliderDefault",
 	"btrcWebDomElementClearOptions", "btrcWebDomElementAddOption", "btrcWebDomElementSetSelectedIndex",
-	"btrcWebDomElementSetImageRGBA", "btrcWebDomElementSetIframeSrcDoc", "btrcWebDomElementPostIframeMessage"
+	"btrcWebDomElementSetImageRGBA", "btrcWebDomElementSetIframeSrcDoc", "btrcWebDomElementSetIframeAllowedOrigins",
+	"btrcWebDomElementPostIframeMessage"
 ]
 read-only-borrows = [
 	"btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text", "btrcWebDomElementSetPlaceholder.placeholder",
-	"btrcWebDomElementSetTooltip.tooltip", "btrcWebDomElementSetAccessibilityLabel.label", "btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
+	"btrcWebDomElementSetTooltip.tooltip", "btrcWebDomElementSetAccessibilityLabel.label",
+	"btrcWebDomElementSetButtonSymbol.symbolName", "btrcWebDomElementSetButtonSymbol.svgMarkup",
+	"btrcWebDomElementSetGridTracks.columnTemplate", "btrcWebDomElementSetGridTracks.rowTemplate",
+	"btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
 	"btrcWebDomElementSetImageRGBA.pixels", "btrcWebDomElementSetIframeSrcDoc.htmlDocument",
+	"btrcWebDomElementSetIframeAllowedOrigins.packedOrigins",
 	"btrcWebDomElementPostIframeMessage.json"
 ]
 os = ["web"]
@@ -1725,8 +1742,9 @@ symbols = [
 	"btrcWebDomDevicePixelRatio", "btrcWebDomElementSetRect", "btrcWebDomCanvasCreate",
 	"btrcWebDomCanvasSelector", "btrcWebDomCanvasSetPixelSize", "btrcWebDomCanvasPixelWidth",
 	"btrcWebDomCanvasPixelHeight", "btrcWebDomCanvasConfigureWebGPU", "btrcWebDomCanvasIsWebGPUReady",
-	"btrcWebDomCanvasSupportsHDR"
+	"btrcWebDomCanvasSupportsHDR", "btrcWebDomCanvasClearRGBA", "btrcWebDomCanvasPresentRGBA"
 ]
+read-only-borrows = ["btrcWebDomCanvasPresentRGBA.pixels"]
 os = ["web"]
 
 [[native.bindings]]
@@ -1740,7 +1758,8 @@ symbols = [
 	"btrcWebDomElementAppendChild", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
 	"btrcWebDomElementSetVisible", "btrcWebDomElementSetText", "btrcWebDomAlert", "btrcWebDomConfirm",
 	"btrcWebDomWindowPresentSheet", "btrcWebDomWindowDismissSheet", "btrcWebDomWindowIsSheet",
-	"btrcWebDomWindowSetAppearance", "btrcWebDomCaptureElement", "btrcWebDomFreePixels"
+	"btrcWebDomWindowSetAppearance", "btrcWebDomWindowSetDisplayFrameActive", "btrcWebDomWindowRefreshRateMillihertz",
+	"btrcWebDomCaptureElement", "btrcWebDomFreePixels"
 ]
 read-only-borrows = [
 	"btrcWebDomSetDocumentTitle.title", "btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text",
@@ -1824,14 +1843,16 @@ symbols = [
 	"BTRC_WEB_DOM_EVENT_FOCUS_GAINED", "BTRC_WEB_DOM_EVENT_FOCUS_LOST", "BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED",
 	"BTRC_WEB_DOM_EVENT_MENU_CHOSEN", "BTRC_WEB_DOM_EVENT_MENU_DISMISSED",
 	"BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE", "BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE",
+	"BTRC_WEB_DOM_EVENT_DISPLAY_FRAME", "BTRC_WEB_DOM_EVENT_MAGNIFY", "BTRC_WEB_DOM_EVENT_TOUCH", "BTRC_WEB_DOM_EVENT_SLIDER_RESET",
 	"BTRC_WEB_DOM_PICKER_PENDING", "BTRC_WEB_DOM_PICKER_SELECTED", "BTRC_WEB_DOM_PICKER_CANCELLED",
 	"BTRC_WEB_DOM_PICKER_FAILED", "BTRC_WEB_DOM_PICKER_UNAVAILABLE",
 	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
 	"btrcWebDomRequestWake", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
-	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomPollEvent",
+	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomClipboardHasText", "btrcWebDomPollEvent",
 	"btrcWebDomEventTarget", "btrcWebDomEventX", "btrcWebDomEventY", "btrcWebDomEventDeltaX",
 	"btrcWebDomEventDeltaY", "btrcWebDomEventButton", "btrcWebDomEventKey", "btrcWebDomEventModifiers",
 	"btrcWebDomEventValue", "btrcWebDomEventIntData", "btrcWebDomEventText",
+	"btrcWebDomEventTimestampNs", "btrcWebDomEventTargetTimestampNs", "btrcWebDomEventSequence",
 	"btrcWebDomMenuCreate", "btrcWebDomMenuAddItem", "btrcWebDomMenuInstallBar",
 	"btrcWebDomMenuShowContext", "btrcWebDomMenuDestroy", "btrcWebDomMenuTriggerShortcut",
 	"btrcWebDomPerformStandardEdit",

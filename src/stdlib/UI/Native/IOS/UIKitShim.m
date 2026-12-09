@@ -1230,10 +1230,26 @@ static void btrcUIKitDismissSheet(BtrcUIKitWindow* window, BOOL animated) {
 	[sheet release];
 }
 
+static void btrcUIKitStopDisplayLinkOnMain(BtrcUIKitWindow* window) {
+	if (window == nil) { return; }
+	window->displayFrameActive = NO;
+	if (window->displayLink != nil) {
+		window->displayLink.paused = YES;
+		[window->displayLink invalidate];
+		[window->displayLink release];
+		window->displayLink = nil;
+	}
+	if (window->displayLinkTarget != nil) {
+		[window->displayLinkTarget release];
+		window->displayLinkTarget = nil;
+	}
+}
+
 void btrcShimWindowDestroy(BtrcShimWindow* handle) {
 	if (handle == NULL) { return; }
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	btrcUIKitOnMain(^{
+		btrcUIKitStopDisplayLinkOnMain(window);
 		btrcUIKitControlsLeave(window);
 		btrcUIKitDismissSheet(window, NO);
 		for (BtrcUIKitSlot* slot in window->placed) {
@@ -1443,6 +1459,85 @@ long long btrcShimWindowDisplayId(BtrcShimWindow* handle) {
 		did = (long long)(uintptr_t)screen;
 	});
 	return did;
+}
+
+@interface BtrcUIKitDisplayLinkTarget : NSObject {
+@public
+	BtrcUIKitWindow* owner;
+}
+- (void)step:(CADisplayLink*)link;
+@end
+
+@implementation BtrcUIKitDisplayLinkTarget
+- (void)step:(CADisplayLink*)link {
+	BtrcUIKitWindow* window = self->owner;
+	if (window == nil || !window->displayFrameActive) { return; }
+	CFTimeInterval ts = link.timestamp;
+	CFTimeInterval targetTs = link.targetTimestamp;
+	if (!(ts > 0.0)) { ts = CACurrentMediaTime(); }
+	UIScreen* screen = btrcUIKitWindowScreen(window);
+	int refreshMhz = 60000;
+	if (screen != nil && screen.maximumFramesPerSecond > 0) {
+		refreshMhz = (int)(screen.maximumFramesPerSecond * 1000);
+	}
+	double dt = targetTs - ts;
+	if (dt >= 0.002 && dt <= 0.1) {
+		int measured = (int)llround(1000.0 / dt);
+		if (measured >= 10000 && measured <= 500000) { refreshMhz = measured; }
+	}
+	unsigned long long tsNs = ts > 0.0 ? (unsigned long long)(ts * 1000000000.0) : 0ULL;
+	unsigned long long targetNs = targetTs > ts
+		? (unsigned long long)(targetTs * 1000000000.0)
+		: (tsNs + (1000000000000ULL / (unsigned long long)(refreshMhz > 0 ? refreshMhz : 60000)));
+	CGFloat scale = screen != nil ? screen.scale : 1.0;
+	if (!(scale > 0.0)) { scale = 1.0; }
+	window->displayFrameSeq += 1ULL;
+	BtrcShimEvent ev;
+	memset(&ev, 0, sizeof ev);
+	ev.type = BTRC_SHIM_EVENT_DISPLAY_FRAME;
+	ev.window = window->identifier;
+	ev.frameTimestampNs = tsNs;
+	ev.frameTargetTimestampNs = targetNs;
+	ev.frameRefreshRateMillihertz = refreshMhz;
+	ev.frameDisplayScale = (double)scale;
+	ev.frameSequence = window->displayFrameSeq;
+	(void)btrcUIKitPush(&ev, NULL);
+}
+@end
+
+void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* handle, bool active) {
+	if (handle == NULL) { return; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		if (!active) {
+			btrcUIKitStopDisplayLinkOnMain(window);
+			return;
+		}
+		window->displayFrameActive = YES;
+		if (window->displayLink != nil) {
+			window->displayLink.paused = NO;
+			return;
+		}
+		BtrcUIKitDisplayLinkTarget* target = [[BtrcUIKitDisplayLinkTarget alloc] init];
+		target->owner = window;
+		CADisplayLink* link = [CADisplayLink displayLinkWithTarget:target selector:@selector(step:)];
+		if (link == nil) {
+			[target release];
+			return;
+		}
+#if defined(__IPHONE_15_0)
+		if (@available(iOS 15.0, *)) {
+			UIScreen* screen = btrcUIKitWindowScreen(window);
+			NSInteger maxFps = screen != nil && screen.maximumFramesPerSecond > 0 ? screen.maximumFramesPerSecond : 60;
+			float maxRate = (float)maxFps;
+			link.preferredFrameRateRange = CAFrameRateRangeMake(fminf(60.0f, maxRate), maxRate, maxRate);
+		}
+#endif
+		[link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+		link.paused = NO;
+		window->displayLinkTarget = target;
+		window->displayLink = [link retain];
+	});
 }
 
 void btrcShimWindowSetCursor(BtrcShimWindow* handle, int cursor) {

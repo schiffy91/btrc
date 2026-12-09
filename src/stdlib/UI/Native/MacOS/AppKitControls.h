@@ -14,3 +14,11 @@
 - (void)btrcSetTrackColorCustom:(BOOL)custom red:(double)red green:(double)green blue:(double)blue alpha:(double)alpha;
 - (void)btrcReplaceStaleCell;
 @end
+
+@interface NSButton (BtrcIdentity)
+- (long long)btrcObjectIdentity;
+@end
+
+@interface NSPopUpButton (BtrcSizing)
+- (double)btrcIntrinsicHeight;
+@end

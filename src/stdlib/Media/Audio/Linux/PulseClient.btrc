@@ -3,7 +3,7 @@ import Library.Media.Realtime.OwnedBuffer;
 
 import ./PulseSocket.btrc;
 
-struct PulseDeviceSpec { int channels; int rate; };
+struct PulseDeviceSpec { int channels; int rate; int bufferFrames; };
 
 class PulseJackRoutes {
 	public string sink = "";
@@ -11,6 +11,7 @@ class PulseJackRoutes {
 	public int inputChannels;
 	public int outputChannels;
 	public int rate;
+	public int bufferFrames;
 }
 
 class PulseClient {
@@ -70,6 +71,18 @@ class PulseClient {
 		return descriptor;
 	}
 
+	class int framesFromLatency(int quantumFrames, unsigned long long configuredUsec, unsigned long long currentUsec, int rate) {
+		if (quantumFrames >= 1 && quantumFrames <= 65536) { return quantumFrames; }
+		unsigned long long usec = configuredUsec > 0ULL ? configuredUsec : currentUsec;
+		if (usec > 0ULL && rate > 0) {
+			unsigned long long frames = (usec * (unsigned long long)rate + 500000ULL) / 1000000ULL;
+			if (frames < 1ULL) { return 1; }
+			if (frames > 65536ULL) { return 65536; }
+			return (int)frames;
+		}
+		return 0;
+	}
+
 	class int deviceList(int descriptor, unsigned char* storage, int capacity, bool capture, string wanted, struct PulseDeviceSpec* output, PulseJackRoutes jack, long long deadline) {
 		struct PulseCursor packet = {};
 		PulseClient.begin(&packet, storage, capacity, capture ? 24u : 22u, 4u);
@@ -85,14 +98,23 @@ class PulseClient {
 			PulseWire.take32(&packet);
 			PulseWire.counted(&packet, 'v', 4); PulseWire.takeBoolean(&packet);
 			PulseWire.take32(&packet); PulseWire.stringStart(&packet);
-			PulseWire.usec(&packet); PulseWire.stringStart(&packet); PulseWire.take32(&packet);
-			bool hosted = PulseWire.jackProperties(&packet); PulseWire.usec(&packet);
+			unsigned long long latencyUsec = PulseWire.takeUsec(&packet); PulseWire.stringStart(&packet); PulseWire.take32(&packet);
+			bool hosted = false; int quantumFrames = 0; int propRate = 0;
+			PulseWire.inspectProperties(&packet, &hosted, &quantumFrames, &propRate);
+			unsigned long long configuredUsec = PulseWire.takeUsec(&packet);
+			int negotiatedRate = rate > 0 ? rate : propRate;
+			int negotiatedFrames = PulseClient.framesFromLatency(quantumFrames, configuredUsec, latencyUsec, negotiatedRate);
 			if (!packet.failed && hosted && !name.isEmpty() && name.length <= 511) {
 				if (capture && jack.source.isEmpty()) { jack.source = name; jack.inputChannels = channels; }
 				if (!capture && jack.sink.isEmpty()) { jack.sink = name; jack.outputChannels = channels; }
-				jack.rate = rate;
+				if (negotiatedRate > 0) { jack.rate = negotiatedRate; }
+				if (negotiatedFrames > 0) { jack.bufferFrames = negotiatedFrames; }
 			}
-			if (!packet.failed && name == wanted) { output->rate = rate; output->channels = channels; }
+			if (!packet.failed && name == wanted) {
+				output->rate = negotiatedRate;
+				output->channels = channels;
+				output->bufferFrames = negotiatedFrames;
+			}
 		}
 		return packet.failed ? -EPROTO : 0;
 	}

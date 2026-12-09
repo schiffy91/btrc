@@ -5,6 +5,8 @@ import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IView;
+import Library.UI.Native.DisplayFrameRegistration;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.AppKitEvents;
@@ -21,6 +23,7 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 	public bool closed = false;
 	public bool closeRequested = false;
 	public bool interceptClose = false;
+	public bool screenChanged = false;
 	private MacOSRunLoopSignal? _signal;
 	private MacOSViewContext? _context;
 	private IMacOSWindowResizeTarget? _resizeTarget = null;
@@ -81,7 +84,7 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 
 	public void windowDidChangeOcclusionState(NSNotification notification) { self.captured(); }
 
-	public void windowDidChangeScreen(NSNotification notification) { self.captured(); }
+	public void windowDidChangeScreen(NSNotification notification) { self.screenChanged = true; self.captured(); }
 }
 
 class MacOSWindowKeys implements IAppKitEventMonitor {
@@ -208,7 +211,9 @@ interface IMacOSWindow extends IWindow {
 
 /* Main-thread native window owner. attachRoot is the only mounting path: the
  * attached root transfers its subtree's lifecycle to the window. */
-class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSettlement, IMacOSWindowResizeTarget {
+class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSettlement, IMacOSWindowResizeTarget, IDisplayFrameLifecycle {
+	private MacOSRunLoopSignal? _signal;
+	private IScopeRetirer? _scopeRetirer;
 	private MacOSViewContext? _viewContext;
 	private ControlEventQueue? _semantic;
 	private bool _rootStateAttached = false;
@@ -240,11 +245,16 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	private bool _quitHeld = false;
 	private bool _quitHoldCancelled = false;
 	private NSWindow? _sheetParent = null;
+	private CallbackScope? _ownedScope = null;
+	private Vector<DisplayFrameRegistration> _displayFrameHandlers = [];
+	private bool _displayFrameActive = false;
 
-	public MacOSWindow(string title, double width, double height, MacOSRunLoopSignal? signal = null, MacOSViewContext? context = null) {
+	public MacOSWindow(string title, double width, double height, MacOSRunLoopSignal? signal = null, MacOSViewContext? context = null, IScopeRetirer? scopeRetirer = null) {
 		self._window = null;
 		self.requireMainThread();
 		self.requireSize(width, height);
+		self._signal = signal;
+		self._scopeRetirer = scopeRetirer;
 		self._viewContext = context; if (context != null) { self._semantic = context.createQueue(); }
 		self._events = MacOSWindowEvents(signal, context);
 		self._callbacks = CallbackScope();
@@ -561,9 +571,62 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		if (self._viewContext != null && self._viewContext.treeMutationActive()) { return; }
 		if (self._window != null && self._events.closed) { self.close(); }
 		else {
+			if (self._events.screenChanged) {
+				self._events.screenChanged = false;
+				var screenWindow = self._window;
+				if (screenWindow != null && self._displayFrameActive) { screenWindow.btrcRefreshDisplayFrameScreen(); }
+			}
 			if (self._events.closeRequested) { self._events.closeRequested = false; if (self._window != null && !self._closing) { self.requestClose(WINDOW_CLOSE_NATIVE_REQUEST); } }
 			self.refreshViewState();
+			self.dispatchDisplayFrame();
 		}
+	}
+
+	private bool hasOpenDisplayFrameHandlers() {
+		for reg in self._displayFrameHandlers {
+			if (reg.isOpen()) { return true; }
+		}
+		return false;
+	}
+
+	private void syncDisplayFrameLink() {
+		var window = self._window;
+		if (window == null) { return; }
+		bool shouldRun = self.isOpen() && self._displayFrameActive && self.hasOpenDisplayFrameHandlers();
+		if (shouldRun) {
+			NSString? wakeName = self._signal != null ? self._signal.notificationName() : null;
+			window.btrcSetDisplayFrameActive(true, wakeName);
+		} else {
+			window.btrcSetDisplayFrameActive(false, null);
+		}
+	}
+
+	public void displayFrameHandlersChanged() {
+		self.requireMainThread();
+		self.syncDisplayFrameLink();
+	}
+
+	private void dispatchDisplayFrame() {
+		var window = self._window;
+		if (window == null || !self.isOpen()) { return; }
+		if (!window.btrcTakeDisplayFrame()) { return; }
+		if (!self._displayFrameActive) { return; }
+		var event = DisplayFrameEvent(window.btrcDisplayFrameTimestampNs(), window.btrcDisplayFrameTargetTimestampNs(), window.btrcDisplayFrameRefreshRateMillihertz(), window.btrcDisplayFrameDisplayScale(), window.btrcDisplayFrameSequence());
+		Vector<DisplayFrameRegistration> snapshot = [];
+		for (int i = self._displayFrameHandlers.length - 1; i >= 0; i--) {
+			var reg = self._displayFrameHandlers.get(i);
+			if (!reg.isOpen()) {
+				if (reg.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._displayFrameHandlers.remove(i); }
+				continue;
+			}
+			snapshot.push(reg);
+		}
+		for (int i = snapshot.length - 1; i >= 0; i--) {
+			if (!self.isOpen() || !self._displayFrameActive) { break; }
+			var reg = snapshot.get(i);
+			if (reg.isOpen()) { reg.invoke(event); }
+		}
+		self.syncDisplayFrameLink();
 	}
 
 	public IView? root() { self.requireMainThread(); return self._root; }
@@ -733,6 +796,46 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		return registration;
 	}
 
+	public CallbackScope scope() {
+		self.nativeWindow();
+		var existing = self._ownedScope;
+		if (existing != null) { return existing; }
+		var created = CallbackScope();
+		self._ownedScope = created;
+		return created;
+	}
+
+	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {
+		self.nativeWindow();
+		if (handler == null || owner == null) { throw "Window display-frame handler and owner are required"; }
+		var registration = DisplayFrameRegistration(self, handler);
+		try {
+			owner.track(registration);
+			self._callbacks.track(registration);
+		} catch (string error) {
+			registration.cancel();
+			throw error;
+		}
+		self._displayFrameHandlers.push(registration);
+		self.syncDisplayFrameLink();
+		return registration;
+	}
+
+	public void setDisplayFrameActive(bool active) {
+		self.nativeWindow();
+		if (self._displayFrameActive == active) {
+			if (active) { self.syncDisplayFrameLink(); }
+			return;
+		}
+		self._displayFrameActive = active;
+		self.syncDisplayFrameLink();
+	}
+
+	public bool isDisplayFrameActive() {
+		self.requireMainThread();
+		return self.isOpen() && self._displayFrameActive;
+	}
+
 	public void setMinimumContentSize(double width, double height) {
 		self.requireSize(width, height);
 		var window = self.mutationWindow();
@@ -801,6 +904,15 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		if (self._mutating) { throw "Window root mutation is already active"; }
 		if (!self._closing) {
 			self._closing = true; self._events.interceptClose = false; self._events.clearResizeTarget();
+			self._displayFrameActive = false;
+			window.btrcSetDisplayFrameActive(false, null);
+			var ownedScope = self._ownedScope;
+			self._ownedScope = null;
+			if (ownedScope != null) {
+				var retirer = self._scopeRetirer;
+				if (retirer != null) { retirer.retireScope(ownedScope); }
+				else { ownedScope.cancel(); }
+			}
 			if (self._transaction != null) { self._transaction.resolve(WINDOW_CLOSE_OWNER_LOST); self._transaction = null; }
 			self.refreshViewState();
 			// Programmatic close may precede native close by an asynchronous
@@ -837,6 +949,8 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 				if (result == CALLBACK_CANCELLATION_COMPLETE) { self._root = null; }
 			}
 			if (result == CALLBACK_CANCELLATION_COMPLETE) {
+				self._displayFrameHandlers.clear();
+				window.btrcSetDisplayFrameActive(false, null);
 				var sheetParent = self._sheetParent;
 				if (sheetParent != null) {
 					sheetParent.btrcEndSheet(window);

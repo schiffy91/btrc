@@ -70,6 +70,11 @@ struct BtrcShimWindow {
 	BtrcWinHole* holes;
 	int holeCount;
 	int holeCapacity;
+	/* Demand-driven DWM vblank display-link worker state. */
+	bool displayFrameActive;
+	HANDLE displayThread;
+	HANDLE displayStopEvent;
+	unsigned long long displayFrameSeq;
 };
 
 void btrcWinFail(const char* message);

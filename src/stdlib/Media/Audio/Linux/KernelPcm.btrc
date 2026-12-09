@@ -30,6 +30,25 @@ class KernelPcm {
 		return 0;
 	}
 
+	/* Refine the hardware constraint space to query an exact hardware-supported
+	 * rate and period near the driver's preferred operating point, avoiding
+	 * fabricated values that fall in hardware rate or period holes. */
+	class void probeNegotiated(int descriptor, int channels, int rateMin, int rateMax, int periodMin, int periodMax, int* negotiatedRate, int* negotiatedPeriod) {
+		int preferredChannels = channels >= 2 ? 2 : (channels > 0 ? channels : 1);
+		int targetRate = rateMin == rateMax ? rateMin : (48000 >= rateMin && 48000 <= rateMax ? 48000 : (44100 >= rateMin && 44100 <= rateMax ? 44100 : rateMin));
+		int lowRate = KernelPcm.rateBound(descriptor, preferredChannels, targetRate, false);
+		int highRate = KernelPcm.rateBound(descriptor, preferredChannels, targetRate, true);
+		int resolvedRate = KernelPcm.closest(lowRate, highRate, targetRate);
+		if (resolvedRate < rateMin || resolvedRate > rateMax) { resolvedRate = rateMin; }
+		int targetPeriod = periodMin == periodMax ? periodMin : (256 >= periodMin && 256 <= periodMax ? 256 : periodMin);
+		int lowPeriod = KernelPcm.periodBound(descriptor, preferredChannels, resolvedRate, targetPeriod, false);
+		int highPeriod = KernelPcm.periodBound(descriptor, preferredChannels, resolvedRate, targetPeriod, true);
+		int resolvedPeriod = KernelPcm.closest(lowPeriod, highPeriod, targetPeriod);
+		if (resolvedPeriod < periodMin || resolvedPeriod > periodMax) { resolvedPeriod = periodMin; }
+		if (negotiatedRate != null) { *negotiatedRate = resolvedRate; }
+		if (negotiatedPeriod != null) { *negotiatedPeriod = resolvedPeriod; }
+	}
+
 	class int configure(int descriptor, bool adapt, int channels, int rate, int period, int* actualChannels, int* actualFormat) {
 		if (channels < 1 || channels > 256 || rate < 1 || period < 1 || period > 65536) { return -EINVAL; }
 		int formats[5] = {BTRC_PCM_FLOAT, BTRC_PCM_S32, BTRC_PCM_S24_PACKED, BTRC_PCM_S24, BTRC_PCM_S16};

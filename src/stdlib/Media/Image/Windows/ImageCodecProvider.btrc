@@ -133,4 +133,11 @@ class ImageCodecProvider {
 		}
 		return out;
 	}
+
+	class ForegroundMask segmentForegroundMaskWithProvenance(Image image, int dstW, int dstH) {
+		Bytes pixels = ImageCodecProvider.segmentForegroundMask(image, dstW, dstH);
+		int outW = dstW > 0 ? dstW : 0;
+		int outH = dstH > 0 ? dstH : 0;
+		return ForegroundMask(pixels, outW, outH, MASK_PROVENANCE_BORDER_HEURISTIC);
+	}
 }

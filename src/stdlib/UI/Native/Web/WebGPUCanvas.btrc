@@ -2,16 +2,23 @@
 
 import Library.Core.Math;
 import Library.Core.Text.Strings;
+import Library.GPU.GPUDevice;
 import Library.GPU.GPUReadback;
 import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.Web.WebView;
 
-/// Browser `<canvas>` element implementing `IGPUView` over WebGPU (`navigator.gpu`).
+/// Browser `<canvas>` element implementing `IGPUView` over WebGPU (`navigator.gpu`) with 2D canvas and offscreen GPU fallback.
 class WebGPUCanvas extends WebDomView implements IGPUView {
+	private GPUDevice? _device = null;
+	private GPUTexture2D? _target = null;
 	private GPUSurfaceRenderer? _renderer = null;
+	private int _targetWidth = 0;
+	private int _targetHeight = 0;
 	private CallbackScope _work = CallbackScope();
 	private bool _capture;
 	private bool _captureRequested = false;
@@ -19,10 +26,52 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 	private bool _webGPUReady = false;
 	private string _error = "";
 
-	/// Creates a `<canvas>` element sized for WebGPU rendering.
+	/// Creates a `<canvas>` element sized for WebGPU or 2D canvas rendering.
 	public WebGPUCanvas(bool capture = false) {
 		self._capture = capture;
 		self.adoptElement(btrcWebDomCanvasCreate(300.0, 150.0, capture));
+	}
+
+	private int clampChannel(double value) {
+		if (!Math.isFinite(value) || value <= 0.0) { return 0; }
+		if (value >= 1.0) { return 255; }
+		return (int)Math.roundDouble(value * 255.0);
+	}
+
+	private void releaseTargetAndRenderer() {
+		var renderer = self._renderer;
+		self._renderer = null;
+		if (renderer != null && renderer.isOpen()) { renderer.close(); }
+		var target = self._target;
+		self._target = null;
+		if (target != null && target.isOpen()) { target.close(); }
+		self._targetWidth = 0;
+		self._targetHeight = 0;
+	}
+
+	private void ensureRenderer(int width, int height) {
+		if (width <= 0 || height <= 0) { return; }
+		if (self._renderer != null && self._renderer.isOpen() && self._targetWidth == width && self._targetHeight == height) {
+			return;
+		}
+		if (!GPUDevice.isAvailable()) { return; }
+		try {
+			var device = self._device;
+			if (device == null || device.state() != GPU_DEVICE_READY) {
+				device = GPUDevice.open(false);
+				self._device = device;
+			}
+			self.releaseTargetAndRenderer();
+			var format = self._preferHDR ? GPU_FORMAT_RGBA16_FLOAT : GPU_FORMAT_RGBA8_UNORM;
+			var target = GPUTexture2D.create(device, width, height, format, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE);
+			var renderer = GPUSurfaceRenderer.offscreen(device, target, true);
+			self._target = target;
+			self._renderer = renderer;
+			self._targetWidth = width;
+			self._targetHeight = height;
+		} catch (string err) {
+			self.releaseTargetAndRenderer();
+		}
 	}
 
 	/// Returns the CSS selector identifying this `<canvas>` element (for example `#btrc-canvas-1`).
@@ -31,7 +80,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return Strings.copy((char*)btrcWebDomCanvasSelector(self.elementId()));
 	}
 
-	/// Reports whether the browser `<canvas>` WebGPU context is configured and ready.
+	/// Reports whether the browser `<canvas>` WebGPU or 2D presentation context is configured and ready.
 	public bool isWebGPUReady() {
 		self.requireOpen();
 		return self._webGPUReady && btrcWebDomCanvasIsWebGPUReady(self.elementId());
@@ -50,9 +99,12 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		if (pxWidth < 1) { pxWidth = 1; }
 		if (pxHeight < 1) { pxHeight = 1; }
 		btrcWebDomCanvasSetPixelSize(self.elementId(), pxWidth, pxHeight);
+		if (self._webGPUReady && (pxWidth != self._targetWidth || pxHeight != self._targetHeight)) {
+			self.ensureRenderer(pxWidth, pxHeight);
+		}
 	}
 
-	/// Configures or polls the HTML5 `<canvas>` WebGPU surface context.
+	/// Configures or polls the HTML5 `<canvas>` WebGPU or 2D surface context and offscreen GPU renderer.
 	public bool poll() {
 		self.requireOpen();
 		if (!self._error.isEmpty()) { return false; }
@@ -63,9 +115,10 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		bool ready = btrcWebDomCanvasConfigureWebGPU(self.elementId(), width, height, self._preferHDR);
 		self._webGPUReady = ready;
 		if (!ready) {
-			self._error = "WebGPU context is unavailable on this browser canvas";
+			self._error = "WebGPU and 2D canvas contexts are unavailable on this browser canvas";
 			return false;
 		}
+		self.ensureRenderer(width, height);
 		return true;
 	}
 
@@ -91,24 +144,40 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return btrcWebDomCanvasPixelHeight(self.elementId());
 	}
 
-	/// Returns the active GPU surface renderer bound to this canvas.
+	/// Returns the active GPU surface renderer bound to this canvas, initializing it on demand when available.
 	public GPUSurfaceRenderer frameRenderer() {
 		self.requireOpen();
+		if (self._renderer == null) {
+			self.poll();
+		}
 		var renderer = self._renderer;
-		if (renderer == null) { throw "WebGPU surface renderer is not initialized on this canvas"; }
+		if (renderer == null) { throw "WebGPU surface renderer is unavailable on this browser canvas"; }
 		return renderer;
 	}
 
-	/// Acquires a drawable frame for the canvas and refreshes its backing size.
+	/// Presents an RGBA software or readback image directly onto the HTML5 `<canvas>` surface.
+	public bool presentRGBA(Image pixels) {
+		self.requireOpen();
+		if (pixels == null || pixels.isEmpty() || pixels.data == null) { return false; }
+		return btrcWebDomCanvasPresentRGBA(self.elementId(), pixels.width, pixels.height, pixels.data);
+	}
+
+	/// Acquires a drawable frame for the canvas, clearing its 2D/WebGPU backing surface when no native GPU driver is bound.
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		self.requireOpen();
 		if (!self.isVisible() || self.pixelWidth() <= 0 || self.pixelHeight() <= 0) {
 			return GPU_SURFACE_FRAME_EMPTY;
 		}
+		if (!self._webGPUReady && !self.poll()) {
+			return GPU_SURFACE_FRAME_UNAVAILABLE;
+		}
+		if (self._renderer == null) {
+			self.ensureRenderer(self.pixelWidth(), self.pixelHeight());
+		}
+		btrcWebDomCanvasClearRGBA(self.elementId(), self.clampChannel(red), self.clampChannel(green), self.clampChannel(blue), self.clampChannel(alpha));
 		var renderer = self._renderer;
 		if (renderer == null) {
-			if (!self._webGPUReady && !self.poll()) { return GPU_SURFACE_FRAME_UNAVAILABLE; }
-			return GPU_SURFACE_FRAME_UNAVAILABLE;
+			return GPU_SURFACE_FRAME_READY;
 		}
 		if (self._capture || self._captureRequested) {
 			renderer.requestCapture();
@@ -161,12 +230,13 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return btrcWebDomCanvasSupportsHDR(self.elementId()) ? 2.0 : 1.0;
 	}
 
-	/// Releases any surface renderer before closing the `<canvas>` DOM element.
+	/// Releases any surface renderer, offscreen texture and device before closing the `<canvas>` DOM element.
 	public void closeSubtree() {
 		self._work.cancel();
-		var renderer = self._renderer;
-		self._renderer = null;
-		if (renderer != null && renderer.isOpen()) { renderer.close(); }
+		self.releaseTargetAndRenderer();
+		var device = self._device;
+		self._device = null;
+		if (device != null && device.state() == GPU_DEVICE_READY) { device.close(); }
 		self._webGPUReady = false;
 		self.closeOwnElement();
 	}
