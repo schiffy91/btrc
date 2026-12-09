@@ -1739,8 +1739,9 @@ static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame
 		/* When compute work shares the device queue with an already in-flight present,
 		 * avoid acquiring a second drawable that would block in [layer nextDrawable]
 		 * until the compute backlog drains. */
+		int unpresentedCap = maxDrawables > 0u ? (int)maxDrawables : 1;
 		bool computeBackedUp = inFlight >= 1 && devicePending > (uint64_t)inFlight;
-		bool windowServerBusy = unpresented >= cap && nowNs >= lastNs && (nowNs - lastNs) < 500000000ULL;
+		bool windowServerBusy = unpresented >= unpresentedCap && nowNs >= lastNs && (nowNs - lastNs) < 500000000ULL;
 		if (inFlight >= cap || computeBackedUp || windowServerBusy) {
 			if (c11Tel != NULL) {
 				btrcGpuTelemetryEmitAcquire(0ull, true);
