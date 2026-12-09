@@ -12,6 +12,7 @@
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -20,6 +21,7 @@
 #include <mach/mach_time.h>
 #include <mach/mach_vm.h>
 #include <math.h>
+#include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -293,6 +295,9 @@ typedef struct BtrcTelemetryState {
 	size_t gpuExecWrite;
 	uint64_t gpuErrorCount;
 
+	double nextDrawableWaitMs[BTRC_TEL_RING_CAP];
+	size_t nextDrawableWaitCount;
+	size_t nextDrawableWaitWrite;
 	uint64_t nextDrawableWaitMaxNs;
 	uint64_t drawableRetries;
 	atomic_uint_fast64_t gpuAllocatedBytes;
@@ -382,6 +387,14 @@ static void btrcTelMetalRecordNextDrawable(uint64_t waitNs, int retried) {
 		return;
 	}
 	pthread_mutex_lock(&gTel.lock);
+	double waitMs = (double)waitNs / 1e6;
+	if (isfinite(waitMs) && waitMs >= 0.0) {
+		gTel.nextDrawableWaitMs[gTel.nextDrawableWaitWrite] = waitMs;
+		gTel.nextDrawableWaitWrite = (gTel.nextDrawableWaitWrite + 1u) % BTRC_TEL_RING_CAP;
+		if (gTel.nextDrawableWaitCount < BTRC_TEL_RING_CAP) {
+			gTel.nextDrawableWaitCount++;
+		}
+	}
 	if (waitNs > gTel.nextDrawableWaitMaxNs) {
 		gTel.nextDrawableWaitMaxNs = waitNs;
 	}
@@ -809,6 +822,8 @@ void btrcTelemetryReset(void) {
 	gTel.gpuExecCount = 0u;
 	gTel.gpuExecWrite = 0u;
 	gTel.gpuErrorCount = 0ULL;
+	gTel.nextDrawableWaitCount = 0u;
+	gTel.nextDrawableWaitWrite = 0u;
 	gTel.nextDrawableWaitMaxNs = 0ULL;
 	gTel.drawableRetries = 0ULL;
 	atomic_store_explicit(&gTel.inputEventsReceived, 0ULL, memory_order_relaxed);
@@ -926,6 +941,7 @@ static double btrcTelLivePendingHitchMs(void) {
 BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 	double presentCopy[BTRC_TEL_RING_CAP];
 	double gpuExecCopy[BTRC_TEL_RING_CAP];
+	double nextDrawableWaitCopy[BTRC_TEL_RING_CAP];
 	BtrcHitchSample sampleCopy[BTRC_TEL_MAX_HITCH_SAMPLES];
 
 	double refreshHz = btrcTelQueryDisplayRefreshHz();
@@ -955,6 +971,10 @@ BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 	size_t gpuExecCount = gTel.gpuExecCount;
 	if (gpuExecCount > 0u) {
 		memcpy(gpuExecCopy, gTel.gpuExecMs, gpuExecCount * sizeof(double));
+	}
+	size_t nextDrawableWaitCount = gTel.nextDrawableWaitCount;
+	if (nextDrawableWaitCount > 0u) {
+		memcpy(nextDrawableWaitCopy, gTel.nextDrawableWaitMs, nextDrawableWaitCount * sizeof(double));
 	}
 	size_t sampleCount = gTel.hitchSampleCount;
 	size_t sampleStart = (sampleCount < BTRC_TEL_MAX_HITCH_SAMPLES) ? 0u : gTel.hitchSampleWrite;
@@ -1012,6 +1032,12 @@ BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 		gpuExecMax = gpuExecCopy[gpuExecCount - 1u];
 	}
 
+	double nextDrawableWaitP95 = 0.0;
+	if (nextDrawableWaitCount > 0u) {
+		qsort(nextDrawableWaitCopy, nextDrawableWaitCount, sizeof(double), btrcTelCompareDouble);
+		nextDrawableWaitP95 = btrcTelPercentile(nextDrawableWaitCopy, nextDrawableWaitCount, 0.95);
+	}
+
 	double physMb = 0.0;
 	double internalMb = 0.0;
 	double compressedMb = 0.0;
@@ -1036,7 +1062,7 @@ BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 		"\"frame_count\":%llu,\"frames_presented\":%llu,\"present_p50_ms\":%.4f,\"present_p95_ms\":%.4f,"
 		"\"present_p99_ms\":%.4f,\"present_max_ms\":%.4f,\"fps_avg\":%.4f,\"fps_1pct_low\":%.4f,\"fps_0_1pct_low\":%.4f,"
 		"\"dropped_vsyncs\":%llu,\"gpu_exec_p95_ms\":%.4f,\"gpu_exec_max_ms\":%.4f,"
-		"\"next_drawable_wait_max_ms\":%.4f,\"drawable_retries\":%llu,\"gpu_errors\":%llu,"
+		"\"next_drawable_wait_p95_ms\":%.4f,\"next_drawable_wait_max_ms\":%.4f,\"drawable_retries\":%llu,\"gpu_errors\":%llu,"
 		"\"input_events_received\":%llu,\"coalesce_ratio\":%.4f,"
 		"\"phys_footprint_mb\":%.4f,\"internal_mb\":%.4f,\"compressed_mb\":%.4f,\"gpu_allocated_mb\":%.4f,"
 		"\"cpu_user_ms\":%.4f,\"cpu_sys_ms\":%.4f,\"hitch_samples\":[",
@@ -1062,6 +1088,7 @@ BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 		(unsigned long long)droppedVsyncs,
 		gpuExecP95,
 		gpuExecMax,
+		nextDrawableWaitP95,
 		(double)nextDrawableWaitMaxNs / 1e6,
 		(unsigned long long)drawableRetries,
 		(unsigned long long)gpuErrors,
@@ -2161,6 +2188,7 @@ typedef struct BtrcDriverState {
 	int listenFd;
 	int wakePipe[2];
 	char socketPath[256];
+	bool isTcp;
 	BtrcDriverWakeCallback wakeCallback;
 
 	char* pendingRequest;
@@ -2177,6 +2205,7 @@ static BtrcDriverState gDriver = {
 	.listenFd = -1,
 	.wakePipe = {-1, -1},
 	.socketPath = {0},
+	.isTcp = false,
 	.wakeCallback = NULL,
 	.pendingRequest = NULL,
 	.responseJson = NULL,
@@ -2485,11 +2514,38 @@ static void* btrcDriverThreadMain(void* unused) {
 	return NULL;
 }
 
+static bool btrcDriverParseTcpEndpoint(const char* endpoint, char* outHost, size_t hostCap, uint16_t* outPort) {
+	if (endpoint == NULL || strncmp(endpoint, "tcp://", 6u) != 0) {
+		return false;
+	}
+	const char* rest = endpoint + 6u;
+	const char* colon = strrchr(rest, ':');
+	if (colon == NULL || colon == rest || colon[1] == '\0') {
+		return false;
+	}
+	size_t hostLen = (size_t)(colon - rest);
+	if (hostLen >= hostCap) {
+		return false;
+	}
+	memcpy(outHost, rest, hostLen);
+	outHost[hostLen] = '\0';
+	char* endPtr = NULL;
+	unsigned long port = strtoul(colon + 1, &endPtr, 10);
+	if (endPtr == NULL || *endPtr != '\0' || port > 65535UL) {
+		return false;
+	}
+	*outPort = (uint16_t)port;
+	return true;
+}
+
 bool btrcDriverStart(const char* socketPath, BtrcDriverWakeCallback wakeCallback) {
 	if (socketPath == NULL || socketPath[0] == '\0' || wakeCallback == NULL) {
 		return false;
 	}
-	if (strlen(socketPath) >= sizeof(((struct sockaddr_un*)0)->sun_path)) {
+	char tcpHost[128];
+	uint16_t tcpPort = 0u;
+	bool useTcp = btrcDriverParseTcpEndpoint(socketPath, tcpHost, sizeof(tcpHost), &tcpPort);
+	if (!useTcp && strlen(socketPath) >= sizeof(((struct sockaddr_un*)0)->sun_path)) {
 		return false;
 	}
 
@@ -2508,7 +2564,51 @@ bool btrcDriverStart(const char* socketPath, BtrcDriverWakeCallback wakeCallback
 	(void)fcntl(gDriver.wakePipe[0], F_SETFL, O_NONBLOCK);
 	(void)fcntl(gDriver.wakePipe[1], F_SETFL, O_NONBLOCK);
 
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	int fd = -1;
+	if (useTcp) {
+		fd = socket(AF_INET, SOCK_STREAM, 0);
+		if (fd >= 0) {
+			int one = 1;
+			(void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, (socklen_t)sizeof(one));
+			int fl = fcntl(fd, F_GETFL, 0);
+			if (fl >= 0) {
+				(void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+			}
+			struct sockaddr_in addr;
+			memset(&addr, 0, sizeof(addr));
+			addr.sin_family = AF_INET;
+			addr.sin_port = htons(tcpPort);
+			if (strcmp(tcpHost, "localhost") == 0) {
+				addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+			} else if (inet_pton(AF_INET, tcpHost, &addr.sin_addr) != 1) {
+				close(fd);
+				fd = -1;
+			}
+			if (fd >= 0 && (bind(fd, (struct sockaddr*)&addr, (socklen_t)sizeof(addr)) != 0 || listen(fd, 8) != 0)) {
+				close(fd);
+				fd = -1;
+			}
+		}
+	} else {
+		fd = socket(AF_UNIX, SOCK_STREAM, 0);
+		if (fd >= 0) {
+			int fl = fcntl(fd, F_GETFL, 0);
+			if (fl >= 0) {
+				(void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+			}
+			(void)unlink(socketPath);
+			struct sockaddr_un addr;
+			memset(&addr, 0, sizeof(addr));
+			addr.sun_family = AF_UNIX;
+			strncpy(addr.sun_path, socketPath, sizeof(addr.sun_path) - 1u);
+			if (bind(fd, (struct sockaddr*)&addr, (socklen_t)sizeof(addr)) != 0 || listen(fd, 8) != 0) {
+				close(fd);
+				fd = -1;
+			} else {
+				(void)chmod(socketPath, 0600);
+			}
+		}
+	}
 	if (fd < 0) {
 		close(gDriver.wakePipe[0]);
 		close(gDriver.wakePipe[1]);
@@ -2517,29 +2617,9 @@ bool btrcDriverStart(const char* socketPath, BtrcDriverWakeCallback wakeCallback
 		pthread_mutex_unlock(&gDriver.lock);
 		return false;
 	}
-	int fl = fcntl(fd, F_GETFL, 0);
-	if (fl >= 0) {
-		(void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
-	}
-
-	(void)unlink(socketPath);
-	struct sockaddr_un addr;
-	memset(&addr, 0, sizeof(addr));
-	addr.sun_family = AF_UNIX;
-	strncpy(addr.sun_path, socketPath, sizeof(addr.sun_path) - 1u);
-
-	if (bind(fd, (struct sockaddr*)&addr, (socklen_t)sizeof(addr)) != 0 || listen(fd, 8) != 0) {
-		close(fd);
-		close(gDriver.wakePipe[0]);
-		close(gDriver.wakePipe[1]);
-		gDriver.wakePipe[0] = -1;
-		gDriver.wakePipe[1] = -1;
-		pthread_mutex_unlock(&gDriver.lock);
-		return false;
-	}
-	(void)chmod(socketPath, 0600);
 
 	gDriver.listenFd = fd;
+	gDriver.isTcp = useTcp;
 	strncpy(gDriver.socketPath, socketPath, sizeof(gDriver.socketPath) - 1u);
 	gDriver.socketPath[sizeof(gDriver.socketPath) - 1u] = '\0';
 	gDriver.wakeCallback = wakeCallback;
@@ -2549,10 +2629,13 @@ bool btrcDriverStart(const char* socketPath, BtrcDriverWakeCallback wakeCallback
 	int err = pthread_create(&gDriver.thread, NULL, btrcDriverThreadMain, NULL);
 	if (err != 0) {
 		close(fd);
-		(void)unlink(socketPath);
+		if (!useTcp) {
+			(void)unlink(socketPath);
+		}
 		close(gDriver.wakePipe[0]);
 		close(gDriver.wakePipe[1]);
 		gDriver.listenFd = -1;
+		gDriver.isTcp = false;
 		gDriver.wakePipe[0] = -1;
 		gDriver.wakePipe[1] = -1;
 		gDriver.socketPath[0] = '\0';
@@ -2599,9 +2682,12 @@ void btrcDriverStop(void) {
 		gDriver.wakePipe[1] = -1;
 	}
 	if (gDriver.socketPath[0] != '\0') {
-		(void)unlink(gDriver.socketPath);
+		if (!gDriver.isTcp) {
+			(void)unlink(gDriver.socketPath);
+		}
 		gDriver.socketPath[0] = '\0';
 	}
+	gDriver.isTcp = false;
 	free(gDriver.pendingRequest);
 	gDriver.pendingRequest = NULL;
 	free(gDriver.responseJson);

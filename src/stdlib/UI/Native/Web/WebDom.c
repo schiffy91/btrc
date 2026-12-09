@@ -12,6 +12,8 @@
 #include "WebDom.h"
 
 #include <ctype.h>
+#include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2565,6 +2567,48 @@ EM_JS(int, btrcJsCanvasSupportsHDR, (void), {
 	return 0;
 });
 
+EM_JS(double, btrcJsWebLinearMemoryMb, (void), {
+	if (typeof HEAP8 !== "undefined" && HEAP8 && HEAP8.buffer) {
+		return HEAP8.buffer.byteLength / 1048576.0;
+	}
+	if (typeof wasmMemory !== "undefined" && wasmMemory && wasmMemory.buffer) {
+		return wasmMemory.buffer.byteLength / 1048576.0;
+	}
+	return 0.0;
+});
+
+EM_JS(void, btrcJsDriverInstall, (void), {
+	if (typeof window === "undefined") return;
+	window.__btrcDriver = {
+		send: function(jsonRpc) {
+			var text = (typeof jsonRpc === "string") ? jsonRpc : JSON.stringify(jsonRpc);
+			if (typeof Module === "undefined" || !Module._btrcWebDriverHandleJs) {
+				return JSON.stringify({ok: false, error: "btrc web driver unavailable"});
+			}
+			var te = (typeof TextEncoder !== "undefined") ? new TextEncoder() : null;
+			var bytes = te ? te.encode(text) : null;
+			var len = bytes ? bytes.length : text.length;
+			var ptr = Module._malloc(len + 1);
+			if (!ptr) return JSON.stringify({ok: false, error: "out of memory"});
+			if (bytes && typeof HEAPU8 !== "undefined") {
+				HEAPU8.set(bytes, ptr);
+				HEAPU8[ptr + len] = 0;
+			} else if (typeof stringToUTF8 === "function") {
+				stringToUTF8(text, ptr, len + 1);
+			}
+			var respPtr = Module._btrcWebDriverHandleJs(ptr);
+			Module._free(ptr);
+			return respPtr ? UTF8ToString(respPtr) : JSON.stringify({ok: false, error: "empty response"});
+		}
+	};
+});
+
+EM_JS(void, btrcJsDriverUninstall, (void), {
+	if (typeof window !== "undefined" && window.__btrcDriver) {
+		delete window.__btrcDriver;
+	}
+});
+
 #else /* !__EMSCRIPTEN__ : host C11 deterministic bitmap text rasterizer & software compositor */
 
 static int btrcWebDomCeilPositive(double value) {
@@ -3111,6 +3155,8 @@ bool btrcWebDomInit(void) {
 }
 
 void btrcWebDomShutdown(void) {
+	btrcWebDriverStop();
+	(void)btrcWebUiDrainDestructors(1024);
 	btrcWebDomCaptureClearLayers();
 	for (int id = 1; id < BTRC_WEB_DOM_MAX_MENUS; id++) {
 		if (gWebDomState.menus[id].active) {
@@ -3407,6 +3453,7 @@ bool btrcWebDomPushDisplayFrame(
 	record->targetTimestampNs = targetTimestampNs;
 	record->sequence = sequence;
 	gWebDomState.eventCount++;
+	btrcWebTelemetryRecordRafFrame(timestampNs, 0.0, record->intData);
 	return true;
 }
 
@@ -4895,6 +4942,10 @@ bool btrcWebDomPushEvent(
 	record->sequence = 0ULL;
 	btrcWebDomCopyString(record->text, sizeof(record->text), text);
 	gWebDomState.eventCount++;
+	if ((kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_INPUT) ||
+	    kind == BTRC_WEB_DOM_EVENT_MAGNIFY || kind == BTRC_WEB_DOM_EVENT_TOUCH) {
+		btrcWebTelemetryRecordInputEvent(1ULL);
+	}
 	return true;
 }
 
@@ -5063,9 +5114,1276 @@ bool btrcWebDomCanvasPresentRGBA(int elementId, int width, int height, const uns
 	node->imagePixelBytes = byteCount;
 	node->pixelWidth = width;
 	node->pixelHeight = height;
+	btrcWebTelemetryRecordGpuMemory((uint64_t)byteCount);
 #ifdef __EMSCRIPTEN__
 	return btrcJsCanvasPresentRGBA(elementId, width, height, pixels) != 0;
 #else
 	return true;
 #endif
+}
+
+/* ================================================================== */
+/* Web Telemetry, App-Driver (window.__btrcDriver) & @ui Destructors   */
+/* ================================================================== */
+
+#define BTRC_WEB_TEL_RING_CAP 2048u
+#define BTRC_WEB_TEL_MAX_HITCH_SAMPLES 16u
+#define BTRC_WEB_UI_DESTROY_CAP 1024u
+
+typedef struct BtrcWebJsonBuf {
+	char* data;
+	size_t len;
+	size_t cap;
+	bool failed;
+} BtrcWebJsonBuf;
+
+static void btrcWebJsonInit(BtrcWebJsonBuf* buf, size_t initialCap) {
+	buf->cap = initialCap > 64u ? initialCap : 64u;
+	buf->data = (char*)malloc(buf->cap);
+	buf->len = 0u;
+	buf->failed = (buf->data == NULL);
+	if (buf->data != NULL) {
+		buf->data[0] = '\0';
+	}
+}
+
+static bool btrcWebJsonReserve(BtrcWebJsonBuf* buf, size_t extra) {
+	if (buf->failed) {
+		return false;
+	}
+	if (buf->len + extra + 1u <= buf->cap) {
+		return true;
+	}
+	size_t nextCap = buf->cap;
+	while (nextCap < buf->len + extra + 1u) {
+		if (nextCap > ((size_t)1u << 26)) {
+			buf->failed = true;
+			return false;
+		}
+		nextCap *= 2u;
+	}
+	char* grown = (char*)realloc(buf->data, nextCap);
+	if (grown == NULL) {
+		buf->failed = true;
+		return false;
+	}
+	buf->data = grown;
+	buf->cap = nextCap;
+	return true;
+}
+
+static void btrcWebJsonAppendRaw(BtrcWebJsonBuf* buf, const char* text, size_t count) {
+	if (!btrcWebJsonReserve(buf, count)) {
+		return;
+	}
+	memcpy(buf->data + buf->len, text, count);
+	buf->len += count;
+	buf->data[buf->len] = '\0';
+}
+
+static void btrcWebJsonAppendStr(BtrcWebJsonBuf* buf, const char* text) {
+	if (text == NULL) {
+		return;
+	}
+	btrcWebJsonAppendRaw(buf, text, strlen(text));
+}
+
+static void btrcWebJsonAppendFmt(BtrcWebJsonBuf* buf, const char* fmt, ...) {
+	va_list args;
+	va_start(args, fmt);
+	va_list copy;
+	va_copy(copy, args);
+	int needed = vsnprintf(NULL, 0, fmt, args);
+	va_end(args);
+	if (needed < 0) {
+		va_end(copy);
+		buf->failed = true;
+		return;
+	}
+	if (!btrcWebJsonReserve(buf, (size_t)needed)) {
+		va_end(copy);
+		return;
+	}
+	(void)vsnprintf(buf->data + buf->len, (size_t)needed + 1u, fmt, copy);
+	va_end(copy);
+	buf->len += (size_t)needed;
+}
+
+static void btrcWebJsonAppendEscaped(BtrcWebJsonBuf* buf, const char* text) {
+	btrcWebJsonAppendRaw(buf, "\"", 1u);
+	if (text != NULL) {
+		for (const unsigned char* p = (const unsigned char*)text; *p != '\0'; p++) {
+			unsigned char c = *p;
+			if (c == '"') {
+				btrcWebJsonAppendRaw(buf, "\\\"", 2u);
+			} else if (c == '\\') {
+				btrcWebJsonAppendRaw(buf, "\\\\", 2u);
+			} else if (c == '\b') {
+				btrcWebJsonAppendRaw(buf, "\\b", 2u);
+			} else if (c == '\f') {
+				btrcWebJsonAppendRaw(buf, "\\f", 2u);
+			} else if (c == '\n') {
+				btrcWebJsonAppendRaw(buf, "\\n", 2u);
+			} else if (c == '\r') {
+				btrcWebJsonAppendRaw(buf, "\\r", 2u);
+			} else if (c == '\t') {
+				btrcWebJsonAppendRaw(buf, "\\t", 2u);
+			} else if (c < 0x20u) {
+				btrcWebJsonAppendFmt(buf, "\\u%04x", (unsigned int)c);
+			} else {
+				char ch = (char)c;
+				btrcWebJsonAppendRaw(buf, &ch, 1u);
+			}
+		}
+	}
+	btrcWebJsonAppendRaw(buf, "\"", 1u);
+}
+
+typedef struct BtrcWebHitchSample {
+	double timestampMs;
+	double durationMs;
+	char label[96];
+} BtrcWebHitchSample;
+
+typedef struct BtrcWebTelemetryState {
+	bool running;
+	uint64_t startNs;
+	uint64_t lastRafNs;
+	double displayRefreshHz;
+
+	uint64_t hitches16Ms;
+	uint64_t hitches33Ms;
+	uint64_t hitches100Ms;
+	uint64_t hitches500Ms;
+	double maxHitchMs;
+	BtrcWebHitchSample hitchSamples[BTRC_WEB_TEL_MAX_HITCH_SAMPLES];
+	size_t hitchSampleCount;
+	size_t hitchSampleWrite;
+
+	double presentIntervalsMs[BTRC_WEB_TEL_RING_CAP];
+	size_t presentCount;
+	size_t presentWrite;
+	double lastPresentedSec;
+	uint64_t frameCount;
+	uint64_t droppedVsyncs;
+
+	double gpuExecMs[BTRC_WEB_TEL_RING_CAP];
+	size_t gpuExecCount;
+	size_t gpuExecWrite;
+	uint64_t gpuErrorCount;
+
+	double nextDrawableWaitMs[BTRC_WEB_TEL_RING_CAP];
+	size_t nextDrawableWaitCount;
+	size_t nextDrawableWaitWrite;
+	uint64_t nextDrawableWaitMaxNs;
+	uint64_t drawableRetries;
+
+	uint64_t gpuAllocatedBytes;
+	uint64_t inputEventsReceived;
+	char* snapshotBuf;
+} BtrcWebTelemetryState;
+
+static BtrcWebTelemetryState gWebTel = {
+	false, 0ULL, 0ULL, 60.0,
+	0ULL, 0ULL, 0ULL, 0ULL, 0.0,
+	{{0.0, 0.0, {0}}}, 0u, 0u,
+	{0.0}, 0u, 0u, 0.0, 0ULL, 0ULL,
+	{0.0}, 0u, 0u, 0ULL,
+	{0.0}, 0u, 0u, 0ULL, 0ULL,
+	0ULL, 0ULL, NULL
+};
+
+static int btrcWebTelCmpDouble(const void* a, const void* b) {
+	double da = *(const double*)a;
+	double db = *(const double*)b;
+	if (da < db) {
+		return -1;
+	}
+	if (da > db) {
+		return 1;
+	}
+	return 0;
+}
+
+static double btrcWebTelPercentile(const double* sorted, size_t n, double q) {
+	if (n == 0u) {
+		return 0.0;
+	}
+	if (q <= 0.0) {
+		return sorted[0];
+	}
+	if (q >= 1.0) {
+		return sorted[n - 1u];
+	}
+	double pos = ceil((double)n * q) - 1.0;
+	size_t idx = pos < 0.0 ? 0u : (size_t)pos;
+	if (idx >= n) {
+		idx = n - 1u;
+	}
+	return sorted[idx];
+}
+
+static double btrcWebTelLowTailFps(const double* sorted, size_t n, double tailFraction) {
+	if (n == 0u) {
+		return 0.0;
+	}
+	size_t tailCount = (size_t)ceil((double)n * tailFraction);
+	if (tailCount < 1u) {
+		tailCount = 1u;
+	}
+	if (tailCount > n) {
+		tailCount = n;
+	}
+	double sum = 0.0;
+	for (size_t i = n - tailCount; i < n; i++) {
+		sum += sorted[i];
+	}
+	double meanMs = sum / (double)tailCount;
+	return meanMs > 1e-6 ? (1000.0 / meanMs) : 0.0;
+}
+
+static void btrcWebTelRecordHitch(double delayMs, const char* label) {
+	if (!isfinite(delayMs) || delayMs < 0.0) {
+		return;
+	}
+	if (delayMs > gWebTel.maxHitchMs) {
+		gWebTel.maxHitchMs = delayMs;
+	}
+	if (delayMs >= 16.67) {
+		gWebTel.hitches16Ms++;
+	}
+	if (delayMs >= 33.33) {
+		gWebTel.hitches33Ms++;
+	}
+	if (delayMs >= 100.0) {
+		gWebTel.hitches100Ms++;
+		BtrcWebHitchSample sample;
+		memset(&sample, 0, sizeof(sample));
+		uint64_t nowNs = btrcWebDomMonotonicNowNs();
+		sample.timestampMs = nowNs >= gWebTel.startNs ? (double)(nowNs - gWebTel.startNs) / 1e6 : 0.0;
+		sample.durationMs = delayMs;
+		btrcWebDomCopyString(sample.label, sizeof(sample.label), label != NULL ? label : "requestAnimationFrame");
+		gWebTel.hitchSamples[gWebTel.hitchSampleWrite] = sample;
+		gWebTel.hitchSampleWrite = (gWebTel.hitchSampleWrite + 1u) % BTRC_WEB_TEL_MAX_HITCH_SAMPLES;
+		if (gWebTel.hitchSampleCount < BTRC_WEB_TEL_MAX_HITCH_SAMPLES) {
+			gWebTel.hitchSampleCount++;
+		}
+	}
+	if (delayMs >= 500.0) {
+		gWebTel.hitches500Ms++;
+	}
+}
+
+bool btrcWebTelemetryStart(void) {
+	if (!gWebTel.running) {
+		gWebTel.startNs = btrcWebDomMonotonicNowNs();
+		gWebTel.lastRafNs = 0ULL;
+		if (gWebTel.displayRefreshHz <= 0.0) {
+			gWebTel.displayRefreshHz = 60.0;
+		}
+		gWebTel.running = true;
+	}
+	return true;
+}
+
+void btrcWebTelemetryStop(void) {
+	gWebTel.running = false;
+}
+
+bool btrcWebTelemetryIsRunning(void) {
+	return gWebTel.running;
+}
+
+void btrcWebTelemetryReset(void) {
+	gWebTel.startNs = btrcWebDomMonotonicNowNs();
+	gWebTel.lastRafNs = 0ULL;
+	gWebTel.hitches16Ms = 0ULL;
+	gWebTel.hitches33Ms = 0ULL;
+	gWebTel.hitches100Ms = 0ULL;
+	gWebTel.hitches500Ms = 0ULL;
+	gWebTel.maxHitchMs = 0.0;
+	gWebTel.hitchSampleCount = 0u;
+	gWebTel.hitchSampleWrite = 0u;
+	gWebTel.presentCount = 0u;
+	gWebTel.presentWrite = 0u;
+	gWebTel.lastPresentedSec = 0.0;
+	gWebTel.frameCount = 0ULL;
+	gWebTel.droppedVsyncs = 0ULL;
+	gWebTel.gpuExecCount = 0u;
+	gWebTel.gpuExecWrite = 0u;
+	gWebTel.gpuErrorCount = 0ULL;
+	gWebTel.nextDrawableWaitCount = 0u;
+	gWebTel.nextDrawableWaitWrite = 0u;
+	gWebTel.nextDrawableWaitMaxNs = 0ULL;
+	gWebTel.drawableRetries = 0ULL;
+	gWebTel.inputEventsReceived = 0ULL;
+	if (gWebTel.displayRefreshHz <= 0.0) {
+		gWebTel.displayRefreshHz = 60.0;
+	}
+}
+
+void btrcWebTelemetryRecordInputEvent(uint64_t count) {
+	if (!gWebTel.running || count == 0ULL) {
+		return;
+	}
+	gWebTel.inputEventsReceived += count;
+}
+
+void btrcWebTelemetryUpdateDisplayRefresh(double hz) {
+	if (!isfinite(hz) || hz <= 0.0) {
+		return;
+	}
+	gWebTel.displayRefreshHz = hz;
+}
+
+void btrcWebTelemetryRecordRafFrame(uint64_t timestampNs, double intervalMs, int refreshRateMillihertz) {
+	if (refreshRateMillihertz > 0) {
+		gWebTel.displayRefreshHz = (double)refreshRateMillihertz / 1000.0;
+	}
+	if (!gWebTel.running) {
+		return;
+	}
+	double deltaMs = intervalMs;
+	uint64_t tsNs = timestampNs > 0ULL ? timestampNs : btrcWebDomMonotonicNowNs();
+	if (deltaMs <= 0.0 && gWebTel.lastRafNs > 0ULL && tsNs >= gWebTel.lastRafNs) {
+		deltaMs = (double)(tsNs - gWebTel.lastRafNs) / 1e6;
+	}
+	gWebTel.lastRafNs = tsNs;
+	if (deltaMs > 0.0 && deltaMs < 60000.0) {
+		if (refreshRateMillihertz <= 0 && deltaMs >= 4.0 && deltaMs <= 34.0) {
+			double measuredHz = 1000.0 / deltaMs;
+			gWebTel.displayRefreshHz = gWebTel.displayRefreshHz * 0.85 + measuredHz * 0.15;
+		}
+		double hz = gWebTel.displayRefreshHz > 0.0 ? gWebTel.displayRefreshHz : 60.0;
+		double budgetMs = 1000.0 / hz;
+		if (deltaMs > budgetMs + 1.0) {
+			btrcWebTelRecordHitch(deltaMs, "requestAnimationFrame");
+		}
+	}
+}
+
+void btrcWebTelemetryRecordGpuAcquire(uint64_t waitNs, bool retried) {
+	if (!gWebTel.running) {
+		return;
+	}
+	double waitMs = (double)waitNs / 1e6;
+	if (isfinite(waitMs) && waitMs >= 0.0) {
+		gWebTel.nextDrawableWaitMs[gWebTel.nextDrawableWaitWrite] = waitMs;
+		gWebTel.nextDrawableWaitWrite = (gWebTel.nextDrawableWaitWrite + 1u) % BTRC_WEB_TEL_RING_CAP;
+		if (gWebTel.nextDrawableWaitCount < BTRC_WEB_TEL_RING_CAP) {
+			gWebTel.nextDrawableWaitCount++;
+		}
+	}
+	if (waitNs > gWebTel.nextDrawableWaitMaxNs) {
+		gWebTel.nextDrawableWaitMaxNs = waitNs;
+	}
+	if (retried) {
+		gWebTel.drawableRetries++;
+	}
+}
+
+void btrcWebTelemetryRecordGpuPresent(double presentedTimeSec) {
+	if (!gWebTel.running) {
+		return;
+	}
+	double tSec = (isfinite(presentedTimeSec) && presentedTimeSec > 0.0)
+		? presentedTimeSec
+		: ((double)btrcWebDomMonotonicNowNs() / 1e9);
+	gWebTel.frameCount++;
+	if (gWebTel.lastPresentedSec > 0.0 && tSec >= gWebTel.lastPresentedSec) {
+		double intervalMs = (tSec - gWebTel.lastPresentedSec) * 1000.0;
+		if (isfinite(intervalMs) && intervalMs >= 0.0 && intervalMs < 60000.0) {
+			gWebTel.presentIntervalsMs[gWebTel.presentWrite] = intervalMs;
+			gWebTel.presentWrite = (gWebTel.presentWrite + 1u) % BTRC_WEB_TEL_RING_CAP;
+			if (gWebTel.presentCount < BTRC_WEB_TEL_RING_CAP) {
+				gWebTel.presentCount++;
+			}
+			double hz = gWebTel.displayRefreshHz > 0.0 ? gWebTel.displayRefreshHz : 60.0;
+			double vsyncBudgetMs = (1000.0 / hz) + 1.0;
+			if (intervalMs > vsyncBudgetMs) {
+				gWebTel.droppedVsyncs++;
+			}
+		}
+	}
+	gWebTel.lastPresentedSec = tSec;
+}
+
+void btrcWebTelemetryRecordGpuExecution(double gpuExecMs, bool hadError) {
+	if (!gWebTel.running) {
+		return;
+	}
+	if (hadError) {
+		gWebTel.gpuErrorCount++;
+	}
+	if (isfinite(gpuExecMs) && gpuExecMs >= 0.0) {
+		gWebTel.gpuExecMs[gWebTel.gpuExecWrite] = gpuExecMs;
+		gWebTel.gpuExecWrite = (gWebTel.gpuExecWrite + 1u) % BTRC_WEB_TEL_RING_CAP;
+		if (gWebTel.gpuExecCount < BTRC_WEB_TEL_RING_CAP) {
+			gWebTel.gpuExecCount++;
+		}
+	}
+}
+
+void btrcWebTelemetryRecordGpuError(void) {
+	if (!gWebTel.running) {
+		return;
+	}
+	gWebTel.gpuErrorCount++;
+}
+
+void btrcWebTelemetryRecordGpuMemory(uint64_t bytes) {
+	gWebTel.gpuAllocatedBytes = bytes;
+}
+
+double btrcWebTelemetryPhysFootprintMb(void) {
+#ifdef __EMSCRIPTEN__
+	double mb = btrcJsWebLinearMemoryMb();
+	return isfinite(mb) && mb >= 0.0 ? mb : 0.0;
+#else
+	size_t tracked = sizeof(gWebDomState) + sizeof(gWebTel);
+	for (int id = 1; id < BTRC_WEB_DOM_MAX_ELEMENTS; id++) {
+		if (gWebDomState.nodes[id].active) {
+			tracked += gWebDomState.nodes[id].imagePixelBytes;
+		}
+	}
+	return (double)tracked / (1024.0 * 1024.0);
+#endif
+}
+
+double btrcWebTelemetryGpuAllocatedMb(void) {
+	return (double)gWebTel.gpuAllocatedBytes / (1024.0 * 1024.0);
+}
+
+double btrcWebTelemetryMaxHitchMs(void) { return gWebTel.maxHitchMs; }
+uint64_t btrcWebTelemetryHitches16Ms(void) { return gWebTel.hitches16Ms; }
+uint64_t btrcWebTelemetryHitches33Ms(void) { return gWebTel.hitches33Ms; }
+uint64_t btrcWebTelemetryHitches100Ms(void) { return gWebTel.hitches100Ms; }
+uint64_t btrcWebTelemetryHitches500Ms(void) { return gWebTel.hitches500Ms; }
+uint64_t btrcWebTelemetryFrameCount(void) { return gWebTel.frameCount; }
+uint64_t btrcWebTelemetryGpuErrorCount(void) { return gWebTel.gpuErrorCount; }
+uint64_t btrcWebTelemetryInputEventsReceived(void) { return gWebTel.inputEventsReceived; }
+double btrcWebTelemetryDisplayRefreshHz(void) { return gWebTel.displayRefreshHz > 0.0 ? gWebTel.displayRefreshHz : 60.0; }
+
+const char* btrcWebTelemetrySnapshotJson(void) {
+	double presentCopy[BTRC_WEB_TEL_RING_CAP];
+	double gpuExecCopy[BTRC_WEB_TEL_RING_CAP];
+	double nextWaitCopy[BTRC_WEB_TEL_RING_CAP];
+
+	double presentP50 = 0.0;
+	double presentP95 = 0.0;
+	double presentP99 = 0.0;
+	double presentMax = 0.0;
+	double fpsAvg = 0.0;
+	double fps1Low = 0.0;
+	double fps01Low = 0.0;
+	if (gWebTel.presentCount > 0u) {
+		double sum = 0.0;
+		memcpy(presentCopy, gWebTel.presentIntervalsMs, gWebTel.presentCount * sizeof(double));
+		for (size_t i = 0u; i < gWebTel.presentCount; i++) {
+			sum += presentCopy[i];
+		}
+		qsort(presentCopy, gWebTel.presentCount, sizeof(double), btrcWebTelCmpDouble);
+		presentP50 = btrcWebTelPercentile(presentCopy, gWebTel.presentCount, 0.50);
+		presentP95 = btrcWebTelPercentile(presentCopy, gWebTel.presentCount, 0.95);
+		presentP99 = btrcWebTelPercentile(presentCopy, gWebTel.presentCount, 0.99);
+		presentMax = presentCopy[gWebTel.presentCount - 1u];
+		double meanMs = sum / (double)gWebTel.presentCount;
+		fpsAvg = meanMs > 1e-6 ? (1000.0 / meanMs) : 0.0;
+		fps1Low = btrcWebTelLowTailFps(presentCopy, gWebTel.presentCount, 0.01);
+		fps01Low = btrcWebTelLowTailFps(presentCopy, gWebTel.presentCount, 0.001);
+	}
+
+	double gpuExecP95 = 0.0;
+	double gpuExecMax = 0.0;
+	if (gWebTel.gpuExecCount > 0u) {
+		memcpy(gpuExecCopy, gWebTel.gpuExecMs, gWebTel.gpuExecCount * sizeof(double));
+		qsort(gpuExecCopy, gWebTel.gpuExecCount, sizeof(double), btrcWebTelCmpDouble);
+		gpuExecP95 = btrcWebTelPercentile(gpuExecCopy, gWebTel.gpuExecCount, 0.95);
+		gpuExecMax = gpuExecCopy[gWebTel.gpuExecCount - 1u];
+	}
+
+	double nextWaitP95 = 0.0;
+	if (gWebTel.nextDrawableWaitCount > 0u) {
+		memcpy(nextWaitCopy, gWebTel.nextDrawableWaitMs, gWebTel.nextDrawableWaitCount * sizeof(double));
+		qsort(nextWaitCopy, gWebTel.nextDrawableWaitCount, sizeof(double), btrcWebTelCmpDouble);
+		nextWaitP95 = btrcWebTelPercentile(nextWaitCopy, gWebTel.nextDrawableWaitCount, 0.95);
+	}
+
+	double displayHz = btrcWebTelemetryDisplayRefreshHz();
+	double vsyncBudgetMs = 1000.0 / displayHz;
+	double physMb = btrcWebTelemetryPhysFootprintMb();
+	double gpuMb = btrcWebTelemetryGpuAllocatedMb();
+	double coalesceRatio = gWebTel.frameCount > 0ULL
+		? ((double)gWebTel.inputEventsReceived / (double)gWebTel.frameCount)
+		: 0.0;
+	uint64_t nowNs = btrcWebDomMonotonicNowNs();
+	double uptimeMs = (gWebTel.startNs > 0ULL && nowNs >= gWebTel.startNs)
+		? (double)(nowNs - gWebTel.startNs) / 1e6
+		: 0.0;
+
+	BtrcWebJsonBuf j;
+	btrcWebJsonInit(&j, 2048u);
+	btrcWebJsonAppendFmt(
+		&j,
+		"{\"running\":%s,\"pid\":1,\"uptime_ms\":%.4f,\"display_refresh_hz\":%.4f,\"vsync_budget_ms\":%.4f,"
+		"\"hitches_16ms\":%llu,\"hitches_33ms\":%llu,\"hitches_100ms\":%llu,\"hitches_500ms\":%llu,\"max_hitch_ms\":%.4f,"
+		"\"frame_count\":%llu,\"frames_presented\":%llu,\"present_p50_ms\":%.4f,\"present_p95_ms\":%.4f,"
+		"\"present_p99_ms\":%.4f,\"present_max_ms\":%.4f,\"fps_avg\":%.4f,\"fps_1pct_low\":%.4f,\"fps_0_1pct_low\":%.4f,"
+		"\"dropped_vsyncs\":%llu,\"gpu_exec_p95_ms\":%.4f,\"gpu_exec_max_ms\":%.4f,"
+		"\"next_drawable_wait_p95_ms\":%.4f,\"next_drawable_wait_max_ms\":%.4f,\"drawable_retries\":%llu,\"gpu_errors\":%llu,"
+		"\"input_events_received\":%llu,\"coalesce_ratio\":%.4f,"
+		"\"phys_footprint_mb\":%.4f,\"internal_mb\":%.4f,\"compressed_mb\":0.0000,\"gpu_allocated_mb\":%.4f,"
+		"\"cpu_user_ms\":0.0000,\"cpu_sys_ms\":0.0000,\"hitch_samples\":[",
+		gWebTel.running ? "true" : "false",
+		uptimeMs,
+		displayHz,
+		vsyncBudgetMs,
+		(unsigned long long)gWebTel.hitches16Ms,
+		(unsigned long long)gWebTel.hitches33Ms,
+		(unsigned long long)gWebTel.hitches100Ms,
+		(unsigned long long)gWebTel.hitches500Ms,
+		gWebTel.maxHitchMs,
+		(unsigned long long)gWebTel.frameCount,
+		(unsigned long long)gWebTel.frameCount,
+		presentP50,
+		presentP95,
+		presentP99,
+		presentMax,
+		fpsAvg,
+		fps1Low,
+		fps01Low,
+		(unsigned long long)gWebTel.droppedVsyncs,
+		gpuExecP95,
+		gpuExecMax,
+		nextWaitP95,
+		(double)gWebTel.nextDrawableWaitMaxNs / 1e6,
+		(unsigned long long)gWebTel.drawableRetries,
+		(unsigned long long)gWebTel.gpuErrorCount,
+		(unsigned long long)gWebTel.inputEventsReceived,
+		coalesceRatio,
+		physMb,
+		physMb,
+		gpuMb
+	);
+
+	size_t sampleStart = (gWebTel.hitchSampleCount < BTRC_WEB_TEL_MAX_HITCH_SAMPLES) ? 0u : gWebTel.hitchSampleWrite;
+	for (size_t i = 0u; i < gWebTel.hitchSampleCount; i++) {
+		const BtrcWebHitchSample* s = &gWebTel.hitchSamples[(sampleStart + i) % BTRC_WEB_TEL_MAX_HITCH_SAMPLES];
+		if (i > 0u) {
+			btrcWebJsonAppendRaw(&j, ",", 1u);
+		}
+		btrcWebJsonAppendFmt(&j, "{\"timestamp_ms\":%.4f,\"duration_ms\":%.4f,\"stack\":[", s->timestampMs, s->durationMs);
+		btrcWebJsonAppendEscaped(&j, s->label);
+		btrcWebJsonAppendStr(&j, "]}");
+	}
+	btrcWebJsonAppendStr(&j, "]}");
+
+	free(gWebTel.snapshotBuf);
+	gWebTel.snapshotBuf = (!j.failed && j.data != NULL) ? j.data : NULL;
+	if (gWebTel.snapshotBuf == NULL) {
+		free(j.data);
+		return "{}";
+	}
+	return gWebTel.snapshotBuf;
+}
+
+bool btrcWebTelemetryWriteSnapshot(const char* path) {
+	if (path == NULL || path[0] == '\0') {
+		return false;
+	}
+	const char* json = btrcWebTelemetrySnapshotJson();
+	if (json == NULL) {
+		return false;
+	}
+	FILE* fp = fopen(path, "wb");
+	if (fp == NULL) {
+		return false;
+	}
+	size_t len = strlen(json);
+	bool ok = (len == 0u || fwrite(json, 1u, len, fp) == len) && fwrite("\n", 1u, 1u, fp) == 1u;
+	if (fclose(fp) != 0) {
+		ok = false;
+	}
+	return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* Web Driver Host (window.__btrcDriver.send(jsonRpc))                 */
+/* ------------------------------------------------------------------ */
+
+typedef struct BtrcWebDriverState {
+	bool running;
+	BtrcWebDriverCommandFn handler;
+	const char* currentRequest;
+	char* lastResponse;
+	char* inspectBuf;
+} BtrcWebDriverState;
+
+static BtrcWebDriverState gWebDriver = {false, NULL, NULL, NULL, NULL};
+
+static char* btrcWebStrDup(const char* s) {
+	if (s == NULL) {
+		return NULL;
+	}
+	size_t n = strlen(s);
+	char* out = (char*)malloc(n + 1u);
+	if (out != NULL) {
+		memcpy(out, s, n + 1u);
+	}
+	return out;
+}
+
+bool btrcWebDriverStart(BtrcWebDriverCommandFn handler) {
+	if (handler == NULL) {
+		return false;
+	}
+	gWebDriver.handler = handler;
+	gWebDriver.running = true;
+#ifdef __EMSCRIPTEN__
+	btrcJsDriverInstall();
+#endif
+	return true;
+}
+
+void btrcWebDriverStop(void) {
+#ifdef __EMSCRIPTEN__
+	if (gWebDriver.running) {
+		btrcJsDriverUninstall();
+	}
+#endif
+	gWebDriver.running = false;
+	gWebDriver.handler = NULL;
+	gWebDriver.currentRequest = NULL;
+	free(gWebDriver.lastResponse);
+	gWebDriver.lastResponse = NULL;
+	free(gWebDriver.inspectBuf);
+	gWebDriver.inspectBuf = NULL;
+}
+
+bool btrcWebDriverIsRunning(void) {
+	return gWebDriver.running;
+}
+
+const char* btrcWebDriverCurrentRequest(void) {
+	return gWebDriver.currentRequest != NULL ? gWebDriver.currentRequest : "";
+}
+
+void btrcWebDriverSetResponse(const char* responseJson) {
+	free(gWebDriver.lastResponse);
+	gWebDriver.lastResponse = btrcWebStrDup(responseJson != NULL ? responseJson : "{\"ok\":true}");
+}
+
+const char* btrcWebDriverSendJson(const char* requestJson) {
+	if (!gWebDriver.running || gWebDriver.handler == NULL) {
+		return "{\"ok\":false,\"error\":\"web app driver is not running\"}";
+	}
+	if (requestJson == NULL || requestJson[0] == '\0') {
+		return "{\"ok\":false,\"error\":\"empty web driver request\"}";
+	}
+	free(gWebDriver.lastResponse);
+	gWebDriver.lastResponse = NULL;
+	gWebDriver.currentRequest = requestJson;
+	gWebDriver.handler();
+	gWebDriver.currentRequest = NULL;
+	return gWebDriver.lastResponse != NULL ? gWebDriver.lastResponse : "{\"ok\":false,\"error\":\"no response from web driver\"}";
+}
+
+BTRC_WEB_KEEPALIVE const char* btrcWebDriverHandleJs(const char* requestJson) {
+	return btrcWebDriverSendJson(requestJson);
+}
+
+static const char* btrcWebDomElementKindName(int kind) {
+	switch (kind) {
+	case BTRC_WEB_DOM_ELEMENT_WINDOW: return "window";
+	case BTRC_WEB_DOM_ELEMENT_CONTAINER: return "container";
+	case BTRC_WEB_DOM_ELEMENT_BUTTON: return "button";
+	case BTRC_WEB_DOM_ELEMENT_LABEL: return "label";
+	case BTRC_WEB_DOM_ELEMENT_TEXT_INPUT: return "text_field";
+	case BTRC_WEB_DOM_ELEMENT_CANVAS: return "gpu_canvas";
+	case BTRC_WEB_DOM_ELEMENT_IMAGE: return "image";
+	case BTRC_WEB_DOM_ELEMENT_PROGRESS: return "progress";
+	case BTRC_WEB_DOM_ELEMENT_METER: return "level";
+	case BTRC_WEB_DOM_ELEMENT_SLIDER: return "slider";
+	case BTRC_WEB_DOM_ELEMENT_SELECT: return "select";
+	case BTRC_WEB_DOM_ELEMENT_IFRAME: return "webview";
+	default: return "view";
+	}
+}
+
+static void btrcWebDriverCollectViewsJson(
+	BtrcWebJsonBuf* j,
+	int elementId,
+	double offsetX,
+	double offsetY,
+	int* outCount
+) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	double absX = offsetX + node->x;
+	double absY = offsetY + node->y;
+	if (*outCount > 0) {
+		btrcWebJsonAppendRaw(j, ",", 1u);
+	}
+	(*outCount)++;
+	btrcWebJsonAppendFmt(j, "{\"id\":%d,\"kind\":", elementId);
+	btrcWebJsonAppendEscaped(j, btrcWebDomElementKindName(node->kind));
+	btrcWebJsonAppendStr(j, ",\"title\":");
+	btrcWebJsonAppendEscaped(j, node->text);
+	btrcWebJsonAppendStr(j, ",\"accessibilityLabel\":");
+	btrcWebJsonAppendEscaped(j, node->accessibilityLabel);
+	btrcWebJsonAppendFmt(
+		j,
+		",\"visible\":%s,\"enabled\":%s,\"frame\":{\"x\":%.2f,\"y\":%.2f,\"w\":%.2f,\"h\":%.2f}}",
+		node->visible ? "true" : "false",
+		node->enabled ? "true" : "false",
+		absX,
+		absY,
+		node->width,
+		node->height
+	);
+	for (int i = 0; i < node->childCount; i++) {
+		btrcWebDriverCollectViewsJson(j, node->children[i], absX, absY, outCount);
+	}
+}
+
+static int btrcWebDriverWindowIdByIndex(int windowIndex) {
+	int seen = 0;
+	int first = 0;
+	for (int id = 1; id < BTRC_WEB_DOM_MAX_ELEMENTS; id++) {
+		BtrcWebDomNode* node = &gWebDomState.nodes[id];
+		if (!node->active || node->kind != BTRC_WEB_DOM_ELEMENT_WINDOW) {
+			continue;
+		}
+		if (first == 0) {
+			first = id;
+		}
+		if (seen == windowIndex) {
+			return id;
+		}
+		seen++;
+	}
+	return first;
+}
+
+static int btrcWebDriverHitTest(int elementId, double x, double y, double offsetX, double offsetY) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL || !node->visible) {
+		return 0;
+	}
+	double absX = offsetX + node->x;
+	double absY = offsetY + node->y;
+	for (int i = node->childCount - 1; i >= 0; i--) {
+		int hit = btrcWebDriverHitTest(node->children[i], x, y, absX, absY);
+		if (hit != 0) {
+			return hit;
+		}
+	}
+	if (node->width > 0.0 && node->height > 0.0 &&
+	    x >= absX && x <= absX + node->width &&
+	    y >= absY && y <= absY + node->height) {
+		return elementId;
+	}
+	return 0;
+}
+
+const char* btrcWebDriverInspectWindowsJson(void) {
+	BtrcWebJsonBuf j;
+	btrcWebJsonInit(&j, 1024u);
+	btrcWebJsonAppendRaw(&j, "[", 1u);
+	int winIdx = 0;
+	for (int id = 1; id < BTRC_WEB_DOM_MAX_ELEMENTS; id++) {
+		BtrcWebDomNode* node = &gWebDomState.nodes[id];
+		if (!node->active || node->kind != BTRC_WEB_DOM_ELEMENT_WINDOW) {
+			continue;
+		}
+		if (winIdx > 0) {
+			btrcWebJsonAppendRaw(&j, ",", 1u);
+		}
+		btrcWebJsonAppendFmt(&j, "{\"index\":%d,\"id\":%d,\"title\":", winIdx, id);
+		btrcWebJsonAppendEscaped(&j, node->text);
+		btrcWebJsonAppendFmt(
+			&j,
+			",\"visible\":%s,\"frame\":{\"x\":%.2f,\"y\":%.2f,\"w\":%.2f,\"h\":%.2f},\"views\":[",
+			node->visible ? "true" : "false",
+			node->x,
+			node->y,
+			node->width,
+			node->height
+		);
+		int viewCount = 0;
+		for (int c = 0; c < node->childCount; c++) {
+			btrcWebDriverCollectViewsJson(&j, node->children[c], 0.0, 0.0, &viewCount);
+		}
+		btrcWebJsonAppendStr(&j, "]}");
+		winIdx++;
+	}
+	btrcWebJsonAppendRaw(&j, "]", 1u);
+	free(gWebDriver.inspectBuf);
+	gWebDriver.inspectBuf = (!j.failed && j.data != NULL) ? j.data : NULL;
+	if (gWebDriver.inspectBuf == NULL) {
+		free(j.data);
+		return "[]";
+	}
+	return gWebDriver.inspectBuf;
+}
+
+bool btrcWebDriverInjectPointer(
+	int windowIndex,
+	int action,
+	int button,
+	double x,
+	double y,
+	int clickCount,
+	unsigned int modifiers
+) {
+	int winId = btrcWebDriverWindowIdByIndex(windowIndex);
+	if (winId == 0) {
+		return false;
+	}
+	int targetId = btrcWebDriverHitTest(winId, x, y, 0.0, 0.0);
+	if (targetId == 0) {
+		targetId = winId;
+	}
+	int domButton = (button == 2) ? 2 : ((button == 3) ? 1 : 0);
+	int evKind = BTRC_WEB_DOM_EVENT_POINTER_MOVE;
+	if (action == 1) {
+		evKind = BTRC_WEB_DOM_EVENT_POINTER_DOWN;
+	} else if (action == 2) {
+		evKind = BTRC_WEB_DOM_EVENT_POINTER_UP;
+	}
+	bool ok = btrcWebDomPushEvent(
+		evKind,
+		targetId,
+		x,
+		y,
+		0.0,
+		0.0,
+		domButton,
+		0,
+		(int)modifiers,
+		(double)clickCount,
+		clickCount,
+		""
+	);
+	if (action == 2) {
+		BtrcWebDomNode* hitNode = btrcWebDomNodeLookup(targetId);
+		if (hitNode != NULL && hitNode->kind == BTRC_WEB_DOM_ELEMENT_BUTTON && hitNode->enabled) {
+			(void)btrcWebDomPushEvent(
+				BTRC_WEB_DOM_EVENT_CLICK,
+				targetId,
+				x,
+				y,
+				0.0,
+				0.0,
+				domButton,
+				0,
+				(int)modifiers,
+				(double)clickCount,
+				clickCount,
+				""
+			);
+		}
+	}
+	return ok;
+}
+
+bool btrcWebDriverInjectScroll(
+	int windowIndex,
+	double x,
+	double y,
+	double deltaX,
+	double deltaY,
+	bool precise,
+	unsigned int modifiers
+) {
+	int winId = btrcWebDriverWindowIdByIndex(windowIndex);
+	if (winId == 0) {
+		return false;
+	}
+	int targetId = btrcWebDriverHitTest(winId, x, y, 0.0, 0.0);
+	if (targetId == 0) {
+		targetId = winId;
+	}
+	return btrcWebDomPushEvent(
+		BTRC_WEB_DOM_EVENT_WHEEL,
+		targetId,
+		x,
+		y,
+		deltaX,
+		deltaY,
+		0,
+		0,
+		(int)modifiers,
+		0.0,
+		precise ? 1 : 0,
+		""
+	);
+}
+
+bool btrcWebDriverInjectMagnify(
+	int windowIndex,
+	double x,
+	double y,
+	double magnification,
+	int phase,
+	unsigned int modifiers
+) {
+	int winId = btrcWebDriverWindowIdByIndex(windowIndex);
+	if (winId == 0) {
+		return false;
+	}
+	int targetId = btrcWebDriverHitTest(winId, x, y, 0.0, 0.0);
+	if (targetId == 0) {
+		targetId = winId;
+	}
+	return btrcWebDomPushEvent(
+		BTRC_WEB_DOM_EVENT_MAGNIFY,
+		targetId,
+		x,
+		y,
+		0.0,
+		0.0,
+		0,
+		0,
+		(int)modifiers,
+		magnification,
+		phase,
+		""
+	);
+}
+
+bool btrcWebDriverInjectTwoFingerTouch(
+	int windowIndex,
+	double x,
+	double y,
+	int touchPhase,
+	long long id1,
+	double normX1,
+	double normY1,
+	long long id2,
+	double normX2,
+	double normY2,
+	double surfaceWidth,
+	double surfaceHeight,
+	unsigned int modifiers,
+	double timestampSec
+) {
+	int winId = btrcWebDriverWindowIdByIndex(windowIndex);
+	if (winId == 0) {
+		return false;
+	}
+	int targetId = btrcWebDriverHitTest(winId, x, y, 0.0, 0.0);
+	if (targetId == 0) {
+		targetId = winId;
+	}
+	double sw = surfaceWidth > 0.0 ? surfaceWidth : 100.0;
+	double sh = surfaceHeight > 0.0 ? surfaceHeight : 100.0;
+	char packed[256];
+	(void)snprintf(
+		packed,
+		sizeof(packed),
+		"%lld,%d,%.3f,%.3f;%lld,%d,%.3f,%.3f",
+		id1,
+		touchPhase,
+		normX1 * sw,
+		normY1 * sh,
+		id2,
+		touchPhase,
+		normX2 * sw,
+		normY2 * sh
+	);
+	return btrcWebDomPushEvent(
+		BTRC_WEB_DOM_EVENT_TOUCH,
+		targetId,
+		sw,
+		sh,
+		0.0,
+		0.0,
+		0,
+		0,
+		(int)modifiers,
+		timestampSec,
+		touchPhase,
+		packed
+	);
+}
+
+static bool btrcWebStrEqI(const char* a, const char* b) {
+	if (a == NULL || b == NULL) {
+		return false;
+	}
+	while (*a != '\0' && *b != '\0') {
+		if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) {
+			return false;
+		}
+		a++;
+		b++;
+	}
+	return *a == '\0' && *b == '\0';
+}
+
+static int btrcWebDriverKeyCodeFromName(const char* keyName, const char* text) {
+	if (keyName != NULL && keyName[0] != '\0') {
+		if (btrcWebStrEqI(keyName, "escape") || btrcWebStrEqI(keyName, "esc")) return 27;
+		if (btrcWebStrEqI(keyName, "return") || btrcWebStrEqI(keyName, "enter")) return 13;
+		if (btrcWebStrEqI(keyName, "space") || strcmp(keyName, " ") == 0) return 32;
+		if (btrcWebStrEqI(keyName, "tab")) return 9;
+		if (btrcWebStrEqI(keyName, "backspace")) return 8;
+		if (btrcWebStrEqI(keyName, "delete") || btrcWebStrEqI(keyName, "del")) return 46;
+		if (btrcWebStrEqI(keyName, "left") || btrcWebStrEqI(keyName, "arrowleft")) return 37;
+		if (btrcWebStrEqI(keyName, "up") || btrcWebStrEqI(keyName, "arrowup")) return 38;
+		if (btrcWebStrEqI(keyName, "right") || btrcWebStrEqI(keyName, "arrowright")) return 39;
+		if (btrcWebStrEqI(keyName, "down") || btrcWebStrEqI(keyName, "arrowdown")) return 40;
+		if (btrcWebStrEqI(keyName, "home")) return 36;
+		if (btrcWebStrEqI(keyName, "end")) return 35;
+		if (btrcWebStrEqI(keyName, "pageup") || btrcWebStrEqI(keyName, "page_up")) return 33;
+		if (btrcWebStrEqI(keyName, "pagedown") || btrcWebStrEqI(keyName, "page_down")) return 34;
+		if (keyName[1] == '\0') {
+			unsigned char ch = (unsigned char)toupper((unsigned char)keyName[0]);
+			if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z')) {
+				return (int)ch;
+			}
+			if (keyName[0] == '[') return 219;
+			if (keyName[0] == '\\') return 220;
+			if (keyName[0] == ']') return 221;
+			if (keyName[0] == ',') return 188;
+			if (keyName[0] == '-') return 189;
+			if (keyName[0] == '.') return 190;
+			if (keyName[0] == '/') return 191;
+			if (keyName[0] == '=') return 187;
+		}
+	}
+	if (text != NULL && text[0] != '\0' && text[1] == '\0') {
+		unsigned char ch = (unsigned char)toupper((unsigned char)text[0]);
+		if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z')) {
+			return (int)ch;
+		}
+		if (ch == ' ') return 32;
+	}
+	return 0;
+}
+
+bool btrcWebDriverInjectKey(int windowIndex, const char* keyName, unsigned int modifiers, const char* text) {
+	int winId = btrcWebDriverWindowIdByIndex(windowIndex);
+	if (winId == 0) {
+		return false;
+	}
+	int keyCode = btrcWebDriverKeyCodeFromName(keyName, text);
+	bool ok = btrcWebDomPushEvent(
+		BTRC_WEB_DOM_EVENT_KEY_DOWN,
+		winId,
+		0.0,
+		0.0,
+		0.0,
+		0.0,
+		0,
+		keyCode,
+		(int)modifiers,
+		0.0,
+		0,
+		text != NULL ? text : ""
+	);
+	ok = btrcWebDomPushEvent(
+		BTRC_WEB_DOM_EVENT_KEY_UP,
+		winId,
+		0.0,
+		0.0,
+		0.0,
+		0.0,
+		0,
+		keyCode,
+		(int)modifiers,
+		0.0,
+		0,
+		""
+	) && ok;
+	return ok;
+}
+
+static uint32_t btrcWebPngCrc32(const unsigned char* data, size_t len) {
+	uint32_t crc = 0xFFFFFFFFu;
+	for (size_t i = 0u; i < len; i++) {
+		crc ^= (uint32_t)data[i];
+		for (int b = 0; b < 8; b++) {
+			crc = (crc & 1u) != 0u ? (0xEDB88320u ^ (crc >> 1)) : (crc >> 1);
+		}
+	}
+	return crc ^ 0xFFFFFFFFu;
+}
+
+static void btrcWebPutBe32(unsigned char* dst, uint32_t v) {
+	dst[0] = (unsigned char)((v >> 24) & 0xFFu);
+	dst[1] = (unsigned char)((v >> 16) & 0xFFu);
+	dst[2] = (unsigned char)((v >> 8) & 0xFFu);
+	dst[3] = (unsigned char)(v & 0xFFu);
+}
+
+static bool btrcWebWritePngChunk(FILE* fp, const char type[4], const unsigned char* payload, uint32_t len) {
+	unsigned char header[8];
+	btrcWebPutBe32(header, len);
+	memcpy(header + 4u, type, 4u);
+	if (fwrite(header, 1u, 8u, fp) != 8u) {
+		return false;
+	}
+	if (len > 0u && fwrite(payload, 1u, (size_t)len, fp) != (size_t)len) {
+		return false;
+	}
+	uint32_t crc = 0xFFFFFFFFu;
+	for (size_t i = 0u; i < 4u; i++) {
+		crc ^= (uint32_t)(unsigned char)type[i];
+		for (int b = 0; b < 8; b++) {
+			crc = (crc & 1u) != 0u ? (0xEDB88320u ^ (crc >> 1)) : (crc >> 1);
+		}
+	}
+	for (uint32_t i = 0u; i < len; i++) {
+		crc ^= (uint32_t)payload[i];
+		for (int b = 0; b < 8; b++) {
+			crc = (crc & 1u) != 0u ? (0xEDB88320u ^ (crc >> 1)) : (crc >> 1);
+		}
+	}
+	unsigned char crcBytes[4];
+	btrcWebPutBe32(crcBytes, crc ^ 0xFFFFFFFFu);
+	return fwrite(crcBytes, 1u, 4u, fp) == 4u;
+}
+
+bool btrcWebDriverWritePng(const char* path, const unsigned char* rgba, int width, int height, uint64_t* outHash) {
+	if (outHash != NULL) {
+		*outHash = 0ULL;
+	}
+	if (path == NULL || path[0] == '\0' || rgba == NULL || width <= 0 || height <= 0 ||
+	    width > BTRC_WEB_DOM_MAX_RASTER_DIM || height > BTRC_WEB_DOM_MAX_RASTER_DIM) {
+		return false;
+	}
+	size_t byteCount = (size_t)width * (size_t)height * 4u;
+	uint64_t hash = 14695981039346656037ULL;
+	for (size_t i = 0u; i < byteCount; i++) {
+		hash ^= (uint64_t)rgba[i];
+		hash *= 1099511628211ULL;
+	}
+	if (outHash != NULL) {
+		*outHash = hash;
+	}
+	size_t rowBytes = (size_t)width * 4u;
+	size_t rawLen = (size_t)height * (rowBytes + 1u);
+	unsigned char* raw = (unsigned char*)malloc(rawLen);
+	if (raw == NULL) {
+		return false;
+	}
+	uint32_t s1 = 1u;
+	uint32_t s2 = 0u;
+	for (int y = 0; y < height; y++) {
+		unsigned char* dstRow = raw + (size_t)y * (rowBytes + 1u);
+		dstRow[0] = 0u;
+		memcpy(dstRow + 1u, rgba + (size_t)y * rowBytes, rowBytes);
+		for (size_t i = 0u; i < rowBytes + 1u; i++) {
+			s1 = (s1 + (uint32_t)dstRow[i]) % 65521u;
+			s2 = (s2 + s1) % 65521u;
+		}
+	}
+	size_t numBlocks = (rawLen + 65534u) / 65535u;
+	size_t zLen = 2u + rawLen + numBlocks * 5u + 4u;
+	unsigned char* zbuf = (unsigned char*)malloc(zLen);
+	if (zbuf == NULL) {
+		free(raw);
+		return false;
+	}
+	size_t pos = 0u;
+	zbuf[pos++] = 0x78u;
+	zbuf[pos++] = 0x01u;
+	size_t off = 0u;
+	while (off < rawLen) {
+		size_t chunk = rawLen - off;
+		if (chunk > 65535u) {
+			chunk = 65535u;
+		}
+		bool last = (off + chunk == rawLen);
+		uint16_t len16 = (uint16_t)chunk;
+		uint16_t nlen16 = (uint16_t)(~len16);
+		zbuf[pos++] = last ? 0x01u : 0x00u;
+		zbuf[pos++] = (unsigned char)(len16 & 0xFFu);
+		zbuf[pos++] = (unsigned char)((len16 >> 8) & 0xFFu);
+		zbuf[pos++] = (unsigned char)(nlen16 & 0xFFu);
+		zbuf[pos++] = (unsigned char)((nlen16 >> 8) & 0xFFu);
+		memcpy(zbuf + pos, raw + off, chunk);
+		pos += chunk;
+		off += chunk;
+	}
+	btrcWebPutBe32(zbuf + pos, (s2 << 16) | s1);
+	pos += 4u;
+	free(raw);
+
+	(void)btrcWebPngCrc32;
+	FILE* fp = fopen(path, "wb");
+	if (fp == NULL) {
+		free(zbuf);
+		return false;
+	}
+	static const unsigned char kPngSig[8] = {137u, 80u, 78u, 71u, 13u, 10u, 26u, 10u};
+	unsigned char ihdr[13];
+	btrcWebPutBe32(ihdr + 0u, (uint32_t)width);
+	btrcWebPutBe32(ihdr + 4u, (uint32_t)height);
+	ihdr[8] = 8u;
+	ihdr[9] = 6u;
+	ihdr[10] = 0u;
+	ihdr[11] = 0u;
+	ihdr[12] = 0u;
+
+	bool ok = fwrite(kPngSig, 1u, 8u, fp) == 8u &&
+		btrcWebWritePngChunk(fp, "IHDR", ihdr, 13u) &&
+		btrcWebWritePngChunk(fp, "IDAT", zbuf, (uint32_t)pos) &&
+		btrcWebWritePngChunk(fp, "IEND", NULL, 0u);
+	if (fclose(fp) != 0) {
+		ok = false;
+	}
+	free(zbuf);
+	return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* Web Main-Thread @ui Class Destructor Affinity Queue                 */
+/* ------------------------------------------------------------------ */
+
+typedef struct BtrcWebUiDestroyItem {
+	BtrcWebUiDestroyFn fn;
+	void* obj;
+} BtrcWebUiDestroyItem;
+
+static BtrcWebUiDestroyItem gWebUiDestroyQueue[BTRC_WEB_UI_DESTROY_CAP];
+static size_t gWebUiDestroyHead = 0u;
+static size_t gWebUiDestroyCount = 0u;
+
+void btrcWebUiDestroyDispatch(BtrcWebUiDestroyFn destroyFn, void* obj) {
+	if (destroyFn == NULL) {
+		return;
+	}
+	if (gWebUiDestroyCount >= BTRC_WEB_UI_DESTROY_CAP) {
+		destroyFn(obj);
+		return;
+	}
+	size_t slot = (gWebUiDestroyHead + gWebUiDestroyCount) % BTRC_WEB_UI_DESTROY_CAP;
+	gWebUiDestroyQueue[slot].fn = destroyFn;
+	gWebUiDestroyQueue[slot].obj = obj;
+	gWebUiDestroyCount++;
+	(void)btrcWebDomRequestWake();
+}
+
+int btrcWebUiDrainDestructors(int maxItems) {
+	int limit = maxItems > 0 ? maxItems : (int)BTRC_WEB_UI_DESTROY_CAP;
+	int drained = 0;
+	while (drained < limit && gWebUiDestroyCount > 0u) {
+		BtrcWebUiDestroyItem item = gWebUiDestroyQueue[gWebUiDestroyHead];
+		gWebUiDestroyHead = (gWebUiDestroyHead + 1u) % BTRC_WEB_UI_DESTROY_CAP;
+		gWebUiDestroyCount--;
+		if (item.fn != NULL) {
+			item.fn(item.obj);
+		}
+		drained++;
+	}
+	return drained;
+}
+
+int btrcWebUiPendingDestructorCount(void) {
+	return (int)gWebUiDestroyCount;
 }

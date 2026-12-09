@@ -8,6 +8,7 @@
  * back as events the Java side pushes onto the queue below, which the
  * program polls; no callback enters BTRC. */
 #include "AndroidShimPrivate.h"
+#include "../Shim/ShimInjectUtil.h"
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -632,6 +633,7 @@ unsigned int btrcShimModState(void) {
 }
 
 bool btrcShimSetClipboardText(const char* text) {
+	if (text == NULL) { return false; }
 	BTRC_ANDROID_CALL(env, "clipboardSet", "(Ljava/lang/String;)Z");
 	bool set = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method, btrcAndroidString(env, text)) != JNI_FALSE;
 	BTRC_ANDROID_DONE(env);
@@ -651,9 +653,9 @@ char* btrcShimGetClipboardText(void) {
 }
 
 bool btrcShimHasClipboardText(void) {
-	char* text = btrcShimGetClipboardText();
-	bool has = text != NULL && text[0] != '\0';
-	free(text);
+	BTRC_ANDROID_CALL(env, "clipboardHasText", "()Z");
+	bool has = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method) != JNI_FALSE;
+	BTRC_ANDROID_DONE(env);
 	return has;
 }
 
@@ -1383,4 +1385,70 @@ void btrcShimScrollbarSet(BtrcShimControl* bar, double offset, double viewport, 
 	BTRC_ANDROID_CALL(env, "scrollbarSet", "(IDDD)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)bar->handle, (jdouble)offset, (jdouble)viewport, (jdouble)content);
 	BTRC_ANDROID_DONE(env);
+}
+
+static BtrcShimWindow* btrcAndroidWindowById(unsigned int windowId) {
+	for (BtrcShimWindow* window = btrcAndroidWindows; window != NULL; window = window->next) {
+		if (window->id == windowId) { return window; }
+	}
+	return NULL;
+}
+
+static bool btrcAndroidInjectEmit(void* ctx, const BtrcShimEvent* event, const char* text) {
+	(void)ctx;
+	return btrcAndroidPush(event, text);
+}
+
+bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitClickEvents(btrcAndroidInjectEmit, NULL, windowId, x, y, button, clickCount);
+}
+
+bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitDragEvents(btrcAndroidInjectEmit, NULL, windowId, fromX, fromY, toX, toY, steps);
+}
+
+bool btrcShimInjectScroll(unsigned int windowId, double x, double y, double dx, double dy, bool momentum) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitScrollEvents(btrcAndroidInjectEmit, NULL, windowId, x, y, dx, dy, momentum);
+}
+
+bool btrcShimInjectTwoFingerSwipe(unsigned int windowId, double x, double y, double dx, double dy, int steps) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitTwoFingerSwipeEvents(btrcAndroidInjectEmit, NULL, windowId, x, y, dx, dy, steps, nowSec);
+}
+
+bool btrcShimInjectPinch(unsigned int windowId, double x, double y, double magnification, int steps) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	double nowSec = (double)btrcShimTicksNS() / 1e9;
+	return btrcShimEmitPinchEvents(btrcAndroidInjectEmit, NULL, windowId, x, y, magnification, steps, nowSec);
+}
+
+bool btrcShimInjectKey(unsigned int windowId, const char* keyName, const char* text, unsigned int modifiers) {
+	if (btrcAndroidWindowById(windowId) == NULL) { return false; }
+	return btrcShimEmitKeyEvents(btrcAndroidInjectEmit, NULL, windowId, keyName, text, modifiers);
+}
+
+unsigned char* btrcShimCaptureWindowRgba(unsigned int windowId, int* outWidth, int* outHeight) {
+	if (outWidth == NULL || outHeight == NULL) { return NULL; }
+	*outWidth = 0;
+	*outHeight = 0;
+	BtrcShimWindow* window = btrcAndroidWindowById(windowId);
+	if (window == NULL) { return NULL; }
+	int pw = btrcShimWindowPixelWidth(window);
+	int ph = btrcShimWindowPixelHeight(window);
+	if (pw <= 0 || ph <= 0) { return NULL; }
+	if ((size_t)pw > SIZE_MAX / 4u || (size_t)ph > (SIZE_MAX / 4u) / (size_t)pw) { return NULL; }
+	size_t byteCount = (size_t)pw * (size_t)ph * 4u;
+	unsigned char* rgba = (unsigned char*)calloc(1u, byteCount);
+	if (rgba == NULL) { return NULL; }
+	for (size_t i = 0u; i < byteCount; i += 4u) {
+		rgba[i + 3u] = 255u;
+	}
+	(void)btrcShimWindowDrawControls(window, rgba, pw, ph);
+	*outWidth = pw;
+	*outHeight = ph;
+	return rgba;
 }

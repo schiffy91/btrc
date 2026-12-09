@@ -34,6 +34,7 @@ import Library.Core.Text.Strings;
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.System.Platform;
+import Library.UI.Native.DriverBridge;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IView;
@@ -452,6 +453,7 @@ class UIAppDriver {
 	private class IUIAppDriverHost? _host = null;
 	private class IUIAppDriverCaptureProvider? _captureProvider = null;
 	private class long long _nextTouchId = 100LL;
+	private class bool _webActive = false;
 
 	/// Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`.
 	///
@@ -461,14 +463,26 @@ class UIAppDriver {
 	class bool start(string socketPath, IUIAppDriverHost host) {
 		if (socketPath == null || socketPath.isEmpty() || host == null) { return false; }
 		UIAppDriver._host = host;
+		if (socketPath == "web://window.__btrcDriver") {
+			UIAppDriver._webActive = true;
+			return true;
+		}
+		UIAppDriver._webActive = false;
 #if defined(__APPLE__) && TARGET_OS_OSX
 		if (!btrcDriverStart(socketPath, UIAppDriver.wakeFromNative)) {
 			UIAppDriver._host = null;
 			return false;
 		}
 		return true;
+#elif defined(__EMSCRIPTEN__)
+		UIAppDriver._webActive = true;
+		return true;
 #else
-		return false;
+		if (!btrcShimDriverStart(socketPath, UIAppDriver.wakeFromNative)) {
+			UIAppDriver._host = null;
+			return false;
+		}
+		return true;
 #endif
 	}
 
@@ -478,14 +492,22 @@ class UIAppDriver {
 	/// @returns true when a driver socket was configured and started
 	class bool configureFromEnvironment(IUIAppDriverHost host) {
 		string sock = Environment.get("BTRC_DRIVER_SOCK", "");
+		if (sock.isEmpty()) {
+			sock = Environment.get("BTRC_DRIVER_ADDR", "");
+		}
 		if (sock.isEmpty()) { return false; }
 		return UIAppDriver.start(sock, host);
 	}
 
 	/// Stops the driver listener thread, unlinks the socket path, and detaches the host.
 	class void stop() {
+		UIAppDriver._webActive = false;
 #if defined(__APPLE__) && TARGET_OS_OSX
 		btrcDriverStop();
+#elif defined(__EMSCRIPTEN__)
+		UIAppDriver._webActive = false;
+#else
+		btrcShimDriverStop();
 #endif
 		UIAppDriver._host = null;
 	}
@@ -503,10 +525,13 @@ class UIAppDriver {
 	///
 	/// @returns true while the driver listener is active
 	class bool isRunning() {
+		if (UIAppDriver._webActive) { return true; }
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverIsRunning();
-#else
+#elif defined(__EMSCRIPTEN__)
 		return false;
+#else
+		return btrcShimDriverIsRunning();
 #endif
 	}
 
@@ -559,13 +584,28 @@ class UIAppDriver {
 	///
 	/// @param jsonResponse serialized JSON reply line
 	class void completeJson(string jsonResponse) {
+		if (UIAppDriver._webActive) { return; }
 #if defined(__APPLE__) && TARGET_OS_OSX
 		btrcDriverCompleteResponse(jsonResponse);
+#elif defined(__EMSCRIPTEN__)
+		return;
+#else
+		btrcShimDriverCompleteResponse(jsonResponse);
 #endif
+	}
+
+	private class IUIAppDriverNativeHost? nativeHost() {
+		var host = UIAppDriver._host;
+		if (host == null) { return null; }
+		return (IUIAppDriverNativeHost?)host;
 	}
 
 	/// Injects one low-level pointer sample into the live native window.
 	class bool injectPointerNative(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec) {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) {
+			return native.injectPointer(windowIndex, action, button, x, y, clickCount, modifiers, timestampSec);
+		}
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverInjectPointer(windowIndex, action, button, x, y, clickCount, modifiers, timestampSec);
 #else
@@ -575,6 +615,10 @@ class UIAppDriver {
 
 	/// Injects one low-level trackpad scroll sample into the live native window.
 	class bool injectScrollNative(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec) {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) {
+			return native.injectScroll(windowIndex, x, y, deltaX, deltaY, precise, phase, momentumPhase, modifiers, timestampSec);
+		}
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverInjectScroll(windowIndex, x, y, deltaX, deltaY, precise, phase, momentumPhase, modifiers, timestampSec);
 #else
@@ -584,6 +628,10 @@ class UIAppDriver {
 
 	/// Injects one low-level magnification gesture sample into the live native window.
 	class bool injectMagnifyNative(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec) {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) {
+			return native.injectMagnify(windowIndex, x, y, magnification, phase, modifiers, timestampSec);
+		}
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverInjectMagnify(windowIndex, x, y, magnification, phase, modifiers, timestampSec);
 #else
@@ -593,6 +641,10 @@ class UIAppDriver {
 
 	/// Injects one two-finger indirect trackpad touch frame into the live native window.
 	class bool injectTwoFingerTouchNative(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) {
+			return native.injectTwoFingerTouch(windowIndex, x, y, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec);
+		}
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverInjectTwoFingerTouch(windowIndex, x, y, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec);
 #else
@@ -601,18 +653,24 @@ class UIAppDriver {
 	}
 
 	private class double monotonicNowSec() {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) { return native.monotonicSeconds(); }
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcDriverMonotonicSeconds();
-#else
+#elif defined(__EMSCRIPTEN__)
 		return 0.0;
+#else
+		return btrcShimDriverMonotonicSeconds();
 #endif
 	}
 
 	private class int processPid() {
 #if defined(__APPLE__) && TARGET_OS_OSX
 		return btrcTelemetryProcessId();
+#elif defined(__EMSCRIPTEN__)
+		return 1;
 #else
-		return 0;
+		return btrcShimTelemetryProcessId();
 #endif
 	}
 
@@ -690,6 +748,11 @@ class UIAppDriver {
 	}
 
 	private class string inspectWindowsJson() {
+		var native = UIAppDriver.nativeHost();
+		if (native != null) {
+			string inspected = native.inspectWindowsJson();
+			return inspected.isEmpty() ? "[]" : inspected;
+		}
 #if defined(__APPLE__) && TARGET_OS_OSX
 		var buffer = btrcDriverInspectWindowsJson();
 		if (buffer == null) { return "[]"; }
@@ -798,9 +861,14 @@ class UIAppDriver {
 			string keyName = UIAppDriver.stringParam(params, "key", "");
 			string text = UIAppDriver.stringParam(params, "text", "");
 			bool consumed = false;
+			var native = UIAppDriver.nativeHost();
+			if (native != null) {
+				consumed = native.injectKey(winIdx, keyName, mods, text);
+			} else {
 #if defined(__APPLE__) && TARGET_OS_OSX
-			consumed = btrcDriverInjectKey(winIdx, keyName, mods, text);
+				consumed = btrcDriverInjectKey(winIdx, keyName, mods, text);
 #endif
+			}
 			var reply = UIAppDriver.makeOkReply(reqId, hasId);
 			reply.set("key", JSONValue.makeString(keyName));
 			reply.set("consumed", JSONValue.makeBool(consumed));
@@ -831,12 +899,21 @@ class UIAppDriver {
 			if (captured == null || captured.isEmpty() || captured.data == null) {
 				return UIAppDriver.makeErrorReply(reqId, hasId, "failed to capture window pixels");
 			}
+			if (asyncAllowed && !UIAppDriver._webActive) {
 #if defined(__APPLE__) && TARGET_OS_OSX
-			if (asyncAllowed) {
 				btrcDriverCompleteScreenshotResponse(reqId, hasId, path, captured.data, captured.width, captured.height);
 				return "";
-			}
+#elif defined(__EMSCRIPTEN__)
+				/* Web encodes synchronously below. */
+#else
+				btrcShimDriverCompleteScreenshotResponse(reqId, hasId, path, captured.data, captured.width, captured.height);
+				return "";
 #endif
+			}
+			var native = UIAppDriver.nativeHost();
+			if (native != null && !native.writeScreenshotPng(path, captured)) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "failed to write screenshot PNG");
+			}
 			var reply = UIAppDriver.makeOkReply(reqId, hasId);
 			reply.set("path", JSONValue.makeString(path));
 			reply.set("width", JSONValue.makeInt(captured.width));
@@ -877,8 +954,38 @@ class UIAppDriver {
 				eventsPerTick = totalEvents;
 			}
 			var host = UIAppDriver._host;
-			if (!asyncAllowed || host == null) {
+			if (host == null) {
 				return UIAppDriver.makeErrorReply(reqId, hasId, f"{method} requires an active application host");
+			}
+			if (!asyncAllowed) {
+				double ts = UIAppDriver.monotonicNowSec();
+				bool consumed = false;
+				if (dragMode) {
+					if (UIAppDriver.injectPointerNative(winIdx, 1, button, x1, y1, 1, mods, ts)) { consumed = true; }
+				}
+				for (int i = 0; i < totalEvents; i++) {
+					double t = totalEvents <= 1 ? 1.0 : (double)i / (double)(totalEvents - 1);
+					double cx = x1 + (x2 - x1) * t;
+					double cy = y1 + (y2 - y1) * t;
+					int action = dragMode ? 5 : 0;
+					int btn = dragMode ? button : 0;
+					int clicks = dragMode ? 1 : 0;
+					if (UIAppDriver.injectPointerNative(winIdx, action, btn, cx, cy, clicks, mods, ts + (double)i * eventStepSec)) {
+						consumed = true;
+					}
+				}
+				if (dragMode) {
+					if (UIAppDriver.injectPointerNative(winIdx, 2, button, x2, y2, 1, mods, ts + (double)totalEvents * eventStepSec)) { consumed = true; }
+				}
+				var reply = UIAppDriver.makeOkReply(reqId, hasId);
+				reply.set("steps", JSONValue.makeInt(totalEvents));
+				reply.set("eventsSent", JSONValue.makeInt(totalEvents));
+				reply.set("ticks", JSONValue.makeInt(1));
+				reply.set("inputHz", JSONValue.makeFloat(effHz));
+				reply.set("durationMs", JSONValue.makeFloat(durationMs));
+				reply.set("consumed", JSONValue.makeBool(consumed));
+				if (isBurst) { reply.set("mode", JSONValue.makeString("mouse_burst")); }
+				return reply.stringify();
 			}
 			var work = UIAppDriverDragWork(host, reqId, hasId, winIdx, button, dragMode, x1, y1, x2, y2, totalEvents, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), effHz, durationMs, mods, isBurst);
 			work.run();
@@ -912,12 +1019,44 @@ class UIAppDriver {
 				if (eventsPerTick < 1) { eventsPerTick = 1; }
 			}
 			var host = UIAppDriver._host;
-			if (!asyncAllowed || host == null) {
+			if (host == null) {
 				return UIAppDriver.makeErrorReply(reqId, hasId, f"{method} requires an active application host");
 			}
 			long long id1 = UIAppDriver._nextTouchId;
 			long long id2 = id1 + 1LL;
 			UIAppDriver._nextTouchId = id1 + 2LL;
+			if (!asyncAllowed) {
+				double ts = UIAppDriver.monotonicNowSec();
+				double stepDx = dx / (double)directSteps;
+				double stepDy = dy / (double)directSteps;
+				int scrollCount = 0;
+				int touchCount = 0;
+				bool consumed = false;
+				for (int i = 0; i < directSteps; i++) {
+					double frac = (double)i / (double)(directSteps - 1);
+					int phase = i == 0 ? 1 : (i + 1 == directSteps ? 3 : 2);
+					if (twoFinger) {
+						int tPhase = i == 0 ? 0 : (i + 1 == directSteps ? 3 : 1);
+						double nx1 = Math.maxDouble(0.06, Math.minDouble(0.94, 0.44 + (dx * frac) / 480.0));
+						double ny1 = Math.maxDouble(0.06, Math.minDouble(0.94, 0.50 + (dy * frac) / 360.0));
+						double nx2 = Math.maxDouble(0.06, Math.minDouble(0.94, nx1 + 0.12));
+						if (UIAppDriver.injectTwoFingerTouchNative(winIdx, x, y, tPhase, id1, nx1, ny1, id2, nx2, ny1, 110.0, 80.0, mods, ts + (double)i * eventStepSec)) {
+							consumed = true;
+						}
+						touchCount++;
+					}
+					if (UIAppDriver.injectScrollNative(winIdx, x, y, stepDx, stepDy, true, phase, 0, mods, ts + (double)i * eventStepSec)) {
+						consumed = true;
+					}
+					scrollCount++;
+				}
+				var reply = UIAppDriver.makeOkReply(reqId, hasId);
+				reply.set("scrollEvents", JSONValue.makeInt(scrollCount));
+				reply.set("touchEvents", JSONValue.makeInt(touchCount));
+				reply.set("inputHz", JSONValue.makeFloat(inputHz));
+				reply.set("consumed", JSONValue.makeBool(consumed));
+				return reply.stringify();
+			}
 			var work = UIAppDriverScrollWork(host, reqId, hasId, winIdx, x, y, dx, dy, directSteps, momentumSteps, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), inputHz, mods, twoFinger, id1, id2);
 			work.run();
 			return "";
@@ -945,8 +1084,25 @@ class UIAppDriver {
 				if (eventsPerTick < 1) { eventsPerTick = 1; }
 			}
 			var host = UIAppDriver._host;
-			if (!asyncAllowed || host == null) {
+			if (host == null) {
 				return UIAppDriver.makeErrorReply(reqId, hasId, "trackpad_pinch requires an active application host");
+			}
+			if (!asyncAllowed) {
+				double ts = UIAppDriver.monotonicNowSec();
+				double stepMag = mag / (double)steps;
+				bool consumed = false;
+				for (int i = 0; i < steps; i++) {
+					int phase = i == 0 ? 1 : (i + 1 == steps ? 3 : 2);
+					if (UIAppDriver.injectMagnifyNative(winIdx, x, y, stepMag, phase, mods, ts + (double)i * eventStepSec)) {
+						consumed = true;
+					}
+				}
+				var reply = UIAppDriver.makeOkReply(reqId, hasId);
+				reply.set("steps", JSONValue.makeInt(steps));
+				reply.set("magnification", JSONValue.makeFloat(mag));
+				reply.set("inputHz", JSONValue.makeFloat(inputHz));
+				reply.set("consumed", JSONValue.makeBool(consumed));
+				return reply.stringify();
 			}
 			var work = UIAppDriverPinchWork(host, reqId, hasId, winIdx, x, y, mag, steps, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), inputHz, mods);
 			work.run();
@@ -964,8 +1120,31 @@ class UIAppDriver {
 			double tickDelaySec = steps > 1 && durationMs > 0.0 ? (durationMs / 1000.0) / (double)(steps - 1) : 0.008;
 			if (tickDelaySec < 0.004) { tickDelaySec = 0.004; }
 			var host = UIAppDriver._host;
-			if (!asyncAllowed || host == null) {
+			if (host == null) {
 				return UIAppDriver.makeErrorReply(reqId, hasId, "resize_sweep requires an active application host");
+			}
+			if (!asyncAllowed) {
+				var windows = host.openWindows();
+				if (windows.length == 0) {
+					return UIAppDriver.makeErrorReply(reqId, hasId, "no open window for resize_sweep");
+				}
+				int idx = winIdx >= 0 && winIdx < windows.length ? winIdx : 0;
+				var win = windows.get(idx);
+				for (int i = 0; i < steps; i++) {
+					double t = steps <= 1 ? 1.0 : (double)i / (double)(steps - 1);
+					double w = startW + (endW - startW) * t;
+					double h = startH + (endH - startH) * t;
+					if (w < 64.0) { w = 64.0; }
+					if (h < 64.0) { h = 64.0; }
+					if (win.isOpen()) {
+						win.setContentSize(w, h);
+					}
+				}
+				var reply = UIAppDriver.makeOkReply(reqId, hasId);
+				reply.set("steps", JSONValue.makeInt(steps));
+				reply.set("width", JSONValue.makeFloat(endW));
+				reply.set("height", JSONValue.makeFloat(endH));
+				return reply.stringify();
 			}
 			var work = UIAppDriverResizeWork(host, reqId, hasId, winIdx, startW, startH, endW, endH, steps, tickDelaySec);
 			work.run();
@@ -985,6 +1164,29 @@ class UIAppDriver {
 			request = Strings.copy((char*)btrcTelemetryBufferText(buffer));
 		} finally {
 			btrcTelemetryBufferRelease(buffer);
+		}
+		if (request.isEmpty()) {
+			UIAppDriver.completeJson("{\"ok\":false,\"error\":\"empty request\"}");
+			return;
+		}
+		try {
+			string reply = UIAppDriver.executeJsonCommand(request, true);
+			if (!reply.isEmpty()) {
+				UIAppDriver.completeJson(reply);
+			}
+		} catch (string error) {
+			UIAppDriver.completeJson(UIAppDriver.makeErrorReply(0, false, error));
+		}
+#elif defined(__EMSCRIPTEN__)
+		return;
+#else
+		var buffer = btrcShimDriverTakePendingRequest();
+		if (buffer == null) { return; }
+		string request = "";
+		try {
+			request = Strings.copy((char*)btrcShimTelemetryBufferText(buffer));
+		} finally {
+			btrcShimTelemetryBufferRelease(buffer);
 		}
 		if (request.isEmpty()) {
 			UIAppDriver.completeJson("{\"ok\":false,\"error\":\"empty request\"}");

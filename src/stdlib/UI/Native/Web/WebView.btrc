@@ -10,6 +10,7 @@ import Library.UI.Canvas.Element;
 import Library.UI.Native.App;
 import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.ControlEvents;
+import Library.UI.Native.DriverBridge;
 import Library.UI.Native.IButton;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IGrid;
@@ -2267,4 +2268,67 @@ class WebViewProvider {
 		GUIApplicationSlot.require();
 		return WebEmbeddedView();
 	}
+}
+
+/// Telemetry bridge forwarding `UITelemetry` queries to `WebDom` requestAnimationFrame, WebGPU, and linear-memory counters.
+class WebTelemetryBridge implements IUITelemetryBridge {
+	/// Creates a telemetry bridge backed by `WebDom`.
+	public WebTelemetryBridge() {}
+
+	/// Starts Web telemetry collection.
+	public bool start() { return btrcWebTelemetryStart(); }
+
+	/// Stops Web telemetry collection.
+	public void stop() { btrcWebTelemetryStop(); }
+
+	/// Reports whether Web telemetry collection is active.
+	public bool isRunning() { return btrcWebTelemetryIsRunning(); }
+
+	/// Resets Web telemetry hitch, pacing, and input counters.
+	public void reset() { btrcWebTelemetryReset(); }
+
+	/// Records `count` delivered DOM input events.
+	public void recordInputEvent(unsigned long long count) { btrcWebTelemetryRecordInputEvent((uint64_t)count); }
+
+	/// Updates the live display refresh rate in Hertz.
+	public void updateDisplayRefresh(double hz) { btrcWebTelemetryUpdateDisplayRefresh(hz); }
+
+	/// Returns the serialized JSON telemetry snapshot.
+	public string snapshotJson() { return Strings.copy((char*)btrcWebTelemetrySnapshotJson()); }
+
+	/// Writes the serialized JSON telemetry snapshot to `path`.
+	public bool writeSnapshot(string path) { return btrcWebTelemetryWriteSnapshot(path); }
+
+	/// Returns the longest main-thread hitch observed in milliseconds.
+	public double maxHitchMillis() { return btrcWebTelemetryMaxHitchMs(); }
+
+	/// Returns the count of hitches exceeding 16.67 ms.
+	public unsigned long long hitches16ms() { return (unsigned long long)btrcWebTelemetryHitches16Ms(); }
+
+	/// Returns the count of hitches exceeding 33.33 ms.
+	public unsigned long long hitches33ms() { return (unsigned long long)btrcWebTelemetryHitches33Ms(); }
+
+	/// Returns the count of hitches exceeding 100 ms.
+	public unsigned long long hitches100ms() { return (unsigned long long)btrcWebTelemetryHitches100Ms(); }
+
+	/// Returns the count of hitches exceeding 500 ms.
+	public unsigned long long hitches500ms() { return (unsigned long long)btrcWebTelemetryHitches500Ms(); }
+
+	/// Returns the total presented frame count.
+	public unsigned long long frameCount() { return (unsigned long long)btrcWebTelemetryFrameCount(); }
+
+	/// Returns the total WebGPU error count.
+	public unsigned long long gpuErrorCount() { return (unsigned long long)btrcWebTelemetryGpuErrorCount(); }
+
+	/// Returns the total input events received.
+	public unsigned long long inputEventsReceived() { return (unsigned long long)btrcWebTelemetryInputEventsReceived(); }
+
+	/// Returns the live measured display refresh rate in Hertz.
+	public double displayRefreshHz() { return btrcWebTelemetryDisplayRefreshHz(); }
+
+	/// Returns the WebAssembly linear memory footprint in megabytes.
+	public double physicalFootprintMb() { return btrcWebTelemetryPhysFootprintMb(); }
+
+	/// Returns the allocated WebGPU canvas memory in megabytes.
+	public double gpuAllocatedMb() { return btrcWebTelemetryGpuAllocatedMb(); }
 }

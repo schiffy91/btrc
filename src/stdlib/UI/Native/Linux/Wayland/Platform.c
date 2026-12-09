@@ -8,6 +8,7 @@
 #include "Client.h"
 #include "Clipboard.h"
 #include "TextField.h"
+#include "../../Shim/ShimInjectUtil.h"
 #include "../../EmbeddedWebHost/BtrcEmbeddedWebHost.h"
 #include <errno.h>
 #include <pthread.h>
@@ -296,3 +297,84 @@ bool btrcShimSetClipboardText(const char *text) { return btrcWaylandClipboardSet
 bool btrcShimHasClipboardText(void) { return btrcWaylandClipboardHas(btrcWaylandActiveClipboard(display)); }
 char *btrcShimGetClipboardText(void) { return btrcWaylandClipboardRead(btrcWaylandActiveClipboard(display)); }
 void btrcShimFree(char *text) { free(text); }
+
+static BtrcShimWindow *btrcWaylandWindowById(unsigned int windowId) {
+    for (BtrcShimWindow *w = windows; w; w = w->next) {
+        if (btrcShimWindowId(w) == windowId) { return w; }
+    }
+    return NULL;
+}
+
+static bool btrcWaylandInjectEmit(void *ctx, const BtrcShimEvent *event, const char *text) {
+    (void)ctx;
+    BtrcWaylandDisplay *current = display;
+    if (!current || !event) { return false; }
+    if (event->type < BTRC_SHIM_EVENT_CONTROL_ACTIVATED) {
+        bool handled = false;
+        if (btrcWaylandSceneInput(current, event, &handled) && handled) {
+            (void)btrcWaylandDisplayWake(current);
+            return true;
+        }
+    }
+    bool pushed = btrcWaylandQueuePush(event, text);
+    if (pushed) { (void)btrcWaylandDisplayWake(current); }
+    return pushed;
+}
+
+bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    return btrcShimEmitClickEvents(btrcWaylandInjectEmit, NULL, windowId, x, y, button, clickCount);
+}
+
+bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    return btrcShimEmitDragEvents(btrcWaylandInjectEmit, NULL, windowId, fromX, fromY, toX, toY, steps);
+}
+
+bool btrcShimInjectScroll(unsigned int windowId, double x, double y, double dx, double dy, bool momentum) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    return btrcShimEmitScrollEvents(btrcWaylandInjectEmit, NULL, windowId, x, y, dx, dy, momentum);
+}
+
+bool btrcShimInjectTwoFingerSwipe(unsigned int windowId, double x, double y, double dx, double dy, int steps) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    double nowSec = (double)btrcShimTicksNS() / 1e9;
+    return btrcShimEmitTwoFingerSwipeEvents(btrcWaylandInjectEmit, NULL, windowId, x, y, dx, dy, steps, nowSec);
+}
+
+bool btrcShimInjectPinch(unsigned int windowId, double x, double y, double magnification, int steps) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    double nowSec = (double)btrcShimTicksNS() / 1e9;
+    return btrcShimEmitPinchEvents(btrcWaylandInjectEmit, NULL, windowId, x, y, magnification, steps, nowSec);
+}
+
+bool btrcShimInjectKey(unsigned int windowId, const char *keyName, const char *text, unsigned int modifiers) {
+    if (!btrcWaylandWindowById(windowId)) { return false; }
+    return btrcShimEmitKeyEvents(btrcWaylandInjectEmit, NULL, windowId, keyName, text, modifiers);
+}
+
+unsigned char *btrcShimCaptureWindowRgba(unsigned int windowId, int *outWidth, int *outHeight) {
+    if (!outWidth || !outHeight) { return NULL; }
+    *outWidth = 0;
+    *outHeight = 0;
+    BtrcShimWindow *w = btrcWaylandWindowById(windowId);
+    if (!w) { return NULL; }
+    int pw = btrcShimWindowPixelWidth(w);
+    int ph = btrcShimWindowPixelHeight(w);
+    if (pw <= 0 || ph <= 0) { return NULL; }
+    if ((size_t)pw > SIZE_MAX / 4u || (size_t)ph > (SIZE_MAX / 4u) / (size_t)pw) { return NULL; }
+    size_t byteCount = (size_t)pw * (size_t)ph * 4u;
+    unsigned char *rgba = (unsigned char *)calloc(1u, byteCount);
+    if (!rgba) { return NULL; }
+    if (w->background && w->backgroundWidth == pw && w->backgroundHeight == ph) {
+        memcpy(rgba, w->background, byteCount);
+    } else {
+        for (size_t i = 0u; i < byteCount; i += 4u) {
+            rgba[i + 3u] = 255u;
+        }
+    }
+    (void)btrcShimWindowDrawControls(w, rgba, pw, ph);
+    *outWidth = pw;
+    *outHeight = ph;
+    return rgba;
+}

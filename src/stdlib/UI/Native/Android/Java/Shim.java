@@ -14,6 +14,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.content.pm.ActivityInfo;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -1433,12 +1434,42 @@ public final class Shim {
     }
 
     static boolean clipboardSet(final String text) {
+        if (text == null) {
+            return false;
+        }
         return onUi(new Callable<Boolean>() {
             @Override
             public Boolean call() {
+                if (activity == null) {
+                    return false;
+                }
                 ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard == null) {
+                    return false;
+                }
                 clipboard.setPrimaryClip(ClipData.newPlainText("text", text));
                 return true;
+            }
+        });
+    }
+
+    static boolean clipboardHasText() {
+        return onUi(new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                if (activity == null) {
+                    return false;
+                }
+                ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard == null || !clipboard.hasPrimaryClip()) {
+                    return false;
+                }
+                ClipDescription desc = clipboard.getPrimaryClipDescription();
+                if (desc == null) {
+                    return false;
+                }
+                return desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                        || desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML);
             }
         });
     }
@@ -1447,7 +1478,13 @@ public final class Shim {
         return onUi(new Callable<String>() {
             @Override
             public String call() {
+                if (activity == null) {
+                    return null;
+                }
                 ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard == null) {
+                    return null;
+                }
                 ClipData clip = clipboard.getPrimaryClip();
                 if (clip == null || clip.getItemCount() == 0) {
                     return null;

@@ -118,9 +118,11 @@ symbols = [
 	"BTRC_SHIM_SCANCODE_LEFTBRACKET", "BTRC_SHIM_SCANCODE_RIGHTBRACKET", "BTRC_SHIM_SCANCODE_BACKSPACE", "BTRC_SHIM_SCANCODE_LEFT",
 	"BTRC_SHIM_PHYSICAL_XKB", "BTRC_SHIM_PHYSICAL_AT_SET1", "BTRC_SHIM_PHYSICAL_USB_KEYBOARD", "BTRC_SHIM_PHYSICAL_EVDEV",
 	"BTRC_SHIM_SCANCODE_END", "BTRC_SHIM_MOD_SHIFT", "BTRC_SHIM_MOD_CTRL", "BTRC_SHIM_MOD_ALT", "BTRC_SHIM_MOD_GUI", "BTRC_SHIM_CURSOR_DEFAULT",
-	"BTRC_SHIM_CURSOR_TEXT"
+	"BTRC_SHIM_CURSOR_TEXT",
+	"btrcShimInjectClick", "btrcShimInjectDrag", "btrcShimInjectScroll", "btrcShimInjectTwoFingerSwipe",
+	"btrcShimInjectPinch", "btrcShimInjectKey", "btrcShimCaptureWindowRgba"
 ]
-read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowConfirm.title", "btrcShimWindowConfirm.message", "btrcShimWindowConfirm.packedButtons", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters"]
+read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowConfirm.title", "btrcShimWindowConfirm.message", "btrcShimWindowConfirm.packedButtons", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters", "btrcShimInjectKey.keyName", "btrcShimInjectKey.text"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.bindings]]
@@ -1350,7 +1352,7 @@ os = ["windows"]
 
 [[native.libraries]]
 name = "user32"
-modules = ["Shim.Shim"]
+modules = ["Shim.Shim", "UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
 os = ["windows"]
 
 [[native.libraries]]
@@ -1719,7 +1721,13 @@ symbols = [
 	"btrcWebDomElementSetRange", "btrcWebDomElementSetValue", "btrcWebDomElementSetSliderDefault",
 	"btrcWebDomElementClearOptions", "btrcWebDomElementAddOption", "btrcWebDomElementSetSelectedIndex",
 	"btrcWebDomElementSetImageRGBA", "btrcWebDomElementSetIframeSrcDoc", "btrcWebDomElementSetIframeAllowedOrigins",
-	"btrcWebDomElementPostIframeMessage"
+	"btrcWebDomElementPostIframeMessage",
+	"btrcWebTelemetryStart", "btrcWebTelemetryStop", "btrcWebTelemetryIsRunning", "btrcWebTelemetryReset",
+	"btrcWebTelemetryRecordInputEvent", "btrcWebTelemetryUpdateDisplayRefresh",
+	"btrcWebTelemetrySnapshotJson", "btrcWebTelemetryWriteSnapshot", "btrcWebTelemetryMaxHitchMs",
+	"btrcWebTelemetryHitches16Ms", "btrcWebTelemetryHitches33Ms", "btrcWebTelemetryHitches100Ms", "btrcWebTelemetryHitches500Ms",
+	"btrcWebTelemetryFrameCount", "btrcWebTelemetryGpuErrorCount", "btrcWebTelemetryInputEventsReceived",
+	"btrcWebTelemetryDisplayRefreshHz", "btrcWebTelemetryPhysFootprintMb", "btrcWebTelemetryGpuAllocatedMb"
 ]
 read-only-borrows = [
 	"btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text", "btrcWebDomElementSetPlaceholder.placeholder",
@@ -1729,7 +1737,8 @@ read-only-borrows = [
 	"btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
 	"btrcWebDomElementSetImageRGBA.pixels", "btrcWebDomElementSetIframeSrcDoc.htmlDocument",
 	"btrcWebDomElementSetIframeAllowedOrigins.packedOrigins",
-	"btrcWebDomElementPostIframeMessage.json"
+	"btrcWebDomElementPostIframeMessage.json",
+	"btrcWebTelemetryWriteSnapshot.path"
 ]
 os = ["web"]
 
@@ -1742,7 +1751,10 @@ symbols = [
 	"btrcWebDomDevicePixelRatio", "btrcWebDomElementSetRect", "btrcWebDomCanvasCreate",
 	"btrcWebDomCanvasSelector", "btrcWebDomCanvasSetPixelSize", "btrcWebDomCanvasPixelWidth",
 	"btrcWebDomCanvasPixelHeight", "btrcWebDomCanvasConfigureWebGPU", "btrcWebDomCanvasIsWebGPUReady",
-	"btrcWebDomCanvasSupportsHDR", "btrcWebDomCanvasClearRGBA", "btrcWebDomCanvasPresentRGBA"
+	"btrcWebDomCanvasSupportsHDR", "btrcWebDomCanvasClearRGBA", "btrcWebDomCanvasPresentRGBA",
+	"btrcWebDomMonotonicNowNs",
+	"btrcWebTelemetryRecordGpuAcquire", "btrcWebTelemetryRecordGpuPresent",
+	"btrcWebTelemetryRecordGpuExecution", "btrcWebTelemetryRecordGpuError", "btrcWebTelemetryRecordGpuMemory"
 ]
 read-only-borrows = ["btrcWebDomCanvasPresentRGBA.pixels"]
 os = ["web"]
@@ -1835,6 +1847,92 @@ standard = "c11"
 os = ["macos"]
 
 [[native.bindings]]
+module = "UITelemetry"
+header = "Shim/ShimTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcShimTelemetryBuffer",
+	"btrcShimTelemetryStart", "btrcShimTelemetryStop", "btrcShimTelemetryIsRunning", "btrcShimTelemetryReset",
+	"btrcShimTelemetryRecordInputEvent", "btrcShimTelemetryUpdateDisplayRefresh",
+	"btrcShimTelemetrySnapshotJson", "btrcShimTelemetryWriteSnapshot",
+	"btrcShimTelemetryBufferText", "btrcShimTelemetryBufferRelease",
+	"btrcShimTelemetryMaxHitchMs", "btrcShimTelemetryHitches16Ms", "btrcShimTelemetryHitches33Ms",
+	"btrcShimTelemetryHitches100Ms", "btrcShimTelemetryHitches500Ms",
+	"btrcShimTelemetryFrameCount", "btrcShimTelemetryGpuErrorCount", "btrcShimTelemetryInputEventsReceived",
+	"btrcShimTelemetryDisplayRefreshHz", "btrcShimTelemetryPhysFootprintMb", "btrcShimTelemetryGpuAllocatedMb",
+	"btrcShimTelemetryProcessId"
+]
+read-only-borrows = ["btrcShimTelemetryWriteSnapshot.path"]
+os = ["linux", "windows", "ios", "android"]
+
+[[native.bindings]]
+module = "UIAppDriver"
+header = "Shim/ShimTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcShimTelemetryBuffer", "BtrcShimDriverWakeCallback",
+	"btrcShimTelemetryBufferText", "btrcShimTelemetryBufferRelease", "btrcShimTelemetryProcessId",
+	"btrcShimDriverStart", "btrcShimDriverStop", "btrcShimDriverIsRunning",
+	"btrcShimDriverTakePendingRequest", "btrcShimDriverCompleteResponse", "btrcShimDriverCompleteScreenshotResponse",
+	"btrcShimDriverMonotonicSeconds"
+]
+read-only-borrows = [
+	"btrcShimDriverStart.endpoint",
+	"btrcShimDriverCompleteResponse.jsonResponse",
+	"btrcShimDriverCompleteScreenshotResponse.path",
+	"btrcShimDriverCompleteScreenshotResponse.rgba"
+]
+os = ["linux", "windows", "ios", "android"]
+
+[[native.bindings]]
+module = "Shim.ShimApplication"
+header = "Shim/ShimTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcShimWakeFn", "BtrcShimRefreshHzFn", "BtrcShimUiDestroyFn",
+	"btrcShimDrainPosted", "btrcShimPendingPostedCount",
+	"btrcShimTelemetrySetWakeFn", "btrcShimTelemetrySetRefreshHzFn",
+	"btrcShimTelemetryRecordInputEvent", "btrcShimDriverMonotonicSeconds",
+	"btrcShimUiDestroyDispatch"
+]
+os = ["linux", "windows", "ios", "android"]
+
+[[native.sources]]
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+path = "Shim/ShimTelemetry.c"
+language = "c"
+standard = "c11"
+os = ["linux", "windows", "ios", "android"]
+
+[[native.libraries]]
+name = "pthread"
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+os = ["linux", "ios"]
+
+[[native.libraries]]
+name = "dl"
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+os = ["linux", "ios", "android"]
+
+[[native.libraries]]
+name = "m"
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+os = ["linux", "ios", "android"]
+
+[[native.libraries]]
+name = "ws2_32"
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "kernel32"
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+os = ["windows"]
+
+[[native.bindings]]
 module = "Web.WebApplication"
 header = "Web/WebDom.h"
 language = "c"
@@ -1870,7 +1968,15 @@ symbols = [
 	"btrcWebDomPickerError", "btrcWebDomPickerCancel", "btrcWebDomPickerRelease",
 	"btrcWebDomDownloadFile",
 	"btrcWebDomRasterizeText", "btrcWebDomCaptureSetLayerRGBA", "btrcWebDomCaptureClearLayers",
-	"btrcWebDomCaptureElement", "btrcWebDomFreePixels"
+	"btrcWebDomCaptureElement", "btrcWebDomFreePixels",
+	"btrcWebTelemetryStart", "btrcWebTelemetryStop", "btrcWebTelemetryIsRunning", "btrcWebTelemetryReset",
+	"btrcWebTelemetrySnapshotJson", "btrcWebTelemetryRecordRafFrame",
+	"BtrcWebDriverCommandFn", "btrcWebDriverStart", "btrcWebDriverStop", "btrcWebDriverIsRunning",
+	"btrcWebDriverCurrentRequest", "btrcWebDriverSetResponse", "btrcWebDriverSendJson",
+	"btrcWebDriverInspectWindowsJson", "btrcWebDriverInjectPointer", "btrcWebDriverInjectScroll",
+	"btrcWebDriverInjectMagnify", "btrcWebDriverInjectTwoFingerTouch", "btrcWebDriverInjectKey",
+	"btrcWebDriverWritePng",
+	"BtrcWebUiDestroyFn", "btrcWebUiDestroyDispatch", "btrcWebUiDrainDestructors", "btrcWebUiPendingDestructorCount"
 ]
 read-only-borrows = [
 	"btrcWebDomClipboardWrite.text",
@@ -1883,7 +1989,13 @@ read-only-borrows = [
 	"btrcWebDomChooseDirectoryAsync.title", "btrcWebDomChooseDirectoryAsync.initialDirectory",
 	"btrcWebDomDownloadFile.path",
 	"btrcWebDomRasterizeText.text",
-	"btrcWebDomCaptureSetLayerRGBA.pixels"
+	"btrcWebDomCaptureSetLayerRGBA.pixels",
+	"btrcWebDriverSetResponse.responseJson",
+	"btrcWebDriverSendJson.requestJson",
+	"btrcWebDriverInjectKey.keyName",
+	"btrcWebDriverInjectKey.text",
+	"btrcWebDriverWritePng.path",
+	"btrcWebDriverWritePng.rgba"
 ]
 os = ["web"]
 

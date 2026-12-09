@@ -454,6 +454,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 
 	public unsigned int nativeId() { return self._id; }
 
+	public string windowTitle() { return self._title; }
+
+	public IShimView? rootView() { return self._root; }
+
+	public int refreshRateMillihertz() {
+		if (!self.isOpen() || self._window == null) { return 0; }
+		return btrcShimWindowRefreshRateMillihertz(self._window);
+	}
+
 	public BtrcShimWindow* nativeWindow() { self.requireOpen(); return self._window; }
 
 	public bool canCaptureInput() { return self._context.canCaptureInput(self._host.events); }

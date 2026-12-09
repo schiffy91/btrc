@@ -1,9 +1,10 @@
 """Fast CLI and stdio MCP live app driver for btrc applications.
 
 Zero third-party dependencies: uses only Python's standard library for Unix
-domain socket JSON-RPC transport, pure-Python PNG decoding and pixel-diff
-verification, process supervision under ``withlock.sh gui-capture``, game-dev
-telemetry budget enforcement, and stdio MCP tool serving.
+domain socket and TCP (`tcp://host:port`) JSON-RPC transport, pure-Python PNG
+decoding and pixel-diff verification, process supervision under
+``withlock.sh gui-capture``, game-dev telemetry budget enforcement, and stdio
+MCP tool serving.
 """
 
 from __future__ import annotations
@@ -173,7 +174,12 @@ def decode_png_rgba(path: str | Path) -> tuple[int, int, bytes]:
             dst_i = dst
             for _ in range(width):
                 if color_type == 6:
-                    r, g, b, a = row[src_i], row[src_i + 2], row[src_i + 4], row[src_i + 6]
+                    r, g, b, a = (
+                        row[src_i],
+                        row[src_i + 2],
+                        row[src_i + 4],
+                        row[src_i + 6],
+                    )
                 elif color_type == 2:
                     r, g, b, a = row[src_i], row[src_i + 2], row[src_i + 4], 255
                 elif color_type == 4:
@@ -364,7 +370,7 @@ def find_matching_view(inspect_result: dict[str, Any], selector: dict[str, Any])
     def matches(view: dict[str, Any]) -> bool:
         if require_visible is not None and bool(view.get("visible", True)) != bool(require_visible):
             return False
-        if role is not None and view.get("role") != role:
+        if role is not None and view.get("role") != role and view.get("kind") != role:
             return False
         if title is not None and view.get("title") != title:
             return False
@@ -398,15 +404,55 @@ def find_matching_view(inspect_result: dict[str, Any], selector: dict[str, Any])
 
 
 # ---------------------------------------------------------------------------
-# Unix domain socket JSON-RPC client
+# Unix domain socket & TCP (`tcp://host:port`) JSON-RPC client
 # ---------------------------------------------------------------------------
 
 
+def parse_driver_endpoint(endpoint: str | Path) -> tuple[str, Any]:
+    """Parse a driver endpoint string into ``('tcp', (host, port))`` or ``('unix', path)``."""
+    raw = str(endpoint).strip()
+    if raw.startswith("tcp://"):
+        rest = raw[6:]
+        if rest.startswith("["):
+            end_bracket = rest.find("]")
+            if end_bracket < 0 or end_bracket + 2 > len(rest) or rest[end_bracket + 1] != ":":
+                raise ValueError(f"Invalid IPv6 TCP driver endpoint: {raw!r}")
+            host = rest[1:end_bracket]
+            port_str = rest[end_bracket + 2 :]
+        else:
+            if ":" not in rest:
+                raise ValueError(f"TCP driver endpoint must include :port: {raw!r}")
+            host, port_str = rest.rsplit(":", 1)
+        port = int(port_str)
+        if not host or port <= 0 or port > 65535:
+            raise ValueError(f"Invalid TCP driver endpoint host/port: {raw!r}")
+        return ("tcp", (host, port))
+
+    # Accept bare host:port (for example `127.0.0.1:4242` or `localhost:4242`),
+    # avoiding filesystem paths and Windows drive letters like `C:\...`.
+    if "/" not in raw and "\\" not in raw and ":" in raw:
+        host, port_str = raw.rsplit(":", 1)
+        if host and len(host) > 1 and port_str.isdigit():
+            port = int(port_str)
+            if 0 < port <= 65535:
+                return ("tcp", (host, port))
+
+    return ("unix", raw)
+
+
+def _reserve_loopback_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
 class AppDriverClient:
-    """Newline-delimited JSON-RPC client for a live btrc app's BTRC_DRIVER_SOCK."""
+    """Newline-delimited JSON-RPC client for BTRC_DRIVER_SOCK or tcp://host:port."""
 
     def __init__(self, socket_path: str | Path, timeout: float = 30.0) -> None:
         self.socket_path = str(socket_path)
+        self.endpoint = self.socket_path
+        self.transport, self._target = parse_driver_endpoint(self.socket_path)
         self.timeout = timeout
         self._sock: socket.socket | None = None
         self._buffer = bytearray()
@@ -422,9 +468,19 @@ class AppDriverClient:
     def _connect(self) -> socket.socket:
         if self._sock is not None:
             return self._sock
+        if self.transport == "tcp":
+            host, port = self._target
+            sock = socket.create_connection((host, port), timeout=self.timeout)
+            with contextlib.suppress(OSError):
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.settimeout(self.timeout)
+            self._sock = sock
+            return sock
+        if not hasattr(socket, "AF_UNIX"):
+            raise OSError("Unix domain sockets are unavailable on this platform; use tcp://127.0.0.1:<port>")
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(self.timeout)
-        sock.connect(self.socket_path)
+        sock.connect(str(self._target))
         self._sock = sock
         return sock
 
@@ -434,9 +490,14 @@ class AppDriverClient:
         while time.monotonic() < deadline:
             if proc is not None and proc.poll() is not None:
                 raise RuntimeError(f"App exited early with code {proc.returncode} before driver socket became ready")
-            if Path(self.socket_path).exists():
+            can_probe = self.transport == "tcp" or Path(self.socket_path).exists()
+            if can_probe:
                 try:
-                    resp = self.call("ping", {}, timeout=min(2.0, max(0.2, deadline - time.monotonic())))
+                    resp = self.call(
+                        "ping",
+                        {},
+                        timeout=min(2.0, max(0.2, deadline - time.monotonic())),
+                    )
                     if resp.get("ok"):
                         return resp
                     last_err = str(resp.get("error", "ping failed"))
@@ -444,14 +505,24 @@ class AppDriverClient:
                     last_err = str(exc)
                     self.close()
             time.sleep(0.02)
-        raise TimeoutError(f"Timed out waiting for driver socket {self.socket_path}: {last_err}")
+        raise TimeoutError(f"Timed out waiting for driver endpoint {self.socket_path}: {last_err}")
 
     def call(
-        self, method: str, params: dict[str, Any] | None = None, *, timeout: float | None = None
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        *,
+        timeout: float | None = None,
     ) -> dict[str, Any]:
         req_id = self._next_id
         self._next_id += 1
-        payload = json.dumps({"id": req_id, "method": method, "params": params or {}}, separators=(",", ":")) + "\n"
+        payload = (
+            json.dumps(
+                {"id": req_id, "method": method, "params": params or {}},
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
         encoded = payload.encode("utf-8")
 
         for attempt in range(2):
@@ -537,12 +608,14 @@ class ManagedAppSession:
     watchdog_fail: bool = True
     metal_debug: bool = False
     use_lock: bool = True
+    transport: str = "auto"
     extra_env: dict[str, str] = field(default_factory=dict)
     startup_timeout: float = 20.0
     temp_dir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="btrc-drive-")))
     proc: subprocess.Popen[str] | None = None
     client: AppDriverClient | None = None
     socket_path: Path = field(init=False)
+    driver_endpoint: str = field(init=False)
     telemetry_out: Path = field(init=False)
     exit_code: int | None = None
     stdout_text: str = ""
@@ -551,11 +624,21 @@ class ManagedAppSession:
     def __post_init__(self) -> None:
         self.socket_path = self.temp_dir / "driver.sock"
         self.telemetry_out = self.temp_dir / "telemetry-exit.json"
+        use_tcp = self.transport == "tcp" or (
+            self.transport == "auto" and (os.name == "nt" or not hasattr(socket, "AF_UNIX"))
+        )
+        if use_tcp:
+            port = _reserve_loopback_port()
+            self.driver_endpoint = f"tcp://127.0.0.1:{port}"
+        else:
+            self.driver_endpoint = str(self.socket_path)
 
     def start(self) -> dict[str, Any]:
         env = os.environ.copy()
         env.update(self.extra_env)
-        env["BTRC_DRIVER_SOCK"] = str(self.socket_path)
+        env["BTRC_DRIVER_SOCK"] = self.driver_endpoint
+        if self.driver_endpoint.startswith("tcp://"):
+            env["BTRC_DRIVER_ADDR"] = self.driver_endpoint
         env["BTRC_TELEMETRY"] = "1"
         env["BTRC_TELEMETRY_OUT"] = str(self.telemetry_out)
         if not self.foreground:
@@ -578,7 +661,7 @@ class ManagedAppSession:
             stderr=subprocess.PIPE,
             text=True,
         )
-        self.client = AppDriverClient(self.socket_path)
+        self.client = AppDriverClient(self.driver_endpoint)
         return self.client.wait_ready(timeout=self.startup_timeout, proc=self.proc)
 
     def read_exit_telemetry(self) -> dict[str, Any] | None:
@@ -650,7 +733,14 @@ def evaluate_budgets(
     if merged.get("max_hitch_ms") is not None and max_hitch > float(merged["max_hitch_ms"]):
         failures.append(f"max_hitch_ms {max_hitch:.2f} > budget {float(merged['max_hitch_ms']):.2f}")
 
-    for key in ("hitches_16ms", "hitches_33ms", "hitches_100ms", "hitches_500ms", "gpu_errors", "drawable_retries"):
+    for key in (
+        "hitches_16ms",
+        "hitches_33ms",
+        "hitches_100ms",
+        "hitches_500ms",
+        "gpu_errors",
+        "drawable_retries",
+    ):
         if merged.get(key) is not None:
             actual = int(telemetry.get(key, 0))
             limit = int(merged[key])
@@ -694,13 +784,29 @@ def _resolve_artifact_path(raw_path: str, artifacts_dir: Path) -> Path:
 
 
 def _maybe_resolve_selector_coords(client: AppDriverClient, params: dict[str, Any]) -> dict[str, Any]:
-    selector_keys = ("selector", "role", "title", "text", "textContains", "accessibilityLabel", "className")
+    selector_keys = (
+        "selector",
+        "role",
+        "title",
+        "text",
+        "textContains",
+        "accessibilityLabel",
+        "className",
+    )
     if "x" in params and "y" in params and not any(k in params for k in selector_keys):
         return params
     if not any(k in params for k in selector_keys):
         return params
     sel = dict(params["selector"]) if isinstance(params.get("selector"), dict) else {}
-    for k in ("role", "title", "text", "textContains", "accessibilityLabel", "className", "windowIndex"):
+    for k in (
+        "role",
+        "title",
+        "text",
+        "textContains",
+        "accessibilityLabel",
+        "className",
+        "windowIndex",
+    ):
         if k in params and k not in sel:
             sel[k] = params[k]
     inspected = client.call("inspect", {})
@@ -708,8 +814,9 @@ def _maybe_resolve_selector_coords(client: AppDriverClient, params: dict[str, An
     if found is None:
         raise RuntimeError(f"Selector did not match any visible view: {sel}")
     resolved = {k: v for k, v in params.items() if k not in selector_keys}
-    resolved["x"] = float(found["x"]) + float(found["w"]) * 0.5
-    resolved["y"] = float(found["y"]) + float(found["h"]) * 0.5
+    frame = found.get("frame") if isinstance(found.get("frame"), dict) else found
+    resolved["x"] = float(frame["x"]) + float(frame["w"]) * 0.5
+    resolved["y"] = float(frame["y"]) + float(frame["h"]) * 0.5
     resolved["windowIndex"] = int(found.get("windowIndex", 0))
     return resolved
 
@@ -726,6 +833,7 @@ def run_scenario(
     use_lock: bool = True,
     watchdog_fail: bool | None = None,
     foreground: bool | None = None,
+    transport: str = "auto",
 ) -> dict[str, Any]:
     """Run a CUJ scenario against a real btrc binary and enforce telemetry budgets."""
     t0 = time.monotonic()
@@ -746,6 +854,7 @@ def run_scenario(
         watchdog_fail=eff_watchdog_fail,
         metal_debug=eff_metal_debug,
         use_lock=use_lock,
+        transport=transport,
         extra_env=env_overrides,
         startup_timeout=min(20.0, eff_timeout),
     )
@@ -798,7 +907,14 @@ def run_scenario(
                         channel_tolerance=int(params.get("channelTolerance", 2)),
                     )
                     visual_checks.append(res)
-                    step_results.append({"step": step_label, "action": action, "ok": res["passed"], "result": res})
+                    step_results.append(
+                        {
+                            "step": step_label,
+                            "action": action,
+                            "ok": res["passed"],
+                            "result": res,
+                        }
+                    )
                     if not res["passed"]:
                         failures.append(f"step {step_label}: {res['error']}")
                     continue
@@ -814,7 +930,14 @@ def run_scenario(
                         channel_tolerance=int(params.get("channelTolerance", 2)),
                     )
                     visual_checks.append(res)
-                    step_results.append({"step": step_label, "action": action, "ok": res["passed"], "result": res})
+                    step_results.append(
+                        {
+                            "step": step_label,
+                            "action": action,
+                            "ok": res["passed"],
+                            "result": res,
+                        }
+                    )
                     if not res["passed"]:
                         failures.append(f"step {step_label}: {res['error']}")
                     continue
@@ -823,7 +946,14 @@ def run_scenario(
                     inspected = session.client.call("inspect", {}, timeout=remaining)
                     found = find_matching_view(inspected, params)
                     ok = found is not None
-                    step_results.append({"step": step_label, "action": action, "ok": ok, "matched": found})
+                    step_results.append(
+                        {
+                            "step": step_label,
+                            "action": action,
+                            "ok": ok,
+                            "matched": found,
+                        }
+                    )
                     if not ok:
                         failures.append(f"step {step_label}: view not found matching {params}")
                     continue
@@ -861,7 +991,14 @@ def run_scenario(
                 if not ok:
                     failures.append(f"step {step_label} failed: {resp.get('error', resp)}")
             except Exception as exc:
-                step_results.append({"step": step_label, "action": action, "ok": False, "error": str(exc)})
+                step_results.append(
+                    {
+                        "step": step_label,
+                        "action": action,
+                        "ok": False,
+                        "error": str(exc),
+                    }
+                )
                 failures.append(f"step {step_label} raised: {exc}")
 
         if not sent_quit and session.proc is not None and session.proc.poll() is None:
@@ -934,6 +1071,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "watchdog_fail": {"type": "boolean"},
                 "metal_debug": {"type": "boolean"},
                 "use_lock": {"type": "boolean"},
+                "transport": {"type": "string", "enum": ["auto", "unix", "tcp"]},
             },
             "required": ["binary"],
         },
@@ -1102,7 +1240,10 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Capture live window RGBA pixels to a PNG file and return dimensions and pixel hash.",
         "inputSchema": {
             "type": "object",
-            "properties": {"path": {"type": "string"}, "windowIndex": {"type": "integer"}},
+            "properties": {
+                "path": {"type": "string"},
+                "windowIndex": {"type": "integer"},
+            },
             "required": ["path"],
         },
     },
@@ -1167,10 +1308,16 @@ class StdioMcpServer:
                 watchdog_fail=bool(args.get("watchdog_fail", True)),
                 metal_debug=bool(args.get("metal_debug", False)),
                 use_lock=bool(args.get("use_lock", True)),
+                transport=str(args.get("transport", "auto")),
             )
             ping = session.start()
             self._session = session
-            return {"ok": True, "socket": str(session.socket_path), "ping": ping}
+            return {
+                "ok": True,
+                "socket": session.driver_endpoint,
+                "endpoint": session.driver_endpoint,
+                "ping": ping,
+            }
 
         if name == "compare_screenshots":
             before = args["beforePng"]
@@ -1179,11 +1326,19 @@ class StdioMcpServer:
             tol = int(args.get("channelTolerance", 2))
             if "minChangedPct" in args:
                 return assert_visual_change(
-                    before, after, roi=roi, min_changed_pct=float(args["minChangedPct"]), channel_tolerance=tol
+                    before,
+                    after,
+                    roi=roi,
+                    min_changed_pct=float(args["minChangedPct"]),
+                    channel_tolerance=tol,
                 )
             if "maxDiffPct" in args:
                 return assert_no_jump(
-                    before, after, roi=roi, max_diff_pct=float(args["maxDiffPct"]), channel_tolerance=tol
+                    before,
+                    after,
+                    roi=roi,
+                    max_diff_pct=float(args["maxDiffPct"]),
+                    channel_tolerance=tol,
                 )
             return compare_pngs(before, after, roi=roi, channel_tolerance=tol)
 
@@ -1201,7 +1356,13 @@ class StdioMcpServer:
 
         client = self._active_client()
         params = dict(args)
-        if name in ("click", "double_click", "trackpad_scroll", "trackpad_two_finger_swipe", "trackpad_pinch"):
+        if name in (
+            "click",
+            "double_click",
+            "trackpad_scroll",
+            "trackpad_two_finger_swipe",
+            "trackpad_pinch",
+        ):
             params = _maybe_resolve_selector_coords(client, params)
         return client.call(name, params)
 
@@ -1243,7 +1404,12 @@ class StdioMcpServer:
                     "jsonrpc": "2.0",
                     "id": req_id,
                     "result": {
-                        "content": [{"type": "text", "text": json.dumps({"ok": False, "error": str(exc)})}],
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps({"ok": False, "error": str(exc)}),
+                            }
+                        ],
                         "isError": True,
                     },
                 }
@@ -1321,11 +1487,25 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--timeout", type=float, default=None, help="Hard scenario timeout in seconds")
     p_run.add_argument("--metal-debug", action="store_true", help="Enable MTL_DEBUG_LAYER=1")
     p_run.add_argument("--foreground", action="store_true", help="Run without BTRC_GUI_BACKGROUND=1")
-    p_run.add_argument("--no-watchdog-fail", action="store_true", help="Disable BTRC_UI_WATCHDOG_FAIL=1")
-    p_run.add_argument("--no-lock", action="store_true", help="Do not wrap with withlock.sh gui-capture")
+    p_run.add_argument(
+        "--no-watchdog-fail",
+        action="store_true",
+        help="Disable BTRC_UI_WATCHDOG_FAIL=1",
+    )
+    p_run.add_argument(
+        "--no-lock",
+        action="store_true",
+        help="Do not wrap with withlock.sh gui-capture",
+    )
+    p_run.add_argument(
+        "--transport",
+        choices=("auto", "unix", "tcp"),
+        default="auto",
+        help="Driver transport: auto (Unix on POSIX, TCP on Windows), unix, or tcp",
+    )
 
-    p_cmd = sub.add_parser("cmd", help="Send one live JSON-RPC command to a running app's BTRC_DRIVER_SOCK")
-    p_cmd.add_argument("socket", help="Path to BTRC_DRIVER_SOCK")
+    p_cmd = sub.add_parser("cmd", help="Send one live JSON-RPC command to a Unix socket or tcp://host:port")
+    p_cmd.add_argument("socket", help="Path to BTRC_DRIVER_SOCK or tcp://host:port endpoint")
     p_cmd.add_argument("method", help="Driver method name (ping, inspect, click, mouse_burst, ...)")
     p_cmd.add_argument("params", nargs="?", default="{}", help="Optional JSON object of parameters")
     p_cmd.add_argument("--timeout", type=float, default=30.0)
@@ -1339,7 +1519,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--tolerance", type=int, default=2)
 
     p_mcp = sub.add_parser("mcp", help="Run as a standard JSON-RPC 2.0 stdio MCP server")
-    p_mcp.add_argument("--socket", help="Optional pre-existing BTRC_DRIVER_SOCK to attach to")
+    p_mcp.add_argument(
+        "--socket",
+        "--addr",
+        dest="socket",
+        help="Optional Unix socket path or tcp://host:port to attach to",
+    )
     return parser
 
 
@@ -1360,6 +1545,7 @@ def main(argv: list[str] | None = None) -> int:
             use_lock=not ns.no_lock,
             watchdog_fail=False if ns.no_watchdog_fail else None,
             foreground=True if ns.foreground else None,
+            transport=ns.transport,
         )
         tel = report.get("telemetry") or {}
         print(
@@ -1389,13 +1575,21 @@ def main(argv: list[str] | None = None) -> int:
         roi = [int(x) for x in ns.roi.split(",")] if ns.roi else None
         if ns.min_changed_pct is not None:
             res = assert_visual_change(
-                ns.before_png, ns.after_png, roi=roi, min_changed_pct=ns.min_changed_pct, channel_tolerance=ns.tolerance
+                ns.before_png,
+                ns.after_png,
+                roi=roi,
+                min_changed_pct=ns.min_changed_pct,
+                channel_tolerance=ns.tolerance,
             )
             print(json.dumps(res, indent=2))
             return 0 if res["passed"] else 1
         if ns.max_diff_pct is not None:
             res = assert_no_jump(
-                ns.before_png, ns.after_png, roi=roi, max_diff_pct=ns.max_diff_pct, channel_tolerance=ns.tolerance
+                ns.before_png,
+                ns.after_png,
+                roi=roi,
+                max_diff_pct=ns.max_diff_pct,
+                channel_tolerance=ns.tolerance,
             )
             print(json.dumps(res, indent=2))
             return 0 if res["passed"] else 1
