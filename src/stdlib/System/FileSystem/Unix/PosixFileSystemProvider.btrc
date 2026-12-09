@@ -1473,13 +1473,21 @@ class FileSystemHostProvider {
 		return expected.sameVersion(actual);
 	}
 
-	class bool syncDescriptor(int descriptor) {
-		int result = -1;
-		do {
-			errno = 0;
-			result = fsync(descriptor);
-		} while (result != 0 && errno == EINTR);
-		return result == 0;
+	class bool syncDescriptor(int descriptor) { return PosixSyncProvider.syncDescriptor(descriptor); }
+
+	class bool syncParentDirectory(string dir) {
+		string targetDir = (dir == null || dir.isEmpty()) ? "." : dir;
+		int dirFd = open(targetDir, (int)O_RDONLY | (int)O_DIRECTORY | (int)O_CLOEXEC);
+		if (dirFd < 0) { return false; }
+		bool synced = FileSystemHostProvider.syncDescriptor(dirFd);
+		int savedErr = errno;
+		close(dirFd);
+		if (!synced) {
+			if (savedErr == EINVAL || savedErr == ENOTSUP || savedErr == EROFS) { return true; }
+			errno = savedErr;
+			return false;
+		}
+		return true;
 	}
 
 	class DurableReplaceResult abandonTemporary(NativePrivateDirectoryState state, int descriptor, string temporaryName, FileSystemError error) {
@@ -2007,11 +2015,6 @@ class FileSystemHostProvider {
 			if (errno != EEXIST) { return false; }
 		}
 		if (descriptor < 0) { return false; }
-		if (fchmod(descriptor, (mode_t)mode) != 0) {
-			close(descriptor);
-			unlink(candidate);
-			return false;
-		}
 		int total = content.length;
 		char chunk[4096];
 		int offset = 0;
@@ -2032,7 +2035,7 @@ class FileSystemHostProvider {
 				offset = offset + (int)wrote;
 			}
 		}
-		if (fsync(descriptor) != 0) {
+		if (!FileSystemHostProvider.syncDescriptor(descriptor)) {
 			close(descriptor);
 			unlink(candidate);
 			return false;
@@ -2045,6 +2048,84 @@ class FileSystemHostProvider {
 			unlink(candidate);
 			return false;
 		}
+		if (!FileSystemHostProvider.syncParentDirectory(dir)) { return false; }
+		return true;
+	}
+
+	class bool copyFileAtomic(string source, string destination, string dir, string base, int mode) {
+		int srcFd = open(source, (int)O_RDONLY | (int)O_CLOEXEC);
+		if (srcFd < 0) { return false; }
+		struct stat srcStat;
+		if (fstat(srcFd, &srcStat) != 0 || __btrc_posix_stat_is_reg(&srcStat) == 0) {
+			close(srcFd);
+			return false;
+		}
+		int flags = (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL | (int)O_CLOEXEC | (int)O_NOFOLLOW;
+		int dstFd = -1;
+		string candidate = "";
+		for (int attempt = 0; attempt < 128; attempt++) {
+			candidate = dir.isEmpty() ? f".{base}.tmp.{Platform.pid()}.{attempt}" : (dir.endsWith("/") ? f"{dir}.{base}.tmp.{Platform.pid()}.{attempt}" : f"{dir}/.{base}.tmp.{Platform.pid()}.{attempt}");
+			dstFd = open(candidate, flags, (mode_t)mode);
+			if (dstFd >= 0) { break; }
+			if (errno != EEXIST) {
+				close(srcFd);
+				return false;
+			}
+		}
+		if (dstFd < 0) {
+			close(srcFd);
+			return false;
+		}
+		size_t chunkCap = (size_t)1048576;
+		char* buffer = (char*)malloc(chunkCap);
+		if (buffer == NULL) {
+			chunkCap = (size_t)65536;
+			buffer = (char*)malloc(chunkCap);
+		}
+		if (buffer == NULL) {
+			close(dstFd);
+			close(srcFd);
+			unlink(candidate);
+			return false;
+		}
+		bool failed = false;
+		while (true) {
+			ssize_t got = read(srcFd, buffer, chunkCap);
+			if (got < (ssize_t)0) {
+				if (errno == EINTR) { continue; }
+				failed = true;
+				break;
+			}
+			if (got == (ssize_t)0) { break; }
+			size_t written = (size_t)0;
+			size_t need = (size_t)got;
+			while (written < need) {
+				ssize_t put = write(dstFd, buffer + written, need - written);
+				if (put < (ssize_t)0) {
+					if (errno == EINTR) { continue; }
+					failed = true;
+					break;
+				}
+				written = written + (size_t)put;
+			}
+			if (failed) { break; }
+		}
+		free(buffer);
+		close(srcFd);
+		if (failed || !FileSystemHostProvider.syncDescriptor(dstFd)) {
+			close(dstFd);
+			unlink(candidate);
+			return false;
+		}
+		if (close(dstFd) != 0) {
+			unlink(candidate);
+			return false;
+		}
+		if (rename(candidate, destination) != 0) {
+			unlink(candidate);
+			return false;
+		}
+		if (!FileSystemHostProvider.syncParentDirectory(dir)) { return false; }
 		return true;
 	}
 

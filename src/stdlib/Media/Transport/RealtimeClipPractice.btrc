@@ -326,7 +326,7 @@ class RealtimeClipPracticeInputPoll {
 ///     RealtimeClipPracticeTelemetryPoll poll = transport.pollPracticeTelemetry();
 ///     if (poll.kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE) { return 1; }
 ///     RealtimeClipPracticeTelemetry telemetry = poll.telemetry();
-///     if (telemetry.callbacks() != 1ULL || telemetry.deviceFrame() != 8LL || telemetry.phase() != REALTIME_CLIP_PRACTICE_IDLE || telemetry.xrunsKnown()) { return 1; }
+///     if (telemetry.callbacks() != 1ULL || telemetry.deviceFrame() != 8LL || telemetry.phase() != REALTIME_CLIP_PRACTICE_IDLE || !telemetry.xrunsKnown() || telemetry.xruns() != 0ULL) { return 1; }
 ///     if (transport.pollPracticeTelemetry().kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY) { return 1; }
 ///     transport.suspend();
 ///     transport.close();
@@ -460,13 +460,16 @@ class RealtimeClipPracticeTelemetry {
 
 	/// Whether the xrun count is known.
 	///
-	/// @returns always false from `RealtimeClipTransport`, which does not see the
-	/// device's xruns
+	/// `RealtimeClipTransport` tracks audio discontinuities reported through
+	/// `AudioBlockView` flags, frame gaps, and stream restarts after the initial
+	/// block, so this is true once at least one block has been rendered.
+	///
+	/// @returns true when xruns are tracked for this snapshot
 	public bool xrunsKnown() { return self._xrunsKnown; }
 
-	/// Device overruns and underruns.
+	/// Observed device overruns, underruns, and stream discontinuities.
 	///
-	/// @returns 0 unless `xrunsKnown()` is true
+	/// @returns cumulative xrun count, or 0 unless `xrunsKnown()` is true
 	public unsigned long long xruns() { return self._xruns; }
 
 	/// How often the callback could not keep the practice mapping consistent.

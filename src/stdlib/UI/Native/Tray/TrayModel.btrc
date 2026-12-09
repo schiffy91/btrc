@@ -3,13 +3,91 @@
 /* The declarative tray model every platform tray renders. */
 
 import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+
+/// Structured command specifying an executable and argument vector without shell interpolation.
+class TrayCommand {
+	/// Executable path or program name resolved without invoking a shell.
+	public string executable;
+	/// Argument vector passed directly to the spawned process.
+	public Vector<string> args;
+
+	/// Creates a structured tray command with `executable` and `args`.
+	public TrayCommand(string executable, Vector<string> args = []) {
+		self.executable = executable == null ? "" : executable;
+		self.args = [];
+		if (args != null) {
+			for arg in args { self.args.push(arg); }
+		}
+	}
+
+	/// Reports whether the command has no executable configured.
+	public bool isEmpty() { return self.executable.isEmpty(); }
+
+	/// Returns an independent copy of this command and its argument vector.
+	public TrayCommand clone() { return TrayCommand(self.executable, self.args); }
+
+	/// Splits a simple command string into an argv vector without invoking a shell.
+	///
+	/// Supports whitespace separation and single or double quotes with backslash
+	/// escaping inside double quotes. Returns null for empty input or unclosed quotes.
+	class TrayCommand? parseArgv(string raw) {
+		if (raw == null) { return null; }
+		Vector<string> tokens = [];
+		StringBuilder current = StringBuilder();
+		bool inToken = false;
+		bool inSingle = false;
+		bool inDouble = false;
+		int len = raw.length;
+		for (int i = 0; i < len; i++) {
+			char c = raw[i];
+			if (inSingle) {
+				if (c == '\'') { inSingle = false; }
+				else { current.appendChar(c); }
+			} else if (inDouble) {
+				if (c == '\\' && i + 1 < len && (raw[i + 1] == '"' || raw[i + 1] == '\\')) {
+					i++;
+					current.appendChar(raw[i]);
+				} else if (c == '"') {
+					inDouble = false;
+				} else {
+					current.appendChar(c);
+				}
+			} else if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+				if (inToken) {
+					tokens.push(current.toString());
+					current = StringBuilder();
+					inToken = false;
+				}
+			} else if (c == '\'') {
+				inSingle = true;
+				inToken = true;
+			} else if (c == '"') {
+				inDouble = true;
+				inToken = true;
+			} else {
+				current.appendChar(c);
+				inToken = true;
+			}
+		}
+		if (inSingle || inDouble) { return null; }
+		if (inToken) { tokens.push(current.toString()); }
+		if (tokens.length == 0) { return null; }
+		string exec = tokens.get(0);
+		Vector<string> rest = [];
+		for (int i = 1; i < tokens.length; i++) { rest.push(tokens.get(i)); }
+		return TrayCommand(exec, rest);
+	}
+}
 
 /// One command, status row, check item or submenu in a tray model.
 class TrayItem {
 	/// Human-readable text shown for this item.
 	public string label;
-	/// Command invoked when the tray row is activated.
+	/// Legacy command string invoked when the tray row is activated.
 	public string command;
+	/// Structured argv command invoked when the tray row is activated, bypassing shell parsing.
+	public TrayCommand? commandArgv;
 	/// Whether the item accepts input.
 	public bool enabled;
 	/// Identifier of the submenu containing this row.
@@ -18,21 +96,59 @@ class TrayItem {
 	public bool isSubmenu;
 	/// Whether the row represents a radio choice.
 	public bool isRadio;
-	/// Command used to determine whether this tray item is checked.
+	/// Legacy command string used to determine whether this tray item is checked.
 	public string stateCommand;  /* non-empty: exit 0 renders a checkmark */
-	/// Command used to refresh the displayed status text.
+	/// Structured argv command used to determine whether this tray item is checked.
+	public TrayCommand? stateCommandArgv;
+	/// Legacy command string used to refresh the displayed status text.
 	public string textCommand;  /* non-empty: the text is the label and the first line this prints */
+	/// Structured argv command used to refresh the displayed status text.
+	public TrayCommand? textCommandArgv;
 
 	/// Creates an enabled tray row with a displayed label and activation command.
 	public TrayItem(string label, string command) {
 		self.label = label;
 		self.command = command;
+		self.commandArgv = null;
 		self.enabled = true;
 		self.parentId = 0;
 		self.isSubmenu = false;
 		self.isRadio = false;
 		self.stateCommand = "";
+		self.stateCommandArgv = null;
 		self.textCommand = "";
+		self.textCommandArgv = null;
+	}
+
+	/// Creates an enabled tray row with a structured argv activation command.
+	class TrayItem fromArgv(string label, string executable, Vector<string> args = []) {
+		TrayItem entry = TrayItem(label, "");
+		entry.commandArgv = TrayCommand(executable, args);
+		return entry;
+	}
+
+	/// Attaches a structured argv state probe command to this item.
+	public TrayItem withStateArgv(string executable, Vector<string> args = []) {
+		self.stateCommandArgv = TrayCommand(executable, args);
+		return self;
+	}
+
+	/// Attaches a structured argv status-text probe command to this item.
+	public TrayItem withTextArgv(string executable, Vector<string> args = []) {
+		self.textCommandArgv = TrayCommand(executable, args);
+		return self;
+	}
+
+	/// Reports whether this item defines either a structured or legacy state probe command.
+	public bool hasStateCommand() {
+		TrayCommand? argv = self.stateCommandArgv;
+		return (argv != null && !argv.isEmpty()) || !self.stateCommand.isEmpty();
+	}
+
+	/// Reports whether this item defines either a structured or legacy status-text probe command.
+	public bool hasTextCommand() {
+		TrayCommand? argv = self.textCommandArgv;
+		return (argv != null && !argv.isEmpty()) || !self.textCommand.isEmpty();
 	}
 
 	/// Marks the tray item unavailable for activation.
@@ -58,12 +174,16 @@ class Tray {
 	public string tooltip;
 	/// Path to the tray's normal icon.
 	public string iconPath;
-	/// Command invoked by a primary click on the tray icon.
+	/// Legacy command string invoked by a primary click on the tray icon.
 	public string clickCommand;
+	/// Structured argv command invoked by a primary click on the tray icon.
+	public TrayCommand? clickCommandArgv;
 	/// Menu rows in display order.
 	public Vector<TrayItem> items;
-	/// Commands used to determine when the tray should request attention.
+	/// Legacy commands used to determine when the tray should request attention.
 	public Vector<string> attentionCommands;  /* the icon asks for attention while any of these exits 0 */
+	/// Structured argv commands used to determine when the tray should request attention.
+	public Vector<TrayCommand> attentionCommandsArgv;
 	/// Path to the alternate attention icon.
 	public string attentionIconPath;  /* what it shows then; empty keeps the icon */
 	/// Interval in seconds used for checking the attention condition.
@@ -75,11 +195,22 @@ class Tray {
 		self.tooltip = title;
 		self.iconPath = "";
 		self.clickCommand = "";
+		self.clickCommandArgv = null;
 		self.items = [];
 		self.attentionCommands = [];
+		self.attentionCommandsArgv = [];
 		self.attentionIconPath = "";
 		self.attentionSeconds = 5;
 	}
+
+	/// Reports whether a primary click command is configured via argv or legacy string.
+	public bool hasClickCommand() {
+		TrayCommand? argv = self.clickCommandArgv;
+		return (argv != null && !argv.isEmpty()) || !self.clickCommand.isEmpty();
+	}
+
+	/// Reports whether any attention probe command is configured.
+	public bool hasAttentionCommands() { return self.attentionCommandsArgv.length > 0 || self.attentionCommands.length > 0; }
 
 	/// Configures the file used as the normal tray icon.
 	public Tray icon(string path) {
@@ -98,12 +229,26 @@ class Tray {
 	/// every click, so the command is not used there: give it a menu item as well.
 	public Tray onClick(string command) {
 		self.clickCommand = command;
+		self.clickCommandArgv = null;
+		return self;
+	}
+
+	/// Sets a structured argv command invoked by a primary click without shell interpolation.
+	public Tray onClickArgv(string executable, Vector<string> args = []) {
+		self.clickCommand = "";
+		self.clickCommandArgv = TrayCommand(executable, args);
 		return self;
 	}
 
 	/// Adds a labeled command to the tray menu.
 	public Tray item(string label, string command) {
 		self.items.push(TrayItem(label, command));
+		return self;
+	}
+
+	/// Adds a labeled structured argv command to the tray menu without shell interpolation.
+	public Tray itemArgv(string label, string executable, Vector<string> args = []) {
+		self.items.push(TrayItem.fromArgv(label, executable, args));
 		return self;
 	}
 
@@ -117,8 +262,19 @@ class Tray {
 		return self;
 	}
 
+	/// Adds a checkable menu item whose activation and state probe run via structured argv.
+	public Tray checkItemArgv(string label, string executable, Vector<string> args, string stateExecutable, Vector<string> stateArgs = [], bool radio = false) {
+		TrayItem entry = TrayItem.fromArgv(label, executable, args).withStateArgv(stateExecutable, stateArgs);
+		entry.isRadio = radio;
+		self.items.push(entry);
+		return self;
+	}
+
 	/// Radio state is supplied by one mutually exclusive external setting.
 	public Tray radioItem(string label, string command, string stateCommand) { return self.checkItem(label, command, stateCommand, radio=true); }
+
+	/// Adds a mutually exclusive radio menu item driven by structured argv commands.
+	public Tray radioItemArgv(string label, string executable, Vector<string> args, string stateExecutable, Vector<string> stateArgs = []) { return self.checkItemArgv(label, executable, args, stateExecutable, stateArgs, radio=true); }
 
 	/// A line of status: `label: ` and the first line `command` prints, or the
 	/// label alone when it prints nothing. The command runs when the tray is
@@ -134,12 +290,27 @@ class Tray {
 		return self;
 	}
 
+	/// Adds a status line whose output is probed via a structured argv command without shell interpolation.
+	public Tray statusArgv(string label, string executable, Vector<string> args = []) {
+		TrayItem entry = TrayItem(label, "").withTextArgv(executable, args);
+		entry.enabled = false;
+		self.items.push(entry);
+		return self;
+	}
+
 	/// The icon asks for attention while `command` exits 0, and stops when it
 	/// no longer does. Every such command of the tray is asked when the tray
 	/// is shown, every attentionSeconds while it runs, when a menu opens and
 	/// after an item is chosen; one that exits 0 is enough.
 	public Tray attention(string command) {
 		if (!command.isEmpty()) { self.attentionCommands.push(command); }
+		return self;
+	}
+
+	/// Adds a structured argv attention probe command that runs without shell interpolation.
+	public Tray attentionArgv(string executable, Vector<string> args = []) {
+		TrayCommand cmd = TrayCommand(executable, args);
+		if (!cmd.isEmpty()) { self.attentionCommandsArgv.push(cmd); }
 		return self;
 	}
 
@@ -163,9 +334,15 @@ class Tray {
 		self.items.push(parent);
 		for entry in menu.items {
 			var child = TrayItem(entry.label, entry.command);
+			TrayCommand? cmdArgv = entry.commandArgv;
+			if (cmdArgv != null) { child.commandArgv = cmdArgv.clone(); }
 			child.enabled = entry.enabled;
 			child.stateCommand = entry.stateCommand;
+			TrayCommand? stateArgv = entry.stateCommandArgv;
+			if (stateArgv != null) { child.stateCommandArgv = stateArgv.clone(); }
 			child.textCommand = entry.textCommand;
+			TrayCommand? textArgv = entry.textCommandArgv;
+			if (textArgv != null) { child.textCommandArgv = textArgv.clone(); }
 			child.isSubmenu = entry.isSubmenu;
 			child.isRadio = entry.isRadio;
 			child.parentId = parentId + entry.parentId;
@@ -173,6 +350,7 @@ class Tray {
 		}
 		/* A status line in a submenu asks for the same icon's attention. */
 		for command in menu.attentionCommands { self.attentionCommands.push(command); }
+		for commandArgv in menu.attentionCommandsArgv { self.attentionCommandsArgv.push(commandArgv.clone()); }
 		return self;
 	}
 }

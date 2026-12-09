@@ -571,7 +571,10 @@ class BackgroundProcess {
 	/// @param stdinMode whether the child reads the caller's stdin or
 	/// `/dev/null`
 	/// @param killOnDrop whether destroying the handle before the child was
-	/// reaped kills the child's process group with `SIGKILL` and reaps it
+	/// reaped kills the child's process group with `SIGKILL` and reaps it, and
+	/// whether OS parent-death cleanup (`PR_SET_PDEATHSIG` on Linux, `kqueue`
+	/// `EVFILT_PROC` on macOS, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` on Windows)
+	/// terminates the child if the parent crashes or receives `SIGKILL`
 	/// @returns the handle
 	/// @throws "executable cannot be empty" for a null or empty `executable`
 	/// @throws "BackgroundProcess output must be STREAM, SUPPRESS, or COMBINE"
@@ -591,7 +594,7 @@ class BackgroundProcess {
 		if ((stdout != COMMAND_OUTPUT_STREAM && stdout != COMMAND_OUTPUT_SUPPRESS) || (stderr != COMMAND_OUTPUT_STREAM && stderr != COMMAND_OUTPUT_SUPPRESS && stderr != COMMAND_OUTPUT_COMBINE)) {
 			throw "BackgroundProcess output must be STREAM, SUPPRESS, or COMBINE";
 		}
-		int childPid = ProcessHostProvider.startBackground(executable, arguments, environment, unsetEnvironment, cwd, stdout, stderr, stdinMode);
+		int childPid = ProcessHostProvider.startBackground(executable, arguments, environment, unsetEnvironment, cwd, stdout, stderr, stdinMode, killOnDrop);
 		return BackgroundProcess(childPid, killOnDrop);
 	}
 

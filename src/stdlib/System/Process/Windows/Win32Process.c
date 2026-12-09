@@ -787,13 +787,15 @@ int btrcWinBgStart(
 		return -1;
 	}
 
-	/* CommandOutput: 0=COLLECT, 1=STREAM, 2=COMBINE, 3=SUPPRESS. ChildStdin: 0=NULL, 1=INHERIT. */
+	/* CommandOutput: 0=COLLECT, 1=STREAM, 2=COMBINE, 3=SUPPRESS. ChildStdin: 0=NULL, 1=INHERIT; bit 8 = killOnDrop. */
+	int killOnDrop = (stdinMode & 256) != 0;
+	int actualStdinMode = stdinMode & 0xFF;
 	HANDLE hIn = NULL;
 	HANDLE hOut = NULL;
 	HANDLE hErr = NULL;
 	int ownIn = 0, ownOut = 0, ownErr = 0;
 
-	if (stdinMode == 0) {
+	if (actualStdinMode == 0) {
 		hIn = winOpenNul(0);
 		ownIn = (hIn != NULL && hIn != INVALID_HANDLE_VALUE);
 	} else {
@@ -849,7 +851,7 @@ int btrcWinBgStart(
 		return -1;
 	}
 
-	HANDLE job = winCreateKillJob();
+	HANDLE job = killOnDrop ? winCreateKillJob() : CreateJobObjectW(NULL, NULL);
 	if (job != NULL && !AssignProcessToJobObject(job, pi.hProcess)) {
 		CloseHandle(job);
 		job = NULL;

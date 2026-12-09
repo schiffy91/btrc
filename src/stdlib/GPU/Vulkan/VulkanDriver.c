@@ -274,6 +274,14 @@ typedef struct BvkVariant {
     VkPipeline pipeline;
 } BvkVariant;
 
+typedef struct BvkOwnedShader {
+    BtrcGpuShaderDescriptor descriptor;
+    char* name;
+    BtrcGpuBindingDescriptor* bindings;
+    char** bindingNames;
+    uint32_t bindingCount;
+} BvkOwnedShader;
+
 struct BtrcGpuPipeline {
     BvkObject object;
     BtrcGpuDevice* device;
@@ -283,6 +291,7 @@ struct BtrcGpuPipeline {
     /* Compute: index 0. Render: the vertex stage at 0, the pixel stage at 1. */
     uint32_t stageCount;
     const BtrcGpuShaderDescriptor* shaders[2];
+    BvkOwnedShader* ownedShader; /* heap-allocated descriptor owned by fused pipelines */
     VkDescriptorSetLayout setLayouts[2];
     VkSpecializationInfo specializations[2];
     /* Render only: what a further variant is built from. */
@@ -1523,6 +1532,78 @@ static bool bvk_shader_module(BtrcGpuDevice* device, const BtrcGpuShaderDescript
     return false;
 }
 
+static char* bvk_copy_string(const char* text) {
+    if (text == NULL) { return NULL; }
+    size_t length = strlen(text) + 1u;
+    char* copy = (char*)malloc(length);
+    if (copy != NULL) { memcpy(copy, text, length); }
+    return copy;
+}
+
+static void bvk_owned_shader_free(BvkOwnedShader* owned) {
+    if (owned == NULL) { return; }
+    if (owned->bindingNames != NULL) {
+        for (uint32_t index = 0u; index < owned->bindingCount; index++) {
+            free(owned->bindingNames[index]);
+        }
+        free(owned->bindingNames);
+    }
+    free(owned->bindings);
+    free(owned->name);
+    free(owned);
+}
+
+static BvkOwnedShader* bvk_owned_shader_clone(const BtrcGpuShaderDescriptor* source) {
+    if (source == NULL) { return NULL; }
+    BvkOwnedShader* owned = (BvkOwnedShader*)calloc(1u, sizeof *owned);
+    if (owned == NULL) { return NULL; }
+    owned->descriptor = *source;
+    owned->descriptor.name = NULL;
+    owned->descriptor.payloads = NULL;
+    owned->descriptor.payloadCount = 0u;
+    owned->descriptor.bindings = NULL;
+    owned->descriptor.bindingCount = 0u;
+    owned->descriptor.attributes = NULL;
+    owned->descriptor.attributeCount = 0u;
+    owned->descriptor.vertexBuffers = NULL;
+    owned->descriptor.vertexBufferCount = 0u;
+    owned->descriptor.specializationTypes = NULL;
+    owned->descriptor.specializationValues = NULL;
+    owned->descriptor.specializationCount = 0u;
+    if (source->name != NULL) {
+        owned->name = bvk_copy_string(source->name);
+        if (owned->name == NULL) {
+            bvk_owned_shader_free(owned);
+            return NULL;
+        }
+        owned->descriptor.name = owned->name;
+    }
+    if (source->bindingCount > 0u && source->bindings != NULL) {
+        owned->bindings = (BtrcGpuBindingDescriptor*)calloc(source->bindingCount, sizeof *owned->bindings);
+        owned->bindingNames = (char**)calloc(source->bindingCount, sizeof *owned->bindingNames);
+        if (owned->bindings == NULL || owned->bindingNames == NULL) {
+            bvk_owned_shader_free(owned);
+            return NULL;
+        }
+        owned->bindingCount = source->bindingCount;
+        for (uint32_t index = 0u; index < source->bindingCount; index++) {
+            owned->bindings[index] = source->bindings[index];
+            owned->bindings[index].name = NULL;
+            if (source->bindings[index].name != NULL) {
+                owned->bindingNames[index] = bvk_copy_string(source->bindings[index].name);
+                if (owned->bindingNames[index] == NULL) {
+                    bvk_owned_shader_free(owned);
+                    return NULL;
+                }
+                owned->bindings[index].name = owned->bindingNames[index];
+            }
+        }
+        owned->descriptor.bindings = owned->bindings;
+        owned->descriptor.bindingCount = source->bindingCount;
+    }
+    return owned;
+}
+
 static void bvk_pipeline_free(BtrcGpuPipeline* pipeline) {
     BtrcGpuDevice* device = pipeline->device;
     /* A render pipeline's first variant is `pipeline` itself. */
@@ -1537,6 +1618,7 @@ static void bvk_pipeline_free(BtrcGpuPipeline* pipeline) {
         if (pipeline->modules[index] != VK_NULL_HANDLE) { device->vk.DestroyShaderModule(device->device, pipeline->modules[index], NULL); }
     }
     free(pipeline->variants);
+    bvk_owned_shader_free(pipeline->ownedShader);
     free(pipeline);
 }
 
@@ -2039,6 +2121,10 @@ static const BtrcGpuDriver bvk_driver = {
 
 
 static BtrcGpuPipeline* bvk_fused_pipeline_create(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error) {
+    if (desc == NULL || desc->stageCount == 0u || desc->stageCount > BTRC_GPU_MAX_FUSED_STAGES) {
+        bvk_fail(error, BTRC_GPU_INVALID_ARGUMENT, "Vulkan: invalid fused stage descriptor");
+        return NULL;
+    }
     uint32_t* words = NULL;
     size_t wordCount = 0u;
     if (!btrc_gpu_spirv_fuse(desc, &words, &wordCount, error)) {
@@ -2048,34 +2134,64 @@ static BtrcGpuPipeline* bvk_fused_pipeline_create(BtrcGpuDevice* device, const B
     BtrcGpuBindingDescriptor bindings[BTRC_GPU_MAX_BINDING_SLOTS];
     uint32_t bindingCount = 0u;
     memset(bindings, 0, sizeof bindings);
+
+    /* Slot 0: concatenated uniform block */
+    bindings[bindingCount].name = "uniforms";
+    bindings[bindingCount].slot = 0u;
+    bindings[bindingCount].kind = BTRC_GPU_BINDING_UNIFORM_BLOCK;
+    bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+    bindings[bindingCount].elementSize = desc->totalUniformSize;
+    bindingCount++;
+
+    /* Slot 1: input texture or buffer */
+    bindings[bindingCount].name = "_src";
     bindings[bindingCount].slot = 1u;
     bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_TEXTURE : BTRC_GPU_BINDING_BUFFER;
     bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+    bindings[bindingCount].dimension = isPixels ? BTRC_GPU_TEXTURE_2D : 0u;
+    bindings[bindingCount].sampleType = isPixels ? BTRC_GPU_SAMPLE_FLOAT : 0u;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
     bindingCount++;
+
+    /* Slot 2: output texture or buffer */
+    bindings[bindingCount].name = "_dst";
     bindings[bindingCount].slot = 2u;
     bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_STORAGE_TEXTURE : BTRC_GPU_BINDING_BUFFER;
     bindings[bindingCount].access = isPixels ? BTRC_GPU_ACCESS_WRITE : BTRC_GPU_ACCESS_READ_WRITE;
+    bindings[bindingCount].dimension = isPixels ? BTRC_GPU_TEXTURE_2D : 0u;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
     bindingCount++;
+
     for (uint32_t i = 0u; i < desc->stageCount; i++) {
         const BtrcGpuShaderDescriptor* st = desc->stages[i];
-        for (uint32_t b = 0u; b < st->bindingCount && bindingCount < BTRC_GPU_MAX_BINDING_SLOTS; b++) {
+        uint32_t auxIdx = 0u;
+        for (uint32_t b = 0u; b < st->bindingCount; b++) {
+            if (st->bindings[b].kind == BTRC_GPU_BINDING_UNIFORM_BLOCK) { continue; }
+            if (bindingCount >= BTRC_GPU_MAX_BINDING_SLOTS) {
+                free(words);
+                bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: fused stage chain exceeds binding slots");
+                return NULL;
+            }
             bindings[bindingCount] = st->bindings[b];
-            bindings[bindingCount].slot = desc->resourceBases[i] + b;
-                    bindingCount++;
+            bindings[bindingCount].slot = st->bindings[b].slot > 0u
+                ? (desc->resourceBases[i] + (st->bindings[b].slot - 1u))
+                : (desc->resourceBases[i] + auxIdx);
+            auxIdx++;
+            bindingCount++;
         }
     }
     BtrcGpuShaderPayload payload = {
         .format = BTRC_GPU_PAYLOAD_SPIRV,
         .data = (const uint8_t*)words,
         .size = (uint64_t)(wordCount * sizeof(uint32_t)),
+        .entry = "btrc_fused_main",
     };
     BtrcGpuShaderDescriptor synth;
     memset(&synth, 0, sizeof synth);
     synth.abi = BTRC_GPU_DRIVER_ABI;
     synth.stage = BTRC_GPU_STAGE_COMPUTE;
     synth.name = "btrc_fused_main";
-    synth.payloads = &payload;
-    synth.payloadCount = 1u;
     synth.bindings = bindings;
     synth.bindingCount = bindingCount;
     synth.uniformSize = desc->totalUniformSize;
@@ -2083,8 +2199,23 @@ static BtrcGpuPipeline* bvk_fused_pipeline_create(BtrcGpuDevice* device, const B
     synth.workgroupSize[0] = isPixels ? 8u : 64u;
     synth.workgroupSize[1] = isPixels ? 8u : 1u;
     synth.workgroupSize[2] = 1u;
-    BtrcGpuPipeline* pipe = bvk_compute_pipeline_create(device, &synth, error);
+    BvkOwnedShader* ownedShader = bvk_owned_shader_clone(&synth);
+    if (ownedShader == NULL) {
+        free(words);
+        bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory allocating fused shader descriptor");
+        return NULL;
+    }
+    ownedShader->descriptor.payloads = &payload;
+    ownedShader->descriptor.payloadCount = 1u;
+    BtrcGpuPipeline* pipe = bvk_compute_pipeline_create(device, &ownedShader->descriptor, error);
+    ownedShader->descriptor.payloads = NULL;
+    ownedShader->descriptor.payloadCount = 0u;
     free(words);
+    if (pipe == NULL) {
+        bvk_owned_shader_free(ownedShader);
+        return NULL;
+    }
+    pipe->ownedShader = ownedShader;
     return pipe;
 }
 

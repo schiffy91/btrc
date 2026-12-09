@@ -53,6 +53,7 @@ class LinuxTray implements ITray {
 	private string _attentionIconName = "";
 	private long long _attentionDeadline = 0LL;  /* when the attention commands are asked next */
 	private Vector<string> _pendingCommands = [];
+	private Vector<TrayCommand?> _pendingCommandArgv = [];
 	private Vector<int> _pendingProbes = [];  /* submenus shown since the last reply */
 	private unsigned int _revision = 1u;
 	private bool _quitRequested = false;
@@ -157,7 +158,7 @@ class LinuxTray implements ITray {
 	private string shownLabel(int index) {
 		TrayItem entry = self._model.items.get(index);
 		string text = self._texts.get(index);
-		if (entry.textCommand.isEmpty() || text.isEmpty()) { return LinuxTray.displayLabel(entry); }
+		if (!entry.hasTextCommand() || text.isEmpty()) { return LinuxTray.displayLabel(entry); }
 		return f"{entry.label}: {text}";
 	}
 
@@ -168,13 +169,27 @@ class LinuxTray implements ITray {
 		int index = 0;
 		for entry in self._model.items {
 			bool shown = parent < 0 || entry.parentId == parent;
-			if (!entry.stateCommand.isEmpty() && shown) {
-				bool checked = self._shell.run(entry.stateCommand, logFailure=false).ok();
+			if (entry.hasStateCommand() && shown) {
+				bool checked = false;
+				TrayCommand? stateArgv = entry.stateCommandArgv;
+				if (stateArgv != null && !stateArgv.isEmpty()) {
+					try { checked = Process.run(stateArgv.executable, stateArgv.args).ok(); }
+					catch (string err) { checked = false; }
+				} else {
+					checked = self._shell.run(entry.stateCommand, logFailure=false).ok();
+				}
 				if (checked != self._checked.get(index)) { self._checked.set(index, checked); changed.push(index); }
 				if (self._open) { self.drain(0); }  /* a request waits on one command at most */
 			}
-			if (!entry.textCommand.isEmpty() && shown) {
-				string text = LinuxTray.firstLine(self._shell.run(entry.textCommand, logFailure=false).stdout());
+			if (entry.hasTextCommand() && shown) {
+				string text = "";
+				TrayCommand? textArgv = entry.textCommandArgv;
+				if (textArgv != null && !textArgv.isEmpty()) {
+					try { text = LinuxTray.firstLine(Process.run(textArgv.executable, textArgv.args).stdout()); }
+					catch (string err) { text = ""; }
+				} else {
+					text = LinuxTray.firstLine(self._shell.run(entry.textCommand, logFailure=false).stdout());
+				}
 				if (text != self._texts.get(index)) {
 					self._texts.set(index, text);
 					if (!changed.contains(index)) { changed.push(index); }
@@ -197,6 +212,13 @@ class LinuxTray implements ITray {
 	/* Whether any attention command exits 0 now. */
 	private bool probeAttention() {
 		bool asked = false;
+		for commandArgv in self._model.attentionCommandsArgv {
+			if (!asked && !commandArgv.isEmpty()) {
+				try { asked = Process.run(commandArgv.executable, commandArgv.args).ok(); }
+				catch (string err) { asked = false; }
+			}
+			if (self._open) { self.drain(0); }
+		}
 		for command in self._model.attentionCommands {
 			if (!asked) { asked = self._shell.run(command, logFailure=false).ok(); }
 			if (self._open) { self.drain(0); }
@@ -206,7 +228,7 @@ class LinuxTray implements ITray {
 
 	/* Ask the attention commands again and tell the host when the answer changed. */
 	private void refreshAttention() {
-		if (self._model.attentionCommands.length == 0 || !self._open) { return; }
+		if (!self._model.hasAttentionCommands() || !self._open) { return; }
 		self._attentionDeadline = self.nextAttention();
 		bool asked = self.probeAttention();
 		if (asked == self._attention) { return; }
@@ -233,8 +255,8 @@ class LinuxTray implements ITray {
 			item.appendInt32(index + 1);
 			DBusWriter properties = item.openArray("{sv}");
 			TrayItem entry = self._model.items.get(index);
-			if (!entry.stateCommand.isEmpty()) { properties.dictInt32("toggle-state", self._checked.get(index) ? 1 : 0); }
-			if (!entry.textCommand.isEmpty()) { properties.dictString("label", self.shownLabel(index)); }
+			if (entry.hasStateCommand()) { properties.dictInt32("toggle-state", self._checked.get(index) ? 1 : 0); }
+			if (entry.hasTextCommand()) { properties.dictString("label", self.shownLabel(index)); }
 			properties.close();
 			item.close();
 		}
@@ -275,7 +297,7 @@ class LinuxTray implements ITray {
 		if (!self._failure.isEmpty()) { throw self._failure; }
 		if (!self._open || self._quitRequested) { return false; }
 		/* A tray that watches for attention wakes when its commands are due, however long it may wait. */
-		bool watching = self._model.attentionCommands.length > 0;
+		bool watching = self._model.hasAttentionCommands();
 		int wait = timeoutMs;
 		if (watching) {
 			long long due = MonotonicClock.remaining(self._attentionDeadline);
@@ -285,8 +307,10 @@ class LinuxTray implements ITray {
 		/* Work runs after the replies left, so the host never waits on a command. */
 		while (self._pendingCommands.length > 0 && !self._quitRequested) {
 			string command = self._pendingCommands.get(0);
+			TrayCommand? argv = self._pendingCommandArgv.get(0);
 			self._pendingCommands.remove(0);
-			self.activate(command);
+			self._pendingCommandArgv.remove(0);
+			self.activate(command, argv);
 		}
 		while (self._pendingProbes.length > 0 && !self._quitRequested) {
 			int parent = self._pendingProbes.get(0);
@@ -326,7 +350,10 @@ class LinuxTray implements ITray {
 			reply = self.propertiesReply(message, path, member);
 		} else if (path == LinuxTray.itemPath() && iface == LinuxTray.itemInterface()) {
 			/* ContextMenu and Scroll: the host shows the menu itself. Activate is the click on the icon. */
-			if (member == "Activate" && !self._model.clickCommand.isEmpty()) { self._pendingCommands.push(self._model.clickCommand); }
+			if (member == "Activate" && self._model.hasClickCommand()) {
+				self._pendingCommands.push(self._model.clickCommand);
+				self._pendingCommandArgv.push(self._model.clickCommandArgv);
+			}
 			reply = DBusMessage.methodReturn(message);
 		} else if (path == LinuxTray.menuPath() && iface == LinuxTray.menuInterface()) {
 			reply = self.menuReply(message, member);
@@ -346,9 +373,14 @@ class LinuxTray implements ITray {
 		}
 	}
 
-	private void activate(string command) {
-		if (command == TraySignal.quit()) { self.quit(); return; }
-		self._shell.run(command, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM, logFailure=false);
+	private void activate(string command, TrayCommand? argv) {
+		if (command == TraySignal.quit() || (argv != null && argv.executable == TraySignal.quit() && argv.args.length == 0)) { self.quit(); return; }
+		if (argv != null && !argv.isEmpty()) {
+			try { (void)Process.run(argv.executable, argv.args, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM); }
+			catch (string err) {}
+		} else if (!command.isEmpty()) {
+			self._shell.run(command, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM, logFailure=false);
+		}
 		self.refreshCheckItems();
 		self.refreshAttention();
 	}
@@ -384,7 +416,7 @@ class LinuxTray implements ITray {
 				DBusWriter entry = dictionary.openEntry("ToolTip");
 				TrayVariant.toolTip(entry, self._iconName, self._model.title, self._model.tooltip);
 				entry.close();
-				dictionary.dictBool("ItemIsMenu", self._model.clickCommand.isEmpty());
+				dictionary.dictBool("ItemIsMenu", !self._model.hasClickCommand());
 				dictionary.dictObjectPath("Menu", LinuxTray.menuPath());
 			} else {
 				dictionary.dictUInt32("Version", 3u);
@@ -412,7 +444,7 @@ class LinuxTray implements ITray {
 			else if (name == "AttentionIconName") { arguments.variantString(self.attentionIcon()); }
 			else if (name == "IconThemePath") { arguments.variantString(""); }
 			else if (name == "ToolTip") { TrayVariant.toolTip(arguments, self._iconName, self._model.title, self._model.tooltip); }
-			else if (name == "ItemIsMenu") { arguments.variantBool(self._model.clickCommand.isEmpty()); }
+			else if (name == "ItemIsMenu") { arguments.variantBool(!self._model.hasClickCommand()); }
 			else if (name == "Menu") { arguments.variantObjectPath(LinuxTray.menuPath()); }
 			else { known = false; }
 		} else {
@@ -434,7 +466,7 @@ class LinuxTray implements ITray {
 		properties.dictBool("enabled", entry.enabled);
 		properties.dictBool("visible", true);
 		if (entry.isSubmenu) { properties.dictString("children-display", "submenu"); }
-		if (!entry.stateCommand.isEmpty()) {
+		if (entry.hasStateCommand()) {
 			properties.dictString("toggle-type", entry.isRadio ? "radio" : "checkmark");
 			properties.dictInt32("toggle-state", self._checked.get(index) ? 1 : 0);
 		}
@@ -499,7 +531,10 @@ class LinuxTray implements ITray {
 		int index = id - 1;
 		if (index < 0 || index >= self._model.items.length) { return false; }
 		TrayItem entry = self._model.items.get(index);
-		if (event == "clicked" && entry.enabled && !entry.isSubmenu) { self._pendingCommands.push(entry.command); }
+		if (event == "clicked" && entry.enabled && !entry.isSubmenu) {
+			self._pendingCommands.push(entry.command);
+			self._pendingCommandArgv.push(entry.commandArgv);
+		}
 		return true;
 	}
 
@@ -557,7 +592,7 @@ class LinuxTray implements ITray {
 		int index = id - 1;
 		if (index < 0 || index >= self._model.items.length) { return false; }
 		TrayItem entry = self._model.items.get(index);
-		bool checkable = !entry.stateCommand.isEmpty();
+		bool checkable = entry.hasStateCommand();
 		if (name == "label") { arguments.variantString(self.shownLabel(index)); }
 		else if (name == "enabled") { arguments.variantBool(entry.enabled); }
 		else if (name == "visible") { arguments.variantBool(true); }

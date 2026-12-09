@@ -12,6 +12,7 @@
  * package selects for the compilation target (TrayProvider).
  */
 
+import Library.Core.Collections.Vector;
 import Library.UI.Native.Tray.ITray;
 import Library.UI.Native.Tray.TrayModel;
 
@@ -57,20 +58,38 @@ class SystemTray {
 	/// Sets the command invoked by a primary click.
 	public SystemTray onClick(string command) { self.model.onClick(command); return self; }
 
+	/// Sets a structured argv command invoked by a primary click without shell interpolation.
+	public SystemTray onClickArgv(string executable, Vector<string> args = []) { self.model.onClickArgv(executable, args); return self; }
+
 	/// Adds a labeled command to the tray menu.
 	public SystemTray item(string label, string command) { self.model.item(label, command); return self; }
+
+	/// Adds a labeled structured argv command to the tray menu without shell interpolation.
+	public SystemTray itemArgv(string label, string executable, Vector<string> args = []) { self.model.itemArgv(label, executable, args); return self; }
 
 	/// Adds a checked item whose state command exits zero when checked.
 	public SystemTray checkItem(string label, string command, string stateCommand) { self.model.checkItem(label, command, stateCommand); return self; }
 
+	/// Adds a checked item driven by structured argv commands without shell interpolation.
+	public SystemTray checkItemArgv(string label, string executable, Vector<string> args, string stateExecutable, Vector<string> stateArgs = []) { self.model.checkItemArgv(label, executable, args, stateExecutable, stateArgs); return self; }
+
 	/// Adds a radio item whose state command determines its selection.
 	public SystemTray radioItem(string label, string command, string stateCommand) { self.model.radioItem(label, command, stateCommand); return self; }
+
+	/// Adds a radio item driven by structured argv commands without shell interpolation.
+	public SystemTray radioItemArgv(string label, string executable, Vector<string> args, string stateExecutable, Vector<string> stateArgs = []) { self.model.radioItemArgv(label, executable, args, stateExecutable, stateArgs); return self; }
 
 	/// Adds a status row whose label can be refreshed from command output.
 	public SystemTray status(string label, string command, string attentionCommand = "") { self.model.status(label, command, attentionCommand); return self; }
 
+	/// Adds a status row probed by a structured argv command without shell interpolation.
+	public SystemTray statusArgv(string label, string executable, Vector<string> args = []) { self.model.statusArgv(label, executable, args); return self; }
+
 	/// Adds a command whose successful exit requests attention.
 	public SystemTray attention(string command) { self.model.attention(command); return self; }
+
+	/// Adds a structured argv attention probe command without shell interpolation.
+	public SystemTray attentionArgv(string executable, Vector<string> args = []) { self.model.attentionArgv(executable, args); return self; }
 
 	/// Selects the alternate icon displayed while an attention condition holds.
 	public SystemTray attentionIcon(string path) { self.model.attentionIcon(path); return self; }

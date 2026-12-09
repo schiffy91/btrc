@@ -1,0 +1,12 @@
+/* Non-Darwin POSIX descriptor durability provider for System.FileSystem. */
+
+class PosixSyncProvider {
+	class bool syncDescriptor(int descriptor) {
+		int result = -1;
+		do {
+			errno = 0;
+			result = fsync(descriptor);
+		} while (result != 0 && errno == EINTR);
+		return result == 0;
+	}
+}

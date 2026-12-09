@@ -284,7 +284,15 @@ class GPUStageChain {
 		if (dev == null) { throw "GPUStageChain.executeBuffers requires a GPUDevice"; }
 		int totalSegments = self.segmentCount();
 		if (totalSegments > 1) {
-			self.ensureBufferPool(dev, count * self._elementBytes);
+			if (self._elementBytes <= 0) {
+				throw f"GPUStageChain.executeBuffers invalid element size {self._elementBytes}";
+			}
+			unsigned long long uCount = (unsigned long long)count;
+			unsigned long long uElem = (unsigned long long)self._elementBytes;
+			if (uCount > 2147483647ULL / uElem) {
+				throw f"GPUStageChain.executeBuffers byte size overflows 32-bit buffer limit ({count} * {self._elementBytes})";
+			}
+			self.ensureBufferPool(dev, (int)(uCount * uElem));
 		}
 		int segIndex = 0;
 		int pos = 0;
@@ -325,8 +333,20 @@ class GPUStageChain {
 	/// Executes a pure @gpu(stage) 2D RGBA float image chain directly on CPU without opening a GPU driver.
 	public void executeCpuFloat(Array<float> srcPixels, int width, int height, Array<float> dstPixels) {
 		if (!self._isImage) { throw "GPUStageChain.executeCpuFloat requires an image chain"; }
-		int needed = width * height * 4;
-		if (width <= 0 || height <= 0 || srcPixels.length < needed || dstPixels.length < needed) {
+		if (width <= 0 || height <= 0) {
+			throw f"GPUStageChain.executeCpuFloat requires positive dimensions, got {width}x{height}";
+		}
+		unsigned long long uw = (unsigned long long)width;
+		unsigned long long uh = (unsigned long long)height;
+		unsigned long long maxCount = 2147483647ULL;
+		unsigned long long maxFloats = (unsigned long long)(SIZE_MAX / sizeof(float));
+		unsigned long long limit = maxCount < maxFloats ? maxCount : maxFloats;
+		if (uw > limit / 4ULL || uh > (limit / 4ULL) / uw) {
+			throw f"GPUStageChain.executeCpuFloat dimensions {width}x{height} overflow RGBA float buffer size";
+		}
+		unsigned long long neededU64 = uw * uh * 4ULL;
+		int needed = (int)neededU64;
+		if (srcPixels.length < needed || dstPixels.length < needed) {
 			throw f"GPUStageChain.executeCpuFloat requires at least {needed} floats in source and destination";
 		}
 		if (self._steps.length == 0) {
@@ -346,8 +366,9 @@ class GPUStageChain {
 			stages[i] = (BtrcGpuShaderDescriptor*)st.shader;
 			args[i] = st.toArguments();
 		}
-		float* inBuf = (float*)malloc((size_t)needed * sizeof(float));
-		float* outBuf = (float*)malloc((size_t)needed * sizeof(float));
+		size_t byteCount = (size_t)neededU64 * sizeof(float);
+		float* inBuf = (float*)malloc(byteCount);
+		float* outBuf = (float*)malloc(byteCount);
 		if (inBuf == null || outBuf == null) {
 			if (inBuf != null) { free(inBuf); }
 			if (outBuf != null) { free(outBuf); }
@@ -388,8 +409,12 @@ class GPUStageChain {
 			stages[i] = (BtrcGpuShaderDescriptor*)st.shader;
 			args[i] = st.toArguments();
 		}
-		float* inBuf = (float*)malloc((size_t)count * sizeof(float));
-		float* outBuf = (float*)malloc((size_t)count * sizeof(float));
+		if ((unsigned long long)count > (unsigned long long)(SIZE_MAX / sizeof(float))) {
+			throw "GPUStageChain.executeCpuFloats element count overflows byte size";
+		}
+		size_t byteCount = (size_t)count * sizeof(float);
+		float* inBuf = (float*)malloc(byteCount);
+		float* outBuf = (float*)malloc(byteCount);
 		if (inBuf == null || outBuf == null) {
 			if (inBuf != null) { free(inBuf); }
 			if (outBuf != null) { free(outBuf); }

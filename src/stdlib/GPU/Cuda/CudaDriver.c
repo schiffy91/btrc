@@ -202,9 +202,18 @@ struct BtrcGpuBuffer {
     BtrcGpuBuffer* next;
 };
 
+typedef struct CudaOwnedShader {
+    BtrcGpuShaderDescriptor descriptor;
+    char* name;
+    BtrcGpuBindingDescriptor* bindings;
+    char** bindingNames;
+    uint32_t bindingCount;
+} CudaOwnedShader;
+
 struct BtrcGpuPipeline {
     BtrcGpuDevice* device;
     const BtrcGpuShaderDescriptor* shader;
+    CudaOwnedShader* ownedShader; /* heap-allocated descriptor owned by fused pipelines */
     CUmodule module;
     CUfunction function;
     uint32_t uniformSize;
@@ -965,9 +974,82 @@ static void cudaBufferRelease(BtrcGpuDevice* device, BtrcGpuBuffer* buffer) {
     free(buffer);
 }
 
+static char* cudaCopyString(const char* text) {
+    if (text == NULL) { return NULL; }
+    size_t length = strlen(text) + 1u;
+    char* copy = (char*)malloc(length);
+    if (copy != NULL) { memcpy(copy, text, length); }
+    return copy;
+}
+
+static void cudaOwnedShaderFree(CudaOwnedShader* owned) {
+    if (owned == NULL) { return; }
+    if (owned->bindingNames != NULL) {
+        for (uint32_t index = 0u; index < owned->bindingCount; index++) {
+            free(owned->bindingNames[index]);
+        }
+        free(owned->bindingNames);
+    }
+    free(owned->bindings);
+    free(owned->name);
+    free(owned);
+}
+
+static CudaOwnedShader* cudaOwnedShaderClone(const BtrcGpuShaderDescriptor* source) {
+    if (source == NULL) { return NULL; }
+    CudaOwnedShader* owned = (CudaOwnedShader*)calloc(1u, sizeof *owned);
+    if (owned == NULL) { return NULL; }
+    owned->descriptor = *source;
+    owned->descriptor.name = NULL;
+    owned->descriptor.payloads = NULL;
+    owned->descriptor.payloadCount = 0u;
+    owned->descriptor.bindings = NULL;
+    owned->descriptor.bindingCount = 0u;
+    owned->descriptor.attributes = NULL;
+    owned->descriptor.attributeCount = 0u;
+    owned->descriptor.vertexBuffers = NULL;
+    owned->descriptor.vertexBufferCount = 0u;
+    owned->descriptor.specializationTypes = NULL;
+    owned->descriptor.specializationValues = NULL;
+    owned->descriptor.specializationCount = 0u;
+    if (source->name != NULL) {
+        owned->name = cudaCopyString(source->name);
+        if (owned->name == NULL) {
+            cudaOwnedShaderFree(owned);
+            return NULL;
+        }
+        owned->descriptor.name = owned->name;
+    }
+    if (source->bindingCount > 0u && source->bindings != NULL) {
+        owned->bindings = (BtrcGpuBindingDescriptor*)calloc(source->bindingCount, sizeof *owned->bindings);
+        owned->bindingNames = (char**)calloc(source->bindingCount, sizeof *owned->bindingNames);
+        if (owned->bindings == NULL || owned->bindingNames == NULL) {
+            cudaOwnedShaderFree(owned);
+            return NULL;
+        }
+        owned->bindingCount = source->bindingCount;
+        for (uint32_t index = 0u; index < source->bindingCount; index++) {
+            owned->bindings[index] = source->bindings[index];
+            owned->bindings[index].name = NULL;
+            if (source->bindings[index].name != NULL) {
+                owned->bindingNames[index] = cudaCopyString(source->bindings[index].name);
+                if (owned->bindingNames[index] == NULL) {
+                    cudaOwnedShaderFree(owned);
+                    return NULL;
+                }
+                owned->bindings[index].name = owned->bindingNames[index];
+            }
+        }
+        owned->descriptor.bindings = owned->bindings;
+        owned->descriptor.bindingCount = source->bindingCount;
+    }
+    return owned;
+}
+
 static void cudaPipelineRelease(BtrcGpuPipeline* pipeline) {
     if (--pipeline->references != 0u) { return; }
     if (pipeline->module != NULL) { cuda.cuModuleUnload(pipeline->module); }
+    cudaOwnedShaderFree(pipeline->ownedShader);
     free(pipeline);
 }
 
@@ -2394,27 +2476,45 @@ static BtrcGpuPipeline* cudaFusedPipelineCreate(BtrcGpuDevice* device, const Btr
     len += eLen;
 
     BtrcGpuBindingDescriptor bindings[BTRC_GPU_MAX_BINDING_SLOTS];
-    uint32_t bindingCount = 2u;
+    uint32_t bindingCount = 0u;
     memset(bindings, 0, sizeof bindings);
-    bindings[0].slot = 1u;
-    bindings[0].kind = BTRC_GPU_BINDING_BUFFER;
-    bindings[0].access = BTRC_GPU_ACCESS_READ;
-    bindings[1].slot = 2u;
-    bindings[1].kind = BTRC_GPU_BINDING_BUFFER;
-    bindings[1].access = BTRC_GPU_ACCESS_READ_WRITE;
+
+    /* Slot 0: concatenated uniform block */
+    bindings[bindingCount].name = "uniforms";
+    bindings[bindingCount].slot = 0u;
+    bindings[bindingCount].kind = BTRC_GPU_BINDING_UNIFORM_BLOCK;
+    bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+    bindings[bindingCount].elementSize = desc->totalUniformSize;
+    bindingCount++;
+
+    /* Slot 1: input buffer */
+    bindings[bindingCount].name = "_src";
+    bindings[bindingCount].slot = 1u;
+    bindings[bindingCount].kind = BTRC_GPU_BINDING_BUFFER;
+    bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+    bindingCount++;
+
+    /* Slot 2: output buffer */
+    bindings[bindingCount].name = "_dst";
+    bindings[bindingCount].slot = 2u;
+    bindings[bindingCount].kind = BTRC_GPU_BINDING_BUFFER;
+    bindings[bindingCount].access = BTRC_GPU_ACCESS_READ_WRITE;
+    bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+    bindingCount++;
 
     BtrcGpuShaderPayload payload = {
         .format = BTRC_GPU_PAYLOAD_PTX,
         .data = (const uint8_t*)buf,
         .size = (uint64_t)len,
+        .entry = "btrc_fused_main",
     };
     BtrcGpuShaderDescriptor synth;
     memset(&synth, 0, sizeof synth);
     synth.abi = BTRC_GPU_DRIVER_ABI;
     synth.stage = BTRC_GPU_STAGE_COMPUTE;
     synth.name = "btrc_fused_main";
-    synth.payloads = &payload;
-    synth.payloadCount = 1u;
     synth.bindings = bindings;
     synth.bindingCount = bindingCount;
     synth.uniformSize = desc->totalUniformSize;
@@ -2422,8 +2522,23 @@ static BtrcGpuPipeline* cudaFusedPipelineCreate(BtrcGpuDevice* device, const Btr
     synth.workgroupSize[0] = 64u;
     synth.workgroupSize[1] = 1u;
     synth.workgroupSize[2] = 1u;
-    BtrcGpuPipeline* pipe = cudaComputePipelineCreate(device, &synth, error);
+    CudaOwnedShader* ownedShader = cudaOwnedShaderClone(&synth);
+    if (ownedShader == NULL) {
+        free(buf);
+        cudaFail(error, BTRC_GPU_OUT_OF_MEMORY, "out of host memory for a fused CUDA shader descriptor");
+        return NULL;
+    }
+    ownedShader->descriptor.payloads = &payload;
+    ownedShader->descriptor.payloadCount = 1u;
+    BtrcGpuPipeline* pipe = cudaComputePipelineCreate(device, &ownedShader->descriptor, error);
+    ownedShader->descriptor.payloads = NULL;
+    ownedShader->descriptor.payloadCount = 0u;
     free(buf);
+    if (pipe == NULL) {
+        cudaOwnedShaderFree(ownedShader);
+        return NULL;
+    }
+    pipe->ownedShader = ownedShader;
     return pipe;
 }
 

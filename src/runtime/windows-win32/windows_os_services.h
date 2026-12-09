@@ -1364,10 +1364,12 @@ int __btrc_win_bg_start(const char *executable, char **argv, int argc, const cha
         return -1;
     }
 
+    int kill_on_drop = (stdin_mode & 256) != 0;
+    int actual_stdin_mode = stdin_mode & 0xFF;
     HANDLE h_in = NULL, h_out = NULL, h_err = NULL;
     int own_in = 0, own_out = 0, own_err = 0;
 
-    if (stdin_mode == 0) {
+    if (actual_stdin_mode == 0) {
         h_in = btrc_wos_proc_open_nul(0);
         own_in = (h_in != NULL && h_in != INVALID_HANDLE_VALUE);
     } else {
@@ -1420,7 +1422,7 @@ int __btrc_win_bg_start(const char *executable, char **argv, int argc, const cha
         return -1;
     }
 
-    HANDLE job = btrc_wos_proc_create_kill_job();
+    HANDLE job = kill_on_drop ? btrc_wos_proc_create_kill_job() : CreateJobObjectW(NULL, NULL);
     if (job != NULL && !AssignProcessToJobObject(job, pi.hProcess)) {
         CloseHandle(job);
         job = NULL;

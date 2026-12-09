@@ -20,6 +20,21 @@ class WindowsTray implements ITray {
 		self.rebuildMenu();
 	}
 
+	private TrayCommand? resolveCommand(TrayCommand? structured, string legacy) {
+		if (structured != null && !structured.isEmpty()) { return structured; }
+		if (legacy == null || legacy.isEmpty()) { return null; }
+		return TrayCommand.parseArgv(legacy);
+	}
+
+	private ExecResult? runDirect(TrayCommand? command) {
+		if (command == null || command.isEmpty()) { return null; }
+		try {
+			return Process.run(command.executable, command.args);
+		} catch (string error) {
+			return null;
+		}
+	}
+
 	private void rebuildMenu() {
 		if (self._tray == null) { return; }
 		btrcWin32TrayClearMenu(self._tray);
@@ -27,26 +42,33 @@ class WindowsTray implements ITray {
 			var item = self._model.items.get(i);
 			if (item.isSubmenu) { continue; }
 			bool checked = false;
-			if (item.stateCommand != "") {
-				var res = Process.run("cmd.exe", ["/C", item.stateCommand]);
-				checked = res.ok();
+			TrayCommand? stateCmd = self.resolveCommand(item.stateCommandArgv, item.stateCommand);
+			if (stateCmd != null) {
+				ExecResult? res = self.runDirect(stateCmd);
+				checked = res != null && res.ok();
 			}
 			string label = item.label;
-			if (item.textCommand != "") {
-				var out = Process.run("cmd.exe", ["/C", item.textCommand]);
-				string text = out.trimmed();
-				if (out.ok() && text != "") {
-					label = label + " " + text;
+			TrayCommand? textCmd = self.resolveCommand(item.textCommandArgv, item.textCommand);
+			if (textCmd != null) {
+				ExecResult? out = self.runDirect(textCmd);
+				if (out != null && out.ok()) {
+					string text = out.trimmed();
+					if (text != "") {
+						label = label + " " + text;
+					}
 				}
 			}
 			btrcWin32TrayAddMenuItem(self._tray, i, label, item.enabled, checked);
 		}
 	}
 
-	private void handleCommand(string command) {
-		if (command == "") { return; }
-		if (command == TraySignal.quit()) { self.quit(); return; }
-		Process.run("cmd.exe", ["/C", command]);
+	private void handleCommand(TrayCommand? structured, string legacy) {
+		if (legacy == TraySignal.quit()) { self.quit(); return; }
+		if (structured != null && structured.executable == TraySignal.quit() && structured.args.length == 0) { self.quit(); return; }
+		TrayCommand? resolved = self.resolveCommand(structured, legacy);
+		if (resolved == null) { return; }
+		if (resolved.executable == TraySignal.quit() && resolved.args.length == 0) { self.quit(); return; }
+		(void)self.runDirect(resolved);
 	}
 
 	/// Processes pending tray window messages for up to `timeoutMs` milliseconds.
@@ -54,9 +76,10 @@ class WindowsTray implements ITray {
 		if (self._closed || self._tray == null || !btrcWin32TrayIsRunning(self._tray)) { return false; }
 		int ev = btrcWin32TrayPump(self._tray, timeoutMs);
 		if (ev == -2) {
-			self.handleCommand(self._model.clickCommand);
+			self.handleCommand(self._model.clickCommandArgv, self._model.clickCommand);
 		} else if (ev >= 0 && ev < self._model.items.length) {
-			self.handleCommand(self._model.items.get(ev).command);
+			var entry = self._model.items.get(ev);
+			self.handleCommand(entry.commandArgv, entry.command);
 		}
 		return !self._closed && btrcWin32TrayIsRunning(self._tray);
 	}

@@ -575,8 +575,18 @@ CONCURRENTQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("close", "void", "method", (), "Marks the queue closed, wakes every blocked caller, and clears queued entries."),
 )
 
+# Generated from src/stdlib/guibackgroundvalueuicompletion.btrc
+GUIBACKGROUNDVALUEUICOMPLETION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("deliver", "void", "method", (), "Invokes `onComplete` or `onError` on the UI executor with the worker's captured result."),
+)
+
 # Generated from src/stdlib/guibackgroundvalueaction.btrc
 GUIBACKGROUNDVALUEACTION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("handle", "BackgroundDispatchHandle", "method", (), "Returns the cancellation handle for this typed work action."),
+    BuiltinMemberSpec("failed", "bool", "method", (), "Reports whether `runOnWorker()` threw an error."),
+    BuiltinMemberSpec("error", "string", "method", (), "Returns the captured error string when `failed()` is true."),
+    BuiltinMemberSpec("takeResult", "BackgroundTaskBox<T>?", "method", (), "Takes the boxed worker result and clears it from the action."),
+    BuiltinMemberSpec("detachCompletion", "IBackgroundUICompletion?", "method", (), "Detaches `_onError` and `_onComplete` on the UI thread so worker threads never retain or drop UI handlers."),
     BuiltinMemberSpec("runOnWorker", "void", "method", (), "Invokes `work()` on the worker thread and captures its return value or thrown error."),
     BuiltinMemberSpec("deliverOnUI", "void", "method", (), "Delivers the computed value or error on the UI executor."),
 )
@@ -609,6 +619,7 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("SPSCQueue", SPSCQUEUE_MEMBERS),
     ("ConcurrentQueuePoll", CONCURRENTQUEUEPOLL_MEMBERS),
     ("ConcurrentQueue", CONCURRENTQUEUE_MEMBERS),
+    ("GUIBackgroundValueUICompletion", GUIBACKGROUNDVALUEUICOMPLETION_MEMBERS),
     ("GUIBackgroundValueAction", GUIBACKGROUNDVALUEACTION_MEMBERS),
 )
 
@@ -1421,9 +1432,11 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("removeFile", "int", "method", (("string", "path"),), "Removes a file or a symbolic link, but not a directory."),
         BuiltinMemberSpec("removeIfExists", "bool", "method", (("string", "path"),), "Removes a file or a symbolic link if one is there."),
         BuiltinMemberSpec("writeAtomicBytes", "bool", "method", (("string", "path"), ("Bytes", "content"), ("int", "mode"),), "Replaces a file's contents so a reader sees the old file or the new one, never a mix."),
+        BuiltinMemberSpec("writeAtomicBytesPrivate", "bool", "method", (("string", "path"), ("Bytes", "content"),), "Replaces a file's contents atomically with owner-only `0o600` permissions."),
         BuiltinMemberSpec("stageText", "StagedFile?", "method", (("string", "path"), ("string", "text"), ("int", "mode"),), "Writes and flushes a candidate on the destination filesystem. Publishing renames it atomically and requests the operating system's directory flush. Discarding removes the candidate. A missing parent or a staging error returns null. POSIX applies the exact permission bits after writing. A shared POSIX directory retains an owner-only staging directory. Its open descriptor protects candidate names from other users. On Windows, owner-only modes create a protected owner ACL. Other modes inherit the directory ACL."),
         BuiltinMemberSpec("writeAtomic", "bool", "method", (("string", "path"), ("string", "content"), ("int", "mode"),), "Replaces a file's contents with text, as `writeAtomicBytes` does."),
-        BuiltinMemberSpec("copyFile", "bool", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Copies a regular file, links followed, to `destination`, which is written as `writeAtomicBytes` writes it."),
+        BuiltinMemberSpec("writeAtomicPrivate", "bool", "method", (("string", "path"), ("string", "content"),), "Replaces a file's contents with text atomically using owner-only `0o600` permissions."),
+        BuiltinMemberSpec("copyFile", "bool", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."),
     )),
     ("ExactFileSnapshot", (
         BuiltinMemberSpec("validate", "FileSystemError?", "method", (("FileSnapshot", "expected"), ("FileSnapshotResult", "held"), ("string", "path"), ("string", "operation"),), "Compares a fresh snapshot with the expected one."),

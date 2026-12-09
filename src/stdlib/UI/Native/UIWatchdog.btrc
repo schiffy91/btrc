@@ -29,34 +29,44 @@ import Library.Core.Math;
 import Library.Core.Time.Timer;
 import Library.System.Platform;
 
+/// Atomic flag recording whether `UIWatchdog` has loaded its environment configuration.
+static Atomic<bool> btrcUiWatchdogInitialized;
+/// Atomic flag recording whether frame-budget stalls throw an error.
+static Atomic<bool> btrcUiWatchdogFailOnStall;
+/// Atomic flag recording whether unwaived blocking calls on the UI thread throw an error.
+static Atomic<bool> btrcUiWatchdogFailOnBlocking;
+/// Atomic nesting depth of active UI callbacks on the owner thread.
+static Atomic<int> btrcUiWatchdogDispatchDepth;
+/// Atomic nesting depth of intentional `enterBlocking()` scopes on the UI thread.
+static Atomic<int> btrcUiWatchdogAllowBlockingDepth;
+/// Atomic count of frame-budget stalls observed since reset.
+static Atomic<int> btrcUiWatchdogStallCount;
+/// Atomic count of blocking-call violations observed since reset.
+static Atomic<int> btrcUiWatchdogBlockingViolationCount;
+/// Atomic opaque token identifying the active UI thread so worker threads short-circuit lock-free.
+static Atomic<void*> btrcUiWatchdogThreadToken;
+
 /// Tracks main-thread UI callback dispatch depth and frame-budget stalls.
 ///
-/// All methods are owner-thread operations called from the UI executor. When
-/// no positive budget is configured, `enter` and `leave` perform no clock
-/// reads or allocations.
+/// All mutating methods are owner-thread operations called from the UI
+/// executor, while `checkBlocking` may be entered from any thread and
+/// short-circuits non-UI threads on atomic state. When no positive budget is
+/// configured, `enter` and `leave` perform no clock reads or allocations.
 class UIWatchdog {
-	private class bool _initialized = false;
 	private class long long _budgetNanos = 0LL;
-	private class bool _failOnStall = false;
-	private class bool _failOnBlocking = false;
-	private class int _dispatchDepth = 0;
-	private class int _allowBlockingDepth = 0;
-	private class int _stallCount = 0;
-	private class int _blockingViolationCount = 0;
 	private class long long _maxElapsedNanos = 0LL;
 	private class string _lastStallLabel = "";
 	private class string _activeLabel = "";
-	private class unsigned long long _uiThreadToken = 0ULL;
 
 	private class void ensureInitialized() {
-		if (UIWatchdog._initialized) { return; }
-		UIWatchdog._initialized = true;
+		if (btrcUiWatchdogInitialized.load(MemoryOrder.ACQUIRE)) { return; }
+		btrcUiWatchdogInitialized.store(true, MemoryOrder.RELEASE);
 		UIWatchdog.configureFromEnvironment();
 	}
 
 	/// Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment.
 	class void configureFromEnvironment() {
-		UIWatchdog._initialized = true;
+		btrcUiWatchdogInitialized.store(true, MemoryOrder.RELEASE);
 		string rawBudget = Environment.get("BTRC_UI_WATCHDOG_BUDGET_MS", "");
 		double millis = rawBudget.isEmpty() ? 0.0 : rawBudget.toDouble();
 		string rawFail = Environment.get("BTRC_UI_WATCHDOG_FAIL", "");
@@ -74,20 +84,20 @@ class UIWatchdog {
 	@noThrow
 	@alloc(none)
 	class void setBudgetMillis(double millis, bool failOnStall = false) {
-		UIWatchdog._initialized = true;
+		btrcUiWatchdogInitialized.store(true, MemoryOrder.RELEASE);
 		if (!Math.isFinite(millis) || millis <= 0.0) {
 			UIWatchdog._budgetNanos = 0LL;
-			UIWatchdog._failOnStall = false;
+			btrcUiWatchdogFailOnStall.store(false, MemoryOrder.RELEASE);
 			return;
 		}
 		double nanos = millis * 1000000.0;
 		if (!Math.isFinite(nanos) || nanos >= 9223372036854775807.0) {
 			UIWatchdog._budgetNanos = 0LL;
-			UIWatchdog._failOnStall = false;
+			btrcUiWatchdogFailOnStall.store(false, MemoryOrder.RELEASE);
 			return;
 		}
 		UIWatchdog._budgetNanos = (long long)nanos;
-		UIWatchdog._failOnStall = failOnStall;
+		btrcUiWatchdogFailOnStall.store(failOnStall, MemoryOrder.RELEASE);
 	}
 
 	/// Enables or disables dynamic blocking-call assertions on the active UI thread.
@@ -98,8 +108,8 @@ class UIWatchdog {
 	///
 	/// @param failOnBlocking true to reject unwaived blocking operations on the UI thread
 	class void setFailOnBlocking(bool failOnBlocking) {
-		UIWatchdog._initialized = true;
-		UIWatchdog._failOnBlocking = failOnBlocking;
+		btrcUiWatchdogInitialized.store(true, MemoryOrder.RELEASE);
+		btrcUiWatchdogFailOnBlocking.store(failOnBlocking, MemoryOrder.RELEASE);
 		if (failOnBlocking) {
 			BlockingGuard.setChecker(UIWatchdog.checkBlocking);
 		} else {
@@ -110,28 +120,29 @@ class UIWatchdog {
 	/// Returns whether dynamic blocking-call assertions are enabled on the UI thread.
 	class bool failOnBlocking() {
 		UIWatchdog.ensureInitialized();
-		return UIWatchdog._failOnBlocking;
+		return btrcUiWatchdogFailOnBlocking.load(MemoryOrder.ACQUIRE);
 	}
 
 	/// Marks the start of an intentional blocking scope (such as a modal dialog) on the UI thread.
 	class void enterBlocking() {
 		UIWatchdog.ensureInitialized();
-		UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth + 1;
+		btrcUiWatchdogAllowBlockingDepth.fetchAdd(1, MemoryOrder.ACQ_REL);
 	}
 
 	/// Marks the end of an intentional blocking scope opened by `enterBlocking`.
 	@noThrow
 	@alloc(none)
 	class void leaveBlocking() {
-		if (UIWatchdog._allowBlockingDepth > 0) {
-			UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth - 1;
+		int depth = btrcUiWatchdogAllowBlockingDepth.load(MemoryOrder.ACQUIRE);
+		if (depth > 0) {
+			btrcUiWatchdogAllowBlockingDepth.store(depth - 1, MemoryOrder.RELEASE);
 		}
 	}
 
 	/// Returns the current nesting depth of intentional blocking scopes.
 	@noThrow
 	@alloc(none)
-	class int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
+	class int allowBlockingDepth() { return btrcUiWatchdogAllowBlockingDepth.load(MemoryOrder.ACQUIRE); }
 
 	/// Dynamic blocking guard callback registered with `BlockingGuard`.
 	///
@@ -140,14 +151,17 @@ class UIWatchdog {
 	///
 	/// @param operation descriptive name of the blocking operation being entered
 	class void checkBlocking(string operation) {
-		if (!UIWatchdog._failOnBlocking || UIWatchdog._dispatchDepth <= 0 || UIWatchdog._allowBlockingDepth > 0) {
+		if (!btrcUiWatchdogFailOnBlocking.load(MemoryOrder.ACQUIRE)) {
 			return;
 		}
-		unsigned long long uiThread = UIWatchdog._uiThreadToken;
-		if (uiThread == 0ULL || (unsigned long long)btrcUiCurrentThreadToken() != uiThread) {
+		void* uiThread = btrcUiWatchdogThreadToken.load(MemoryOrder.ACQUIRE);
+		if (uiThread == null || (void*)(uintptr_t)btrcUiCurrentThreadToken() != uiThread) {
 			return;
 		}
-		UIWatchdog._blockingViolationCount = UIWatchdog._blockingViolationCount + 1;
+		if (btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE) <= 0 || btrcUiWatchdogAllowBlockingDepth.load(MemoryOrder.ACQUIRE) > 0) {
+			return;
+		}
+		btrcUiWatchdogBlockingViolationCount.fetchAdd(1, MemoryOrder.RELAXED);
 		string active = UIWatchdog._activeLabel.isEmpty() ? "UI callback" : UIWatchdog._activeLabel;
 		throw f"UI watchdog blocking call '{operation}' forbidden during {active}";
 	}
@@ -164,11 +178,12 @@ class UIWatchdog {
 	/// @returns monotonic start timestamp in nanoseconds, or 0 when disabled
 	class long long enter(string label) {
 		UIWatchdog.ensureInitialized();
-		if (UIWatchdog._dispatchDepth == 0) {
-			UIWatchdog._uiThreadToken = (unsigned long long)btrcUiCurrentThreadToken();
-		}
-		UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth + 1;
+		int depth = btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE);
 		UIWatchdog._activeLabel = label;
+		if (depth == 0) {
+			btrcUiWatchdogThreadToken.store((void*)(uintptr_t)btrcUiCurrentThreadToken(), MemoryOrder.RELEASE);
+		}
+		btrcUiWatchdogDispatchDepth.store(depth + 1, MemoryOrder.RELEASE);
 		if (UIWatchdog._budgetNanos <= 0LL) { return 0LL; }
 		long long now = MonotonicClock.nanoseconds();
 		return now > 0LL ? now : 0LL;
@@ -178,11 +193,13 @@ class UIWatchdog {
 	@noThrow
 	@alloc(none)
 	class void abort() {
-		if (UIWatchdog._dispatchDepth > 0) {
-			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
+		int depth = btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE);
+		if (depth > 0) {
+			depth = depth - 1;
+			btrcUiWatchdogDispatchDepth.store(depth, MemoryOrder.RELEASE);
 		}
-		if (UIWatchdog._dispatchDepth == 0) {
-			UIWatchdog._uiThreadToken = 0ULL;
+		if (depth == 0) {
+			btrcUiWatchdogThreadToken.store(null, MemoryOrder.RELEASE);
 			UIWatchdog._activeLabel = "";
 		}
 	}
@@ -192,11 +209,13 @@ class UIWatchdog {
 	/// @param label descriptive name of the callback or turn that finished
 	/// @param startNanos value returned by the matching `enter` call
 	class void leave(string label, long long startNanos) {
-		if (UIWatchdog._dispatchDepth > 0) {
-			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
+		int depth = btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE);
+		if (depth > 0) {
+			depth = depth - 1;
+			btrcUiWatchdogDispatchDepth.store(depth, MemoryOrder.RELEASE);
 		}
-		if (UIWatchdog._dispatchDepth == 0) {
-			UIWatchdog._uiThreadToken = 0ULL;
+		if (depth == 0) {
+			btrcUiWatchdogThreadToken.store(null, MemoryOrder.RELEASE);
 			UIWatchdog._activeLabel = "";
 		}
 		if (startNanos <= 0LL || UIWatchdog._budgetNanos <= 0LL) { return; }
@@ -207,9 +226,9 @@ class UIWatchdog {
 			UIWatchdog._maxElapsedNanos = elapsed;
 		}
 		if (elapsed > UIWatchdog._budgetNanos) {
-			UIWatchdog._stallCount = UIWatchdog._stallCount + 1;
+			btrcUiWatchdogStallCount.fetchAdd(1, MemoryOrder.RELAXED);
 			UIWatchdog._lastStallLabel = label;
-			if (UIWatchdog._failOnStall) {
+			if (btrcUiWatchdogFailOnStall.load(MemoryOrder.ACQUIRE)) {
 				double elapsedMs = (double)elapsed / 1000000.0;
 				double budgetMs = (double)UIWatchdog._budgetNanos / 1000000.0;
 				throw f"UI watchdog stall in {label}: {elapsedMs} ms exceeded budget {budgetMs} ms";
@@ -220,17 +239,17 @@ class UIWatchdog {
 	/// Returns the current nested UI callback dispatch depth.
 	@noThrow
 	@alloc(none)
-	class int dispatchDepth() { return UIWatchdog._dispatchDepth; }
+	class int dispatchDepth() { return btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE); }
 
 	/// Returns the number of callbacks that exceeded the configured budget since the last reset.
 	@noThrow
 	@alloc(none)
-	class int stallCount() { return UIWatchdog._stallCount; }
+	class int stallCount() { return btrcUiWatchdogStallCount.load(MemoryOrder.ACQUIRE); }
 
 	/// Returns the number of forbidden blocking calls caught since the last reset.
 	@noThrow
 	@alloc(none)
-	class int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
+	class int blockingViolationCount() { return btrcUiWatchdogBlockingViolationCount.load(MemoryOrder.ACQUIRE); }
 
 	/// Returns the longest observed callback duration in milliseconds since the last reset.
 	@noThrow
@@ -246,8 +265,8 @@ class UIWatchdog {
 	@noThrow
 	@alloc(none)
 	class void resetMetrics() {
-		UIWatchdog._stallCount = 0;
-		UIWatchdog._blockingViolationCount = 0;
+		btrcUiWatchdogStallCount.store(0, MemoryOrder.RELEASE);
+		btrcUiWatchdogBlockingViolationCount.store(0, MemoryOrder.RELEASE);
 		UIWatchdog._maxElapsedNanos = 0LL;
 		UIWatchdog._lastStallLabel = "";
 	}
