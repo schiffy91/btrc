@@ -130,9 +130,11 @@ struct BtrcGpuBatch {
     VkFramebuffer* framebuffers;
     uint32_t framebufferCount;
     uint32_t framebufferCapacity;
-    uint64_t value;  /* the timeline value its submission signals */
-    BvkSync* sync;   /* per-submission VkFence when !device->hasTimeline */
-    bool exhausted;  /* a command could not be recorded: memory ran out */
+    uint64_t value;            /* the timeline value its submission signals */
+    BvkSync* sync;             /* per-submission VkFence when !device->hasTimeline */
+    BvkExecRecord* execRecord; /* shared execution timer when telemetry is active */
+    bool submittedToQueue;     /* true once vkQueueSubmit succeeded */
+    bool exhausted;            /* a command could not be recorded: memory ran out */
 };
 
 /* ------------------------------------------------------------------ */
@@ -189,6 +191,13 @@ static void bvk_batch_retire(BtrcGpuBatch* batch) {
     for (uint32_t index = 0; index < batch->framebufferCount; index++) { device->vk.DestroyFramebuffer(device->device, batch->framebuffers[index], NULL); }
     for (uint32_t index = 0; index < batch->objectCount; index++) { bvk_object_unuse(batch->objects[index]); }
     for (uint32_t index = 0; index < batch->blockCount; index++) { free(batch->blocks[index]); }
+    if (batch->execRecord != NULL) {
+        if (batch->submittedToQueue) {
+            bvk_exec_record_complete(batch->execRecord, atomic_load(&device->lost));
+        }
+        bvk_exec_record_release(batch->execRecord);
+        batch->execRecord = NULL;
+    }
     if (batch->sync != NULL) {
         bvk_sync_release(device, batch->sync);
         batch->sync = NULL;
@@ -301,7 +310,7 @@ static bool bvk_stage(BtrcGpuBatch* batch, const void* bytes, VkDeviceSize size,
             chunk->size = size > BVK_CHUNK_SIZE ? size : BVK_CHUNK_SIZE;
             void* mapped = NULL;
             const VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            if (!bvk_buffer_allocate(device, chunk->size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host, 0, &chunk->buffer, &chunk->memory, &mapped, error)) {
+            if (!bvk_buffer_allocate(device, chunk->size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host, 0, &chunk->buffer, &chunk->memory, &chunk->memorySize, &mapped, error)) {
                 free(chunk);
                 batch->exhausted = true;
                 return false;
@@ -1579,6 +1588,8 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         .signalSemaphoreCount = signalCount,
         .pSignalSemaphores = signals,
     };
+    bool telemetryActive = btrcGpuTelemetryIsActive();
+    uint64_t submitNs = telemetryActive ? bvk_now_ns() : 0ull;
     bool submitted = bvk_check(device, device->vk.QueueSubmit(device->queue, 1, &submit, submitFence), "vkQueueSubmit", error);
     if (waits != inlineWaits) { free(waits); }
     if (waitStages != inlineWaitStages) { free(waitStages); }
@@ -1586,6 +1597,11 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     if (signals != inlineSignals) { free(signals); }
     if (signalValues != inlineSignalValues) { free(signalValues); }
     if (!submitted) {
+        if (telemetryActive) {
+            uint64_t nowNs = bvk_now_ns();
+            uint64_t elapsedNs = nowNs >= submitNs ? (nowNs - submitNs) : 0ull;
+            btrcGpuTelemetryEmitExecution(elapsedNs, true);
+        }
         bvk_sync_release(device, sync);
         free(encoder.waits);
         free(encoder.presents);
@@ -1593,6 +1609,7 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         bvk_batch_retire(batch);
         return NULL;
     }
+    BvkExecRecord* execRecord = telemetryActive ? bvk_exec_record_create(submitNs) : NULL;
     if (sync != NULL) {
         bvk_fence_lock(device);
         BvkSync* previous = device->lastSync;
@@ -1601,7 +1618,13 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         bvk_sync_release(device, previous);
     }
     atomic_store(&device->submitted, value);
-    for (uint32_t index = 0; index < encoder.waitCount; index++) { encoder.waits[index]->waitPending = false; }
+    for (uint32_t index = 0; index < encoder.waitCount; index++) {
+        BtrcGpuSurface* surface = encoder.waits[index];
+        surface->waitPending = false;
+        if (surface->acquireValues != NULL && surface->acquiredSlot < surface->semaphoreCount) {
+            surface->acquireValues[surface->acquiredSlot] = value;
+        }
+    }
     for (uint32_t index = 0; index < encoder.presentCount; index++) {
         BtrcGpuSurface* surface = encoder.presents[index];
         VkPresentInfoKHR present = {
@@ -1614,14 +1637,31 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         };
         VkResult result = device->vk.QueuePresentKHR(device->queue, &present);
         /* The frame is gone either way; the next acquire reports the reason. */
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_SURFACE_LOST_KHR) { surface->outdated = true; }
+        if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_SURFACE_LOST_KHR) {
+            surface->outdated = true;
+        }
         if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+        if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
+            if (btrcGpuTelemetryIsActive()) {
+                uint64_t presentNs = bvk_now_ns();
+                uint64_t prevNs = surface->lastPresentNs;
+                uint64_t intervalNs = (prevNs != 0ull && presentNs >= prevNs) ? (presentNs - prevNs) : 0ull;
+                surface->lastPresentNs = presentNs;
+                btrcGpuTelemetryEmitPresent(presentNs, intervalNs);
+            } else {
+                surface->lastPresentNs = 0ull;
+            }
+        } else {
+            btrcGpuTelemetryEmitError((int32_t)bvk_status(result));
+        }
         surface->holding = false;
     }
     free(encoder.waits);
     free(encoder.presents);
     batch->value = value;
     batch->sync = bvk_sync_retain(sync);
+    batch->execRecord = execRecord;
+    batch->submittedToQueue = true;
     batch->next = NULL;
     if (device->pendingTail != NULL) {
         device->pendingTail->next = batch;
@@ -1632,40 +1672,62 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     fence->device = device;
     fence->value = value;
     fence->sync = sync;
+    fence->execRecord = execRecord;
     return fence;
 }
 
 static BtrcGpuFenceState bvk_fence_state(BtrcGpuFence* fence) {
     BtrcGpuDevice* device = fence->device;
-    if (atomic_load(&device->lost)) { return BTRC_GPU_FENCE_FAILED; }
+    if (atomic_load(&device->lost)) {
+        bvk_exec_record_complete(fence->execRecord, true);
+        return BTRC_GPU_FENCE_FAILED;
+    }
     if (device->hasTimeline) {
         uint64_t done = 0;
         VkResult result = device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done);
         if (result != VK_SUCCESS) {
             if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+            btrcGpuTelemetryEmitError((int32_t)bvk_status(result));
+            bvk_exec_record_complete(fence->execRecord, true);
             return BTRC_GPU_FENCE_FAILED;
         }
-        return done >= fence->value ? BTRC_GPU_FENCE_SIGNALED : BTRC_GPU_FENCE_PENDING;
+        if (done >= fence->value) {
+            bvk_exec_record_complete(fence->execRecord, false);
+            return BTRC_GPU_FENCE_SIGNALED;
+        }
+        return BTRC_GPU_FENCE_PENDING;
     }
-    if (fence->sync == NULL || atomic_load(&device->completed) >= fence->value) { return BTRC_GPU_FENCE_SIGNALED; }
+    if (fence->sync == NULL || atomic_load(&device->completed) >= fence->value) {
+        bvk_exec_record_complete(fence->execRecord, false);
+        return BTRC_GPU_FENCE_SIGNALED;
+    }
     VkResult result = device->vk.GetFenceStatus(device->device, fence->sync->fence);
     if (result == VK_SUCCESS) {
         bvk_mark_completed(device, fence->value);
+        bvk_exec_record_complete(fence->execRecord, false);
         return BTRC_GPU_FENCE_SIGNALED;
     }
     if (result == VK_NOT_READY) { return BTRC_GPU_FENCE_PENDING; }
     if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+    btrcGpuTelemetryEmitError((int32_t)bvk_status(result));
+    bvk_exec_record_complete(fence->execRecord, true);
     return BTRC_GPU_FENCE_FAILED;
 }
 
 static BtrcGpuFenceState bvk_fence_wait(BtrcGpuFence* fence, uint64_t timeoutNanoseconds, BtrcGpuError* error) {
-    if (fence->device->hasTimeline) { return bvk_wait_value(fence->device, fence->value, timeoutNanoseconds, error); }
-    return bvk_wait_sync(fence->device, fence->sync, timeoutNanoseconds, error);
+    BtrcGpuFenceState state = fence->device->hasTimeline
+        ? bvk_wait_value(fence->device, fence->value, timeoutNanoseconds, error)
+        : bvk_wait_sync(fence->device, fence->sync, timeoutNanoseconds, error);
+    if (state != BTRC_GPU_FENCE_PENDING) {
+        bvk_exec_record_complete(fence->execRecord, state == BTRC_GPU_FENCE_FAILED);
+    }
+    return state;
 }
 
 static void bvk_fence_destroy(BtrcGpuFence* fence) {
     if (fence == NULL) { return; }
     if (fence->sync != NULL) { bvk_sync_release(fence->device, fence->sync); }
+    bvk_exec_record_release(fence->execRecord);
     free(fence);
 }
 

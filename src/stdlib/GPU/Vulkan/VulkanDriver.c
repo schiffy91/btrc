@@ -57,13 +57,21 @@
  *
  * Strict C11; compiles with -pedantic-errors -Wall -Wextra -Werror.
  */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "VulkanApi.h"
 
 #include <stdarg.h>
 #include <stdatomic.h>
+#if !defined(_WIN32)
+#include <time.h>
+#endif
 
 #include "../../../runtime/gpu/btrc_gpu_driver.h"
 #include "../../../runtime/gpu/btrc_gpu_spirv_fuse.h"
+#include "../../../runtime/gpu/gpu_telemetry_bridge.h"
 
 /* ------------------------------------------------------------------ */
 /* Records                                                             */
@@ -125,6 +133,7 @@ typedef struct BvkChunk {
     struct BvkChunk* next;
     VkBuffer buffer;
     VkDeviceMemory memory;
+    uint64_t memorySize;
     uint8_t* bytes;
     VkDeviceSize size;
     VkDeviceSize used;
@@ -160,6 +169,15 @@ typedef struct BvkSync {
     uint64_t value;
 } BvkSync;
 
+/* Optional per-submission execution timer shared by a submitted batch and its
+ * fence so execution telemetry fires once regardless of which side observes
+ * completion first. Allocated only while GPU telemetry is active. */
+typedef struct BvkExecRecord {
+    atomic_uint refs;
+    atomic_bool recorded;
+    uint64_t submitNs;
+} BvkExecRecord;
+
 struct BtrcGpuDevice {
     BvkDeviceApi vk;
     VkPhysicalDevice physical;
@@ -183,6 +201,7 @@ struct BtrcGpuDevice {
     VkSemaphore timeline;
     atomic_uint_fast64_t submitted;
     atomic_uint_fast64_t completed;
+    atomic_uint_fast64_t allocatedBytes;
     atomic_bool lost;
 #if defined(_WIN32)
     CRITICAL_SECTION fenceLock;
@@ -214,6 +233,7 @@ struct BtrcGpuBuffer {
     BtrcGpuDevice* device;
     VkBuffer buffer;
     VkDeviceMemory memory;
+    uint64_t memorySize;
     uint64_t size;
     uint32_t storage;
     void* contents;
@@ -222,6 +242,7 @@ struct BtrcGpuBuffer {
      * range of it the host changed since the last submission. */
     VkBuffer mirror;
     VkDeviceMemory mirrorMemory;
+    uint64_t mirrorMemorySize;
     uint64_t dirtyBegin;
     uint64_t dirtyEnd;
     /* The encoding (BtrcGpuDevice.encodings) that last looked at this buffer
@@ -247,6 +268,7 @@ struct BtrcGpuTexture {
     BtrcGpuSurface* surface; /* the swapchain that owns the image, or NULL */
     VkImage image;
     VkDeviceMemory memory;
+    uint64_t memorySize;
     BtrcGpuTextureDescriptor descriptor;
     VkFormat format;
     VkImageAspectFlags aspect;
@@ -306,25 +328,34 @@ struct BtrcGpuPipeline {
 struct BtrcGpuFence {
     BtrcGpuDevice* device;
     uint64_t value;
-    BvkSync* sync; /* non-NULL when !device->hasTimeline */
+    BvkSync* sync;             /* non-NULL when !device->hasTimeline */
+    BvkExecRecord* execRecord; /* non-NULL when telemetry was active at submit */
 };
 
 struct BtrcGpuSurface {
     BtrcGpuDevice* device;
     VkSurfaceKHR surface;
     VkSwapchainKHR swapchain;
-    VkSemaphore acquired;  /* signaled when the acquired image may be used */
-    VkSemaphore rendered;  /* signaled by the submission that presents */
+    VkSemaphore acquired;            /* signaled when the acquired image may be used */
+    VkSemaphore rendered;            /* signaled by the submission that presents */
+    VkSemaphore* acquiredSemaphores; /* ring of acquire semaphores to avoid reuse hazards */
+    VkSemaphore* renderedSemaphores; /* one render-complete semaphore per swapchain image */
+    uint64_t* acquireValues;         /* submission timeline value waiting on each acquire slot */
+    uint32_t semaphoreCount;
+    uint32_t acquireCursor;
+    uint32_t acquiredSlot;
     BtrcGpuTexture** images;
     uint32_t imageCount;
     uint32_t current;
     uint32_t width;
     uint32_t height;
     uint32_t format; /* BtrcGpuFormat */
+    VkPresentModeKHR presentMode;
+    uint64_t lastPresentNs;
     bool extendedRange;
     bool holding;     /* an image is acquired and not yet presented */
     bool waitPending; /* no submission has waited on `acquired` yet */
-    bool outdated;    /* the last present asked for a reconfigure */
+    bool outdated;    /* the last acquire or present asked for a reconfigure */
 };
 
 /* ------------------------------------------------------------------ */
@@ -388,13 +419,93 @@ static BtrcGpuStatus bvk_status(VkResult result) {
     }
 }
 
+static uint64_t bvk_now_ns(void) {
+#if defined(_WIN32)
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&counter);
+    uint64_t ticks = (uint64_t)counter.QuadPart;
+    uint64_t rate = (uint64_t)frequency.QuadPart;
+    if (rate == 0ull) { return 0ull; }
+    return (ticks / rate) * 1000000000ull + ((ticks % rate) * 1000000000ull) / rate;
+#elif defined(CLOCK_MONOTONIC)
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
+        return (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+    }
+    return 0ull;
+#else
+    struct timespec now;
+    if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
+        return (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+    }
+    return 0ull;
+#endif
+}
+
+static BvkExecRecord* bvk_exec_record_create(uint64_t submitNs) {
+    BvkExecRecord* record = (BvkExecRecord*)calloc(1u, sizeof *record);
+    if (record == NULL) { return NULL; }
+    atomic_init(&record->refs, 2u);
+    atomic_init(&record->recorded, false);
+    record->submitNs = submitNs;
+    return record;
+}
+
+static void bvk_exec_record_complete(BvkExecRecord* record, bool hadError) {
+    if (record == NULL) { return; }
+    if (!atomic_exchange_explicit(&record->recorded, true, memory_order_acq_rel)) {
+        uint64_t nowNs = bvk_now_ns();
+        uint64_t elapsedNs = nowNs >= record->submitNs ? (nowNs - record->submitNs) : 0ull;
+        btrcGpuTelemetryEmitExecution(elapsedNs, hadError);
+    }
+}
+
+static void bvk_exec_record_release(BvkExecRecord* record) {
+    if (record == NULL) { return; }
+    if (atomic_fetch_sub_explicit(&record->refs, 1u, memory_order_acq_rel) == 1u) {
+        free(record);
+    }
+}
+
 /* Reports a failed Vulkan call. A lost device is remembered, so every fence
  * of the device reports the failure. */
 static bool bvk_check(BtrcGpuDevice* device, VkResult result, const char* what, BtrcGpuError* error) {
     if (result == VK_SUCCESS) { return true; }
     if (result == VK_ERROR_DEVICE_LOST && device != NULL) { atomic_store(&device->lost, true); }
-    bvk_fail(error, bvk_status(result), "Vulkan: %s failed: %s", what, bvk_result_name(result));
+    BtrcGpuStatus status = bvk_status(result);
+    if (status != BTRC_GPU_TIMEOUT) {
+        btrcGpuTelemetryEmitError((int32_t)status);
+    }
+    bvk_fail(error, status, "Vulkan: %s failed: %s", what, bvk_result_name(result));
     return false;
+}
+
+static VkResult bvk_memory_allocate(BtrcGpuDevice* device, const VkMemoryAllocateInfo* info, VkDeviceMemory* memory, uint64_t* outSize) {
+    VkResult result = device->vk.AllocateMemory(device->device, info, NULL, memory);
+    if (result == VK_SUCCESS) {
+        uint64_t bytes = (uint64_t)info->allocationSize;
+        if (outSize != NULL) { *outSize = bytes; }
+        uint64_t live = (uint64_t)atomic_fetch_add_explicit(&device->allocatedBytes, (uint_fast64_t)bytes, memory_order_relaxed) + bytes;
+        btrcGpuTelemetryEmitMemory(live);
+    } else if (outSize != NULL) {
+        *outSize = 0ull;
+    }
+    return result;
+}
+
+static void bvk_memory_free(BtrcGpuDevice* device, VkDeviceMemory memory, uint64_t bytes) {
+    if (memory == VK_NULL_HANDLE) { return; }
+    device->vk.FreeMemory(device->device, memory, NULL);
+    if (bytes > 0ull) {
+        uint_fast64_t current = atomic_load_explicit(&device->allocatedBytes, memory_order_relaxed);
+        uint_fast64_t next = 0u;
+        do {
+            next = current >= (uint_fast64_t)bytes ? (current - (uint_fast64_t)bytes) : 0u;
+        } while (!atomic_compare_exchange_weak_explicit(&device->allocatedBytes, &current, next, memory_order_relaxed, memory_order_relaxed));
+        btrcGpuTelemetryEmitMemory((uint64_t)next);
+    }
 }
 
 /* Returns `items` with room for `needed` records, or NULL (leaving `items`
@@ -592,6 +703,22 @@ static void bvk_mark_completed(BtrcGpuDevice* device, uint64_t value) {
     while (current < value && !atomic_compare_exchange_weak(&device->completed, &current, value)) {}
 }
 
+/* Non-blocking check for whether submission `value` has finished on the GPU. */
+static bool bvk_submission_complete(BtrcGpuDevice* device, uint64_t value) {
+    if (value == 0u || atomic_load(&device->lost)) { return true; }
+    if (device->hasTimeline) {
+        if (device->vk.GetSemaphoreCounterValue == NULL) { return true; }
+        uint64_t done = 0u;
+        VkResult result = device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done);
+        if (result != VK_SUCCESS) {
+            if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+            return true;
+        }
+        return done >= value;
+    }
+    return atomic_load(&device->completed) >= value;
+}
+
 /* Whether `physical` can run this backend: Vulkan 1.1+ and one queue for
  * graphics and compute. */
 static bool bvk_suitable(VkPhysicalDevice physical, uint32_t* queueFamily) {
@@ -671,6 +798,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
     device->queueFamily = queueFamily;
     atomic_init(&device->submitted, 0);
     atomic_init(&device->completed, 0);
+    atomic_init(&device->allocatedBytes, 0);
     atomic_init(&device->lost, false);
 #if defined(_WIN32)
     InitializeCriticalSection(&device->fenceLock);
@@ -921,7 +1049,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
 
 static void bvk_chunk_free(BtrcGpuDevice* device, BvkChunk* chunk) {
     device->vk.DestroyBuffer(device->device, chunk->buffer, NULL);
-    device->vk.FreeMemory(device->device, chunk->memory, NULL);
+    bvk_memory_free(device, chunk->memory, chunk->memorySize);
     free(chunk);
 }
 
@@ -1028,7 +1156,7 @@ static bool bvk_device_wait_idle(BtrcGpuDevice* device, uint64_t timeoutNanoseco
 
 /* Creates a buffer with its own memory. A host-visible one is mapped for
  * its whole life and `*mapped` receives the address. */
-static bool bvk_buffer_allocate(BtrcGpuDevice* device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkBuffer* buffer, VkDeviceMemory* memory, void** mapped, BtrcGpuError* error) {
+static bool bvk_buffer_allocate(BtrcGpuDevice* device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkBuffer* buffer, VkDeviceMemory* memory, uint64_t* allocatedSize, void** mapped, BtrcGpuError* error) {
     VkBufferCreateInfo create = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
         .size = size,
@@ -1045,16 +1173,19 @@ static bool bvk_buffer_allocate(BtrcGpuDevice* device, VkDeviceSize size, VkBuff
         .allocationSize = requirements.size,
         .memoryTypeIndex = type,
     };
-    VkResult result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : device->vk.AllocateMemory(device->device, &allocate, NULL, memory);
+    uint64_t memBytes = 0ull;
+    VkResult result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : bvk_memory_allocate(device, &allocate, memory, &memBytes);
     if (result == VK_SUCCESS) { result = device->vk.BindBufferMemory(device->device, *buffer, *memory, 0); }
     if (result == VK_SUCCESS && mapped != NULL) { result = device->vk.MapMemory(device->device, *memory, 0, VK_WHOLE_SIZE, 0, mapped); }
     if (result != VK_SUCCESS) {
         device->vk.DestroyBuffer(device->device, *buffer, NULL);
-        if (*memory != VK_NULL_HANDLE) { device->vk.FreeMemory(device->device, *memory, NULL); }
+        if (*memory != VK_NULL_HANDLE) { bvk_memory_free(device, *memory, memBytes); }
         *buffer = VK_NULL_HANDLE;
         *memory = VK_NULL_HANDLE;
+        if (allocatedSize != NULL) { *allocatedSize = 0ull; }
         return bvk_check(device, result, "allocating buffer memory", error);
     }
+    if (allocatedSize != NULL) { *allocatedSize = memBytes; }
     return true;
 }
 
@@ -1082,19 +1213,19 @@ static BtrcGpuBuffer* bvk_buffer_create(BtrcGpuDevice* device, const BtrcGpuBuff
     const VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     bool created = false;
     if (descriptor->storage == BTRC_GPU_STORAGE_DEVICE || (descriptor->storage == BTRC_GPU_STORAGE_SHARED && device->mirrorShared)) {
-        created = bvk_buffer_allocate(device, descriptor->size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, &buffer->buffer, &buffer->memory, NULL, error);
+        created = bvk_buffer_allocate(device, descriptor->size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, &buffer->buffer, &buffer->memory, &buffer->memorySize, NULL, error);
         if (created && descriptor->storage == BTRC_GPU_STORAGE_SHARED) {
             VkBufferUsageFlags copies = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-            created = bvk_buffer_allocate(device, descriptor->size, copies, host, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, &buffer->mirror, &buffer->mirrorMemory, &buffer->contents, error);
+            created = bvk_buffer_allocate(device, descriptor->size, copies, host, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, &buffer->mirror, &buffer->mirrorMemory, &buffer->mirrorMemorySize, &buffer->contents, error);
         }
     } else {
         VkMemoryPropertyFlags preferred = descriptor->storage == BTRC_GPU_STORAGE_SHARED ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-        created = bvk_buffer_allocate(device, descriptor->size, usage, host, preferred, &buffer->buffer, &buffer->memory, &buffer->contents, error);
+        created = bvk_buffer_allocate(device, descriptor->size, usage, host, preferred, &buffer->buffer, &buffer->memory, &buffer->memorySize, &buffer->contents, error);
     }
     if (!created) {
         if (buffer->buffer != VK_NULL_HANDLE) {
             device->vk.DestroyBuffer(device->device, buffer->buffer, NULL);
-            device->vk.FreeMemory(device->device, buffer->memory, NULL);
+            bvk_memory_free(device, buffer->memory, buffer->memorySize);
         }
         free(buffer);
         return NULL;
@@ -1152,12 +1283,12 @@ static BtrcGpuBuffer* bvk_buffer_wrap_host(BtrcGpuDevice* device, const BtrcGpuB
             .allocationSize = descriptor->size,
             .memoryTypeIndex = type,
         };
-        result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : device->vk.AllocateMemory(device->device, &allocate, NULL, &buffer->memory);
+        result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : bvk_memory_allocate(device, &allocate, &buffer->memory, &buffer->memorySize);
     }
     if (result == VK_SUCCESS) { result = device->vk.BindBufferMemory(device->device, buffer->buffer, buffer->memory, 0); }
     if (result != VK_SUCCESS) {
         if (buffer->buffer != VK_NULL_HANDLE) { device->vk.DestroyBuffer(device->device, buffer->buffer, NULL); }
-        if (buffer->memory != VK_NULL_HANDLE) { device->vk.FreeMemory(device->device, buffer->memory, NULL); }
+        if (buffer->memory != VK_NULL_HANDLE) { bvk_memory_free(device, buffer->memory, buffer->memorySize); }
         free(buffer);
         bvk_check(device, result, "importing host memory", error);
         return NULL;
@@ -1171,10 +1302,10 @@ static BtrcGpuBuffer* bvk_buffer_wrap_host(BtrcGpuDevice* device, const BtrcGpuB
 static void bvk_buffer_free(BtrcGpuBuffer* buffer) {
     BtrcGpuDevice* device = buffer->device;
     device->vk.DestroyBuffer(device->device, buffer->buffer, NULL);
-    device->vk.FreeMemory(device->device, buffer->memory, NULL);
+    bvk_memory_free(device, buffer->memory, buffer->memorySize);
     if (buffer->mirror != VK_NULL_HANDLE) {
         device->vk.DestroyBuffer(device->device, buffer->mirror, NULL);
-        device->vk.FreeMemory(device->device, buffer->mirrorMemory, NULL);
+        bvk_memory_free(device, buffer->mirrorMemory, buffer->mirrorMemorySize);
     }
     if (buffer->release != NULL) { buffer->release(buffer->hostBytes, buffer->size, buffer->releaseContext); }
     free(buffer);
@@ -1221,7 +1352,7 @@ static void bvk_texture_free(BtrcGpuTexture* texture) {
     /* A swapchain owns its images. */
     if (texture->surface == NULL) {
         if (texture->image != VK_NULL_HANDLE) { device->vk.DestroyImage(device->device, texture->image, NULL); }
-        if (texture->memory != VK_NULL_HANDLE) { device->vk.FreeMemory(device->device, texture->memory, NULL); }
+        if (texture->memory != VK_NULL_HANDLE) { bvk_memory_free(device, texture->memory, texture->memorySize); }
     }
     free(texture->views);
     free(texture->uses);
@@ -1299,7 +1430,7 @@ static BtrcGpuTexture* bvk_texture_create(BtrcGpuDevice* device, const BtrcGpuTe
             .allocationSize = requirements.size,
             .memoryTypeIndex = type,
         };
-        result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : device->vk.AllocateMemory(device->device, &allocate, NULL, &texture->memory);
+        result = type == UINT32_MAX ? VK_ERROR_FEATURE_NOT_PRESENT : bvk_memory_allocate(device, &allocate, &texture->memory, &texture->memorySize);
     }
     if (result == VK_SUCCESS) { result = device->vk.BindImageMemory(device->device, texture->image, texture->memory, 0); }
     if (!bvk_check(device, result, "creating a texture", error) || !bvk_texture_finish(texture, error)) {
@@ -1522,12 +1653,14 @@ static bool bvk_shader_module(BtrcGpuDevice* device, const BtrcGpuShaderDescript
         if (result != VK_SUCCESS) {
             if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
             BtrcGpuStatus status = result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY ? BTRC_GPU_OUT_OF_MEMORY : BTRC_GPU_SHADER_REJECTED;
+            btrcGpuTelemetryEmitError((int32_t)status);
             bvk_fail(error, status, "Vulkan: the SPIR-V of shader '%s' was refused: %s", shader->name, bvk_result_name(result));
             return false;
         }
         *entry = payload->entry;
         return true;
     }
+    btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_SHADER_REJECTED);
     bvk_fail(error, BTRC_GPU_SHADER_REJECTED, "Vulkan: shader '%s' has no SPIR-V payload", shader->name);
     return false;
 }

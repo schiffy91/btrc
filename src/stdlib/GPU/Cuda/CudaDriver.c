@@ -37,8 +37,10 @@
 #endif
 
 #include "CudaBackend.h"
+#include "../../../runtime/gpu/gpu_telemetry_bridge.h"
 
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -265,8 +267,11 @@ typedef struct CudaEvents {
 /* One submitted batch, or one piece of external stream work. */
 typedef struct CudaSubmission {
     uint64_t serial;
+    CUevent startEvent;  /* optional timing start event when telemetry is active */
     CUevent event;
-    CudaEvents events; /* cross-stream waits recorded for this submission */
+    uint64_t submitNs;   /* monotonic fallback timestamp when telemetry is active */
+    bool trackTelemetry; /* true when GPU telemetry was active at submission */
+    CudaEvents events;   /* cross-stream waits recorded for this submission */
     CudaCommand* commands;
     uint32_t commandCount;
     BtrcGpuBuffer* external;
@@ -315,6 +320,7 @@ struct BtrcGpuDevice {
     CudaPool pool;
     BtrcGpuBuffer* buffers;
     BtrcGpuCudaStatistics statistics;
+    atomic_uint_fast64_t allocatedBytes;
 
     cublasHandle_t blas;
     bool blasFloat16;
@@ -527,9 +533,13 @@ static BtrcGpuStatus cudaStatusOf(CUresult result) {
 /* Fills `error` with the call and the CUDA error's name. */
 static bool cudaCheck(BtrcGpuError* error, CUresult result, const char* call) {
     if (result == CUDA_SUCCESS) { return true; }
+    BtrcGpuStatus status = cudaStatusOf(result);
+    if (result != CUDA_ERROR_NOT_READY && result != CUDA_ERROR_TIMEOUT) {
+        btrcGpuTelemetryEmitError((int32_t)status);
+    }
     char scratch[32];
     const char* name = cudaLookupName(cudaErrorNames, sizeof cudaErrorNames / sizeof cudaErrorNames[0], (int)result, scratch, sizeof scratch);
-    cudaFail(error, cudaStatusOf(result), "%s: %s", call, name);
+    cudaFail(error, status, "%s: %s", call, name);
     return false;
 }
 
@@ -611,6 +621,8 @@ static bool cudaEnsureLibrary(void) {
         } else if (!cudaResolveAll(library, &cuda, cudaSymbols, sizeof cudaSymbols / sizeof cudaSymbols[0], &missing)) {
             snprintf(cudaUnavailableReason, sizeof cudaUnavailableReason, "the NVIDIA driver library does not export %s", missing);
         } else {
+            /* Optional: enables hardware GPU timing when the driver exports it. */
+            (void)cudaResolve(library, "cuEventElapsedTime", &cuda.cuEventElapsedTime);
             BtrcGpuError error;
             int count = 0;
             if (!cudaCheck(&error, cuda.cuInit(0u), "cuInit") || !cudaCheck(&error, cuda.cuDeviceGetCount(&count), "cuDeviceGetCount")) {
@@ -777,6 +789,19 @@ static bool cudaBlockIdle(const BtrcGpuDevice* device, const CudaBlock* block) {
     return block->computeSerial <= device->completedSerial && block->transferSerial <= device->completedSerial;
 }
 
+static void cudaDeviceFree(BtrcGpuDevice* device, CUdeviceptr address, uint64_t size) {
+    if (address == 0u) { return; }
+    cuda.cuMemFree(address);
+    if (size > 0ull) {
+        uint_fast64_t current = atomic_load_explicit(&device->allocatedBytes, memory_order_relaxed);
+        uint_fast64_t next = 0u;
+        do {
+            next = current >= (uint_fast64_t)size ? (current - (uint_fast64_t)size) : 0u;
+        } while (!atomic_compare_exchange_weak_explicit(&device->allocatedBytes, &current, next, memory_order_relaxed, memory_order_relaxed));
+        btrcGpuTelemetryEmitMemory((uint64_t)next);
+    }
+}
+
 /* Returns memory to CUDA: cached large blocks, and slabs with no live block,
  * that no pending work can still touch. Called when an allocation fails. */
 static void cudaPoolTrim(BtrcGpuDevice* device) {
@@ -787,7 +812,7 @@ static void cudaPoolTrim(BtrcGpuDevice* device) {
         if (cudaBlockIdle(device, block)) {
             *link = block->next;
             device->statistics.pooledBytes -= block->size;
-            cuda.cuMemFree(block->address);
+            cudaDeviceFree(device, block->address, block->size);
             free(block);
         } else {
             link = &block->next;
@@ -823,7 +848,7 @@ static void cudaPoolTrim(BtrcGpuDevice* device) {
             }
         }
         *slabLink = slab->next;
-        cuda.cuMemFree(slab->base);
+        cudaDeviceFree(device, slab->base, slab->capacity);
         free(slab);
     }
 }
@@ -834,7 +859,11 @@ static CUresult cudaDeviceAllocate(BtrcGpuDevice* device, uint64_t size, CUdevic
         cudaPoolTrim(device);
         result = cuda.cuMemAlloc(address, (size_t)size);
     }
-    if (result == CUDA_SUCCESS) { device->statistics.deviceAllocations++; }
+    if (result == CUDA_SUCCESS) {
+        device->statistics.deviceAllocations++;
+        uint64_t live = (uint64_t)atomic_fetch_add_explicit(&device->allocatedBytes, (uint_fast64_t)size, memory_order_relaxed) + size;
+        btrcGpuTelemetryEmitMemory(live);
+    }
     return result;
 }
 
@@ -943,13 +972,13 @@ static void cudaPoolDestroy(BtrcGpuDevice* device) {
     while (pool->large != NULL) {
         CudaBlock* block = pool->large;
         pool->large = block->next;
-        cuda.cuMemFree(block->address);
+        cudaDeviceFree(device, block->address, block->size);
         free(block);
     }
     while (pool->slabs != NULL) {
         CudaSlab* slab = pool->slabs;
         pool->slabs = slab->next;
-        cuda.cuMemFree(slab->base);
+        cudaDeviceFree(device, slab->base, slab->capacity);
         free(slab);
     }
 }
@@ -1098,6 +1127,27 @@ static void cudaSubmissionSettle(BtrcGpuDevice* device, CudaSubmission* submissi
     } else {
         submission->state = submission->failed ? BTRC_GPU_FENCE_FAILED : BTRC_GPU_FENCE_SIGNALED;
     }
+    bool hadError = submission->state == BTRC_GPU_FENCE_FAILED;
+    if (submission->trackTelemetry || btrcGpuTelemetryIsActive()) {
+        uint64_t execNs = 0ull;
+        bool measured = false;
+        if (!device->lost && submission->startEvent != NULL && submission->event != NULL && cuda.cuEventElapsedTime != NULL) {
+            float elapsedMs = 0.0f;
+            if (cuda.cuEventElapsedTime(&elapsedMs, submission->startEvent, submission->event) == CUDA_SUCCESS && elapsedMs >= 0.0f) {
+                execNs = (uint64_t)((double)elapsedMs * 1000000.0);
+                measured = true;
+            }
+        }
+        if (!measured && submission->submitNs != 0ull) {
+            uint64_t nowNs = cudaNow();
+            execNs = nowNs >= submission->submitNs ? (nowNs - submission->submitNs) : 0ull;
+        }
+        btrcGpuTelemetryEmitExecution(execNs, hadError);
+    }
+    if (submission->startEvent != NULL) {
+        cuda.cuEventDestroy(submission->startEvent);
+        submission->startEvent = NULL;
+    }
     if (submission->event != NULL) {
         cuda.cuEventDestroy(submission->event);
         submission->event = NULL;
@@ -1139,8 +1189,9 @@ static void cudaReap(BtrcGpuDevice* device) {
  * Returns the caller's fence, or NULL when no record could be made. */
 static BtrcGpuFence* cudaSubmissionFinish(BtrcGpuDevice* device, CudaSubmission* submission, BtrcGpuError* error) {
     BtrcGpuFence* fence = (BtrcGpuFence*)calloc(1u, sizeof *fence);
+    unsigned int eventFlags = submission->startEvent != NULL ? CU_EVENT_DEFAULT : CU_EVENT_DISABLE_TIMING;
     CUresult result = cudaJoinTransfers(device);
-    if (result == CUDA_SUCCESS) { result = cuda.cuEventCreate(&submission->event, CU_EVENT_DISABLE_TIMING); }
+    if (result == CUDA_SUCCESS) { result = cuda.cuEventCreate(&submission->event, eventFlags); }
     if (result == CUDA_SUCCESS) { result = cuda.cuEventRecord(submission->event, device->computeStream); }
     if (result != CUDA_SUCCESS && !submission->failed) {
         submission->failed = true;
@@ -1243,6 +1294,7 @@ static BtrcGpuDevice* cudaDeviceOpen(const BtrcGpuDeviceDescriptor* descriptor, 
         return NULL;
     }
     device->ordinal = ordinal;
+    atomic_init(&device->allocatedBytes, 0u);
 
     int major = 0;
     int minor = 0;
@@ -1617,7 +1669,9 @@ static BtrcGpuPipeline* cudaComputePipelineCreate(BtrcGpuDevice* device, const B
             char scratch[32];
             const char* name = cudaLookupName(cudaErrorNames, sizeof cudaErrorNames / sizeof cudaErrorNames[0], (int)result, scratch, sizeof scratch);
             BtrcGpuStatus status = cudaStatusOf(result);
-            cudaFail(error, status == BTRC_GPU_INTERNAL ? BTRC_GPU_SHADER_REJECTED : status, "shader '%s': cuModuleLoadDataEx: %s: %s", shader->name, name, log);
+            BtrcGpuStatus reported = status == BTRC_GPU_INTERNAL ? BTRC_GPU_SHADER_REJECTED : status;
+            btrcGpuTelemetryEmitError((int32_t)reported);
+            cudaFail(error, reported, "shader '%s': cuModuleLoadDataEx: %s: %s", shader->name, name, log);
             pipeline->module = NULL;
             created = false;
         }
@@ -1625,6 +1679,7 @@ static BtrcGpuPipeline* cudaComputePipelineCreate(BtrcGpuDevice* device, const B
     if (created) {
         CUresult result = cuda.cuModuleGetFunction(&pipeline->function, pipeline->module, payload->entry);
         if (result != CUDA_SUCCESS) {
+            btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_SHADER_REJECTED);
             char scratch[32];
             cudaFail(error, BTRC_GPU_SHADER_REJECTED, "shader '%s': cuModuleGetFunction(%s): %s", shader->name, payload->entry,
                      cudaLookupName(cudaErrorNames, sizeof cudaErrorNames / sizeof cudaErrorNames[0], (int)result, scratch, sizeof scratch));
@@ -1971,10 +2026,12 @@ static bool cudaIssueGemm(BtrcGpuDevice* device, CudaSubmission* submission, con
         }
     }
     if (status == CUBLAS_STATUS_SUCCESS) { return true; }
+    BtrcGpuStatus gpuStatus = status == CUBLAS_STATUS_ALLOC_FAILED ? BTRC_GPU_OUT_OF_MEMORY : BTRC_GPU_INTERNAL;
+    btrcGpuTelemetryEmitError((int32_t)gpuStatus);
     if (!submission->failed) {
         char scratch[32];
         submission->failed = true;
-        cudaFail(&submission->error, status == CUBLAS_STATUS_ALLOC_FAILED ? BTRC_GPU_OUT_OF_MEMORY : BTRC_GPU_INTERNAL, "%s: %s", call,
+        cudaFail(&submission->error, gpuStatus, "%s: %s", call,
                  cublasName(status, scratch, sizeof scratch));
     }
     return false;
@@ -2095,6 +2152,18 @@ static BtrcGpuFence* cudaBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* error) {
     submission->commands = batch->commands;
     submission->commandCount = batch->count;
     free(batch);
+    if (btrcGpuTelemetryIsActive()) {
+        submission->trackTelemetry = true;
+        submission->submitNs = cudaNow();
+        if (cuda.cuEventElapsedTime != NULL) {
+            if (cuda.cuEventCreate(&submission->startEvent, CU_EVENT_DEFAULT) == CUDA_SUCCESS) {
+                if (cuda.cuEventRecord(submission->startEvent, device->computeStream) != CUDA_SUCCESS) {
+                    cuda.cuEventDestroy(submission->startEvent);
+                    submission->startEvent = NULL;
+                }
+            }
+        }
+    }
     cudaReplay(device, submission);
     BtrcGpuFence* fence = cudaSubmissionFinish(device, submission, error);
     cudaLeave(device);

@@ -203,6 +203,7 @@ typedef struct BtrcCudaApi {
     CUresult (BTRC_CUDA_CALL* cuEventCreate)(CUevent* phEvent, unsigned int Flags);
     CUresult (BTRC_CUDA_CALL* cuEventRecord)(CUevent hEvent, CUstream hStream);
     CUresult (BTRC_CUDA_CALL* cuEventQuery)(CUevent hEvent);
+    CUresult (BTRC_CUDA_CALL* cuEventElapsedTime)(float* pMilliseconds, CUevent hStart, CUevent hEnd);
     CUresult (BTRC_CUDA_CALL* cuEventDestroy)(CUevent hEvent);                                /* cuEventDestroy_v2 */
     CUresult (BTRC_CUDA_CALL* cuModuleLoadDataEx)(CUmodule* module, const void* image, unsigned int numOptions, CUjit_option* options, void** optionValues);
     CUresult (BTRC_CUDA_CALL* cuModuleUnload)(CUmodule hmod);
