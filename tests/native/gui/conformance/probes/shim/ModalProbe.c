@@ -73,7 +73,7 @@ void modalProbeDone(void) {
 }
 
 int modalProbeHasFolderChooser(void) {
-#if defined(__ANDROID__) || (defined(__APPLE__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__))
+#if defined(__APPLE__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
     return 0;
 #elif defined(__linux__)
     /* First-party Wayland delegates folder picking to org.freedesktop.portal.Desktop,

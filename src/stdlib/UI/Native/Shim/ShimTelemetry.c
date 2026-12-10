@@ -430,9 +430,11 @@ typedef struct BtrcShimHitchSample {
 typedef struct BtrcShimTelemetryState {
 	BtrcShimMutex lock;
 	BtrcShimCond stopCond;
+	BtrcShimCond sampleDoneCond;
 	BtrcShimThread watchdogThread;
 	bool threadRunning;
 	bool stopRequested;
+	int hitchSampleInFlight;
 	atomic_int active;
 	uint64_t startNs;
 
@@ -489,8 +491,10 @@ typedef struct BtrcShimTelemetryState {
 static BtrcShimTelemetryState gTel = {
 	.lock = BTRC_SHIM_MUTEX_INIT,
 	.stopCond = BTRC_SHIM_COND_INIT,
+	.sampleDoneCond = BTRC_SHIM_COND_INIT,
 	.threadRunning = false,
 	.stopRequested = false,
+	.hitchSampleInFlight = 0,
 	.active = 0,
 	.startNs = 0ULL,
 #if defined(_WIN32)
@@ -952,6 +956,10 @@ static void btrcShimCaptureHitchSample(double durationMs, bool onUiThread) {
 	if (gTel.hitchSampleCount < BTRC_SHIM_TEL_MAX_HITCH_SAMPLES) {
 		gTel.hitchSampleCount++;
 	}
+	if (gTel.hitchSampleInFlight > 0) {
+		gTel.hitchSampleInFlight--;
+	}
+	btrcShimCondBroadcast(&gTel.sampleDoneCond);
 	btrcShimMutexUnlock(&gTel.lock);
 }
 
@@ -993,11 +1001,16 @@ static void btrcShimTelWatchdogAck(void* context) {
 	uint64_t ackNs = btrcShimNowNs();
 	uint64_t sentNs = atomic_load_explicit(&gTel.pingSentNs, memory_order_acquire);
 	double delayMs = ackNs >= sentNs ? (double)(ackNs - sentNs) / 1e6 : 0.0;
+	bool shouldSample = false;
 	btrcShimMutexLock(&gTel.lock);
 	btrcShimRecordCompletedHitchLocked(delayMs);
+	if (delayMs >= 100.0 && atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) == 0) {
+		gTel.hitchSampleInFlight++;
+		shouldSample = true;
+	}
 	btrcShimMutexUnlock(&gTel.lock);
 
-	if (delayMs >= 100.0 && atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) == 0) {
+	if (shouldSample) {
 		btrcShimCaptureHitchSample(delayMs, true);
 	}
 	atomic_store_explicit(&gTel.pingInFlight, 0, memory_order_release);
@@ -1017,13 +1030,18 @@ static void btrcShimWatchdogStep(void) {
 	} else {
 		uint64_t sentNs = atomic_load_explicit(&gTel.pingSentNs, memory_order_acquire);
 		double elapsedMs = nowNs >= sentNs ? (double)(nowNs - sentNs) / 1e6 : 0.0;
+		bool shouldSample = false;
 		btrcShimMutexLock(&gTel.lock);
 		if (elapsedMs > gTel.maxHitchMs) {
 			gTel.maxHitchMs = elapsedMs;
 		}
+		if (elapsedMs >= 100.0 && atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) == 0) {
+			gTel.hitchSampleInFlight++;
+			shouldSample = true;
+		}
 		btrcShimMutexUnlock(&gTel.lock);
 
-		if (elapsedMs >= 100.0 && atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) == 0) {
+		if (shouldSample) {
 			btrcShimCaptureHitchSample(elapsedMs, false);
 		}
 	}
@@ -1200,6 +1218,9 @@ bool btrcShimTelemetryIsRunning(void) {
 void btrcShimTelemetryReset(void) {
 	double hz = btrcShimTelQueryDisplayRefreshHz();
 	btrcShimMutexLock(&gTel.lock);
+	for (int waitIter = 0; gTel.hitchSampleInFlight > 0 && waitIter < 25; waitIter++) {
+		btrcShimCondTimedWaitMs(&gTel.sampleDoneCond, &gTel.lock, 20u);
+	}
 	gTel.startNs = btrcShimNowNs();
 	gTel.hitches16Ms = 0ULL;
 	gTel.hitches33Ms = 0ULL;
@@ -1227,6 +1248,7 @@ void btrcShimTelemetryReset(void) {
 	if (isfinite(hz) && hz > 0.0) {
 		gTel.displayRefreshHz = hz;
 	}
+	btrcShimCondBroadcast(&gTel.stopCond);
 	btrcShimMutexUnlock(&gTel.lock);
 }
 
@@ -1499,6 +1521,9 @@ BtrcShimTelemetryBuffer* btrcShimTelemetrySnapshotJson(void) {
 	double refreshHz = btrcShimTelQueryDisplayRefreshHz();
 
 	btrcShimMutexLock(&gTel.lock);
+	for (int waitIter = 0; gTel.hitchSampleInFlight > 0 && waitIter < 25; waitIter++) {
+		btrcShimCondTimedWaitMs(&gTel.sampleDoneCond, &gTel.lock, 20u);
+	}
 	if (isfinite(refreshHz) && refreshHz > 0.0) {
 		gTel.displayRefreshHz = refreshHz;
 	}

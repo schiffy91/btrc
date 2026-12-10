@@ -91,6 +91,20 @@ public final class Input {
             instrumentation().sendKeySync(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta, -1, scan, 0, InputDevice.SOURCE_KEYBOARD));
             instrumentation().sendKeySync(new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta, -1, scan, 0, InputDevice.SOURCE_KEYBOARD));
             return true;
+        } catch (SecurityException crossApp) {
+            /* Foreign system modals (such as DocumentsUI's ACTION_OPEN_DOCUMENT_TREE
+             * folder picker) reject Instrumentation.sendKeySync; UiAutomation's
+             * global Back action cancels the picker cleanly without closing our own activity. */
+            if (code == KeyEvent.KEYCODE_ESCAPE) {
+                android.app.UiAutomation automation = instrumentation().getUiAutomation();
+                if (automation != null
+                        && automation.performGlobalAction(
+                                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)) {
+                    return true;
+                }
+            }
+            android.util.Log.e("btrc-probe", "input refused", crossApp);
+            return false;
         } catch (RuntimeException refused) {
             android.util.Log.e("btrc-probe", "input refused", refused);
             return false;

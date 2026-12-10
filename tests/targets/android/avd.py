@@ -98,7 +98,11 @@ class AvdManager:
             while time.monotonic() - started < timeout_s:
                 if self.process.poll() is not None:
                     raise RuntimeError(f"emulator exited during boot; see {self.log.name}")
-                ready = self.adb("shell", "getprop", "sys.boot_completed")
+                try:
+                    ready = self.adb("shell", "getprop", "sys.boot_completed")
+                except subprocess.TimeoutExpired:
+                    time.sleep(1)
+                    continue
                 if ready.returncode == 0 and ready.stdout.strip() == b"1":
                     page = self.adb("shell", "getconf", "PAGESIZE", check=True).stdout.strip()
                     if page != b"4096":

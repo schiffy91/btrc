@@ -306,35 +306,65 @@ class GUIAppRunner:
         self.adb("logcat", "-c", check=False)
         self.within("rm -f files/exit.txt files/stdout.txt files/stderr.txt")
         joined = shlex.quote(",".join(values))
+        instrument_proc = None
         if self.instrumentation:
-            self.adb("shell", "am", "instrument", "-e", "arguments", joined, f"{self.package}/{self.instrumentation}")
+            # Running `am instrument -w` attaches a UiAutomationConnection so
+            # Instrumentation.getUiAutomation() is available for cancelling
+            # cross-app system pickers such as DocumentsUI.
+            instrument_proc = subprocess.Popen(
+                [
+                    str(self.adb_path),
+                    "-s",
+                    self.serial,
+                    "shell",
+                    "am",
+                    "instrument",
+                    "-w",
+                    "-e",
+                    "arguments",
+                    joined,
+                    f"{self.package}/{self.instrumentation}",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         else:
             self.adb("shell", "am", "start", "-n", f"{self.package}/{ACTIVITY}", "--esa", "arguments", joined)
-        deadline = time.monotonic() + timeout
-        status = None
-        # During a cold start pidof can briefly lose the app while its activity is still launching.
-        while time.monotonic() < deadline:
-            payload = self.file("exit.txt")
-            if payload is not None and payload.strip():
-                status = int(payload)
-                break
-            time.sleep(0.1)
-        front = self.front()
-        stdout = (self.file("stdout.txt") or b"").decode(errors="replace")
-        stderr = (self.file("stderr.txt") or b"").decode(errors="replace")
-        if status != 0:
-            # A host that cannot be watched: what was in front when it ended,
-            # what the system refused of the probe's input, and a crash's trace.
-            tags = ["AndroidRuntime:E", "DEBUG:F", "libc:F", "btrc-probe:E"]
-            crash = self.adb("logcat", "-d", "-t", "200", "-s", *tags, check=False)
-            stderr += f"\nin front when it ended: {front}\n" + (
-                "" if settled else "the launcher never had the focus before it started\n"
-            )
-            stderr += crash.stdout.decode(errors="replace")
-            if status is None:
-                stderr += f"no exit status after {timeout} seconds\n"
-                history = self.adb("shell", "dumpsys", "activity", "exit-info", self.package, check=False)
-                stderr += history.stdout.decode(errors="replace")
-        self.adb("shell", "am", "force-stop", self.package)
-        self.clear_foreground()
-        return status, stdout, stderr
+        try:
+            deadline = time.monotonic() + timeout
+            status = None
+            # During a cold start pidof can briefly lose the app while its activity is still launching.
+            while time.monotonic() < deadline:
+                payload = self.file("exit.txt")
+                if payload is not None and payload.strip():
+                    status = int(payload)
+                    break
+                time.sleep(0.1)
+            front = self.front()
+            stdout = (self.file("stdout.txt") or b"").decode(errors="replace")
+            stderr = (self.file("stderr.txt") or b"").decode(errors="replace")
+            if status != 0:
+                # A host that cannot be watched: what was in front when it ended,
+                # what the system refused of the probe's input, and a crash's trace.
+                tags = ["AndroidRuntime:E", "DEBUG:F", "libc:F", "btrc-probe:E"]
+                crash = self.adb("logcat", "-d", "-t", "200", "-s", *tags, check=False)
+                stderr += f"\nin front when it ended: {front}\n" + (
+                    "" if settled else "the launcher never had the focus before it started\n"
+                )
+                stderr += crash.stdout.decode(errors="replace")
+                if status is None:
+                    stderr += f"no exit status after {timeout} seconds\n"
+                    history = self.adb("shell", "dumpsys", "activity", "exit-info", self.package, check=False)
+                    stderr += history.stdout.decode(errors="replace")
+            self.adb("shell", "am", "force-stop", self.package)
+            self.clear_foreground()
+            return status, stdout, stderr
+        finally:
+            if instrument_proc is not None:
+                if instrument_proc.poll() is None:
+                    instrument_proc.terminate()
+                try:
+                    instrument_proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    instrument_proc.kill()
+                    instrument_proc.wait(timeout=5)

@@ -85,6 +85,7 @@ struct BtrcWaylandWindow {
     uint32_t fractionalScaleObj;
     uint32_t viewport;
     uint32_t fractionalScale120;
+    bool viewportActive;
     bool displayFrameActive;
     uint32_t displayFrameCallback;
     unsigned long long displayFrameSeq;

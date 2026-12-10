@@ -124,8 +124,8 @@ def test_pipeline_owns_the_explicit_stage_five_preparation_cascade() -> None:
     assert "IROptimizer" in optimize_calls
     assert "self._finalize_optimized_ir" in optimize_calls
     assert prepare_calls == [
-        "IROptimizer.materialize_runtime_dependencies",
         "IROptimizer.refresh_type_declarations",
+        "IROptimizer.materialize_runtime_dependencies",
         "IRVerifier(module).validate",
     ]
     assert not any(call.startswith("IROptimizer") for call in emit_calls)

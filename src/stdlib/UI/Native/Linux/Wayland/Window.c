@@ -304,18 +304,24 @@ static bool fractionalScaleEvent(void *owner, uint32_t object, unsigned opcode, 
     if (!event->valid || scale120 == 0u) { return true; }
     if (w->fractionalScale120 == scale120) { return true; }
     int prevScale = w->scale;
+    int oldPxW = scaledPixels(w, w->width);
+    int oldPxH = scaledPixels(w, w->height);
+    uint32_t oldEffective120 = w->fractionalScale120 > 0u ? w->fractionalScale120 : (uint32_t)(prevScale * 120);
     w->fractionalScale120 = scale120;
     int nextScale = (int)((scale120 + 119u) / 120u);
     if (nextScale < 1) { nextScale = 1; }
     if (nextScale != prevScale) {
         return changeSize(w, w->width, w->height, nextScale) && redraw(w);
     }
+    int pxW = scaledPixels(w, w->width);
+    int pxH = scaledPixels(w, w->height);
+    if (scale120 == oldEffective120 && pxW == oldPxW && pxH == oldPxH) {
+        return true;
+    }
     free(w->pixels);
     w->pixels = NULL;
     w->dirty = true;
     discardOldBuffers(w);
-    int pxW = scaledPixels(w, w->width);
-    int pxH = scaledPixels(w, w->height);
     if (!windowEvent(w, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED, nextScale, (int)scale120)) { return false; }
     if (!windowEvent(w, BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED, pxW, pxH)) { return false; }
     return redraw(w);
@@ -870,15 +876,17 @@ static bool redraw(BtrcWaylandWindow *w) {
         for (size_t i = 0; i < b->size / 4 - header; i++) { pixels[i] = 0xff000000u; }
     }
     BtrcWaylandWire *wire = w->display->wire;
-    bool useViewport = w->fractionalScale120 > 0u && w->viewport != 0u;
+    bool useViewport = w->fractionalScale120 > 0u && (w->fractionalScale120 % 120u) != 0u && w->viewport != 0u;
     int surfaceScale = useViewport ? 1 : w->scale;
     w->frame = btrcWaylandObject(wire, "wl_callback", w, frameEvent, 0);
     if (!w->frame || (w->display->compositorVersion >= 3 && !btrcWaylandSend(wire, w->surface, 8, "i", surfaceScale)) ||
         (useViewport && !btrcWaylandSend(wire, w->viewport, 2, "ii", w->width, w->height + w->barHeight)) ||
+        (!useViewport && w->viewportActive && w->viewport != 0u && !btrcWaylandSend(wire, w->viewport, 2, "ii", -1, -1)) ||
         !btrcWaylandSend(wire, w->xdg, 3, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 1, "uii", b->object, 0, 0) ||
         !btrcWaylandSend(wire, w->surface, 2, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 3, "u", w->frame) || !btrcWaylandSend(wire, w->surface, 6, "")) { return false; }
+    w->viewportActive = useViewport;
     w->dirty = false;
     b->busy = true;
     if (!w->mapped) {
