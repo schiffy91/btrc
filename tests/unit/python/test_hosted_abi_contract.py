@@ -405,7 +405,7 @@ def test_self_hosted_function_rows_equal_the_reference_rows(selfhost_driver) -> 
             f"({row.return_alias_shape or ''}) ({row.consume_deallocator or ''}) "
             f"({row.return_alias_null_deallocator or ''}) {row.realtime_effect} {int(row.callback_capable)}"
         )
-    assert len(expected) == 487
+    assert len(expected) == 496
     assert sorted(result.stdout.splitlines()) == sorted(expected)
 
 

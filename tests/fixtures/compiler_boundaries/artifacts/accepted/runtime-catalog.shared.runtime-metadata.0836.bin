@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":774,"category":"os","dependencies":[],"headers":["stddef.h","stdint.h","unistd.h"],"name":"__btrc_posix_total_memory_bytes","provided_objects":[],"provided_types":[],"python_order":774,"realtime_effect":"io","source_sha256":"b0c5fa28b386b9d0ca4e449f6b8386eb357b4de35ff08dfc77582d8c3b8f66af","source_size":719,"source_visible":true}

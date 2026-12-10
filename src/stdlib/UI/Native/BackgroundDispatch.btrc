@@ -486,6 +486,11 @@ class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBac
 	@ui(allowBlocking)
 	private class BackgroundJobsOpen openWorkerPool(int workers) { return BackgroundJobExecutor.open(workers, 1024); }
 
+	/* Retires a stale dispatcher only if an IApplication was replaced without GUI.close();
+	 * never reached on steady-state @ui calls for the active application. */
+	@ui(allowBlocking)
+	private class void retirePriorDispatcher(GUIBackgroundDispatcher prior) { prior.shutdown(); }
+
 	/// Creates and attaches a background dispatcher for `application`.
 	public GUIBackgroundDispatcher(IApplication application, int workerCount = 0) {
 		self._application = application;
@@ -508,7 +513,7 @@ class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBac
 	class GUIBackgroundDispatcher require(IApplication application) {
 		GUIBackgroundDispatcher? current = GUIBackgroundDispatcher.instance;
 		if (current != null && current._application == application) { return current; }
-		if (current != null) { current.shutdown(); }
+		if (current != null) { GUIBackgroundDispatcher.retirePriorDispatcher(current); }
 		GUIBackgroundDispatcher created = GUIBackgroundDispatcher(application);
 		GUIBackgroundDispatcher.instance = created;
 		GUIBackgroundSlot.active = created;

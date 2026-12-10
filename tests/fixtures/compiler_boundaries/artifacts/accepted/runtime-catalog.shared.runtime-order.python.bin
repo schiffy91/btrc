@@ -772,3 +772,8 @@ btrc_current_thread_token
 btrc_register_ui_destructor_dispatcher
 btrc_clear_ui_destructor_dispatcher
 btrc_destroy_on_ui_thread
+__btrc_posix_total_memory_bytes
+__btrc_posix_desktop_open
+__btrc_win_cpu_count
+__btrc_win_total_memory_bytes
+__btrc_win_desktop_open

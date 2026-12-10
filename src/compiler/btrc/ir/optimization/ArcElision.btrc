@@ -1375,8 +1375,7 @@ class ArcElisionPass {
 		while (stack.length > 0) {
 			IRNode node = stack.pop();
 			if (ignoredStmts.has(node)) { continue; }
-			int k = node.kind;
-			if (k == IRK_VAR_DECL) {
+			if (node.kind == IRK_VAR_DECL) {
 				IRDeclarationPayload dp = (IRDeclarationPayload)node.payload;
 				IRNode? initNode = dp.init;
 				if ((node.name.startsWith("__btrc_call_operand_") || node.name.startsWith("__btrc_storage_receiver_")) && initNode != null && !ArcElisionPass.isNullLiteral(initNode)) {
@@ -1386,7 +1385,7 @@ class ArcElisionPass {
 				if (initNode != null) { stack.push(initNode); }
 				continue;
 			}
-			if (k == IRK_ASSIGN) {
+			if (node.kind == IRK_ASSIGN) {
 				IRValuePayload vp = (IRValuePayload)node.payload;
 				IRNode? lhs = ArcElisionPass.unwrapCast(vp.target);
 				IRNode? valNode = vp.value;
@@ -1398,7 +1397,7 @@ class ArcElisionPass {
 				if (vp.target != null) { stack.push(vp.target); }
 				continue;
 			}
-			if (k == IRK_BINOP && ArcElisionPass.isAssignmentOp(node.op)) {
+			if (node.kind == IRK_BINOP && ArcElisionPass.isAssignmentOp(node.op)) {
 				IRNode? lhs = ArcElisionPass.unwrapCast(node.left);
 				IRNode? rhsNode = node.right;
 				if (lhs != null && lhs.kind == IRK_VAR && (lhs.name.startsWith("__btrc_call_operand_") || lhs.name.startsWith("__btrc_storage_receiver_")) && (node.op != "=" || !ArcElisionPass.isNullLiteral(rhsNode))) {

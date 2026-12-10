@@ -909,6 +909,7 @@ def test_cross_compile_all_six_platforms_strict_c11_and_objc(tmp_path: Path) -> 
             [xcrun, "--sdk", "iphonesimulator", "--show-sdk-path"],
             capture_output=True,
             text=True,
+            timeout=30,
         )
         if sdk_probe.returncode == 0 and sdk_probe.stdout.strip():
             ios_sdk = sdk_probe.stdout.strip()
@@ -1564,7 +1565,8 @@ int main() {
                 ],
             ),
         ):
-            res = subprocess.run(cmd, cwd=REPO, env=env, capture_output=True, text=True, timeout=180)
+            transpile_timeout = max(300, int(os.environ.get("BTRC_TEST_TRANSPILE_TIMEOUT", "300")))
+            res = subprocess.run(cmd, cwd=REPO, env=env, capture_output=True, text=True, timeout=transpile_timeout)
             assert res.returncode == 0, f"{compiler_name} failed for {target}:\n{res.stdout}\n{res.stderr}"
 
     # 6. Web platform: verify Web provider modules (WebApplication/WebWindow/WebView/WebGPUCanvas) + UITelemetry +

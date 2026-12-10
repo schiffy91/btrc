@@ -50,6 +50,7 @@ BTRC_ALLOWED = {
     "analyzer/Types.btrc::appendRecordFields": (1, OWNER),
     "analyzer/Types.btrc::recordMemberPath": (1, OWNER),
     "analyzer/Types.btrc::recordMember": (1, OWNER),
+    "analyzer/Declarations.btrc::cloneNode": (2, GENERIC_WALK),
     "analyzer/Expressions.btrc::collectIdentifiers": (1, GENERIC_WALK),
     "analyzer/Expressions.btrc::visit": (1, GENERIC_WALK),
     "analyzer/Realtime.btrc::collectChildren": (2, GENERIC_WALK),
@@ -78,7 +79,7 @@ IR_RECORD = "an IR record (IRStructDef / IRCompoundLiteral / IRTaggedUnionVarian
 RICH_ENUM_IR = "IR tagged-union variant fields, already lowered"
 PYTHON_ALLOWED = {
     "src/compiler/python/analyzer/declarations.py::DeclarationRegistry._register_class": (1, CLASS_INFO),
-    "src/compiler/python/analyzer/declarations.py::InheritanceResolver._merge_parent": (4, CLASS_INFO),
+    "src/compiler/python/analyzer/declarations.py::InheritanceResolver._merge_parent": (2, CLASS_INFO),
     "src/compiler/python/analyzer/expressions.py::ExpressionAnalyzer._analyze_field_access": (2, CLASS_INFO),
     "src/compiler/python/analyzer/expressions.py::ExpressionAnalyzer._infer_field_access_type": (2, CLASS_INFO),
     "src/compiler/python/analyzer/expressions.py::ExpressionAnalyzer._validate_static_member_access": (1, CLASS_INFO),

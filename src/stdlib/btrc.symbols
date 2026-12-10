@@ -1,4 +1,4 @@
-btrc-symbols 1 98c65e1c-4290560-286
+btrc-symbols 1 739b6e6a-4291900-286
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -2323,7 +2323,9 @@ btrcUiWatchdogFailOnBlocking	UI/Native/UIWatchdog.btrc
 btrcUiWatchdogFailOnStall	UI/Native/UIWatchdog.btrc
 btrcUiWatchdogInitialized	UI/Native/UIWatchdog.btrc
 btrcUiWatchdogStallCount	UI/Native/UIWatchdog.btrc
-btrcUiWatchdogThreadToken	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogThreadSeq	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogThreadTokenHi	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogThreadTokenLo	UI/Native/UIWatchdog.btrc
 callbackBackoff	Interop/Callback/Callback.btrc
 callbackGateCloseAdmission	Interop/Callback/Callback.btrc
 callbackGateDrain	Interop/Callback/Callback.btrc

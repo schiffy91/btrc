@@ -114,6 +114,17 @@ static const struct wl_message cursorManagerRequests[] = {
     {"destroy", "", NULL}, {"get_pointer", "no", arguments}, {"get_tablet_tool_v2", "no", arguments}
 };
 static const struct wl_message cursorRequests[] = {{"destroy", "", NULL}, {"set_shape", "uu", arguments}};
+static const struct wl_message fractionalScaleManagerRequests[] = {
+    {"destroy", "", NULL}, {"get_fractional_scale", "no", arguments}
+};
+static const struct wl_message fractionalScaleRequests[] = {{"destroy", "", NULL}};
+static const struct wl_message fractionalScaleEvents[] = {{"preferred_scale", "u", arguments}};
+static const struct wl_message viewporterRequests[] = {
+    {"destroy", "", NULL}, {"get_viewport", "no", arguments}
+};
+static const struct wl_message viewportRequests[] = {
+    {"destroy", "", NULL}, {"set_source", "ffff", arguments}, {"set_destination", "ii", arguments}
+};
 static const struct wl_message textManagerRequests[] = {{"destroy", "", NULL}, {"get_text_input", "no", arguments}};
 static const struct wl_message textRequests[] = {
     {"destroy", "", NULL}, {"enable", "", NULL}, {"disable", "", NULL}, {"set_surrounding_text", "sii", arguments},
@@ -187,6 +198,10 @@ static const struct wl_interface shellInterfaces[] = {
     {"zwp_text_input_v3", 1, 8, textRequests, 6, textEvents},
     {"wp_cursor_shape_manager_v1", 1, 3, cursorManagerRequests, 0, NULL},
     {"wp_cursor_shape_device_v1", 1, 2, cursorRequests, 0, NULL},
+    {"wp_fractional_scale_manager_v1", 1, 2, fractionalScaleManagerRequests, 0, NULL},
+    {"wp_fractional_scale_v1", 1, 1, fractionalScaleRequests, 1, fractionalScaleEvents},
+    {"wp_viewporter", 1, 2, viewporterRequests, 0, NULL},
+    {"wp_viewport", 1, 3, viewportRequests, 0, NULL},
     {"xdg_wm_base", 6, 4, shellRequests, 1, shellEvents},
     {"xdg_surface", 6, 5, surfaceRequests, 1, surfaceEvents},
     {"xdg_positioner", 6, 7, positionerRequests, 0, NULL}, {"xdg_popup", 6, 2, popupRequests, 3, popupEvents},

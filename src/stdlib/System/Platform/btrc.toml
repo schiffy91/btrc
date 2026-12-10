@@ -58,35 +58,3 @@ language = "c"
 standard = "c11"
 modules = ["Android.LocaleProvider"]
 os = ["android"]
-
-[[native.bindings]]
-module = "Unix.PlatformProvider"
-header = "Unix/PosixPlatform.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcPlatformCpuCount", "btrcPlatformTotalMemoryBytes", "btrcPlatformOpenPath", "btrcPlatformRevealPath"]
-read-only-borrows = ["btrcPlatformOpenPath.path", "btrcPlatformRevealPath.path"]
-os = ["android", "ios", "linux", "macos"]
-
-[[native.sources]]
-path = "Unix/PosixPlatform.c"
-language = "c"
-standard = "c11"
-modules = ["Unix.PlatformProvider"]
-os = ["android", "ios", "linux", "macos"]
-
-[[native.bindings]]
-module = "Windows.PlatformProvider"
-header = "Windows/Win32Platform.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcPlatformCpuCount", "btrcPlatformTotalMemoryBytes", "btrcPlatformOpenPath", "btrcPlatformRevealPath"]
-read-only-borrows = ["btrcPlatformOpenPath.path", "btrcPlatformRevealPath.path"]
-os = ["windows"]
-
-[[native.sources]]
-path = "Windows/Win32Platform.c"
-language = "c"
-standard = "c11"
-modules = ["Windows.PlatformProvider"]
-os = ["windows"]

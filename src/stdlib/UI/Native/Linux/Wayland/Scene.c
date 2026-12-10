@@ -1153,7 +1153,7 @@ bool btrcShimWindowDrawControls(BtrcShimWindow *window, unsigned char *rgba, int
     if (!window->visible.count) { return true; }
     unsigned char *overlay = calloc(1, size);
     if (!overlay) { return false; }
-    double scale = btrcWaylandWindowScale(window->native);
+    double scale = btrcWaylandWindowPixelDensity(window->native);
     for (size_t i = 0; i < window->visible.count; i++) { draw(window, &window->visible.items[i], overlay, width, height, scale); }
     for (size_t i = 0; i < size; i += 4) { over(rgba + i, overlay + i); }
     free(overlay);
@@ -1161,9 +1161,8 @@ bool btrcShimWindowDrawControls(BtrcShimWindow *window, unsigned char *rgba, int
 }
 
 bool btrcWaylandScenePresent(BtrcShimWindow *window) {
-    int scale = btrcWaylandWindowScale(window->native);
-    int width = btrcWaylandWindowWidth(window->native) * scale;
-    int height = btrcWaylandWindowHeight(window->native) * scale;
+    int width = btrcWaylandWindowPixelWidth(window->native);
+    int height = btrcWaylandWindowPixelHeight(window->native);
     size_t size;
     if (!pixelSize(width, height, &size)) { return false; }
     uint32_t *pixels = calloc(1, size);

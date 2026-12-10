@@ -1014,7 +1014,7 @@ standard = "c11"
 os = ["macos"]
 
 [[native.sources]]
-modules = ["MacOS.MacOSProgressIndicator", "MacOS.MacOSTextField", "MacOS.MacOSSlider"]
+modules = ["MacOS.MacOSProgressIndicator", "MacOS.MacOSTextField", "MacOS.MacOSSlider", "MacOS.MacOSActionQueue", "MacOS.MacOSSelect"]
 path = "MacOS/AppKitControls.m"
 language = "objective-c"
 standard = "c11"

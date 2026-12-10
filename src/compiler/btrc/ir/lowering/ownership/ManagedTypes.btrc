@@ -421,14 +421,6 @@ class ManagedTypeLowerer {
 		}
 		string sourceName = target.name;
 		string storageName = self.context.sourceCName(sourceName);
-		if (self.context.sourceLexicalBindings.has(sourceName) && self.context.weakLocalBindings.has(sourceName)) {
-			if (targetType == null) { return null; }
-			Node physicalWeak = self.bodyStorageType(targetType);
-			Node concreteWeak = self.canonicalStorageType(physicalWeak);
-			ManagedIdentifierStorePlan weakPlan = ManagedIdentifierStorePlan(concreteWeak, self.cTypes.lower(physicalWeak), storageName);
-			weakPlan.isWeak = true;
-			return weakPlan;
-		}
 		Node? registeredType = self.lifetime.managedLocalValueType(storageName);
 		if (registeredType != null) {
 			Node concreteRegistered = self.canonicalStorageType(registeredType);
@@ -444,6 +436,13 @@ class ManagedTypeLowerer {
 			return ManagedIdentifierStorePlan(concreteRegistered, storageCType, storageName);
 		}
 		if (targetType == null) { return null; }
+		if (self.context.sourceLexicalBindings.has(sourceName) && self.context.weakLocalBindings.has(sourceName)) {
+			Node physicalWeak = self.bodyStorageType(targetType);
+			Node concreteWeak = self.canonicalStorageType(physicalWeak);
+			ManagedIdentifierStorePlan weakPlan = ManagedIdentifierStorePlan(concreteWeak, self.cTypes.lower(physicalWeak), storageName);
+			weakPlan.isWeak = true;
+			return weakPlan;
+		}
 		if (!self.context.sourceCNameActive(storageName) && self.analyzed.weakGlobals.has(sourceName) && self.analyzed.globalVarTypes.has(sourceName)) {
 			Node physicalWeakGlobal = self.bodyStorageType(self.analyzed.globalVarTypes.get(sourceName));
 			Node concreteWeakGlobal = self.canonicalStorageType(physicalWeakGlobal);

@@ -569,6 +569,7 @@ HELPERS_WITH_PLATFORM_INCLUDES = {
     "__btrc_close_descriptors_from": {"sys/syscall.h"},
     "__btrc_descriptor_close_bound": {"sys/sysctl.h"},
     "__btrc_os_program_name": {"crt_externs.h", "mach-o/dyld.h"},
+    "__btrc_posix_desktop_open": {"TargetConditionals.h", "dlfcn.h"},
     "__btrc_posix_protected_stage_source": {"sys/acl.h"},
     "__btrc_posix_spawn_cloexec": {
         "spawn.h",
@@ -577,6 +578,7 @@ HELPERS_WITH_PLATFORM_INCLUDES = {
         "sys/syscall.h",
         "sys/sysctl.h",
     },
+    "__btrc_posix_total_memory_bytes": {"sys/sysctl.h"},
 }
 
 _INLINE_INCLUDE = re.compile(r"^\s*#include <([^>]+)>", re.MULTILINE)

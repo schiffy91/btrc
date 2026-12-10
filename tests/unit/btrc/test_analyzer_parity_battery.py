@@ -248,7 +248,9 @@ INVALID_PROBES = (
     ParityProbe(
         "gpu-member-without-access",
         "class C { @gpu void k() }\nint main() { return 0; }\n",
-        GpuDiagnostic("Expected access specifier (public/private/static), got '@gpu'", 1, 11),
+        GpuDiagnostic(
+            "'@gpu' requires a stage: write '@gpu(compute)', '@gpu(vertex)', '@gpu(pixel)' or '@gpu(stage)'", 1, 11
+        ),
     ),
     ParityProbe(
         "gpu-member-without-body",

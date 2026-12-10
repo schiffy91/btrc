@@ -5305,8 +5305,16 @@ static int btrcWebTelCmpDouble(const void* a, const void* b) {
 	return 0;
 }
 
+static size_t btrcWebTelCeilSize(double value) {
+	if (!isfinite(value) || value <= 0.0) {
+		return 0u;
+	}
+	size_t whole = (size_t)value;
+	return ((double)whole < value) ? (whole + 1u) : whole;
+}
+
 static double btrcWebTelPercentile(const double* sorted, size_t n, double q) {
-	if (n == 0u) {
+	if (n == 0u || !isfinite(q)) {
 		return 0.0;
 	}
 	if (q <= 0.0) {
@@ -5315,8 +5323,8 @@ static double btrcWebTelPercentile(const double* sorted, size_t n, double q) {
 	if (q >= 1.0) {
 		return sorted[n - 1u];
 	}
-	double pos = ceil((double)n * q) - 1.0;
-	size_t idx = pos < 0.0 ? 0u : (size_t)pos;
+	size_t rank = btrcWebTelCeilSize((double)n * q);
+	size_t idx = rank > 0u ? (rank - 1u) : 0u;
 	if (idx >= n) {
 		idx = n - 1u;
 	}
@@ -5327,7 +5335,12 @@ static double btrcWebTelLowTailFps(const double* sorted, size_t n, double tailFr
 	if (n == 0u) {
 		return 0.0;
 	}
-	size_t tailCount = (size_t)ceil((double)n * tailFraction);
+	size_t tailCount = 1u;
+	if (isfinite(tailFraction) && tailFraction >= 1.0) {
+		tailCount = n;
+	} else if (isfinite(tailFraction) && tailFraction > 0.0) {
+		tailCount = btrcWebTelCeilSize((double)n * tailFraction);
+	}
 	if (tailCount < 1u) {
 		tailCount = 1u;
 	}

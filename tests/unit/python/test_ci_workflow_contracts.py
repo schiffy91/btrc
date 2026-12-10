@@ -925,6 +925,7 @@ def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None
 def test_scope_counts_every_markdown_file_a_test_or_tool_reads_as_code() -> None:
     test_read = re.compile(_scope_step("ci.yml")["env"]["TEST_READ_MARKDOWN"])
     literal = re.compile(r"""["']([A-Za-z0-9_./-]*\.md)["']""")
+    tracked = set(_tracked_files())
     read = {
         name
         for root in ("tests", "src/compiler/codegen", "src/runtime/link_plan")
@@ -932,7 +933,7 @@ def test_scope_counts_every_markdown_file_a_test_or_tool_reads_as_code() -> None
         # This module's own cases name Markdown files the scope ignores.
         if path != Path(__file__).resolve()
         for name in literal.findall(path.read_text(encoding="utf-8"))
-        if (REPO / name).is_file()
+        if name in tracked
     }
     assert {"AGENTS.md", "docs/design/compiler-structure.md", "docs/design/stdlib-dependencies.md"} <= read
     assert sorted(name for name in read if not test_read.search(name)) == []

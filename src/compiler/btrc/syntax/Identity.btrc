@@ -27,6 +27,7 @@ class AstStructure {
 		for child in node.genericValueParams { out.push(child); }
 		if (node.membersStorage != null) { for child in node.membersStorage { out.push(child); } }
 		if (node.parentGenericArgsStorage != null) { for child in node.parentGenericArgsStorage { out.push(child); } }
+		if (node.decoratorsStorage != null) { for child in node.decoratorsStorage { out.push(child); } }
 		if (node.methodsStorage != null) { for child in node.methodsStorage { out.push(child); } }
 		if (node.returnType != null) { out.push(node.returnType); }
 		if (node.paramsStorage != null) { for child in node.paramsStorage { out.push(child); } }
@@ -38,6 +39,7 @@ class AstStructure {
 		if (node.valuesStorage != null) { for child in node.valuesStorage { out.push(child); } }
 		if (node.variantsStorage != null) { for child in node.variantsStorage { out.push(child); } }
 		if (node.original != null) { out.push(node.original); }
+		if (node.argsStorage != null) { for child in node.argsStorage { out.push(child); } }
 		if (node.workgroupStorage != null) { for child in node.workgroupStorage { out.push(child); } }
 		if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
 		if (node.arraySize != null) { out.push(node.arraySize); }
@@ -70,7 +72,6 @@ class AstStructure {
 		if (node.right != null) { out.push(node.right); }
 		if (node.operand != null) { out.push(node.operand); }
 		if (node.callee != null) { out.push(node.callee); }
-		if (node.argsStorage != null) { for child in node.argsStorage { out.push(child); } }
 		if (node.obj != null) { out.push(node.obj); }
 		if (node.index != null) { out.push(node.index); }
 		if (node.targetType != null) { out.push(node.targetType); }

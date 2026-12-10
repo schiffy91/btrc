@@ -485,7 +485,7 @@ def test_the_documented_stdlib_package_passes_every_rule_with_its_doctests(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "coverage: 30/30 exported symbols documented (100.0%)",
+        "coverage: 34/34 exported symbols documented (100.0%)",
         "doctests: 2/2 passed",
         "btrcdoc: no problems",
     ]

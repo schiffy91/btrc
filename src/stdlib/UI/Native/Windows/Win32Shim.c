@@ -1382,7 +1382,10 @@ static DWORD WINAPI btrcWinFolderDialogThread(LPVOID param) {
 			folder->lpVtbl->Release(folder);
 		}
 		free(start);
-		HRESULT shown = picker->lpVtbl->Show(picker, NULL);
+		HRESULT shown = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+		if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) == 0) {
+			shown = picker->lpVtbl->Show(picker, NULL);
+		}
 		if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) {
 			finalState = 2;
 		} else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
@@ -1571,7 +1574,10 @@ static DWORD WINAPI btrcWinFileDialogThread(LPVOID param) {
 			if (fileName != NULL && fileName[0] != L'\0') { saver->lpVtbl->SetFileName(saver, fileName); }
 			free(fileName);
 			btrcWinApplyFilters((IFileDialog*)saver, dialog->filters, true);
-			HRESULT shown = saver->lpVtbl->Show(saver, NULL);
+			HRESULT shown = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) == 0) {
+				shown = saver->lpVtbl->Show(saver, NULL);
+			}
 			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) { finalState = 2; }
 			else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { finalState = 2; }
 			else if (SUCCEEDED(shown)) {
@@ -1605,7 +1611,10 @@ static DWORD WINAPI btrcWinFileDialogThread(LPVOID param) {
 			}
 			free(start);
 			if (dialog->mode == 1 || dialog->mode == 2) { btrcWinApplyFilters((IFileDialog*)picker, dialog->filters, false); }
-			HRESULT shown = picker->lpVtbl->Show(picker, NULL);
+			HRESULT shown = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) == 0) {
+				shown = picker->lpVtbl->Show(picker, NULL);
+			}
 			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) { finalState = 2; }
 			else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { finalState = 2; }
 			else if (SUCCEEDED(shown)) {

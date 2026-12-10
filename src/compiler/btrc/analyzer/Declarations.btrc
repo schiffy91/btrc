@@ -6,6 +6,7 @@ import Library.Core.Text.Strings;
 import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
 import ../syntax/Identity.btrc;
+import ../syntax/Literals.btrc;
 import ./HostedAbi.btrc;
 import ./Models.btrc;
 import ./Types.btrc;
@@ -1135,21 +1136,28 @@ class AspectWeaver {
 
 	private void validateDeclarationDecorators(Node decl) {
 		if (decl.kind == NK_CLASS_DECL) {
-			self.validateDecoratorList(decl.decorators(), !decl.isAspect);
-			for member in decl.members() {
-				if (member.kind == NK_METHOD_DECL) {
-					self.validateDecoratorList(member.decorators(), !decl.isAspect, member.gpu != null);
-				} else if (member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) {
-					self.validateDecoratorList(member.decorators(), false);
+			if (decl.decoratorsStorage != null) { self.validateDecoratorList(decl.decoratorsStorage, !decl.isAspect); }
+			if (decl.membersStorage != null) {
+				for member in decl.membersStorage {
+					if (member.decoratorsStorage == null) { continue; }
+					if (member.kind == NK_METHOD_DECL) {
+						self.validateDecoratorList(member.decoratorsStorage, !decl.isAspect, member.gpu != null);
+					} else if (member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) {
+						self.validateDecoratorList(member.decoratorsStorage, false);
+					}
 				}
 			}
 		} else if (decl.kind == NK_FUNCTION_DECL) {
-			self.validateDecoratorList(decl.decorators(), true, decl.gpu != null);
+			if (decl.decoratorsStorage != null) { self.validateDecoratorList(decl.decoratorsStorage, true, decl.gpu != null); }
 		} else if (decl.kind == NK_INTERFACE_DECL) {
-			self.validateDecoratorList(decl.decorators(), false);
-			for sig in decl.methods() { self.validateDecoratorList(sig.decorators(), false); }
+			if (decl.decoratorsStorage != null) { self.validateDecoratorList(decl.decoratorsStorage, false); }
+			if (decl.methodsStorage != null) {
+				for sig in decl.methodsStorage {
+					if (sig.decoratorsStorage != null) { self.validateDecoratorList(sig.decoratorsStorage, false); }
+				}
+			}
 		} else if (decl.kind == NK_STRUCT_DECL || decl.kind == NK_ENUM_DECL || decl.kind == NK_RICH_ENUM_DECL) {
-			self.validateDecoratorList(decl.decorators(), false);
+			if (decl.decoratorsStorage != null) { self.validateDecoratorList(decl.decoratorsStorage, false); }
 		}
 	}
 
@@ -1526,6 +1534,8 @@ class AspectWeaver {
 			}
 			if (stmt.kind == NK_RETURN_STMT && stmt.valueNode != null) {
 				stmt.valueNode = self.rewriteExpr(stmt.valueNode, callParam, localEnv, fieldMap, className, methodName, qualifiedName);
+			} else if (stmt.kind == NK_GOTO_STMT || stmt.kind == NK_LABEL_STMT) {
+				stmt.name = localPfx + stmt.name;
 			}
 			result.push(stmt);
 		}
@@ -1536,16 +1546,13 @@ class AspectWeaver {
 		if (node.kind == NK_FIELD_ACCESS_EXPR) {
 			if (!callParam.isEmpty() && node.obj != null && node.obj.kind == NK_IDENTIFIER && node.obj.name == callParam) {
 				if (node.field == "className") {
-					Node lit = Node(); lit.kind = NK_STRING_LITERAL; lit.valueString = "\"" + className + "\""; lit.line = node.line; lit.col = node.col;
-					return lit;
+					return StringConstant.literal("\"" + className + "\"", node.line, node.col);
 				}
 				if (node.field == "methodName") {
-					Node lit = Node(); lit.kind = NK_STRING_LITERAL; lit.valueString = "\"" + methodName + "\""; lit.line = node.line; lit.col = node.col;
-					return lit;
+					return StringConstant.literal("\"" + methodName + "\"", node.line, node.col);
 				}
 				if (node.field == "qualifiedName") {
-					Node lit = Node(); lit.kind = NK_STRING_LITERAL; lit.valueString = "\"" + qualifiedName + "\""; lit.line = node.line; lit.col = node.col;
-					return lit;
+					return StringConstant.literal("\"" + qualifiedName + "\"", node.line, node.col);
 				}
 			}
 			if (node.obj != null && node.obj.kind == NK_SELF_EXPR && fieldMap.has(node.field)) {
@@ -1671,6 +1678,8 @@ class AspectWeaver {
 				for c in stmt.cases() {
 					c.bodyNodeListStorage = self.rewriteReturnsToGoto(c.bodyNodeList(), isVoid, retVar, label, outUsed);
 				}
+			} else if (stmt.kind == NK_GOTO_STMT || stmt.kind == NK_LABEL_STMT) {
+				/* Existing jumps and labels remain untouched when rewriting returns. */
 			}
 			out.push(stmt);
 		}
@@ -1909,7 +1918,7 @@ class StateAndLambdaLowerer {
 		if (expr.kind == NK_BOOL_LITERAL) {
 			Node t = SemanticTypeSystem.primitive("bool"); t.line = expr.line; t.col = expr.col; return t;
 		}
-		if (expr.kind == NK_STRING_LITERAL || expr.kind == NK_F_STRING_LITERAL) {
+		if (StringConstant.isNode(expr) || expr.kind == NK_F_STRING_LITERAL) {
 			Node t = SemanticTypeSystem.primitive("string"); t.line = expr.line; t.col = expr.col; return t;
 		}
 		if (expr.kind == NK_CHAR_LITERAL) {
@@ -2095,72 +2104,96 @@ class StateAndLambdaLowerer {
 		}
 	}
 
-	private void scanBodyNeeds(Node body, bool alreadyHasState, bool* outNeedState, bool* outNeedLambda) {
-		bool needState = alreadyHasState;
-		bool needLambda = false;
-		Vector<Node> stack = [];
-		for s in body.statements() { stack.push(s); }
-		while (stack.length > 0) {
-			Node node = stack.pop();
-			if (node.kind == NK_LAMBDA_EXPR) {
-				needLambda = true;
-				if (needState) {
-					*outNeedState = true;
-					*outNeedLambda = true;
-					return;
-				}
-			} else if (node.kind == NK_VAR_DECL_STMT && node.isState) {
-				needState = true;
-				if (needLambda) {
-					*outNeedState = true;
-					*outNeedLambda = true;
-					return;
-				}
-			}
-			if (node.bodyNode != null) { stack.push(node.bodyNode); }
-			if (node.initializer != null) { stack.push(node.initializer); }
-			if (node.expr != null) { stack.push(node.expr); }
-			if (node.expression != null) { stack.push(node.expression); }
-			if (node.valueNode != null) { stack.push(node.valueNode); }
-			if (node.condition != null) { stack.push(node.condition); }
-			if (node.thenBlock != null) { stack.push(node.thenBlock); }
-			if (node.elseBlock != null) { stack.push(node.elseBlock); }
-			if (node.ifStmt != null) { stack.push(node.ifStmt); }
-			if (node.init != null) {
-				if (node.init.kind == NK_FOR_INIT_VAR) {
-					for vd in node.init.declarations() { stack.push(vd); }
-				} else if (node.init.kind == NK_FOR_INIT_EXPR && node.init.expression != null) {
-					stack.push(node.init.expression);
-				}
-			}
-			if (node.update != null) { stack.push(node.update); }
-			if (node.iterable != null) { stack.push(node.iterable); }
-			if (node.tryBlock != null) { stack.push(node.tryBlock); }
-			if (node.catchBlock != null) { stack.push(node.catchBlock); }
-			if (node.finallyBlock != null) { stack.push(node.finallyBlock); }
-			if (node.left != null) { stack.push(node.left); }
-			if (node.right != null) { stack.push(node.right); }
-			if (node.operand != null) { stack.push(node.operand); }
-			if (node.callee != null) { stack.push(node.callee); }
-			if (node.obj != null) { stack.push(node.obj); }
-			if (node.index != null) { stack.push(node.index); }
-			if (node.trueExpr != null) { stack.push(node.trueExpr); }
-			if (node.falseExpr != null) { stack.push(node.falseExpr); }
-			if (node.target != null) { stack.push(node.target); }
-			if (node.fn != null) { stack.push(node.fn); }
-			if (node.key != null) { stack.push(node.key); }
-			for st in node.statements() { stack.push(st); }
-			for a in node.args() { stack.push(a); }
-			for e in node.elements() { stack.push(e); }
-			for ent in node.entries() { stack.push(ent); }
-			for p in node.parts() { stack.push(p); }
-			for c in node.cases() {
-				if (c.valueNode != null) { stack.push(c.valueNode); }
-				for bs in c.bodyNodeList() { stack.push(bs); }
+	private void scanNodeNeeds(Node? node, bool* outNeedState, bool* outNeedLambda) {
+		if (node == null || (*outNeedState && *outNeedLambda)) { return; }
+		if (node.kind == NK_LAMBDA_EXPR) {
+			*outNeedLambda = true;
+			if (*outNeedState) { return; }
+		} else if (node.kind == NK_VAR_DECL_STMT && node.isState) {
+			*outNeedState = true;
+			if (*outNeedLambda) { return; }
+		}
+		if (node.bodyNode != null) { self.scanNodeNeeds(node.bodyNode, outNeedState, outNeedLambda); }
+		if (node.initializer != null) { self.scanNodeNeeds(node.initializer, outNeedState, outNeedLambda); }
+		if (node.expr != null) { self.scanNodeNeeds(node.expr, outNeedState, outNeedLambda); }
+		if (node.expression != null) { self.scanNodeNeeds(node.expression, outNeedState, outNeedLambda); }
+		if (node.valueNode != null) { self.scanNodeNeeds(node.valueNode, outNeedState, outNeedLambda); }
+		if (node.condition != null) { self.scanNodeNeeds(node.condition, outNeedState, outNeedLambda); }
+		if (node.thenBlock != null) { self.scanNodeNeeds(node.thenBlock, outNeedState, outNeedLambda); }
+		if (node.elseBlock != null) { self.scanNodeNeeds(node.elseBlock, outNeedState, outNeedLambda); }
+		if (node.ifStmt != null) { self.scanNodeNeeds(node.ifStmt, outNeedState, outNeedLambda); }
+		if (node.init != null) {
+			if (node.init.kind == NK_FOR_INIT_VAR && node.init.declarationsStorage != null) {
+				for vd in node.init.declarationsStorage { self.scanNodeNeeds(vd, outNeedState, outNeedLambda); }
+			} else if (node.init.kind == NK_FOR_INIT_EXPR && node.init.expression != null) {
+				self.scanNodeNeeds(node.init.expression, outNeedState, outNeedLambda);
 			}
 		}
-		*outNeedState = needState;
-		*outNeedLambda = needLambda;
+		if (node.update != null) { self.scanNodeNeeds(node.update, outNeedState, outNeedLambda); }
+		if (node.iterable != null) { self.scanNodeNeeds(node.iterable, outNeedState, outNeedLambda); }
+		if (node.tryBlock != null) { self.scanNodeNeeds(node.tryBlock, outNeedState, outNeedLambda); }
+		if (node.catchBlock != null) { self.scanNodeNeeds(node.catchBlock, outNeedState, outNeedLambda); }
+		if (node.finallyBlock != null) { self.scanNodeNeeds(node.finallyBlock, outNeedState, outNeedLambda); }
+		if (node.left != null) { self.scanNodeNeeds(node.left, outNeedState, outNeedLambda); }
+		if (node.right != null) { self.scanNodeNeeds(node.right, outNeedState, outNeedLambda); }
+		if (node.operand != null) { self.scanNodeNeeds(node.operand, outNeedState, outNeedLambda); }
+		if (node.callee != null) { self.scanNodeNeeds(node.callee, outNeedState, outNeedLambda); }
+		if (node.obj != null) { self.scanNodeNeeds(node.obj, outNeedState, outNeedLambda); }
+		if (node.index != null) { self.scanNodeNeeds(node.index, outNeedState, outNeedLambda); }
+		if (node.trueExpr != null) { self.scanNodeNeeds(node.trueExpr, outNeedState, outNeedLambda); }
+		if (node.falseExpr != null) { self.scanNodeNeeds(node.falseExpr, outNeedState, outNeedLambda); }
+		if (node.target != null) { self.scanNodeNeeds(node.target, outNeedState, outNeedLambda); }
+		if (node.fn != null) { self.scanNodeNeeds(node.fn, outNeedState, outNeedLambda); }
+		if (node.key != null) { self.scanNodeNeeds(node.key, outNeedState, outNeedLambda); }
+		if (node.statementsStorage != null) {
+			for st in node.statementsStorage {
+				self.scanNodeNeeds(st, outNeedState, outNeedLambda);
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+		if (node.argsStorage != null) {
+			for a in node.argsStorage {
+				self.scanNodeNeeds(a, outNeedState, outNeedLambda);
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+		if (node.elementsStorage != null) {
+			for e in node.elementsStorage {
+				self.scanNodeNeeds(e, outNeedState, outNeedLambda);
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+		if (node.entriesStorage != null) {
+			for ent in node.entriesStorage {
+				self.scanNodeNeeds(ent, outNeedState, outNeedLambda);
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+		if (node.partsStorage != null) {
+			for p in node.partsStorage {
+				self.scanNodeNeeds(p, outNeedState, outNeedLambda);
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+		if (node.casesStorage != null) {
+			for c in node.casesStorage {
+				if (c.valueNode != null) { self.scanNodeNeeds(c.valueNode, outNeedState, outNeedLambda); }
+				if (c.bodyNodeListStorage != null) {
+					for bs in c.bodyNodeListStorage { self.scanNodeNeeds(bs, outNeedState, outNeedLambda); }
+				}
+				if (*outNeedState && *outNeedLambda) { return; }
+			}
+		}
+	}
+
+	private void scanBodyNeeds(Node body, bool alreadyHasState, bool* outNeedState, bool* outNeedLambda) {
+		*outNeedState = alreadyHasState;
+		*outNeedLambda = false;
+		if (body.statementsStorage == null) { return; }
+		for s in body.statementsStorage {
+			self.scanNodeNeeds(s, outNeedState, outNeedLambda);
+			if (*outNeedState && *outNeedLambda) { return; }
+		}
 	}
 
 	private void lowerCallableBody(Node callable, Node? owner) {
@@ -2385,8 +2418,8 @@ class StateAndLambdaLowerer {
 				return self.lookupClassFieldType(recv.base, expr.field, recv.genericArgs());
 			}
 			if (recv != null && self.analyzed.structTable.has(recv.base)) {
-				Node sdecl = self.analyzed.structTable.get(recv.base);
-				for f in sdecl.fields() { if (f.name == expr.field) { return f.type; } }
+				Node? member = SemanticTypeSystem.recordMember(self.analyzed.structTable.get(recv.base), expr.field);
+				if (member != null) { return member.type; }
 			}
 			return null;
 		}
@@ -2433,6 +2466,9 @@ class StateAndLambdaLowerer {
 				}
 			}
 			return tt != null ? tt : ft;
+		}
+		if (expr.kind == NK_COMMA_EXPR && expr.elements().length > 0) {
+			return self.inferExprType(expr.elements().get(expr.elements().length - 1), scopeTypes, owner);
 		}
 		if (expr.kind == NK_LIST_LITERAL && expr.elements().length > 0) {
 			Node? el = self.inferExprType(expr.elements().get(0), scopeTypes, owner);
@@ -2703,6 +2739,8 @@ class StateAndLambdaLowerer {
 				}
 			} else if (stmt.kind == NK_THROW_STMT && stmt.expr != null) {
 				stmt.expr = self.rewriteStateExpr(stmt.expr, localState, localTypes, owner, null, false);
+			} else if (stmt.kind == NK_GOTO_STMT || stmt.kind == NK_LABEL_STMT) {
+				/* Jump and label leaves carry no state expressions. */
 			}
 		}
 		return stmts;
@@ -2958,6 +2996,8 @@ class StateAndLambdaLowerer {
 				}
 			} else if (stmt.kind == NK_THROW_STMT && stmt.expr != null) {
 				stmt.expr = self.lowerLambdaExpr(stmt.expr, null, curTypes, curLocals, owner, isInstance, enclosingGparams);
+			} else if (stmt.kind == NK_GOTO_STMT || stmt.kind == NK_LABEL_STMT) {
+				/* Jump and label leaves carry no lambda expressions. */
 			}
 		}
 		return stmts;

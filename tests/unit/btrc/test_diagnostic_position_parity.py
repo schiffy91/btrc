@@ -222,24 +222,24 @@ POSITIONS = (
     (
         "capturing-lambda-as-interface",
         {
-            "Main.btrc": "import Library.Core.Collections.Vector;\n\ninterface IRunner {\n    void run();\n}\n\n"
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\ninterface IRunner {\n    void run();\n    void stop();\n}\n\n"
             "void take(IRunner runner) {\n    runner.run();\n}\n\n"
             "int main() {\n    int count = 0;\n    take(() => { count = count + 1; });\n    return count;\n}\n"
         },
         "Main.btrc",
         "Argument 'runner' to 'take()' expects 'IRunner' but got 'CFunction<void>'",
-        13,
+        14,
         10,
     ),
     (
         "lambda-as-interface",
         {
-            "Main.btrc": "interface IRunner {\n    void run();\n}\n\nvoid take(IRunner runner) {\n    runner.run();\n}\n\n"
+            "Main.btrc": "interface IRunner {\n    void run();\n    void stop();\n}\n\nvoid take(IRunner runner) {\n    runner.run();\n}\n\n"
             'int main() {\n    take(() => { print("x"); });\n    return 0;\n}\n'
         },
         "Main.btrc",
         "Argument 'runner' to 'take()' expects 'IRunner' but got 'CFunction<void>'",
-        10,
+        11,
         10,
     ),
 )

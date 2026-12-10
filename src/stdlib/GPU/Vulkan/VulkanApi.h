@@ -333,9 +333,52 @@ static void bvk_instance_create(void) {
     }
     bvk.EnumerateInstanceExtensionProperties(NULL, &extensionCount, extensions);
 
-    const char* enabled[8];
+    const char* enabled[9];
     uint32_t enabledCount = 0;
     VkInstanceCreateFlags flags = 0;
+    const void* instanceNext = NULL;
+#if defined(__APPLE__)
+    /* On Apple Paravirtualized Graphics (hosted macOS VMs), MoltenVK 1.4.x hangs
+     * indexed draws when VkBuffer memory is placed on MTLHeap or when Metal3
+     * argument buffers are active. Disable both via VK_EXT_layer_settings unless
+     * the caller explicitly overrides the corresponding environment variable. */
+    VkLayerSettingEXT mvkSettings[2];
+    uint32_t mvkSettingCount = 0;
+    int32_t mvkUseMtlHeap = 0;
+    VkBool32 mvkUseArgBuffers = VK_FALSE;
+    VkLayerSettingsCreateInfoEXT layerSettings = {
+        .sType = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT,
+        .pNext = NULL,
+        .settingCount = 0,
+        .pSettings = mvkSettings,
+    };
+    if (bvk_has_extension(extensions, extensionCount, VK_EXT_LAYER_SETTINGS_EXTENSION_NAME)) {
+        char overrideValue[32];
+        if (!bvk_env_copy("MVK_CONFIG_USE_MTLHEAP", overrideValue, sizeof overrideValue)) {
+            mvkSettings[mvkSettingCount++] = (VkLayerSettingEXT){
+                .pLayerName = "MoltenVK",
+                .pSettingName = "MVK_CONFIG_USE_MTLHEAP",
+                .type = VK_LAYER_SETTING_TYPE_INT32_EXT,
+                .valueCount = 1,
+                .pValues = &mvkUseMtlHeap,
+            };
+        }
+        if (!bvk_env_copy("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", overrideValue, sizeof overrideValue)) {
+            mvkSettings[mvkSettingCount++] = (VkLayerSettingEXT){
+                .pLayerName = "MoltenVK",
+                .pSettingName = "MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS",
+                .type = VK_LAYER_SETTING_TYPE_BOOL32_EXT,
+                .valueCount = 1,
+                .pValues = &mvkUseArgBuffers,
+            };
+        }
+        if (mvkSettingCount > 0) {
+            enabled[enabledCount++] = VK_EXT_LAYER_SETTINGS_EXTENSION_NAME;
+            layerSettings.settingCount = mvkSettingCount;
+            instanceNext = &layerSettings;
+        }
+    }
+#endif
 #if defined(BVK_PLATFORM_SURFACE_EXTENSION)
     if (bvk_has_extension(extensions, extensionCount, VK_KHR_SURFACE_EXTENSION_NAME) && bvk_has_extension(extensions, extensionCount, BVK_PLATFORM_SURFACE_EXTENSION)) {
         enabled[enabledCount++] = VK_KHR_SURFACE_EXTENSION_NAME;
@@ -383,6 +426,7 @@ static void bvk_instance_create(void) {
     };
     VkInstanceCreateInfo create = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+        .pNext = instanceNext,
         .flags = flags,
         .pApplicationInfo = &application,
         .enabledLayerCount = layerCount,

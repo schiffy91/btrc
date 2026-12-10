@@ -15,13 +15,18 @@ class PlatformProvider {
 		return Strings.copy(buffer);
 	}
 
-	class int cpuCount() { return btrcPlatformCpuCount(); }
+	class int cpuCount() {
+		long n = __btrc_posix_online_cpus();
+		if (n <= 0) { return 1; }
+		if (n > 2147483647) { return 2147483647; }
+		return (int)n;
+	}
 
-	class unsigned long long totalMemoryBytes() { return (unsigned long long)btrcPlatformTotalMemoryBytes(); }
+	class unsigned long long totalMemoryBytes() { return __btrc_posix_total_memory_bytes(); }
 
-	class bool openPath(string path) { return btrcPlatformOpenPath(path); }
+	class bool openPath(string path) { return __btrc_posix_desktop_open(path, 0) != 0; }
 
-	class bool revealPath(string path) { return btrcPlatformRevealPath(path); }
+	class bool revealPath(string path) { return __btrc_posix_desktop_open(path, 1) != 0; }
 
 	class int setUmask(int mask) { return __btrc_os_set_umask(mask); }
 

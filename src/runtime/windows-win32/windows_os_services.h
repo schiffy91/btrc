@@ -603,6 +603,135 @@ char *__btrc_win_hostname(void) {
     return utf8;
 }
 
+static wchar_t *btrc_wos_platform_to_wide(const char *utf8) {
+    if (utf8 == NULL || utf8[0] == '\0') return NULL;
+    int needed = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
+    if (needed <= 0) return NULL;
+    wchar_t *wide = (wchar_t *)malloc((size_t)needed * sizeof(wchar_t));
+    if (wide == NULL) return NULL;
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, needed) <= 0) {
+        free(wide);
+        return NULL;
+    }
+    return wide;
+}
+
+int __btrc_win_cpu_count(void) {
+    SYSTEM_INFO info;
+    memset(&info, 0, sizeof(info));
+    GetSystemInfo(&info);
+    if (info.dwNumberOfProcessors > 0u && info.dwNumberOfProcessors <= (DWORD)INT_MAX) {
+        return (int)info.dwNumberOfProcessors;
+    }
+    return 1;
+}
+
+unsigned long long __btrc_win_total_memory_bytes(void) {
+    MEMORYSTATUSEX status;
+    memset(&status, 0, sizeof(status));
+    status.dwLength = (DWORD)sizeof(status);
+    if (GlobalMemoryStatusEx(&status) != 0) {
+        return (unsigned long long)status.ullTotalPhys;
+    }
+    return 0ULL;
+}
+
+int __btrc_win_desktop_open(const char *path, int reveal) {
+    typedef HINSTANCE (WINAPI *BtrcShellExecuteWFn)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
+    typedef HRESULT (WINAPI *BtrcSHParseDisplayNameFn)(LPCWSTR, void *, void **, ULONG, ULONG *);
+    typedef HRESULT (WINAPI *BtrcSHOpenFolderAndSelectItemsFn)(const void *, UINT, const void *const *, DWORD);
+    typedef HRESULT (WINAPI *BtrcCoInitializeExFn)(LPVOID, DWORD);
+    typedef void (WINAPI *BtrcCoUninitializeFn)(void);
+    typedef void (WINAPI *BtrcCoTaskMemFreeFn)(LPVOID);
+
+    wchar_t *wide = btrc_wos_platform_to_wide(path);
+    if (wide == NULL) return 0;
+    if (!reveal) {
+        if (GetFileAttributesW(wide) == INVALID_FILE_ATTRIBUTES) {
+            free(wide);
+            return 0;
+        }
+        HMODULE shell = LoadLibraryW(L"shell32.dll");
+        if (shell == NULL) {
+            free(wide);
+            return 0;
+        }
+        FARPROC sym = GetProcAddress(shell, "ShellExecuteW");
+        int ok = 0;
+        if (sym != NULL) {
+            BtrcShellExecuteWFn shell_exec = NULL;
+            memcpy(&shell_exec, &sym, sizeof(shell_exec));
+            HINSTANCE res = shell_exec(NULL, L"open", wide, NULL, NULL, SW_SHOWNORMAL);
+            ok = ((INT_PTR)res) > 32 ? 1 : 0;
+        }
+        FreeLibrary(shell);
+        free(wide);
+        return ok;
+    }
+
+    DWORD full_len = GetFullPathNameW(wide, 0, NULL, NULL);
+    if (full_len == 0u) {
+        free(wide);
+        return 0;
+    }
+    wchar_t *full = (wchar_t *)malloc(((size_t)full_len + 1u) * sizeof(wchar_t));
+    if (full == NULL) {
+        free(wide);
+        return 0;
+    }
+    if (GetFullPathNameW(wide, full_len + 1u, full, NULL) == 0u
+            || GetFileAttributesW(full) == INVALID_FILE_ATTRIBUTES) {
+        free(full);
+        free(wide);
+        return 0;
+    }
+    free(wide);
+
+    HMODULE ole = LoadLibraryW(L"ole32.dll");
+    HMODULE shell = LoadLibraryW(L"shell32.dll");
+    if (ole == NULL || shell == NULL) {
+        if (shell != NULL) FreeLibrary(shell);
+        if (ole != NULL) FreeLibrary(ole);
+        free(full);
+        return 0;
+    }
+
+    FARPROC co_init_sym = GetProcAddress(ole, "CoInitializeEx");
+    FARPROC co_uninit_sym = GetProcAddress(ole, "CoUninitialize");
+    FARPROC co_free_sym = GetProcAddress(ole, "CoTaskMemFree");
+    FARPROC parse_sym = GetProcAddress(shell, "SHParseDisplayName");
+    FARPROC select_sym = GetProcAddress(shell, "SHOpenFolderAndSelectItems");
+
+    int ok = 0;
+    if (co_init_sym != NULL && co_uninit_sym != NULL && co_free_sym != NULL
+            && parse_sym != NULL && select_sym != NULL) {
+        BtrcCoInitializeExFn co_init_fn = NULL;
+        BtrcCoUninitializeFn co_uninit_fn = NULL;
+        BtrcCoTaskMemFreeFn co_free_fn = NULL;
+        BtrcSHParseDisplayNameFn parse_fn = NULL;
+        BtrcSHOpenFolderAndSelectItemsFn select_fn = NULL;
+        memcpy(&co_init_fn, &co_init_sym, sizeof(co_init_fn));
+        memcpy(&co_uninit_fn, &co_uninit_sym, sizeof(co_uninit_fn));
+        memcpy(&co_free_fn, &co_free_sym, sizeof(co_free_fn));
+        memcpy(&parse_fn, &parse_sym, sizeof(parse_fn));
+        memcpy(&select_fn, &select_sym, sizeof(select_fn));
+
+        HRESULT com_hr = co_init_fn(NULL, 0x2u | 0x4u);
+        int need_uninit = SUCCEEDED(com_hr) ? 1 : 0;
+        void *pidl = NULL;
+        if (SUCCEEDED(parse_fn(full, NULL, &pidl, 0ul, NULL)) && pidl != NULL) {
+            ok = SUCCEEDED(select_fn(pidl, 0u, NULL, 0ul)) ? 1 : 0;
+            co_free_fn(pidl);
+        }
+        if (need_uninit) co_uninit_fn();
+    }
+
+    FreeLibrary(shell);
+    FreeLibrary(ole);
+    free(full);
+    return ok;
+}
+
 size_t __btrc_win_preferred_languages(char *buf, size_t cap) {
     if (buf == NULL || cap == 0u) return 0u;
     buf[0] = '\0';
@@ -1599,6 +1728,9 @@ int __btrc_win_fs_write_temp_and_replace(const char *path, const char *candidate
     (void)path; (void)candidate; (void)data; (void)total; return 0;
 }
 char *__btrc_win_hostname(void) { return NULL; }
+int __btrc_win_cpu_count(void) { return 1; }
+unsigned long long __btrc_win_total_memory_bytes(void) { return 0ULL; }
+int __btrc_win_desktop_open(const char *path, int reveal) { (void)path; (void)reveal; return 0; }
 size_t __btrc_win_preferred_languages(char *buf, size_t cap) { if (buf != NULL && cap > 0u) buf[0] = '\0'; return 0u; }
 char *__btrc_win_find_executable(const char *executable, const char *cwd,
         char **env_overrides, int env_count, char **env_unsets, int unset_count) {

@@ -26,6 +26,17 @@ import ./ChildShaders.btrc;
 /* Rendering and nonblocking readback use production BTRC owners. Native
  * pixels and AppKit composition are inspected independently of screen locks. */
 class NativeGpuChildTest {
+	class void awaitBeginFrame(GPUSurfaceRenderer renderer, double red, double green, double blue) {
+		var deadline = Timer();
+		deadline.start();
+		var status = renderer.beginFrame(red, green, blue);
+		while (status == GPU_SURFACE_FRAME_RETRY && deadline.elapsed() < 10.0f) {
+			Timer.sleep(0.001);
+			status = renderer.beginFrame(red, green, blue);
+		}
+		Expect.isTrue(status == GPU_SURFACE_FRAME_READY);
+	}
+
 	/* Two quads per frame, each with its own tint, sample one texture; a
 	 * texture replaced between frames shows its new pixels, and a pipeline and
 	 * texture closed while submitted work still uses them stay valid for it. */
@@ -41,7 +52,7 @@ class NativeGpuChildTest {
 			}
 			var left = childQuad(iteration == 0 ? 1.0f : 0.0f, iteration == 0 ? 0.0f : 1.0f, 0.0f, iteration == 0 ? 0.5f : 1.0f, -0.5f);
 			var right = childQuad(0.0f, 0.0f, 1.0f, 1.0f, 0.5f);
-			Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+			NativeGpuChildTest.awaitBeginFrame(renderer, 0.0, 0.0, 0.0);
 			renderer.pass().draw(pipeline, 6, 1, left, texture);
 			renderer.pass().draw(pipeline, 6, 1, right, texture);
 			NativeGpuChildTest.verifyActiveFrame(renderer);
@@ -129,7 +140,7 @@ class NativeGpuChildTest {
 	}
 
 	class void verifyReadbackFailures(GPUSurfaceRenderer renderer) {
-		Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+		NativeGpuChildTest.awaitBeginFrame(renderer, 0.0, 0.0, 0.0);
 		bool rejected = false;
 		try { var oversized = GPUReadback.create(renderer, 1); } catch (string error) { rejected = true; }
 		Expect.isTrue(rejected);
@@ -141,7 +152,7 @@ class NativeGpuChildTest {
 		renderer.discardFrame();
 		Expect.isTrue(!discarded.submit() && discarded.state() == GPU_READBACK_FAILED);
 		discarded.close();
-		Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+		NativeGpuChildTest.awaitBeginFrame(renderer, 0.0, 0.0, 0.0);
 		var pending = GPUReadback.create(renderer);
 		Expect.isTrue(pending.submit());
 		pending.close();
@@ -152,7 +163,7 @@ class NativeGpuChildTest {
 		Expect.isTrue(pending.state() == GPU_READBACK_CLOSED);
 		Vector<GPUReadback> concurrent = [];
 		for (int index = 0; index < 3; index++) {
-			Expect.isTrue(renderer.beginFrame((double)index * 0.25, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+			NativeGpuChildTest.awaitBeginFrame(renderer, (double)index * 0.25, 0.0, 0.0);
 			var entry = GPUReadback.create(renderer);
 			Expect.isTrue(entry.submit());
 			concurrent.push(entry);
@@ -170,7 +181,7 @@ class NativeGpuChildTest {
 	}
 
 	class Image clear(GPUSurfaceRenderer renderer) {
-		Expect.isTrue(renderer.beginFrame(0.12, 0.36, 0.64) == GPU_SURFACE_FRAME_READY);
+		NativeGpuChildTest.awaitBeginFrame(renderer, 0.12, 0.36, 0.64);
 		return NativeGpuChildTest.finishAndRead(renderer, true);
 	}
 
@@ -219,100 +230,105 @@ int main() {
 	var owner = GPUDevice.openForSurface(surface);
 	Expect.isTrue(owner.state() == GPU_DEVICE_READY && owner.poll() == GPU_DEVICE_READY);
 	var renderer = GPUSurfaceRenderer.forSurface(owner, surface, true);
-	Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
-	NativeGpuChildTest.verifyIdleFrame(renderer);
-	Image? initialCapture = null;
-	for (int step = 0; step < 3; step++) {
-		scroll.scrollTo(100.0 * (double)step);
-		// Native frame (0, 400 + 50 * step) in the 800-point document: its top edge.
-		targetView.arrange(0.0, 0.0, 640.0 - 80.0 * (double)step, 400.0 - 50.0 * (double)step);
-		var position = CaptureProbe.layerPosition(target.nativeView());
-		target.refreshBackingSize();
-		var refreshedPosition = CaptureProbe.layerPosition(target.nativeView());
-		Expect.isTrue(position.x == refreshedPosition.x && position.y == refreshedPosition.y);
-		renderer.resize(target.pixelWidth(), target.pixelHeight());
-		if (step == 0) { NativeGpuChildTest.verifyReadbackFailures(renderer); NativeGpuChildTest.verifyResources(renderer, owner); }
-		Expect.isTrue(renderer.beginFrame(1.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
-		renderer.discardFrame();
-		renderer.discardFrame();
-		var pixels = NativeGpuChildTest.clear(renderer);
-		Vector<MacOSCaptureLayer> layers = [MacOSCaptureLayer(target, pixels)];
-		Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
-		var captured = MacOSComposedCapture.captureTiff(window.contentView(), layers);
-		// Capturing must not leave a frozen image above the live GPU layer.
-		Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
-		var output = File(f"Composed{step}.tiff", "wb");
-		Expect.isTrue(output.ok() && output.writeBytes(captured));
-		output.close();
-		var decoded = AppleEncodedImageDecoder().decode(captured, EncodedImageDecodeLimits(32000000, 4096, 4096, 4000000LL));
-		Expect.isTrue(decoded.succeeded());
-		var composed = decoded.image();
-		int headerInk = 0;
-		for (int index = 0; index < composed.width * (composed.height / 6); index++) {
-			if (composed.data[index * 4] > 180 && composed.data[index * 4 + 3] > 200) { headerInk++; }
-		}
-		print(f"step={step} headerInk={headerInk}");
-		Expect.isTrue(headerInk > 100);
-		if (initialCapture == null) {
-			initialCapture = composed;
-		} else {
-			Expect.isTrue(composed.width == initialCapture.width && composed.height == initialCapture.height);
-			int headerBytes = composed.width * (composed.height / 6) * 4;
-			Expect.isTrue(memcmp(composed.data, initialCapture.data, (size_t)headerBytes) == 0);
-		}
-		int bluePixels = 0;
-		int overlayInk = 0;
-		int scale = composed.width / 640;
-		int visibleHeight = (400 - 150 * step) * scale;
-		for (int index = 0; index < composed.width * composed.height; index++) {
-			int x = index % composed.width;
-			int y = index / composed.width;
-			if (composed.data[index * 4] >= 29 && composed.data[index * 4] <= 32 && composed.data[index * 4 + 2] >= 162 && composed.data[index * 4 + 2] <= 165) {
-				Expect.isTrue(x < renderer.width() && y >= 80 * scale && y < 80 * scale + visibleHeight);
-				bluePixels++;
+	try {
+		Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
+		NativeGpuChildTest.verifyIdleFrame(renderer);
+		Image? initialCapture = null;
+		for (int step = 0; step < 3; step++) {
+			scroll.scrollTo(100.0 * (double)step);
+			// Native frame (0, 400 + 50 * step) in the 800-point document: its top edge.
+			targetView.arrange(0.0, 0.0, 640.0 - 80.0 * (double)step, 400.0 - 50.0 * (double)step);
+			var position = CaptureProbe.layerPosition(target.nativeView());
+			target.refreshBackingSize();
+			var refreshedPosition = CaptureProbe.layerPosition(target.nativeView());
+			Expect.isTrue(position.x == refreshedPosition.x && position.y == refreshedPosition.y);
+			renderer.resize(target.pixelWidth(), target.pixelHeight());
+			if (step == 0) { NativeGpuChildTest.verifyReadbackFailures(renderer); NativeGpuChildTest.verifyResources(renderer, owner); }
+			NativeGpuChildTest.awaitBeginFrame(renderer, 1.0, 0.0, 0.0);
+			renderer.discardFrame();
+			renderer.discardFrame();
+			var pixels = NativeGpuChildTest.clear(renderer);
+			Vector<MacOSCaptureLayer> layers = [MacOSCaptureLayer(target, pixels)];
+			Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
+			var captured = MacOSComposedCapture.captureTiff(window.contentView(), layers);
+			// Capturing must not leave a frozen image above the live GPU layer.
+			Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
+			var output = File(f"Composed{step}.tiff", "wb");
+			Expect.isTrue(output.ok() && output.writeBytes(captured));
+			output.close();
+			var decoded = AppleEncodedImageDecoder().decode(captured, EncodedImageDecodeLimits(32000000, 4096, 4096, 4000000LL));
+			Expect.isTrue(decoded.succeeded());
+			var composed = decoded.image();
+			int headerInk = 0;
+			for (int index = 0; index < composed.width * (composed.height / 6); index++) {
+				if (composed.data[index * 4] > 180 && composed.data[index * 4 + 3] > 200) { headerInk++; }
 			}
-			if (step < 2 && x >= 20 * scale && x < 220 * scale && y >= (250 - 100 * step) * scale && y < (280 - 100 * step) * scale && composed.data[index * 4] > 180 && composed.data[index * 4 + 3] > 200) { overlayInk++; }
+			print(f"step={step} headerInk={headerInk}");
+			Expect.isTrue(headerInk > 100);
+			if (initialCapture == null) {
+				initialCapture = composed;
+			} else {
+				Expect.isTrue(composed.width == initialCapture.width && composed.height == initialCapture.height);
+				int headerBytes = composed.width * (composed.height / 6) * 4;
+				Expect.isTrue(memcmp(composed.data, initialCapture.data, (size_t)headerBytes) == 0);
+			}
+			int bluePixels = 0;
+			int overlayInk = 0;
+			int scale = composed.width / 640;
+			int visibleHeight = (400 - 150 * step) * scale;
+			for (int index = 0; index < composed.width * composed.height; index++) {
+				int x = index % composed.width;
+				int y = index / composed.width;
+				if (composed.data[index * 4] >= 29 && composed.data[index * 4] <= 32 && composed.data[index * 4 + 2] >= 162 && composed.data[index * 4 + 2] <= 165) {
+					Expect.isTrue(x < renderer.width() && y >= 80 * scale && y < 80 * scale + visibleHeight);
+					bluePixels++;
+				}
+				if (step < 2 && x >= 20 * scale && x < 220 * scale && y >= (250 - 100 * step) * scale && y < (280 - 100 * step) * scale && composed.data[index * 4] > 180 && composed.data[index * 4 + 3] > 200) { overlayInk++; }
+			}
+			Expect.isTrue(bluePixels > renderer.width() * visibleHeight - 210 * 40 * scale * scale);
+			if (step < 2) { Expect.isTrue(overlayInk > 100); }
+			NativeGpuChildTest.verifyRejected(window.contentView(), target, layers);
+			Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
+			Expect.isTrue(MacOSComposedCapture.captureTiff(window.contentView(), layers) == captured);
+			Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
 		}
-		Expect.isTrue(bluePixels > renderer.width() * visibleHeight - 210 * 40 * scale * scale);
-		if (step < 2) { Expect.isTrue(overlayInk > 100); }
-		NativeGpuChildTest.verifyRejected(window.contentView(), target, layers);
-		Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
-		Expect.isTrue(MacOSComposedCapture.captureTiff(window.contentView(), layers) == captured);
-		Expect.isTrue(CaptureProbe.childCount(target.nativeView()) == 0UL);
+		CaptureProbe.drainRunLoop();
+		renderer.resize(0, 0);
+		Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
+		renderer.resize(target.pixelWidth(), target.pixelHeight());
+		NativeGpuChildTest.awaitBeginFrame(renderer, 0.0, 0.0, 0.0);
+		renderer.close();
+		renderer.close();
+		NativeGpuChildTest.verifyClosedRenderer(renderer);
+		var uncapturable = GPUSurfaceRenderer.forSurface(owner, surface, false);
+		uncapturable.resize(target.pixelWidth(), target.pixelHeight());
+		NativeGpuChildTest.awaitBeginFrame(uncapturable, 0.0, 0.0, 0.0);
+		bool captureRejected = false;
+		try { var rejected = GPUReadback.create(uncapturable); } catch (string error) { captureRejected = true; }
+		Expect.isTrue(captureRejected && uncapturable.present());
+		uncapturable.close();
+		owner.close();
+		owner.close();
+		Expect.isTrue(owner.poll() == GPU_DEVICE_CLOSED);
+		NativeGpuChildTest.verifyClosedDevice(owner);
+		// A device opened and closed at once leaves the layer for the next one.
+		var reopened = GPUDevice.openForSurface(target.surfaceSource());
+		reopened.close();
+		Expect.isTrue(reopened.state() == GPU_DEVICE_CLOSED);
+	} finally {
+		renderer.close();
+		owner.close();
+		scroll.detach(overlay);
+		overlay.close();
+		scroll.detach(targetView);
+		targetView.close();
+		target.close();
+		root.detach(field);
+		field.close();
+		root.detach(scroll);
+		scroll.close();
+		window.close();
 	}
-	CaptureProbe.drainRunLoop();
-	renderer.resize(0, 0);
-	Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
-	renderer.resize(target.pixelWidth(), target.pixelHeight());
-	Expect.isTrue(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
-	renderer.close();
-	renderer.close();
-	NativeGpuChildTest.verifyClosedRenderer(renderer);
-	var uncapturable = GPUSurfaceRenderer.forSurface(owner, surface, false);
-	uncapturable.resize(target.pixelWidth(), target.pixelHeight());
-	Expect.isTrue(uncapturable.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
-	bool captureRejected = false;
-	try { var rejected = GPUReadback.create(uncapturable); } catch (string error) { captureRejected = true; }
-	Expect.isTrue(captureRejected && uncapturable.present());
-	uncapturable.close();
-	owner.close();
-	owner.close();
-	Expect.isTrue(owner.poll() == GPU_DEVICE_CLOSED);
-	NativeGpuChildTest.verifyClosedDevice(owner);
-	// A device opened and closed at once leaves the layer for the next one.
-	var reopened = GPUDevice.openForSurface(target.surfaceSource());
-	reopened.close();
-	Expect.isTrue(reopened.state() == GPU_DEVICE_CLOSED);
-	scroll.detach(overlay);
-	overlay.close();
-	scroll.detach(targetView);
-	targetView.close();
-	target.close();
-	root.detach(field);
-	field.close();
-	root.detach(scroll);
-	scroll.close();
-	window.close();
 	print("PASS: native child GPU clear, present and pixel readback");
 	return 0;
 }

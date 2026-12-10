@@ -499,3 +499,12 @@ int __btrc_win_bg_signal(int child_pid, int kind);
 /* btrc-runtime-helper:begin __btrc_win_bg_kill_and_reap */
 void __btrc_win_bg_kill_and_reap(int child_pid);
 /* btrc-runtime-helper:end __btrc_win_bg_kill_and_reap */
+/* btrc-runtime-helper:begin __btrc_win_cpu_count */
+int __btrc_win_cpu_count(void);
+/* btrc-runtime-helper:end __btrc_win_cpu_count */
+/* btrc-runtime-helper:begin __btrc_win_total_memory_bytes */
+unsigned long long __btrc_win_total_memory_bytes(void);
+/* btrc-runtime-helper:end __btrc_win_total_memory_bytes */
+/* btrc-runtime-helper:begin __btrc_win_desktop_open */
+int __btrc_win_desktop_open(const char *path, int reveal);
+/* btrc-runtime-helper:end __btrc_win_desktop_open */

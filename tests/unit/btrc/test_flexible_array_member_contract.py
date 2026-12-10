@@ -538,7 +538,7 @@ FIRST_DIAGNOSTICS = [
     ),
     pytest.param(
         BUFFER + "class Box<T> { public Box() {} }\nint main() { struct Buffer* p = null; return Box.nope(*p); }",
-        ("Class 'Box' has no static field or method 'nope'", 3, 46),
+        ("Generic class 'Box' requires type arguments to access static member 'nope'", 3, 46),
         id="missing-static-method-of-generic-class",
     ),
     pytest.param(

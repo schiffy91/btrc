@@ -51,6 +51,7 @@ functions = [
   "__btrc_posix_descriptor_cloexec",
   "__btrc_posix_descriptor_limit_bound",
   "__btrc_posix_descriptor_nonblocking",
+  "__btrc_posix_desktop_open",
   "__btrc_posix_dir_fdopen",
   "__btrc_posix_dir_open",
   "__btrc_posix_disable_core_dumps",
@@ -81,6 +82,7 @@ functions = [
   "__btrc_posix_stat_uid",
   "__btrc_posix_suppress_sigpipe",
   "__btrc_posix_terminating_signal",
+  "__btrc_posix_total_memory_bytes",
   "__btrc_posix_uid",
   "__btrc_posix_wait4",
   "__btrc_posix_write_no_sigpipe",
@@ -104,7 +106,9 @@ functions = [
   "__btrc_win_bg_reap",
   "__btrc_win_bg_signal",
   "__btrc_win_bg_start",
+  "__btrc_win_cpu_count",
   "__btrc_win_describe_stream",
+  "__btrc_win_desktop_open",
   "__btrc_win_find_executable",
   "__btrc_win_fs_check_private",
   "__btrc_win_fs_chmod_path",
@@ -160,6 +164,7 @@ functions = [
   "__btrc_win_pipe_wait",
   "__btrc_win_pipe_write",
   "__btrc_win_preferred_languages",
+  "__btrc_win_total_memory_bytes",
   "__btrc_windows_daemon_control_open",
   "__btrc_windows_daemon_control_open_at",
   "__btrc_windows_daemon_directory_next",
@@ -7860,6 +7865,16 @@ parameters = [
 realtime_effect = "io"
 
 [[functions]]
+name = "__btrc_posix_desktop_open"
+origin = "runtime"
+result = { base = "int", pointer_depth = 0, is_const = false }
+parameters = [
+  { base = "char", pointer_depth = 1, is_const = true, effect = "read" },
+  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
+]
+realtime_effect = "io"
+
+[[functions]]
 name = "__btrc_posix_dir_fdopen"
 origin = "runtime"
 result = { base = "DIR", pointer_depth = 1, is_const = false }
@@ -8152,6 +8167,13 @@ parameters = [
 realtime_effect = "safe"
 
 [[functions]]
+name = "__btrc_posix_total_memory_bytes"
+origin = "runtime"
+result = { base = "unsigned long long", pointer_depth = 0, is_const = false }
+parameters = []
+realtime_effect = "io"
+
+[[functions]]
 name = "__btrc_posix_uid"
 origin = "runtime"
 result = { base = "int", pointer_depth = 0, is_const = false }
@@ -8376,12 +8398,29 @@ parameters = [
 realtime_effect = "blocking"
 
 [[functions]]
+name = "__btrc_win_cpu_count"
+origin = "runtime"
+result = { base = "int", pointer_depth = 0, is_const = false }
+parameters = []
+realtime_effect = "io"
+
+[[functions]]
 name = "__btrc_win_describe_stream"
 origin = "runtime"
 result = { base = "int", pointer_depth = 0, is_const = false }
 parameters = [
   { base = "FILE", pointer_depth = 1, is_const = false, effect = "mutate" },
   { base = "long long", pointer_depth = 1, is_const = false, effect = "mutate" },
+]
+realtime_effect = "io"
+
+[[functions]]
+name = "__btrc_win_desktop_open"
+origin = "runtime"
+result = { base = "int", pointer_depth = 0, is_const = false }
+parameters = [
+  { base = "char", pointer_depth = 1, is_const = true, effect = "read" },
+  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
 ]
 realtime_effect = "io"
 
@@ -8959,6 +8998,13 @@ parameters = [
   { base = "char", pointer_depth = 1, is_const = false, effect = "mutate" },
   { base = "size_t", pointer_depth = 0, is_const = false, effect = "value" },
 ]
+realtime_effect = "io"
+
+[[functions]]
+name = "__btrc_win_total_memory_bytes"
+origin = "runtime"
+result = { base = "unsigned long long", pointer_depth = 0, is_const = false }
+parameters = []
 realtime_effect = "io"
 
 [[functions]]

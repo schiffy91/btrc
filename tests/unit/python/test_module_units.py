@@ -279,6 +279,7 @@ def test_interface_edit_and_corrupt_records_rebuild(tmp_path, monkeypatch):
     assert _names(widened.module_units_reused) == {
         "Array.btrc",
         "Bytes.btrc",
+        "CallSite.btrc",
         "DateTime.btrc",
         "Iterable.btrc",
         "JSON.btrc",
@@ -286,6 +287,7 @@ def test_interface_edit_and_corrupt_records_rebuild(tmp_path, monkeypatch):
         "Map.btrc",
         "Math.btrc",
         "Set.btrc",
+        "StateCell.btrc",
         "StringBuilder.btrc",
         "Strings.btrc",
         "Timer.btrc",
@@ -368,18 +370,18 @@ def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_
         pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
     clean, clean_units, _ = _btrcc_build(immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "clean")
-    assert clean == {"lowered": 17, "reused": 0}
+    assert clean == {"lowered": 19, "reused": 0}
     repeated, repeated_units, _ = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "repeat"
     )
-    assert repeated == {"lowered": 0, "reused": 17}
+    assert repeated == {"lowered": 0, "reused": 19}
     assert repeated_units == clean_units
 
     workspace.edit("Catalog/Catalog.btrc", 'print(f"catalog skipped {error}");', 'print(f"catalog skip: {error}");')
     edited, edited_units, edited_primary = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "edit"
     )
-    assert edited == {"lowered": 1, "reused": 16}
+    assert edited == {"lowered": 1, "reused": 18}
     changed = {name for name in edited_units if edited_units[name] != clean_units.get(name)}
     assert len(changed) == 1 and next(iter(changed)).startswith("program.unit-Catalog-")
 
@@ -387,7 +389,7 @@ def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_
     fresh, fresh_units, fresh_primary = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "fresh"
     )
-    assert fresh == {"lowered": 17, "reused": 0}
+    assert fresh == {"lowered": 19, "reused": 0}
     assert fresh_units == edited_units
     assert fresh_primary == edited_primary
 
@@ -462,11 +464,11 @@ def test_module_cache_distinguishes_output_destinations(
     first, _, _ = build(configurations[0], root / "shared-cache")
     warm, warm_primary, warm_units = build(configurations[1], root / "shared-cache")
     clean, clean_primary, clean_units = build(configurations[1], root / "fresh-cache")
-    assert first == clean == (15, 0)
-    assert len(warm_units) == len(clean_units) == 3
+    assert first == clean == (17, 0)
+    assert len(warm_units) == len(clean_units) == 4
     assert warm_primary == clean_primary
     assert warm_units == clean_units
-    assert warm == ((15, 0) if debug else (0, 15))
+    assert warm == ((17, 0) if debug else (0, 17))
     if debug:
         assert "<btrc-generated>" not in clean_primary
         assert all("<btrc-generated>" not in text for text in clean_units.values())
@@ -2250,13 +2252,13 @@ def test_selfhost_strict_stdlib_validation_has_separate_records(tmp_path, immuta
     strict, strict_units, _, strict_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "strict", stdlib_strict=True
     )
-    assert normal == strict == {"lowered": 17, "reused": 0}
+    assert normal == strict == {"lowered": 19, "reused": 0}
     assert _validation_records(strict_log) == _validation_records(normal_log)
     assert _validation_records(strict_log)["replayed"] == 0
     repeated, repeated_units, _, repeated_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "repeat", stdlib_strict=True
     )
-    assert repeated == {"lowered": 0, "reused": 17}
+    assert repeated == {"lowered": 0, "reused": 19}
     assert _validation_records(repeated_log)["replayed"] > 0
     assert strict_units == repeated_units
     assert set(normal_units) <= set(strict_units)
@@ -3507,12 +3509,12 @@ int probe() {
     observed = []
     expected_states = []
     for phase, demand, expected in (
-        ("cold", False, {"lowered": 15, "reused": 0}),
-        ("warm", False, {"lowered": 0, "reused": 15}),
-        ("add", True, {"lowered": 2, "reused": 13}),
-        ("added-warm", True, {"lowered": 0, "reused": 15}),
-        ("remove", False, {"lowered": 1, "reused": 14}),
-        ("removed-warm", False, {"lowered": 0, "reused": 15}),
+        ("cold", False, {"lowered": 17, "reused": 0}),
+        ("warm", False, {"lowered": 0, "reused": 17}),
+        ("add", True, {"lowered": 2, "reused": 15}),
+        ("added-warm", True, {"lowered": 0, "reused": 17}),
+        ("remove", False, {"lowered": 1, "reused": 16}),
+        ("removed-warm", False, {"lowered": 0, "reused": 17}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
         (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))
@@ -3588,7 +3590,7 @@ int probe() {
                 **{f"program.{name}.c": text for name, text in zip(clean.unit_names, clean.c_units, strict=True)},
             }
             assert fresh == generated, phase
-            assert len(clean.module_units_lowered) == 15 and not clean.module_units_reused
+            assert len(clean.module_units_lowered) == 17 and not clean.module_units_reused
         previous = generated
 
     assert observed == expected_states
@@ -3956,12 +3958,12 @@ int probe() {
     previous = None
     baseline = None
     for phase, demand, expected in (
-        ("cold", False, {"lowered": 15, "reused": 0}),
-        ("warm", False, {"lowered": 0, "reused": 15}),
-        ("add", True, {"lowered": 2, "reused": 13}),
-        ("added-warm", True, {"lowered": 0, "reused": 15}),
-        ("remove", False, {"lowered": 1, "reused": 14}),
-        ("removed-warm", False, {"lowered": 0, "reused": 15}),
+        ("cold", False, {"lowered": 17, "reused": 0}),
+        ("warm", False, {"lowered": 0, "reused": 17}),
+        ("add", True, {"lowered": 2, "reused": 15}),
+        ("added-warm", True, {"lowered": 0, "reused": 17}),
+        ("remove", False, {"lowered": 1, "reused": 16}),
+        ("removed-warm", False, {"lowered": 0, "reused": 17}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
         (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))

@@ -706,12 +706,11 @@ class CallbackScope implements ICallbackRegistration {
 		string firstError = "";
 		bool raised = false;
 		try {
+			bool cancelPass = cancel;
 			bool continuePass = true;
 			while (continuePass) {
-				bool cancelPass = cancel || self._closing;
 				self._reenteredCancel = false;
 				result = CALLBACK_CANCELLATION_COMPLETE;
-				int removed = 0;
 				int index = 0;
 				while (index < self._registrations.length) {
 					var registration = self._registrations.get(index);
@@ -728,7 +727,6 @@ class CallbackScope implements ICallbackRegistration {
 					if (status == CALLBACK_CANCELLATION_COMPLETE) {
 						self._registrations.remove(index);
 						self._retained--;
-						removed++;
 						continue;
 					}
 					if (status == CALLBACK_CANCELLATION_FAILED) { result = status; }
@@ -738,7 +736,8 @@ class CallbackScope implements ICallbackRegistration {
 					}
 					index++;
 				}
-				continuePass = self._registrations.length > 0 && ((self._reenteredCancel && !cancelPass) || (self._closing && removed > 0));
+				continuePass = self._registrations.length > 0 && self._reenteredCancel && !cancelPass;
+				if (continuePass) { cancelPass = true; }
 			}
 		} finally {
 			self._reenteredCancel = false;

@@ -645,8 +645,7 @@ class OwnershipAnalyzer:
             param_names = tuple(cls.generic_params)
             weak_fields = [
                 field
-                for table in (cls.fields, cls.static_fields)
-                for field_name, field in table.items()
+                for field_name, field in (*cls.fields.items(), *cls.static_fields.items())
                 if cls.field_owners.get(field_name, base_name) == base_name
                 and getattr(field, "is_weak", False)
                 and self.types.type_references_names(field.type, param_names)

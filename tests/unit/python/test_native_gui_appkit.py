@@ -215,15 +215,13 @@ def test_native_gui_keeps_provider_modules_private(native_project, native_compil
     assert diagnostic in str(compiled.failure) + str(compiled.diagnostics)
 
 
-GRID_ADAPTER_SOURCE = """import Library.UI.Native.MacOS.MacOSApplication;
-import Library.UI.Native.MacOS.MacOSWindow;
+GRID_ADAPTER_SOURCE = """import Library.UI.Native.MacOS.MacOSWindow;
 import Library.UI.Native.MacOS.MacOSPanel;
 import Library.UI.Native.MacOS.MacOSGrid;
 import Library.UI.Native.MacOS.MacOSLabel;
 import Library.UI.Native.MacOS.MacOSSelect;
 
 int main() {
-	var app = MacOSApplication();
 	var form = MacOSGrid(2, 2, 20.0, 15.0);
 	var input = MacOSSelect();
 	form.setChild(1, 0, input);
@@ -465,9 +463,10 @@ def test_macos_panel_and_progress_controls(
                 f"[((__bridge NSButton*){receiver}) action]"
             )
     if fixture_name == "NativeGrid":
-        # Through Library.GUI the program also reaches CoreText's C declarations,
-        # which then own CGRect, so no Objective-C value records exist there.
-        # The form's ordering needs the AppKit-only declaration set it used.
+        # Through Library.GUI or MacOSApplication the program also reaches
+        # CoreText/ImageIO C declarations, which then own CGRect, so no
+        # Objective-C value records exist there. The form's ordering needs an
+        # AppKit-only Objective-C declaration set.
         form = source.parent / "GridAdapter.btrc"
         form.write_text(GRID_ADAPTER_SOURCE)
         form_plan = root / "GridAdapter.link.json"

@@ -1,7 +1,7 @@
 //! Portable system clipboard facade backed by the active GUI application.
 
 import Library.UI.Native.IClipboard;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 
 /// Static convenience facade over the active GUI application's system clipboard.
 ///

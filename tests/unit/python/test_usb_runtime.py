@@ -45,8 +45,9 @@ def _compile(c_compiler: str, generated: Path, executable: Path, *, sanitized: b
         # The SDK's Objective-C headers and blocks runtime require Apple clang.
         # Compile the generated C with the compiler requested by the test.
         driver = "/usr/bin/clang" if "objective-c" in command or "-c" not in command else c_compiler
-        environment = apple_environment() if driver == "/usr/bin/clang" else os.environ
-        return subprocess.run([driver, *command[1:]], env=environment, **options)
+        options = dict(options)
+        options["env"] = apple_environment() if driver == "/usr/bin/clang" else options.get("env", os.environ)
+        return subprocess.run([driver, *command[1:]], **options)
 
     NativePlanBuilder(runner=run).build(
         plan_path=generated.with_suffix(".json"),

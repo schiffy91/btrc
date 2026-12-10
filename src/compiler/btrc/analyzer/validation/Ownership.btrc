@@ -1490,6 +1490,8 @@ class OwnershipValidator {
 			}
 		} else if (stmt.kind == NK_DELETE_STMT || stmt.kind == NK_KEEP_STMT || stmt.kind == NK_RELEASE_STMT) {
 			self.validateSpecializedExpr(stmt.expr, vars, localNames, subs);
+		} else if (stmt.kind == NK_GOTO_STMT || stmt.kind == NK_LABEL_STMT) {
+			/* Jump and label leaves carry no expressions. */
 		}
 	}
 

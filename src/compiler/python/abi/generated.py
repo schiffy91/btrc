@@ -272,6 +272,13 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         realtime_effect='io',
     ),
     GeneratedHostedFunctionRow(
+        name='__btrc_posix_desktop_open',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('int', 0, False, ()),
+        parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('char', 1, True, ()), 'read', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 0, False, ()), 'value', None),),
+        realtime_effect='io',
+    ),
+    GeneratedHostedFunctionRow(
         name='__btrc_posix_dir_fdopen',
         origin='runtime',
         result=GeneratedAbiTypeRow('DIR', 1, False, ()),
@@ -486,6 +493,13 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         realtime_effect='safe',
     ),
     GeneratedHostedFunctionRow(
+        name='__btrc_posix_total_memory_bytes',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('unsigned long long', 0, False, ()),
+        parameters=(),
+        realtime_effect='io',
+    ),
+    GeneratedHostedFunctionRow(
         name='__btrc_posix_uid',
         origin='runtime',
         result=GeneratedAbiTypeRow('int', 0, False, ()),
@@ -650,10 +664,24 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         realtime_effect='blocking',
     ),
     GeneratedHostedFunctionRow(
+        name='__btrc_win_cpu_count',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('int', 0, False, ()),
+        parameters=(),
+        realtime_effect='io',
+    ),
+    GeneratedHostedFunctionRow(
         name='__btrc_win_describe_stream',
         origin='runtime',
         result=GeneratedAbiTypeRow('int', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('FILE', 1, False, ()), 'mutate', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('long long', 1, False, ()), 'mutate', None),),
+        realtime_effect='io',
+    ),
+    GeneratedHostedFunctionRow(
+        name='__btrc_win_desktop_open',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('int', 0, False, ()),
+        parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('char', 1, True, ()), 'read', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 0, False, ()), 'value', None),),
         realtime_effect='io',
     ),
     GeneratedHostedFunctionRow(
@@ -1051,6 +1079,13 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='runtime',
         result=GeneratedAbiTypeRow('size_t', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('char', 1, False, ()), 'mutate', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('size_t', 0, False, ()), 'value', None),),
+        realtime_effect='io',
+    ),
+    GeneratedHostedFunctionRow(
+        name='__btrc_win_total_memory_bytes',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('unsigned long long', 0, False, ()),
+        parameters=(),
         realtime_effect='io',
     ),
     GeneratedHostedFunctionRow(
@@ -3380,6 +3415,7 @@ HOSTED_FUNCTION_NAMES: tuple[str, ...] = (
     '__btrc_posix_descriptor_cloexec',
     '__btrc_posix_descriptor_limit_bound',
     '__btrc_posix_descriptor_nonblocking',
+    '__btrc_posix_desktop_open',
     '__btrc_posix_dir_fdopen',
     '__btrc_posix_dir_open',
     '__btrc_posix_disable_core_dumps',
@@ -3410,6 +3446,7 @@ HOSTED_FUNCTION_NAMES: tuple[str, ...] = (
     '__btrc_posix_stat_uid',
     '__btrc_posix_suppress_sigpipe',
     '__btrc_posix_terminating_signal',
+    '__btrc_posix_total_memory_bytes',
     '__btrc_posix_uid',
     '__btrc_posix_wait4',
     '__btrc_posix_write_no_sigpipe',
@@ -3433,7 +3470,9 @@ HOSTED_FUNCTION_NAMES: tuple[str, ...] = (
     '__btrc_win_bg_reap',
     '__btrc_win_bg_signal',
     '__btrc_win_bg_start',
+    '__btrc_win_cpu_count',
     '__btrc_win_describe_stream',
+    '__btrc_win_desktop_open',
     '__btrc_win_find_executable',
     '__btrc_win_fs_check_private',
     '__btrc_win_fs_chmod_path',
@@ -3489,6 +3528,7 @@ HOSTED_FUNCTION_NAMES: tuple[str, ...] = (
     '__btrc_win_pipe_wait',
     '__btrc_win_pipe_write',
     '__btrc_win_preferred_languages',
+    '__btrc_win_total_memory_bytes',
     '__btrc_windows_daemon_control_open',
     '__btrc_windows_daemon_control_open_at',
     '__btrc_windows_daemon_directory_next',
@@ -18477,7 +18517,7 @@ HOSTED_PLATFORM_TARGETS: MappingProxyType[str, GeneratedPlatformTargetRow] = Map
 HOSTED_STDLIB_SOURCE_MARKER = 'compiler:stdlib'
 HOSTED_USER_SOURCE_MARKER = 'compiler:user'
 HOSTED_GENERIC_ARGUMENT_NESTING_LIMIT = 32
-HOSTED_ABI_FINGERPRINT = 'c3c862cb764db0379a434419c2bafa35a56c87c7f135b9edcbda0dd1effd4cf9'
+HOSTED_ABI_FINGERPRINT = '8c3334632b00b351798cde7d195bb0124816903c790ca816a63c91ea535c41c8'
 
 TARGET_ROWS: tuple[GeneratedTargetRow, ...] = (
     GeneratedTargetRow(

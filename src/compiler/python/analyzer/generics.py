@@ -407,8 +407,9 @@ class GenericAnalyzer:
             return member, member_subs
         name = getattr(member, "name", "")
         if isinstance(member, FieldDecl):
-            table = owner_cls.static_fields if member.access == "class" else owner_cls.fields
-            return table.get(name, member), member_subs
+            if member.access == "class":
+                return owner_cls.static_fields.get(name, member), member_subs
+            return owner_cls.fields.get(name, member), member_subs
         if isinstance(member, PropertyDecl):
             table = owner_cls.static_properties if member.access == "class" else owner_cls.properties
             return table.get(name, member), member_subs

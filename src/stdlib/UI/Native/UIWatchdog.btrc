@@ -43,8 +43,12 @@ static Atomic<int> btrcUiWatchdogAllowBlockingDepth;
 static Atomic<int> btrcUiWatchdogStallCount;
 /// Atomic count of blocking-call violations observed since reset.
 static Atomic<int> btrcUiWatchdogBlockingViolationCount;
-/// Atomic opaque token identifying the active UI thread so worker threads short-circuit lock-free.
-static Atomic<void*> btrcUiWatchdogThreadToken;
+/// Atomic seqlock guarding the 64-bit active UI thread token (odd while updating).
+static Atomic<uint> btrcUiWatchdogThreadSeq;
+/// Low 32 bits of the active UI thread token so worker threads short-circuit lock-free without pointer casts.
+static Atomic<uint> btrcUiWatchdogThreadTokenLo;
+/// High 32 bits of the active UI thread token so worker threads short-circuit lock-free without pointer casts.
+static Atomic<uint> btrcUiWatchdogThreadTokenHi;
 
 /// Tracks main-thread UI callback dispatch depth and frame-budget stalls.
 ///
@@ -154,16 +158,36 @@ class UIWatchdog {
 		if (!btrcUiWatchdogFailOnBlocking.load(MemoryOrder.ACQUIRE)) {
 			return;
 		}
-		void* uiThread = btrcUiWatchdogThreadToken.load(MemoryOrder.ACQUIRE);
-		if (uiThread == null || (void*)(uintptr_t)btrcUiCurrentThreadToken() != uiThread) {
+		if (btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE) <= 0 || btrcUiWatchdogAllowBlockingDepth.load(MemoryOrder.ACQUIRE) > 0) {
 			return;
 		}
-		if (btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE) <= 0 || btrcUiWatchdogAllowBlockingDepth.load(MemoryOrder.ACQUIRE) > 0) {
+		uint seq1 = btrcUiWatchdogThreadSeq.load(MemoryOrder.SEQ_CST);
+		if ((seq1 & 1u) != 0u) {
+			return;
+		}
+		unsigned long long uiLo = (unsigned long long)btrcUiWatchdogThreadTokenLo.load(MemoryOrder.SEQ_CST);
+		unsigned long long uiHi = (unsigned long long)btrcUiWatchdogThreadTokenHi.load(MemoryOrder.SEQ_CST);
+		uint seq2 = btrcUiWatchdogThreadSeq.load(MemoryOrder.SEQ_CST);
+		if (seq1 != seq2) {
+			return;
+		}
+		unsigned long long uiThread = (uiHi << 32) | uiLo;
+		if (uiThread == 0ULL || (unsigned long long)btrcUiCurrentThreadToken() != uiThread) {
 			return;
 		}
 		btrcUiWatchdogBlockingViolationCount.fetchAdd(1, MemoryOrder.RELAXED);
 		string active = UIWatchdog._activeLabel.isEmpty() ? "UI callback" : UIWatchdog._activeLabel;
 		throw f"UI watchdog blocking call '{operation}' forbidden during {active}";
+	}
+
+	@noThrow
+	@alloc(none)
+	private class void storeThreadToken(unsigned long long token) {
+		uint seq = btrcUiWatchdogThreadSeq.load(MemoryOrder.RELAXED);
+		btrcUiWatchdogThreadSeq.store(seq + 1u, MemoryOrder.SEQ_CST);
+		btrcUiWatchdogThreadTokenLo.store((uint)(token & 0xFFFFFFFFULL), MemoryOrder.RELEASE);
+		btrcUiWatchdogThreadTokenHi.store((uint)(token >> 32), MemoryOrder.RELEASE);
+		btrcUiWatchdogThreadSeq.store(seq + 2u, MemoryOrder.SEQ_CST);
 	}
 
 	/// Returns the configured stall budget in milliseconds, or 0 when disabled.
@@ -181,7 +205,7 @@ class UIWatchdog {
 		int depth = btrcUiWatchdogDispatchDepth.load(MemoryOrder.ACQUIRE);
 		UIWatchdog._activeLabel = label;
 		if (depth == 0) {
-			btrcUiWatchdogThreadToken.store((void*)(uintptr_t)btrcUiCurrentThreadToken(), MemoryOrder.RELEASE);
+			UIWatchdog.storeThreadToken((unsigned long long)btrcUiCurrentThreadToken());
 		}
 		btrcUiWatchdogDispatchDepth.store(depth + 1, MemoryOrder.RELEASE);
 		if (UIWatchdog._budgetNanos <= 0LL) { return 0LL; }
@@ -199,7 +223,7 @@ class UIWatchdog {
 			btrcUiWatchdogDispatchDepth.store(depth, MemoryOrder.RELEASE);
 		}
 		if (depth == 0) {
-			btrcUiWatchdogThreadToken.store(null, MemoryOrder.RELEASE);
+			UIWatchdog.storeThreadToken(0ULL);
 			UIWatchdog._activeLabel = "";
 		}
 	}
@@ -215,7 +239,7 @@ class UIWatchdog {
 			btrcUiWatchdogDispatchDepth.store(depth, MemoryOrder.RELEASE);
 		}
 		if (depth == 0) {
-			btrcUiWatchdogThreadToken.store(null, MemoryOrder.RELEASE);
+			UIWatchdog.storeThreadToken(0ULL);
 			UIWatchdog._activeLabel = "";
 		}
 		if (startNanos <= 0LL || UIWatchdog._budgetNanos <= 0LL) { return; }

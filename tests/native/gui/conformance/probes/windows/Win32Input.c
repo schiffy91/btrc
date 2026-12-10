@@ -180,8 +180,10 @@ static bool win32Activate(const char *title) {
 }
 
 /* The modal the program has open: its topmost window, other than the
- * program's own, that takes input, is owned and has a title bar. The window
- * an owner names as its enabled popup will not do: a tooltip the modal shows
+ * program's own, that takes input, has a title bar, and is either owned or a
+ * standard system dialog (#32770, which an STA worker-thread file/folder
+ * picker shows unowned to avoid cross-thread owner deadlocks). The window an
+ * owner names as its enabled popup will not do: a tooltip the modal shows
  * while the pointer rests on one of its buttons is one too, and a key sent
  * to a tooltip dismisses nothing. */
 static BOOL CALLBACK owning(HWND window, LPARAM found) {
@@ -190,7 +192,8 @@ static BOOL CALLBACK owning(HWND window, LPARAM found) {
     GetWindowThreadProcessId(window, &process);
     if (process != GetCurrentProcessId() || !IsWindowVisible(window) || !IsWindowEnabled(window)) { return TRUE; }
     if (!GetClassNameW(window, name, 32) || wcscmp(name, L"BtrcShimWindow") == 0) { return TRUE; }
-    if ((GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION || GetWindow(window, GW_OWNER) == NULL) { return TRUE; }
+    if ((GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) { return TRUE; }
+    if (GetWindow(window, GW_OWNER) == NULL && wcscmp(name, L"#32770") != 0) { return TRUE; }
     *(HWND *)found = window;
     return FALSE;
 }

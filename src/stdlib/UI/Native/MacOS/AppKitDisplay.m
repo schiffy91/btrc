@@ -471,8 +471,13 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	size_t totalBytes = (size_t)pixelCount * 4u;
 	NSImage *image = nil;
 	@autoreleasepool {
+		/* Wrap the caller's buffer without allocating, then retag to sRGB so AppKit
+		 * performs a single copy into its owned backing store instead of zero-filling
+		 * and copying twice. Fall back to an explicit owned copy if AppKit ever returns
+		 * the wrapper itself. */
+		unsigned char *planes[5] = { (unsigned char *)rgba, NULL, NULL, NULL, NULL };
 		NSBitmapImageRep *rawRep = [[NSBitmapImageRep alloc]
-			initWithBitmapDataPlanes:NULL
+			initWithBitmapDataPlanes:planes
 			pixelsWide:width
 			pixelsHigh:height
 			bitsPerSample:8
@@ -483,15 +488,34 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 			bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
 			bytesPerRow:(NSInteger)rowBytes
 			bitsPerPixel:32];
-		if (rawRep == nil || [rawRep bitmapData] == NULL) {
-			BTRC_OBJC_RELEASE(rawRep);
+		if (rawRep == nil) {
 			return nil;
 		}
-		memcpy([rawRep bitmapData], rgba, totalBytes);
 		NSBitmapImageRep *rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
-		if (rep == nil) {
+		if (rep == nil || rep == rawRep) {
 			BTRC_OBJC_RELEASE(rawRep);
-			return nil;
+			rawRep = [[NSBitmapImageRep alloc]
+				initWithBitmapDataPlanes:NULL
+				pixelsWide:width
+				pixelsHigh:height
+				bitsPerSample:8
+				samplesPerPixel:4
+				hasAlpha:YES
+				isPlanar:NO
+				colorSpaceName:NSCalibratedRGBColorSpace
+				bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
+				bytesPerRow:(NSInteger)rowBytes
+				bitsPerPixel:32];
+			if (rawRep == nil || [rawRep bitmapData] == NULL) {
+				BTRC_OBJC_RELEASE(rawRep);
+				return nil;
+			}
+			memcpy([rawRep bitmapData], rgba, totalBytes);
+			rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
+			if (rep == nil) {
+				BTRC_OBJC_RELEASE(rawRep);
+				return nil;
+			}
 		}
 		image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
 		if (image != nil) {

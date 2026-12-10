@@ -454,6 +454,16 @@ class StringConstant {
 	/// Reports whether `node` is a single string literal or adjacent string concatenation node.
 	class bool isNode(Node? node) { return node != null && (node.kind == NK_STRING_LITERAL || node.kind == NK_STRING_CONCAT); }
 
+	/// Constructs one string-literal AST node with raw spelling `value`.
+	class Node literal(string value, int line, int col) {
+		Node lit = Node();
+		lit.kind = NK_STRING_LITERAL;
+		lit.valueString = value;
+		lit.line = line;
+		lit.col = col;
+		return lit;
+	}
+
 	/// Reports whether `value` is an ASCII hexadecimal digit.
 	class bool hexDigit(char value) { return (value >= '0' && value <= '9') || (value >= 'a' && value <= 'f') || (value >= 'A' && value <= 'F'); }
 

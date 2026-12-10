@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 
 struct BtrcWaylandGPUView {
@@ -244,7 +245,7 @@ static void freeBuffer(BtrcWaylandBuffer *b) {
 
 static void discardOldBuffers(BtrcWaylandWindow *w) {
     int wantW = scaledPixels(w, w->width);
-    int wantH = scaledPixels(w, w->height + w->barHeight);
+    int wantH = scaledPixels(w, w->height) + scaledPixels(w, w->barHeight);
     BtrcWaylandBuffer **where = &w->buffers;
     while (*where) {
         BtrcWaylandBuffer *b = *where;
@@ -777,6 +778,12 @@ static BtrcWaylandBuffer *newBuffer(BtrcWaylandWindow *w, int width, int height)
 
 static bool requestDisplayFrame(BtrcWaylandWindow *w);
 
+static unsigned long long monotonicTicksNS(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (unsigned long long)now.tv_sec * 1000000000ULL + (unsigned long long)now.tv_nsec;
+}
+
 static bool displayFrameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
     if (opcode) { return false; }
     (void)btrcWaylandUint(event);
@@ -784,7 +791,7 @@ static bool displayFrameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWay
     btrcWaylandRetire(event->wire, id);
     if (w->displayFrameCallback == id) { w->displayFrameCallback = 0; }
     if (!w->displayFrameActive || !w->visible) { return true; }
-    unsigned long long nowNs = btrcShimTicksNS();
+    unsigned long long nowNs = monotonicTicksNS();
     int refreshMhz = btrcWaylandWindowRefreshRateMillihertz(w);
     unsigned long long periodNs = refreshMhz > 0 ? (1000000000000ULL / (unsigned long long)refreshMhz) : 16666667ULL;
     double scale = btrcWaylandWindowPixelDensity(w);
@@ -844,8 +851,8 @@ static bool frameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEve
 static bool redraw(BtrcWaylandWindow *w) {
     if (!w->visible || !w->configured || !w->dirty || w->frame) { return true; }
     int width = scaledPixels(w, w->width);
-    int height = scaledPixels(w, w->height + w->barHeight);
     int barPx = scaledPixels(w, w->barHeight);
+    int height = scaledPixels(w, w->height) + barPx;
     int count = 0;
     BtrcWaylandBuffer *b = w->buffers;
     while (b && (b->busy || b->width != width || b->height != height)) { ++count; b = b->next; }
@@ -1077,7 +1084,7 @@ int btrcWaylandWindowHeight(const BtrcWaylandWindow *w) { return w->height; }
 int btrcWaylandWindowScale(const BtrcWaylandWindow *w) { return w->scale; }
 double btrcWaylandWindowPixelDensity(const BtrcWaylandWindow *w) {
     if (!w) { return 1.0; }
-    if (w->fractionalScale120 > 0u) { return (double)w->fractionalScale120 / 120.0; }
+    if (w->fractionalScale120 > 0u && w->viewport != 0u) { return (double)w->fractionalScale120 / 120.0; }
     return (double)(w->scale > 0 ? w->scale : 1);
 }
 int btrcWaylandWindowPixelWidth(const BtrcWaylandWindow *w) { return scaledPixels(w, w ? w->width : 0); }

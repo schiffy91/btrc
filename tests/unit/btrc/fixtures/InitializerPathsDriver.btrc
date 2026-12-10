@@ -75,7 +75,8 @@ int main(int argc, char** argv) {
 		var aggregates = AggregateValueLowerer(analyzed, analyzer.managedValueSemantics(), operands);
 		Map<string, Node> empty = {};
 		Map<string, string> emptyBindings = {};
-		var environment = OwnershipOperandEnvironment(empty, empty, emptyBindings, false, false, "");
+		Map<string, bool> emptyWeak = {};
+		var environment = OwnershipOperandEnvironment(empty, empty, emptyBindings, emptyWeak, false, false, "");
 		Node expected = Node();
 		expected.kind = NK_TYPE_EXPR;
 		expected.base = "B";

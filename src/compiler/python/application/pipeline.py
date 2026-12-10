@@ -1049,8 +1049,8 @@ class CompilationPipeline:
     def _finalize_optimized_ir(self, module) -> None:
         """Materialize optimizer-derived state and validate the stage-5 result."""
 
-        IROptimizer.materialize_runtime_dependencies(module, self.freestanding_runtime)
         IROptimizer.refresh_type_declarations(module)
+        IROptimizer.materialize_runtime_dependencies(module, self.freestanding_runtime)
         IRVerifier(module).validate()
 
     def emit(self, module, profile: dict[str, float] | None = None) -> str:

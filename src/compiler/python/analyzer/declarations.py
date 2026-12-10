@@ -35,6 +35,7 @@ from src.compiler.python.syntax.ast.generated import (
     CForStmt,
     CharLiteral,
     ClassDecl,
+    CommaExpr,
     Decorator,
     DoWhileStmt,
     ElseBlock,
@@ -75,6 +76,7 @@ from src.compiler.python.syntax.ast.generated import (
     ReturnStmt,
     RichEnumDecl,
     SelfExpr,
+    StringConcat,
     StringLiteral,
     StructDecl,
     SwitchStmt,
@@ -1556,12 +1558,14 @@ class DeclarationRegistry:
         """Synthesize CallSite metadata when --no-stdlib disables the Core prelude."""
         str_type = TypeExpr(base="string")
         void_type = TypeExpr(base="void")
-        info = ClassInfo(name="CallSite")
+        callsite_fields: dict[str, FieldDecl] = {}
+        callsite_field_owners: dict[str, str] = {}
+        callsite_storage: list[tuple[str, FieldDecl | PropertyDecl]] = []
         for fname in ("className", "methodName", "qualifiedName"):
             fdecl = FieldDecl(access="public", type=copy.deepcopy(str_type), name=fname)
-            info.fields[fname] = fdecl
-            info.field_owners[fname] = "CallSite"
-            info.instance_storage.append((fname, fdecl))
+            callsite_fields[fname] = fdecl
+            callsite_field_owners[fname] = "CallSite"
+            callsite_storage.append((fname, fdecl))
         proceed = MethodDecl(
             access="public",
             return_type=void_type,
@@ -1569,8 +1573,14 @@ class DeclarationRegistry:
             params=[],
             body=Block(statements=[]),
         )
-        info.methods["proceed"] = proceed
-        info.method_owners["proceed"] = "CallSite"
+        info = ClassInfo(
+            name="CallSite",
+            fields=callsite_fields,
+            field_owners=callsite_field_owners,
+            instance_storage=callsite_storage,
+            methods={"proceed": proceed},
+            method_owners={"proceed": "CallSite"},
+        )
         self.index.class_table["CallSite"] = info
         self.index.declared_type_names.add("CallSite")
 
@@ -3264,6 +3274,10 @@ class AspectWeaver:
                 )
                 result.append(stmt)
                 continue
+            if isinstance(stmt, (GotoStmt, LabelStmt)):
+                stmt.name = local_pfx + stmt.name
+                result.append(stmt)
+                continue
             result.append(stmt)
         return result, used_end
 
@@ -3425,6 +3439,8 @@ class AspectWeaver:
                     csub, cu = self._rewrite_returns_to_goto(case.body, is_void=is_void, ret_var=ret_var, label=label)
                     case.body = csub
                     used = used or cu
+            elif isinstance(stmt, (GotoStmt, LabelStmt)):
+                pass
             out.append(stmt)
         return out, used
 
@@ -3500,7 +3516,7 @@ class StateAndLambdaLowerer:
             return TypeExpr(base=base, line=expr.line, col=expr.col)
         if isinstance(expr, BoolLiteral):
             return TypeExpr(base="bool", line=expr.line, col=expr.col)
-        if isinstance(expr, (StringLiteral, FStringLiteral)):
+        if isinstance(expr, (StringLiteral, StringConcat, FStringLiteral)):
             return TypeExpr(base="string", line=expr.line, col=expr.col)
         if isinstance(expr, CharLiteral):
             return TypeExpr(base="char", line=expr.line, col=expr.col)
@@ -3756,6 +3772,8 @@ class StateAndLambdaLowerer:
                     stack.extend(case.body)
             elif isinstance(node, ThrowStmt):
                 stack.append(node.expr)
+            elif isinstance(node, (GotoStmt, LabelStmt)):
+                continue
             elif isinstance(node, CallExpr):
                 stack.append(node.callee)
                 stack.extend(node.args)
@@ -3792,7 +3810,7 @@ class StateAndLambdaLowerer:
                 for part in node.parts:
                     if isinstance(part, FStringExpr):
                         stack.append(part.expression)
-            elif isinstance(node, BraceInitializer):
+            elif isinstance(node, (BraceInitializer, CommaExpr)):
                 stack.extend(node.elements)
             elif isinstance(node, LambdaExprBody):
                 stack.append(node.expression)
@@ -4027,10 +4045,9 @@ class StateAndLambdaLowerer:
             if recv is not None and recv.base in self.index.class_table:
                 return self._lookup_class_field_type(recv.base, expr.field, recv.generic_args)
             if recv is not None and recv.base in self.index.struct_table:
-                sdecl = self.index.struct_table[recv.base]
-                for f in sdecl.fields:
-                    if getattr(f, "name", "") == expr.field:
-                        return f.type
+                member = TypeSystem.record_member(self.index.struct_table[recv.base], expr.field)
+                if member is not None:
+                    return member.type
             return None
         if isinstance(expr, CallExpr):
             resolved = self._resolve_call_signature(expr.callee, scope_types, owner)
@@ -4060,6 +4077,8 @@ class StateAndLambdaLowerer:
                         return tt
                     return ft
             return tt or ft
+        if isinstance(expr, CommaExpr) and expr.elements:
+            return self._infer_expr_type(expr.elements[-1], scope_types, owner)
         if isinstance(expr, ListLiteral) and expr.elements:
             elem_t = self._infer_expr_type(expr.elements[0], scope_types, owner)
             if elem_t is not None:
@@ -4419,6 +4438,8 @@ class StateAndLambdaLowerer:
                     )
             elif isinstance(stmt, ThrowStmt):
                 stmt.expr = self._rewrite_state_expr(stmt.expr, local_state, local_types, owner, expected=None)
+            elif isinstance(stmt, (GotoStmt, LabelStmt)):
+                pass
         return stmts
 
     def _rewrite_state_expr(
@@ -4885,6 +4906,8 @@ class StateAndLambdaLowerer:
                     enclosing_gparams=enclosing_gparams,
                     source_file=source_file,
                 )
+            elif isinstance(stmt, (GotoStmt, LabelStmt)):
+                pass
         return stmts
 
     def _lower_lambda_expr(

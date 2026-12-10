@@ -3483,13 +3483,13 @@ class OwnershipLowerer:
                 if self._index_protocols.class_info(receiver, method="get"):
                     return True
             else:
-                owner = self._analyzed.class_table.get(receiver.base)
-                if owner is not None and (
-                    node.field in owner.properties
-                    or (node.field in owner.fields and getattr(owner.fields[node.field], "is_weak", False))
-                ):
+                if self._is_observable_member_read(receiver, node.field):
                     return True
         return False
+
+    def _is_observable_member_read(self, receiver: TypeExpr, field: str) -> bool:
+        owner = self._analyzed.class_table.get(receiver.base)
+        return owner is not None and (field in owner.properties or getattr(owner.fields.get(field), "is_weak", False))
 
     def reorder_inert(self, node) -> bool:
         """Whether evaluating ``node`` cannot observe or change sibling state."""

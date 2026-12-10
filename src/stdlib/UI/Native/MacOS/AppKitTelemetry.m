@@ -262,9 +262,12 @@ typedef struct BtrcHitchSample {
 typedef struct BtrcTelemetryState {
 	pthread_mutex_t lock;
 	pthread_cond_t stopCond;
+	pthread_cond_t sampleDoneCond;
 	pthread_t watchdogThread;
 	bool threadRunning;
 	bool stopRequested;
+	bool pingNowRequested;
+	int hitchSamplesInFlight;
 	atomic_int active;
 	uint64_t startNs;
 
@@ -274,6 +277,12 @@ typedef struct BtrcTelemetryState {
 	atomic_uint_fast64_t pingSentNs;
 	atomic_int pingInFlight;
 	atomic_int hitchSampled;
+
+	/* Pre-captured frozen main-thread PCs taken at >= 50 ms so 100-135 ms freezes
+	 * still retain the frozen stack if the main thread unfreezes before the next poll. */
+	uint64_t earlySampleSeq;
+	uint64_t earlySamplePcs[BTRC_TEL_MAX_STACK_FRAMES];
+	size_t earlySampleCount;
 
 	uint64_t hitches16Ms;
 	uint64_t hitches33Ms;
@@ -313,8 +322,11 @@ typedef struct BtrcTelemetryState {
 static BtrcTelemetryState gTel = {
 	.lock = PTHREAD_MUTEX_INITIALIZER,
 	.stopCond = PTHREAD_COND_INITIALIZER,
+	.sampleDoneCond = PTHREAD_COND_INITIALIZER,
 	.threadRunning = false,
 	.stopRequested = false,
+	.pingNowRequested = false,
+	.hitchSamplesInFlight = 0,
 	.active = 0,
 	.startNs = 0ULL,
 	.mainMachThread = MACH_PORT_NULL,
@@ -322,6 +334,8 @@ static BtrcTelemetryState gTel = {
 	.pingSentNs = 0ULL,
 	.pingInFlight = 0,
 	.hitchSampled = 0,
+	.earlySampleSeq = 0ULL,
+	.earlySampleCount = 0u,
 	.displayRefreshHz = 60.0,
 	.inputMonitorToken = NULL,
 };
@@ -602,16 +616,93 @@ static size_t btrcTelSampleThreadPcs(thread_port_t thread, uint64_t* pcs, size_t
 	return count;
 }
 
-static void btrcTelCaptureHitchSample(double durationMs) {
+static size_t btrcTelCaptureSelfPcs(uint64_t* pcs, size_t maxFrames) {
+	if (pcs == NULL || maxFrames == 0u) {
+		return 0u;
+	}
+	size_t limit = maxFrames < BTRC_TEL_MAX_STACK_FRAMES ? maxFrames : BTRC_TEL_MAX_STACK_FRAMES;
+	size_t count = 0u;
+	@autoreleasepool {
+		NSArray<NSNumber*>* addrs = [NSThread callStackReturnAddresses];
+		for (NSNumber* num in addrs) {
+			if (count >= limit) {
+				break;
+			}
+			uint64_t pc = btrcTelStripPtrAuth((uint64_t)[num unsignedLongLongValue]);
+			if (pc != 0ULL) {
+				pcs[count++] = pc;
+			}
+		}
+	}
+	if (count == 0u) {
+		uint64_t ret = btrcTelStripPtrAuth((uint64_t)(uintptr_t)__builtin_return_address(0));
+		if (ret != 0ULL) {
+			pcs[count++] = ret;
+		}
+	}
+	return count;
+}
+
+static void btrcTelCaptureEarlyPcs(uint64_t seq) {
 	thread_port_t target = MACH_PORT_NULL;
-	uint64_t startNs = 0ULL;
 	pthread_mutex_lock(&gTel.lock);
+	if (gTel.earlySampleSeq == seq) {
+		pthread_mutex_unlock(&gTel.lock);
+		return;
+	}
 	target = gTel.mainMachThread;
-	startNs = gTel.startNs;
 	pthread_mutex_unlock(&gTel.lock);
 
 	uint64_t pcs[BTRC_TEL_MAX_STACK_FRAMES];
 	size_t n = btrcTelSampleThreadPcs(target, pcs, BTRC_TEL_MAX_STACK_FRAMES);
+	if (n == 0u) {
+		return;
+	}
+
+	pthread_mutex_lock(&gTel.lock);
+	if (atomic_load_explicit(&gTel.pingSeq, memory_order_acquire) == seq) {
+		gTel.earlySampleSeq = seq;
+		gTel.earlySampleCount = n;
+		memcpy(gTel.earlySamplePcs, pcs, n * sizeof(uint64_t));
+	}
+	pthread_mutex_unlock(&gTel.lock);
+}
+
+static void btrcTelCaptureHitchSample(double durationMs, uint64_t expectedSeq, bool onMainThread) {
+	thread_port_t target = MACH_PORT_NULL;
+	uint64_t startNs = 0ULL;
+	uint64_t earlyPcs[BTRC_TEL_MAX_STACK_FRAMES];
+	size_t earlyCount = 0u;
+
+	pthread_mutex_lock(&gTel.lock);
+	/* Claim hitchSampled and bump hitchSamplesInFlight atomically under gTel.lock
+	 * so btrcTelemetrySnapshotJson can never observe hitchSampled == 1 with
+	 * hitchSamplesInFlight == 0 before the sample is committed. */
+	if (atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) != 0) {
+		pthread_mutex_unlock(&gTel.lock);
+		return;
+	}
+	gTel.hitchSamplesInFlight++;
+	target = gTel.mainMachThread;
+	startNs = gTel.startNs;
+	if (expectedSeq != 0ULL && gTel.earlySampleSeq == expectedSeq && gTel.earlySampleCount > 0u) {
+		earlyCount = gTel.earlySampleCount;
+		memcpy(earlyPcs, gTel.earlySamplePcs, earlyCount * sizeof(uint64_t));
+	}
+	pthread_mutex_unlock(&gTel.lock);
+
+	uint64_t pcs[BTRC_TEL_MAX_STACK_FRAMES];
+	size_t n = 0u;
+	if (!onMainThread) {
+		n = btrcTelSampleThreadPcs(target, pcs, BTRC_TEL_MAX_STACK_FRAMES);
+	}
+	if (n == 0u && earlyCount > 0u) {
+		n = earlyCount;
+		memcpy(pcs, earlyPcs, n * sizeof(uint64_t));
+	}
+	if (n == 0u) {
+		n = btrcTelCaptureSelfPcs(pcs, BTRC_TEL_MAX_STACK_FRAMES);
+	}
 
 	BtrcHitchSample sample;
 	memset(&sample, 0, sizeof(sample));
@@ -644,10 +735,16 @@ static void btrcTelCaptureHitchSample(double durationMs) {
 	}
 
 	pthread_mutex_lock(&gTel.lock);
-	gTel.hitchSamples[gTel.hitchSampleWrite] = sample;
-	gTel.hitchSampleWrite = (gTel.hitchSampleWrite + 1u) % BTRC_TEL_MAX_HITCH_SAMPLES;
-	if (gTel.hitchSampleCount < BTRC_TEL_MAX_HITCH_SAMPLES) {
-		gTel.hitchSampleCount++;
+	if (gTel.startNs == startNs) {
+		gTel.hitchSamples[gTel.hitchSampleWrite] = sample;
+		gTel.hitchSampleWrite = (gTel.hitchSampleWrite + 1u) % BTRC_TEL_MAX_HITCH_SAMPLES;
+		if (gTel.hitchSampleCount < BTRC_TEL_MAX_HITCH_SAMPLES) {
+			gTel.hitchSampleCount++;
+		}
+	}
+	gTel.hitchSamplesInFlight--;
+	if (gTel.hitchSamplesInFlight == 0) {
+		pthread_cond_broadcast(&gTel.sampleDoneCond);
 	}
 	pthread_mutex_unlock(&gTel.lock);
 }
@@ -685,10 +782,11 @@ static void* btrcTelWatchdogMain(void* unused) {
 		}
 
 		pthread_mutex_lock(&gTel.lock);
-		if (!gTel.stopRequested) {
+		if (!gTel.stopRequested && !gTel.pingNowRequested) {
 			pthread_cond_timedwait(&gTel.stopCond, &gTel.lock, &ts);
 		}
 		bool shouldStop = gTel.stopRequested;
+		gTel.pingNowRequested = false;
 		pthread_mutex_unlock(&gTel.lock);
 		if (shouldStop) {
 			break;
@@ -717,9 +815,13 @@ static void* btrcTelWatchdogMain(void* unused) {
 				pthread_mutex_lock(&gTel.lock);
 				btrcTelRecordCompletedHitchLocked(delayMs);
 				pthread_mutex_unlock(&gTel.lock);
+				if (delayMs >= 100.0 && atomic_load_explicit(&gTel.hitchSampled, memory_order_acquire) == 0) {
+					btrcTelCaptureHitchSample(delayMs, seq, true);
+				}
 				atomic_store_explicit(&gTel.pingInFlight, 0, memory_order_release);
 			});
 		} else {
+			uint64_t curSeq = atomic_load_explicit(&gTel.pingSeq, memory_order_acquire);
 			uint64_t sentNs = atomic_load_explicit(&gTel.pingSentNs, memory_order_acquire);
 			double elapsedMs = nowNs >= sentNs ? (double)(nowNs - sentNs) / 1e6 : 0.0;
 			pthread_mutex_lock(&gTel.lock);
@@ -728,8 +830,11 @@ static void* btrcTelWatchdogMain(void* unused) {
 			}
 			pthread_mutex_unlock(&gTel.lock);
 
-			if (elapsedMs >= 100.0 && atomic_exchange_explicit(&gTel.hitchSampled, 1, memory_order_acq_rel) == 0) {
-				btrcTelCaptureHitchSample(elapsedMs);
+			if (elapsedMs >= 50.0 && elapsedMs < 100.0) {
+				btrcTelCaptureEarlyPcs(curSeq);
+			}
+			if (elapsedMs >= 100.0 && atomic_load_explicit(&gTel.hitchSampled, memory_order_acquire) == 0) {
+				btrcTelCaptureHitchSample(elapsedMs, curSeq, false);
 			}
 		}
 	}
@@ -862,6 +967,8 @@ void btrcTelemetryReset(void) {
 	gTel.maxHitchMs = 0.0;
 	gTel.hitchSampleCount = 0u;
 	gTel.hitchSampleWrite = 0u;
+	gTel.earlySampleSeq = 0ULL;
+	gTel.earlySampleCount = 0u;
 	gTel.presentCount = 0u;
 	gTel.presentWrite = 0u;
 	gTel.lastPresentedSec = 0.0;
@@ -879,6 +986,8 @@ void btrcTelemetryReset(void) {
 	atomic_fetch_add_explicit(&gTel.pingSeq, 1ULL, memory_order_acq_rel);
 	atomic_store_explicit(&gTel.hitchSampled, 0, memory_order_relaxed);
 	gTel.displayRefreshHz = btrcTelQueryDisplayRefreshHz();
+	gTel.pingNowRequested = true;
+	pthread_cond_signal(&gTel.stopCond);
 	pthread_mutex_unlock(&gTel.lock);
 }
 
@@ -994,7 +1103,29 @@ BtrcTelemetryBuffer* btrcTelemetrySnapshotJson(void) {
 
 	double refreshHz = btrcTelQueryDisplayRefreshHz();
 
+	/* If a >= 100 ms freeze is already active when the snapshot runs, ensure a
+	 * sample is captured before reading hitchSamples. */
+	double prePendingMs = btrcTelLivePendingHitchMs();
+	if (prePendingMs >= 100.0 && atomic_load_explicit(&gTel.hitchSampled, memory_order_acquire) == 0) {
+		uint64_t curSeq = atomic_load_explicit(&gTel.pingSeq, memory_order_acquire);
+		btrcTelCaptureHitchSample(prePendingMs, curSeq, [NSThread isMainThread] ? true : false);
+	}
+
 	pthread_mutex_lock(&gTel.lock);
+	if (gTel.hitchSamplesInFlight > 0) {
+		struct timespec waitTs;
+		clock_gettime(CLOCK_REALTIME, &waitTs);
+		waitTs.tv_nsec += 250000000L;
+		if (waitTs.tv_nsec >= 1000000000L) {
+			waitTs.tv_sec += 1;
+			waitTs.tv_nsec -= 1000000000L;
+		}
+		while (gTel.hitchSamplesInFlight > 0) {
+			if (pthread_cond_timedwait(&gTel.sampleDoneCond, &gTel.lock, &waitTs) == ETIMEDOUT) {
+				break;
+			}
+		}
+	}
 	if (refreshHz > 0.0) {
 		gTel.displayRefreshHz = refreshHz;
 	}
