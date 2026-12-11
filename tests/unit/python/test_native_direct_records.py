@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
-from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, _HeaderNames
+from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, _DirectRecords, _HeaderNames
 from tests.harness.toolchains import RUN_TIMEOUT, host_c_compiler
 
 
@@ -417,3 +417,20 @@ def test_receipt_provider_records_and_invalidates(private_directory, monkeypatch
     (early / "choice.h").write_text("#define VALUE 43\n")
     fourth, report = build()
     assert fourth == "43\n" and report.direct_hits == 0
+
+
+def test_search_list_probe_keeps_the_source_language(tmp_path):
+    seen = []
+
+    def run(command, **kwargs):
+        seen.append(command)
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    records = _DirectRecords(tmp_path, "host", lambda path: "")
+    for name, flags in (("unit.cpp", []), ("unit.c", ["-xc"]), ("unit.inc", [])):
+        source = tmp_path / name
+        records._search(run, ["cc", *flags, "-c", str(source), "-o", "unit.o"], source)
+    assert seen == [
+        ["cc", "-x", "c++", os.devnull, "-E", "-v", "-o", os.devnull],
+        ["cc", "-xc", os.devnull, "-E", "-v", "-o", os.devnull],
+    ], "a source whose language the driver would guess from its name gets no record"

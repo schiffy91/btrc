@@ -4530,6 +4530,16 @@ class _DirectRecords:
     """
 
     SCHEMA = 1
+    _LANGUAGES: ClassVar[Mapping[str, str]] = MappingProxyType(
+        {
+            ".c": "c",
+            ".cc": "c++",
+            ".cpp": "c++",
+            ".cxx": "c++",
+            ".m": "objective-c",
+            ".mm": "objective-c++",
+        }
+    )
     # Coarse file system clocks (a Linux tick, a FAT second) may stamp a
     # change made just after the build started with an earlier time.
     SLACK_NS = 2_000_000_000
@@ -4687,7 +4697,21 @@ class _DirectRecords:
         """The driver's header search list for `command`, with every directory
         it ignored because it did not exist."""
         arguments = _PreprocessingReceipts._arguments(command)
-        shape = tuple(os.devnull if argument == str(source) else argument for argument in arguments)
+        # The search list depends on the language, which the driver infers
+        # from the source's name unless `-x` gives it: /dev/null has none.
+        explicit = any(argument.startswith("-x") for argument in arguments)
+        language = None if explicit else self._LANGUAGES.get(source.suffix)
+        if not explicit and language is None:
+            return None
+        shape = tuple(
+            part
+            for argument in arguments
+            for part in (
+                ((os.devnull,) if language is None else ("-x", language, os.devnull))
+                if argument == str(source)
+                else (argument,)
+            )
+        )
         with self._lock:
             if (command[0], *shape) in self._searches:
                 return self._searches[(command[0], *shape)]
