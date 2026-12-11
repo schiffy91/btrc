@@ -1,0 +1,9 @@
+PASS: a million rows build 12 rows, 27 elements a frame once measured, 49 at most
+PASS: scrolling to row 500000 puts it at the top
+PASS: three wheel notches glide 120 points and stop
+PASS: rows inserted above keep the visible row in place
+PASS: a grid of 100000 cells lays out 4 columns and builds 6 rows
+PASS: a lazy panel of 100 blocks builds the 2 it shows, measures them and estimates the rest
+PASS: section headers pin, and collapsing a section above keeps the visible row in place
+PASS: a fling coasts farthest with Apple's feel, then Android's, then desktop's, and every overscroll settles exactly at 0
+PASS: extents find offsets and rows among a million in logarithmic time

@@ -9,9 +9,10 @@
 //! nothing did. Input handlers call `wake()` after they change what is
 //! shown.
 //!
-//! Time comes from `FrameClock`, which reads the monotonic clock or, in
-//! tests, a time the test sets, so animations can be stepped
-//! deterministically without a display link.
+//! Time comes from `FrameClock`, which reads the monotonic clock, follows
+//! display frames' presentation times through `display`, or holds a time a
+//! test sets, so animations can be stepped deterministically without a
+//! display link.
 //!
 //! @example
 //!     import Library.UI.Interaction.MotionDriver;
@@ -27,6 +28,7 @@
 
 import Library.Core.Time.Timer;
 import Library.UI.Interaction.InterfacePreferences;
+import Library.UI.Native.IWindow;
 import Library.UI.Render.UISurface;
 
 /// Seconds on a monotonic clock, or on a clock a test controls.
@@ -79,6 +81,18 @@ class FrameClock {
 	/// Follows the monotonic clock again.
 	@alloc(none)
 	public void follow() { self._manual = false; }
+
+	/// Sets the time to a display frame's predicted presentation time, so
+	/// animations show where they will be when the frame reaches the
+	/// screen. A surface's display frames, or a test's injected ones, call
+	/// this before building; time then holds until the next frame.
+	///
+	/// @param event the display frame
+	@alloc(none)
+	public void display(DisplayFrameEvent event) {
+		unsigned long long at = event.targetTimestampNs != 0ULL ? event.targetTimestampNs : event.timestampNs;
+		self.setTime((double)at / 1000000000.0);
+	}
 }
 
 /// One surface's animation clock and frame requests.
