@@ -4,7 +4,7 @@
  * src/runtime/gpu/btrc_gpu_driver.h, and consumes WGSL payloads. It binds the
  * browser's `navigator.gpu` with EM_JS, the way the Web providers of
  * Library.UI.Native and Library.Media.Audio bind their browser APIs, and
- * links nothing but Emscripten's own runtime: no `webgpu.h`, no Dawn.
+ * links nothing but Emscripten's own runtime: no WebGPU C header, no Dawn.
  *
  * Shape. Each C object holds the index of a JavaScript record in
  * `Module.btrcGpu.objects`; the record holds the browser object. The C side
