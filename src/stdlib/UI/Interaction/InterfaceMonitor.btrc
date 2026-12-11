@@ -1,0 +1,108 @@
+//! Reads the platform's interface preferences (reduced motion, text size
+//! and layout direction) and reports when they change.
+//!
+//! `current()` is the latest reading. `subscribe` starts observing; `poll`,
+//! called from a short repeating UI timer or once per frame, delivers each
+//! change once to every observer. `MotionDriver` is an observer, so
+//! `monitor.subscribe(driver)` makes springs and scrolling settle at once
+//! while the user asks for reduced motion.
+//!
+//! Where the readings come from:
+//!
+//! - macOS: `NSWorkspace.accessibilityDisplayShouldReduceMotion`, the body
+//!   text style's size over 13 points (macOS has no system text size, so
+//!   this stays 1), and `NSApplication.userInterfaceLayoutDirection`.
+//! - Linux: the desktop portal's GNOME `enable-animations` and
+//!   `text-scaling-factor` and KDE `AnimationDurationFactor`, and the
+//!   locale's language for the direction.
+//! - Windows: `SPI_GETCLIENTAREAANIMATION`, the Accessibility
+//!   `TextScaleFactor`, and the display language's reading layout.
+//! - iOS and iPadOS: `UIAccessibilityIsReduceMotionEnabled`, the preferred
+//!   content size category, and the application's layout direction.
+//!
+//! Android and Web have no provider, so importing this module for them is
+//! a compile error; build `InterfacePreferences` readings of your own there.
+//!
+//! @platform macos full Reduced motion and direction; the text scale is
+//! always 1 because macOS has no system text size for applications.
+//! @platform linux full Through the desktop portal (GNOME and KDE keys) and
+//! the locale.
+//! @platform windows full Polled from the system parameters, the registry
+//! and the display language.
+//! @platform ios full Polled from UIKit.
+//! @platform android unsupported No provider yet.
+//! @platform web unsupported No provider yet: `prefers-reduced-motion` is
+//! not read.
+//!
+//! @example
+//!     import Library.UI.Interaction.InterfaceMonitor;
+//!     import Library.UI.Interaction.InterfacePreferences;
+//!
+//!     var monitor = InterfaceMonitor();
+//!     if (monitor.current().fontScale <= 0.0) { return 1; }
+//!     monitor.close();
+
+import Library.Core.Collections.Vector;
+import Library.UI.Interaction.InterfacePreferences;
+
+/// Follows the platform's interface preferences.
+class InterfaceMonitor implements IInterfaceObserver {
+	private PlatformInterface _platform;
+	private InterfacePreferences _last;
+	private Vector<IInterfaceObserver> _observers = [];
+	private bool _started = false;
+
+	/// Takes the first reading. Nothing is observed until `subscribe`.
+	public InterfaceMonitor() {
+		self._platform = PlatformInterface();
+		self._last = self._platform.read();
+	}
+
+	/// The platform API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return PlatformInterface.source(); }
+
+	/// The latest reading.
+	///
+	/// @returns the reading
+	public InterfacePreferences current() { return self._last; }
+
+	/// Reads the preferences now and tells the observers when they changed.
+	///
+	/// @returns the reading
+	public InterfacePreferences refresh() {
+		self.interfaceChanged(self._platform.read());
+		return self._last;
+	}
+
+	/// Adds an observer and starts observing the platform.
+	///
+	/// @param observer who hears changes
+	public void subscribe(IInterfaceObserver observer) {
+		self._observers.push(observer);
+		if (!self._started) {
+			self._started = true;
+			self._platform.start(self);
+		}
+	}
+
+	/// Delivers changes that waited for the UI thread. Does not wait.
+	public void poll() { self._platform.poll(); }
+
+	/// Receives a reading and passes it on when it differs from the last.
+	///
+	/// @param preferences the reading
+	public void interfaceChanged(InterfacePreferences preferences) {
+		if (preferences.same(self._last)) { return; }
+		self._last = preferences.copy();
+		for observer in self._observers { observer.interfaceChanged(preferences); }
+	}
+
+	/// Stops observing and forgets the observers.
+	public void close() {
+		self._platform.stop();
+		self._observers.clear();
+		self._started = false;
+	}
+}

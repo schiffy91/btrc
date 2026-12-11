@@ -3,13 +3,116 @@ manifest-version = 1
 [package]
 name = "btrc_stdlib_ui_interaction"
 exports = [
+	"DragAndDrop",
+	"FocusScope",
+	"GestureArbiter",
+	"InterfaceMonitor",
+	"InterfacePreferences",
 	"LayoutMotion",
 	"MotionDriver",
 	"Spring",
+	"UndoManager",
 ]
 
 [dependencies]
 core = { path = "../../Core" }
+interop_dbus = { path = "../../Interop/DBus" }
+system_platform = { path = "../../System/Platform" }
 ui_layout = { path = "../Layout" }
 ui_native = { path = "../Native" }
 ui_render = { path = "../Render" }
+
+[[package.providers]]
+module = "InterfaceMonitor"
+implementation = "MacOS.InterfaceProvider"
+os = ["macos"]
+
+[[package.providers]]
+module = "InterfaceMonitor"
+implementation = "Linux.InterfaceProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "InterfaceMonitor"
+implementation = "Windows.InterfaceProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "InterfaceMonitor"
+implementation = "IOS.InterfaceProvider"
+os = ["ios"]
+
+[[native.bindings]]
+module = "MacOS.InterfaceProvider"
+header = "MacOS/Interface.h"
+language = "objective-c"
+standard = "c11"
+symbols = ["+[BtrcInterfacePreferences reducedMotion]", "+[BtrcInterfacePreferences fontScale]", "+[BtrcInterfacePreferences rightToLeft]"]
+os = ["macos"]
+
+[[native.sources]]
+path = "MacOS/Interface.m"
+language = "objective-c"
+standard = "c11"
+modules = ["MacOS.InterfaceProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "AppKit"
+modules = ["MacOS.InterfaceProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["MacOS.InterfaceProvider"]
+os = ["macos"]
+
+[[native.bindings]]
+module = "Windows.InterfaceProvider"
+header = "Windows/Interface.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWindowsInterfaceReducedMotion", "btrcWindowsInterfaceFontScale", "btrcWindowsInterfaceRightToLeft"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Interface.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.InterfaceProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "advapi32"
+modules = ["Windows.InterfaceProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "user32"
+modules = ["Windows.InterfaceProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "IOS.InterfaceProvider"
+header = "IOS/Interface.h"
+language = "objective-c"
+standard = "c11"
+symbols = ["+[BtrcIOSInterfacePreferences reducedMotion]", "+[BtrcIOSInterfacePreferences fontScale]", "+[BtrcIOSInterfacePreferences rightToLeft]"]
+os = ["ios"]
+
+[[native.sources]]
+path = "IOS/Interface.m"
+language = "objective-c"
+standard = "c11"
+modules = ["IOS.InterfaceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "UIKit"
+modules = ["IOS.InterfaceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["IOS.InterfaceProvider"]
+os = ["ios"]

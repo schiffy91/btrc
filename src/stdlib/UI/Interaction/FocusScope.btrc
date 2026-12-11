@@ -1,0 +1,513 @@
+//! Keyboard focus for drawn elements: tab order, modal traps, arrow-key
+//! groups and the focus ring.
+//!
+//! Each frame the content names its focusable elements in tree order with
+//! `add`, between `beginFrame` and `endFrame`. Tab and Shift-Tab move
+//! through them in that order. Elements named between `beginGroup` and
+//! `endGroup` form a `KeyboardGroup`: the group is one Tab stop (Tab lands
+//! on the member focused last) and the arrow keys move inside it. Elements
+//! named between `beginTrap` and `endTrap` belong to a `FocusTrap`: while a
+//! trap is in the frame, Tab cycles only inside the innermost one, its
+//! first element takes focus when it appears, and the element focused
+//! before it gets focus back when it goes.
+//!
+//! When the focused element leaves the frame, focus moves to the element
+//! that followed it in tab order, so focus is never left on nothing while
+//! something can hold it. `recordRing` draws the ring around the focused
+//! element while focus was last moved by the keyboard, springing between
+//! elements.
+//!
+//! @example
+//!     import Library.UI.Interaction.FocusScope;
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout.UIId;
+//!     import Library.UI.Native.App;
+//!
+//!     var focus = FocusScope(MotionDriver());
+//!     var none = AppKeyModifiers(false, false, false, false);
+//!     focus.beginFrame();
+//!     focus.add(UIIds.of("name"));
+//!     focus.add(UIIds.of("email"));
+//!     focus.endFrame();
+//!     focus.key(AppKeyboardEvent(APP_KEY_PRESSED, APP_KEY_TAB, none));
+//!     focus.key(AppKeyboardEvent(APP_KEY_PRESSED, APP_KEY_TAB, none));
+//!     if (!UIIds.same(focus.focused, UIIds.of("email")) || !focus.isVisible) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Interaction.Spring;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+
+/// Which arrow keys move focus inside a `KeyboardGroup`.
+enum KeyboardGroupAxis {
+	/// Left and Right, as in a toolbar or a tab bar.
+	KEYBOARD_GROUP_HORIZONTAL,
+	/// Up and Down, as in a menu or a list.
+	KEYBOARD_GROUP_VERTICAL,
+	/// All four, over rows of `columns` members.
+	KEYBOARD_GROUP_GRID
+};
+
+/// Members that share one Tab stop and are moved between with the arrow
+/// keys. Keep one per group across frames: it remembers the member focused
+/// last.
+class KeyboardGroup {
+	/// The group's identity.
+	public UIId id;
+	/// Which arrows move focus.
+	public KeyboardGroupAxis axis;
+	/// Members per row for `KEYBOARD_GROUP_GRID`.
+	public int columns = 1;
+	/// Whether moving past the last member goes to the first.
+	public bool wraps = false;
+	/// Whether Left and Right are swapped, for right-to-left layouts.
+	public bool mirrored = false;
+	/// The member focused last, which Tab returns to.
+	public UIId last;
+
+	/// A group.
+	///
+	/// @param id its identity
+	/// @param axis which arrows move focus
+	public KeyboardGroup(UIId id, KeyboardGroupAxis axis = KEYBOARD_GROUP_HORIZONTAL) {
+		self.id = id;
+		self.axis = axis;
+		self.last = UIIds.none();
+	}
+}
+
+/// A modal region that keeps Tab inside it while it is shown. Keep one per
+/// region across frames.
+class FocusTrap {
+	/// The trap's identity.
+	public UIId id;
+	/// Whether Escape inside the trap sets `escaped`.
+	public bool closesOnEscape = true;
+	/// Set when Escape was pressed inside the trap; the content closes the
+	/// region and clears it.
+	public bool escaped = false;
+	/// The element focused before the trap appeared.
+	public UIId restore;
+
+	/// A trap.
+	///
+	/// @param id its identity
+	public FocusTrap(UIId id) {
+		self.id = id;
+		self.restore = UIIds.none();
+	}
+}
+
+/// One surface's keyboard focus.
+class FocusScope {
+	private MotionDriver _driver;
+	private Vector<UIId> _stops = [];
+	private Vector<int> _groupOf = [];
+	private Vector<int> _trapOf = [];
+	private Vector<KeyboardGroup> _groups = [];
+	private Vector<FocusTrap> _traps = [];
+	private Vector<int> _groupStack = [];
+	private Vector<int> _trapStack = [];
+	private Vector<UIId> _lastStops = [];
+	private FocusTrap? _activeTrap = null;
+	private UIId _focused;
+	private bool _visible = false;
+	private bool _building = false;
+	private int _changes = 0;
+	private SpringValue _ringX;
+	private SpringValue _ringY;
+	private SpringValue _ringWidth;
+	private SpringValue _ringHeight;
+	private bool _ringShown = false;
+	private UIId _ringFor;
+	private double _ringTime = 0.0;
+	/// How the ring moves between elements.
+	public SpringCurve ringCurve;
+
+	/// Focus on nothing.
+	///
+	/// @param driver the clock for the ring and the frames a focus change
+	/// needs
+	public FocusScope(MotionDriver driver) {
+		self._driver = driver;
+		self._focused = UIIds.none();
+		self._ringFor = UIIds.none();
+		self._ringX = Springs.at(0.0);
+		self._ringY = Springs.at(0.0);
+		self._ringWidth = Springs.at(0.0);
+		self._ringHeight = Springs.at(0.0);
+		self.ringCurve = SpringCurves.of(0.2, 1.0, 0.05);
+		self._stops.reserve(64);
+		self._groupOf.reserve(64);
+		self._trapOf.reserve(64);
+		self._lastStops.reserve(64);
+	}
+
+	/// The focused element, or `UIIds.none()`.
+	public UIId focused {
+		get { return self._focused; }
+	}
+
+	/// Whether focus was last moved by the keyboard, so the ring shows.
+	public bool isVisible {
+		get { return self._visible; }
+	}
+
+	/// How many times focus has moved, for observers that poll.
+	public int changes {
+		get { return self._changes; }
+	}
+
+	/// The innermost trap in the last frame, or null.
+	public FocusTrap? activeTrap {
+		get { return self._activeTrap; }
+	}
+
+	/// Starts naming this frame's focusable elements.
+	public void beginFrame() {
+		self._stops.clear();
+		self._groupOf.clear();
+		self._trapOf.clear();
+		self._groups.clear();
+		self._traps.clear();
+		self._groupStack.clear();
+		self._trapStack.clear();
+		self._building = true;
+	}
+
+	/// Names a focusable element, in tab order.
+	///
+	/// @param id the element
+	public void add(UIId id) {
+		if (!self._building) { throw "FocusScope: add between beginFrame and endFrame"; }
+		self._stops.push(id);
+		self._groupOf.push(self._groupStack.length > 0 ? self._groupStack.get(self._groupStack.length - 1) : -1);
+		self._trapOf.push(self._trapStack.length > 0 ? self._trapStack.get(self._trapStack.length - 1) : -1);
+	}
+
+	/// Starts a group: the elements named until `endGroup` share one Tab
+	/// stop and the arrow keys move between them.
+	///
+	/// @param group the group
+	public void beginGroup(KeyboardGroup group) {
+		self._groups.push(group);
+		self._groupStack.push(self._groups.length - 1);
+	}
+
+	/// Ends the group `beginGroup` started.
+	public void endGroup() {
+		if (self._groupStack.length == 0) { throw "FocusScope: endGroup without beginGroup"; }
+		self._groupStack.pop();
+	}
+
+	/// Starts a trap: while it is in the frame, Tab stays among the
+	/// elements named until `endTrap`.
+	///
+	/// @param trap the trap
+	public void beginTrap(FocusTrap trap) {
+		self._traps.push(trap);
+		self._trapStack.push(self._traps.length - 1);
+	}
+
+	/// Ends the trap `beginTrap` started.
+	public void endTrap() {
+		if (self._trapStack.length == 0) { throw "FocusScope: endTrap without beginTrap"; }
+		self._trapStack.pop();
+	}
+
+	/// Ends the frame's naming: settles traps that appeared or went, and
+	/// moves focus off an element that left the frame.
+	public void endFrame() {
+		if (self._groupStack.length > 0 || self._trapStack.length > 0) { throw "FocusScope: a group or trap was left open"; }
+		self._building = false;
+		FocusTrap? previous = self._activeTrap;
+		FocusTrap? active = self._traps.length > 0 ? self._traps.get(self._traps.length - 1) : null;
+		self._activeTrap = active;
+		if (active != null && active != previous) {
+			active.restore = self._focused;
+			active.escaped = false;
+			int first = self.firstIn(self._traps.length - 1);
+			if (first >= 0) { self.moveTo(self._stops.get(first), self._visible); }
+		} else if (active == null && previous != null) {
+			UIId restore = previous.restore;
+			if (self.indexOf(restore) >= 0) {
+				self.moveTo(restore, self._visible);
+			} else {
+				self.leave();
+			}
+		}
+		if (!UIIds.isNone(self._focused) && self.indexOf(self._focused) < 0) { self.leave(); }
+		self._lastStops.clear();
+		for (int index = 0; index < self._stops.length; index++) { self._lastStops.push(self._stops.get(index)); }
+	}
+
+	/* Focus left the frame: take the element after it in last frame's
+	 * order that is still here, or the last one before it, or nothing. */
+	private void leave() {
+		int was = -1;
+		for (int index = 0; index < self._lastStops.length; index++) {
+			if (UIIds.same(self._lastStops.get(index), self._focused)) { was = index; }
+		}
+		if (was >= 0) {
+			for (int index = was + 1; index < self._lastStops.length; index++) {
+				if (self.isReachable(self._lastStops.get(index))) {
+					self.moveTo(self._lastStops.get(index), self._visible);
+					return;
+				}
+			}
+			for (int index = was - 1; index >= 0; index--) {
+				if (self.isReachable(self._lastStops.get(index))) {
+					self.moveTo(self._lastStops.get(index), self._visible);
+					return;
+				}
+			}
+		}
+		int first = self.firstIn(self._traps.length - 1);
+		self.moveTo(first >= 0 ? self._stops.get(first) : UIIds.none(), self._visible);
+	}
+
+	private bool isReachable(UIId id) {
+		int index = self.indexOf(id);
+		return index >= 0 && self.inActiveTrap(index);
+	}
+
+	private int indexOf(UIId id) {
+		if (UIIds.isNone(id)) { return -1; }
+		for (int index = 0; index < self._stops.length; index++) {
+			if (UIIds.same(self._stops.get(index), id)) { return index; }
+		}
+		return -1;
+	}
+
+	/* Whether stop `index` is inside the innermost trap, or there is none. */
+	private bool inActiveTrap(int index) {
+		if (self._traps.length == 0) { return true; }
+		int innermost = self._traps.length - 1;
+		int trap = self._trapOf.get(index);
+		return trap == innermost;
+	}
+
+	private int firstIn(int trap) {
+		for (int index = 0; index < self._stops.length; index++) {
+			if (trap < 0 || self._trapOf.get(index) == trap) { return index; }
+		}
+		return -1;
+	}
+
+	private void moveTo(UIId id, bool visible) {
+		bool changed = !UIIds.same(id, self._focused);
+		self._focused = id;
+		self._visible = visible && !UIIds.isNone(id);
+		int index = self.indexOf(id);
+		if (index >= 0) {
+			int group = self._groupOf.get(index);
+			if (group >= 0) { self._groups.get(group).last = id; }
+		}
+		if (changed) {
+			self._changes++;
+			self._driver.wake();
+		}
+	}
+
+	/// Moves focus to an element; it need not be named this frame yet.
+	///
+	/// @param id the element, or `UIIds.none()` to clear focus
+	/// @param visible whether the ring shows, as after keyboard navigation
+	public void focus(UIId id, bool visible = true) { self.moveTo(id, visible); }
+
+	/* The Tab sequence: one stop per group (its remembered member or its
+	 * first), only inside the innermost trap. */
+	private bool isTabStop(int index) {
+		if (!self.inActiveTrap(index)) { return false; }
+		int group = self._groupOf.get(index);
+		if (group < 0) { return true; }
+		var owner = self._groups.get(group);
+		int remembered = self.indexOf(owner.last);
+		if (remembered >= 0 && self._groupOf.get(remembered) == group) { return remembered == index; }
+		for (int other = 0; other < index; other++) {
+			if (self._groupOf.get(other) == group) { return false; }
+		}
+		return true;
+	}
+
+	/* The stop that stands for the focused element in the Tab sequence. */
+	private int tabPosition() {
+		int index = self.indexOf(self._focused);
+		if (index < 0) { return -1; }
+		int group = self._groupOf.get(index);
+		if (group < 0) { return index; }
+		for (int other = 0; other < self._stops.length; other++) {
+			if (self._groupOf.get(other) == group && self.isTabStop(other)) { return other; }
+		}
+		return index;
+	}
+
+	/// Moves focus to the next or previous Tab stop, wrapping at either end.
+	///
+	/// @param backward true for Shift-Tab
+	/// @returns true when focus moved
+	public bool tab(bool backward) {
+		int count = self._stops.length;
+		if (count == 0) { return false; }
+		int start = self.tabPosition();
+		int step = backward ? -1 : 1;
+		int index = start;
+		for (int tries = 0; tries < count; tries++) {
+			if (index < 0) {
+				index = backward ? count - 1 : 0;
+			} else {
+				index = (index + step + count) % count;
+			}
+			if (self.isTabStop(index)) {
+				self.moveTo(self._stops.get(index), true);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Moves focus inside the focused element's group by an arrow key, or
+	/// to its first or last member by Home or End.
+	///
+	/// @param key the key
+	/// @returns true when the key belongs to the group's axis
+	public bool arrow(AppKeyCode key) {
+		int index = self.indexOf(self._focused);
+		if (index < 0) { return false; }
+		int group = self._groupOf.get(index);
+		if (group < 0) { return false; }
+		var owner = self._groups.get(group);
+		Vector<int> members = [];
+		int position = 0;
+		for (int other = 0; other < self._stops.length; other++) {
+			if (self._groupOf.get(other) != group) { continue; }
+			if (other == index) { position = members.length; }
+			members.push(other);
+		}
+		int forward = owner.mirrored ? -1 : 1;
+		int step = 0;
+		bool horizontal = owner.axis != KEYBOARD_GROUP_VERTICAL;
+		bool vertical = owner.axis != KEYBOARD_GROUP_HORIZONTAL;
+		int rowStep = owner.axis == KEYBOARD_GROUP_GRID ? (owner.columns > 0 ? owner.columns : 1) : 1;
+		if (key == APP_KEY_RIGHT && horizontal) {
+			step = forward;
+		} else if (key == APP_KEY_LEFT && horizontal) {
+			step = -forward;
+		} else if (key == APP_KEY_DOWN && vertical) {
+			step = rowStep;
+		} else if (key == APP_KEY_UP && vertical) {
+			step = -rowStep;
+		} else if (key == APP_KEY_HOME) {
+			step = -position;
+		} else if (key == APP_KEY_END) {
+			step = members.length - 1 - position;
+		} else {
+			return false;
+		}
+		int next = position + step;
+		if (next < 0 || next >= members.length) {
+			if (!owner.wraps || key == APP_KEY_HOME || key == APP_KEY_END) { return true; }
+			next = (next % members.length + members.length) % members.length;
+		}
+		self.moveTo(self._stops.get(members.get(next)), true);
+		return true;
+	}
+
+	/// Handles Tab, Shift-Tab, the arrows inside a group, and Escape inside
+	/// a trap.
+	///
+	/// @param event the key event
+	/// @returns true when the key moved focus or closed a trap
+	public bool key(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_RELEASED) { return false; }
+		if (event.key == APP_KEY_TAB && !event.modifiers.control && !event.modifiers.command && !event.modifiers.alt) { return self.tab(event.modifiers.shift); }
+		if (event.key == APP_KEY_ESCAPE) {
+			var trap = self._activeTrap;
+			if (trap != null && trap.closesOnEscape) {
+				trap.escaped = true;
+				self._driver.wake();
+				return true;
+			}
+			return false;
+		}
+		return self.arrow(event.key);
+	}
+
+	/// Focuses the focusable element a press landed in, without the ring:
+	/// the target itself or its nearest focusable ancestor.
+	///
+	/// @param layout the solved arena
+	/// @param target the element under the press
+	/// @returns true when an element took focus
+	public bool press(UILayoutArena layout, UIId target) {
+		int element = layout.find(target);
+		while (element >= 0) {
+			UIId id = layout.idAt(element);
+			int index = self.indexOf(id);
+			if (index >= 0 && self.inActiveTrap(index)) {
+				self.moveTo(id, false);
+				return true;
+			}
+			element = layout.parentOf(element);
+		}
+		return false;
+	}
+
+	/// Draws the focus ring around the focused element, `inset` points
+	/// outside its box, springing from the element focused before.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param color the ring colour
+	/// @param width the ring's line width in points
+	/// @param radius the ring's corner radius
+	/// @param inset how far outside the element the ring sits
+	/// @param z the ring's draw order
+	/// @returns true when a ring was drawn
+	public bool recordRing(UILayoutArena layout, UIRenderCommandBuffer commands, Float4 color, float width = 2.0f, float radius = 6.0f, float inset = 3.0f, int z = 1000000) {
+		int element = layout.find(self._focused);
+		if (!self._visible || element < 0) {
+			self._ringShown = false;
+			return false;
+		}
+		BoundingBox box = layout.box(element);
+		double x = (double)(box.x - inset);
+		double y = (double)(box.y - inset);
+		double w = (double)(box.width + inset * 2.0f);
+		double h = (double)(box.height + inset * 2.0f);
+		double now = self._driver.now;
+		if (!self._ringShown || self._driver.reducedMotion) {
+			self._ringX = Springs.at(x);
+			self._ringY = Springs.at(y);
+			self._ringWidth = Springs.at(w);
+			self._ringHeight = Springs.at(h);
+		} else {
+			double elapsed = now - self._ringTime;
+			self._ringX = Springs.advance(Springs.retarget(self._ringX, x), self.ringCurve, elapsed);
+			self._ringY = Springs.advance(Springs.retarget(self._ringY, y), self.ringCurve, elapsed);
+			self._ringWidth = Springs.advance(Springs.retarget(self._ringWidth, w), self.ringCurve, elapsed);
+			self._ringHeight = Springs.advance(Springs.retarget(self._ringHeight, h), self.ringCurve, elapsed);
+		}
+		self._ringTime = now;
+		self._ringShown = true;
+		self._ringFor = self._focused;
+		if (!(self._ringX.resting && self._ringY.resting && self._ringWidth.resting && self._ringHeight.resting)) { self._driver.keepRunning(); }
+		commands.border(BoundingBoxes.of((float)self._ringX.position, (float)self._ringY.position, (float)self._ringWidth.position, (float)self._ringHeight.position), color, width, radius, z);
+		return true;
+	}
+
+	/// How many focusable elements the last frame named.
+	public int length {
+		get { return self._stops.length; }
+	}
+
+	/// The focusable element at a position in tab order.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns its identity
+	public UIId stop(int index) { return self._stops.get(index); }
+}

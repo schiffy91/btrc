@@ -26,6 +26,7 @@
 //!     if (driver.isRunning || driver.now != 1.5) { return 1; }
 
 import Library.Core.Time.Timer;
+import Library.UI.Interaction.InterfacePreferences;
 import Library.UI.Render.UISurface;
 
 /// Seconds on a monotonic clock, or on a clock a test controls.
@@ -81,7 +82,7 @@ class FrameClock {
 }
 
 /// One surface's animation clock and frame requests.
-class MotionDriver {
+class MotionDriver implements IInterfaceObserver {
 	private UISurface? _surface = null;
 	private bool _running = false;
 	private double _now = 0.0;
@@ -89,8 +90,8 @@ class MotionDriver {
 	/// The clock every animation on the surface reads.
 	public FrameClock clock;
 	/// Whether animations should jump to their end instead of moving, as
-	/// the platform's reduced-motion setting asks. `InterfacePreferences`
-	/// sets it; tests set it directly.
+	/// the platform's reduced-motion setting asks. `interfaceChanged` sets
+	/// it from a reading; tests set it directly.
 	public bool reducedMotion = false;
 
 	/// A driver with no surface, for headless use and tests.
@@ -153,5 +154,14 @@ class MotionDriver {
 	public void wake() {
 		var surface = self._surface;
 		if (surface != null) { surface.invalidate(); }
+	}
+
+	/// Follows a new reading of the interface preferences: reduced motion
+	/// makes every animation on the driver settle at once.
+	///
+	/// @param preferences the reading
+	public void interfaceChanged(InterfacePreferences preferences) {
+		self.reducedMotion = preferences.reducedMotion;
+		self.wake();
 	}
 }

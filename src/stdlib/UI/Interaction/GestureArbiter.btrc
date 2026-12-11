@@ -1,0 +1,468 @@
+//! Recognizes taps, double taps, long presses, drags, pinches, scrolls and
+//! hovers on drawn elements, and decides which one a pointer sequence
+//! belongs to.
+//!
+//! The content names its recognizers each frame with `on(id, kind,
+//! handler)` while building. A press collects the recognizers of the
+//! element under it and of its ancestors, innermost first. Then:
+//!
+//! 1. Moving farther than the slop (`touchSlop` for touches, `mouseSlop`
+//!    for a mouse) before a long press fires makes it a drag. The innermost
+//!    drag recognizer wins; tap, double tap and long press are cancelled.
+//! 2. Holding still for `longPressSeconds` makes it a long press. The
+//!    innermost long press recognizer wins; tap and drag are cancelled.
+//! 3. Releasing before either is a tap. When the chain also has a double
+//!    tap recognizer, the tap waits `doubleTapSeconds` for a second press
+//!    within `doubleTapDistance`; a second tap is a double tap and the
+//!    single tap is never sent. Without one the tap is sent on release.
+//! 4. A pinch (a magnify event) goes to the innermost pinch recognizer and
+//!    cancels a drag in progress.
+//! 5. A scroll goes to the innermost scroll recognizer whose handler
+//!    accepts it; a handler that returns false passes it outward.
+//! 6. Hover never competes: every hover recognizer in the chain hears when
+//!    the pointer enters and leaves its element.
+//!
+//! Timers (long press, the wait for a double tap) fire from `update`, which
+//! the content calls once per frame and which keeps frames coming while a
+//! timer runs.
+//!
+//! @example
+//!     import Library.UI.Interaction.GestureArbiter;
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Native.App;
+//!
+//!     class Taps implements IGestureHandler {
+//!     	public int taps = 0;
+//!     	public bool gesture(GestureEvent event) { if (event.kind == GESTURE_TAP) { self.taps++; } return true; }
+//!     }
+//!
+//!     var driver = MotionDriver();
+//!     driver.clock.setTime(0.0);
+//!     var gestures = GestureArbiter(driver);
+//!     var taps = Taps();
+//!     var layout = UILayoutArena();
+//!     layout.beginFrame(100.0f, 100.0f);
+//!     layout.leaf(UIIds.of("button"), UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f)));
+//!     gestures.beginFrame();
+//!     gestures.on(UIIds.of("button"), GESTURE_TAP, taps);
+//!     layout.endFrame();
+//!     var keys = AppKeyModifiers(false, false, false, false);
+//!     gestures.pointer(layout, UIIds.of("button"), AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 10.0, 10.0, keys));
+//!     gestures.pointer(layout, UIIds.of("button"), AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 11.0, 10.0, keys));
+//!     if (taps.taps != 1) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.App;
+
+/// What a recognizer recognizes.
+enum GestureKind {
+	/// A press and release that barely moved.
+	GESTURE_TAP,
+	/// Two taps in quick succession.
+	GESTURE_DOUBLE_TAP,
+	/// A press held still.
+	GESTURE_LONG_PRESS,
+	/// A press that moved: began, changed, ended or cancelled.
+	GESTURE_DRAG,
+	/// Two-finger magnification.
+	GESTURE_PINCH,
+	/// Wheel or trackpad scrolling.
+	GESTURE_SCROLL,
+	/// The pointer entering, moving over and leaving an element.
+	GESTURE_HOVER
+};
+
+/// Where a continuous gesture is.
+enum GesturePhase {
+	/// It started; for a hover, the pointer entered.
+	GESTURE_BEGAN,
+	/// It moved.
+	GESTURE_CHANGED,
+	/// It finished; taps, double taps and long presses arrive only so. For
+	/// a hover, the pointer left.
+	GESTURE_ENDED,
+	/// Another gesture won, or the pointer was lost.
+	GESTURE_CANCELLED
+};
+
+/// A recognized gesture.
+class GestureEvent {
+	/// What was recognized.
+	public GestureKind kind;
+	/// Where the gesture is.
+	public GesturePhase phase;
+	/// The element whose recognizer won.
+	public UIId target;
+	/// The pointer's position in surface points.
+	public double x;
+	/// The pointer's position in surface points.
+	public double y;
+	/// A drag's movement since it began, in points.
+	public double translationX = 0.0;
+	/// A drag's movement since it began, in points.
+	public double translationY = 0.0;
+	/// A drag's velocity at its end, in points per second.
+	public double velocityX = 0.0;
+	/// A drag's velocity at its end, in points per second.
+	public double velocityY = 0.0;
+	/// A pinch's scale since it began, 1 at the start.
+	public double scale = 1.0;
+	/// A scroll's movement as the platform reported it.
+	public double scrollX = 0.0;
+	/// A scroll's movement as the platform reported it.
+	public double scrollY = 0.0;
+
+	/// A gesture at a point.
+	///
+	/// @param kind what was recognized
+	/// @param phase where it is
+	/// @param target the element
+	/// @param x the horizontal position
+	/// @param y the vertical position
+	public GestureEvent(GestureKind kind, GesturePhase phase, UIId target, double x, double y) {
+		self.kind = kind;
+		self.phase = phase;
+		self.target = target;
+		self.x = x;
+		self.y = y;
+	}
+}
+
+/// Receives recognized gestures.
+interface IGestureHandler {
+	/// A gesture for an element the handler was registered on.
+	///
+	/// @param event the gesture
+	/// @returns true when handled; a scroll handler returning false passes
+	/// the scroll to the next element outward
+	bool gesture(GestureEvent event);
+}
+
+/// Decides which recognizer a pointer sequence belongs to.
+class GestureArbiter {
+	private MotionDriver _driver;
+	private Vector<UIId> _ids = [];
+	private Vector<GestureKind> _kinds = [];
+	private Vector<IGestureHandler> _handlers = [];
+	private Vector<UIId> _chain = [];
+	private bool _pressed = false;
+	private bool _touch = false;
+	private double _startX = 0.0;
+	private double _startY = 0.0;
+	private double _lastX = 0.0;
+	private double _lastY = 0.0;
+	private double _lastTime = 0.0;
+	private double _pressTime = 0.0;
+	private double _velocityX = 0.0;
+	private double _velocityY = 0.0;
+	private UIId _drag;
+	private bool _longPressed = false;
+	private bool _pinching = false;
+	private UIId _pinch;
+	private double _pinchScale = 1.0;
+	private UIId _pendingTap;
+	private GestureKind _pendingKind = GESTURE_TAP;
+	private double _pendingTapTime = 0.0;
+	private double _pendingTapX = 0.0;
+	private double _pendingTapY = 0.0;
+	private Vector<UIId> _hovered = [];
+	/// How far a touch moves before it is a drag, in points.
+	public double touchSlop = 8.0;
+	/// How far a mouse moves before it is a drag, in points.
+	public double mouseSlop = 4.0;
+	/// How long a press is held before it is a long press.
+	public double longPressSeconds = 0.5;
+	/// How long a tap waits for a second one.
+	public double doubleTapSeconds = 0.3;
+	/// How close the second tap of a double tap must land, in points.
+	public double doubleTapDistance = 20.0;
+
+	/// An arbiter on a driver's clock.
+	///
+	/// @param driver the clock and the frames timers need
+	public GestureArbiter(MotionDriver driver) {
+		self._driver = driver;
+		self._ids.reserve(64);
+		self._kinds.reserve(64);
+		self._handlers.reserve(64);
+		self._chain.reserve(32);
+		self._drag = UIIds.none();
+		self._pinch = UIIds.none();
+		self._pendingTap = UIIds.none();
+	}
+
+	/// Forgets last frame's recognizers. Call before building.
+	public void beginFrame() {
+		self._ids.clear();
+		self._kinds.clear();
+		self._handlers.clear();
+	}
+
+	/// Adds a recognizer for this frame.
+	///
+	/// @param id the element
+	/// @param kind what to recognize
+	/// @param handler who hears it
+	public void on(UIId id, GestureKind kind, IGestureHandler handler) {
+		self._ids.push(id);
+		self._kinds.push(kind);
+		self._handlers.push(handler);
+	}
+
+	/* The recognizers on the target's chain, innermost first: indices into
+	 * this frame's registrations, in _chain order of elements. */
+	private void collectChain(UILayoutArena layout, UIId target) {
+		self._chain.clear();
+		int element = layout.find(target);
+		while (element >= 0) {
+			self._chain.push(layout.idAt(element));
+			element = layout.parentOf(element);
+		}
+	}
+
+	/* The innermost element on the chain with a recognizer of `kind`, or
+	 * none. */
+	private UIId innermost(GestureKind kind) {
+		for (int link = 0; link < self._chain.length; link++) {
+			UIId id = self._chain.get(link);
+			if (self.registered(id, kind) >= 0) { return id; }
+		}
+		return UIIds.none();
+	}
+
+	/* The recognizer registered this frame for (id, kind), or -1. Pointer
+	 * sequences outlive frames, so they keep identities, not indices. */
+	private int registered(UIId id, GestureKind kind) {
+		for (int index = 0; index < self._ids.length; index++) {
+			if (self._kinds.get(index) == kind && UIIds.same(self._ids.get(index), id)) { return index; }
+		}
+		return -1;
+	}
+
+	private bool send(GestureKind kind, UIId id, GesturePhase phase, double x, double y) {
+		int recognizer = self.registered(id, kind);
+		if (recognizer < 0) { return false; }
+		var event = GestureEvent(kind, phase, id, x, y);
+		event.translationX = x - self._startX;
+		event.translationY = y - self._startY;
+		event.velocityX = self._velocityX;
+		event.velocityY = self._velocityY;
+		event.scale = self._pinchScale;
+		self._driver.wake();
+		return self._handlers.get(recognizer).gesture(event);
+	}
+
+	/// Routes a pointer event.
+	///
+	/// @param layout the solved arena
+	/// @param target the element under the pointer (or the one a press
+	/// captured)
+	/// @param event the event, in surface points
+	/// @returns true when a recognizer used it
+	public bool pointer(UILayoutArena layout, UIId target, AppPointerEvent event) {
+		double now = self._driver.clock.now();
+		double x = event.logicalX;
+		double y = event.logicalY;
+		if (event.action == APP_POINTER_MOVED || event.action == APP_POINTER_ENTERED || event.action == APP_POINTER_EXITED) {
+			return self.hover(layout, event.action == APP_POINTER_EXITED ? UIIds.none() : target, x, y);
+		}
+		if (event.action == APP_POINTER_PRESSED) {
+			self.collectChain(layout, target);
+			self._pressed = true;
+			self._touch = event.isDirectTouch;
+			self._startX = x;
+			self._startY = y;
+			self._lastX = x;
+			self._lastY = y;
+			self._lastTime = now;
+			self._pressTime = now;
+			self._velocityX = 0.0;
+			self._velocityY = 0.0;
+			self._drag = UIIds.none();
+			self._longPressed = false;
+			if (!UIIds.isNone(self._pendingTap)) {
+				double dx = x - self._pendingTapX;
+				double dy = y - self._pendingTapY;
+				if (now - self._pendingTapTime > self.doubleTapSeconds || Math.sqrtDouble(dx * dx + dy * dy) > self.doubleTapDistance) { self.flushTap(); }
+			}
+			if (!UIIds.isNone(self.innermost(GESTURE_LONG_PRESS))) { self._driver.keepRunning(); }
+			return self._chain.length > 0;
+		}
+		if (!self._pressed) { return false; }
+		if (event.action == APP_POINTER_DRAGGED) {
+			double elapsed = now - self._lastTime;
+			if (elapsed > 0.0) {
+				self._velocityX = (x - self._lastX) / elapsed;
+				self._velocityY = (y - self._lastY) / elapsed;
+			}
+			self._lastX = x;
+			self._lastY = y;
+			self._lastTime = now;
+			if (self._pinching || self._longPressed) { return true; }
+			if (!UIIds.isNone(self._drag)) { return self.send(GESTURE_DRAG, self._drag, GESTURE_CHANGED, x, y); }
+			double dx = x - self._startX;
+			double dy = y - self._startY;
+			double slop = self._touch ? self.touchSlop : self.mouseSlop;
+			if (Math.sqrtDouble(dx * dx + dy * dy) <= slop) { return true; }
+			self._drag = self.innermost(GESTURE_DRAG);
+			if (UIIds.isNone(self._drag)) { return false; }
+			self.send(GESTURE_DRAG, self._drag, GESTURE_BEGAN, x, y);
+			return self.send(GESTURE_DRAG, self._drag, GESTURE_CHANGED, x, y);
+		}
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) {
+			self._pressed = false;
+			bool cancelled = event.action == APP_POINTER_CANCELLED;
+			if (!UIIds.isNone(self._drag)) {
+				UIId drag = self._drag;
+				self._drag = UIIds.none();
+				if (now - self._lastTime > 0.05) {
+					self._velocityX = 0.0;
+					self._velocityY = 0.0;
+				}
+				return self.send(GESTURE_DRAG, drag, cancelled ? GESTURE_CANCELLED : GESTURE_ENDED, x, y);
+			}
+			if (self._longPressed || self._pinching || cancelled) { return true; }
+			return self.tapped(x, y, now);
+		}
+		return false;
+	}
+
+	/* A release that was a tap: a double tap, a tap that waits for one, or
+	 * a tap sent now. */
+	private bool tapped(double x, double y, double now) {
+		UIId twice = self.innermost(GESTURE_DOUBLE_TAP);
+		if (!UIIds.isNone(self._pendingTap) && !UIIds.isNone(twice)) {
+			self._pendingTap = UIIds.none();
+			return self.send(GESTURE_DOUBLE_TAP, twice, GESTURE_ENDED, x, y);
+		}
+		UIId once = self.innermost(GESTURE_TAP);
+		if (!UIIds.isNone(twice)) {
+			self._pendingTap = UIIds.isNone(once) ? twice : once;
+			self._pendingKind = UIIds.isNone(once) ? GESTURE_DOUBLE_TAP : GESTURE_TAP;
+			self._pendingTapTime = now;
+			self._pendingTapX = x;
+			self._pendingTapY = y;
+			self._driver.keepRunning();
+			return true;
+		}
+		if (UIIds.isNone(once)) { return false; }
+		return self.send(GESTURE_TAP, once, GESTURE_ENDED, x, y);
+	}
+
+	private void flushTap() {
+		UIId pending = self._pendingTap;
+		self._pendingTap = UIIds.none();
+		if (!UIIds.isNone(pending) && self._pendingKind == GESTURE_TAP) { self.send(GESTURE_TAP, pending, GESTURE_ENDED, self._pendingTapX, self._pendingTapY); }
+	}
+
+	private bool hover(UILayoutArena layout, UIId target, double x, double y) {
+		self.collectChain(layout, target);
+		bool used = false;
+		for (int index = self._hovered.length - 1; index >= 0; index--) {
+			UIId id = self._hovered.get(index);
+			bool still = false;
+			for (int link = 0; link < self._chain.length; link++) {
+				if (UIIds.same(self._chain.get(link), id)) { still = true; }
+			}
+			if (still) { continue; }
+			self._hovered.remove(index);
+			if (self.send(GESTURE_HOVER, id, GESTURE_ENDED, x, y)) { used = true; }
+		}
+		for (int link = 0; link < self._chain.length; link++) {
+			UIId id = self._chain.get(link);
+			if (self.registered(id, GESTURE_HOVER) < 0) { continue; }
+			bool known = false;
+			for (int index = 0; index < self._hovered.length; index++) {
+				if (UIIds.same(self._hovered.get(index), id)) { known = true; }
+			}
+			if (!known) { self._hovered.push(id); }
+			self.send(GESTURE_HOVER, id, known ? GESTURE_CHANGED : GESTURE_BEGAN, x, y);
+			used = true;
+		}
+		return used;
+	}
+
+	/// Routes a magnify event to the innermost pinch recognizer, which
+	/// cancels a drag in progress.
+	///
+	/// @param layout the solved arena
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when a recognizer used it
+	public bool magnify(UILayoutArena layout, UIId target, AppMagnifyEvent event) {
+		if (event.phase == APP_GESTURE_BEGAN || UIIds.isNone(self._pinch)) {
+			self.collectChain(layout, target);
+			self._pinch = self.innermost(GESTURE_PINCH);
+			self._pinchScale = 1.0;
+			if (UIIds.isNone(self._pinch)) { return false; }
+			self._pinching = true;
+			if (!UIIds.isNone(self._drag)) {
+				self.send(GESTURE_DRAG, self._drag, GESTURE_CANCELLED, event.logicalX, event.logicalY);
+				self._drag = UIIds.none();
+			}
+			self.send(GESTURE_PINCH, self._pinch, GESTURE_BEGAN, event.logicalX, event.logicalY);
+			if (event.phase == APP_GESTURE_BEGAN) { return true; }
+		}
+		self._pinchScale *= 1.0 + event.magnification;
+		UIId pinch = self._pinch;
+		if (event.phase == APP_GESTURE_ENDED || event.phase == APP_GESTURE_CANCELLED) {
+			self._pinch = UIIds.none();
+			self._pinching = false;
+			return self.send(GESTURE_PINCH, pinch, event.phase == APP_GESTURE_ENDED ? GESTURE_ENDED : GESTURE_CANCELLED, event.logicalX, event.logicalY);
+		}
+		return self.send(GESTURE_PINCH, pinch, GESTURE_CHANGED, event.logicalX, event.logicalY);
+	}
+
+	/// Routes a scroll to the innermost scroll recognizer that accepts it.
+	///
+	/// @param layout the solved arena
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when a recognizer used it
+	public bool scroll(UILayoutArena layout, UIId target, AppScrollEvent event) {
+		self.collectChain(layout, target);
+		for (int link = 0; link < self._chain.length; link++) {
+			UIId id = self._chain.get(link);
+			for (int index = 0; index < self._ids.length; index++) {
+				if (self._kinds.get(index) != GESTURE_SCROLL || !UIIds.same(self._ids.get(index), id)) { continue; }
+				var gesture = GestureEvent(GESTURE_SCROLL, GESTURE_CHANGED, id, event.logicalX, event.logicalY);
+				gesture.scrollX = event.deltaX;
+				gesture.scrollY = event.deltaY;
+				if (self._handlers.get(index).gesture(gesture)) {
+					self._driver.wake();
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/// Fires timers: a long press once the press has been held long enough,
+	/// and a waiting single tap once no second tap came. Call once per frame.
+	public void update() {
+		double now = self._driver.now;
+		if (self._pressed && UIIds.isNone(self._drag) && !self._longPressed && !self._pinching) {
+			UIId hold = self.innermost(GESTURE_LONG_PRESS);
+			if (!UIIds.isNone(hold)) {
+				if (now - self._pressTime >= self.longPressSeconds) {
+					self._longPressed = true;
+					self.send(GESTURE_LONG_PRESS, hold, GESTURE_ENDED, self._lastX, self._lastY);
+				} else {
+					self._driver.keepRunning();
+				}
+			}
+		}
+		if (!UIIds.isNone(self._pendingTap)) {
+			if (now - self._pendingTapTime >= self.doubleTapSeconds) {
+				self.flushTap();
+			} else {
+				self._driver.keepRunning();
+			}
+		}
+	}
+}
