@@ -82,8 +82,11 @@ def _warm(program, expected, **options):
     first, report = program.build(**options)
     assert first == expected
     assert report.direct_records == 1, "a compiled unit leaves a direct record"
-    # An observed compile names the object without preprocessing the unit.
-    assert program.preprocessed() == (0 if program.observed else 2)
+    # An observed compile names the object without preprocessing the unit;
+    # a compiler that cannot report its files preprocesses it.
+    [status] = {unit.preprocessing_status for unit in report.units}
+    assert status == "ordinary" or (program.observed and status == "observed")
+    assert program.preprocessed() == (0 if status == "observed" else 2)
     second, report = program.build(**options)
     assert second == expected
     assert report.direct_hits == 1
@@ -498,7 +501,7 @@ def test_observed_compile_names_its_object_by_the_files_it_read(program):
 
 
 @pytest.mark.parametrize("changed", ["source", "header"])
-def test_observed_compile_stores_nothing_when_an_input_changes_while_it_runs(program, changed):
+def test_an_input_changed_during_an_observed_compile_sends_it_to_the_preprocessing_path(program, changed):
     header = _observed_program(program)
     path, text = (
         (program.source, '#include <stdio.h>\n#include "value.h"\nint main(void) { printf("%d\\n", VALUE + 1); }\n')
@@ -509,11 +512,13 @@ def test_observed_compile_stores_nothing_when_an_input_changes_while_it_runs(pro
     report = NativePlanBuilder(runner=_changing_during_compile(program, path, text)).build(
         plan_path=plan, generated_c=program.source, output=program.tmp / "program", object_cache=program.tmp / "objects"
     )
+    # The observed object is not stored; the unit is compiled again on the
+    # preprocessing path, whose scans see the changed file.
     [unit] = report.units
-    assert unit.preprocessing_status == "observed" and unit.publication_status == "inputs-changed"
-    assert report.direct_records == 0 and not list((program.tmp / "objects").glob("*.o"))
-    output, report = program.build()
-    assert output == ("42\n" if changed == "source" else "52\n") and program.compiled() == 1
+    assert unit.preprocessing_status == "ordinary"
+    assert sum("-c" in command for command in program.commands) == 2
+    output, _ = program.build()
+    assert output == ("42\n" if changed == "source" else "52\n")
 
 
 def test_observed_compile_falls_back_when_the_compiler_cannot_report(program, monkeypatch):

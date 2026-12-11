@@ -231,7 +231,10 @@ def test_compile_workers_exit_when_their_cli_parent_is_killed(project):
         )
 
     with (directory / "stdout").open("w") as stdout, (directory / "stderr").open("w") as stderr:
-        child = subprocess.Popen(command, cwd=REPO, stdout=stdout, stderr=stderr)
+        # The proof holds the workers at their preprocessing, which an observed
+        # compile of a cold unit never reaches.
+        environment = {**os.environ, "BTRC_NATIVE_OBSERVED_COMPILES": "0"}
+        child = subprocess.Popen(command, cwd=REPO, env=environment, stdout=stdout, stderr=stderr)
         try:
             deadline = time.monotonic() + 15
             while len(workers) < options["jobs"]:

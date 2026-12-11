@@ -3403,7 +3403,12 @@ class NativePlanBuilder:
         name a later build would find without preprocessing, and naming it by
         preprocessing costs a dependency scan before the compile and another
         after it. The compile's own dependency report lists the same files.
-        None when the command cannot report them; nothing has run then."""
+
+        None sends the unit down the preprocessing path: when the command
+        cannot report its files (nothing has run then), and when a file it
+        read changed too recently to tell whether it changed during the
+        compile, so that the object is still stored under the key a scan names.
+        """
         if not cache.observable(command):
             return None
         result = NativeCompileResult(str(source), command, str(object_path))
@@ -3412,9 +3417,10 @@ class NativePlanBuilder:
         started = time.perf_counter()
         try:
             before = cache._file_digest(source)
+            observation = tempfile.TemporaryDirectory(prefix=".observe-", dir=cache.directory)
         except OSError:
             return None
-        with tempfile.TemporaryDirectory(prefix=".observe-", dir=cache.directory) as temporary:
+        with observation as temporary:
             reported = (Path(temporary) / "source.d", Path(temporary) / "headers.txt")
             flags = [flag.format(depfile=reported[0], headers=reported[1]) for flag in _ObjectCache.OBSERVED_FLAGS]
             # Every compile command ends with `-c <source> -o <object>`.
@@ -3436,6 +3442,8 @@ class NativePlanBuilder:
                 command, source, before, started_ns, reported, prelude if result.precompiled_prelude else ()
             )
             result.cache_validation_s += time.perf_counter() - started
+        if reason == "inputs-changed":
+            return None
         result.publication_status = reason
         if result.cache_key is not None:
             started = time.perf_counter()
