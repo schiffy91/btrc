@@ -206,7 +206,14 @@ class GpuValueLowering:
         return self._call(self._catalog.cpu_storage_helper(base, to_float=True), [value])
 
     def convert(self, value: IRExpr, source_type, target_type) -> IRExpr | None:
-        """The implicit conversion of a value stored to, or read from, a 16-bit storage type."""
+        """The implicit conversion of a value stored to, or read from, a 16-bit storage type.
+
+        A ``Span<T>`` passed where ``Span<const T>`` is expected is rebuilt
+        as the read-only span over the same elements.
+        """
+        span = self._read_only_span(value, source_type, target_type)
+        if span is not None:
+            return span
         source = self._plain_base(source_type)
         target = self._plain_base(target_type)
         if source == target or (source not in GpuCatalog.STORAGE_NAMES and target not in GpuCatalog.STORAGE_NAMES):
@@ -218,6 +225,50 @@ class GpuValueLowering:
         if target not in TypeSystem.NUMERIC_TYPES:
             return None
         return self.read(value, source_type)
+
+    def _span(self, type_expr):
+        canonical = self._types.canonical_type(self._types.resolve_active_type(type_expr)) if type_expr else None
+        if (
+            canonical is None
+            or canonical.base != "Span"
+            or canonical.pointer_depth
+            or canonical.is_array
+            or canonical.is_nullable
+            or len(canonical.generic_args or []) != 1
+        ):
+            return None
+        return canonical
+
+    def _read_only_span(self, value: IRExpr, source_type, target_type) -> IRExpr | None:
+        source = self._span(source_type)
+        target = self._span(target_type)
+        if source is None or target is None:
+            return None
+        element = target.generic_args[0]
+        if not element.is_const or source.generic_args[0].is_const:
+            return None
+        if self._types.render(replace(element, is_const=False)) != self._types.render(source.generic_args[0]):
+            return None
+        return self._retarget_span(value, CType(text=self._types.render(target)))
+
+    def _retarget_span(self, value: IRExpr, c_type: CType) -> IRExpr:
+        if isinstance(value, IRCompoundLiteral):
+            return IRCompoundLiteral(c_type=c_type, fields=list(value.fields))
+        if isinstance(value, IRTernary):
+            return IRTernary(
+                condition=value.condition,
+                true_expr=self._retarget_span(value.true_expr, c_type),
+                false_expr=self._retarget_span(value.false_expr, c_type),
+            )
+        if isinstance(value, IRVar):
+            return IRCompoundLiteral(
+                c_type=c_type,
+                fields=[
+                    ("data", IRFieldAccess(obj=IRVar(name=value.name), field="data", arrow=False)),
+                    ("length", IRFieldAccess(obj=IRVar(name=value.name), field="length", arrow=False)),
+                ],
+            )
+        raise CodegenError("a Span<T> converts to Span<const T> only from a named or constructed span")
 
     def apply(self, operation: GpuCpuOperation, values: list[IRExpr], source_types) -> IRExpr:
         """Call an operation's helper on lowered operands in source order."""

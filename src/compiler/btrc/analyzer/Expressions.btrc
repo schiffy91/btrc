@@ -1005,7 +1005,10 @@ class ExpressionTypeResolver {
 					Node spanType = SemanticTypeSystem.primitive("Span");
 					Node? backingType = self.inferSpecializationType(node.args().get(0), a, operators, varTypes);
 					Node elementType = SemanticTypeSystem.primitive("int");
-					if (backingType != null && backingType.isArray) {
+					Node? resolvedBacking = backingType == null ? null : SemanticTypeSystem.resolveTypedefType(backingType, a.typedefTable);
+					if (resolvedBacking != null && resolvedBacking.base == "Array" && resolvedBacking.pointerDepth <= 1 && !resolvedBacking.isArray && resolvedBacking.genericArgs().length == 1) {
+						elementType = resolvedBacking.genericArgs().get(0);
+					} else if (backingType != null && backingType.isArray) {
 						elementType = TypeShape.withoutOuterArray(backingType);
 					} else if (backingType != null && backingType.pointerDepth > 0) {
 						elementType = TypeShape.withoutOuterPointers(backingType, 1);

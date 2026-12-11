@@ -1316,6 +1316,24 @@ class TypeValidator implements IGpuArgumentRules {
 		return true;
 	}
 
+	/* The element type of an Array<T> object reference, or null. */
+	class Node? arrayObjectElement(Node typeExpr) {
+		if (typeExpr.base != "Array" || typeExpr.pointerDepth > 1 || typeExpr.isArray || typeExpr.genericArgs().length != 1) { return null; }
+		return typeExpr.genericArgs().get(0);
+	}
+
+	/* Whether `source` is a Span<T> that converts to the read-only Span<const T> `target`. */
+	class bool readOnlySpanView(Node target, Node source) {
+		if (target.base != "Span" || target.pointerDepth != 0 || target.isArray || target.isNullable || target.genericArgs().length != 1) { return false; }
+		if (source.base != "Span" || source.pointerDepth != 0 || source.isArray || source.isNullable || source.genericArgs().length != 1) { return false; }
+		Node element = target.genericArgs().get(0);
+		if (!element.isConst || source.genericArgs().get(0).isConst) { return false; }
+		element.isConst = false;
+		string writable = TypeIdentity.shapeKey(element);
+		element.isConst = true;
+		return writable == TypeIdentity.shapeKey(source.genericArgs().get(0));
+	}
+
 	public bool assignmentCompatible(Node? target, Node? source) {
 		Node? valueTarget = self.arrayValueType(target);
 		Node? valueSource = self.arrayValueType(source);
@@ -1355,6 +1373,7 @@ class TypeValidator implements IGpuArgumentRules {
 		if (resolvedTarget.base == resolvedSource.base && resolvedTarget.genericArgs().length == 0 && self.state.typeParams.has(resolvedTarget.base) && resolvedTarget.isNullable && resolvedTarget.pointerDepth == resolvedSource.pointerDepth + 1) {
 			return self.operators.genericArgsEqual(resolvedTarget.genericArgs(), resolvedSource.genericArgs());
 		}
+		if (TypeValidator.readOnlySpanView(resolvedTarget, resolvedSource)) { return true; }
 		if (self.sameTypeShape(resolvedTarget, resolvedSource, self.operators)) { return true; }
 		if (self.storageConversionCompatible(resolvedTarget, resolvedSource)) { return true; }
 		if (self.callableAssignmentCompatible(resolvedTarget, resolvedSource, self.operators)) { return true; }

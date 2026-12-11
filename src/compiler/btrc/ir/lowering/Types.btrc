@@ -65,8 +65,55 @@ class GpuValueLowering {
 
 	private bool numericBase(Node? plain) { return plain != null && NumericSemantics.isType(plain, self.analyzed) && plain.base != "bool"; }
 
-	/* The implicit conversion of a value stored to, or read from, a 16-bit storage type. */
+	private Node? span(Node? typeExpr) {
+		if (typeExpr == null) { return null; }
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(typeExpr, self.analyzed.typedefTable);
+		if (resolved == null || resolved.base != "Span" || resolved.pointerDepth != 0 || resolved.isArray || resolved.isNullable || resolved.genericArgs().length != 1) { return null; }
+		return resolved;
+	}
+
+	private IRNode? readOnlySpan(IRNode value, Node? sourceType, Node? targetType) {
+		Node? source = self.span(sourceType);
+		Node? target = self.span(targetType);
+		if (source == null || target == null) { return null; }
+		Node element = target.genericArgs().get(0);
+		if (!element.isConst || source.genericArgs().get(0).isConst) { return null; }
+		element.isConst = false;
+		Vector<Node> writable = [element];
+		string writableName = TypeIdentity.mangleGenericSymbol("Span", writable);
+		element.isConst = true;
+		if (writableName != TypeIdentity.mangleGenericSymbol("Span", source.genericArgs())) { return null; }
+		return self.retargetSpan(value, TypeIdentity.mangleGenericSymbol("Span", target.genericArgs()));
+	}
+
+	private IRNode retargetSpan(IRNode value, string cType) {
+		if (value.kind == IRK_COMPOUND_LITERAL) {
+			Vector<string> names = [];
+			Vector<IRNode> values = [];
+			for (int index = 0; index < value.args().length; index++) {
+				names.push(value.fieldNames().get(index));
+				values.push(value.args().get(index));
+			}
+			return IRNode.compoundLiteral(cType, names, values);
+		}
+		if (value.kind == IRK_TERNARY) {
+			var parts = (IRControlPayload)value.payload;
+			return IRNode.ternary(parts.condition, self.retargetSpan(parts.trueExpr, cType), self.retargetSpan(parts.falseExpr, cType));
+		}
+		if (value.kind == IRK_VAR) {
+			Vector<string> names = ["data", "length"];
+			Vector<IRNode> fields = [IRNode.fieldAccess(IRNode.variable(value.name), "data", false), IRNode.fieldAccess(IRNode.variable(value.name), "length", false)];
+			return IRNode.compoundLiteral(cType, names, fields);
+		}
+		return IRNode.invalidExpression("a Span<T> converts to Span<const T> only from a named or constructed span");
+	}
+
+	/* The implicit conversion of a value stored to, or read from, a 16-bit storage type.
+	 * A Span<T> passed where Span<const T> is expected is rebuilt as the
+	 * read-only span over the same elements. */
 	public IRNode? convert(IRNode value, Node? sourceType, Node? targetType) {
+		IRNode? readOnly = self.readOnlySpan(value, sourceType, targetType);
+		if (readOnly != null) { return readOnly; }
 		Node? source = self.values.plain(sourceType);
 		Node? target = self.values.plain(targetType);
 		string sourceBase = source == null ? "" : source.base;

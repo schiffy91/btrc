@@ -58,6 +58,7 @@ from ..nodes import (
 from .arc_elision import ArcElisionPass
 from .exceptions.effects import ErrorEffectAnalysis, ErrorEffectSolution
 from .exceptions.guards import ErrorGuardPruner
+from .loops import BoundsCheckVersioning, ElementAccessors
 
 PUBLIC_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
 _ENTRY_POINTS = frozenset({"main", "btrc_main"})
@@ -149,9 +150,10 @@ class IROptimizer:
         before this method:
 
         2. function and global reachability, including GPU kernels;
-        3. error effects (build clauses, solve, delete, verify), then the
-           other program fact that deletes statements from surviving bodies,
-           the program entries' cycle drains;
+        3. error effects (build clauses, solve, delete, verify), ARC elision,
+           bounds-check versioning of counted loops, then the other program
+           fact that deletes statements from surviving bodies, the program
+           entries' cycle drains;
         4. extern and type-declaration pruning;
         5. unused parameters, prototype order, adapter numbering and the
            renumbering of temporaries and labels;
@@ -177,7 +179,12 @@ class IROptimizer:
         elif self._for_archive:
             self._prune_program_reachability()
         self._apply_error_effects()
-        ArcElisionPass(self._module).run()
+        accessors = ElementAccessors.collect(self._module)
+        arc = ArcElisionPass(self._module, accessors)
+        arc.run()
+        BoundsCheckVersioning(
+            self._module, accessors, arc, restrict_allowed=not (self._module_unit or self._for_archive)
+        ).run()
         self._delete_unneeded_program_boundaries()
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())

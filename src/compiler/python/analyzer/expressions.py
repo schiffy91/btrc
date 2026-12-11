@@ -2784,17 +2784,39 @@ class ExpressionAnalyzer:
             and (not self._validate_portable_numeric_mix(expression, true_type, false_type, "Ternary expression"))
         ):
             return
+        # A Span<T> branch beside a Span<const T> one has no common C type.
         if (
             true_type
             and false_type
-            and (not self.types.types_compatible(true_type, false_type))
-            and (not self.types.types_compatible(false_type, true_type))
+            and (
+                (
+                    not self.types.types_compatible(true_type, false_type)
+                    and not self.types.types_compatible(false_type, true_type)
+                )
+                or (
+                    not self._is_span_constructor(expression.true_expr)
+                    and not self._is_span_constructor(expression.false_expr)
+                    and (
+                        self.types.read_only_span_view(true_type, false_type)
+                        or self.types.read_only_span_view(false_type, true_type)
+                    )
+                )
+            )
         ):
             self.session.error(
                 f"Ternary branches have incompatible types '{self.types.format_source_type(true_type)}' and '{self.types.format_source_type(false_type)}'",
                 expression.line,
                 expression.col,
             )
+
+    @staticmethod
+    def _is_span_constructor(expression) -> bool:
+        """A `Span(...)` call, which takes the span type its context expects."""
+        return (
+            isinstance(expression, CallExpr)
+            and isinstance(expression.callee, Identifier)
+            and expression.callee.name == "Span"
+        )
 
     def _validate_portable_numeric_mix(self, expression, left, right, context) -> bool:
         left = self.types.canonical_type(left)
@@ -2925,6 +2947,14 @@ class ExpressionAnalyzer:
                 while isinstance(freed, CastExpr):
                     freed = freed.expr
                 self.reject_borrowed_owner_mutation(freed, "free", expr.line, expr.col)
+            elif (
+                isinstance(expr.callee, FieldAccessExpr)
+                and expr.callee.field == "free"
+                and not expr.args
+                and self.types.array_object_element(self.types.canonical_type(self.infer_type(expr.callee.obj)))
+                is not None
+            ):
+                self.reject_borrowed_owner_mutation(expr.callee.obj, "free", expr.line, expr.col)
             self.calls.analyze_call(expr)
         elif isinstance(expr, IndexExpr):
             self._analyze_expr(expr.obj)

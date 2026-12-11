@@ -3269,6 +3269,18 @@ class ExpressionLowerer {
 		return self.calls.materializeArguments(plan, evaluated);
 	}
 
+	/* `Span(values)` over a named Array<T>: its slots and length, read without a retain. */
+	private IRNode? lowerArraySpan(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		Node? sourceType = self.resolvedExpressionType(node.args().get(0), varTypes);
+		if (sourceType == null || sourceType.base != "Array") { return null; }
+		Node spanType = self.operandPlanner.requireType(self.resolvedExpressionType(node, varTypes), node);
+		IRNode owner = self.lowerExpr(node.args().get(0), varTypes, callableFlow);
+		IRNode length = IRNode.fieldAccess(self.lowerExpr(node.args().get(0), varTypes, callableFlow), "len", true);
+		Vector<string> fields = ["data", "length"];
+		Vector<IRNode> values = [IRNode.fieldAccess(owner, "data", true), IRNode.cast("size_t", length)];
+		return IRNode.compoundLiteral(self.cTypes.lower(spanType), fields, values);
+	}
+
 	private IRNode lowerSpanConstructor(Node node, Vector<IRNode> args, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		Node? resultType = self.resolvedExpressionType(node, varTypes);
 		Node spanType = self.operandPlanner.requireType(resultType, node);
@@ -3349,6 +3361,10 @@ class ExpressionLowerer {
 		Node callee = node.callee;
 		if (callee != null && callee.kind == NK_IDENTIFIER) {
 			string name = callee.name;
+			if (name == "Span" && node.args().length == 1 && !varTypes.has(name) && !self.analyzed.funcNames.has(name) && !self.analyzed.isClass(name)) {
+				IRNode? arraySpan = self.lowerArraySpan(node, varTypes, callableFlow);
+				if (arraySpan != null) { return arraySpan; }
+			}
 			CallTarget target = self.callTargets.resolve(node, varTypes, self.callableContext(varTypes, callableFlow));
 			Vector<IRNode> args = self.lowerResolvedCallArguments(target, node, varTypes, callableFlow);
 			if (target.kind == CALL_TARGET_CALLABLE_VALUE) {
