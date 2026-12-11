@@ -429,6 +429,10 @@ static int btrcUIKitUtf8(NSString* text, NSUInteger units) {
 		selection = NSMakeRange(0, 0);
 		[self composition];
 	}
+	/* A hardware key's Return, Tab and Delete reach the window as keys,
+	 * which ShimWindow turns into the same commands. */
+	BOOL hardware = btrcUIKitHardwareKeyHeld(owner);
+	if (hardware && ([text isEqualToString:@"\n"] || [text isEqualToString:@"\t"])) { return; }
 	if ([text isEqualToString:@"\n"]) { btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_COMMAND, @"insertNewline:", 0, 0); }
 	else if ([text isEqualToString:@"\t"]) { btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_COMMAND, @"insertTab:", 0, 0); }
 	else if (text.length > 0) { btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_INPUT, text, 0, 0); }
@@ -445,7 +449,7 @@ static int btrcUIKitUtf8(NSString* text, NSUInteger units) {
 		[self composition];
 		return;
 	}
-	btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_COMMAND, @"deleteBackward:", 0, 0);
+	if (!btrcUIKitHardwareKeyHeld(owner)) { btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_COMMAND, @"deleteBackward:", 0, 0); }
 }
 
 - (void)setMarkedText:(NSString*)text selectedRange:(NSRange)range {

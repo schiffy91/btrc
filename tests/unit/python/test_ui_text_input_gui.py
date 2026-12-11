@@ -1,4 +1,10 @@
-"""Text input reaches a drawn view through NSTextInputClient in a real AppKit window."""
+"""Text input reaches a drawn view through the platform's input-method protocol in a real window.
+
+macOS drives NSTextInputClient in an AppKit window. The iOS rows run the same
+program as an app on the iPhone simulator, through UITextInput; they run
+where BTRC_IOS_UI_DEVICES asks for them, and are never physical-device
+evidence.
+"""
 
 import subprocess
 from pathlib import Path
@@ -9,6 +15,13 @@ from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.unit.python.native_import_fixtures import REPO, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
+from tests.unit.python.ios_simulator_fixtures import FRONTENDS, simulators  # noqa: F401
+
+PROGRAM = REPO / "tests/native/gui/TextInputLive.btrc"
+EXPECTED_AFTER_FIRST = [
+    "PASS: the delete key went through the input method as deleteBackward:",
+    "PASS: the input method is given the drawn caret's rectangle",
+]
 
 
 @pytest.mark.parametrize("sanitize", [False, True])
@@ -52,3 +65,15 @@ def test_drawn_views_receive_text_input(native_project, native_compile, sanitize
         "PASS: the delete key went through the input method as deleteBackward:",
         "PASS: the input method is given the drawn caret's rectangle",
     ]
+
+
+@pytest.mark.parametrize("frontend", FRONTENDS)
+@pytest.mark.xdist_group(name="ios_ui")
+def test_drawn_views_receive_text_input_on_the_simulator(simulators, request, frontend):  # noqa: F811
+    runner = simulators.runner("iphone", "textinput", PROGRAM, frontend, False, request)
+    status, stdout, stderr = runner.run([], {}, 90)
+    report = f"text input on {simulators.host.provenance()['device']} ({frontend})\n{stdout}{stderr}"
+    assert status == 0, report
+    lines = stdout.splitlines()
+    assert lines[:1] == ["PASS: committed and composed text arrived: insert café | compose に 1 0 | insert 日本 | command insertNewline:"], report
+    assert lines[1:] == EXPECTED_AFTER_FIRST, report
