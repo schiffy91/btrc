@@ -107,8 +107,64 @@ reports as a missing `UIAppDriver.attachCommands`.
 
 The design lists `commands`, `command`, `query`, `undo`, `redo`, `history`
 and `digest` as driver aliases. `revision` and `journal` are additions this
-tool needs, and the reply shapes above are btrc-drive's proposal; both need
-agreement with the `Library.Core.Commands` work before that module merges.
+tool needs; the next section proposes their shapes.
+
+### Proposal to `Library.Core.Commands`: `revision` and `journal`
+
+This is btrc-drive's proposal to the `m2/ui-foundation` work for the two
+methods the design does not yet list. btrc-drive and its test fixture
+implement it today; when `Library.Core.Commands` lands with different names or
+fields, btrc-drive changes to match, and this section records what was agreed.
+
+`revision` reads where the document stands without running anything:
+
+```json
+{"id": 7, "ok": true, "revision": 12, "position": 4}
+```
+
+- `revision` is `IDocument.revision`, the monotonic counter only the
+  dispatcher advances (design section 6). btrc-drive requires an integer.
+- `position` is the undo history's current step id, the same value `history`
+  returns as `position` and `Done` carries. It tells "undid back to the save
+  point" apart from "a different edit with the same count", which `revision`
+  alone cannot.
+- Journeys use it to prove a query left the revision alone and to label
+  states; a `digest` reply also carries `revision`, so `revision` is the cheap
+  form when no digest is needed.
+
+`journal` reads the `CommandJournal` observer's records from a cursor:
+
+```json
+{"id": 8, "ok": true, "next": 5, "entries": [
+  {"seq": 3, "name": "clip.split", "args": {"clip": "c1", "beat": 4.0},
+   "source": "BUTTON", "position": 4, "outcome": "done"},
+  {"seq": 4, "name": "history.undo", "args": {}, "source": "DRIVER",
+   "position": 3, "outcome": "done"}
+]}
+```
+
+- Params are `{"since": N}`; the reply holds every entry with `seq >= N` in
+  order, and `next` is the `seq` the next entry will get. A client polls with
+  `since = next` and never misses or repeats an entry. `since = 0` returns
+  what the app still holds.
+- `seq` is a per-process counter starting at 0 that the journal assigns, so
+  entries stay ordered when two invocations share a position (a rejected
+  command does not move it). It is not persisted.
+- `name`, `args`, `source` and `position` are the design's journal line
+  (section 7, `{name, args, source, position}`). `args` are the arguments as
+  the dispatcher validated them, so a menu and the driver record the same
+  JSON for the same action. `source` is a `CommandSource` name.
+- `outcome` is optional: the outcome case in lower case with dashes (`done`,
+  `rejected`, `stale`, `needs-confirmation`, `pending`, `failed`). When both
+  runs of a journey carry it, they must agree.
+- Undo and redo are entries named `history.undo` and `history.redo`, so a
+  journal replays the session exactly. Queries are not journaled.
+- An app may cap what it keeps; entries below the oldest held `seq` are simply
+  absent. btrc-drive reads only the entries of the journey it is running.
+
+btrc-drive needs `revision` (integer) from `revision`, and `entries` (list)
+and `next` (integer) from `journal`; every entry needs `name`, and `source`
+for binding equivalence. The rest is compared when present.
 
 Journal sources are the design's `CommandSource` names: `MENU`, `SHORTCUT`,
 `BUTTON`, `CONTEXT_MENU`, `GESTURE`, `INSPECTOR`, `DIALOG`, `PALETTE`, `MCP`,
@@ -226,4 +282,4 @@ Waiting for `Library.Core.Commands` and `UIAppDriver.attachCommands` (the
 - the app side of every method above, and the token check in `UIAppDriver`;
 - a journey against a real app's commands, and each app's `tests/cuj/`
   journeys;
-- agreement on `revision`, `journal` and the reply shapes.
+- agreement on the `revision` and `journal` proposal above.
