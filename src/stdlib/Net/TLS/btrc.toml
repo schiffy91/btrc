@@ -60,6 +60,13 @@ symbols = ["btrcTlsParseIPv6"]
 read-only-borrows = ["btrcTlsParseIPv6.text"]
 os = ["linux"]
 
+# O_CLOEXEC needs POSIX.1-2008 names, which strict C11 hides on glibc.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Linux.TrustFiles"]
+os = ["linux"]
+
 [[native.bindings]]
 module = "Apple.ClientStreamProvider"
 header = "Apple/TrustStore.h"

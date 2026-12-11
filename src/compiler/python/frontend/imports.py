@@ -657,6 +657,27 @@ class ImportVisibilityFailure:
         return self.message, self.line, self.col
 
 
+@dataclass(frozen=True, slots=True)
+class RenameSite:
+    """Where the syntax tree writes a name that a collector recorded."""
+
+    reference: ImportReference
+    node: Any
+    # The position in a class's interface list, or -1 for the node's own
+    # name: an identifier, a type's base, a declaration's parent.
+    slot: int
+
+    def rename(self, name: str) -> None:
+        if self.slot >= 0:
+            self.node.interfaces[self.slot] = name
+        elif isinstance(self.node, ast.Identifier):
+            self.node.name = name
+        elif isinstance(self.node, ast.TypeExpr):
+            self.node.base = name
+        else:
+            self.node.parent = name
+
+
 class ImportReferenceCollector:
     """Collect top-level references while respecting lexical scopes."""
 
@@ -667,6 +688,10 @@ class ImportReferenceCollector:
         top_level_values: frozenset[str] = frozenset(),
     ):
         self.refs: list[ImportReference] = []
+        # Filled only when `record_sites` is set: every reference a rename can
+        # reach, with the place in the syntax tree where its name is written.
+        self.record_sites = False
+        self.sites: list[RenameSite] = []
         self.generic_params = generic_params
         self.known_types = known_types
         self.top_level_values = top_level_values
@@ -761,12 +786,25 @@ class ImportReferenceCollector:
     def _bound(self, name: str) -> bool:
         return any(name in frame for frame in self.scope)
 
-    def add(self, name: str, line: int, col: int, *, typename: bool = False, tag: bool = False) -> None:
+    def add(
+        self,
+        name: str,
+        line: int,
+        col: int,
+        *,
+        typename: bool = False,
+        tag: bool = False,
+        site: Any = None,
+        slot: int = -1,
+    ) -> None:
         if not name or name in self.generic_params:
             return
         if not typename and self._bound(name):
             return
-        self.refs.append(ImportReference(name, line or 1, col or 1, tag))
+        reference = ImportReference(name, line or 1, col or 1, tag)
+        self.refs.append(reference)
+        if self.record_sites and site is not None:
+            self.sites.append(RenameSite(reference, site, slot))
 
     def _in_frame(self, names: Iterable[str], *nodes) -> None:
         self.scope.append(set(names))
@@ -802,13 +840,20 @@ class ImportReferenceCollector:
             # (its C tag alias), so they need X's import like `X` does.
             keyword, _, tag = node.base.partition(" ")
             tagged = keyword in _C_TAG_KEYWORDS and bool(tag) and " " not in tag
-            self.add(tag if tagged else node.base, node.line, node.col, typename=True, tag=tagged)
+            self.add(
+                tag if tagged else node.base,
+                node.line,
+                node.col,
+                typename=True,
+                tag=tagged,
+                site=None if tagged else node,
+            )
             for argument in node.generic_args:
                 self.visit(argument)
             self.visit(node.array_size)
             return
         if isinstance(node, ast.Identifier):
-            self.add(node.name, node.line, node.col)
+            self.add(node.name, node.line, node.col, site=node)
             return
         if isinstance(node, ast.SizeofType):
             # `sizeof(x)` parses `x` as a type name; C11 reads it as the object
@@ -830,11 +875,11 @@ class ImportReferenceCollector:
             self.visit(node.decorators)
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)
-            self.add(node.parent or "", node.line, node.col, typename=True)
+            self.add(node.parent or "", node.line, node.col, typename=True, site=node)
             for argument in node.parent_generic_args:
                 self.visit(argument)
-            for interface in node.interfaces:
-                self.add(interface, node.line, node.col, typename=True)
+            for index, interface in enumerate(node.interfaces):
+                self.add(interface, node.line, node.col, typename=True, site=node, slot=index)
             self.visit(node.members)
             self.generic_params = outer
             return
@@ -842,7 +887,7 @@ class ImportReferenceCollector:
             self.visit(node.decorators)
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)
-            self.add(node.parent or "", node.line, node.col, typename=True)
+            self.add(node.parent or "", node.line, node.col, typename=True, site=node)
             self.visit(node.methods)
             self.generic_params = outer
             return
@@ -948,6 +993,9 @@ class ImportVisibilityChecker:
             else frozenset(SourceDependencyGraph.canonical_file(path) for path in tag_owner_files)
         )
         self.package_access = PackageImportPolicy()
+        # Set by failures(): a program file wrote a name that nothing declares
+        # and that has the shape of a qualified type name.
+        self.saw_qualified_spelling = False
 
     @staticmethod
     def _decl_name(declaration: Any) -> str:
@@ -1126,7 +1174,15 @@ class ImportVisibilityChecker:
                 ):
                     continue
                 declaring = (type_files if reference.tag else symbol_files).get(reference.name)
-                if not declaring or declaring & reachable:
+                if not declaring:
+                    # A name nothing declares that reads like a qualified type
+                    # (`audio__Thing`): the naming pass resolves it afterwards.
+                    if reference.name.rfind("__") > 0 and not CompilerStdlibSource.authenticated(
+                        getattr(declaration, "source_file", None)
+                    ):
+                        self.saw_qualified_spelling = True
+                    continue
+                if declaring & reachable:
                     continue
                 failures.append(
                     ImportVisibilityFailure(
@@ -1174,6 +1230,298 @@ class ImportVisibilityChecker:
         return [failure.as_diagnostic() for failure in self.failures(active_file=active_file)]
 
 
+@dataclass(slots=True)
+class _QualifiedOwner:
+    """One declaration of a type name that a qualified name can reach."""
+
+    declaration: Any
+    file: str
+    stdlib: bool
+    # The name the declaration has in the program: its own, unless renamed.
+    name: str
+    manifest: str | None = None
+    qualifier: str = ""
+
+
+class PackageQualifiedTypes:
+    """Give same-named types from different packages distinct program names.
+
+    A program compiles into one C namespace, so two packages that each
+    declare `class Thing` used to be a duplicate. Each such declaration
+    outside the standard library is renamed `<package>__Thing`, and every
+    reference is rewritten to the declaration its file means: the one in its
+    own file, else the one it imports directly, else the one in its own
+    package, else the only one it can reach. A reference that still fits two
+    declarations is an error, and the qualified name written out
+    (`audio__Thing`, or `Library__Thing` for the standard library's) says
+    which one is meant. Standard library declarations keep their plain
+    names, because their syntax trees and archives are shared between
+    programs. A name declared once is never renamed, so a program without a
+    collision compiles to the same C as before.
+    """
+
+    _DECLARATIONS = (ast.ClassDecl, ast.InterfaceDecl, ast.RichEnumDecl)
+    # How a qualified name spells the standard library.
+    STDLIB_QUALIFIER = "Library"
+
+    def __init__(self, checker: ImportVisibilityChecker) -> None:
+        self._checker = checker
+        self._program = checker.program
+        self._packages = checker.package_access
+        self._names: dict[str, str] = {}
+        self._direct: dict[str, set[str]] = {}
+        self._declared: dict[str, list[_QualifiedOwner]] = {}
+        self._colliding: dict[str, list[_QualifiedOwner]] = {}
+        # Every rename apply() made, as text: one line per declaration and
+        # one per file and name it bound. "" when nothing was renamed.
+        self.summary = ""
+        # The file each error apply() returned belongs to, in the same order,
+        # so an editor can show only the active file's.
+        self.error_files: list[str] = []
+
+    @staticmethod
+    def identifier(text: str) -> str:
+        """`text` with every character a C identifier cannot hold replaced by `_`."""
+
+        safe = "".join(char if char.isascii() and (char.isalnum() or char == "_") else "_" for char in text)
+        return f"_{safe}" if not safe or safe[0].isdigit() else safe
+
+    def _index(self) -> None:
+        """Find every type declaration by name, and the names several files declare."""
+
+        for declaration in self._program.declarations:
+            if not isinstance(declaration, self._DECLARATIONS) or not declaration.name:
+                continue
+            origin = getattr(declaration, "source_file", None)
+            if isinstance(origin, NativeHeaderSource):
+                continue
+            source_file = self._checker._declaration_file(declaration)
+            if not source_file:
+                continue
+            self._declared.setdefault(declaration.name, []).append(
+                _QualifiedOwner(
+                    declaration=declaration,
+                    file=SourceDependencyGraph.canonical_file(source_file),
+                    stdlib=CompilerStdlibSource.authenticated(origin),
+                    name=declaration.name,
+                )
+            )
+        for name, owners in self._declared.items():
+            # Two declarations in one file, or two in the standard library,
+            # stay the duplicate the analyzer reports.
+            if len({owner.file for owner in owners}) == len(owners) > 1 and sum(owner.stdlib for owner in owners) <= 1:
+                self._colliding[name] = owners
+
+    def _package_name(self, manifest: str | None) -> str:
+        if manifest is None:
+            return ""
+        if manifest not in self._names:
+            self._names[manifest] = self._packages.manifest_name(manifest)
+        return self._names[manifest]
+
+    def _qualify(self, owner: _QualifiedOwner) -> None:
+        """Work out the qualifier a declaration's package gives it."""
+
+        if owner.stdlib or owner.qualifier:
+            return
+        owner.manifest = self._packages.manifest_of(owner.file)
+        package = self._package_name(owner.manifest)
+        owner.qualifier = self.identifier(package or os.path.basename(os.path.dirname(owner.file)))
+
+    def _with_module(self, owner: _QualifiedOwner) -> str:
+        stem = os.path.splitext(os.path.basename(owner.file))[0]
+        return self.identifier(f"{owner.qualifier}_{stem}")
+
+    def _name_owners(self, name: str, owners: list[_QualifiedOwner], taken: set[str]) -> str | None:
+        """Choose each renamed declaration's program name, or say why none fits."""
+
+        renamed = [owner for owner in owners if not owner.stdlib]
+        for owner in renamed:
+            self._qualify(owner)
+        qualifiers = [owner.qualifier for owner in renamed]
+        for owner in renamed:
+            if qualifiers.count(owner.qualifier) > 1:
+                # Two modules of one package: the module tells them apart.
+                owner.qualifier = self._with_module(owner)
+            owner.name = f"{owner.qualifier}__{name}"
+        chosen = [owner.name for owner in renamed]
+        for candidate in chosen:
+            if chosen.count(candidate) > 1 or candidate in taken:
+                return (
+                    f"'{name}' is declared in several modules and the name '{candidate}' "
+                    "cannot tell them apart; rename one of the declarations"
+                )
+        return None
+
+    def _described(self, owner: _QualifiedOwner) -> str:
+        if owner.stdlib:
+            return "the standard library"
+        package = self._package_name(owner.manifest)
+        if package:
+            return f"package '{package}'"
+        return f"'{os.path.basename(os.path.dirname(owner.file))}/{os.path.basename(owner.file)}'"
+
+    def _candidates(
+        self, owners: list[_QualifiedOwner], source_file: str, reachable: set[str]
+    ) -> list[_QualifiedOwner]:
+        """The declarations of one name a reference in `source_file` could mean.
+
+        Narrowed to the closest tier that holds any: one entry is the answer,
+        several are the rivals of an ambiguity, none is no match.
+        """
+
+        visible = [owner for owner in owners if owner.file in reachable]
+        manifest = self._packages.manifest_of(source_file)
+        direct = self._direct.get(source_file, set())
+        tiers = (
+            [owner for owner in visible if owner.file == source_file],
+            [owner for owner in visible if owner.file in direct],
+            [owner for owner in visible if not owner.stdlib and manifest is not None and owner.manifest == manifest],
+        )
+        for tier in tiers:
+            if tier:
+                return tier
+        return visible
+
+    def _spelled(self, written: str) -> list[_QualifiedOwner]:
+        """The declarations a written qualified name (`audio__Thing`) names."""
+
+        cut = written.rfind("__")
+        qualifier, name = written[:cut], written[cut + 2 :]
+        owners = self._declared.get(name, [])
+        if not qualifier or not name or (len(owners) > 1 and name not in self._colliding):
+            return []
+        named = []
+        for owner in owners:
+            if owner.stdlib:
+                if qualifier == self.STDLIB_QUALIFIER:
+                    named.append(owner)
+                continue
+            if name in self._colliding:
+                if owner.name == written:
+                    named.append(owner)
+                continue
+            self._qualify(owner)
+            if qualifier in (owner.qualifier, self._with_module(owner)):
+                named.append(owner)
+        return named
+
+    def _ambiguous(self, name: str, rivals: list[_QualifiedOwner]) -> str:
+        described = sorted({self._described(owner) for owner in rivals})
+        return (
+            f"'{name}' is ambiguous here: {' and '.join(described)} each declare it and this file can use "
+            "both; write the qualified name, such as '" + self._qualified_spelling(rivals[0]) + "'"
+        )
+
+    def _qualified_spelling(self, owner: _QualifiedOwner) -> str:
+        if owner.stdlib:
+            return f"{self.STDLIB_QUALIFIER}__{owner.declaration.name}"
+        return owner.name
+
+    def needed(self) -> bool:
+        """Whether apply() has anything to rename or check in this program."""
+
+        self._index()
+        return bool(self._colliding) or self._checker.saw_qualified_spelling
+
+    def apply(self) -> list[tuple[str, int, int]]:
+        """Rename colliding declarations and their references; return any failures."""
+
+        self.error_files = []
+        self._index()
+        if not self._colliding and not self._checker.saw_qualified_spelling:
+            return []
+        errors: list[tuple[str, int, int]] = []
+        taken = {
+            self._checker._decl_name(declaration)
+            for declaration in self._program.declarations
+            if isinstance(declaration, _NAMED_DECLS)
+        }
+        for name in sorted(self._colliding):
+            failure = self._name_owners(name, self._colliding[name], taken)
+            if failure is not None:
+                first = self._colliding[name][0]
+                errors.append((failure, first.declaration.line, first.declaration.col))
+                self.error_files.append(first.file)
+        if errors:
+            return errors
+        for source, dependency in self._checker.graph.iter_edges():
+            self._direct.setdefault(SourceDependencyGraph.canonical_file(source), set()).add(
+                SourceDependencyGraph.canonical_file(dependency.target)
+            )
+
+        _symbol_files, type_files = self._checker._symbol_files()
+        known_types = frozenset(type_files)
+        top_level_values = self._checker._top_level_value_names()
+        reachable_cache: dict[str, set[str]] = {}
+        renames: list[tuple[RenameSite, str]] = []
+        bound: set[str] = set()
+        for declaration in self._program.declarations:
+            if not isinstance(declaration, _NAMED_DECLS):
+                continue
+            origin = getattr(declaration, "source_file", None)
+            # Standard library and SDK declarations never name a program's own types.
+            if isinstance(origin, NativeHeaderSource) or CompilerStdlibSource.authenticated(origin):
+                continue
+            source_file = self._checker._declaration_file(declaration)
+            if not source_file:
+                continue
+            canonical_file = SourceDependencyGraph.canonical_file(source_file)
+            reachable = self._checker._reachable(canonical_file, reachable_cache)
+            collector = ImportReferenceCollector(
+                set(getattr(declaration, "generic_params", ())),
+                known_types=known_types,
+                top_level_values=top_level_values,
+            )
+            collector.record_sites = True
+            collector.visit(declaration)
+            # The first place this declaration writes each name it cannot resolve.
+            failed: dict[str, tuple[int, int, str]] = {}
+            for site in collector.sites:
+                reference = site.reference
+                written = reference.name
+                message = ""
+                meant: list[_QualifiedOwner] = []
+                if written in self._colliding:
+                    meant = self._candidates(self._colliding[written], canonical_file, reachable)
+                    if len(meant) > 1:
+                        message = self._ambiguous(written, meant)
+                elif written.rfind("__") > 0 and written not in taken:
+                    meant = self._spelled(written)
+                    if len(meant) > 1:
+                        message = self._ambiguous(written, meant)
+                    elif meant and meant[0].file not in reachable:
+                        message = (
+                            f"'{meant[0].declaration.name}' is defined in {os.path.basename(meant[0].file)} but "
+                            f"{os.path.basename(canonical_file)} does not import it"
+                        )
+                if message:
+                    earlier = failed.get(written)
+                    if earlier is None or (reference.line, reference.col) < earlier[:2]:
+                        failed[written] = (reference.line, reference.col, message)
+                elif len(meant) == 1 and meant[0].name != written:
+                    renames.append((site, meant[0].name))
+                    bound.add(f"{canonical_file}\t{written}\t{meant[0].name}")
+            for line, col, message in sorted(failed.values()):
+                errors.append((message, line, col))
+                self.error_files.append(canonical_file)
+        if errors:
+            return errors
+        for site, name in renames:
+            site.rename(name)
+        for name, owners in self._colliding.items():
+            for owner in owners:
+                if owner.stdlib:
+                    continue
+                for member in getattr(owner.declaration, "members", ()) or ():
+                    if isinstance(member, ast.MethodDecl) and member.is_constructor and member.name == name:
+                        member.name = owner.name
+                owner.declaration.name = owner.name
+                bound.add(f"{owner.file}\t{name}\t{owner.name}")
+        self.summary = "".join(f"{line}\n" for line in sorted(bound))
+        return []
+
+
 __all__ = (
     "FrontendVisibilityError",
     "ImportReference",
@@ -1181,5 +1529,6 @@ __all__ = (
     "ImportResolver",
     "ImportVisibilityChecker",
     "ImportVisibilityFailure",
+    "PackageQualifiedTypes",
     "ResolutionFrame",
 )

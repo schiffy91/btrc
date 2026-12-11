@@ -5402,3 +5402,47 @@ int main() {{
         no_stdlib=custom,
     )
     assert generated["reference"] == generated["selfhost"]
+
+
+def test_kernel_only_modules_keep_the_unit_that_defines_their_descriptors(compiler: str, tmp_path, request):
+    """A module of nothing but @gpu kernels emits no C function, but it owns
+    the shader descriptors its importers link against, so its unit survives
+    and is the one place each descriptor is defined."""
+    from types import SimpleNamespace
+
+    if compiler == "python":
+        command = [sys.executable, "-m", "src.compiler.python.main"]
+    else:
+        command = [str(request.getfixturevalue("immutable_btrcc"))]
+    modules = tmp_path.resolve() / "modules"
+    modules.mkdir()
+    (modules / "Kernels.btrc").write_text(
+        "@gpu(compute) void histogram(ElementIndex element, ReadWriteBuffer<Atomic<uint>> bins) {"
+        " bins[element.index % 5].fetchAdd(1u); }\n"
+    )
+    (modules / "Main.btrc").write_text(
+        """import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import ./Kernels.btrc;
+
+int main() {
+	if (!GPUDevice.isAvailable()) { return 77; }
+	var device = GPUDevice.openForCompute();
+	var bins = new GPUBuffer<uint>(device, 5);
+	bins.clearZero();
+	IGPUBuffer storage = bins;
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(histogram, 103, storage);
+	batch.submitAndWait();
+	return 0;
+}
+"""
+    )
+    units = _cli_units(command, SimpleNamespace(modules=modules), "Main.btrc", tmp_path.resolve() / "out", 1)
+    definition = "\nconst BtrcGpuShaderDescriptor histogram__gpu = {"
+    defining = [name for name, text in units.items() if definition in text]
+    assert len(defining) == 1 and "Kernels" in defining[0], defining
+    importing = [name for name, text in units.items() if "(&histogram__gpu)" in text]
+    assert importing and defining[0] not in importing
+    assert all("extern const BtrcGpuShaderDescriptor histogram__gpu;" in units[name] for name in importing)

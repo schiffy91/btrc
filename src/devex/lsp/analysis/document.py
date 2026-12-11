@@ -2,24 +2,29 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import re
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from lsprotocol import types as lsp
 
 from src.compiler.python.analyzer.program import AnalyzedProgram
-from src.compiler.python.frontend.imports import ImportVisibilityChecker, ImportVisibilityFailure
+from src.compiler.python.frontend.imports import (
+    ImportVisibilityChecker,
+    ImportVisibilityFailure,
+    PackageQualifiedTypes,
+)
 from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.syntax.ast.generated import Program
 from src.compiler.python.syntax.tokens import Token
 from src.devex.lsp.workspace.documentation import DocumentationIndex, PackageDocumentation
 from src.devex.lsp.workspace.units import FileUnit
-from src.devex.lsp.workspace.workspace import Workspace
+from src.devex.lsp.workspace.workspace import Composition, Workspace
 
 
 @dataclass(frozen=True)
@@ -212,6 +217,72 @@ class DocumentAnalyzer:
             source=source,
         )
 
+    @staticmethod
+    def _qualify_type_names(
+        composition: Composition,
+        checker: ImportVisibilityChecker,
+        path: str,
+    ) -> tuple[Composition, list[tuple[str, int, int]]]:
+        """Apply the compiler's package-qualified type names to a copy of the program.
+
+        Types that several packages declare get their program names
+        (``audio__Clock``) and each reference binds to the one its file means,
+        exactly as in ``frontend.stage``. The workspace shares parsed
+        declarations between compositions, so the pass renames copies of the
+        open program's own declarations and never the cached ones. Returns
+        the composition to analyze and the errors that belong to ``path``.
+        """
+
+        if not PackageQualifiedTypes(checker).needed():
+            return composition, []
+        own = [composition.active, *composition.imported]
+        # Everything outside the open program (standard library, SDK headers)
+        # stays shared: the memo makes deepcopy return those objects as they are.
+        memo: dict[int, object] = {}
+        owned = {id(declaration) for unit in own for declaration in unit.decls}
+        for declaration in composition.program.declarations:
+            if id(declaration) not in owned:
+                memo[id(declaration)] = declaration
+        copies = {id(unit): replace(unit, decls=copy.deepcopy(unit.decls, memo)) for unit in own}
+        replaced = {
+            id(original): duplicate
+            for unit in own
+            for original, duplicate in zip(unit.decls, copies[id(unit)].decls, strict=True)
+        }
+        program = Program(
+            declarations=[
+                replaced.get(id(declaration), declaration) for declaration in composition.program.declarations
+            ]
+        )
+        qualified_checker = ImportVisibilityChecker(
+            program,
+            (),
+            composition.graph,
+            external_symbol_files=checker.external_symbol_files,
+            tag_owner_files=[unit.path for unit in own],
+        )
+        qualified_checker.saw_qualified_spelling = checker.saw_qualified_spelling
+        qualified = PackageQualifiedTypes(qualified_checker)
+        errors = qualified.apply()
+        active = SourceDependencyGraph.canonical_file(path)
+        mine = [
+            error
+            for error, owner in zip(errors, qualified.error_files, strict=True)
+            if SourceDependencyGraph.canonical_file(owner) == active
+        ]
+        if errors:
+            # Nothing was renamed: analyze the program as it was written.
+            return composition, mine
+        return (
+            replace(
+                composition,
+                active=copies[id(composition.active)],
+                imported=[copies[id(unit)] for unit in composition.imported],
+                program=program,
+            ),
+            mine,
+        )
+
     def analyze(self, uri: str, source: str) -> DocumentAnalysis:
         """Run the compiler frontend and semantic analyzer for one document."""
 
@@ -260,14 +331,21 @@ class DocumentAnalyzer:
             PackageDocumentation(self.workspace.get_file_unit),
         )
         program_units = [composition.active, *composition.imported]
-        visibility_failures = ImportVisibilityChecker(
+        checker = ImportVisibilityChecker(
             composition.program,
             (),
             composition.graph,
             external_symbol_files=self.workspace.stdlib_symbol_files(),
             tag_owner_files=[unit.path for unit in program_units],
-        ).failures(active_file=path)
+        )
+        visibility_failures = checker.failures(active_file=path)
         result.visibility_failures = tuple(visibility_failures)
+        self.workspace.authenticate_stdlib(composition)
+        composition, qualified_errors = self._qualify_type_names(composition, checker, path)
+        program_units = [composition.active, *composition.imported]
+        result.ast = composition.program
+        for message, line, col in qualified_errors:
+            result.diagnostics.append(self._diagnostic(line, col, message, token_index=token_index, source_text=source))
         for failure in visibility_failures:
             result.diagnostics.append(
                 self._diagnostic(

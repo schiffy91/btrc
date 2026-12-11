@@ -1178,6 +1178,8 @@ class CompilationPipeline:
         program = parsed.program
         if program is None:
             raise AssertionError("front-end parse result unexpectedly omitted program")
+        if parsed.qualified_names:
+            source = replace(source, qualified_names=parsed.qualified_names)
         if options.output is CompilerOutput.AST:
             return self._result(source, options, profile, tokens=parsed.tokens, program=program)
 

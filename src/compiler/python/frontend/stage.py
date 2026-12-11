@@ -12,7 +12,7 @@ from src.compiler.python.syntax.ast.generated import PreprocessorDirective, Prog
 from ..lexer.lexer import Lexer
 from ..parser.parser import Parser
 from ..syntax.tokens import SourceSymbolDirective, Token
-from .imports import FrontendVisibilityError, ImportResolver, ImportVisibilityChecker
+from .imports import FrontendVisibilityError, ImportResolver, ImportVisibilityChecker, PackageQualifiedTypes
 from .native.models import NativeHeaderSource
 from .packages import PackageUniverse
 from .sources import (
@@ -37,6 +37,8 @@ class FrontendParseResult:
     program: Program | None = None
     user_program: Program | None = None
     inline_stdlib_declarations: tuple = ()
+    # See ResolvedSource.qualified_names.
+    qualified_names: str = ""
 
 
 class FrontendStage:
@@ -210,17 +212,21 @@ class FrontendStage:
             program.declarations = list(source.native_declarations) + program.declarations
 
         self.verify_tests(program, source)
+        qualified_names = ""
 
         if source.strict_imports:
-            errors = ImportVisibilityChecker(
+            visibility = ImportVisibilityChecker(
                 program,
                 source.provenance,
                 source.graph,
                 external_symbol_files=self.stdlib.symbol_files(),
                 disabled_prelude_files=self.stdlib.prelude_files() if source.prelude_disabled else (),
-            ).check()
+            )
+            qualified = PackageQualifiedTypes(visibility)
+            errors = visibility.check() or qualified.apply()
             if errors:
                 raise FrontendVisibilityError(errors)
+            qualified_names = qualified.summary
 
         program.declarations = [
             declaration
@@ -236,6 +242,7 @@ class FrontendStage:
             program=program,
             user_program=user_program,
             inline_stdlib_declarations=tuple(stdlib_declarations),
+            qualified_names=qualified_names,
         )
 
     # -- Program checks on #if records (P1-P4) ------------------------------

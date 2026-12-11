@@ -1913,8 +1913,9 @@ class ModuleUnitCompiler {
 		}
 		Map<string, string> result = {};
 		for group in self.groupLines.keys() {
-			if (known.has(group)) { result.put(group, known.get(group)); }
-			else { result.put(group, BtrccFastDigest.digest(digests.get(group).toString())); }
+			if (known.has(group)) { result.put(group, known.get(group)); continue; }
+			if (!self.input.resolved.qualifiedNames.isEmpty()) { ModuleUnitCompiler.appendKeyField(digests.get(group), self.input.resolved.qualifiedNames); }
+			result.put(group, BtrccFastDigest.digest(digests.get(group).toString()));
 		}
 		return result;
 	}
@@ -2928,6 +2929,9 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 			if (definition.name == "main" || definition.name == "btrc_main") { definesEntry = true; }
 		}
 		for global in unit.globalDecls { if (!global.isExtern) { kept = true; } }
+		/* A module of nothing but @gpu kernels defines no C function, yet
+		 * other units link against the shader descriptors it owns. */
+		if (unit.gpuDescriptors.length > 0) { kept = true; }
 		/* Imported C implementations define symbols outside the btrc AST. */
 		for declaration in unit.preprocessorDecls {
 			if (declaration.kind == IR_PREPROCESSOR_INCLUDE && declaration.header.endsWith(".c")) { kept = true; }
@@ -3573,8 +3577,11 @@ class ModuleUnitInterfaces {
 			if (!self.fileOfDeclaration.has(key)) { self.fileOfDeclaration.put(key, "<native>"); }
 		}
 		self.contextValue = ModuleUnitInterfaces.context(options, target);
-		for group in digests.keys() { self.sourceDigests.put(group, BtrccFastDigest.digest(digests.get(group).toString())); }
-		if (resolved.stdlibLineCount > 0) { self.sourceDigests.put("<stdlib>", BtrccFastDigest.digest(resolved.stdlibSource)); }
+		for group in digests.keys() {
+			if (!resolved.qualifiedNames.isEmpty()) { ModuleUnitCompiler.appendKeyField(digests.get(group), resolved.qualifiedNames); }
+			self.sourceDigests.put(group, BtrccFastDigest.digest(digests.get(group).toString()));
+		}
+		if (resolved.stdlibLineCount > 0) { self.sourceDigests.put("<stdlib>", BtrccFastDigest.digest(resolved.qualifiedNames.isEmpty() ? resolved.stdlibSource : resolved.stdlibSource + resolved.qualifiedNames)); }
 		for group in self.sourceDigests.keys() {
 			if (group.startsWith("group:")) { self.groupSourceDigests.put(group.substring(6, group.length - 6), self.sourceDigests.get(group)); }
 		}

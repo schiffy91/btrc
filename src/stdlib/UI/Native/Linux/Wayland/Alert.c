@@ -32,7 +32,8 @@ static bool layout(Alert *a, bool fit) {
     double inputReserve = a->input ? 44.0 : 0.0;
     double content = (double)title + 8 + body;
     if (fit) {
-        height = (int)fmin(500, fmax(138 + inputReserve, content + 88 + inputReserve));
+        /* An alert stops growing at 460; a prompt gets room for its field. */
+        height = (int)fmin(a->input ? 500 : 460, fmax(138 + inputReserve, content + 88 + inputReserve));
         if (!btrcWaylandWindowResize(a->window->native, width, height)) {
             return false;
         }

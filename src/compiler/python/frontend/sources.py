@@ -402,6 +402,10 @@ class ResolvedSource:
     conditional_tests: tuple[ConditionalTest, ...] = ()
     exported_package_files: frozenset[str] = frozenset()
     dsp_only_roots: tuple[tuple[str, str], ...] = ()
+    # The package-qualified type renames the front end applied, or "" for a
+    # program without a name collision. A rename changes what a module's
+    # source means, so every per-module cache key covers this text.
+    qualified_names: str = ""
 
     def source_map(self, *, split_spaces: bool) -> SourceMap:
         """Return the immutable source map used by IR lowering."""

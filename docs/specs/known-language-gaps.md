@@ -9,6 +9,14 @@ gap ID.
 
 No open language gaps remain.
 
+## Tooling gaps
+
+The language server applies package-qualified type names
+([imports](imports.md#types-with-the-same-name-in-different-packages)) to
+the open file's program. It cannot report a qualified name whose module the
+open file does not reach at all, because it composes only what the open file
+imports; the compiler reports that from the entry point.
+
 ## Intentional syntax limits
 
 Multi-dimensional fixed arrays (`int grid[2][3]`, historical gap 9) are not

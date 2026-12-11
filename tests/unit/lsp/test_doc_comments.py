@@ -153,8 +153,8 @@ def test_stdlib_hover_reads_the_stdlib_sources():
     assert "The real user id of the process." in text
     assert "**Returns** the id of the user who started the process" in text
     assert "- Windows: partial. Always 0: Windows has no POSIX user ids." in text
-    # Package.btrc's annotation reaches every module of the package.
-    assert "- Web: unsupported. A browser gives a program no process id" in text
+    # The module's annotation reaches every member of the module.
+    assert "- Web: partial. Browser builds report target identity" in text
 
 
 def test_member_completions_carry_the_documentation():
