@@ -316,6 +316,12 @@ def test_damaged_cache_entry_misses(program, damage):
         # Comments read as spaces before directives are: these are directives.
         (b"/* x */ #include <i.h>\n/* a\n b */ # /* c */ include <j.h> // k\n", [("angle", "i.h"), ("angle", "j.h")]),
         (b"#\ninclude <not-a-directive.h>\nint include;\n", []),
+        # A comment that mentions a directive is not one (glibc's limits.h).
+        (b"/* every\n   #include's guard protects itself\n */\n#include <k.h>\n", [("angle", "k.h")]),
+        (b"#error don't\n#include <l.h>\n", [("angle", "l.h")]),
+        # A comment that spans lines inside a directive continues it.
+        (b"# /* spans\n lines */ include <n.h>\n", [("angle", "n.h")]),
+        (b'const char *open = "/*";\n#include <m.h>\n', [("angle", "m.h")]),
     ],
 )
 def test_header_names_are_read_from_every_branch(text, names):
@@ -327,11 +333,13 @@ def test_header_names_are_read_from_every_branch(text, names):
     "text",
     [
         b"#include HEADER(x)\n",
+        # A comment marker inside a literal does not hide what follows.
+        b'const char *open = "/*";\n#include HEADER(x)\n',
+        b'const char *raw = R"(/*)";\n#include HEADER(x)\n',
         b"%:include <a.h>\n",
         b"??=include <a.h>\n",
         b"#embed <data.bin>\n",
         b"#if __has_include(NAME)\n#endif\n",
-        b"# /* spans\n lines */ include <a.h>\n",
         b'#pragma GCC dependency "other.c"\n',
         b"const char *built = __DATE__;\n",
         b"const char *built = __TIMESTAMP__;\n",

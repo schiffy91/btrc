@@ -4393,14 +4393,54 @@ class _HeaderNames:
             return "angle", os.fsdecode(match[1])
         return "quote", os.fsdecode(match[2])
 
+    # Comments and the literals a comment marker may sit inside, as the
+    # preprocessor lexes them; a literal ends at its line's end at the latest.
+    _LEXEMES = re.compile(rb'/\*.*?(?:\*/|\Z)|//[^\n]*|"(?:\\.|[^"\\\n])*"?|\'(?:\\.|[^\'\\\n])*\'?', re.S)
+    _RAW_STRING = re.compile(rb'(?<![A-Za-z0-9_])(?:u8|u|U|L)?R"')
+
+    @classmethod
+    def _uncommented(cls, text: bytes, lines: bool) -> bytes:
+        """`text` with each comment read as the space it is. A block comment
+        that spans lines keeps its newlines when `lines` is set."""
+
+        def blank(match: re.Match[bytes]) -> bytes:
+            lexeme = match[0]
+            if lexeme.startswith(b"/*"):
+                return b" " + b"\n" * lexeme.count(b"\n") if lines else b" "
+            return b" " if lexeme.startswith(b"//") else lexeme
+
+        return cls._LEXEMES.sub(blank, text)
+
     @classmethod
     def read(cls, data: bytes) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None:
-        """(literal names as (kind, name), macros a computed include expands), or None."""
+        """(literal names as (kind, name), macros a computed include expands), or None.
+
+        The first reading takes every line that looks like a directive, so it
+        may also take one inside a comment; an extra name only adds places.
+        When that reading refuses, the file is read again with its comments
+        removed, as the preprocessor sees it, and that reading decides."""
         text = cls._spliced(data)
         if any(word in text for word in cls._UNNAMED) or (b"__TIME" in text and cls._CLOCK.search(text)):
             return None
         if b"dependency" in text and cls._PRAGMA.search(text):
             return None
+        found = cls._scan(text)
+        if found is not None:
+            return found
+        if cls._RAW_STRING.search(text):
+            return None
+        # Whether a directive may start on the line a block comment ends on,
+        # or continue past one, is the preprocessor's reading: take both.
+        readings = [cls._scan(cls._uncommented(text, lines)) for lines in (True, False)]
+        if any(reading is None for reading in readings):
+            return None
+        return (
+            tuple(dict.fromkeys(name for reading in readings for name in reading[0])),
+            tuple(dict.fromkeys(macro for reading in readings for macro in reading[1])),
+        )
+
+    @classmethod
+    def _scan(cls, text: bytes) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None:
         for opened in cls._OPEN.finditer(text):
             end = text.find(b"\n", opened.end())
             if text.find(b"*/", opened.end(), len(text) if end < 0 else end) < 0:
