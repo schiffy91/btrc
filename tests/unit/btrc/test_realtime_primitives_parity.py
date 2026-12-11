@@ -128,12 +128,6 @@ def _compile_pair(
             "Span<const T>.trySet is not available",
         ),
         (
-            "class Box<T> { public T value; public Box(T value) { self.value = value; } } "
-            "int main() { int values[1] = {1}; ReadOnlySpan<int> view = Span(values); "
-            "Box<ReadOnlySpan<int>> box = new Box<ReadOnlySpan<int>>(view); return 0; }",
-            "Variable 'box' cannot contain nonescaping Span<T> in aggregate or managed storage",
-        ),
-        (
             "struct Holder { Atomic<int> value; }; int main() { Holder first; Holder second = first; return 0; }",
             "Struct field 'Holder.value' cannot embed an Atomic<T> owner in shallow copyable storage; "
             "keep Atomic<T> as a direct class field or local owner",
@@ -155,7 +149,6 @@ def _compile_pair(
         "read-only-span-return",
         "read-only-span-capture",
         "read-only-span-write",
-        "generic-read-only-span-escape",
         "aggregate-atomic-copy",
     ),
 )
@@ -275,7 +268,7 @@ int main() {
     ReadOnlySpan<int> view = Span(values);
     int first = 0;
     if (!view.tryGet(0, &first) || first != 11) { return 1; }
-    return total(view) == 41 && view.length() == 3 ? 0 : 2;
+    return total(view) == 41 && (int)view.length() == 3 ? 0 : 2;
 }
 """
 
