@@ -23,18 +23,43 @@
 //! import Library.UI.Render;
 //! import Library.UI.Theme;
 //!
-//! // Once, after the surface that draws into `view` exists:
-//! MaterialSurface placeSidebar(UISurface surface, IContainer root, IGPUView view) {
-//! 	var sidebar = MaterialSurface(MATERIAL_SIDEBAR);
-//! 	sidebar.attach(surface, UIIds.of("sidebar"), root, view);
-//! 	return sidebar;
+//! class Sidebar implements IUISurfaceContent {
+//! 	public ActiveTheme theme = ActiveTheme(ThemeDefinition.named("glass-light") ?? ThemeDefinition());
+//! 	public MaterialSurface material = MaterialSurface(MATERIAL_SIDEBAR);
+//! 	public UISurface? surface = null;
+//! 	public float scale = 2.0f;
+//! 	public void build(UILayoutArena layout) {
+//! 		layout.leaf(UIIds.of("sidebar"), UILayoutStyle.row().withSize(UISizing.fixed(200.0f), UISizing.grow()));
+//! 	}
+//! 	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+//! 		var surface = self.surface;
+//! 		if (surface == null) { return; }
+//! 		var box = layout.boxOf(UIIds.of("sidebar"));
+//! 		if (!self.material.record(commands, surface.renderer(), box, self.theme.current(), self.theme.system().reducedTransparency, self.scale)) {
+//! 			surface.invalidate();
+//! 		}
+//! 	}
 //! }
 //!
-//! // From the surface's record callback, every frame:
-//! void drawSidebar(MaterialSurface sidebar, UISurface surface, UIRenderCommandBuffer commands, BoundingBox box, ActiveTheme theme, float scale) {
-//! 	if (!sidebar.record(commands, surface.renderer(), box, theme.current(), theme.system().reducedTransparency, scale)) {
-//! 		surface.invalidate();
-//! 	}
+//! int main() {
+//! 	GUI.initialize();
+//! 	var window = GUI.createWindow("Sidebar", 640.0, 400.0);
+//! 	var root = GUI.createContainer();
+//! 	var view = GUI.createGPUView();
+//! 	root.attach(view);
+//! 	window.attachRoot(root);
+//! 	var content = Sidebar();
+//! 	content.scale = (float)view.backingScale();
+//! 	var surface = UISurface(content);
+//! 	content.surface = surface;
+//! 	surface.attach(window, view);
+//! 	content.material.attach(surface, UIIds.of("sidebar"), root, view);
+//! 	window.show();
+//! 	GUI.run();
+//! 	content.material.close();
+//! 	surface.close();
+//! 	GUI.close();
+//! 	return 0;
 //! }
 //! ```
 

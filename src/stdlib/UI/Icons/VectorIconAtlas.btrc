@@ -10,18 +10,49 @@
 //! more frame (`UISurface.invalidate()`). The atlas holds the renderer it
 //! last drew with; call `clear()` before the surface closes.
 //!
-//! @example Draw a search icon from a surface's record callback
+//! @example A search icon in a toolbar
 //! ```btrc no-run
 //! import Library.UI.Icons;
 //! import Library.UI.Layout;
+//! import Library.UI.Native;
 //! import Library.UI.Render;
 //! import Library.UI.Theme;
 //!
-//! void drawSearch(VectorIconAtlas atlas, UISurface surface, UIRenderCommandBuffer commands, BoundingBox box, ThemeTokens tokens, float scale) {
-//! 	var search = VectorIcon.named("search") ?? VectorIcon.svg("<svg viewBox='0 0 1 1'/>");
-//! 	if (!atlas.drawToken(commands, surface.renderer(), search, box, tokens, "text.secondary", scale)) {
-//! 		surface.invalidate();
+//! class Toolbar implements IUISurfaceContent {
+//! 	public ActiveTheme theme = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition());
+//! 	public VectorIconAtlas atlas = VectorIconAtlas();
+//! 	public VectorIcon search = VectorIcon.named("search") ?? VectorIcon.svg("<svg viewBox='0 0 1 1'/>");
+//! 	public UISurface? surface = null;
+//! 	public float scale = 2.0f;
+//! 	public void build(UILayoutArena layout) {
+//! 		layout.leaf(UIIds.of("search"), UILayoutStyle.row().withSize(UISizing.fixed(20.0f), UISizing.fixed(20.0f)));
 //! 	}
+//! 	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+//! 		var surface = self.surface;
+//! 		if (surface == null) { return; }
+//! 		var box = layout.boxOf(UIIds.of("search"));
+//! 		if (!self.atlas.drawToken(commands, surface.renderer(), self.search, box, self.theme.current(), "text.secondary", self.scale)) {
+//! 			surface.invalidate();
+//! 		}
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	GUI.initialize();
+//! 	var window = GUI.createWindow("Search", 320.0, 200.0);
+//! 	var view = GUI.createGPUView();
+//! 	window.attachRoot(view);
+//! 	var toolbar = Toolbar();
+//! 	toolbar.scale = (float)view.backingScale();
+//! 	var surface = UISurface(toolbar);
+//! 	toolbar.surface = surface;
+//! 	surface.attach(window, view);
+//! 	window.show();
+//! 	GUI.run();
+//! 	toolbar.atlas.clear();
+//! 	surface.close();
+//! 	GUI.close();
+//! 	return 0;
 //! }
 //! ```
 

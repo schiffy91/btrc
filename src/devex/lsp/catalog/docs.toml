@@ -10857,6 +10857,16 @@ name = "width"
 doc = "Width of the matte in pixels."
 
 [[members]]
+type = "FrostedNoise"
+name = "side"
+doc = "The tile's side in pixels."
+
+[[members]]
+type = "FrostedNoise"
+name = "tile"
+doc = "The tile: white pixels whose alpha is uniform noise, the same on every run and every platform. It wraps without seams, since every pixel is independent."
+
+[[members]]
 type = "GGUFCursor"
 name = "count"
 doc = "A count the file states, which must leave room for `minimumBytesEach` bytes per counted item in what is left of the file."
@@ -11820,6 +11830,16 @@ doc = "Never blocks."
 type = "GPUFence"
 name = "wait"
 doc = "Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out."
+
+[[members]]
+type = "GPUFrameStream"
+name = "close"
+doc = "Closes every buffer. Later uploads throw."
+
+[[members]]
+type = "GPUFrameStream"
+name = "upload"
+doc = "Elements 0 to count - 1 of `elements`, in a buffer no earlier frame still reads."
 
 [[members]]
 type = "GPUMappedBuffer"
@@ -15180,6 +15200,46 @@ doc = "The prefix length."
 type = "IPv4Network"
 name = "toString"
 doc = "The network as \"a.b.c.d/bits\"."
+
+[[members]]
+type = "IconSymbol"
+name = "appleName"
+doc = "The SF Symbols name on macOS and iOS."
+
+[[members]]
+type = "IconSymbol"
+name = "fluentCodepoint"
+doc = "The glyph's code point in Segoe Fluent Icons and Segoe MDL2 Assets."
+
+[[members]]
+type = "IconSymbol"
+name = "freedesktopNames"
+doc = "Freedesktop icon names to try in the icon theme, best first; each is tried with the `-symbolic` suffix first."
+
+[[members]]
+type = "IconSymbol"
+name = "materialName"
+doc = "The Material Symbols name."
+
+[[members]]
+type = "IconSymbol"
+name = "name"
+doc = "The logical name, such as `chevron-left`."
+
+[[members]]
+type = "IconSymbol"
+name = "svg"
+doc = "The bundled drawing, an SVG document."
+
+[[members]]
+type = "IconSymbols"
+name = "find"
+doc = "The entry for a logical name."
+
+[[members]]
+type = "IconSymbols"
+name = "names"
+doc = "Every logical name, in table order."
 
 [[members]]
 type = "Image"
@@ -18560,6 +18620,66 @@ doc = "A copy of `length` bytes starting at `offset`."
 type = "MappedFile"
 name = "unpinBytes"
 doc = "Releases one range that `pinBytes` pinned. Unpinning the last range after `close` releases the mapping."
+
+[[members]]
+type = "MaterialSurface"
+name = "arrange"
+doc = "Moves the system material to a box in the container's coordinates. The surface calls this."
+
+[[members]]
+type = "MaterialSurface"
+name = "attach"
+doc = "Puts the system's material beneath `view` and has `surface` keep it at element `id`'s solved box. Where the system has no material that can show behind GPU content, this changes nothing and `record` draws the frosted fill."
+
+[[members]]
+type = "MaterialSurface"
+name = "close"
+doc = "Takes the system material out of its container and closes it, and lets go of the renderer the frosted fill's grain was given to. Call it before the surface closes."
+
+[[members]]
+type = "MaterialSurface"
+name = "cornerRadius"
+doc = "The radius of its corners in points."
+
+[[members]]
+type = "MaterialSurface"
+name = "isGlass"
+doc = "Whether the system material is Liquid Glass."
+
+[[members]]
+type = "MaterialSurface"
+name = "kind"
+doc = "What the material stands for."
+
+[[members]]
+type = "MaterialSurface"
+name = "record"
+doc = "Records what the engine draws for the material in `box`: the tint over a system material that does not tint itself, the frosted fill where there is no system material, or the opaque colour when transparency is reduced. Call it in the content's `record`, below whatever is drawn on the material."
+
+[[members]]
+type = "MaterialSurface"
+name = "rendering"
+doc = "How the material showed in the last `record`."
+
+[[members]]
+type = "MaterialSurface"
+name = "setVisible"
+doc = "Shows or hides the system material with its element. The surface calls this."
+
+[[members]]
+type = "MaterialSurface"
+name = "viewKind"
+doc = "The system material that stands for `kind`."
+
+[[members]]
+type = "MaterialView"
+name = "showThrough"
+doc = "Makes `view` composite with transparency, so the views beneath it, a material among them, show wherever its frame is transparent. Its renderer then clears to a transparent colour where the material should show."
+
+[[members]]
+type = "MaterialView"
+name = "tryCreate"
+doc = "A material view of `kind`, when this system composites one."
 
 [[members]]
 type = "Math"
@@ -27922,6 +28042,16 @@ name = "fill"
 doc = "Fills a raw buffer with random bytes."
 
 [[members]]
+type = "SystemSymbols"
+name = "render"
+doc = "Draws the system's symbol for `symbol`, fitted and centred in a `pixels` by `pixels` square."
+
+[[members]]
+type = "SystemSymbols"
+name = "source"
+doc = "The symbol set this platform draws from, such as `SF Symbols`."
+
+[[members]]
 type = "SystemTextABI"
 name = "install"
 doc = "Registers the Linux system font operations used by native text layout."
@@ -35757,6 +35887,31 @@ name = "update"
 doc = "Builds, solves and records one frame at a size, and places the native views, without drawing. A display frame calls this; tests, audits and benchmarks call it directly."
 
 [[members]]
+type = "UISurfacePlacement"
+name = "box"
+doc = "The box, in window points, the view was last arranged to."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "child"
+doc = "The native view."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "id"
+doc = "The element whose box the view fills."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "placed"
+doc = "Whether the view has been arranged at least once."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "visible"
+doc = "Whether the view was last shown."
+
+[[members]]
 type = "UITelemetry"
 name = "configureFromEnvironment"
 doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
@@ -40050,6 +40205,521 @@ doc = "Exchanges the elements at two indexes."
 type = "Vector"
 name = "take"
 doc = "A new vector with the first `n` elements."
+
+[[members]]
+type = "VectorContour"
+name = "add"
+doc = "Appends a point unless it repeats the last one."
+
+[[members]]
+type = "VectorContour"
+name = "closed"
+doc = "Whether the path closed it with `Z`."
+
+[[members]]
+type = "VectorContour"
+name = "length"
+doc = "How many points it has."
+
+[[members]]
+type = "VectorContour"
+name = "points"
+doc = "The points: x and y alternating."
+
+[[members]]
+type = "VectorContour"
+name = "x"
+doc = "The x of point `index`."
+
+[[members]]
+type = "VectorContour"
+name = "y"
+doc = "The y of point `index`."
+
+[[members]]
+type = "VectorDrawing"
+name = "fit"
+doc = "The transform from view box units to a `width` by `height` pixel target."
+
+[[members]]
+type = "VectorDrawing"
+name = "keepAspect"
+doc = "Whether the view box keeps its aspect ratio, centred, when the target's differs (`xMidYMid meet`); false stretches it (`none`)."
+
+[[members]]
+type = "VectorDrawing"
+name = "parse"
+doc = "Reads an SVG document."
+
+[[members]]
+type = "VectorDrawing"
+name = "shapes"
+doc = "The shapes, back to front."
+
+[[members]]
+type = "VectorDrawing"
+name = "viewHeight"
+doc = "The view box's height."
+
+[[members]]
+type = "VectorDrawing"
+name = "viewWidth"
+doc = "The view box's width."
+
+[[members]]
+type = "VectorDrawing"
+name = "viewX"
+doc = "The view box's left edge."
+
+[[members]]
+type = "VectorDrawing"
+name = "viewY"
+doc = "The view box's top edge."
+
+[[members]]
+type = "VectorIcon"
+name = "cachedSizes"
+doc = "How many sizes are cached."
+
+[[members]]
+type = "VectorIcon"
+name = "clearCache"
+doc = "Drops every cached mask, for example after the system's symbols or icon theme changed."
+
+[[members]]
+type = "VectorIcon"
+name = "drawing"
+doc = "The drawing the icon falls back to, or draws from when it is not a system symbol."
+
+[[members]]
+type = "VectorIcon"
+name = "id"
+doc = "A number no other icon of this process has, for caches keyed by icon."
+
+[[members]]
+type = "VectorIcon"
+name = "mask"
+doc = "The icon at `pixels` by `pixels`: white, with the coverage in alpha. The first call for a size rasterizes it; later calls return the same image."
+
+[[members]]
+type = "VectorIcon"
+name = "name"
+doc = "The logical name, or the name given to an SVG icon."
+
+[[members]]
+type = "VectorIcon"
+name = "named"
+doc = "The icon for a logical name, such as `search` or `chevron-left`."
+
+[[members]]
+type = "VectorIcon"
+name = "source"
+doc = "Where the masks this icon draws come from now. A logical icon reports `VECTOR_ICON_SYSTEM` until a size the system cannot draw switches it to its bundled drawing for good."
+
+[[members]]
+type = "VectorIcon"
+name = "svg"
+doc = "An icon drawn from an SVG document."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "clear"
+doc = "Forgets the renderer and every icon number it gave out, for when its surface closes."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "draw"
+doc = "Records `icon` in `box`, as a square of the box's shorter side centred in it, tinted `color`."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "drawToken"
+doc = "Records `icon` tinted with a theme colour, such as `text.secondary` or `accent.primary`."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "number"
+doc = "The renderer's number for `icon` at `pixels`, rasterizing and adding the mask the first time."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "pixelsFor"
+doc = "The pixel side an icon gets in `box` at `scale`: the shorter side of the box in backing pixels, at least 1."
+
+[[members]]
+type = "VectorIconAtlas"
+name = "uploads"
+doc = "Masks rasterized and handed to the renderer so far."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "atEnd"
+doc = "Whether every character has been read."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "atNumber"
+doc = "Whether a number starts at the next character."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "current"
+doc = "The next character."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "flag"
+doc = "Reads an arc flag: `0` or `1`, which needs no separator after it."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "number"
+doc = "Reads one number after any separators."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "position"
+doc = "The next character's index."
+
+[[members]]
+type = "VectorNumberScanner"
+name = "skipSeparators"
+doc = "Skips white space and at most one comma."
+
+[[members]]
+type = "VectorPath"
+name = "append"
+doc = "Appends every command of `other`, through `transform` when one is given. An affine map keeps Béziers Béziers, so nothing is flattened."
+
+[[members]]
+type = "VectorPath"
+name = "arcTo"
+doc = "An elliptical arc from the current point, as SVG's `A` command describes it, converted to cubic Béziers of at most a quarter turn each. Radii too small to reach the end grow as SVG requires; a zero radius draws a line."
+
+[[members]]
+type = "VectorPath"
+name = "close"
+doc = "Closes the subpath; the current point returns to its start."
+
+[[members]]
+type = "VectorPath"
+name = "cubicTo"
+doc = "A cubic Bézier from the current point."
+
+[[members]]
+type = "VectorPath"
+name = "currentX"
+doc = "The current point's x: where the last command ended."
+
+[[members]]
+type = "VectorPath"
+name = "currentY"
+doc = "The current point's y."
+
+[[members]]
+type = "VectorPath"
+name = "ellipse"
+doc = "An ellipse as four arcs, starting at its rightmost point and going in the direction of increasing angle."
+
+[[members]]
+type = "VectorPath"
+name = "flatten"
+doc = "The path through `transform`, as polygons whose chords stray at most `tolerance` from the curves, in the transform's output units. Each subpath is one contour; a subpath with one point is dropped."
+
+[[members]]
+type = "VectorPath"
+name = "isEmpty"
+doc = "Whether the path has no commands."
+
+[[members]]
+type = "VectorPath"
+name = "length"
+doc = "How many commands the path has."
+
+[[members]]
+type = "VectorPath"
+name = "lineTo"
+doc = "A line from the current point."
+
+[[members]]
+type = "VectorPath"
+name = "moveTo"
+doc = "Starts a subpath."
+
+[[members]]
+type = "VectorPath"
+name = "parse"
+doc = "Reads SVG path data: `M L H V C S Q T A Z` in upper case (absolute) and lower case (relative), with implicit repeats."
+
+[[members]]
+type = "VectorPath"
+name = "quadTo"
+doc = "A quadratic Bézier from the current point."
+
+[[members]]
+type = "VectorPath"
+name = "rectangle"
+doc = "A rectangle with optional elliptical corners, as SVG's `rect` draws it: radii are clamped to half the sides."
+
+[[members]]
+type = "VectorRasterizer"
+name = "coverage"
+doc = "The drawing's coverage at `width` by `height` pixels, row after row, each value from 0 to 1."
+
+[[members]]
+type = "VectorRasterizer"
+name = "render"
+doc = "The drawing's coverage at `width` by `height` pixels, fitted to its view box, as a white image whose alpha is the coverage."
+
+[[members]]
+type = "VectorRasterizer"
+name = "samplesPerPixel"
+doc = "Sample rows per pixel row."
+
+[[members]]
+type = "VectorRasterizer"
+name = "tolerance"
+doc = "How far, in pixels, flattened curves may stray from the true curve."
+
+[[members]]
+type = "VectorScan"
+name = "composite"
+doc = "Stacks this coverage, weighted by `alpha`, over `total`."
+
+[[members]]
+type = "VectorScan"
+name = "fill"
+doc = "Replaces the coverage with the area `contours` fill under `rule`."
+
+[[members]]
+type = "VectorShape"
+name = "fillAlpha"
+doc = "How opaque the fill is, 0 for no fill."
+
+[[members]]
+type = "VectorShape"
+name = "fillRule"
+doc = "Which points the fill covers."
+
+[[members]]
+type = "VectorShape"
+name = "hasFill"
+doc = "Whether the shape is filled."
+
+[[members]]
+type = "VectorShape"
+name = "hasStroke"
+doc = "Whether the shape is stroked."
+
+[[members]]
+type = "VectorShape"
+name = "lineCap"
+doc = "How open strokes end."
+
+[[members]]
+type = "VectorShape"
+name = "lineJoin"
+doc = "How strokes turn corners."
+
+[[members]]
+type = "VectorShape"
+name = "miterLimit"
+doc = "The longest miter, as a multiple of the stroke width."
+
+[[members]]
+type = "VectorShape"
+name = "path"
+doc = "The outline, already through every enclosing transform."
+
+[[members]]
+type = "VectorShape"
+name = "strokeAlpha"
+doc = "How opaque the stroke is, 0 for no stroke."
+
+[[members]]
+type = "VectorShape"
+name = "strokeWidth"
+doc = "The stroke's width in view box units."
+
+[[members]]
+type = "VectorStroker"
+name = "stroke"
+doc = "The polygons that cover the stroke of `contours`."
+
+[[members]]
+type = "VectorStyle"
+name = "displayed"
+doc = "False under `display: none`, which hides every descendant."
+
+[[members]]
+type = "VectorStyle"
+name = "fillAlpha"
+doc = "How much the fill paint covers, 0 to 1: 0 for `none`."
+
+[[members]]
+type = "VectorStyle"
+name = "fillOpacity"
+doc = "The `fill-opacity` property."
+
+[[members]]
+type = "VectorStyle"
+name = "fillRule"
+doc = "The `fill-rule` property."
+
+[[members]]
+type = "VectorStyle"
+name = "inherit"
+doc = "A child's starting style: every inherited property copied, and `displayed` reset, since a child is laid out unless it says otherwise."
+
+[[members]]
+type = "VectorStyle"
+name = "lineCap"
+doc = "The `stroke-linecap` property."
+
+[[members]]
+type = "VectorStyle"
+name = "lineJoin"
+doc = "The `stroke-linejoin` property."
+
+[[members]]
+type = "VectorStyle"
+name = "miterLimit"
+doc = "The `stroke-miterlimit` property."
+
+[[members]]
+type = "VectorStyle"
+name = "opacity"
+doc = "The product of the `opacity` of this element and its ancestors."
+
+[[members]]
+type = "VectorStyle"
+name = "strokeAlpha"
+doc = "How much the stroke paint covers, 0 to 1: 0 for `none`."
+
+[[members]]
+type = "VectorStyle"
+name = "strokeOpacity"
+doc = "The `stroke-opacity` property."
+
+[[members]]
+type = "VectorStyle"
+name = "strokeWidth"
+doc = "The stroke width in user units."
+
+[[members]]
+type = "VectorStyle"
+name = "transform"
+doc = "The transform from this element's user units to the drawing's."
+
+[[members]]
+type = "VectorStyle"
+name = "visible"
+doc = "False under `visibility: hidden`, which a child may override."
+
+[[members]]
+type = "VectorSvgElement"
+name = "attributes"
+doc = "The attributes by name, with entities and character references replaced."
+
+[[members]]
+type = "VectorSvgElement"
+name = "get"
+doc = "An attribute's value."
+
+[[members]]
+type = "VectorSvgElement"
+name = "name"
+doc = "The element's name without a namespace prefix."
+
+[[members]]
+type = "VectorSvgElement"
+name = "selfClosing"
+doc = "Whether the tag ends with `/>`."
+
+[[members]]
+type = "VectorSvgReader"
+name = "paintAlpha"
+doc = "How much a paint covers: 0 for `none`, its alpha for a colour, 1 for `currentColor`, a named colour or a gradient."
+
+[[members]]
+type = "VectorSvgReader"
+name = "read"
+doc = "Reads the whole document into a drawing."
+
+[[members]]
+type = "VectorTransform"
+name = "a"
+doc = "The x scale and rotation term."
+
+[[members]]
+type = "VectorTransform"
+name = "after"
+doc = "This transform applied after `inner`: a point goes through `inner` first, then through this one."
+
+[[members]]
+type = "VectorTransform"
+name = "b"
+doc = "The y shear and rotation term applied to x."
+
+[[members]]
+type = "VectorTransform"
+name = "c"
+doc = "The x shear and rotation term applied to y."
+
+[[members]]
+type = "VectorTransform"
+name = "d"
+doc = "The y scale and rotation term."
+
+[[members]]
+type = "VectorTransform"
+name = "e"
+doc = "The x translation."
+
+[[members]]
+type = "VectorTransform"
+name = "f"
+doc = "The y translation."
+
+[[members]]
+type = "VectorTransform"
+name = "identity"
+doc = "The transform that changes nothing."
+
+[[members]]
+type = "VectorTransform"
+name = "lengthScale"
+doc = "How much the transform scales lengths on average: the square root of its area factor. Exact for uniform scales and rotations; a stroke width under a non-uniform scale uses this mean."
+
+[[members]]
+type = "VectorTransform"
+name = "mapX"
+doc = "Where the point lands on x."
+
+[[members]]
+type = "VectorTransform"
+name = "mapY"
+doc = "Where the point lands on y."
+
+[[members]]
+type = "VectorTransform"
+name = "parse"
+doc = "Reads SVG's transform list: `matrix`, `translate`, `scale`, `rotate` (with an optional centre), `skewX` and `skewY`, applied right to left as SVG does."
+
+[[members]]
+type = "VectorTransform"
+name = "rotation"
+doc = "A rotation about the origin; positive angles turn x towards y."
+
+[[members]]
+type = "VectorTransform"
+name = "scaling"
+doc = "A scale about the origin."
+
+[[members]]
+type = "VectorTransform"
+name = "translation"
+doc = "A translation."
 
 [[members]]
 type = "ViewInteractionState"

@@ -596,8 +596,8 @@ GUIBACKGROUNDVALUEACTION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/gpuframestream.btrc
 GPUFRAMESTREAM_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("upload", "GPUBuffer<T>", "method", (("Array<T>", "elements"), ("int", "count"),), "upload"),
-    BuiltinMemberSpec("close", "void", "method", (), "close"),
+    BuiltinMemberSpec("upload", "GPUBuffer<T>", "method", (("Array<T>", "elements"), ("int", "count"),), "Elements 0 to count - 1 of `elements`, in a buffer no earlier frame still reads."),
+    BuiltinMemberSpec("close", "void", "method", (), "Closes every buffer. Later uploads throw."),
 )
 
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
@@ -1899,18 +1899,18 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
     ("IconSymbols", (
-        BuiltinMemberSpec("find", "IconSymbol?", "method", (("string", "name"),), "find"),
-        BuiltinMemberSpec("names", "Vector<string>", "method", (), "names"),
+        BuiltinMemberSpec("find", "IconSymbol?", "method", (("string", "name"),), "The entry for a logical name."),
+        BuiltinMemberSpec("names", "Vector<string>", "method", (), "Every logical name, in table order."),
     )),
     ("SystemSymbols", (
-        BuiltinMemberSpec("source", "string", "method", (), "source"),
-        BuiltinMemberSpec("render", "Image?", "method", (("IconSymbol", "symbol"), ("int", "pixels"),), "render"),
+        BuiltinMemberSpec("source", "string", "method", (), "The symbol set this platform draws from, such as `SF Symbols`."),
+        BuiltinMemberSpec("render", "Image?", "method", (("IconSymbol", "symbol"), ("int", "pixels"),), "Draws the system's symbol for `symbol`, fitted and centred in a `pixels` by `pixels` square."),
     )),
     ("VectorRasterizer", (
-        BuiltinMemberSpec("samplesPerPixel", "int", "method", (), "samplesPerPixel"),
-        BuiltinMemberSpec("tolerance", "double", "method", (), "tolerance"),
-        BuiltinMemberSpec("render", "Image", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "render"),
-        BuiltinMemberSpec("coverage", "Array<float>", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "coverage"),
+        BuiltinMemberSpec("samplesPerPixel", "int", "method", (), "Sample rows per pixel row."),
+        BuiltinMemberSpec("tolerance", "double", "method", (), "How far, in pixels, flattened curves may stray from the true curve."),
+        BuiltinMemberSpec("render", "Image", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "The drawing's coverage at `width` by `height` pixels, fitted to its view box, as a white image whose alpha is the coverage."),
+        BuiltinMemberSpec("coverage", "Array<float>", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "The drawing's coverage at `width` by `height` pixels, row after row, each value from 0 to 1."),
     )),
     ("BoundingBoxes", (
         BuiltinMemberSpec("of", "BoundingBox", "method", (("float", "x"), ("float", "y"), ("float", "width"), ("float", "height"),), "A box with the given edges and size."),
@@ -1936,8 +1936,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("percent", "UIAxisSizing", "method", (("float", "fraction"), ("float", "min"), ("float", "max"),), "A fraction of the parent's inner size."),
     )),
     ("FrostedNoise", (
-        BuiltinMemberSpec("side", "int", "method", (), "side"),
-        BuiltinMemberSpec("tile", "Image", "method", (), "tile"),
+        BuiltinMemberSpec("side", "int", "method", (), "The tile's side in pixels."),
+        BuiltinMemberSpec("tile", "Image", "method", (), "The tile: white pixels whose alpha is uniform noise, the same on every run and every platform. It wraps without seams, since every pixel is independent."),
     )),
     ("GUIBackgroundSlot", (
         BuiltinMemberSpec("shutdown", "void", "method", (), "Tears down the active background dispatcher when `GUI.close()` runs."),
@@ -1966,8 +1966,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("ownedValue", "string", "method", (("NSString", "text"),), "Copies native AppKit text into an owned BTRC string."),
     )),
     ("MaterialView", (
-        BuiltinMemberSpec("tryCreate", "IMaterialView?", "method", (("MaterialViewKind", "kind"),), "tryCreate"),
-        BuiltinMemberSpec("showThrough", "bool", "method", (("IGPUView", "view"),), "showThrough"),
+        BuiltinMemberSpec("tryCreate", "IMaterialView?", "method", (("MaterialViewKind", "kind"),), "A material view of `kind`, when this system composites one."),
+        BuiltinMemberSpec("showThrough", "bool", "method", (("IGPUView", "view"),), "Makes `view` composite with transparency, so the views beneath it, a material among them, show wherever its frame is transparent. Its renderer then clears to a transparent colour where the material should show."),
     )),
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity."),
