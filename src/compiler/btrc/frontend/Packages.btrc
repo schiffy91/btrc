@@ -3110,6 +3110,15 @@ class FePackageImportPolicy {
 		return owner;
 	}
 
+	/* The manifest of the package that owns `source`, or "" outside any package. */
+	public string manifestOf(string source) { return self.manifestFor(self.paths.identity(source)); }
+
+	/* The package name a manifest declares, or "" when it declares none. */
+	public string manifestName(string manifestPath) {
+		var manifest = self.loadManifest(manifestPath);
+		return manifest == null ? "" : manifest.name;
+	}
+
 	public void check(string source, string target) {
 		self.checkOwner(source, target);
 		self.checkOwner(self.paths.identity(source), self.paths.identity(target));

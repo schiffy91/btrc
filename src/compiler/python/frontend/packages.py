@@ -1410,6 +1410,22 @@ class PackageImportPolicy:
         if name is not None:
             raise IncludeResolutionError(f"module {target!r} is private to package {name!r}; import an exported module")
 
+    def manifest_of(self, source: str) -> str | None:
+        """The manifest of the package that owns `source`, or None outside any package."""
+
+        return self._manifest_for(os.path.realpath(source))
+
+    def manifest_name(self, manifest_path: str) -> str:
+        """The package name a manifest declares, or "" when it declares none."""
+
+        try:
+            manifest = PackageManifestReader().read(manifest_path)
+            if "manifest-version" not in manifest:
+                return ""
+            return PackageManifestValidator().validate_identity(manifest, manifest_path)
+        except (OSError, ValueError) as error:
+            raise IncludeResolutionError(str(error)) from error
+
     def permits_reference(self, source: str, target: str) -> bool:
         """Transitive imports do not re-export private implementation names."""
 

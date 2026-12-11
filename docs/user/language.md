@@ -340,6 +340,11 @@ An import is one-directional: the imported file does not see its importer.
 visibility both ways. `--relaxed-imports` turns the per-file check off for old
 code. [The import contract](../specs/imports.md) is normative.
 
+Two packages may declare a class, an interface or an `enum class` with the
+same name. Each file gets the one it imports, and the generated C calls them
+`<package>__<Name>`. A file that imports both says which it means with that
+same name: `audio__Clock`, or `Library__Clock` for the standard library's.
+
 ## Annotations
 
 `@realtime` marks a function that must not allocate, lock or block

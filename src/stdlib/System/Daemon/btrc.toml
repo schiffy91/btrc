@@ -75,6 +75,14 @@ standard = "c11"
 symbols = ["btrcPosixDaemonFillRandom"]
 os = ["android", "ios", "linux", "macos"]
 
+# O_CLOEXEC, lstat and realpath need POSIX.1-2008 names, which strict C11
+# hides on glibc.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["DaemonControlFiles", "Unix.DaemonRandomProvider"]
+os = ["linux"]
+
 [[native.bindings]]
 module = "Windows.DaemonControlStore"
 header = "Windows/Win32Daemon.h"
