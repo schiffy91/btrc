@@ -552,6 +552,32 @@ class BuildPlanner {
 		return "";
 	}
 
+	/// Points a Windows GNU target's native header reads at zig's bundled
+	/// MinGW-w64 tree, the toolchain its link step cross-compiles with. It does
+	/// nothing on a Windows host, for other targets, without zig on PATH, or when
+	/// `BTRC_NATIVE_TARGET` already names a Windows triple.
+	class void windowsHeaderEnvironment(string target, ProcessCommand compile) {
+		if (Platform.isWindows() || !target.startsWith("windows-") || target.endsWith("-msvc")) { return; }
+		if (Environment.get("BTRC_NATIVE_TARGET", "").contains("windows")) { return; }
+		string? zig = Process.findExecutable("zig");
+		if (zig == null) { return; }
+		ExecResult described = Process.run(zig, ["env"], timeoutMilliseconds=60000);
+		if (!described.ok()) { return; }
+		string libDir = "";
+		for line in Strings.split(described.out, "\n") {
+			string trimmed = line.trim();
+			/* zig 0.14 and later print `.lib_dir = "..."`; older ones print JSON. */
+			if (trimmed.startsWith(".lib_dir") || trimmed.startsWith("\"lib_dir\"")) {
+				Vector<string> quoted = Strings.split(trimmed, "\"");
+				libDir = quoted.length >= 3 ? quoted.get(quoted.length - 2) : "";
+			}
+		}
+		if (libDir.isEmpty() || !FileSystem.isDir(PathTools.join(libDir, "libc"))) { return; }
+		bool arm = target.contains("aarch64") || target.contains("arm64");
+		compile.setEnv("BTRC_NATIVE_TARGET", arm ? "aarch64-w64-windows-gnu" : "x86_64-w64-windows-gnu");
+		compile.setEnv("BTRC_NATIVE_SYSROOT", PathTools.join(libDir, "libc"));
+	}
+
 	/// Plans compile + link commands for any `.btrc` entry file.
 	private CompileTargetPlan buildCompilePlan(string displayName, string relEntry, string genSubdir, string fileStem, string outBin, bool useModuleUnits, bool releaseMode, string target, int innerJobs, Vector<string> sanitizers) {
 		string absEntry = PathTools.join(self.layout.rootDir, relEntry);
@@ -569,6 +595,7 @@ class BuildPlanner {
 		}
 		compile.setEnv("BTRC_CACHE_DIR", self.layout.cacheDir);
 		compile.setEnv("BTRC_STATE_DIR", self.layout.stateDir);
+		BuildPlanner.windowsHeaderEnvironment(target, compile);
 
 		compile.args.push(self.manifest.defaults.strictImports ? "--strict-imports" : "--relaxed-imports");
 		if (!target.isEmpty() && target != "host") {

@@ -201,7 +201,11 @@ path. Unless `--no-appimage` or `appimage = false`, `appimagetool` then writes
 `appimage-run` or an FHS environment, like any AppImage.
 
 **Windows** (any host, `--target windows-x86_64` or `windows-arm64`):
-`<name>.msix-layout`, the directory `makeappx pack /d` takes: the executable
+`<name>.msix-layout`, the directory `makeappx pack /d` takes. Off Windows the
+executables cross-build with zig, and native headers come from zig's MinGW-w64
+tree (`btrc-build` sets `BTRC_NATIVE_TARGET` and `BTRC_NATIVE_SYSROOT` for the
+compiler unless `BTRC_NATIVE_TARGET` already names a Windows triple). The
+layout holds the executable
 and helpers, `Assets/` with the icon, resources, and `AppxManifest.xml`
 declaring a full-trust desktop app. It needs `[bundle].icon`. Every DLL an
 executable imports (read with `llvm-objdump -p`) must be a Windows system DLL

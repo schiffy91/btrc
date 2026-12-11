@@ -126,10 +126,20 @@ class MsixLayout {
 		return f"{lines.join("\n")}\n";
 	}
 
+	/* llvm-objdump reads PE import tables on any host. The dev shell and Xcode
+	 * install it as plain `objdump`, which GNU binutils also uses. */
+	private string objdump() {
+		string llvm = BundleTool.locate("llvm-objdump");
+		if (!llvm.isEmpty()) { return llvm; }
+		string plain = BundleTool.locate("objdump");
+		if (!plain.isEmpty() && self.tool.capture(plain, ["--version"]).out.contains("LLVM")) { return plain; }
+		return "";
+	}
+
 	/* Reads each executable's import table with llvm-objdump; a DLL that is not
 	 * a system DLL must sit beside the executables in the layout. */
 	private void checkImports(string work, Vector<string> programs) {
-		string objdump = BundleTool.locate("llvm-objdump");
+		string objdump = self.objdump();
 		if (objdump.isEmpty()) { throw "MSIX layout checks need llvm-objdump on PATH to read the executables' DLL imports"; }
 		for program in programs {
 			for line in Strings.split(self.tool.run(objdump, ["-p", program]), "\n") {

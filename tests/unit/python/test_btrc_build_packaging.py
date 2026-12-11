@@ -7,7 +7,8 @@ Covers:
    install names rewritten, signed ad hoc, `codesign --verify --deep --strict`
    passing, and the bundled executable and helper launching.
 3. A Linux AppDir (FHS tree) with the standard interpreter and `$ORIGIN` run
-   paths, on Linux hosts.
+   paths, on Linux hosts, and MSIX layouts cross-built for both Windows
+   architectures with zig.
 4. `watch`: a rebuild after an edit, one rebuild for a burst of saves, and a
    failed build that prints diagnostics and keeps watching.
 5. `update`: a local git repository standing in for btrc, two flakes and a
@@ -297,6 +298,39 @@ def test_linux_appdir_has_an_fhs_tree_without_store_paths(btrc_build, tmp_path):
         assert interpreter.stdout.strip() in {"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"}
         rpath = subprocess.run(["patchelf", "--print-rpath", str(program)], capture_output=True, text=True, check=True)
         assert rpath.stdout.strip() == "$ORIGIN/../lib"
+
+
+@pytest.mark.skipif(shutil.which("zig") is None or os.name == "nt", reason="cross-builds Windows executables with zig")
+def test_windows_msix_layout_from_a_cross_build(btrc_build, tmp_path):
+    workspace = _minimal_workspace(
+        tmp_path / "ws",
+        '[bundle]\nbin = "app"\nname = "Win Check"\nid = "dev.example.win-check"\nversion = "1.2.3"\n'
+        'summary = "A <check> & more"\nexecutable = "WinCheck"\nicon = "icon.png"\nhelpers = ["helper"]\n'
+        'resources = ["note.txt"]\n\n[bundle.windows]\npublisher = "CN=Example"\n',
+    )
+    (workspace / "icon.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 24)
+    _write_text(workspace / "note.txt", "note\n")
+    for target, machine, arch in (("windows-x86_64", b"\x64\x86", "x64"), ("windows-arm64", b"\x64\xaa", "arm64")):
+        out = tmp_path / target
+        result = _run(btrc_build, ["bundle", "--target", target, "--out", str(out), "--debug"], workspace)
+        assert result.returncode == 0, result.stdout + result.stderr
+        layout = out / "Win Check.msix-layout"
+        assert sorted(str(path.relative_to(layout)) for path in layout.rglob("*") if path.is_file()) == [
+            "AppxManifest.xml",
+            "Assets/icon.png",
+            "WinCheck.exe",
+            "helper.exe",
+            "note.txt",
+        ]
+        program = (layout / "WinCheck.exe").read_bytes()
+        offset = int.from_bytes(program[0x3C:0x40], "little")
+        assert program[:2] == b"MZ" and program[offset : offset + 4] == b"PE\x00\x00"
+        assert program[offset + 4 : offset + 6] == machine
+        manifest = (layout / "AppxManifest.xml").read_text()
+        assert 'Name="dev.example.win-check" Publisher="CN=Example" Version="1.2.3.0"' in manifest
+        assert f'ProcessorArchitecture="{arch}"' in manifest
+        assert 'Executable="WinCheck.exe" EntryPoint="Windows.FullTrustApplication"' in manifest
+        assert 'Description="A &lt;check&gt; &amp; more"' in manifest
 
 
 def _watch_workspace(root: Path) -> Path:
