@@ -890,7 +890,9 @@ class ProgramInterface:
         group_sources, _ = ModuleUnitCompiler._group_sources(source, groups)
         sources = {"group:" + group: digest for group, digest in group_sources.items() if group}
         if source.stdlib_source:
-            sources["<stdlib>"] = hashlib.sha256(source.stdlib_source.encode("utf-8")).hexdigest()
+            sources["<stdlib>"] = hashlib.sha256(
+                (source.stdlib_source + source.qualified_names).encode("utf-8")
+            ).hexdigest()
         context = self.context(options, source.native_plan.target.label)
         keys = {group: self.cache_key(context, group, digest) for group, digest in sources.items()}
         cached = {}
@@ -1289,6 +1291,9 @@ class ModuleUnitCompiler:
             digest = digests.setdefault(owner, hashlib.sha256())
             counts[owner] = counts.get(owner, 0) + 1
             cls._append_source_line(digest, SourceDependencyGraph.canonical_file(path), line, text)
+        if source.qualified_names:
+            for digest in digests.values():
+                cls._append_key_field(digest, source.qualified_names)
         return {name: digest.hexdigest() for name, digest in digests.items()}, counts
 
     _PROGRAM_FACT_SECTIONS = (

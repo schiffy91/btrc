@@ -1120,6 +1120,7 @@ class CompilerPipeline {
 		if (tested != null) { return self.failure(tested.render()); }
 
 		Map<string, bool>? visibleTypeParameters = null;
+		resolved.qualifiedNames = "";
 		if (options.strictImports) {
 			FeImportVisibilityChecker visibility = FeImportVisibilityChecker(program, resolved, self.stdlib, self.stdlibSymbols, self.grammar, self.hostedAbi.sourceSymbolShadows(program), self.targetEnvironments());
 			FeVisibilityCheckResult checked = visibility.check();
@@ -1128,6 +1129,10 @@ class CompilerPipeline {
 			}
 			if (checked.diagnostics.length > 0) {
 				return self.failure(self.visibilityDiagnostic(checked.diagnostics));
+			}
+			Vector<FeVisibilityDiagnostic> qualified = FePackageQualifiedTypes(visibility, program, resolved).apply();
+			if (qualified.length > 0) {
+				return self.failure(self.visibilityDiagnostic(qualified));
 			}
 			visibleTypeParameters = checked.visibleTypeParameters;
 		}

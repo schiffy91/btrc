@@ -9,6 +9,14 @@ gap ID.
 
 No open language gaps remain.
 
+## Tooling gaps
+
+The language server does not yet apply package-qualified type names
+([imports](imports.md#types-with-the-same-name-in-different-packages)). A
+workspace in which two packages declare the same type name compiles, but the
+editor still reports `Duplicate class name` for it and does not recognize a
+written qualified name such as `audio__Clock`.
+
 ## Intentional syntax limits
 
 Multi-dimensional fixed arrays (`int grid[2][3]`, historical gap 9) are not

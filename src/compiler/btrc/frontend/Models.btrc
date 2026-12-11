@@ -1164,6 +1164,10 @@ class FeResolvedSource {
 	public Vector<FeNativeImportedDeclaration> nativeDeclarations;
 	/* Per-module native header response digest for scoped interface caching. */
 	public Map<string, string> nativeModuleDigests = {};
+	/* The package-qualified type renames the front end applied, or "" for a
+	 * program without a name collision. A rename changes what a module's
+	 * source means, so every per-module cache key covers this text. */
+	public string qualifiedNames = "";
 	/* Every conditioned file's #if test records, in resolution order. */
 	public Vector<FeConditionalTest> conditionalTests = [];
 	public string userSource;

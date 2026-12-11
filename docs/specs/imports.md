@@ -65,6 +65,67 @@ import ./Model.btrc;
 import ./commands/*;
 ```
 
+## Types with the same name in different packages
+
+Two files may each declare a class, an interface or an `enum class` with the
+same name. A program is still one C namespace, so each compiler renames every
+such declaration outside the standard library before analysis:
+
+- a declaration in a package becomes `<package>__<Name>`, where `<package>`
+  is the `name` in the package's `btrc.toml`;
+- a file outside any package uses the name of its directory;
+- when two modules of one package declare the name, the module joins the
+  qualifier: `<package>_<Module>__<Name>`; and
+- a standard library declaration keeps its plain name.
+
+Each reference is then bound to the declaration its file means, trying in
+order: the one declared in the same file, the one in a module the file
+imports directly, the one in the file's own package, and the only one the
+file can reach at all. A reference that still fits two declarations is an
+error that names both owners:
+
+```text
+error: 'Clock' is ambiguous here: package 'audio' and package 'video' each
+declare it and this file can use both; write the qualified name, such as
+'audio__Clock'
+```
+
+A qualified name is an ordinary identifier, `<qualifier>__<Name>`, and it is
+valid wherever the bare name is: as a type, a constructor, a parent, or the
+left side of a static call. It names the type whether or not the program
+currently has a collision, so code written to settle one keeps compiling
+when the other declaration goes away.
+
+```btrc
+import audio.Scheduler;
+import video.Scheduler;
+import Library.Core.Text.Glob;
+
+audio__Clock first = audio__Clock(1);
+Vector<video__Scheduler> queues = [];
+bool source = Library__Glob.matches("*.btrc", path);   // the standard library's Glob
+```
+
+The qualifier is the package name, the package name and module
+(`app_Fast__Clock`) when the package declares the name twice, the directory
+name for a file outside any package, and `Library` for the standard library.
+The file must still be able to reach the module that declares the type: a
+qualified name does not replace an import. A dotted form (`audio.Clock`) is
+not part of the language, because in a type position it reads as member
+access.
+
+A local variable, parameter or type parameter of the same name still hides the
+type inside its scope and is never renamed. Two declarations of one name in the
+same file, or two in the standard library, remain a duplicate. A name declared
+once is left alone, so a program without a collision compiles to the same C as
+before. Diagnostics and the generated C show the qualified name
+(`audio__Clock`). Relaxed mode does no per-file binding, so there a repeated
+name is still a duplicate and a qualified name is not recognized.
+
+Incremental builds: the renames a program applies are part of every module's
+cache key, so adding or removing a colliding declaration recompiles the
+modules of that program once.
+
 ## The Core prelude
 
 In strict mode every user source file imports the modules listed under
