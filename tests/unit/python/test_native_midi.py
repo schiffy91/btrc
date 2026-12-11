@@ -1,11 +1,11 @@
-"""Library.Media.MIDI: the C core and the Web provider on the host and under Node, CoreMIDI live, and target builds.
+"""Library.Media.MIDI: the C core and the Web provider on the host and under Node, CoreMIDI and ALSA live, and builds.
 
 The host harness (tests/native/midi/WebMidiHarness.c) checks the byte-stream
 parser, the queue and the Web provider against the provider's own model of a
 browser. The Node case runs the provider's real JavaScript against a fake
-`navigator.requestMIDIAccess`. The CoreMIDI cases run
-tests/native/midi/MidiConformance.btrc against virtual ports the program makes
-itself, so they need no MIDI hardware.
+`navigator.requestMIDIAccess`. The CoreMIDI cases on macOS and the ALSA
+sequencer cases on Linux run tests/native/midi/MidiConformance.btrc against
+virtual ports the program makes itself, so they need no MIDI hardware.
 """
 
 from __future__ import annotations
@@ -30,6 +30,9 @@ PACKAGE = ROOT / "src/stdlib/Media/MIDI"
 FIXTURE = ROOT / "tests/native/midi"
 CONFORMANCE = FIXTURE / "MidiConformance.btrc"
 PASS = "PASS: CoreMIDI ports, every message class, ordering, timestamps and hot-plug\n"
+ALSA_PASS = "PASS: ALSA sequencer ports, every message class, ordering, timestamps and hot-plug\n"
+HOT_PLUG_PASS = "PASS: MIDI hot-plug across processes\n"
+SEQUENCER = Path("/dev/snd/seq")
 COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 60
 # Apple's Clang must not see the dev shell's SDK and flags, or an ASan binary deadlocks in dyld.
@@ -39,6 +42,13 @@ SANITIZE = ("-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "
 THREAD_SANITIZE = ("-fsanitize=thread", "-fno-omit-frame-pointer", "-g")
 
 core_midi = pytest.mark.skipif(sys.platform != "darwin", reason="CoreMIDI is available only on macOS")
+alsa_linux = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="the ALSA sequencer is available only on Linux"
+)
+alsa_device = pytest.mark.skipif(
+    sys.platform.startswith("linux") and not os.access(SEQUENCER, os.R_OK | os.W_OK),
+    reason="needs read and write access to the kernel ALSA sequencer at /dev/snd/seq",
+)
 
 
 def _system_environment() -> dict[str, str]:
@@ -385,16 +395,21 @@ def test_core_midi_conformance(tmp_path: Path, request: pytest.FixtureRequest, f
 @core_midi
 def test_core_midi_hot_plug_between_processes(tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """A watcher in one process reports a port another process creates and then removes."""
-    executable = _core_midi_program(tmp_path, "python", request, "")
+    _hot_plug_between_processes(_core_midi_program(tmp_path, "python", request, ""), _system_environment())
+
+
+def _hot_plug_between_processes(executable: Path, environment: dict[str, str]) -> None:
     name = f"btrc hot-plug {os.getpid()}"
     # One pipe, read only through its text wrapper: the watcher says when it has taken its first list.
     watcher = subprocess.Popen(
-        [str(executable), "watch", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        [str(executable), "watch", name], env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
     try:
         assert watcher.stdout is not None
         assert watcher.stdout.readline() == "WATCHING\n"
-        held = subprocess.run([str(executable), "hold", name], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+        held = subprocess.run(
+            [str(executable), "hold", name], env=environment, capture_output=True, text=True, timeout=RUN_TIMEOUT
+        )
         assert held.returncode == 0 and held.stdout == "HOLDING\n", held.stdout + held.stderr
         rest = watcher.stdout.read()
         status = watcher.wait(timeout=RUN_TIMEOUT)
@@ -403,7 +418,7 @@ def test_core_midi_hot_plug_between_processes(tmp_path: Path, request: pytest.Fi
             watcher.kill()
             watcher.wait()
     assert status == 0, rest
-    assert rest == "PASS: MIDI hot-plug across processes\n"
+    assert rest == HOT_PLUG_PASS
 
 
 @core_midi
@@ -441,6 +456,64 @@ def test_midi_builds_for_linux_and_windows(tmp_path: Path, request: pytest.Fixtu
         ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
         assert ran.returncode == 0, ran.stdout + ran.stderr
         assert ran.stdout in {
-            "PASS: ALSA sequencer ports, every message class, ordering, timestamps and hot-plug\n",
+            ALSA_PASS,
             "SKIP: MIDI service unavailable\n",
         }
+
+
+def _linux_label() -> str:
+    return "linux-aarch64" if platform.machine() in {"aarch64", "arm64"} else "linux-x86_64"
+
+
+def _alsa_program(tmp_path: Path, frontend: str, request: pytest.FixtureRequest, sanitizer: str) -> Path:
+    generated, plan = _transpiled(tmp_path, frontend, request, _linux_label())
+    executable = tmp_path / "midi"
+    if not sanitizer:
+        NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=executable)
+        return executable
+    # The plan builder adds no sanitizer, so this build names the plan's units itself.
+    built = subprocess.run(
+        [
+            _host_cc(),
+            *(THREAD_SANITIZE if sanitizer == "thread" else SANITIZE),
+            *STRICT,
+            str(generated),
+            str(PACKAGE / "Native/MidiCore.c"),
+            str(PACKAGE / "Linux/AlsaSequencer.c"),
+            "-lpthread",
+            "-lm",
+            "-ldl",
+            "-o",
+            str(executable),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=COMPILE_TIMEOUT,
+    )
+    assert built.returncode == 0, built.stderr
+    return executable
+
+
+@alsa_linux
+@alsa_device
+@pytest.mark.parametrize("sanitizer", ["", "address", "thread"])
+@pytest.mark.parametrize("frontend", ["python", "selfhost"])
+def test_alsa_sequencer_conformance(
+    tmp_path: Path, request: pytest.FixtureRequest, frontend: str, sanitizer: str
+) -> None:
+    """The conformance program against the kernel's sequencer: plain, under ASan with UBSan, and under TSan.
+
+    TSan watches the queue between the provider's reader thread and the program's.
+    """
+    executable = _alsa_program(tmp_path, frontend, request, sanitizer)
+    ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert ran.stdout == ALSA_PASS
+    assert ran.stderr == ""
+
+
+@alsa_linux
+@alsa_device
+def test_alsa_sequencer_hot_plug_between_processes(tmp_path: Path, request: pytest.FixtureRequest) -> None:
+    """A watcher in one process reports a sequencer port another process creates and then removes."""
+    _hot_plug_between_processes(_alsa_program(tmp_path, "python", request, ""), dict(os.environ))

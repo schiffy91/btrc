@@ -119,6 +119,19 @@
       "note": "CoreAudio exists only on macOS; Linux audio runs through the ALSA cases of test_native_linux_providers.py."
     },
     {
+      "id": "alsa-sequencer-device",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_alsa_sequencer_*"
+      ],
+      "reason": "^needs read and write access to the kernel ALSA sequencer at /dev/snd/seq$",
+      "category": "capability",
+      "covered_by": [],
+      "note": "A desktop whose kernel has no sequencer, or whose user may not open it, skips these cases; nothing else runs them."
+    },
+    {
       "id": "core-midi-runtime",
       "files": [
         "tests/unit/python/test_native_midi.py"
