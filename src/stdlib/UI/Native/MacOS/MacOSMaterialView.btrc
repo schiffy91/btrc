@@ -1,0 +1,91 @@
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.MacOS.MacOSView;
+
+/* A system material in an AppKit view (AppKitMaterial.m). */
+class MacOSMaterialView implements IMaterialView, IMacOSView {
+	private BTRCMaterialHost? _host;
+	private MacOSView _view;
+	private MaterialViewKind _kind;
+
+	public MacOSMaterialView(MaterialViewKind kind) {
+		var host = BTRCMaterialHost.makeViewWithKind((int)kind);
+		if (host == null) { throw "Cannot create native material view"; }
+		self._host = host;
+		self._kind = kind;
+		self._view = MacOSView(host);
+	}
+
+	private BTRCMaterialHost host() {
+		self.nativeView();
+		var host = self._host;
+		if (host == null) { throw "Material view is closed"; }
+		return host;
+	}
+
+	/* Makes a view's layer composite with transparency. */
+	class void showThrough(NSView view) { BTRCMaterialHost.showThrough(view); }
+
+	public MaterialViewKind kind() { return self._kind; }
+
+	public bool isGlass() { return self.host().isGlass(); }
+
+	public bool setTint(double red, double green, double blue, double alpha) { return self.host().setTintRed(red, green, blue, alpha); }
+
+	public void setCornerRadius(double radius) { self.host().setMaterialCornerRadius(radius); }
+
+	public MacOSViewState stateNode() { return self._view.stateNode(); }
+
+	public ViewInteractionState interactionState() { return self._view.interactionState(); }
+
+	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner) { return self._view.onInteractionStateChanged(handler, owner); }
+
+	public NSView nativeView() { return self._view.nativeView(); }
+
+	public void attachTo(NSView parent) { self._view.attachTo(parent); }
+
+	public void detachFrom(NSView parent) { self._view.detachFrom(parent); }
+
+	public bool isOpen() { return self._view.isOpen(); }
+
+	public double fittingWidth() { return self._view.fittingWidth(); }
+
+	public double fittingHeight() { return self._view.fittingHeight(); }
+
+	public void arrange(double x, double y, double width, double height) { self._view.arrange(x, y, width, height); }
+
+	public bool isVisible() { return self._view.isVisible(); }
+
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._view.onPointer(handler, owner); }
+
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._view.onScroll(handler, owner); }
+
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
+
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
+
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._view.onContextAction(handler, owner); }
+
+	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
+
+	public void setVisible(bool visible) { self._view.setVisible(visible); }
+
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
+
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
+	public CallbackCancellation pollClose() { return self._view.pollClose(); }
+
+	public CallbackCancellation close() {
+		var state = self._view.close();
+		self._host = null;
+		return state;
+	}
+}

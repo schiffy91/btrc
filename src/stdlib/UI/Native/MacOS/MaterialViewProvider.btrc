@@ -1,0 +1,23 @@
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSMaterialView;
+import Library.UI.Native.MacOS.MacOSView;
+
+class MaterialViewProvider {
+	class IMaterialView? tryCreate(MaterialViewKind kind) {
+		var application = (IMacOSApplication?)GUIApplicationSlot.require();
+		if (application == null) { throw "Material views require an active macOS application"; }
+		var view = MacOSMaterialView(kind);
+		application.adopt(view);
+		return view;
+	}
+
+	class bool showThrough(IGPUView view) {
+		IMacOSView? native = (IMacOSView?)view;
+		if (native == null) { throw "GPU view has no macOS implementation"; }
+		MacOSMaterialView.showThrough(native.nativeView());
+		return true;
+	}
+}

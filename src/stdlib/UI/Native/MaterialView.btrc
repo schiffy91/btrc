@@ -1,0 +1,43 @@
+//! Creates native translucent materials where the system has them.
+//!
+//! @platform macos full NSGlassEffectView (Liquid Glass) for bars, popovers and sheets on macOS 26 and later; NSVisualEffectView for every other kind and on older systems.
+//! @platform ios none The window's content is one GPU surface beneath every native control, so a material cannot sit behind GPU content; `tryCreate` returns null.
+//! @platform linux none The GPU swapchain is opaque, so a compositor blur behind the window cannot show; `tryCreate` returns null.
+//! @platform windows none The GPU swapchain is opaque, so a DWM system backdrop cannot show through the client area; `tryCreate` returns null.
+//! @platform android none The window's content is one GPU surface beneath every native control; `tryCreate` returns null.
+//! @platform web none The canvas is opaque, so a backdrop filter behind it has nothing to show; `tryCreate` returns null.
+
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+
+/// Native materials. Every member is static and belongs to the UI thread.
+///
+/// @example Fall back to drawing when the system has no material
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.UI.Native.IMaterialView;
+/// import Library.UI.Native.MaterialView;
+///
+/// GUI.initialize();
+/// var material = MaterialView.tryCreate(MATERIAL_VIEW_BAR);
+/// if (material == null) { print("draw a frosted fill instead"); }
+/// GUI.close();
+/// ```
+class MaterialView {
+	/// A material view of `kind`, when this system composites one.
+	///
+	/// @param kind what the material stands for
+	/// @returns the view, not yet attached, or null where the system has no
+	/// material a view can show
+	class IMaterialView? tryCreate(MaterialViewKind kind) { return MaterialViewProvider.tryCreate(kind); }
+
+	/// Makes `view` composite with transparency, so the views beneath it,
+	/// a material among them, show wherever its frame is transparent. Its
+	/// renderer then clears to a transparent colour where the material
+	/// should show.
+	///
+	/// @param view a GPU view of this application
+	/// @returns true when the view now lets views beneath it show through;
+	/// false where this system has no materials
+	class bool showThrough(IGPUView view) { return MaterialViewProvider.showThrough(view); }
+}

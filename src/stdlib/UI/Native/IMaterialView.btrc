@@ -1,0 +1,69 @@
+//! A native translucent backdrop: the system's own blur behind the window or
+//! behind the views beneath it, placed like any other view.
+
+import Library.UI.Native.IView;
+
+/// What a material view stands for, which picks the system material.
+enum MaterialViewKind {
+	/// A whole window's background; blends with what is behind the window.
+	MATERIAL_VIEW_WINDOW,
+	/// A sidebar; blends with what is behind the window.
+	MATERIAL_VIEW_SIDEBAR,
+	/// A bar floating over content, such as a toolbar or a floating glass
+	/// bar; blends with the views beneath it.
+	MATERIAL_VIEW_BAR,
+	/// A popover or menu; blends with the views beneath it.
+	MATERIAL_VIEW_POPOVER,
+	/// A sheet over a window's content; blends with the views beneath it.
+	MATERIAL_VIEW_SHEET
+};
+
+/// A system material. A kind that blends behind the window shows the
+/// desktop through the window; a kind that blends within the window shows
+/// the sibling views beneath it, so content meant to show through must be
+/// in a view attached before this one. Views attached after it draw over
+/// it: a GPU view there must let it show through (`MaterialView.showThrough`)
+/// and leave those pixels transparent.
+///
+/// @example Put a sidebar material behind a GPU view where the system has one
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.UI.Native.IMaterialView;
+/// import Library.UI.Native.MaterialView;
+///
+/// GUI.initialize();
+/// var root = GUI.createContainer();
+/// var material = MaterialView.tryCreate(MATERIAL_VIEW_SIDEBAR);
+/// if (material != null) { root.attach(material); }
+/// var view = GUI.createGPUView();
+/// root.attach(view);
+/// if (material != null && !MaterialView.showThrough(view)) { return 1; }
+/// GUI.close();
+/// ```
+interface IMaterialView extends IView {
+	/// The kind the view was made for.
+	///
+	/// @returns the kind
+	MaterialViewKind kind();
+
+	/// Whether the material is Liquid Glass (macOS 26 and later) rather
+	/// than the older blurred material.
+	///
+	/// @returns true for glass
+	bool isGlass();
+
+	/// Asks the system material to take on a tint. Glass tints itself;
+	/// other materials do not, and the caller draws the tint over them.
+	///
+	/// @param red straight-alpha sRGB red, 0 to 1
+	/// @param green straight-alpha sRGB green, 0 to 1
+	/// @param blue straight-alpha sRGB blue, 0 to 1
+	/// @param alpha opacity, 0 to 1; 0 removes the tint
+	/// @returns true when the material applies the tint itself
+	bool setTint(double red, double green, double blue, double alpha);
+
+	/// Rounds the material's corners.
+	///
+	/// @param radius the radius in points, 0 for square corners
+	void setCornerRadius(double radius);
+}

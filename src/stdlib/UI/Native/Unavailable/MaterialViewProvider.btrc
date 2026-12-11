@@ -1,0 +1,10 @@
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+
+/* No native material can show behind GPU content here (see MaterialView's
+ * platform notes); callers draw a frosted fill instead. */
+class MaterialViewProvider {
+	class IMaterialView? tryCreate(MaterialViewKind kind) { return null; }
+
+	class bool showThrough(IGPUView view) { return false; }
+}
