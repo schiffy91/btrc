@@ -737,6 +737,7 @@ class NativePlanReader:
 class NativeCompileResult:
     source: str
     command: list[str]
+    object_path: str | None = None
     cache_status: str = "disabled"
     cache_key: str | None = None
     dependency_scan_s: float = 0.0
@@ -771,6 +772,11 @@ class NativeBuildReport:
     preprocessing_units: int = 0
     preprocessing_hits: int = 0
     preprocessing_provider: str = "none"
+    # Units whose object a direct record named without preprocessing, and
+    # records written for units this build preprocessed.
+    direct_hits: int = 0
+    direct_records: int = 0
+    direct_s: float = 0.0
     prelude_status: str = "none"
     prelude_s: float = 0.0
     adapter_source_status: str = "none"
@@ -1421,6 +1427,9 @@ class _CacheProbe:
     reason: str = "unreadable-input"
     manifest: dict[str, object] | None = None
     receipt_hit: bool = False
+    # Set when a direct record named the key: the digest the object had when
+    # the record was written, which the restored object must still have.
+    object_digest: str | None = None
 
 
 class _PreludeAccelerator:
@@ -2768,9 +2777,12 @@ class NativePlanBuilder:
                     # sessions: a cold build otherwise started one driver
                     # expansion and one reader session per unit, twice.
                     prepared = cache.prepare(
-                        [(command, source) for command, source, _ in active_commands], jobs, capture=True
+                        [(command, source) for command, source, _ in active_commands], jobs, capture=True, direct=True
                     )
                     report.preprocessing_s = time.perf_counter() - preparation
+                    report.direct_hits = sum(
+                        probe is not None and probe.object_digest is not None for probe in prepared
+                    )
                     report.preprocessing_provider = cache.preprocessing_provider
                 # Units the cache does not already hold may share a
                 # precompiled prelude; the emitted C units are the candidates.
@@ -2931,6 +2943,18 @@ class NativePlanBuilder:
                         deferral.submit(_DarwinLinkReceipt.expand, self._runner, report.link_command.copy())
                     if deferred is not None:
                         deferred.result()
+                if cache is not None and active_commands:
+                    # Units this build preprocessed get direct records, so the
+                    # next build can name their objects without preprocessing.
+                    remembering = time.perf_counter()
+                    report.direct_records = cache.remember(
+                        [
+                            (command, source, unit)
+                            for (command, source, _), unit in zip(commands, unit_results, strict=True)
+                            if unit is not None
+                        ]
+                    )
+                    report.direct_s = time.perf_counter() - remembering
                 report.preprocessing_units = sum(
                     unit.preprocessing_status.startswith("receipt-") for unit in report.units
                 )
@@ -3291,19 +3315,35 @@ class NativePlanBuilder:
 
         `prelude` names a precompiled header of the unit's own prologue; it
         joins the compile only, never the cache key."""
-        result = NativeCompileResult(str(source), command)
+        result = NativeCompileResult(str(source), command, str(object_path))
         batched = prepared is not None and prepared.key is not None
         if cache is not None:
             started = time.perf_counter()
             probe = prepared if batched else cache.probe(command, source)
-            if probe.key is not None and probe.manifest is not None:
+            if probe.object_digest is not None:
+                result.preprocessing_status = "direct-hit"
+            elif probe.key is not None and probe.manifest is not None:
                 cache._manifests[probe.key] = probe.manifest
                 result.preprocessing_status = "receipt-hit" if probe.receipt_hit else "receipt-captured"
             else:
                 result.preprocessing_status = "ordinary"
             result.cache_key = probe.key
             result.dependency_scan_s = probe.scan_s
-            result.cache_status = cache.restore(probe.key, object_path) if probe.key is not None else probe.reason
+            result.cache_status = (
+                cache.restore(probe.key, object_path, probe.object_digest) if probe.key is not None else probe.reason
+            )
+            if result.cache_status != "hit" and probe.object_digest is not None:
+                # A direct record named an object the cache no longer holds
+                # intact: preprocess as if there had been no record.
+                probe = cache.probe(command, source)
+                if probe.key is not None and probe.manifest is not None:
+                    cache._manifests[probe.key] = probe.manifest
+                    result.preprocessing_status = "receipt-hit" if probe.receipt_hit else "receipt-captured"
+                else:
+                    result.preprocessing_status = "ordinary"
+                result.cache_key = probe.key
+                result.dependency_scan_s = probe.scan_s
+                result.cache_status = cache.restore(probe.key, object_path) if probe.key is not None else probe.reason
             result.cache_validation_s = time.perf_counter() - started - probe.scan_s
             if result.cache_status == "hit":
                 return result
@@ -3362,7 +3402,10 @@ class NativePlanBuilder:
                 unit.cache_validation_s += time.perf_counter() - started - probe.scan_s
             if probe.key != unit.cache_key:
                 return
-            cache._manifests[probe.key] = probe.manifest
+            # An ordinary probe keeps its own manifest; a receipt's travels
+            # with the probe.
+            if probe.manifest is not None:
+                cache._manifests[probe.key] = probe.manifest
             started = time.perf_counter()
             unit.publication_status = "stored" if cache.store(unit.cache_key, object_path) else "failed"
             unit.publication_s = time.perf_counter() - started
@@ -4305,6 +4348,554 @@ class _StdlibObjectStore:
             pass
 
 
+class _HeaderNames:
+    """Every header name a file could make the preprocessor look up.
+
+    Read from the text, live or not: each include, include_next and import
+    directive and each __has_include operand, in every branch of every
+    conditional, so the list is a superset of the lookups any configuration
+    makes. A directive may follow comments on its line, which the
+    preprocessor reads as spaces. A computed include names the object-like
+    macro it expands. A file whose lookups cannot be named this way (a
+    directive spelled with a digraph or trigraph, a comment after `#` that
+    runs onto the next line, an include through a function-like macro or
+    other expression, an embed, a module import, a dependency pragma) or whose
+    output can depend on the clock or a file's time (__DATE__, __TIME__,
+    __TIMESTAMP__) reads as None.
+    """
+
+    _KEYWORDS = (b"include", b"import", b"embed")
+    _COMMENTS = rb"(?:/\*(?:(?!\*/)[^\n])*\*/[ \t]*)*"
+    # What may stand between a line's start and a directive keyword: the end
+    # of a comment opened on an earlier line, comments, `#` and blanks.
+    _LEAD = re.compile(rb"(?:[^\n]*\*/)?[ \t]*" + _COMMENTS + rb"(#|%:|\?\?=)[ \t]*" + _COMMENTS)
+    _DIRECTIVE = re.compile(rb"(include_next|include|import|embed)\b([^\n]*)")
+    _OPEN = re.compile(rb"(?:#|%:|\?\?=)[ \t]*/\*")
+    _COMMENT = re.compile(rb"/\*.*?\*/")
+    _NAME = re.compile(rb'[ \t]*(?:<([^>\n]*)>|"([^"\n]*)")')
+    _MACRO = re.compile(rb"[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?://[^\n]*|/\*[^\n]*)?")
+    _PROBE = re.compile(rb"__has_include(?:_next)?\b")
+    _PROBE_OPERAND = re.compile(rb'[ \t]*\([ \t]*(?:<([^>\n]*)>|"([^"\n]*)")[ \t]*\)')
+    _PROBE_DEFINITION = re.compile(rb"[ \t]*#[ \t]*(?:define|undef|ifdef|ifndef)[ \t]+")
+    _PRAGMA = re.compile(rb"^[ \t]*#[ \t]*pragma\b[^\n]*\bdependency\b", re.M)
+    _UNNAMED = (b"__DATE__", b"__has_embed", b"@import")
+    _CLOCK = re.compile(rb"__TIME(?:STAMP)?__")
+
+    @staticmethod
+    def _spliced(data: bytes) -> bytes:
+        if b"\\\n" in data or b"\\\r\n" in data:
+            return data.replace(b"\\\r\n", b"").replace(b"\\\n", b"")
+        return data
+
+    @staticmethod
+    def _named(match: re.Match[bytes]) -> tuple[str, str]:
+        if match[1] is not None:
+            return "angle", os.fsdecode(match[1])
+        return "quote", os.fsdecode(match[2])
+
+    @classmethod
+    def read(cls, data: bytes) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None:
+        """(literal names as (kind, name), macros a computed include expands), or None."""
+        text = cls._spliced(data)
+        if any(word in text for word in cls._UNNAMED) or (b"__TIME" in text and cls._CLOCK.search(text)):
+            return None
+        if b"dependency" in text and cls._PRAGMA.search(text):
+            return None
+        for opened in cls._OPEN.finditer(text):
+            end = text.find(b"\n", opened.end())
+            if text.find(b"*/", opened.end(), len(text) if end < 0 else end) < 0:
+                return None
+        names: list[tuple[str, str]] = []
+        macros: list[str] = []
+        positions = []
+        for word in cls._KEYWORDS:
+            found = text.find(word)
+            while found >= 0:
+                positions.append(found)
+                found = text.find(word, found + 1)
+        for start in sorted(positions):
+            lead = cls._LEAD.fullmatch(text, text.rfind(b"\n", 0, start) + 1, start)
+            if lead is None:
+                continue
+            if lead[1] != b"#":
+                return None
+            directive = cls._DIRECTIVE.match(text, start)
+            if directive is None:
+                continue
+            if directive[1] == b"embed":
+                return None
+            operand = cls._COMMENT.sub(b" ", directive[2])
+            name = cls._NAME.match(operand)
+            if name is not None:
+                names.append(cls._named(name))
+                continue
+            macro = cls._MACRO.fullmatch(operand.rstrip(b" \t\r"))
+            if macro is None:
+                return None
+            macros.append(macro[1].decode("ascii"))
+        if b"__has_include" in text:
+            for probe in cls._PROBE.finditer(text):
+                line = text.rfind(b"\n", 0, probe.start()) + 1
+                if cls._PROBE_DEFINITION.fullmatch(text, line, probe.start()):
+                    continue
+                operand = cls._PROBE_OPERAND.match(text, probe.end())
+                if operand is not None:
+                    names.append(cls._named(operand))
+                    continue
+                if text[probe.end() : probe.end() + 256].lstrip(b" \t").startswith(b"("):
+                    return None
+        return tuple(dict.fromkeys(names)), tuple(dict.fromkeys(macros))
+
+    @classmethod
+    def definitions(cls, data: bytes, macro: str) -> list[tuple[str, str] | None]:
+        """Each definition of `macro` in `data`: the header name it spells, or None."""
+        pattern = re.compile(
+            rb"^[ \t]*#[ \t]*define[ \t]+" + re.escape(macro.encode()) + rb"(\(|[ \t][^\n]*|$)",
+            re.M,
+        )
+        found: list[tuple[str, str] | None] = []
+        for match in pattern.finditer(cls._spliced(data)):
+            replacement = cls._COMMENT.sub(b" ", match[1]).strip(b" \t\r")
+            name = cls._NAME.fullmatch(replacement)
+            found.append(None if match[1].startswith(b"(") or name is None else cls._named(name))
+        return found
+
+
+class _DirectRecords:
+    """Name a unit's cached object from its command and the files it read.
+
+    A validated object key is a function of the compile command, the compiler,
+    the environment and the preprocessor's view of the file system: the bytes
+    of every file it read and the answer to every header lookup it made. After
+    a build validates a key, a record keeps the files read with their digests,
+    and every place a header lookup could land outside an immutable Nix store
+    object, with what was there (nothing, a file, a directory). A later build
+    whose command, compiler and environment are the same and whose files and
+    places all still answer as recorded reuses the key without preprocessing.
+
+    The places come from the header search list the driver reports (`-v`) and
+    the header names the files read spell (_HeaderNames): each name joined
+    with the includer's directory, every quote directory and every system
+    directory, so a header created earlier on a search path, or a probe that
+    now succeeds, is a miss. A unit any of whose files cannot be read this way,
+    or whose search list holds a header map or a mutable framework directory,
+    gets no record and is always preprocessed. A file that sits at one of those
+    places without being read is recorded only if its directory predates the
+    build, so a file created while the unit compiled is never mistaken for one
+    the preprocessor already passed over.
+
+    Files inside an immutable store object are recorded by identity (device,
+    inode, size, mtime), shared between units as one set; the rest by SHA-256.
+    Any failure is a miss.
+    """
+
+    SCHEMA = 1
+    # Coarse file system clocks (a Linux tick, a FAT second) may stamp a
+    # change made just after the build started with an earlier time.
+    SLACK_NS = 2_000_000_000
+
+    def __init__(self, directory: Path, target: str, digest: Callable[[Path], str]) -> None:
+        self.directory = directory
+        self._target = target
+        self._digest = digest
+        self._lock = threading.Lock()
+        self._immutable: dict[str, bool] = {}
+        self._searches: dict[tuple[str, ...], dict[str, object] | None] = {}
+        self._names: dict[tuple[str, str], tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None] = {}
+        self._kinds: dict[str, str] = {}
+        self._sets: dict[str, bool] = {}
+        self._file_places_memo: dict[tuple[str, str, str], frozenset[str]] = {}
+        self._set_places: dict[str, list[list[str]]] = {}
+        self._fresh_directories: dict[str, bool] = {}
+        self.started_ns = time.time_ns()
+
+    # -- shared observations ------------------------------------------------
+
+    def _store_object(self, path: str) -> str | None:
+        """The /nix/store object `path` lies inside, if it names one."""
+        if not path.startswith("/nix/store/"):
+            return None
+        name = path[11:].split("/", 1)[0]
+        if len(name) < 34 or name[32] != "-" or ".." in name:
+            return None
+        if any(character not in "0123456789abcdfghijklmnpqrsvwxyz" for character in name[:32]):
+            return None
+        return "/nix/store/" + name
+
+    def _immutable_object(self, root: str) -> bool:
+        with self._lock:
+            known = self._immutable.get(root)
+        if known is not None:
+            return known
+        try:
+            store, entry = os.lstat("/nix/store"), os.lstat(root)
+            immutable = (
+                stat.S_ISDIR(store.st_mode)
+                and store.st_uid == 0
+                and (not store.st_mode & (stat.S_IWGRP | stat.S_IWOTH) or bool(store.st_mode & stat.S_ISVTX))
+                and stat.S_ISDIR(entry.st_mode)
+                and entry.st_uid == 0
+                and not entry.st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)
+            )
+        except OSError:
+            immutable = False
+        with self._lock:
+            self._immutable[root] = immutable
+        return immutable
+
+    def immutable(self, path: str) -> bool:
+        """Whether nothing at `path` can change: as spelled, it lies inside a
+        registered store object. The native header reader trusts the same
+        objects the same way when it reuses a receipt (insideImmutableObject):
+        a registered object's directory is root-owned and unwritable, and a
+        different content is a different path. A spelling with a `..`
+        component may leave the object through a symlink, so it is not."""
+        if ".." in path.split("/"):
+            return False
+        root = self._store_object(path)
+        return root is not None and self._immutable_object(root)
+
+    def kind(self, path: str) -> str:
+        with self._lock:
+            known = self._kinds.get(path)
+        if known is not None:
+            return known
+        try:
+            mode = os.stat(path).st_mode
+            found = "file" if stat.S_ISREG(mode) else "directory" if stat.S_ISDIR(mode) else "other"
+        except FileNotFoundError, NotADirectoryError:
+            found = "absent"
+        except OSError as error:
+            found = f"error-{error.errno}"
+        with self._lock:
+            self._kinds[path] = found
+        return found
+
+    @staticmethod
+    def _identity(path: str) -> list[int]:
+        status = os.stat(path)
+        return [status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns]
+
+    # -- lookup -------------------------------------------------------------
+
+    def lookup(self, identity: dict[str, object]) -> str:
+        return hashlib.sha256(
+            _ObjectCache._encoded({"schema": self.SCHEMA, "target": self._target, **identity})
+        ).hexdigest()
+
+    def _read_json(self, path: Path) -> object:
+        with path.open("rb") as stream:
+            data = stream.read(MAX_PLAN_BYTES + 1)
+        if len(data) > MAX_PLAN_BYTES:
+            raise ValueError("oversized direct record")
+        return json.loads(
+            data,
+            object_pairs_hook=PlanJson.unique_object,
+            parse_constant=PlanJson.reject_constant,
+        )
+
+    def _set_holds(self, name: str) -> bool:
+        with self._lock:
+            known = self._sets.get(name)
+        if known is not None:
+            return known
+        holds = False
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError, RecursionError):
+            record = self._read_json(self.directory / f"set-{name}.json")
+            holds = (
+                isinstance(record, dict)
+                and record.get("schema") == self.SCHEMA
+                and record.get("name") == name
+                and all(self._identity(path) == identity for path, identity in record["files"])
+                and all(self.kind(path) == kind for path, kind in record["places"])
+            )
+        with self._lock:
+            self._sets[name] = holds
+        return holds
+
+    def find(self, lookup: str) -> tuple[str, str] | None:
+        """The (object key, object digest) recorded for `lookup`, if every
+        file and place it names still answers as recorded."""
+        try:
+            path = self.directory / f"{lookup}.json"
+            record = self._read_json(path)
+            if not isinstance(record, dict) or record.get("schema") != self.SCHEMA or record.get("lookup") != lookup:
+                return None
+            key, digest = record["key"], record["object"]
+            if not isinstance(key, str) or not SHA256_DIGEST.fullmatch(key) or not SHA256_DIGEST.fullmatch(digest):
+                return None
+            # The cache entry's manifest must still be the one the record was
+            # written beside: a damaged entry is a miss, as it is without one.
+            if self._digest(self.directory.parent / f"{key}.json") != record["manifest"]:
+                return None
+            for file, expected in record["files"]:
+                if self._digest(Path(file)) != expected:
+                    return None
+            if any(self.kind(place) != kind for place, kind in record["places"]):
+                return None
+            if not self._set_holds(record["set"]):
+                return None
+            with contextlib.suppress(OSError):
+                os.utime(path)
+            return key, digest
+        except OSError, ValueError, TypeError, KeyError, RecursionError:
+            return None
+
+    # -- recording ----------------------------------------------------------
+
+    def _search(self, runner: Callable, command: list[str], source: Path) -> dict[str, object] | None:
+        """The driver's header search list for `command`, with every directory
+        it ignored because it did not exist."""
+        arguments = _PreprocessingReceipts._arguments(command)
+        shape = tuple(os.devnull if argument == str(source) else argument for argument in arguments)
+        with self._lock:
+            if (command[0], *shape) in self._searches:
+                return self._searches[(command[0], *shape)]
+        found = None
+        with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
+            probe = [command[0], *shape, "-E", "-v", "-o", os.devnull]
+            kwargs: dict[str, object] = {
+                "capture_output": True,
+                "text": True,
+                "check": False,
+                "shell": False,
+            }
+            env = TargetToolchain.darwin_asan_environment(probe)
+            if env is not None:
+                kwargs["env"] = env
+            completed = runner(probe, **kwargs)
+            if completed.returncode == 0:
+                found = self._parse_search(completed.stderr)
+        with self._lock:
+            self._searches[(command[0], *shape)] = found
+        return found
+
+    @staticmethod
+    def _absolute(path: str) -> str:
+        """`path` from the working directory, spelled as given: normalizing
+        `..` away would change where a path through a symlink leads."""
+        return path if os.path.isabs(path) else os.path.join(os.getcwd(), path)
+
+    @staticmethod
+    def _parse_search(text: str) -> dict[str, object] | None:
+        quote: list[str] = []
+        angle: list[list[object]] = []
+        missing: list[str] = []
+        section: list | None = None
+        ended = False
+        for line in text.splitlines():
+            if line.startswith("ignoring nonexistent directory "):
+                missing.append(
+                    _DirectRecords._absolute(line.removeprefix("ignoring nonexistent directory ").strip('"'))
+                )
+            elif line == '#include "..." search starts here:':
+                section = quote
+            elif line == "#include <...> search starts here:":
+                section = angle
+            elif line == "End of search list.":
+                section, ended = None, True
+            elif section is not None and line.startswith(" "):
+                entry = line[1:]
+                if entry.endswith(" (headermap)"):
+                    return None
+                framework = entry.endswith(" (framework directory)")
+                entry = _DirectRecords._absolute(entry.removesuffix(" (framework directory)"))
+                if section is quote:
+                    if framework:
+                        return None
+                    quote.append(entry)
+                else:
+                    angle.append([entry, framework])
+        if not ended:
+            return None
+        return {"quote": quote, "angle": angle, "missing": missing}
+
+    def _file_names(self, path: str, digest: str) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None:
+        with self._lock:
+            if (path, digest) in self._names:
+                return self._names[(path, digest)]
+        names = None
+        with contextlib.suppress(OSError):
+            data = Path(path).read_bytes()
+            if hashlib.sha256(data).hexdigest() == digest:
+                names = _HeaderNames.read(data)
+        with self._lock:
+            self._names[(path, digest)] = names
+        return names
+
+    @staticmethod
+    def _places(kind: str, name: str, includer: str, search: dict[str, object]) -> Iterator[tuple[str, str]]:
+        """Every place a lookup of `name` from a file in `includer` may visit,
+        with the directory it was joined to."""
+        if os.path.isabs(name):
+            yield name, name
+            return
+        if kind == "quote":
+            yield os.path.join(includer, name), includer
+            for directory in search["quote"]:
+                yield os.path.join(directory, name), directory
+        for directory, framework in search["angle"]:
+            if not framework:
+                yield os.path.join(directory, name), directory
+                continue
+            head, separator, rest = name.partition("/")
+            if separator:
+                for section in ("Headers", "PrivateHeaders"):
+                    yield os.path.join(directory, f"{head}.framework", section, rest), directory
+
+    def _mutable_places(
+        self, includer: str, names: Sequence[tuple[str, str]], search: dict[str, object], shape: str
+    ) -> frozenset[str]:
+        """The places outside immutable store objects that `names`, spelled in
+        a file in `includer`, may make the preprocessor visit."""
+        key = (includer, repr(names), shape)
+        with self._lock:
+            known = self._file_places_memo.get(key)
+        if known is not None:
+            return known
+        found: set[str] = set()
+        for kind, name in names:
+            # A name without `..` stays inside the directory it is joined to.
+            contained = ".." not in name.split("/") and not os.path.isabs(name)
+            for place, base in self._places(kind, name, includer, search):
+                for spelling in {place, os.path.normpath(place)}:
+                    if not (self.immutable(base) if contained else self.immutable(spelling)):
+                        found.add(spelling)
+        result = frozenset(found)
+        with self._lock:
+            self._file_places_memo[key] = result
+        return result
+
+    def _fresh(self, directory: str) -> bool:
+        """Whether `directory` may have changed since this build began."""
+        with self._lock:
+            known = self._fresh_directories.get(directory)
+        if known is not None:
+            return known
+        try:
+            fresh = os.stat(directory).st_mtime_ns >= self.started_ns - self.SLACK_NS
+        except OSError:
+            fresh = True
+        with self._lock:
+            self._fresh_directories[directory] = fresh
+        return fresh
+
+    def record(
+        self,
+        runner: Callable,
+        command: list[str],
+        source: Path,
+        lookup: str,
+        key: str,
+        object_digest: str,
+        manifest_digest: str,
+        files: list[tuple[str, str]],
+    ) -> bool:
+        """Keep `lookup` -> (`key`, `object_digest`) for a unit that read
+        `files`, beside the cache entry whose manifest has `manifest_digest`."""
+        try:
+            arguments = _PreprocessingReceipts._arguments(command)
+            if any(
+                argument.startswith(("-include", "-imacros", "-ivfsoverlay", "-fmodule", "-iapinotes", "--embed-dir"))
+                or argument in {"-I-", "-index-header-map"}
+                for argument in arguments
+            ):
+                return False
+            search = self._search(runner, command, source)
+            if search is None:
+                return False
+            if any(framework and not self.immutable(directory) for directory, framework in search["angle"]):
+                return False
+            shape = json.dumps(search, sort_keys=True)
+            files = [(self._absolute(path), digest) for path, digest in dict(files).items()]
+            read = {os.path.normpath(path) for path, _ in files}
+            if os.path.normpath(os.path.abspath(source)) not in read:
+                return False
+            mutable: list[list[str]] = []
+            stored: list[list[object]] = []
+            shared_places: set[str] = set()
+            own_places: set[str] = {place for place in search["missing"] if not self.immutable(place)}
+            for path, digest in files:
+                found = self._file_names(path, digest)
+                if found is None:
+                    return False
+                includer = os.path.dirname(path)
+                fixed = self.immutable(path)
+                if fixed:
+                    stored.append([path, self._identity(path)])
+                else:
+                    mutable.append([path, digest])
+                (shared_places if fixed else own_places).update(self._mutable_places(includer, found[0], search, shape))
+                # A computed include's name comes from a definition in any
+                # file the unit read, so its places are the unit's own.
+                for macro in found[1]:
+                    if any(
+                        argument == "-D" or argument.startswith((f"-D{macro}", f"-U{macro}")) for argument in arguments
+                    ):
+                        return False
+                    spelled = []
+                    for other, other_digest in files:
+                        data = Path(other).read_bytes()
+                        if macro.encode() in data:
+                            if hashlib.sha256(data).hexdigest() != other_digest:
+                                return False
+                            spelled.extend(_HeaderNames.definitions(data, macro))
+                    if any(definition is None for definition in spelled):
+                        return False
+                    own_places.update(self._mutable_places(includer, tuple(spelled), search, shape))
+            stored.sort()
+            name = hashlib.sha256(_ObjectCache._encoded({"search": search, "files": stored})).hexdigest()
+            with self._lock:
+                shared = self._set_places.get(name)
+            if shared is None:
+                shared = sorted([place, self.kind(place)] for place in shared_places)
+                with self._lock:
+                    self._set_places[name] = shared
+            own = sorted([place, self.kind(place)] for place in own_places)
+            for place, kind in (*shared, *own):
+                # A file at a lookup place that was not read either lost to an
+                # earlier place, sits in a dead branch, or appeared after the
+                # preprocessor looked: only an old directory rules out the last.
+                if kind == "file" and os.path.normpath(place) not in read and self._fresh(os.path.dirname(place)):
+                    return False
+            self.directory.mkdir(exist_ok=True)
+            if not (self.directory / f"set-{name}.json").is_file():
+                self._publish(
+                    f"set-{name}.json", {"schema": self.SCHEMA, "name": name, "files": stored, "places": shared}
+                )
+            self._publish(
+                f"{lookup}.json",
+                {
+                    "schema": self.SCHEMA,
+                    "lookup": lookup,
+                    "key": key,
+                    "object": object_digest,
+                    "manifest": manifest_digest,
+                    "set": name,
+                    "files": sorted(mutable),
+                    "places": own,
+                },
+            )
+        except OSError, ValueError, TypeError, KeyError, UnicodeError:
+            return False
+        return True
+
+    def _publish(self, name: str, record: dict[str, object]) -> None:
+        with tempfile.NamedTemporaryFile(dir=self.directory, prefix=".direct-", delete=False) as stream:
+            candidate = Path(stream.name)
+            stream.write(_ObjectCache._encoded(record))
+        try:
+            os.replace(candidate, self.directory / name)
+        finally:
+            candidate.unlink(missing_ok=True)
+
+    def prune(self, cutoff: float) -> None:
+        with contextlib.suppress(OSError):
+            for entry in os.scandir(self.directory):
+                if entry.name.endswith(".json") and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                    Path(entry.path).unlink(missing_ok=True)
+
+
 class _ObjectCache:
     """Validate current preprocessing before reusing a native object.
 
@@ -4336,6 +4927,11 @@ class _ObjectCache:
         )
         self._manifests: dict[str, dict[str, object]] = {}
         self._probe_lock = threading.Lock()
+        self._direct: _DirectRecords | None = _DirectRecords(directory / "direct-v1", target, self._cached_file_digest)
+        # Each command's direct lookup, computed before it was first preprocessed.
+        self._lookups: dict[tuple[str, ...], str] = {}
+        # The digest of each object this process stored, by key.
+        self.stored_digests: dict[str, str] = {}
         self._version_cache: dict[tuple[str, ...], tuple[int, str]] = {}
         self._digest_cache: dict[tuple[str, int, int, int], str] = {}
         self._gch_cache: dict[str, bool] = {}
@@ -4350,6 +4946,8 @@ class _ObjectCache:
     def __getstate__(self) -> dict[str, object]:
         state = self.__dict__.copy()
         state.pop("_probe_lock", None)
+        # Compile workers receive probes that are already prepared.
+        state["_direct"] = None
         return state
 
     def __setstate__(self, state: dict[str, object]) -> None:
@@ -4459,9 +5057,99 @@ class _ObjectCache:
     def preprocessing_provider(self) -> str:
         return self._receipts.provider
 
+    def _environment_digest(self, command: list[str]) -> str:
+        from src.compiler.python.frontend.native_imports import NativeToolEnvironment
+
+        scan_env = TargetToolchain.darwin_asan_environment(command)
+        if scan_env is not None:
+            return hashlib.sha256(self._encoded(NativeToolEnvironment.view(scan_env))).hexdigest()
+        with self._probe_lock:
+            env_digest = self._default_env_digest
+        if env_digest is None:
+            env_digest = hashlib.sha256(self._encoded(NativeToolEnvironment.view(os.environ))).hexdigest()
+            with self._probe_lock:
+                self._default_env_digest = env_digest
+        return env_digest
+
+    def _direct_lookup(self, command: list[str]) -> str | None:
+        """The direct record name for `command`: everything its key depends on
+        besides the files it reads and the lookups it makes."""
+        if self._direct is None:
+            return None
+        try:
+            arguments = self._receipts._arguments(command)
+            if any(arg.startswith(("@", "-fmodule", "-include-pch", "-include-pth")) for arg in arguments):
+                return None
+            tool = Path(command[0])
+            resolved = tool.resolve(strict=True)
+            if self._direct.immutable(str(tool)) and self._direct.immutable(str(resolved)):
+                compiler: dict[str, object] = {"path": str(resolved)}
+            else:
+                driver = next(
+                    (prefix for prefix in self._drivers if tuple(command[: len(prefix)]) == prefix),
+                    (str(tool),),
+                )
+                version_rc, version_stdout = self._driver_version(driver)
+                if version_rc:
+                    return None
+                compiler = {
+                    "path": str(resolved),
+                    "sha256": self._cached_file_digest(tool),
+                    "version": version_stdout,
+                }
+            return self._direct.lookup(
+                {
+                    "provider": self.preprocessing_provider,
+                    "driver": command[0],
+                    "compiler": compiler,
+                    "arguments": arguments,
+                    "cwd": str(Path.cwd()),
+                    "environment": self._environment_digest(command),
+                    "host": list(os.uname()),
+                }
+            )
+        except OSError, ValueError, RuntimeError:
+            return None
+
+    def _direct_find(self, commands: list[tuple[list[str], Path]], jobs: int) -> list[_CacheProbe | None]:
+        """Probes for the commands whose direct records still hold."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        def find(entry: tuple[list[str], Path]) -> _CacheProbe | None:
+            command, _ = entry
+            lookup = self._direct_lookup(command)
+            if lookup is None:
+                return None
+            with self._probe_lock:
+                self._lookups[tuple(command)] = lookup
+            found = self._direct.find(lookup)
+            if found is None or not self.holds(found[0]):
+                return None
+            return _CacheProbe(key=found[0], reason="validated", object_digest=found[1])
+
+        with ThreadPoolExecutor(max_workers=max(1, min(jobs, len(commands)))) as pool:
+            return list(pool.map(find, commands))
+
     def prepare(
-        self, commands: list[tuple[list[str], Path]], jobs: int, *, capture: bool = False
+        self,
+        commands: list[tuple[list[str], Path]],
+        jobs: int,
+        *,
+        capture: bool = False,
+        direct: bool = False,
     ) -> list[_CacheProbe | None]:
+        """Probe each command; with `direct`, a command whose direct record
+        holds is answered without preprocessing (a build's first probe only,
+        never the validation that follows a compile)."""
+        if direct and self._direct is not None and commands:
+            self._direct.started_ns = time.time_ns()
+            found = self._direct_find(commands, jobs)
+            missing = [index for index, probe in enumerate(found) if probe is None]
+            if missing:
+                rest = self.prepare([commands[index] for index in missing], jobs, capture=capture)
+                for index, probe in zip(missing, rest, strict=True):
+                    found[index] = probe
+            return found
         records = self._receipts.read(commands, jobs, capture=capture)
         probes = []
         for (command, _), record in zip(commands, records, strict=True):
@@ -4604,14 +5292,20 @@ class _ObjectCache:
         """Whether an object is stored under `key`, before validating it."""
         return key is not None and (self.directory / f"{key}.o").is_file()
 
-    def restore(self, key: str, object_path: Path) -> str:
+    def restore(self, key: str, object_path: Path, object_digest: str | None = None) -> str:
+        """Link the object stored under `key` to `object_path`. A direct
+        record's `object_digest` stands for the stored manifest: the record
+        was written for this key after the manifest was validated."""
         cached = self.directory / f"{key}.o"
         try:
             metadata = self.directory / f"{key}.json"
             if metadata.stat().st_size > MAX_PLAN_BYTES:
                 return "invalid-manifest"
-            record = json.loads(metadata.read_bytes())
-            if not isinstance(record, dict) or record.get("inputs") != self._manifests[key]:
+            if object_digest is not None:
+                record = {"object-sha256": object_digest}
+            else:
+                record = json.loads(metadata.read_bytes())
+            if object_digest is None and (not isinstance(record, dict) or record.get("inputs") != self._manifests[key]):
                 return "invalid-manifest"
             # Entries are replaced, never rewritten in place, so a link shares
             # no later change; the digest below still checks what it names.
@@ -4621,6 +5315,9 @@ class _ObjectCache:
                 shutil.copyfile(cached, object_path)
             digest = self._file_digest(object_path)
             if digest != record.get("object-sha256"):
+                # The compile that follows must not write through a link
+                # into the damaged entry, nor meet it on a second restore.
+                object_path.unlink(missing_ok=True)
                 return "object-checksum-mismatch"
             self.digests[str(object_path)] = digest
             os.utime(cached)
@@ -4641,14 +5338,52 @@ class _ObjectCache:
                 staged = Path(temporary) / "object.o"
                 metadata = Path(temporary) / "object.json"
                 shutil.copyfile(object_path, staged)
-                metadata.write_bytes(
-                    self._encoded({"inputs": self._manifests[key], "object-sha256": self._file_digest(staged)})
-                )
+                digest = self._file_digest(staged)
+                metadata.write_bytes(self._encoded({"inputs": self._manifests[key], "object-sha256": digest}))
                 os.replace(staged, self.directory / f"{key}.o")
                 os.replace(metadata, self.directory / f"{key}.json")
+                self.stored_digests[key] = digest
         except OSError:
             return False
         return True
+
+    def remember(self, units: Sequence[tuple[list[str], Path, NativeCompileResult]]) -> int:
+        """Write a direct record for each unit whose object this build
+        validated by preprocessing it, and return how many were written."""
+        if self._direct is None:
+            return 0
+        written = 0
+        for command, source, unit in units:
+            key = unit.cache_key
+            lookup = self._lookups.get(tuple(command))
+            if (
+                key is None
+                or lookup is None
+                or unit.preprocessing_status == "direct-hit"
+                or not (unit.cache_status == "hit" or unit.publication_status == "stored")
+            ):
+                continue
+            manifest = self._manifests.get(key)
+            digest = self.stored_digests.get(key) or self.digests.get(unit.object_path or "")
+            if manifest is None or digest is None:
+                try:
+                    stored = json.loads((self.directory / f"{key}.json").read_bytes())
+                    manifest, digest = stored["inputs"], stored["object-sha256"]
+                except OSError, ValueError, TypeError, KeyError, RecursionError:
+                    continue
+            try:
+                if "dependencies" in manifest:
+                    files = [(row["path"], row["sha256"]) for row in manifest["dependencies"]]
+                else:
+                    files = [(row[0], row[1]) for row in manifest["observed_inputs"]["buffers"]]
+            except TypeError, KeyError, IndexError:
+                continue
+            try:
+                manifest_digest = self._file_digest(self.directory / f"{key}.json")
+            except OSError:
+                continue
+            written += self._direct.record(self._runner, command, source, lookup, key, digest, manifest_digest, files)
+        return written
 
     def prune(self) -> None:
         cutoff = time.time() - self.KEEP_SECONDS
@@ -4667,6 +5402,8 @@ class _ObjectCache:
                     Path(entry.path).unlink(missing_ok=True)
         except OSError:
             pass
+        if self._direct is not None:
+            self._direct.prune(cutoff)
 
 
 def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) -> int:
