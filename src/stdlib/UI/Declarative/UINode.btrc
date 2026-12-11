@@ -1408,6 +1408,9 @@ class UIGPUCanvas implements IUINode {
 	public UIGPUCanvas hdr(bool enabled = true) { self._hdr = enabled; return self; }
 
 	/// Declares portable gesture capabilities (`pan_2d`, `pinch_zoom`, `rotate`, `context_action`).
+	///
+	/// With any declared, the transform handler hears only the named transforms; with none it
+	/// hears the solver's defaults (pan and zoom, no rotation).
 	public UIGPUCanvas gestures(Vector<string> names) { self._gestures = names; return self; }
 
 	/// Attaches a continuous N-finger pan/zoom/rotate handler driven by `ContinuousTransformSolver`.
@@ -1435,6 +1438,13 @@ class UIGPUCanvas implements IUINode {
 		IContinuousTransformHandler? transformHandler = self._onTransform;
 		if (transformHandler != null) {
 			var solver = ContinuousTransformSolver(transformHandler);
+			if (!self._gestures.isEmpty()) {
+				/* The declared gestures are the policy: pan, zoom and rotation only when named. */
+				solver.allowPanX = self._gestures.contains("pan_2d");
+				solver.allowPanY = solver.allowPanX;
+				solver.allowZoom = self._gestures.contains("pinch_zoom");
+				solver.allowRotate = self._gestures.contains("rotate");
+			}
 			view.onTouch(solver, context.scope());
 			view.onScroll(solver, context.scope());
 			view.onMagnify(solver, context.scope());

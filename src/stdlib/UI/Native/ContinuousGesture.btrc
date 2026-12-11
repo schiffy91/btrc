@@ -22,6 +22,26 @@ class TouchPoint2D {
 	}
 }
 
+/// Where a continuous transform frame falls in its gesture.
+///
+/// `phase` follows `AppGesturePhase`; the stage also tells the fingers'
+/// lift apart from the end of momentum, so a consumer that skips small
+/// deltas can still see that a gesture ended.
+enum ContinuousTransformStage {
+	/// The first frame of a gesture; it carries no movement.
+	CONTINUOUS_TRANSFORM_STARTED = 0,
+	/// Movement while the fingers, wheel or trackpad drive the gesture.
+	CONTINUOUS_TRANSFORM_CHANGED = 1,
+	/// The fingers lifted; momentum may follow.
+	CONTINUOUS_TRANSFORM_LIFTED = 2,
+	/// Movement from momentum after the lift.
+	CONTINUOUS_TRANSFORM_MOMENTUM = 3,
+	/// Momentum came to rest; nothing follows.
+	CONTINUOUS_TRANSFORM_SETTLED = 4,
+	/// The system cancelled the gesture; nothing follows.
+	CONTINUOUS_TRANSFORM_CANCELLED = 5
+};
+
 /// One simultaneous continuous transform update emitted by `ContinuousTransformSolver`.
 ///
 /// Carries incremental pan (`deltaX`, `deltaY`), multiplicative centroid-anchored zoom
@@ -61,6 +81,8 @@ class ContinuousTransformFrame {
 	public double spread;
 	/// Active finger contact coordinates for this frame so N-finger gestures need no custom touch tracking.
 	public Vector<TouchPoint2D> fingerCentroids;
+	/// Where this frame falls in its gesture: started, changed, lifted, momentum, settled or cancelled.
+	public ContinuousTransformStage stage;
 
 	/// Builds a continuous transform frame carrying simultaneous pan, zoom, rotation, velocity and finger metadata.
 	public ContinuousTransformFrame(AppGesturePhase phase, int fingerCount, double anchorX, double anchorY, double deltaX, double deltaY, double scaleFactor, double rotationRadians, double velocityX, double velocityY, double scaleVelocity, bool isMomentum, bool isDirectTouch, unsigned long long timestampNs, double spread = 0.0, Vector<TouchPoint2D>? fingerCentroids = null) {
@@ -80,7 +102,19 @@ class ContinuousTransformFrame {
 		self.timestampNs = timestampNs;
 		self.spread = spread >= 0.0 && Math.isFinite(spread) ? spread : 0.0;
 		self.fingerCentroids = fingerCentroids == null ? [] : fingerCentroids;
+		self.stage = ContinuousTransformFrame.stageOf(phase, isMomentum);
 	}
+
+	/// The stage a phase has, given whether the frame comes from momentum.
+	public class ContinuousTransformStage stageOf(AppGesturePhase phase, bool isMomentum) {
+		if (phase == APP_GESTURE_BEGAN) { return CONTINUOUS_TRANSFORM_STARTED; }
+		if (phase == APP_GESTURE_CANCELLED) { return CONTINUOUS_TRANSFORM_CANCELLED; }
+		if (phase == APP_GESTURE_ENDED) { return isMomentum ? CONTINUOUS_TRANSFORM_SETTLED : CONTINUOUS_TRANSFORM_LIFTED; }
+		return isMomentum ? CONTINUOUS_TRANSFORM_MOMENTUM : CONTINUOUS_TRANSFORM_CHANGED;
+	}
+
+	/// Whether this frame ends the fingers' part of a gesture (a lift or a cancel), however small its deltas.
+	public bool endsTouch() { return self.stage == CONTINUOUS_TRANSFORM_LIFTED || self.stage == CONTINUOUS_TRANSFORM_CANCELLED; }
 
 	/// Reports whether this frame carries non-trivial translation, zoom, rotation or phase transitions.
 	public bool hasTransform() { return self.phase != APP_GESTURE_NONE || self.deltaX != 0.0 || self.deltaY != 0.0 || self.scaleFactor != 1.0 || self.rotationRadians != 0.0; }
@@ -151,17 +185,46 @@ interface IContinuousTransformHandler {
 /// Unifies raw N-finger touch contacts, Wayland compositor gestures, trackpad scroll/magnify
 /// and mouse wheel input into one continuous zero-axis-lock `ContinuousTransformFrame` stream.
 ///
-/// While `N >= minimumFingers` raw contacts are active, centroid translation, RMS radial
-/// spread ratio (`r_t / r_{t-1}`), and mean angular delta are solved simultaneously on every
-/// frame with no modal axis lock. Duplicate discrete OS scroll/magnify events are suppressed
-/// only during that active raw multi-touch session; mouse wheel, Shift+wheel, Primary+wheel,
-/// and discrete scroll/magnify-only platforms feed the exact same output stream seamlessly.
+/// A policy says which transforms reach the handler: pan on each axis and zoom by default,
+/// rotation only when `allowRotate` is set, pan momentum by default and zoom momentum only
+/// when `allowScaleMomentum` is set. Zoom engages once the fingers' spread has changed by
+/// `zoomActivationFraction` since the gesture began, and rotation once they have turned by
+/// `rotationActivationRadians`; from then on pan, zoom and rotation track every frame
+/// together with no axis lock. The deadzones are cumulative, so a two-finger swipe whose
+/// spread wobbles a little never zooms.
+///
+/// While `N >= minimumFingers` raw contacts are active, the system's own scroll and magnify
+/// events for the same fingers are dropped, and after the lift so are their trailing
+/// momentum and magnify events, until a new scroll or magnify gesture begins. Mouse wheel,
+/// Shift+wheel, Primary+wheel and scroll/magnify-only platforms feed the same stream.
+///
+/// Indirect trackpad contacts move in the trackpad's own units; with `setViewportSize`
+/// their pan is scaled so a stroke across the trackpad crosses about `trackpadGain` of the
+/// view, as `MediaPagerInteraction` does.
 class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureHandler, IViewScrollHandler, IViewMagnifyHandler {
 	/// Minimum active fingers required to drive raw touch continuous transforms (default `2`).
 	public int minimumFingers = 2;
-	/// Fractional spread change floor suppressing micro-jitter without locking zoom (default `0.0005`).
+	/// Whether horizontal pan reaches the handler (default true).
+	public bool allowPanX = true;
+	/// Whether vertical pan reaches the handler (default true).
+	public bool allowPanY = true;
+	/// Whether pinch, magnify and Primary+wheel zoom reach the handler (default true).
+	public bool allowZoom = true;
+	/// Whether two-finger twist reaches the handler (default false).
+	public bool allowRotate = false;
+	/// Whether pan keeps gliding after the lift (default true).
+	public bool allowPanMomentum = true;
+	/// Whether zoom keeps going after the lift (default false: a pinch stops dead).
+	public bool allowScaleMomentum = false;
+	/// Spread change since the gesture began, as a fraction, before zoom engages (default `0.05`).
+	public double zoomActivationFraction = 0.05;
+	/// Twist since the gesture began, in radians, before rotation engages (default 7 degrees).
+	public double rotationActivationRadians = 0.122;
+	/// Fraction of the view a stroke across the whole trackpad pans (default `1.15`).
+	public double trackpadGain = 1.15;
+	/// Per-frame fractional spread change floor once zoom has engaged (default `0.0005`).
 	public double spreadNoiseFloor = 0.0005;
-	/// Angular delta floor in radians suppressing micro-jitter without locking rotation (default `0.001`).
+	/// Per-frame angular delta floor in radians once rotation has engaged (default `0.001`).
 	public double rotationNoiseFloor = 0.001;
 	/// Minimum RMS radial spread in points required before computing spread ratios (default `1.0`).
 	public double minimumSpreadPt = 1.0;
@@ -209,6 +272,18 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 	private bool _hasPointerAnchor = false;
 	private double _pointerAnchorX = 0.0;
 	private double _pointerAnchorY = 0.0;
+	private double _viewWidth = 0.0;
+	private double _viewHeight = 0.0;
+	/* The cumulative deadzones: spread and twist since the gesture (or its contact set) began. */
+	private double _startSpread = 0.0;
+	private double _cumulativeTurn = 0.0;
+	private bool _zoomEngaged = false;
+	private bool _rotationEngaged = false;
+	private double _startGestureScale = 1.0;
+	private double _startGestureRotation = 0.0;
+	/* After a raw session's lift, the system's trailing scroll momentum and magnify events. */
+	private bool _scrollTail = false;
+	private bool _magnifyTail = false;
 
 	/// Creates a continuous transform solver with an optional callback handler and minimum finger threshold.
 	public ContinuousTransformSolver(IContinuousTransformHandler? handler = null, int minimumFingers = 2) {
@@ -230,6 +305,18 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 
 	/// Clears any explicit view-local pointer anchor so indirect touches anchor at their own surface centroid.
 	public void clearPointerAnchor() { self._hasPointerAnchor = false; }
+
+	/// Sets the view's size in logical points, which scales indirect trackpad pan by `trackpadGain`.
+	public void setViewportSize(double width, double height) {
+		self._viewWidth = width > 0.0 && Math.isFinite(width) ? width : 0.0;
+		self._viewHeight = height > 0.0 && Math.isFinite(height) ? height : 0.0;
+	}
+
+	/// Whether zoom has engaged in the current gesture.
+	public bool isZoomEngaged() { return self._zoomEngaged; }
+
+	/// Whether rotation has engaged in the current gesture.
+	public bool isRotationEngaged() { return self._rotationEngaged; }
 
 	/// Reports whether an active raw N-finger touch session is currently driving pan, zoom and rotation.
 	public bool isTouchSessionActive() { return self._rawTouchSessionActive || self._gestureSessionActive; }
@@ -274,6 +361,50 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 		self._momentumActive = false;
 		self._momentumFingerCount = 0;
 		self._momentumDirect = false;
+		self.restartDeadzones(0.0);
+		self._scrollTail = false;
+		self._magnifyTail = false;
+	}
+
+	private void restartDeadzones(double spread) {
+		self._startSpread = spread;
+		self._cumulativeTurn = 0.0;
+		self._zoomEngaged = false;
+		self._rotationEngaged = false;
+	}
+
+	/* The scale this frame passes on: 1 until the spread has changed by the activation
+	 * fraction since `start`, then everything since `start` on the engaging frame, and the
+	 * frame-to-frame ratio after that. */
+	private double gatedScale(double current, double previous, double start) {
+		if (!self.allowZoom) { return 1.0; }
+		if (!self._zoomEngaged) {
+			if (!(start > 0.0) || !(current > 0.0)) { return 1.0; }
+			double cumulative = current / start;
+			if (!Math.isFinite(cumulative) || Math.absDouble(cumulative - 1.0) < self.zoomActivationFraction) { return 1.0; }
+			self._zoomEngaged = true;
+			return cumulative;
+		}
+		if (!(previous > 0.0) || !(current > 0.0)) { return 1.0; }
+		double ratio = current / previous;
+		return Math.isFinite(ratio) && Math.absDouble(ratio - 1.0) >= self.spreadNoiseFloor ? ratio : 1.0;
+	}
+
+	/* The rotation this frame passes on, given the frame's raw turn and the twist since the start. */
+	private double gatedRotation(double frameTurn, double sinceStart) {
+		if (!self.allowRotate) { return 0.0; }
+		if (!self._rotationEngaged) {
+			if (Math.absDouble(sinceStart) < self.rotationActivationRadians) { return 0.0; }
+			self._rotationEngaged = true;
+			return sinceStart;
+		}
+		return Math.absDouble(frameTurn) >= self.rotationNoiseFloor ? frameTurn : 0.0;
+	}
+
+	/* Pan gain for indirect contacts: the view's size over the trackpad's, times the gain. */
+	private double gainFor(double view, double surface, bool direct) {
+		if (direct || !(view > 0.0) || !(surface > 1.0)) { return 1.0; }
+		return Math.maxDouble(1.0, Math.minDouble(6.0, (view * self.trackpadGain) / surface));
 	}
 
 	private class unsigned long long secondsToNs(double seconds) {
@@ -336,11 +467,18 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 	private ContinuousTransformFrame finishTouchSession(AppGesturePhase phase, double timestampSec, double anchorX, double anchorY, int fingerCount, bool direct, double spread) {
 		bool cancelled = phase == APP_GESTURE_CANCELLED;
 		bool rested = (timestampSec - self._lastMotionSec) > self.velocityRestTimeoutSeconds;
-		double vx = (cancelled || rested) ? 0.0 : self._velX;
-		double vy = (cancelled || rested) ? 0.0 : self._velY;
-		double sv = (cancelled || rested) ? 0.0 : self._scaleVel;
+		bool glide = !cancelled && !rested && self.allowPanMomentum;
+		double vx = glide ? self._velX : 0.0;
+		double vy = glide ? self._velY : 0.0;
+		double sv = !cancelled && !rested && self.allowScaleMomentum ? self._scaleVel : 0.0;
 		unsigned long long tsNs = ContinuousTransformSolver.secondsToNs(timestampSec);
 
+		if (self._rawTouchSessionActive) {
+			/* The system follows the lift with its own momentum and the rest of its magnify. */
+			self._scrollTail = true;
+			self._magnifyTail = true;
+		}
+		self.restartDeadzones(0.0);
 		self._rawTouchSessionActive = false;
 		self._gestureSessionActive = false;
 		self._activeFingerCount = 0;
@@ -393,6 +531,9 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			self._prevGestureTransY = gesture.translationY;
 			self._prevGestureScale = gesture.scale > 0.0 ? gesture.scale : 1.0;
 			self._prevGestureRotation = gesture.rotation;
+			self._startGestureScale = self._prevGestureScale;
+			self._startGestureRotation = gesture.rotation;
+			self.restartDeadzones(1.0);
 			self._prevTimestampSec = event.timestamp;
 			self._lastMotionSec = event.timestamp;
 			self._velX = 0.0;
@@ -401,13 +542,12 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			self._hasVelocitySample = false;
 			return self.emit(ContinuousTransformFrame(APP_GESTURE_BEGAN, gesture.fingers, ax, ay, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, false, false, tsNs, 0.0, []));
 		}
-		double dx = gesture.translationX - self._prevGestureTransX;
-		double dy = gesture.translationY - self._prevGestureTransY;
+		double dx = self.allowPanX ? gesture.translationX - self._prevGestureTransX : 0.0;
+		double dy = self.allowPanY ? gesture.translationY - self._prevGestureTransY : 0.0;
 		double curScale = gesture.scale > 0.000001 ? gesture.scale : 1.0;
-		double rawScale = self._prevGestureScale > 0.000001 ? curScale / self._prevGestureScale : 1.0;
-		double scaleFactor = Math.absDouble(rawScale - 1.0) >= self.spreadNoiseFloor ? rawScale : 1.0;
+		double scaleFactor = self.gatedScale(curScale, self._prevGestureScale, self._startGestureScale);
 		double rawRot = ContinuousTransformSolver.wrapAngle(gesture.rotation - self._prevGestureRotation);
-		double rot = Math.absDouble(rawRot) >= self.rotationNoiseFloor ? rawRot : 0.0;
+		double rot = self.gatedRotation(rawRot, ContinuousTransformSolver.wrapAngle(gesture.rotation - self._startGestureRotation));
 		double dt = event.timestamp - self._prevTimestampSec;
 		if (dx != 0.0 || dy != 0.0 || scaleFactor != 1.0 || rot != 0.0) {
 			self.updateVelocity(dt, dx, dy, scaleFactor);
@@ -492,6 +632,9 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			self._velY = 0.0;
 			self._scaleVel = 0.0;
 			self._hasVelocitySample = false;
+			self.restartDeadzones(rmsSpread);
+			self._scrollTail = false;
+			self._magnifyTail = false;
 			return self.emit(ContinuousTransformFrame(APP_GESTURE_BEGAN, count, ax, ay, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, false, direct, tsNs, rmsSpread, active));
 		}
 
@@ -507,18 +650,18 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			self._prevSpread = rmsSpread;
 			self._prevTimestampSec = event.timestamp;
 			self._hasVelocitySample = false;
+			/* A new contact set has its own spread: measure the deadzones from here, keeping what has engaged. */
+			self._startSpread = rmsSpread;
+			self._cumulativeTurn = 0.0;
 			return self.emit(ContinuousTransformFrame(APP_GESTURE_CHANGED, count, ax, ay, 0.0, 0.0, 1.0, 0.0, self._velX, self._velY, self._scaleVel, false, direct, tsNs, rmsSpread, active));
 		}
 
-		double deltaX = cx - self._prevCentroidX;
-		double deltaY = cy - self._prevCentroidY;
+		double deltaX = self.allowPanX ? (cx - self._prevCentroidX) * self.gainFor(self._viewWidth, event.surfaceWidth, direct) : 0.0;
+		double deltaY = self.allowPanY ? (cy - self._prevCentroidY) * self.gainFor(self._viewHeight, event.surfaceHeight, direct) : 0.0;
 
 		double scaleFactor = 1.0;
-		if (count >= 2 && self._prevSpread >= self.minimumSpreadPt && rmsSpread >= self.minimumSpreadPt) {
-			double rawScale = rmsSpread / self._prevSpread;
-			if (Math.isFinite(rawScale) && rawScale > 0.0 && Math.absDouble(rawScale - 1.0) >= self.spreadNoiseFloor) {
-				scaleFactor = rawScale;
-			}
+		if (count >= 2 && self._prevSpread >= self.minimumSpreadPt && rmsSpread >= self.minimumSpreadPt && self._startSpread >= self.minimumSpreadPt) {
+			scaleFactor = self.gatedScale(rmsSpread, self._prevSpread, self._startSpread);
 		}
 
 		double rotationRadians = 0.0;
@@ -539,7 +682,8 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			}
 			if (counted > 0) {
 				double rawRot = totalTurn / (double)counted;
-				if (Math.absDouble(rawRot) >= self.rotationNoiseFloor) { rotationRadians = rawRot; }
+				self._cumulativeTurn += rawRot;
+				rotationRadians = self.gatedRotation(rawRot, self._cumulativeTurn);
 			}
 		}
 
@@ -567,21 +711,40 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 		return APP_GESTURE_CHANGED;
 	}
 
+	/* Whether a trackpad scroll event is the tail of a raw session that has lifted: the rest of
+	 * the system's scroll gesture and its momentum. A new gesture, or a stream without phases,
+	 * ends the tail. */
+	private bool scrollTailDrops(AppScrollEvent event) {
+		if (!self._scrollTail) { return false; }
+		if (event.momentumPhase != APP_SCROLL_NONE) {
+			if (event.momentumPhase == APP_SCROLL_ENDED || event.momentumPhase == APP_SCROLL_CANCELLED) { self._scrollTail = false; }
+			return true;
+		}
+		if (event.phase == APP_SCROLL_BEGAN || event.phase == APP_SCROLL_MAY_BEGIN || event.phase == APP_SCROLL_NONE) {
+			self._scrollTail = false;
+			return false;
+		}
+		return true;
+	}
+
 	/// Feeds a mouse-wheel or trackpad scroll event into the unified transform stream.
 	///
-	/// Suppresses duplicate OS touchpad scroll events only while a raw `N >= minimumFingers`
-	/// touch contact session is active. Mouse wheels, Shift+wheel horizontal pan, Primary/Ctrl+wheel
-	/// cursor-anchored zoom, and discrete touchpad scrolling feed the exact same output stream.
+	/// Drops the system's trackpad scroll events while a raw `N >= minimumFingers` touch
+	/// session is active, and after its lift the rest of that scroll gesture and its momentum.
+	/// Mouse wheels, Shift+wheel horizontal pan, Primary/Ctrl+wheel cursor-anchored zoom, and
+	/// trackpad scrolling without raw touches feed the same stream, within the policy.
 	public ContinuousTransformFrame? feedScroll(AppScrollEvent event) {
 		if (event == null) { return null; }
 		self.setPointerAnchor(event.logicalX, event.logicalY);
 		bool isTrackpadStream = event.precise || event.phase != APP_SCROLL_NONE || event.momentumPhase != APP_SCROLL_NONE;
 		bool zoomModifier = event.modifiers.primary() || event.modifiers.control;
-		if (self._rawTouchSessionActive && isTrackpadStream && !zoomModifier) {
+		if (isTrackpadStream && !zoomModifier && (self._rawTouchSessionActive || self.scrollTailDrops(event))) {
 			return null;
 		}
+		if (zoomModifier && !self.allowZoom) { return null; }
 
 		bool isMomentum = event.momentumPhase != APP_SCROLL_NONE;
+		if (isMomentum && !self.allowPanMomentum) { return null; }
 		if (!isMomentum) { self._momentumActive = false; }
 
 		double dx = 0.0;
@@ -607,16 +770,30 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 			}
 		}
 
+		if (!self.allowPanX) { dx = 0.0; }
+		if (!self.allowPanY) { dy = 0.0; }
 		var phase = ContinuousTransformSolver.scrollPhaseToGesturePhase(event.phase, event.momentumPhase);
 		int fingers = isTrackpadStream ? 2 : 0;
 		return self.emit(ContinuousTransformFrame(phase, fingers, event.logicalX, event.logicalY, dx, dy, scaleFactor, 0.0, 0.0, 0.0, 0.0, isMomentum, false, self._lastTimestampNs, 0.0, []));
 	}
 
-	/// Feeds an OS magnification event into the unified transform stream, suppressed only during an active raw multi-touch session.
+	/// Feeds an OS magnification event into the unified transform stream.
+	///
+	/// Dropped while a raw multi-touch session is active (the solver measures the pinch itself),
+	/// after its lift until a new magnify gesture begins, and when `allowZoom` is false.
 	public ContinuousTransformFrame? feedMagnify(AppMagnifyEvent event) {
 		if (event == null) { return null; }
 		self.setPointerAnchor(event.logicalX, event.logicalY);
 		if (self._rawTouchSessionActive) { return null; }
+		if (self._magnifyTail) {
+			if (event.phase == APP_GESTURE_BEGAN || event.phase == APP_GESTURE_NONE) {
+				self._magnifyTail = false;
+			} else {
+				if (event.phase == APP_GESTURE_ENDED || event.phase == APP_GESTURE_CANCELLED) { self._magnifyTail = false; }
+				return null;
+			}
+		}
+		if (!self.allowZoom) { return null; }
 		self._momentumActive = false;
 		double clamped = Math.maxDouble(-1.5, Math.minDouble(1.5, event.magnification));
 		double scaleFactor = Math.expDouble(clamped);
@@ -634,7 +811,7 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 
 		double dx = self._velX * integral;
 		double dy = self._velY * integral;
-		double scaleStep = Math.expDouble(Math.maxDouble(-1.0, Math.minDouble(1.0, self._scaleVel * integral)));
+		double scaleStep = self.allowScaleMomentum ? Math.expDouble(Math.maxDouble(-1.0, Math.minDouble(1.0, self._scaleVel * integral))) : 1.0;
 
 		self._velX *= decay;
 		self._velY *= decay;
@@ -669,13 +846,15 @@ class ContinuousTransformSolver implements IViewTouchHandler, IViewTouchGestureH
 
 	/// `IViewScrollHandler` entry point feeding mouse wheel and trackpad scroll events into this solver.
 	public bool scroll(AppScrollEvent event) {
+		bool tail = self._scrollTail;
 		var frame = self.feedScroll(event);
-		return frame != null || self._rawTouchSessionActive;
+		return frame != null || self._rawTouchSessionActive || tail;
 	}
 
 	/// `IViewMagnifyHandler` entry point feeding magnification gestures into this solver.
 	public bool magnify(AppMagnifyEvent event) {
+		bool tail = self._magnifyTail;
 		var frame = self.feedMagnify(event);
-		return frame != null || self._rawTouchSessionActive;
+		return frame != null || self._rawTouchSessionActive || tail;
 	}
 }

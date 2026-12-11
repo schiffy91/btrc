@@ -1,0 +1,233 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Testing;
+import Library.UI.Native.App;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.MediaPagerInteraction;
+
+/* Multi-finger gestures as a photo viewer sees them: a swipe whose spread
+ * wobbles pages, a pinch stops dead on lift, a twist does nothing unless
+ * rotation is allowed, pan and pinch move together once zoomed, and the
+ * system's own scroll and magnify tails never arrive after the lift. */
+
+/// Records every frame the solver emits.
+class Frames implements IContinuousTransformHandler {
+	/// The frames, oldest first.
+	public Vector<ContinuousTransformFrame> seen = [];
+
+	/// Keeps `frame`.
+	public void transform(ContinuousTransformFrame frame) { self.seen.push(frame); }
+
+	/// The product of every scale factor seen.
+	public double totalScale() {
+		double total = 1.0;
+		for frame in self.seen { total *= frame.scaleFactor; }
+		return total;
+	}
+
+	/// The sum of every rotation seen.
+	public double totalRotation() {
+		double total = 0.0;
+		for frame in self.seen { total += frame.rotationRadians; }
+		return total;
+	}
+
+	/// The sum of every horizontal pan seen.
+	public double totalX() {
+		double total = 0.0;
+		for frame in self.seen { total += frame.deltaX; }
+		return total;
+	}
+}
+
+/* Two direct contacts `spread` apart around (cx, cy), turned by `angle`. */
+AppTouchEvent pair(double time, double cx, double cy, double spread, double angle, AppTouchKind kind = APP_TOUCH_DIRECT) {
+	double hx = Math.cosDouble(angle) * spread * 0.5;
+	double hy = Math.sinDouble(angle) * spread * 0.5;
+	Vector<AppTouch> contacts = [
+		AppTouch(1LL, APP_TOUCH_MOVED, 0.0, 0.0, cx - hx, cy - hy, kind),
+		AppTouch(2LL, APP_TOUCH_MOVED, 0.0, 0.0, cx + hx, cy + hy, kind)
+	];
+	return AppTouchEvent(time, contacts, 1000.0, 800.0);
+}
+
+AppTouchEvent lifted(double time) {
+	Vector<AppTouch> empty = [];
+	return AppTouchEvent(time, empty, 1000.0, 800.0);
+}
+
+/* A two-finger swipe left whose spread wobbles by 2% each way. */
+void swipeWithWobbleNeverZooms() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.touches(pair(1.0, 600.0, 400.0, 200.0, 0.0));
+	for (int step = 1; step <= 20; step++) {
+		double wobble = step % 2 == 0 ? 1.02 : 0.98;
+		solver.touches(pair(1.0 + (double)step * 0.016, 600.0 - (double)step * 20.0, 400.0, 200.0 * wobble, 0.0));
+	}
+	Expect.isTrue(frames.totalScale() == 1.0, "a 2% wobble never zooms");
+	Expect.isFalse(solver.isZoomEngaged(), "and zoom stays off");
+	Expect.isTrue(Math.absDouble(frames.totalX() + 400.0) < 0.001, "the swipe pans the whole way");
+
+	var pager = MediaPagerInteraction();
+	pager.open(2, 5, 1.25);
+	double now = 1000.0;
+	pager.touches(pair(1.0, 600.0, 400.0, 200.0, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now);
+	for (int step = 1; step <= 20; step++) {
+		double wobble = step % 2 == 0 ? 1.02 : 0.98;
+		now += 16.0;
+		pager.touches(pair(1.0 + (double)step * 0.016, 600.0 - (double)step * 25.0, 400.0, 200.0 * wobble, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now);
+	}
+	Expect.isTrue(pager.zoom == 1.0, "the pager stays fitted");
+	pager.touches(lifted(1.4), 1.0, 1000.0, 800.0, 0.0, 0.0, now + 16.0);
+	for (int frame = 0; frame < 90 && pager.animating; frame++) {
+		now += 16.0;
+		pager.tick(now, 1000.0, 800.0);
+	}
+	Expect.intEq(pager.index, 3, "the wobbly swipe turns one photo");
+}
+
+/* A pinch out, then the fingers lift while still spreading. */
+void zoomStopsDeadOnLift() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0));
+	for (int step = 1; step <= 10; step++) {
+		solver.touches(pair(1.0 + (double)step * 0.016, 500.0, 400.0, 100.0 + (double)step * 20.0, 0.0));
+	}
+	Expect.isTrue(Math.absDouble(frames.totalScale() - 3.0) < 0.0001, "the pinch tracks the spread: 100 to 300 is 3x");
+	solver.touches(lifted(1.176));
+	var last = frames.seen.get(frames.seen.length - 1);
+	Expect.isTrue(last.stage == CONTINUOUS_TRANSFORM_LIFTED && last.endsTouch(), "the lift has its own stage");
+	Expect.isFalse(solver.isMomentumActive(), "no momentum follows a pinch");
+	Expect.isTrue(solver.stepMomentum(0.016) == null, "and nothing more arrives");
+
+	var gliding = Frames();
+	var allowed = ContinuousTransformSolver(gliding);
+	allowed.allowScaleMomentum = true;
+	allowed.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0));
+	for (int step = 1; step <= 10; step++) {
+		allowed.touches(pair(1.0 + (double)step * 0.016, 500.0, 400.0, 100.0 + (double)step * 20.0, 0.0));
+	}
+	allowed.touches(lifted(1.176));
+	var glide = allowed.stepMomentum(0.016);
+	Expect.isTrue(glide != null && glide.scaleFactor > 1.0, "with allowScaleMomentum the zoom glides");
+
+	var pager = MediaPagerInteraction();
+	pager.open(2, 5, 1.25);
+	double now = 1000.0;
+	pager.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now);
+	for (int step = 1; step <= 10; step++) {
+		now += 16.0;
+		pager.touches(pair(1.0 + (double)step * 0.016, 500.0, 400.0, 100.0 + (double)step * 20.0, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now);
+	}
+	double zoom = pager.zoom;
+	pager.touches(lifted(1.176), 1.0, 1000.0, 800.0, 0.0, 0.0, now + 16.0);
+	for (int frame = 0; frame < 60; frame++) {
+		now += 16.0;
+		pager.tick(now, 1000.0, 800.0);
+	}
+	Expect.isTrue(zoom > 2.0 && Math.absDouble(pager.zoom - zoom) < 0.000001, "the pager's zoom stops where the fingers left it");
+}
+
+/* Two fingers turn 40 degrees at a constant spread. */
+void twistNeedsRotation() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.touches(pair(1.0, 500.0, 400.0, 200.0, 0.0));
+	for (int step = 1; step <= 20; step++) {
+		solver.touches(pair(1.0 + (double)step * 0.016, 500.0, 400.0, 200.0, (double)step * 0.035));
+	}
+	Expect.isTrue(frames.totalRotation() == 0.0, "rotation is off by default");
+	Expect.isTrue(Math.absDouble(frames.totalScale() - 1.0) < 0.000001 && frames.totalX() == 0.0, "and the twist changes nothing else");
+
+	var turned = Frames();
+	var allowed = ContinuousTransformSolver(turned);
+	allowed.allowRotate = true;
+	allowed.touches(pair(1.0, 500.0, 400.0, 200.0, 0.0));
+	allowed.touches(pair(1.016, 500.0, 400.0, 200.0, 0.06));
+	Expect.isTrue(turned.totalRotation() == 0.0, "3.4 degrees is inside the deadzone");
+	for (int step = 2; step <= 20; step++) {
+		allowed.touches(pair(1.0 + (double)step * 0.016, 500.0, 400.0, 200.0, (double)step * 0.035 + 0.025));
+	}
+	Expect.isTrue(allowed.isRotationEngaged() && Math.absDouble(Math.absDouble(turned.totalRotation()) - 0.725) < 0.0001, "allowed, the whole twist arrives once it passes 7 degrees");
+}
+
+/* Zoomed in, the fingers spread and move together. */
+void panAndPinchTogether() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0));
+	solver.touches(pair(1.016, 500.0, 400.0, 120.0, 0.0));
+	int before = frames.seen.length;
+	solver.touches(pair(1.032, 530.0, 420.0, 132.0, 0.0));
+	var both = frames.seen.get(before);
+	Expect.isTrue(Math.absDouble(both.deltaX - 30.0) < 0.0001 && Math.absDouble(both.deltaY - 20.0) < 0.0001, "pan on both axes");
+	Expect.isTrue(Math.absDouble(both.scaleFactor - 1.1) < 0.0001, "and zoom in the same frame");
+
+	var pager = MediaPagerInteraction();
+	pager.open(2, 5, 1.25);
+	pager.animateToZoomAt(2.0, 500.0, 400.0, 1000.0, 800.0, 0.0);
+	double now = 0.0;
+	for (int frame = 0; frame < 60 && pager.animating; frame++) {
+		now += 16.0;
+		pager.tick(now, 1000.0, 800.0);
+	}
+	pager.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now);
+	double x = pager.x;
+	double y = pager.y;
+	double zoom = pager.zoom;
+	pager.touches(pair(1.016, 520.0, 410.0, 110.0, 0.0), 1.0, 1000.0, 800.0, 0.0, 0.0, now + 16.0);
+	Expect.isTrue(pager.zoom > zoom * 1.09 && pager.x != x && pager.y != y, "the pager pans and zooms in one frame");
+	Expect.intEq(pager.index, 2, "without paging");
+}
+
+/* The system follows a raw two-finger session with its own scroll momentum and magnify. */
+void noTailsAfterLift() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.touches(pair(1.0, 500.0, 400.0, 200.0, 0.0, APP_TOUCH_INDIRECT));
+	solver.touches(pair(1.016, 480.0, 400.0, 200.0, 0.0, APP_TOUCH_INDIRECT));
+	Expect.isTrue(solver.scroll(AppScrollEvent(5.0, 0.0, 500.0, 400.0, true, APP_SCROLL_CHANGED)), "during the session the system's scroll is taken");
+	solver.touches(lifted(1.032));
+	int count = frames.seen.length;
+	Expect.isTrue(solver.feedScroll(AppScrollEvent(4.0, 0.0, 500.0, 400.0, true, APP_SCROLL_ENDED)) == null, "the rest of the system's scroll is dropped");
+	Expect.isTrue(solver.feedScroll(AppScrollEvent(3.0, 0.0, 500.0, 400.0, true, APP_SCROLL_NONE, APP_SCROLL_BEGAN)) == null, "and its momentum");
+	Expect.isTrue(solver.scroll(AppScrollEvent(2.0, 0.0, 500.0, 400.0, true, APP_SCROLL_NONE, APP_SCROLL_CHANGED)), "taken, so nothing behind the view sees it");
+	Expect.isTrue(solver.feedMagnify(AppMagnifyEvent(0.05, 500.0, 400.0, APP_GESTURE_CHANGED)) == null, "the system's magnify tail is dropped");
+	Expect.isTrue(solver.feedMagnify(AppMagnifyEvent(0.0, 500.0, 400.0, APP_GESTURE_ENDED)) == null, "through its end");
+	Expect.intEq(frames.seen.length, count, "nothing reaches the handler after the lift");
+	solver.feedScroll(AppScrollEvent(0.0, 0.0, 500.0, 400.0, true, APP_SCROLL_NONE, APP_SCROLL_ENDED));
+	Expect.isTrue(solver.feedScroll(AppScrollEvent(0.0, 6.0, 500.0, 400.0, true, APP_SCROLL_BEGAN)) != null, "a new scroll gesture is heard");
+	Expect.isTrue(solver.feedMagnify(AppMagnifyEvent(0.1, 500.0, 400.0, APP_GESTURE_BEGAN)) != null, "and a new magnify");
+}
+
+/* An indirect stroke across the trackpad pans about 1.15 views; a direct one pans 1:1. */
+void trackpadGain() {
+	var frames = Frames();
+	var solver = ContinuousTransformSolver(frames);
+	solver.setViewportSize(1200.0, 800.0);
+	Vector<AppTouch> start = [AppTouch(1LL, APP_TOUCH_MOVED, 0.0, 0.0, 10.0, 50.0), AppTouch(2LL, APP_TOUCH_MOVED, 0.0, 0.0, 30.0, 50.0)];
+	Vector<AppTouch> end = [AppTouch(1LL, APP_TOUCH_MOVED, 0.0, 0.0, 70.0, 50.0), AppTouch(2LL, APP_TOUCH_MOVED, 0.0, 0.0, 90.0, 50.0)];
+	solver.touches(AppTouchEvent(1.0, start, 400.0, 320.0));
+	solver.touches(AppTouchEvent(1.016, end, 400.0, 320.0));
+	Expect.isTrue(Math.absDouble(frames.totalX() - 60.0 * 1200.0 * 1.15 / 400.0) < 0.0001, "15% of the trackpad pans 17% of the view");
+
+	var direct = Frames();
+	var touchscreen = ContinuousTransformSolver(direct);
+	touchscreen.setViewportSize(1200.0, 800.0);
+	touchscreen.touches(pair(1.0, 500.0, 400.0, 100.0, 0.0));
+	touchscreen.touches(pair(1.016, 560.0, 400.0, 100.0, 0.0));
+	Expect.isTrue(Math.absDouble(direct.totalX() - 60.0) < 0.0001, "a touchscreen pans under the fingers");
+}
+
+int main() {
+	swipeWithWobbleNeverZooms();
+	zoomStopsDeadOnLift();
+	twistNeedsRotation();
+	panAndPinchTogether();
+	noTailsAfterLift();
+	trackpadGain();
+	printf("PASS: multi-finger gestures\n");
+	return 0;
+}

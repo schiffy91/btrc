@@ -1131,6 +1131,10 @@ class UIGallery implements IAdaptiveUINode, IAdaptiveLayoutTarget {
 		scroll.attach(content);
 
 		var solver = ContinuousTransformSolver(UIGalleryTransformHook(self, context));
+		/* The scroll view scrolls; the solver only measures the pinch that sizes the cards. */
+		solver.allowPanX = false;
+		solver.allowPanY = false;
+		solver.allowPanMomentum = false;
 		scroll.onTouch(solver, context.scope());
 		scroll.onMagnify(solver, context.scope());
 		context.registerAdaptiveTarget(self);

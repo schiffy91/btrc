@@ -109,6 +109,7 @@ class FrameCollector implements IContinuousTransformHandler {
 int main() {
 	var collector = FrameCollector();
 	var solver = ContinuousTransformSolver(collector);
+	solver.allowRotate = true;
 
 	// 1. Simultaneous horizontal pan + vertical pan + pinch zoom + rotation in ONE 2-finger continuous motion
 	// Initial fingers: F1=(100, 200), F2=(300, 200) -> centroid=(200, 200), spread=100.0
@@ -219,8 +220,10 @@ int main() {
 	}
 	if (!sawMomEnd || momSteps < 5 || solver.isMomentumActive()) { return 32; }
 
-	// 4. Hybrid mouse wheel, Shift+wheel horizontal pan, Primary+wheel zoom, and simultaneous scroll+magnify
-	var plainWheel = solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_CHANGED));
+	// 4. Hybrid mouse wheel, Shift+wheel horizontal pan, Primary+wheel zoom, and simultaneous scroll+magnify.
+	// After the lift the system's own scroll and magnify for those fingers are dropped until a new gesture begins.
+	if (solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_CHANGED)) != null) { return 39; }
+	var plainWheel = solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_BEGAN));
 	if (plainWheel == null || Math.absDouble(plainWheel.deltaX - 12.0) > 1e-6 || Math.absDouble(plainWheel.deltaY - (-24.0)) > 1e-6 || plainWheel.scaleFactor != 1.0) { return 40; }
 
 	var shiftMods = AppKeyModifiers(true, false, false, false);
@@ -231,7 +234,7 @@ int main() {
 	var zoomWheel = solver.feedScroll(AppScrollEvent(10.0, 1.0, 150.0, 120.0, false, APP_SCROLL_NONE, APP_SCROLL_NONE, primaryMods));
 	if (zoomWheel == null || !(zoomWheel.scaleFactor > 1.05) || Math.absDouble(zoomWheel.deltaX - 10.0 * solver.discreteWheelPointsPerNotch) > 1e-6) { return 42; }
 
-	var mag = solver.feedMagnify(AppMagnifyEvent(0.2, 150.0, 120.0, APP_GESTURE_CHANGED));
+	var mag = solver.feedMagnify(AppMagnifyEvent(0.2, 150.0, 120.0, APP_GESTURE_BEGAN));
 	if (mag == null || Math.absDouble(mag.scaleFactor - Math.expDouble(0.2)) > 1e-6) { return 43; }
 
 	// 5. Wayland / iPadOS compositor AppTouchGesture emits simultaneous translation + scale + rotation
