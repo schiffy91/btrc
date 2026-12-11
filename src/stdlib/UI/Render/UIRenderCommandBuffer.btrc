@@ -405,6 +405,24 @@ class UIRenderCommandBuffer {
 		self._scratch = target;
 	}
 
+	/// Mirrors every command across a vertical line, for right-to-left
+	/// layouts: each box moves to `width - x - boxWidth`, corner radii swap
+	/// sides, shadow offsets and gradient angles flip horizontally. Text,
+	/// images and icons keep their own orientation.
+	///
+	/// @param width the width of the area to mirror, in points
+	@alloc(none)
+	public void mirror(float width) {
+		for (int index = 0; index < self._count; index++) {
+			UIRenderCommand command = self._commands[index];
+			command.box.x = width - command.box.x - command.box.width;
+			command.radii = Float4(command.radii.y, command.radii.x, command.radii.w, command.radii.z);
+			command.offsetX = -command.offsetX;
+			command.gradientAngle = 3.14159265f - command.gradientAngle;
+			self._commands[index] = command;
+		}
+	}
+
 	/// A text command's string: a copy in the buffer, valid until `reset`.
 	///
 	/// @param command a command from this buffer

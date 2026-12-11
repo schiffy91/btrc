@@ -9,6 +9,7 @@ exports = [
 	"InterfaceMonitor",
 	"InterfacePreferences",
 	"LayoutMotion",
+	"MeasuredSlot",
 	"MotionDriver",
 	"Spring",
 	"UndoManager",
