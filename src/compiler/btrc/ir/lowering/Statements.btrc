@@ -599,6 +599,9 @@ class StatementLowerer implements ITryBodyLowering {
 			return;
 		}
 		if (node.kind == NK_VAR_DECL_STMT) {
+			/* The C name is taken before any operand is lowered, so a shadowing
+			 * local and the temporaries of its initializer number as in btrcpy. */
+			string declarationCName = self.context.reserveSourceCName(self.lexicalBindingCName(node.name));
 			bool externalDeclaration = node.type != null && node.type.isExtern && node.initializer == null;
 			/* C array local: `int arr[] = {5,3,1}` / `int buf[N]`. The element
              * type is the base (NOT a pointer), the name carries the `[size]`/`[]`
@@ -658,7 +661,7 @@ class StatementLowerer implements ITryBodyLowering {
 				if (node.type != null) { self.context.bindVar(varTypes, node.name, node.type); }
 				self.context.borrowedLocalBindings.remove(node.name);
 				self.context.weakLocalBindings.remove(node.name);
-				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
+				self.context.bindSourceName(node.name, declarationCName);
 				string arrayCName = self.context.sourceCName(node.name);
 				IRNode arrayDecl = IRNode.arrayDeclaration(baseC, arrayCName, localArraySize, ainit);
 				((IRDeclarationPayload)arrayDecl.payload).isStatic = node.type.isStatic;
@@ -786,7 +789,7 @@ class StatementLowerer implements ITryBodyLowering {
 			self.context.borrowedLocalBindings.remove(node.name);
 			if (node.isWeak) {
 				self.context.weakLocalBindings.put(node.name, true);
-				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
+				self.context.bindSourceName(node.name, declarationCName);
 				string weakCName = self.context.sourceCName(node.name);
 				IRNode weakDecl = IRNode.variableDeclaration("void*", weakCName, IRNode.literal("NULL"));
 				if (node.type != null) {
@@ -823,7 +826,7 @@ class StatementLowerer implements ITryBodyLowering {
 				return;
 			}
 			self.context.weakLocalBindings.remove(node.name);
-			self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
+			self.context.bindSourceName(node.name, declarationCName);
 			string bindingCName = self.context.sourceCName(node.name);
 			IRNode vdecl = IRNode.variableDeclaration(ct, bindingCName, init);
 			if (node.type != null) {

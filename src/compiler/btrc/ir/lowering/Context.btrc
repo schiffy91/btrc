@@ -103,6 +103,9 @@ class LoweringContext {
 	public Map<string, bool> borrowedLocalBindings;
 	public Map<string, bool> weakLocalBindings;
 	public Map<string, string> sourceLexicalBindings;
+	/* C names of bindings an inner declaration hides while their scope is open.
+	 * They stay taken, so a deeper shadow never reuses an enclosing local's name. */
+	public Vector<string> shadowedCNames = [];
 	public Map<string, IRNode> arrayCapacities;
 	public int tryDepth;
 	public int tryCatchDepth;
@@ -414,12 +417,22 @@ class LoweringContext {
 			}
 			index = index + 1;
 		}
-		return false;
+		return self.shadowedCNames.contains(cName);
 	}
 
 	public void bindSourceName(string sourceName, string cName) {
+		if (self.sourceLexicalBindings.has(sourceName) && self.sourceLexicalBindings.get(sourceName) != cName) {
+			self.shadowedCNames.push(self.sourceLexicalBindings.get(sourceName));
+		}
 		self.sourceLexicalBindings.put(sourceName, cName);
 		self.ownershipEpoch = self.ownershipEpoch + 1;
+	}
+
+	/* Allocate a declaration's C name before its initializer is lowered, as
+	 * the reference compiler plans it, without making the binding visible. */
+	public string reserveSourceCName(string preferredCName) {
+		if (self.sourceCNameActive(preferredCName)) { return self.freshTemporary(preferredCName); }
+		return preferredCName;
 	}
 
 	public void activateSourceName(string sourceName, string preferredCName) {
@@ -440,6 +453,11 @@ class LoweringContext {
 			snapshot.push(self.sourceLexicalBindings.get(name));
 			index = index + 1;
 		}
+		/* A hidden C name travels as a pair with an empty source name. */
+		for hidden in self.shadowedCNames {
+			snapshot.push("");
+			snapshot.push(hidden);
+		}
 		return snapshot;
 	}
 
@@ -450,9 +468,14 @@ class LoweringContext {
 			self.sourceLexicalBindings.remove(names.get(index));
 			index = index + 1;
 		}
+		self.shadowedCNames.clear();
 		index = 0;
 		while (index + 1 < snapshot.length) {
-			self.sourceLexicalBindings.put(snapshot.get(index), snapshot.get(index + 1));
+			if (snapshot.get(index).isEmpty()) {
+				self.shadowedCNames.push(snapshot.get(index + 1));
+			} else {
+				self.sourceLexicalBindings.put(snapshot.get(index), snapshot.get(index + 1));
+			}
 			index = index + 2;
 		}
 		self.ownershipEpoch = self.ownershipEpoch + 1;
