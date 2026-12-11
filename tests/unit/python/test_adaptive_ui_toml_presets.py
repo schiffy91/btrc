@@ -1010,7 +1010,9 @@ int main() {
         compiled_labels = list(pool.map(_compile_target, targets))
 
     for required in ("macos-arm64", "linux-x86_64", "windows-x86_64", "ios-arm64", "android-arm64"):
-        if required == "ios-arm64" and sys.platform != "darwin":
+        # The Apple sysroots come from the macOS SDKs, which only a Mac has;
+        # the target list above adds them only there.
+        if required in ("macos-arm64", "ios-arm64") and sys.platform != "darwin":
             continue
         assert required in compiled_labels, f"missing required target {required}, got {compiled_labels}"
 
