@@ -33,7 +33,7 @@ class UIFontSet implements IUITextMeasure {
 	private Vector<Bytes> _files = [];
 	private Map<long long, Font> _faces = {};
 	private float* _advances = null;
-	private uint64_t* _keys = null;
+	private unsigned long long* _keys = null;
 	private int _slots = 0;
 	private int _used = 0;
 	private float _scale = 1.0f;
@@ -54,7 +54,7 @@ class UIFontSet implements IUITextMeasure {
 		self.add(chosen);
 		self._slots = 4096;
 		self._advances = (float*)__btrc_safe_calloc((size_t)self._slots, sizeof(float));
-		self._keys = (uint64_t*)__btrc_safe_calloc((size_t)self._slots, sizeof(uint64_t));
+		self._keys = (unsigned long long*)__btrc_safe_calloc((size_t)self._slots, sizeof(unsigned long long));
 	}
 
 	/// The first existing file among the places macOS, iOS, Linux,
@@ -107,7 +107,7 @@ class UIFontSet implements IUITextMeasure {
 	}
 
 	private void clearAdvances() {
-		memset(self._keys, 0, (size_t)self._slots * sizeof(uint64_t));
+		memset(self._keys, 0, (size_t)self._slots * sizeof(unsigned long long));
 		self._used = 0;
 	}
 
@@ -149,7 +149,7 @@ class UIFontSet implements IUITextMeasure {
 	/// @returns the advance in pixels; 0 for a character the font lacks
 	@ui(allowBlocking)
 	public float advance(int font, int pixelSize, int codepoint) {
-		uint64_t key = ((uint64_t)(uint32_t)font << 48u) | ((uint64_t)(uint32_t)pixelSize << 32u) | (uint64_t)(uint32_t)codepoint;
+		unsigned long long key = ((unsigned long long)(uint32_t)font << 48u) | ((unsigned long long)(uint32_t)pixelSize << 32u) | (unsigned long long)(uint32_t)codepoint;
 		key = key == 0ULL ? 1ULL : key;
 		int mask = self._slots - 1;
 		int slot = (int)((key * 11400714819323198485ULL) >> 52u) & mask;

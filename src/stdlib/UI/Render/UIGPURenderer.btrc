@@ -37,13 +37,19 @@ interface IUICustomDraw {
 	void draw(GPURenderPass pass, BoundingBox box, int key, float scale);
 }
 
-/* One draw of a frame: a range of instances sharing a texture, or a custom
- * command. */
+/// One draw of a frame: a range of instances sharing a texture, or a
+/// custom command.
 struct UIDrawBatch {
+	/// The first instance.
 	int first;
+	/// How many instances the draw covers.
 	int count;
+	/// The texture the instances sample: -1 for the atlas, otherwise the
+	/// index of a large image's own texture.
 	int texture;
+	/// The custom command's key, or -1 for an instanced draw.
 	int custom;
+	/// The custom command's box, in points.
 	BoundingBox box;
 };
 
