@@ -6635,3 +6635,85 @@ went through string digests, and these 500 checks are the only large ones;
 that is most of the 0.8 s `u-record-parse` (the Mac's CommonCrypto provider
 makes it cheaper). The digest exists only in btrcc, so a cheaper form changes no
 emitted C.
+
+## btrcpy single-unit transpile of the self-hosted driver (December 11)
+
+Goal of the `pyfast` track: btrcpy transpiles `cli/MacOSMain.btrc` in 20 to
+30 s on the Mac, with the same C. That target was not reached. Cold is about
+1.5 times faster; warm was already about 2.5 s through the whole-program
+artifact cache. Every number below is one cold run with `--no-cache` unless
+it says otherwise. The PC runs `BtrccMain.btrc --target linux-x86_64`,
+because MacOSMain's native imports need the macOS SDK; it is the same driver
+closure and its stage profile matches the Mac's.
+
+### Where the time went before
+
+Reference compiler at `ec663a3d3`, PC: 6:59 wall, 401 s user, 16 s system,
+2.14 GB max RSS. By stage: resolve 8.9 s, lex 4.0 s, parse 11.9 s, analyze
+54.6 s, lower 88.9 s, optimize 192.6 s, emit 23.9 s. The Mac (MacOSMain):
+436 s wall, 419 s user, 2.43 GB max RSS, with the same shape (analyze 60 s,
+lower 94 s, optimize 197 s, emit 25 s).
+
+py-spy (PC) put the waste in a few places: 87 s inside `IRNode.walk_value`
+across about 40 whole-module walks of 6.8M nodes, 30 s in `os.path.realpath`
+from the visibility check rebuilding canonical paths per query, the IR
+verifier run twice (once at the end of the optimizer, again before emission,
+about 39 s together), and ARC elision's statement-list iteration testing a
+29-way `isinstance` chain per node.
+
+### Changes, each measured on the PC
+
+| Commit | Change | Wall | User | Max RSS |
+|---|---|---|---|---|
+| `ec663a3d3` | reference | 6:59 | 401 s | 2.14 GB |
+| `e9f39cf4d` | canonical visibility graph built once; IR verified once before emission | 6:04 | 360 s | 2.15 GB |
+| `6d799cf84` | walks skip fields whose annotation holds only scalars; verifier picks fields per type; ARC elision steps through a per-type table | 5:07 | 304 s | 2.15 GB |
+| `b9d0e4755` | lexer consumes whitespace, comments and identifiers as runs; one module walk for helper and provider references; `--jobs` forks ARC elision's non-escaping parameter analysis (default 4 workers) | 4:53 | 304 s | 2.16 GB |
+| `6e4b3dddf` | `--jobs` also forks the error-return protocol check | see the merged rows | | |
+
+Max RSS is the largest single process. Every row emitted the same bytes as
+the reference.
+
+On the merged base (`0a59d1829`, main with ci-green and fastbuild) against
+`8abc17be9`, PC, with total PSS sampled every 0.25 s over the owner and its
+workers:
+
+| Run | Wall | User | Peak PSS, all processes | Stages (resolve, lex, parse, analyze, lower, optimize, emit) |
+|---|---|---|---|---|
+| reference, cold | 7:06 | 408 s | 2.00 GB | 5.3, 3.9, 12.3, 55.3, 92.8, 195.8, 23.6 s |
+| reference, warm | 2.6 s | 1.7 s | 0.41 GB | artifact hit |
+| head, cold, 4 workers | 4:42 | 297 s | 3.22 GB | 4.1, 2.8, 5.1, 55.2, 89.5, 114.3, 3.4 s |
+| head, warm | 2.5 s | 1.7 s | 0.31 GB | artifact hit |
+| head, `--no-cache --jobs 1` | 5:06 | 303 s | 1.89 GB | 6.6, 2.8, 5.0, 55.2, 90.2, 130.3, 3.5 s |
+| head, `--no-cache --jobs 4` | 4:41 | 297 s | 3.21 GB | 6.6, 2.9, 5.2, 55.2, 90.0, 111.8, 3.4 s |
+
+The forked analyses save about 18 s of optimize and cost about 1.3 GB of
+total memory: each worker starts copy-on-write from the owner, but reference
+counting writes the pages it reads, so each worker adds about 330 MB of
+its own.
+
+### What remains
+
+Profile of the head with `--jobs 1` (PC, py-spy, 309 s): lowering 93 s
+(`ClassLowerer.emit_method` 75 s, error-guard placement 18 s), analysis 56 s
+(class bodies 25 s, `_close_reached_bodies` 17 s, generic instance closure
+12 s), optimize 119 s (ARC elision 51 s, error effects and guard pruning
+32 s), and 47 s of self time still in `IRNode.walk_value`. Lex, parse,
+resolve and emit together are under 20 s.
+
+Analysis and lowering are single stateful passes over one program: the
+analyzer closes generic instances and reached bodies over the whole program,
+and lowering threads counters, deferred specializations, pending lambdas and
+error definitions through one session. Lowering methods on workers would
+mean shipping millions of IR nodes back through pickling and proving the
+session's numbering independent of order; module units already do this, but
+their output is split into units, so it is not the same bytes as a
+single-unit transpile.
+
+Parts of the owner's list were already in btrcpy or would not pay here. The
+AST cache (`use_ast_cache`) and the preloaded `btrc.symbols` index exist.
+Lex and parse are now 8 s, so parallel lex and parse could save at most
+about 6 s. Emission is 3.5 s, so per-module emission has nothing to win.
+A persistent analysis cache would have to serialize the analyzed program;
+when nothing changed the artifact cache already answers in 2.5 s, and when
+something changed the analyzer reruns over the whole program anyway.
