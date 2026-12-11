@@ -330,7 +330,8 @@ test-c11: generated-check gpu $(TEST_BTRCC_BUILD) ## Strict C11: both compilers 
 NATIVE_GUI_TESTS := $(addprefix tests/unit/python/,test_native_gui_runtime.py test_native_gui_appkit.py \
 	test_native_pointer_runtime.py test_native_control_sizing_runtime.py test_native_font_runtime.py \
 	test_native_app_runtime.py test_native_tray_runtime.py test_native_linux_providers.py \
-	test_native_linux_call_shapes.py test_native_gpu_imports.py test_native_gpu_child.py test_first_party_wayland_window.py \
+	test_native_linux_call_shapes.py test_native_gpu_imports.py test_native_gpu_child.py test_native_gpu_view_configuration.py \
+	test_first_party_wayland_window.py \
 	test_linux_portal_picker.py test_gui_shared_frame_view.py test_gui_grapheme.py \
 	test_gui_line_break.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py tests/unit/python/test_wayland_*.py))
 

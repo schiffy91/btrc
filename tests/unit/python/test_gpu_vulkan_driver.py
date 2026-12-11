@@ -59,6 +59,9 @@ CASES = (
     "errors",
 )
 RENDER_FORMS = ("direct", "indexed", "indirect", "indirect-indexed")
+# The attachments a configured GPU view renders with: 4x color and depth, or
+# 4x color, depth and stencil, resolved into one sample per pixel.
+VIEW_ATTACHMENTS = ("depth", "depth-stencil")
 VALIDATION_PREFIX = "btrc-vulkan-validation:"
 UNAVAILABLE = 3
 FEATURE_UNIFIED_MEMORY = 1 << 8
@@ -129,6 +132,15 @@ def test_driver_case(probe: VulkanProbe, validated: dict[str, str], case: str) -
 @pytest.mark.parametrize("form", RENDER_FORMS)
 def test_render_case(probe: VulkanProbe, validated: dict[str, str], form: str) -> None:
     _passes(probe, validated, "render", form)
+
+
+@pytest.mark.parametrize("form", VIEW_ATTACHMENTS)
+def test_depth_tested_multisampled_case(probe: VulkanProbe, validated: dict[str, str], form: str) -> None:
+    """Occlusion order and per-sample edge coverage of a depth-tested 4x
+    render, read back from the resolve target."""
+    (edge,) = (line for line in _passes(probe, validated, "depth_msaa", form) if line.startswith("edge="))
+    red, green, blue = (int(channel) for channel in edge.removeprefix("edge=").split(","))
+    assert green == 0 and 32 <= red <= 223 and abs(red + blue - 255) <= 2, edge
 
 
 def test_shared_buffers_through_a_host_mirror(probe: VulkanProbe, validated: dict[str, str]) -> None:

@@ -89,7 +89,7 @@ symbols = [
 	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowPresentSheet", "btrcShimWindowHide",
 	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize", "btrcShimWindowSetDarkAppearance", "btrcShimWindowInheritAppearance",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
-	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSafeAreaInsets", "btrcShimInputModality", "btrcShimWindowSetDisplayFrameActive", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowPrompt", "btrcShimWindowBeginBatchUpdates", "btrcShimWindowEndBatchUpdates", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
+	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSafeAreaInsets", "btrcShimInputModality", "btrcShimWindowSetDisplayFrameActive", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowPrompt", "btrcShimWindowBeginBatchUpdates", "btrcShimWindowEndBatchUpdates", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSetColorSpace", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
 	"btrcShimWindowStopTextInput", "btrcShimWindowTextInputActive", "btrcShimWindowClearComposition", "btrcShimWindowSetTextInputArea",
 	"btrcShimModState", "btrcShimSetClipboardText", "btrcShimHasClipboardText", "btrcShimRasterizeText", "btrcShimFreePixels",
 	"btrcShimGetClipboardText", "btrcShimFree", "btrcShimPollEvent", "btrcShimWaitEvent", "btrcShimPushWake", "btrcShimFolderDialogOpen",
@@ -1783,7 +1783,7 @@ standard = "c11"
 symbols = [
 	"btrcWebDomDevicePixelRatio", "btrcWebDomElementSetRect", "btrcWebDomCanvasCreate",
 	"btrcWebDomCanvasSelector", "btrcWebDomCanvasSetPixelSize", "btrcWebDomCanvasPixelWidth",
-	"btrcWebDomCanvasPixelHeight", "btrcWebDomCanvasConfigureWebGPU", "btrcWebDomCanvasIsWebGPUReady",
+	"btrcWebDomCanvasPixelHeight", "btrcWebDomCanvasUse2D", "btrcWebDomCanvasConfigureWebGPU", "btrcWebDomCanvasIsWebGPUReady",
 	"btrcWebDomCanvasSupportsHDR", "btrcWebDomCanvasClearRGBA", "btrcWebDomCanvasPresentRGBA",
 	"btrcWebDomMonotonicNowNs",
 	"btrcWebTelemetryRecordGpuAcquire", "btrcWebTelemetryRecordGpuPresent",

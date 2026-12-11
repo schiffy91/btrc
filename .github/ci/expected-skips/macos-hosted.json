@@ -300,6 +300,7 @@
         "tests/unit/python/test_gpu_device_limits.py",
         "tests/unit/python/test_gpu_staging_pool.py",
         "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_shim_painter_color_spaces.py",
         "tests/unit/python/test_ml_numerical_parity.py",
         "tests/unit/python/test_ml_gradients.py",
         "tests/unit/python/test_ml_training.py",
@@ -849,6 +850,21 @@
         "linux-devcontainer"
       ],
       "note": "Compiles and inspects a host Linux ELF binary with BinaryImports; linux-devcontainer runs it natively."
+    },
+    {
+      "id": "webgpu-browser-bound",
+      "files": [
+        "tests/unit/python/test_gpu_webgpu_driver.py",
+        "tests/unit/python/test_media_dsp_parity.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_webgpu_driver.py::*",
+        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32"
+      ],
+      "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

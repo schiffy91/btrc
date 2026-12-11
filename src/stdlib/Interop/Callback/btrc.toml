@@ -26,9 +26,9 @@ symbols = [
 	"btrcCallbackSleepMicros",
 ]
 
-# glibc declares nanosleep only under a POSIX feature macro.
+# glibc and Emscripten's musl declare nanosleep only under a POSIX feature macro.
 [[native.defines]]
 name = "_GNU_SOURCE"
 value = "1"
 modules = ["Callback"]
-os = ["android", "linux"]
+os = ["android", "linux", "web"]

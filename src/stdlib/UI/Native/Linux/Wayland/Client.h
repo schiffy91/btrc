@@ -104,6 +104,7 @@ struct BtrcWaylandWindow {
     uint32_t customCursorBuffer;
     int customCursorWidth, customCursorHeight, customCursorHotX, customCursorHotY;
     bool edrEnabled;
+    bool extendedSpace; /* the surface's frames are extended linear: see btrcShimWindowSetColorSpace */
     double edrHeadroom;
     int textX, textY, textWidth, textHeight;
     bool mapped;
@@ -139,6 +140,7 @@ int btrcWaylandWindowPixelWidth(const BtrcWaylandWindow *window);
 int btrcWaylandWindowPixelHeight(const BtrcWaylandWindow *window);
 void btrcWaylandWindowSetDisplayFrameActive(BtrcWaylandWindow *window, bool active);
 void btrcWaylandWindowSetEdr(BtrcWaylandWindow *window, bool enabled);
+void btrcWaylandWindowSetColorSpace(BtrcWaylandWindow *window, int colorSpace);
 double btrcWaylandWindowCurrentEdrHeadroom(const BtrcWaylandWindow *window);
 double btrcWaylandWindowPotentialEdrHeadroom(const BtrcWaylandWindow *window);
 bool btrcWaylandPointerPosition(BtrcWaylandDisplay *display, uint32_t window, double *x, double *y);

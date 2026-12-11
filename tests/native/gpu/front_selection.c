@@ -190,7 +190,7 @@ static void test_environment(void) {
     install();
     memset(&error, 0, sizeof error);
     CHECK(opened_backend(&descriptor, &error) == 0u);
-    CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "opengl") != NULL && strstr(error.message, "metal, vulkan and cuda") != NULL);
+    CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "opengl") != NULL && strstr(error.message, "metal, vulkan, cuda and webgpu") != NULL);
     (void)setenv("BTRC_GPU_BACKEND", "", 1);
     install();
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);

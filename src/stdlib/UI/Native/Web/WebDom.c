@@ -2798,9 +2798,11 @@ EM_JS(int, btrcJsCanvasConfigureWebGPU, (int elementId, int pixelWidth, int pixe
 	if (!canvas) {
 		return 0;
 	}
-	canvas.width = pixelWidth > 0 ? pixelWidth : 1;
-	canvas.height = pixelHeight > 0 ? pixelHeight : 1;
-	if (typeof navigator !== "undefined" && navigator.gpu) {
+	var wantWidth = pixelWidth > 0 ? pixelWidth : 1;
+	var wantHeight = pixelHeight > 0 ? pixelHeight : 1;
+	if (canvas.width !== wantWidth) { canvas.width = wantWidth; }
+	if (canvas.height !== wantHeight) { canvas.height = wantHeight; }
+	if (canvas.dataset.btrcCanvasMode !== "2d" && typeof navigator !== "undefined" && navigator.gpu) {
 		var ctx = canvas.getContext("webgpu");
 		if (ctx) {
 			canvas.dataset.btrcWebgpuHdr = hdr ? "1" : "0";
@@ -2813,6 +2815,15 @@ EM_JS(int, btrcJsCanvasConfigureWebGPU, (int elementId, int pixelWidth, int pixe
 		return 0;
 	}
 	canvas.dataset.btrcWebgpuHdr = "0";
+	canvas.dataset.btrcCanvasMode = "2d";
+	return 1;
+});
+
+EM_JS(int, btrcJsCanvasUse2D, (int elementId), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return 0;
+	var canvas = window.__btrcWebDom.nodes[elementId];
+	if (!canvas || canvas.tagName !== "CANVAS" || canvas.dataset.btrcCanvasMode === "webgpu") return 0;
+	if (!canvas.getContext("2d")) return 0;
 	canvas.dataset.btrcCanvasMode = "2d";
 	return 1;
 });
@@ -5492,6 +5503,21 @@ int btrcWebDomCanvasPixelHeight(int elementId) {
 	return node != NULL ? node->pixelHeight : 0;
 }
 
+bool btrcWebDomCanvasUse2D(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_CANVAS || (node->webgpuReady && !node->canvas2dFallback)) {
+		return false;
+	}
+#ifdef __EMSCRIPTEN__
+	if (btrcJsCanvasUse2D(elementId) == 0) {
+		return false;
+	}
+#endif
+	node->canvas2dFallback = true;
+	node->hdr = false;
+	return true;
+}
+
 bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHeight, bool hdr) {
 	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
 	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_CANVAS) {
@@ -5509,7 +5535,9 @@ bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHei
 	}
 #else
 	node->webgpuReady = true;
-	node->canvas2dFallback = false;
+	if (node->canvas2dFallback) {
+		node->hdr = false;
+	}
 #endif
 	return node->webgpuReady;
 }

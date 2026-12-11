@@ -1295,6 +1295,170 @@ static void case_msaa(void) {
     vk->texture_destroy(resolved);
 }
 
+/* The attachments of a configured GPU view: a 4x multisampled color target
+ * with a 4x depth attachment (`form` "depth") or depth and stencil
+ * ("depth-stencil"), resolved into a single-sample target that is read back.
+ *
+ * Occlusion order. A near blue triangle is drawn first and a far red square
+ * second: the square must not cover the triangle. A nearer green square is
+ * drawn last over part of the red: it must show, which also proves the draws
+ * are at the depths the transform gives them and not all at one depth.
+ *
+ * Edge coverage. The triangle's hypotenuse runs through the centres of the
+ * diagonal's pixels. There some samples hold the triangle and the rest the
+ * square behind it, so the resolved pixel is part blue and part red and the
+ * two parts add up to one: depth is tested per sample.
+ *
+ * With stencil, each draw replaces the stencil with its own reference where
+ * it passes the depth test, and a last magenta draw that ignores depth and
+ * passes only where the stencil holds the green square's reference recolors
+ * exactly that square. Depth and stencil are discarded at the end of the
+ * pass, as a view's are. */
+static void case_depth_msaa(const char* form) {
+    enum { SIDE = 16 };
+    bool stencil = strcmp(form, "depth-stencil") == 0;
+    if (!stencil && strcmp(form, "depth") != 0) { fail("unknown depth_msaa form %s", form); }
+    uint32_t depthFormat = stencil ? BTRC_GPU_FORMAT_DEPTH32_FLOAT_STENCIL8 : BTRC_GPU_FORMAT_DEPTH32_FLOAT;
+    check(info.maxSampleCount >= 4, "the device renders 4 samples per pixel");
+    BtrcGpuTexture* samples = make_texture(BTRC_GPU_TEXTURE_2D, BTRC_GPU_FORMAT_RGBA8_UNORM, SIDE, SIDE, 1, 1, 4, BTRC_GPU_TEXTURE_RENDER_TARGET);
+    BtrcGpuTexture* depth = make_texture(BTRC_GPU_TEXTURE_2D, depthFormat, SIDE, SIDE, 1, 1, 4, BTRC_GPU_TEXTURE_RENDER_TARGET);
+    BtrcGpuTexture* resolved = make_texture(BTRC_GPU_TEXTURE_2D, BTRC_GPU_FORMAT_RGBA8_UNORM, SIDE, SIDE, 1, 1, 1, TARGET);
+
+    BtrcGpuRenderPipelineDescriptor described = render_descriptor(&tintQuad__gpu);
+    described.colorFormats[0] = BTRC_GPU_FORMAT_RGBA8_UNORM;
+    described.sampleCount = 4;
+    described.depthStencilFormat = depthFormat;
+    described.depthCompare = BTRC_GPU_COMPARE_LESS;
+    described.depthWrite = true;
+    if (stencil) {
+        const BtrcGpuStencilFace replace = {BTRC_GPU_COMPARE_ALWAYS, BTRC_GPU_STENCIL_KEEP, BTRC_GPU_STENCIL_KEEP, BTRC_GPU_STENCIL_REPLACE};
+        described.stencilEnabled = true;
+        described.stencilFront = replace;
+        described.stencilBack = replace;
+    }
+    BtrcGpuPipeline* tested = render_pipeline(&described);
+    BtrcGpuPipeline* marked = NULL;
+    if (stencil) {
+        const BtrcGpuStencilFace equal = {BTRC_GPU_COMPARE_EQUAL, BTRC_GPU_STENCIL_KEEP, BTRC_GPU_STENCIL_KEEP, BTRC_GPU_STENCIL_KEEP};
+        described.depthCompare = BTRC_GPU_COMPARE_ALWAYS;
+        described.depthWrite = false;
+        described.stencilFront = equal;
+        described.stencilBack = equal;
+        marked = render_pipeline(&described);
+    }
+
+    const float blue[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    const float red[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    const float green[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float magenta[4] = {1.0f, 0.0f, 1.0f, 1.0f};
+    Corner triangle[3];
+    memset(triangle, 0, sizeof triangle);
+    const float points[3][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}};
+    for (int index = 0; index < 3; index++) {
+        triangle[index].position[0] = points[index][0];
+        triangle[index].position[1] = points[index][1];
+        memcpy(triangle[index].color, blue, sizeof blue);
+    }
+    Corner far[6];
+    Corner nearest[6];
+    Corner recolor[6];
+    square(far, -1.0f, -1.0f, 1.0f, 1.0f, red);
+    /* Columns 12 to 15 of rows 0 to 3: above the diagonal, off it. */
+    square(nearest, 0.5f, 0.5f, 1.0f, 1.0f, green);
+    square(recolor, -1.0f, -1.0f, 1.0f, 1.0f, magenta);
+    const Placement still[1] = {{{0.0f, 0.0f}, 0, 0}};
+    const float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    BtrcGpuBuffer* triangleCorners = vertex_buffer(triangle, sizeof triangle, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* farCorners = vertex_buffer(far, sizeof far, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* nearestCorners = vertex_buffer(nearest, sizeof nearest, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* recolorCorners = vertex_buffer(recolor, sizeof recolor, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* placements = vertex_buffer(still, sizeof still, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* bias = vertex_buffer(zero, sizeof zero, BTRC_GPU_BUFFER_STORAGE);
+
+    BtrcGpuRenderPassDescriptor pass;
+    memset(&pass, 0, sizeof pass);
+    pass.colorCount = 1;
+    pass.colors[0] = (BtrcGpuColorAttachment){.texture = samples, .resolve = resolved, .load = BTRC_GPU_LOAD_CLEAR, .store = BTRC_GPU_STORE_DISCARD};
+    pass.depthStencil = (BtrcGpuDepthStencilAttachment){
+        .texture = depth,
+        .depthLoad = BTRC_GPU_LOAD_CLEAR,
+        .depthStore = BTRC_GPU_STORE_DISCARD,
+        .stencilLoad = stencil ? BTRC_GPU_LOAD_CLEAR : BTRC_GPU_LOAD_DISCARD,
+        .stencilStore = BTRC_GPU_STORE_DISCARD,
+        .clearDepth = 1.0f,
+        .clearStencil = 0,
+    };
+    BtrcGpuBatch* batch = begin();
+    BtrcGpuError error = {0};
+    succeeded(vk->batch_render_begin(batch, &pass, &error), &error, "batch_render_begin");
+    /* The three depth-tested draws, each at its own clip-space depth. The
+     * shader places corners at z = 0 and w = 1, so the transform's z
+     * translation is the depth. Elements 11 and 14 are that translation in
+     * the two storage orders, and the one that is not multiplies the zero z. */
+    const struct {
+        BtrcGpuBuffer* corners;
+        uint32_t count;
+        float depth;
+        uint32_t reference;
+        const char* what;
+    } draws[3] = {
+        {triangleCorners, 3, 0.25f, 1, "the near triangle"},
+        {farCorners, 6, 0.75f, 2, "the far square"},
+        {nearestCorners, 6, 0.125f, 3, "the nearest square"},
+    };
+    Draw draw[4];
+    for (int index = 0; index < 3; index++) {
+        draw_init(&draw[index], &tintQuad__gpu, bias, 1.0f);
+        float transform[16];
+        memcpy(transform, IDENTITY, sizeof transform);
+        transform[11] = draws[index].depth;
+        transform[14] = draws[index].depth;
+        memcpy(draw[index].vertexUniforms + STRUCT_placeQuad_GpuUniforms_transform, transform, sizeof transform);
+        if (stencil) { vk->batch_set_stencil_reference(batch, draws[index].reference); }
+        vk->batch_set_vertex_buffer(batch, 0, draws[index].corners, 0);
+        vk->batch_set_vertex_buffer(batch, 1, placements, 0);
+        succeeded(vk->batch_draw(batch, tested, &draw[index].arguments, draws[index].count, 1, 0, 0, &error), &error, draws[index].what);
+    }
+    if (stencil) {
+        draw_init(&draw[3], &tintQuad__gpu, bias, 1.0f);
+        vk->batch_set_stencil_reference(batch, 3);
+        vk->batch_set_vertex_buffer(batch, 0, recolorCorners, 0);
+        vk->batch_set_vertex_buffer(batch, 1, placements, 0);
+        succeeded(vk->batch_draw(batch, marked, &draw[3].arguments, 6, 1, 0, 0, &error), &error, "the stencil-tested draw");
+    }
+    vk->batch_render_end(batch);
+    BtrcGpuBuffer* readback = record_texel_readback(batch, resolved, SIDE, SIDE, 4);
+    submit_and_wait(batch);
+
+    const uint8_t* texels = vk->buffer_contents(readback);
+    const float* square3 = stencil ? magenta : green;
+    for (int row = 0; row < SIDE; row++) {
+        for (int column = 0; column < SIDE; column++) {
+            const uint8_t* texel = texels + (row * SIDE + column) * 4;
+            if (texel[3] != 255) { fail("%s: pixel (%d, %d) alpha is %u", form, column, row, texel[3]); }
+            if (row == column) {
+                /* Blue samples in front, red ones behind, nothing else. */
+                if (texel[0] < 32 || texel[0] > 223 || texel[2] < 32 || texel[2] > 223 || texel[1] != 0) { fail("%s: edge pixel (%d, %d) is %u %u %u", form, column, row, texel[0], texel[1], texel[2]); }
+                if (abs((int)texel[0] + (int)texel[2] - 255) > 2) { fail("%s: edge pixel (%d, %d) red %u and blue %u do not add up to full coverage", form, column, row, texel[0], texel[2]); }
+                continue;
+            }
+            bool corner = row < SIDE / 4 && column >= SIDE - SIDE / 4;
+            const float* expected = row > column ? blue : corner ? square3 : red;
+            for (int channel = 0; channel < 3; channel++) {
+                if (texel[channel] != (uint8_t)(expected[channel] * 255.0f)) { fail("%s: pixel (%d, %d) channel %d is %u, not %u", form, column, row, channel, texel[channel], (unsigned)(expected[channel] * 255.0f)); }
+            }
+        }
+    }
+    printf("INFO edge=%u,%u,%u\n", texels[(8 * SIDE + 8) * 4], texels[(8 * SIDE + 8) * 4 + 1], texels[(8 * SIDE + 8) * 4 + 2]);
+    BtrcGpuBuffer* owned[] = {readback, triangleCorners, farCorners, nearestCorners, recolorCorners, placements, bias};
+    for (size_t index = 0; index < sizeof owned / sizeof owned[0]; index++) { vk->buffer_destroy(owned[index]); }
+    vk->pipeline_destroy(tested);
+    if (marked != NULL) { vk->pipeline_destroy(marked); }
+    vk->texture_destroy(samples);
+    vk->texture_destroy(depth);
+    vk->texture_destroy(resolved);
+}
+
 /* Objects destroyed while submitted work uses them live until it is done. */
 static void case_lifetime(void) {
     enum { COUNT = 1 << 16 };
@@ -1575,6 +1739,8 @@ int main(int argc, char** argv) {
         case_render(variant);
     } else if (strcmp(current, "msaa") == 0) {
         case_msaa();
+    } else if (strcmp(current, "depth_msaa") == 0) {
+        case_depth_msaa(argc > 2 ? argv[2] : "depth");
     } else if (strcmp(current, "lifetime") == 0) {
         case_lifetime();
     } else if (strcmp(current, "indirect_barriers") == 0) {

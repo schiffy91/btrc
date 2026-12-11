@@ -1086,6 +1086,7 @@ This section adds what a header cannot say.
 | Metal | `src/stdlib/GPU/Metal/MetalDriver.m` | 3C | `btrc_gpu_metal_driver` |
 | Vulkan | `src/stdlib/GPU/Vulkan/VulkanDriver.c` | 3D | `btrc_gpu_vulkan_driver` |
 | CUDA | `src/stdlib/GPU/Cuda/CudaDriver.c` | 3E | `btrc_gpu_cuda_driver` |
+| WebGPU | `src/stdlib/GPU/Web/WebGPUDriver.c` | Milestone 2 | `btrc_gpu_webgpu_driver`: the browser's `navigator.gpu`, bound with `EM_JS`; WGSL payloads |
 
 Each backend is **one translation unit** with that exact path. It may include
 any number of private headers from its own directory, which 3B's manifest does
@@ -1107,6 +1108,8 @@ platform:
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_metal_driver};
 #elif defined(__ANDROID__)
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_vulkan_driver};
+#elif defined(__EMSCRIPTEN__)
+static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_webgpu_driver};
 #else /* Linux, Windows */
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_vulkan_driver, btrc_gpu_cuda_driver};
 #endif
@@ -1115,14 +1118,15 @@ static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_vulka
 Vulkan and CUDA load their vendor library at run time (`libvulkan.so.1`,
 `vulkan-1.dll`, `libvulkan.so`; `libcuda.so.1`, `nvcuda.dll`), so linking both
 on Linux and Windows adds no load-time dependency. `available()` reports
-whether the library loads and a device exists.
+whether the library loads and a device exists. WebGPU links nothing but
+Emscripten's runtime: `available()` asks the page for an adapter.
 
 `btrc_gpu_device_open` chooses as follows:
 
 1. `descriptor.backend` names a backend: use it, or fail with
    `BTRC_GPU_UNAVAILABLE`. No fallback.
 2. Otherwise the environment variable `BTRC_GPU_BACKEND` (`metal`, `vulkan`,
-   `cuda`), read once per process: as rule 1.
+   `cuda`, `webgpu`), read once per process: as rule 1.
 3. Otherwise `AUTO`: with `preferCompute` set and no `compatibleSurface`, CUDA
    when it is in the table and available; then the first available backend in
    table order.
@@ -1230,6 +1234,7 @@ the swapchain.
 | Wayland | `WAYLAND` | `wl_display*`, `wl_surface*` | `Linux/Wayland/Surface.c` | Vulkan: `VK_KHR_wayland_surface` |
 | Android | `ANDROID_WINDOW` | `ANativeWindow*`, NULL | `Android/AndroidSurface.c` | Vulkan: `VK_KHR_android_surface` |
 | Win32 | `WIN32` | `HINSTANCE`, `HWND` | `Windows/Win32Surface.c` | Vulkan: `VK_KHR_win32_surface` |
+| Web | `WEB_CANVAS` | `const char*` CSS selector of a `<canvas>`, NULL | `GPU/Web/WebCanvasSurface.c` (`WebCanvasSurface.source`) | WebGPU: the canvas's `webgpu` context, configured with the device |
 
 The handles are borrowed: the window system object must outlive the
 `BtrcGpuSurface`. The shim's C interface in `Shim/ShimSurface.h` becomes one
@@ -1244,6 +1249,34 @@ bool btrcShimWindowSurfaceSource(BtrcShimWindow* window, BtrcGpuSurfaceSource* s
 
 Surface calls (`surface_create`, `configure`, `acquire`, `discard`, `destroy`
 and `batch_present`) run on the UI thread on every platform.
+
+A canvas has no acquire step: the browser lends the texture of the current
+frame and presents it when the page's task ends. The WebGPU backend resolves
+that texture when the batch that draws to it is encoded, so a frame is drawn
+and submitted in the task that acquired it.
+
+**Color spaces (ABI 4).** `BtrcGpuSurfaceConfiguration.colorSpace` names
+`DEFAULT` (zero: the surface as it was before color spaces, with
+`extendedRange` still honored), `SRGB`, `DISPLAY_P3`, `REC2020` or
+`EXTENDED_LINEAR_FLOAT16`. A backend refuses a space it cannot present with
+`BTRC_GPU_UNSUPPORTED`; the optional `surface_capabilities` member reports
+the spaces the surface's current display presents, and a backend without it
+presents `DEFAULT` and `SRGB` only. What each backend does:
+
+| Backend | Configure | Capabilities |
+| --- | --- | --- |
+| Metal | sets the layer's pixel format (BGRA8, RGB10A2 for BT.2020 on macOS, RGBA16Float for extended linear), its `colorspace`, and `wantsExtendedDynamicRangeContent` for extended linear only; BT.2020 is refused on UIKit, extended linear before iOS 16 | P3 (and on macOS BT.2020) when the screen represents the P3 gamut; extended linear when the screen's potential EDR headroom is above 1.0 |
+| Vulkan | the surface format of the wanted `VkColorSpaceKHR`; BT.2020 is refused because no surface color space pairs BT.2020 primaries with the sRGB curve | read from the surface's format list |
+| WebGPU | `GPUCanvasContext.configure` with `colorSpace` `srgb` or `display-p3`, or `rgba16float`, `srgb-linear` and tone mapping `extended`; BT.2020 is refused, as a canvas has no such space | what the browser's canvas accepts |
+
+`Library.GPU.GPUSurfaceRenderer.configure(GPUViewConfiguration)` adds the
+depth attachment (`GPU_DEPTH_NONE`, `GPU_DEPTH_FLOAT32`,
+`GPU_DEPTH_FLOAT32_STENCIL8`), 1 or 4 samples resolved into the frame, and
+the fallback when a space is unavailable: extended linear and BT.2020 fall
+back to Display P3, Display P3 to sRGB. `IGPUView.configure` passes the same
+value to the view's renderer on every platform; the Shim views render
+offscreen and the window's painter converts each view into the widest space
+its views use.
 
 ### 5.8 Checked on the acceptance Mac
 

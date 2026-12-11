@@ -18,7 +18,15 @@ import Library.GPU.GPUReadback;
  * poll() reports not-ready until the view is attached under a ready window.
  * The texture has the view's backing size: a frame at another size makes a
  * new texture and renderer. Pipelines and readbacks are tracked here so
- * teardown closes them before the window closes its device. */
+ * teardown closes them before the window closes its device.
+ *
+ * Configuration. Depth and multisampling belong to the offscreen renderer,
+ * which keeps the attachments and resolves into the target. The color space
+ * decides the target's format: the target holds values of the space the
+ * view asked for, or of the first space of its fallback chain the window's
+ * display presents, and the window's painter is told which. A view that was
+ * never configured makes its target and renderer exactly as it did before
+ * configurations existed. */
 class ShimGPUView extends ShimNodeView implements IGPUView {
 	private GPUTexture2D? _target = null;
 	private GPUDevice? _targetDevice = null;
@@ -28,6 +36,13 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 	private CallbackScope _work = CallbackScope();
 	private bool _capture;
 	private bool _captureRequestPending = false;
+	/* What configure() asked for, and whether it was ever called. */
+	private GPUViewConfiguration _configuration = GPUViewConfiguration();
+	private bool _configured = false;
+	/* The renderer has not been given the configuration yet. */
+	private bool _configurationPending = false;
+	/* The color space the target's texels are in. */
+	private GPUColorSpace _space = GPU_COLOR_SPACE_SRGB;
 	private bool _closing = false;
 	private bool _closeFailed = false;
 	private string _error = "";
@@ -52,8 +67,11 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		if (gpu == null || host == null || host.device == null || host.device != self._targetDevice) { return; }
 		var target = self._target;
 		var renderer = self._renderer;
-		if (target == null || renderer == null || renderer.presentedCount() == 0ULL) { return; }
-		gpu.texture(target, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255));
+		if (target == null || renderer == null) { return; }
+		/* The window presents in the widest space its painted views render in. */
+		host.paintsSpace(self._space);
+		if (renderer.presentedCount() == 0ULL) { return; }
+		gpu.texture(target, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255), 0.0, self._space);
 		/* Its pixels are drawn content: they show through the controls behind it. */
 		painter.hole(x, y, self.node().width, self.node().height);
 	}
@@ -105,9 +123,32 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		try {
 			/* Reparented under another window: its device owns the target now. */
 			if (self._target != null && self._targetDevice != device) { self.releaseTarget(); self.closePipelines(); }
-			if (self._renderer == null) { self.makeTarget(device, host.format, self.pixelWidth(), self.pixelHeight()); }
+			self.settle(host, device);
 		} catch (string error) { self._error = error; return false; }
 		return true;
+	}
+
+	/* Brings the target and its renderer in line with the configuration and
+	 * with what the window's display presents now. Between frames only: an
+	 * open frame keeps the state it began with. */
+	private void settle(ShimViewHost host, GPUDevice device) {
+		var renderer = self._renderer;
+		if (renderer != null && renderer.frameActive(renderer.frameNumber())) { return; }
+		var space = host.presentableSpace(self._configuration.colorSpace);
+		/* An sRGB target has the window's own format, as it always had. */
+		var format = space == GPU_COLOR_SPACE_SRGB ? host.format : GPUViewConfiguration.frameFormat(space);
+		if (renderer == null || space != self._space || format != self._targetFormat) {
+			self._space = space;
+			self.makeTarget(device, format, self.pixelWidth(), self.pixelHeight());
+			return;
+		}
+		if (self._configurationPending) { self.configureRenderer(renderer); }
+	}
+
+	/* Depth and samples as configured; the color space is the target's. */
+	private void configureRenderer(GPUSurfaceRenderer renderer) {
+		renderer.configure(self._configuration.copy().space(self._space));
+		self._configurationPending = false;
 	}
 
 	/* An offscreen renderer draws into one texture of a fixed size, so a new
@@ -123,6 +164,7 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		self._targetFormat = format;
 		var renderer = GPUSurfaceRenderer.offscreen(device, target, self._capture);
 		self._renderer = renderer;
+		if (self._configured) { self.configureRenderer(renderer); }
 		if (self._captureRequestPending) { self._captureRequestPending = false; renderer.requestCapture(); }
 	}
 
@@ -150,13 +192,21 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		var renderer = self.frameRenderer();
-		var target = self._target;
 		var device = self._targetDevice;
-		if (target == null || device == null) { throw "GPU view is not ready"; }
+		if (self._target == null || device == null) { throw "GPU view is not ready"; }
 		if (!self.exposed()) { return GPU_SURFACE_FRAME_EMPTY; }
 		int width = self.pixelWidth();
 		int height = self.pixelHeight();
 		if (width <= 0 || height <= 0) { return GPU_SURFACE_FRAME_EMPTY; }
+		/* A configuration set since the last frame, or a display that presents
+		 * another space than it did, takes effect here. */
+		var host = self.node().host;
+		if (host != null && host.device == device && (self._configured || self._space != GPU_COLOR_SPACE_SRGB)) {
+			self.settle(host, device);
+			renderer = self.frameRenderer();
+		}
+		var target = self._target;
+		if (target == null) { throw "GPU view is not ready"; }
 		if (width != target.width() || height != target.height()) {
 			self.makeTarget(device, self._targetFormat, width, height);
 			renderer = self.frameRenderer();
@@ -177,6 +227,34 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		var renderer = self._renderer;
 		if (renderer == null) { self._captureRequestPending = true; return; }
 		renderer.requestCapture();
+	}
+
+	public void configure(GPUViewConfiguration configuration) {
+		self.requireOpen();
+		if (configuration.sampleCount != 1 && configuration.sampleCount != 4) { throw f"A GPU view takes 1 or 4 samples, not {configuration.sampleCount}"; }
+		self._configuration = configuration.copy();
+		self._configured = true;
+		self._configurationPending = true;
+		/* A ready view between frames takes it now, so frameRenderer() already
+		 * describes the frames that follow; otherwise the next poll() or
+		 * beginFrame() applies it. */
+		var host = self.node().host;
+		var device = self._targetDevice;
+		if (host != null && device != null && host.device == device && self._renderer != null) { self.settle(host, device); }
+		self.node().invalidate();
+	}
+
+	public GPUViewConfiguration configuration() {
+		self.requireOpen();
+		var renderer = self._renderer;
+		if (renderer == null || self._configurationPending) { return self._configuration.copy(); }
+		return renderer.configuration();
+	}
+
+	public bool supportsColorSpace(GPUColorSpace colorSpace) {
+		self.requireOpen();
+		var host = self.node().host;
+		return colorSpace == GPU_COLOR_SPACE_SRGB || (host != null && host.presents(colorSpace));
 	}
 
 	public void setExtendedDynamicRange(bool enabled) {
