@@ -1,0 +1,417 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.CommandJournal;
+import Library.Core.Commands;
+import Library.Core.Commands.UndoHistory;
+import Library.Testing;
+
+/* The command rules on a small notes document: undo restores the document
+ * exactly, repeats coalesce, sessions make one step, transactions roll
+ * back, the save point decides dirty, destructive commands confirm, stale
+ * calls are refused, queries change nothing, and a change made outside a
+ * command is never silently reverted. */
+
+class Notes implements IDocument, IIdentifierDomain {
+	public Vector<string> ids = [];
+	public Map<string, string> texts = {};
+	public double weight = 1.0;
+	public int created = 0;
+
+	public string digest() {
+		var parts = StringBuilder();
+		for id in self.ids { parts.append(f"{id}={self.texts.get(id)};"); }
+		parts.append(f"w={self.weight}");
+		return parts.toString();
+	}
+
+	public Vector<string> identifiers(string domain) { return self.ids; }
+}
+
+/* Inverse edit: captures the text it replaces on first apply. */
+class SetText implements IEdit {
+	private Notes _notes;
+	private string _id;
+	public string before;
+	public string after;
+
+	public SetText(Notes notes, string id, string before, string after) {
+		self._notes = notes;
+		self._id = id;
+		self.before = before;
+		self.after = after;
+	}
+
+	public void undo() { self._notes.texts.put(self._id, self.before); }
+
+	public void redo() { self._notes.texts.put(self._id, self.after); }
+
+	public long long sizeBytes() { return (long long)(self.before.length + self.after.length); }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class AddNote implements IEdit {
+	private Notes _notes;
+	private string _id;
+	private string _text;
+
+	public AddNote(Notes notes, string id, string text) {
+		self._notes = notes;
+		self._id = id;
+		self._text = text;
+	}
+
+	public void undo() {
+		self._notes.ids.pop();
+		self._notes.texts.remove(self._id);
+	}
+
+	public void redo() {
+		self._notes.ids.push(self._id);
+		self._notes.texts.put(self._id, self._text);
+	}
+
+	public long long sizeBytes() { return (long long)self._text.length; }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class Add implements ICommand {
+	private Notes _notes;
+	public Add(Notes notes) { self._notes = notes; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		string text = args.text("text");
+		if (text == "boom") { throw "the disk is full"; }
+		self._notes.created++;
+		string id = f"n{self._notes.created}";
+		var edit = AddNote(self._notes, id, text);
+		edit.redo();
+		return CommandResult.done(edit, JSONValue.makeString(id)).selecting(JSONValue.makeString(id));
+	}
+}
+
+class Rename implements ICommand {
+	private Notes _notes;
+	public Rename(Notes notes) { self._notes = notes; }
+
+	public CommandAvailability availability(CommandArguments? args) {
+		if (args != null && !self._notes.texts.has(args.text("id"))) { return CommandAvailability.disabled("no such note"); }
+		return self._notes.ids.length > 0 ? CommandAvailability.enabled() : CommandAvailability.disabled("there are no notes");
+	}
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		string id = args.text("id");
+		var edit = SetText(self._notes, id, self._notes.texts.get(id), args.text("text"));
+		edit.redo();
+		return CommandResult.done(edit);
+	}
+}
+
+/* Snapshot undo: the weight has no hand-written inverse. */
+class WeightSnapshot implements ISnapshot {
+	private Notes _notes;
+	private double _weight;
+
+	public WeightSnapshot(Notes notes) {
+		self._notes = notes;
+		self._weight = notes.weight;
+	}
+
+	public void restore() { self._notes.weight = self._weight; }
+
+	public long long sizeBytes() { return 8LL; }
+}
+
+class WeightSource implements ISnapshotSource {
+	private Notes _notes;
+	public WeightSource(Notes notes) { self._notes = notes; }
+
+	public ISnapshot capture() { return WeightSnapshot(self._notes); }
+}
+
+class SetWeight implements IPreviewCommand {
+	private Notes _notes;
+	public double shown = -1.0;
+	public SetWeight(Notes notes) { self._notes = notes; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._notes.weight = args.number("weight");
+		return CommandResult.done();
+	}
+
+	public void preview(CommandArguments args, CommandContext context) { self.shown = args.number("weight"); }
+
+	public void cancelPreview(CommandContext context) { self.shown = -1.0; }
+}
+
+class Purge implements ICommand {
+	private Notes _notes;
+	public Purge(Notes notes) { self._notes = notes; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._notes.ids.clear();
+		self._notes.texts.clear();
+		return CommandResult.done();
+	}
+}
+
+class Count implements IQuery {
+	private Notes _notes;
+	public Count(Notes notes) { self._notes = notes; }
+
+	public JSONValue read(CommandArguments args) { return JSONValue.makeInt(self._notes.ids.length); }
+}
+
+class PasteThree implements ITransactionBody {
+	public bool fail = false;
+
+	public void run(Commands commands) {
+		commands.invoke("note.add", JSONValue.parse("{\"text\": \"one\"}"));
+		commands.invoke("note.add", JSONValue.parse("{\"text\": \"two\"}"));
+		if (self.fail) { commands.invoke("note.add", JSONValue.parse("{\"text\": \"boom\"}")); }
+		commands.invoke("note.add", JSONValue.parse("{\"text\": \"three\"}"));
+	}
+}
+
+class ThrowingBody implements ITransactionBody {
+	public void run(Commands commands) {
+		commands.invoke("note.add", JSONValue.parse("{\"text\": \"partial\"}"));
+		throw "the clipboard went away";
+	}
+}
+
+JSONValue args(string text) { return JSONValue.parse(text); }
+
+CommandSession session(Commands commands) {
+	var started = commands.begin("note.weight");
+	if (started == null) { throw "note.weight did not start a session"; }
+	return started;
+}
+
+Commands make(Notes notes, SetWeight weight) {
+	var commands = Commands(notes);
+	commands.history.clock = 0.0;
+	commands.registry.add(CommandSpec.edit("note.add", "Add Note").argument(ArgumentSpec.text("text").longest(40)), Add(notes));
+	commands.registry.add(CommandSpec.edit("note.rename", "Rename Note").argument(ArgumentSpec.identifier("id", "note")).argument(ArgumentSpec.text("text")).coalesce(["id"]), Rename(notes));
+	commands.registry.addPreview(CommandSpec.edit("note.weight", "Set Weight").argument(ArgumentSpec.number("weight").atLeast(0.0).atMost(10.0)).snapshots(WeightSource(notes)), weight);
+	commands.registry.add(CommandSpec.destructive("notes.purge", "Delete All Notes").describe("Deletes every note for good."), Purge(notes));
+	commands.registry.addQuery(CommandSpec.query("notes.count", "Count Notes"), Count(notes));
+	commands.registry.addDomain("note", notes);
+	return commands;
+}
+
+void undoRestoresExactly() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	string empty = notes.digest();
+	var added = commands.invoke("note.add", args("{\"text\": \"milk\"}"), COMMAND_SOURCE_MENU);
+	Expect.isTrue(added.ok() && added.result.asString() == "n1" && added.revision == 1LL, "the result carries the new id");
+	string one = notes.digest();
+	commands.invoke("note.rename", args("{\"id\": \"n1\", \"text\": \"oat milk\"}"));
+	string renamed = notes.digest();
+	Expect.isTrue(commands.undo().ok() && notes.digest() == one, "undo restores the rename exactly");
+	Expect.isTrue(commands.undo().ok() && notes.digest() == empty, "and the add");
+	var redone = commands.redo();
+	Expect.isTrue(notes.digest() == one && redone.selection != null, "redo restores it and the selection to show");
+	commands.redo();
+	Expect.isTrue(notes.digest() == renamed, "redo restores the rename");
+	Expect.isTrue(commands.invoke("history.undo", null, COMMAND_SOURCE_MCP).ok() && notes.digest() == one, "history.undo is a command too");
+	Expect.isTrue(commands.revision == 7LL, "every change through the dispatcher moved the revision");
+}
+
+void repeatsCoalesce() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	commands.invoke("note.add", args("{\"text\": \"\"}"));
+	commands.invoke("note.add", args("{\"text\": \"\"}"));
+	string before = notes.digest();
+	for text in ["c", "ca", "cat"] {
+		commands.history.clock += 0.2;
+		commands.invoke("note.rename", args(f"{{\"id\": \"n1\", \"text\": \"{text}\"}}"));
+	}
+	Expect.intEq(commands.history.undoCount, 3, "typing into one note is one step");
+	commands.history.clock += 0.2;
+	commands.invoke("note.rename", args("{\"id\": \"n2\", \"text\": \"dog\"}"));
+	Expect.intEq(commands.history.undoCount, 4, "another note is another step");
+	commands.history.clock += 5.0;
+	commands.invoke("note.rename", args("{\"id\": \"n2\", \"text\": \"dogs\"}"));
+	Expect.intEq(commands.history.undoCount, 5, "past the window a repeat starts a step");
+	commands.history.clock += 0.1;
+	commands.history.seal();
+	commands.invoke("note.rename", args("{\"id\": \"n2\", \"text\": \"dogs!\"}"));
+	Expect.intEq(commands.history.undoCount, 6, "after seal a repeat starts a step");
+	commands.undo();
+	commands.undo();
+	commands.undo();
+	commands.undo();
+	Expect.isTrue(notes.digest() == before, "undoing the typing step restores the text before it");
+}
+
+void sessionsAreOneStep() {
+	var notes = Notes();
+	var weight = SetWeight(notes);
+	var commands = make(notes, weight);
+	CommandSession drag = session(commands);
+	for value in [2.0, 3.0, 4.0] {
+		var update = JSONValue.makeObject();
+		update.set("weight", JSONValue.makeFloat(value));
+		drag.update(update);
+	}
+	Expect.isTrue(weight.shown == 4.0 && notes.weight == 1.0 && commands.revision == 0LL, "updates preview without changing the document");
+	var done = drag.commit(args("{\"weight\": 5}"));
+	Expect.isTrue(done.ok() && notes.weight == 5.0 && weight.shown == -1.0, "commit performs once");
+	Expect.intEq(commands.history.undoCount, 1, "one history step");
+	commands.undo();
+	Expect.isTrue(notes.weight == 1.0, "the snapshot edit restores the weight");
+	CommandSession cancelled = session(commands);
+	cancelled.update(args("{\"weight\": 9}"));
+	cancelled.cancel();
+	Expect.isTrue(weight.shown == -1.0 && notes.weight == 1.0 && commands.history.undoCount == 0, "cancel leaves nothing");
+	CommandSession open = session(commands);
+	open.update(args("{\"weight\": 7}"));
+	commands.undo();
+	Expect.isTrue(!open.open && weight.shown == -1.0, "undo during a session cancels it");
+}
+
+void transactionsAreAtomic() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	var paste = PasteThree();
+	var done = commands.transaction("Paste Notes", paste);
+	Expect.isTrue(done.ok() && notes.ids.length == 3 && commands.history.undoCount == 1, "three adds, one step");
+	Expect.isTrue(commands.history.undoTitle == "Paste Notes", "titled after the transaction");
+	string after = notes.digest();
+	paste.fail = true;
+	var failed = commands.transaction("Paste Notes", paste);
+	Expect.isTrue(!failed.ok() && notes.digest() == after && commands.history.undoCount == 1, "a failing command rolls the transaction back");
+	var thrown = commands.transaction("Paste Notes", ThrowingBody());
+	Expect.isTrue(!thrown.ok() && notes.digest() == after && commands.history.undoCount == 1, "a throwing body rolls back too");
+	Expect.isTrue(thrown.reason.contains("the clipboard went away"), "and says why");
+	commands.undo();
+	Expect.intEq(notes.ids.length, 0, "the successful paste undoes as one");
+}
+
+void savePointDecidesDirty() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	Expect.isFalse(commands.isDirty, "a new document is clean");
+	commands.invoke("note.add", args("{\"text\": \"a\"}"));
+	Expect.isTrue(commands.isDirty, "an edit dirties it");
+	commands.markSaved();
+	Expect.isFalse(commands.isDirty, "saving cleans it");
+	commands.invoke("note.add", args("{\"text\": \"b\"}"));
+	Expect.isTrue(commands.isDirty, "an edit after saving dirties it");
+	commands.undo();
+	Expect.isFalse(commands.isDirty, "undoing back to the save point cleans it");
+	commands.undo();
+	Expect.isTrue(commands.isDirty, "undoing past it dirties it");
+	commands.redo();
+	Expect.isFalse(commands.isDirty, "redoing to it cleans it");
+	commands.undo();
+	commands.invoke("note.add", args("{\"text\": \"c\"}"));
+	Expect.isTrue(commands.isDirty && !commands.history.canRedo, "discarding the branch that held the save point leaves it dirty");
+	commands.invoke("note.add", args("{\"text\": \"d\"}"));
+	commands.markSaved();
+	commands.invoke("note.rename", args("{\"id\": \"n4\", \"text\": \"e\"}"));
+	commands.invoke("note.rename", args("{\"id\": \"n4\", \"text\": \"ee\"}"));
+	Expect.isTrue(commands.isDirty, "a coalescing edit after a save never joins the saved step");
+}
+
+void confirmationsAndStale() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	commands.invoke("note.add", args("{\"text\": \"a\"}"));
+	var ask = commands.invoke("notes.purge", null, COMMAND_SOURCE_MCP);
+	Expect.isTrue(ask.kind == OUTCOME_NEEDS_CONFIRMATION && notes.ids.length == 1, "a destructive command asks first");
+	var forged = commands.invoke("notes.purge", null, COMMAND_SOURCE_MCP, -1LL, "confirm-0-0");
+	Expect.isTrue(forged.kind == OUTCOME_NEEDS_CONFIRMATION && notes.ids.length == 1, "an unknown token asks again");
+	var confirmed = commands.invoke("notes.purge", null, COMMAND_SOURCE_MCP, -1LL, forged.token);
+	Expect.isTrue(confirmed.ok() && notes.ids.length == 0, "the token confirms");
+	var reused = commands.invoke("notes.purge", null, COMMAND_SOURCE_MCP, -1LL, forged.token);
+	Expect.isTrue(reused.kind == OUTCOME_NEEDS_CONFIRMATION, "a token works once");
+	var blocked = commands.undo();
+	Expect.isTrue(!blocked.ok() && blocked.reason == "Delete All Notes cannot be undone", "undo stops at the barrier");
+	var stale = commands.invoke("note.add", args("{\"text\": \"x\"}"), COMMAND_SOURCE_MCP, 0LL);
+	Expect.isTrue(stale.kind == OUTCOME_STALE && notes.ids.length == 0, "an old revision is stale");
+	var bad = commands.invoke("note.add", args("{\"text\": 3}"));
+	Expect.isTrue(bad.kind == OUTCOME_REJECTED && bad.reason == "text must be a string", "arguments are validated");
+	var extra = commands.invoke("note.add", args("{\"text\": \"a\", \"color\": \"red\"}"));
+	Expect.isTrue(extra.kind == OUTCOME_REJECTED, "unknown arguments are rejected");
+	var missing = commands.invoke("note.rename", args("{\"id\": \"n9\", \"text\": \"a\"}"));
+	Expect.isTrue(missing.kind == OUTCOME_REJECTED && missing.reason == "no such note", "availability is checked per call");
+	var failed = commands.invoke("note.add", args("{\"text\": \"boom\"}"));
+	Expect.isTrue(failed.kind == OUTCOME_FAILED && failed.reason == "the disk is full" && commands.history.undoCount == 2, "a throwing handler fails and records nothing");
+}
+
+void queriesAndOutsideChanges() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	commands.invoke("note.add", args("{\"text\": \"a\"}"));
+	long long revision = commands.revision;
+	var count = commands.invoke("notes.count", null, COMMAND_SOURCE_MCP);
+	var list = commands.invoke("history.list");
+	var digest = commands.invoke("document.digest");
+	Expect.isTrue(count.result.asInt() == 1 && list.result.get("undo").elements().length == 1, "queries answer");
+	Expect.isTrue(digest.result.get("digest").asString() == notes.digest(), "document.digest is the document's");
+	Expect.isTrue(commands.revision == revision, "queries leave the revision alone");
+	notes.texts.put("n1", "changed behind the dispatcher's back");
+	var refused = commands.undo();
+	Expect.isTrue(!refused.ok() && notes.texts.get("n1") == "changed behind the dispatcher's back", "undo never reverts an outside change");
+	commands.strict = true;
+	bool threw = false;
+	try {
+		commands.undo();
+	} catch (string error) {
+		threw = true;
+	}
+	Expect.isTrue(threw, "strict mode throws");
+}
+
+void limitsAndJournal() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	commands.history.limit = 3;
+	for text in ["a", "b", "c", "d", "e"] { commands.invoke("note.add", args(f"{{\"text\": \"{text}\"}}")); }
+	Expect.intEq(commands.history.undoCount, 3, "the step limit drops the oldest");
+	commands.history.byteBudget = 2LL;
+	commands.invoke("note.add", args("{\"text\": \"f\"}"));
+	Expect.intEq(commands.history.undoCount, 2, "the byte budget drops the oldest but keeps the newest");
+
+	var source = Notes();
+	var recorded = make(source, SetWeight(source));
+	var journal = CommandJournal(recorded);
+	recorded.invoke("note.add", args("{\"text\": \"a\"}"));
+	recorded.invoke("note.rename", args("{\"id\": \"n1\", \"text\": \"b\"}"));
+	recorded.transaction("Paste Notes", PasteThree());
+	var failing = PasteThree();
+	failing.fail = true;
+	recorded.transaction("Paste Notes", failing);
+	recorded.undo();
+	recorded.invoke("notes.count");
+	Expect.intEq(journal.lines.length, 4, "two commands, the paste and an undo; not the rolled-back paste, no queries");
+	var replayed = Notes();
+	var target = make(replayed, SetWeight(replayed));
+	Expect.intEq(CommandJournal.replay(target, journal.lines), 4, "every line replays");
+	Expect.isTrue(replayed.digest() == source.digest() && target.history.undoCount == recorded.history.undoCount, "replay reproduces the document and its history");
+}
+
+int main() {
+	undoRestoresExactly();
+	repeatsCoalesce();
+	sessionsAreOneStep();
+	transactionsAreAtomic();
+	savePointDecidesDirty();
+	confirmationsAndStale();
+	queriesAndOutsideChanges();
+	limitsAndJournal();
+	printf("PASS: commands\n");
+	return 0;
+}

@@ -1,0 +1,207 @@
+import Library.Core.Math;
+import Library.UI.Native.IView;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimAccessibility;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.TextInputBridge;
+
+/* Hears the window's text input events for the focused view and passes them
+ * to the client. A failure is kept for the next call to throw, never thrown
+ * into the event loop. Holds the caret, in view points, so the window can ask
+ * for text input there whenever the view takes focus. */
+class ShimTextInputEvents implements IShimTextSink {
+	private ITextInputClient _client;
+	public string failure = "";
+	public bool active = false;
+	public double caretX = 0.0;
+	public double caretY = 0.0;
+	public double caretWidth = 1.0;
+	public double caretHeight = 1.0;
+
+	public ShimTextInputEvents(ITextInputClient client) { self._client = client; }
+
+	public void textInput(string value) {
+		if (!self.active) { return; }
+		try { self._client.insertText(value); }
+		catch (string error) { self.failure = error; }
+	}
+
+	public void textEditing(string value, int start, int length) {
+		if (!self.active) { return; }
+		/* The event counts characters; the client is given UTF-8 bytes. */
+		int from = btrcShimTextBytes(value, start);
+		int to = btrcShimTextBytes(value, start + length);
+		try { self._client.composeText(value, from, to - from); }
+		catch (string error) { self.failure = error; }
+	}
+
+	public void textCommand(string name) {
+		if (!self.active) { return; }
+		try { self._client.textCommand(TextInputBridge.commandOf(name), name); }
+		catch (string error) { self.failure = error; }
+	}
+
+	public bool textKey(unsigned int key, unsigned int modifiers) {
+		if (!self.active) { return false; }
+		string name = ShimTextInputEvents.commandOf(key, modifiers);
+		if (name == "") { return false; }
+		self.textCommand(name);
+		return true;
+	}
+
+	/* The AppKit name of the editing command an editing key gives. */
+	class string commandOf(unsigned int key, unsigned int modifiers) {
+		bool shift = (modifiers & (unsigned int)BTRC_SHIM_MOD_SHIFT) != 0u;
+		bool word = (modifiers & ((unsigned int)BTRC_SHIM_MOD_ALT | (unsigned int)BTRC_SHIM_MOD_CTRL)) != 0u;
+		bool command = (modifiers & ((unsigned int)BTRC_SHIM_MOD_CTRL | (unsigned int)BTRC_SHIM_MOD_GUI)) != 0u;
+		if (key == (unsigned int)BTRC_SHIM_KEY_BACKSPACE) { return word ? "deleteWordBackward:" : "deleteBackward:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_DELETE) { return "deleteForward:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_RETURN || key == (unsigned int)BTRC_SHIM_KEY_KP_ENTER) { return "insertNewline:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_TAB) { return shift ? "insertBacktab:" : "insertTab:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_LEFT) { return shift ? "moveLeftAndModifySelection:" : word ? "moveWordLeft:" : "moveLeft:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_RIGHT) { return shift ? "moveRightAndModifySelection:" : word ? "moveWordRight:" : "moveRight:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_UP) { return "moveUp:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_DOWN) { return "moveDown:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_HOME) { return "moveToBeginningOfLine:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_END) { return "moveToEndOfLine:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_ESCAPE) { return "cancelOperation:"; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_A && command) { return "selectAll:"; }
+		return "";
+	}
+
+	public void textInputArea(ShimViewHost host, double x, double y) {
+		if (!self.active) { return; }
+		host.requestTextInput(true, x + self.caretX, y + self.caretY, self.caretWidth, self.caretHeight);
+	}
+}
+
+/* Text input through the window's input method: the view takes focus, the
+ * window asks its backend for text input at the caret, and the backend's
+ * input-method client reports into the window's event queue, which hands the
+ * reports to the focused view (ShimAccessibility.h). */
+class ShimTextInputHost implements ITextInputHost {
+	private IShimView _view;
+	private ShimTextInputEvents _events;
+	private bool _closed = false;
+
+	public ShimTextInputHost(IShimView view, ITextInputClient client) {
+		self._view = view;
+		self._events = ShimTextInputEvents(client);
+		view.node().textSink = self._events;
+	}
+
+	private void check() {
+		if (self._closed) { throw "TextInputBridge: used after close"; }
+		string failure = self._events.failure;
+		if (failure != "") {
+			self._events.failure = "";
+			throw failure;
+		}
+	}
+
+	private ShimViewHost? host() { return self._view.node().host; }
+
+	/* Asks again at the caret when the view has focus, else asks for focus;
+	 * the window then asks its backend when it next settles. */
+	private void request(ShimViewHost host) {
+		int id = self._view.node().id;
+		if (host.focusedId != id) {
+			host.requestFocus(id);
+			return;
+		}
+		var locator = host.locator;
+		var hit = locator == null ? null : locator.locateView(id);
+		if (hit == null) { return; }
+		self._events.textInputArea(host, hit.originX, hit.originY);
+		host.focusInvalidated = true;
+		host.invalidation.mark();
+	}
+
+	public bool activate() {
+		self.check();
+		var host = self.host();
+		if (host == null) { return false; }
+		self._events.active = true;
+		self.request(host);
+		return true;
+	}
+
+	public void deactivate() {
+		self.check();
+		self._events.active = false;
+		var host = self.host();
+		if (host == null) { return; }
+		btrcShimWindowClearComposition(host.window);
+		if (host.focusedId == self._view.node().id) {
+			host.requestTextInput(false, 0.0, 0.0, 0.0, 0.0);
+			host.focusInvalidated = true;
+			host.invalidation.mark();
+		}
+	}
+
+	public bool isActive() {
+		var host = self.host();
+		return !self._closed && self._events.active && host != null && host.focusedId == self._view.node().id && btrcShimWindowTextInputActive(host.window);
+	}
+
+	public void setCaret(double x, double y, double width, double height) {
+		self.check();
+		self._events.caretX = x;
+		self._events.caretY = y;
+		self._events.caretWidth = Math.maxDouble(1.0, width);
+		self._events.caretHeight = Math.maxDouble(1.0, height);
+		var host = self.host();
+		if (host != null && self._events.active) { self.request(host); }
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		if (self._events.active) { self.deactivate(); }
+		self._closed = true;
+		var node = self._view.node();
+		if (node.textSink == self._events) { node.textSink = null; }
+	}
+
+	private BtrcShimWindow* window() {
+		var host = self.host();
+		if (host == null) { throw "TextInputBridge: the view is not in a window"; }
+		return host.window;
+	}
+
+	public void deliverText(string text) {
+		self.check();
+		if (!btrcShimWindowDeliverText(self.window(), text)) { throw "TextInputBridge: the input method refused the text"; }
+	}
+
+	public void deliverComposition(string text, int selectionStart, int selectionLength) {
+		self.check();
+		int from = btrcShimTextCharacters(text, selectionStart);
+		int to = btrcShimTextCharacters(text, selectionStart + selectionLength);
+		if (!btrcShimWindowDeliverComposition(self.window(), text, from, to - from)) { throw "TextInputBridge: the input method refused the composition"; }
+	}
+
+	public void deliverCommand(string name) {
+		self.check();
+		if (!btrcShimWindowDeliverCommand(self.window(), name)) { throw "TextInputBridge: the input method refused the command"; }
+	}
+
+	public void deliverKey(string characters, int keyCode) {
+		self.check();
+		if (!btrcShimWindowDeliverKey(self.window(), characters, keyCode)) { throw "TextInputBridge: the input method refused the key"; }
+	}
+
+	public Float4 caretOnScreen() {
+		var window = self.window();
+		return Float4((float)btrcShimWindowTextInputCaret(window, 0), (float)btrcShimWindowTextInputCaret(window, 1), (float)btrcShimWindowTextInputCaret(window, 3), 0.0f);
+	}
+}
+
+class TextInputHostProvider {
+	class string platformApi() { return Strings.copy((char*)btrcShimTextInputPlatformName()); }
+
+	class ITextInputHost? attach(IView view, ITextInputClient client) {
+		IShimView? drawn = (IShimView?)view;
+		if (drawn == null) { return null; }
+		return ShimTextInputHost(drawn, client);
+	}
+}

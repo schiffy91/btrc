@@ -32,5 +32,5 @@ const char* btrcShimToolkitError(void) { return lastError; }
 
 bool btrcShimToolkitHas(const char* family) {
 	if (!chosen || family == NULL) { return false; }
-	return strcmp(family, "canvas") == 0 || strcmp(family, "material") == 0 || strcmp(family, "sharedFrame") == 0;
+	return strcmp(family, "canvas") == 0 || strcmp(family, "material") == 0 || strcmp(family, "sharedFrame") == 0 || strcmp(family, "accessibility") == 0;
 }

@@ -1,0 +1,290 @@
+import Library.Testing.Expect;
+import Library.UI.Interaction;
+import Library.UI.Layout;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.App;
+import Library.UI.Native.IWindow;
+import Library.UI.Render.UIRenderCommandBuffer;
+
+class Log implements IGestureHandler {
+	public Vector<string> lines = [];
+
+	public bool gesture(GestureEvent event) {
+		string kind = event.kind == GESTURE_TAP ? "tap" : (event.kind == GESTURE_DOUBLE_TAP ? "double" : (event.kind == GESTURE_LONG_PRESS ? "long" : (event.kind == GESTURE_DRAG ? "drag" : "other")));
+		self.lines.push(f"{kind}:{(int)event.phase}");
+		return true;
+	}
+}
+
+class Card implements IDragProvider {
+	public DropOperation finished = DROP_NONE;
+	public DragData? dragData(UIId element) { return DragData.text("card 7"); }
+
+	public void dragFinished(UIId element, DropOperation operation) { self.finished = operation; }
+}
+
+class Bin implements IDropHandler {
+	public string got = "";
+	public DropOperation dragOver(UIId target, DragData data, double x, double y) { return DROP_MOVE; }
+
+	public void dragLeft(UIId target) {}
+
+	public bool drop(UIId target, DragData data, DropOperation operation, double x, double y) {
+		self.got = data.value("text/plain") ?? "";
+		return true;
+	}
+}
+
+class Paragraph implements IMeasuredContent {
+	public MeasuredSize measure(float maxWidth, float maxHeight) { return MeasuredSizes.of(maxWidth, Math.ceil(600.0f / maxWidth) * 20.0f); }
+}
+
+AppKeyboardEvent press(AppKeyCode key, bool shift = false) { return AppKeyboardEvent(APP_KEY_PRESSED, key, AppKeyModifiers(shift, false, false, false)); }
+
+AppPointerEvent pointer(AppPointerAction action, double x, double y) { return AppPointerEvent(action, APP_POINTER_BUTTON_PRIMARY, x, y, AppKeyModifiers(false, false, false, false)); }
+
+bool near(double a, double b, double tolerance) { return a - b <= tolerance && b - a <= tolerance; }
+
+void springs() {
+	var curve = SpringCurves.bouncy();
+	var sixty = Springs.retarget(Springs.at(0.0), 100.0);
+	var twoForty = sixty;
+	for (int frame = 0; frame < 60; frame++) { sixty = Springs.advance(sixty, curve, 1.0 / 60.0); }
+	for (int frame = 0; frame < 240; frame++) { twoForty = Springs.advance(twoForty, curve, 1.0 / 240.0); }
+	Expect.isTrue(near(sixty.position, twoForty.position, 1.0e-9) && near(sixty.velocity, twoForty.velocity, 1.0e-6));
+	var spring = Spring(0.0, SpringCurves.smooth());
+	spring.target = 100.0;
+	int frames = 0;
+	while (spring.advance(1.0 / 120.0)) { frames++; }
+	Expect.isTrue(spring.value == 100.0 && spring.isResting && frames < 200);
+	print("PASS: a spring reaches the same point at 60 and 240 Hz and stops exactly on its target");
+}
+
+/* Lays out a row whose card slides from x 0 to x 100 and, at frame 20, is
+ * replaced by a detail element sharing its transition id. */
+void motion() {
+	var driver = MotionDriver();
+	var motion = LayoutMotion(driver);
+	var layout = UILayoutArena();
+	var box = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
+	var dot = UILayoutStyle.row().withSize(UISizing.fixed(10.0f), UISizing.fixed(10.0f));
+	float firstX = -1.0f;
+	float slidX = 0.0f;
+	float dotGap = 0.0f;
+	float sharedStart = 0.0f;
+	bool settled = false;
+	for (int frame = 0; frame < 90; frame++) {
+		/* Display frames at 60 Hz, as a display link would deliver them. */
+		unsigned long long at = 1000000000ULL + (unsigned long long)frame * 16666667ULL;
+		driver.clock.display(DisplayFrameEvent(at - 8000000ULL, at, 60000, 2.0, (unsigned long long)frame));
+		driver.beginFrame();
+		layout.beginFrame(400.0f, 100.0f);
+		layout.open(UIIds.of("row"), UILayoutStyle.row().withPadding(frame == 0 ? 0.0f : 100.0f));
+		if (frame < 20) {
+			layout.open(UIIds.of("card"), box);
+			motion.share(UIIds.of("card"), "hero");
+			layout.leaf(UIIds.of("dot"), dot);
+			layout.close();
+		} else {
+			layout.leaf(UIIds.of("spacer"), UILayoutStyle.row().withSize(UISizing.fixed(150.0f), UISizing.fixed(10.0f)));
+			layout.leaf(UIIds.of("detail"), box);
+			motion.share(UIIds.of("detail"), "hero");
+		}
+		layout.close();
+		layout.endFrame();
+		motion.update(layout);
+		if (frame == 0) { firstX = motion.box(layout, layout.find(UIIds.of("card"))).x; }
+		if (frame == 3) {
+			slidX = motion.box(layout, layout.find(UIIds.of("card"))).x;
+			dotGap = motion.box(layout, layout.find(UIIds.of("dot"))).x - slidX;
+		}
+		if (frame == 20) { sharedStart = motion.box(layout, layout.find(UIIds.of("detail"))).x; }
+		if (frame == 89) { settled = !motion.isAnimating && !driver.isRunning && motion.box(layout, layout.find(UIIds.of("detail"))).x == 250.0f; }
+	}
+	Expect.isTrue(firstX == 0.0f && slidX > 0.0f && slidX < 100.0f && near((double)dotGap, 0.0, 0.001));
+	print("PASS: a moved element springs from its old place and its children move with it");
+	Expect.isTrue(sharedStart > 90.0f && sharedStart < 120.0f && settled);
+	print("PASS: an element sharing a transition id starts where the old one was and settles exactly");
+	driver.reducedMotion = true;
+	driver.clock.advance(1.0 / 60.0);
+	driver.beginFrame();
+	layout.beginFrame(400.0f, 100.0f);
+	layout.open(UIIds.of("row"), UILayoutStyle.row().withPadding(10.0f));
+	layout.leaf(UIIds.of("detail"), box);
+	layout.close();
+	layout.endFrame();
+	motion.update(layout);
+	Expect.isTrue(motion.box(layout, layout.find(UIIds.of("detail"))).x == 10.0f && !motion.isAnimating);
+	print("PASS: with reduced motion a moved element jumps to its place");
+}
+
+void focus() {
+	var driver = MotionDriver();
+	var focus = FocusScope(driver);
+	var bar = KeyboardGroup(UIIds.of("bar"));
+	var trap = FocusTrap(UIIds.of("dialog"));
+	for (int frame = 0; frame < 3; frame++) {
+		focus.beginFrame();
+		focus.add(UIIds.of("a"));
+		focus.beginGroup(bar);
+		focus.add(UIIds.of("b1"));
+		focus.add(UIIds.of("b2"));
+		focus.add(UIIds.of("b3"));
+		focus.endGroup();
+		if (frame != 1) { focus.add(UIIds.of("c")); }
+		if (frame == 1) {
+			focus.beginTrap(trap);
+			focus.add(UIIds.of("t1"));
+			focus.add(UIIds.of("t2"));
+			focus.endTrap();
+		}
+		focus.endFrame();
+		if (frame == 0) {
+			focus.key(press(APP_KEY_TAB));
+			focus.key(press(APP_KEY_TAB));
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("b1")));
+			focus.key(press(APP_KEY_RIGHT));
+			focus.key(press(APP_KEY_RIGHT));
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("b3")));
+			focus.key(press(APP_KEY_TAB));
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("c")));
+			focus.key(press(APP_KEY_TAB, true));
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("b3")) && focus.isVisible);
+			focus.key(press(APP_KEY_TAB));
+		} else if (frame == 1) {
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("t1")));
+			focus.key(press(APP_KEY_TAB));
+			focus.key(press(APP_KEY_TAB));
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("t1")));
+			focus.key(press(APP_KEY_ESCAPE));
+			Expect.isTrue(trap.escaped);
+		} else {
+			Expect.isTrue(UIIds.same(focus.focused, UIIds.of("c")));
+		}
+	}
+	print("PASS: Tab order, an arrow-key group that remembers its member, and a modal trap that hands focus back");
+	var layout = UILayoutArena();
+	layout.beginFrame(200.0f, 100.0f);
+	layout.leaf(UIIds.of("c"), UILayoutStyle.row().withSize(UISizing.fixed(40.0f), UISizing.fixed(20.0f)));
+	layout.endFrame();
+	var commands = UIRenderCommandBuffer();
+	Expect.isTrue(focus.recordRing(layout, commands, UIColors.hex(0x0A84FFFF)) && commands.length == 1);
+	Expect.isTrue(commands.command(0).kind == UI_COMMAND_BORDER && commands.command(0).box.width == 46.0f);
+	print("PASS: the focus ring is drawn around the focused element");
+}
+
+void gestures() {
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var layout = UILayoutArena();
+	var cell = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
+	layout.beginFrame(200.0f, 100.0f);
+	layout.open(UIIds.of("row"), UILayoutStyle.row());
+	layout.leaf(UIIds.of("card"), cell);
+	layout.leaf(UIIds.of("bin"), cell);
+	layout.close();
+	layout.endFrame();
+	var arbiter = GestureArbiter(driver);
+	var log = Log();
+	arbiter.beginFrame();
+	arbiter.on(UIIds.of("card"), GESTURE_TAP, log);
+	arbiter.on(UIIds.of("card"), GESTURE_DOUBLE_TAP, log);
+	arbiter.on(UIIds.of("row"), GESTURE_DRAG, log);
+	arbiter.on(UIIds.of("card"), GESTURE_LONG_PRESS, log);
+	UIId card = UIIds.of("card");
+	arbiter.pointer(layout, card, pointer(APP_POINTER_PRESSED, 10.0, 10.0));
+	arbiter.pointer(layout, card, pointer(APP_POINTER_RELEASED, 10.0, 10.0));
+	Expect.isTrue(log.lines.length == 0);
+	driver.clock.setTime(0.4);
+	driver.beginFrame();
+	arbiter.update();
+	Expect.isTrue(log.lines.join(",") == "tap:2");
+	log.lines.clear();
+	arbiter.pointer(layout, card, pointer(APP_POINTER_PRESSED, 10.0, 10.0));
+	arbiter.pointer(layout, card, pointer(APP_POINTER_RELEASED, 10.0, 10.0));
+	driver.clock.setTime(0.5);
+	arbiter.pointer(layout, card, pointer(APP_POINTER_PRESSED, 12.0, 10.0));
+	arbiter.pointer(layout, card, pointer(APP_POINTER_RELEASED, 12.0, 10.0));
+	Expect.isTrue(log.lines.join(",") == "double:2");
+	log.lines.clear();
+	driver.clock.setTime(2.0);
+	arbiter.pointer(layout, card, pointer(APP_POINTER_PRESSED, 10.0, 10.0));
+	driver.clock.setTime(2.01);
+	arbiter.pointer(layout, card, pointer(APP_POINTER_DRAGGED, 30.0, 10.0));
+	arbiter.pointer(layout, card, pointer(APP_POINTER_RELEASED, 30.0, 10.0));
+	Expect.isTrue(log.lines.join(",") == "drag:0,drag:1,drag:2");
+	log.lines.clear();
+	driver.clock.setTime(3.0);
+	arbiter.pointer(layout, card, pointer(APP_POINTER_PRESSED, 10.0, 10.0));
+	driver.clock.setTime(3.6);
+	driver.beginFrame();
+	arbiter.update();
+	arbiter.pointer(layout, card, pointer(APP_POINTER_RELEASED, 10.0, 10.0));
+	driver.clock.setTime(4.0);
+	driver.beginFrame();
+	arbiter.update();
+	Expect.isTrue(log.lines.join(",") == "long:2");
+	print("PASS: a tap waits for a double tap, a drag goes to the ancestor that drags, and a held press is a long press only");
+	var bin = Bin();
+	var source = Card();
+	var drags = DragAndDrop(driver);
+	drags.beginFrame();
+	drags.addSource(DragSource(UIIds.of("card"), source));
+	drags.addTarget(DropTarget(UIIds.of("bin"), bin, ["text/plain"]));
+	drags.pointer(layout, pointer(APP_POINTER_PRESSED, 10.0, 10.0));
+	drags.pointer(layout, pointer(APP_POINTER_DRAGGED, 70.0, 10.0));
+	Expect.isTrue(drags.isDragging && UIIds.same(drags.target, UIIds.of("bin")) && drags.previewBox().x == 60.0f);
+	drags.pointer(layout, pointer(APP_POINTER_RELEASED, 70.0, 10.0));
+	Expect.isTrue(bin.got == "card 7" && source.finished == DROP_MOVE && !drags.isDragging);
+	print("PASS: a card dragged onto a bin is dropped there and its source hears the move");
+}
+
+void layoutPieces() {
+	var driver = MotionDriver();
+	var slot = MeasuredSlot(UIIds.of("text"), Paragraph(), driver);
+	var layout = UILayoutArena();
+	float widths[4] = {200.0f, 200.0f, 300.0f, 300.0f};
+	bool settled[4];
+	for (int frame = 0; frame < 4; frame++) {
+		layout.beginFrame(widths[frame], 400.0f);
+		slot.build(layout);
+		layout.endFrame();
+		settled[frame] = slot.settle(layout);
+	}
+	Expect.isTrue(!settled[0] && settled[1] && !settled[2] && settled[3]);
+	Expect.isTrue(layout.boxOf(UIIds.of("text")).height == 40.0f && slot.measures == 3);
+	print("PASS: a measured slot offers its room down, takes its content's size up, and remeasures only when the room changes");
+	var commands = UIRenderCommandBuffer();
+	commands.shadow(BoundingBoxes.of(10.0f, 0.0f, 30.0f, 10.0f), UIColors.hex(0x000000FF), 4.0f, 2.0f, 3.0f, 1.0f);
+	commands.mirror(100.0f);
+	Expect.isTrue(commands.command(0).box.x == 60.0f && commands.command(0).offsetX == -3.0f);
+	var preferences = InterfacePreferences();
+	preferences.direction = InterfacePreferences.directionOfLanguage("ar_EG.UTF-8");
+	Expect.isTrue(preferences.isRightToLeft && InterfacePreferences.directionOfLanguage("en_US") == LAYOUT_LEFT_TO_RIGHT);
+	driver.interfaceChanged(preferences);
+	print("PASS: commands mirror for right-to-left layouts and Arabic reads right to left");
+	var tree = AccessibilityTree();
+	layout.beginFrame(200.0f, 100.0f);
+	layout.leaf(UIIds.of("save"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.fixed(30.0f)));
+	layout.endFrame();
+	for (int frame = 0; frame < 2; frame++) {
+		tree.begin();
+		var save = AccessibleElements.add(tree, layout, UIIds.of("save"), ACCESSIBLE_BUTTON, "Save");
+		var status = tree.add(1LL, ACCESSIBLE_TEXT, "Status");
+		status.value = frame == 0 ? "Idle" : "Saved";
+		status.live = ACCESSIBLE_LIVE_POLITE;
+		Expect.isTrue(save != null && save.width == 80.0);
+		tree.end();
+	}
+	Expect.isTrue(tree.length == 2 && tree.announcementCount == 1 && tree.announcement(0) == "Status Saved");
+	print("PASS: an accessibility description takes frames from the layout and announces live changes");
+}
+
+int main() {
+	springs();
+	motion();
+	focus();
+	gestures();
+	layoutPieces();
+	return 0;
+}

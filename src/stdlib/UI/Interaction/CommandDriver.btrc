@@ -1,0 +1,52 @@
+//! MCP on the app driver socket (`BTRC_DRIVER_SOCK`): the driver answers
+//! `initialize`, `tools/list` and `tools/call` from a running app's
+//! command registry, on the UI thread, beside its own inspection and
+//! input methods. One socket then serves both a QA journey and an agent.
+//!
+//! @example
+//!     import Library.Core.Commands;
+//!     import Library.Interop.MCP.MCPServer;
+//!     import Library.UI.Interaction.CommandDriver;
+//!     import Library.UI.Native.UIAppDriver;
+//!
+//!     int main() {
+//!     	var methods = CommandDriverMethods(MCPServer(Commands(), "example", "1.0"));
+//!     	UIAppDriver.attachMethods(methods);
+//!     	string reply = UIAppDriver.executeJsonCommand("{\"id\": 1, \"method\": \"tools/list\"}");
+//!     	return reply.contains("history.undo") ? 0 : 1;
+//!     }
+
+import Library.Core.Data.JSON;
+import Library.Interop.MCP.MCPServer;
+import Library.UI.Native.UIAppDriver;
+
+/// Answers MCP methods on the driver socket.
+class CommandDriverMethods implements IUIAppDriverMethods {
+	/// The MCP server the methods go to.
+	public MCPServer server;
+
+	/// Methods that answer from `server`.
+	///
+	/// @param server the MCP server
+	public CommandDriverMethods(MCPServer server) { self.server = server; }
+
+	/// Answers an MCP method; declines the rest. The driver's own `ping`
+	/// answers before this is asked. A notification is acknowledged with
+	/// `{"ok": true}`, since the driver socket replies to every request.
+	///
+	/// @param method the request's method
+	/// @param request the request object
+	/// @returns the JSON-RPC reply, or null for a method that is not MCP's
+	public string? call(string method, JSONValue request) {
+		if (method != "initialize" && method != "tools/list" && method != "tools/call" && !method.startsWith("notifications/")) { return null; }
+		var message = JSONValue.parse(request.stringify());
+		message.set("jsonrpc", JSONValue.makeString("2.0"));
+		var reply = self.server.handle(message);
+		if (reply == null) {
+			var ok = JSONValue.makeObject();
+			ok.set("ok", JSONValue.makeBool(true));
+			return ok.stringify();
+		}
+		return reply.stringify();
+	}
+}

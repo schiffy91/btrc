@@ -10,6 +10,7 @@
 #include "Clipboard.h"
 #include "TextField.h"
 #include "../../Shim/ShimInjectUtil.h"
+#include "../../Shim/ShimAccessibility.h"
 #include "../../EmbeddedWebHost/BtrcEmbeddedWebHost.h"
 #include <errno.h>
 #include <pthread.h>
@@ -110,6 +111,8 @@ void btrcShimWindowDestroy(BtrcShimWindow *w) {
     BtrcShimWindow **where = &windows;
     while (*where && *where != w) { where = &(*where)->next; }
     if (*where) { *where = w->next; }
+    btrcShimAccessibilityForget(w);
+    btrcWaylandAccessibilityChanged();
     btrcWaylandSceneClose(w);
     btrcWaylandWindowDestroy(w->native);
     free(w);

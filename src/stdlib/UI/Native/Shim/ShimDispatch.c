@@ -59,9 +59,10 @@ BTRC_SHIM_FAMILY_CHECKER(ShimSurfaceFamily, BTRC_SHIM_SURFACE)
 BTRC_SHIM_FAMILY_CHECKER(ShimCanvasFamily, BTRC_SHIM_CANVAS)
 BTRC_SHIM_FAMILY_CHECKER(ShimMaterialFamily, BTRC_SHIM_MATERIAL)
 BTRC_SHIM_FAMILY_CHECKER(ShimSharedFrameFamily, BTRC_SHIM_SHARED_FRAME)
+BTRC_SHIM_FAMILY_CHECKER(ShimAccessibilityFamily, BTRC_SHIM_ACCESSIBILITY)
 
 static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
-	if (toolkit->size < sizeof(BtrcShimToolkit)) { return fail("the %s table is older than this program's ABI%s", name, ""); }
+	if (toolkit->size < BTRC_SHIM_TOOLKIT_FIRST_SIZE) { return fail("the %s table is older than this program's ABI%s", name, ""); }
 	if (toolkit->abiVersion != BTRC_SHIM_TOOLKIT_ABI) { return fail("the %s table has another ABI version%s", name, ""); }
 	if (toolkit->name == NULL || strcmp(toolkit->name, name) != 0) { return fail("the module for %s names itself %s", name, toolkit->name == NULL ? "nothing" : toolkit->name); }
 	if (toolkit->core == NULL || toolkit->controls == NULL || toolkit->surface == NULL) { return fail("the %s table lacks a required family%s", name, ""); }
@@ -69,6 +70,7 @@ static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->canvas != NULL && !checkShimCanvasFamily(toolkit->canvas, "canvas")) { return false; }
 	if (toolkit->material != NULL && !checkShimMaterialFamily(toolkit->material, "material")) { return false; }
 	if (toolkit->sharedFrame != NULL && !checkShimSharedFrameFamily(toolkit->sharedFrame, "sharedFrame")) { return false; }
+	if (toolkit->accessibility != NULL && !checkShimAccessibilityFamily(toolkit->accessibility, "accessibility")) { return false; }
 	return true;
 }
 
@@ -152,6 +154,22 @@ static BtrcShimToolkitEntryFn openModule(const char* path) {
 }
 #endif
 
+/* A module's table as this program's: the families its version ends before
+ * read as absent. One module is adopted per process, since the choice is
+ * made once. */
+static BtrcShimToolkit adopted;
+
+static const BtrcShimToolkit* widened(const BtrcShimToolkit* toolkit, const char* name) {
+	if (toolkit->size < BTRC_SHIM_TOOLKIT_FIRST_SIZE) {
+		(void)fail("the %s table is older than this program's ABI%s", name, "");
+		return NULL;
+	}
+	memset(&adopted, 0, sizeof adopted);
+	memcpy(&adopted, toolkit, toolkit->size < sizeof adopted ? toolkit->size : sizeof adopted);
+	adopted.size = (unsigned int)sizeof adopted;
+	return validTable(&adopted, name) ? &adopted : NULL;
+}
+
 /* Tries the module for `name` in one directory. Returns its table, or null
  * with *tried set when a file was there but failed. */
 static const BtrcShimToolkit* moduleIn(const char* directory, const char* name, bool* tried) {
@@ -170,7 +188,7 @@ static const BtrcShimToolkit* moduleIn(const char* directory, const char* name, 
 		(void)fail("%s cannot serve this program's ABI%s", path, "");
 		return NULL;
 	}
-	return validTable(toolkit, name) ? toolkit : NULL;
+	return widened(toolkit, name);
 }
 
 static const BtrcShimToolkit* findModule(const char* name) {
@@ -239,6 +257,7 @@ bool btrcShimToolkitHas(const char* family) {
 	if (strcmp(family, "canvas") == 0) { return chosen->canvas != NULL; }
 	if (strcmp(family, "material") == 0) { return chosen->material != NULL; }
 	if (strcmp(family, "sharedFrame") == 0) { return chosen->sharedFrame != NULL; }
+	if (strcmp(family, "accessibility") == 0) { return chosen->accessibility != NULL; }
 	return false;
 }
 
@@ -358,3 +377,116 @@ int btrcShimFrameHeight(BtrcShimControl* control) {
 	const BtrcShimSharedFrameFamily* family = btrcShimActive()->sharedFrame;
 	return family == NULL ? 0 : family->frameHeight(control);
 }
+
+/* Without accessibility, drawn views publish nothing, the readers find no
+ * exposed element, and the input-method drivers refuse. */
+#define USE_ACCESSIBILITY const BtrcShimAccessibilityFamily* family = btrcShimActive()->accessibility
+void btrcShimAccessibilityBegin(BtrcShimWindow* window, unsigned int view, float x, float y, float width, float height) {
+	USE_ACCESSIBILITY;
+	if (family != NULL) { family->accessibilityBegin(window, view, x, y, width, height); }
+}
+void btrcShimAccessibilityAdd(BtrcShimWindow* window, unsigned int view, long long key, long long parent, int role, const char* label, const char* value, const char* hint, float x, float y, float width, float height, unsigned int state, double minimum, double maximum, double current) {
+	USE_ACCESSIBILITY;
+	if (family != NULL) { family->accessibilityAdd(window, view, key, parent, role, label, value, hint, x, y, width, height, state, minimum, maximum, current); }
+}
+bool btrcShimAccessibilityCommit(BtrcShimWindow* window, unsigned int view) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->accessibilityCommit(window, view);
+}
+void btrcShimAccessibilityAnnounce(BtrcShimWindow* window, const char* text, bool assertive) {
+	USE_ACCESSIBILITY;
+	if (family != NULL) { family->accessibilityAnnounce(window, text, assertive); }
+}
+void btrcShimAccessibilityRemove(BtrcShimWindow* window, unsigned int view) {
+	USE_ACCESSIBILITY;
+	if (family != NULL) { family->accessibilityRemove(window, view); }
+}
+const char* btrcShimAccessibilityPlatformName(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "none" : family->accessibilityPlatformName();
+}
+int btrcShimAccessibilityExposedCount(BtrcShimWindow* window, unsigned int view) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0 : family->accessibilityExposedCount(window, view);
+}
+bool btrcShimAccessibilityRead(BtrcShimWindow* window, unsigned int view, int index) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->accessibilityRead(window, view, index);
+}
+const char* btrcShimAccessibilityReadRole(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "" : family->accessibilityReadRole();
+}
+const char* btrcShimAccessibilityReadSubrole(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "" : family->accessibilityReadSubrole();
+}
+const char* btrcShimAccessibilityReadLabel(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "" : family->accessibilityReadLabel();
+}
+const char* btrcShimAccessibilityReadValue(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "" : family->accessibilityReadValue();
+}
+int btrcShimAccessibilityReadDepth(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0 : family->accessibilityReadDepth();
+}
+bool btrcShimAccessibilityReadEnabled(void) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->accessibilityReadEnabled();
+}
+bool btrcShimAccessibilityReadFocused(void) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->accessibilityReadFocused();
+}
+double btrcShimAccessibilityReadX(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0.0 : family->accessibilityReadX();
+}
+double btrcShimAccessibilityReadY(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0.0 : family->accessibilityReadY();
+}
+double btrcShimAccessibilityReadWidth(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0.0 : family->accessibilityReadWidth();
+}
+double btrcShimAccessibilityReadHeight(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0.0 : family->accessibilityReadHeight();
+}
+bool btrcShimAccessibilityPerform(BtrcShimWindow* window, unsigned int view, int index, int action) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->accessibilityPerform(window, view, index, action);
+}
+long long btrcShimAccessibilityKeyAt(BtrcShimWindow* window, unsigned int view, double x, double y) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? -1LL : family->accessibilityKeyAt(window, view, x, y);
+}
+bool btrcShimWindowDeliverText(BtrcShimWindow* window, const char* text) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->windowDeliverText(window, text);
+}
+bool btrcShimWindowDeliverComposition(BtrcShimWindow* window, const char* text, int start, int length) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->windowDeliverComposition(window, text, start, length);
+}
+bool btrcShimWindowDeliverCommand(BtrcShimWindow* window, const char* name) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->windowDeliverCommand(window, name);
+}
+bool btrcShimWindowDeliverKey(BtrcShimWindow* window, const char* characters, int keyCode) {
+	USE_ACCESSIBILITY;
+	return family != NULL && family->windowDeliverKey(window, characters, keyCode);
+}
+double btrcShimWindowTextInputCaret(BtrcShimWindow* window, int component) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? 0.0 : family->windowTextInputCaret(window, component);
+}
+const char* btrcShimTextInputPlatformName(void) {
+	USE_ACCESSIBILITY;
+	return family == NULL ? "none" : family->textInputPlatformName();
+}
+#undef USE_ACCESSIBILITY

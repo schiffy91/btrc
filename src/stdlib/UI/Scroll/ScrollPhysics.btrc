@@ -1,0 +1,475 @@
+//! How a scroll position follows input along one axis: dragging, momentum
+//! after a fling, the rubber band past either end, mouse-wheel steps and
+//! animated scrolls to a position.
+//!
+//! Three feels match the platforms:
+//!
+//! - `SCROLL_FEEL_APPLE` (macOS, iOS, iPadOS): content follows the finger
+//!   past either end with growing resistance, `(1 - 1 / (x * 0.55 / d + 1)) * d`
+//!   for `x` points of pull in a viewport `d` long, and springs back.
+//!   Momentum decays by a factor of 0.998 per millisecond.
+//! - `SCROLL_FEEL_ANDROID`: the stretch overscroll of Android 12 and later,
+//!   with stronger resistance, and momentum decaying by 0.997 per millisecond.
+//! - `SCROLL_FEEL_DESKTOP` (Windows, Linux, the web): the position stops at
+//!   either end, wheel steps glide over about 150 ms, and momentum decays by
+//!   0.996 per millisecond.
+//!
+//! Momentum and springs use exact solutions of their motion over elapsed
+//! time, so the path does not depend on the frame rate, and both stop
+//! exactly: momentum when it is slower than 10 points per second, a spring
+//! on its target. When the platform sends its own momentum events (macOS
+//! does, after a trackpad flick), the physics follows them instead of making
+//! its own.
+//!
+//! @example
+//!     import Library.UI.Scroll.ScrollPhysics;
+//!
+//!     var physics = ScrollPhysics(SCROLL_FEEL_DESKTOP);
+//!     physics.setLengths(1000.0, 200.0);
+//!     physics.beginDrag(0.0);
+//!     physics.dragBy(900.0, 0.016);
+//!     if (physics.offset != 800.0) { return 1; }
+
+import Library.Core.Math;
+import Library.System.Platform;
+import Library.UI.Interaction.Spring;
+
+/// The platform behaviour a scroll position imitates.
+enum ScrollFeel {
+	/// Rubber band past the ends and long momentum, as macOS and iOS scroll.
+	SCROLL_FEEL_APPLE,
+	/// Stretch past the ends with strong resistance, as Android scrolls.
+	SCROLL_FEEL_ANDROID,
+	/// Hard stops at the ends and gliding wheel steps, as Windows, Linux and
+	/// browsers scroll.
+	SCROLL_FEEL_DESKTOP
+};
+
+/// What the scroll position is doing.
+enum ScrollMotion {
+	/// Still.
+	SCROLL_IDLE,
+	/// Following a finger or a trackpad.
+	SCROLL_DRAGGING,
+	/// Coasting after a fling, by its own decay.
+	SCROLL_COASTING,
+	/// Following the platform's momentum events.
+	SCROLL_PLATFORM_MOMENTUM,
+	/// Springing to a target: back inside the ends, or to a requested
+	/// position.
+	SCROLL_SPRINGING
+};
+
+/// One axis of scroll position and its motion.
+class ScrollPhysics {
+	private ScrollFeel _feel;
+	private ScrollMotion _motion = SCROLL_IDLE;
+	private double _offset = 0.0;
+	private double _content = 0.0;
+	private double _viewport = 0.0;
+	private double _pull = 0.0;
+	private double _lastTime = 0.0;
+	private double _coastStart = 0.0;
+	private double _coastVelocity = 0.0;
+	private double _coastOrigin = 0.0;
+	private double _coastTime = 0.0;
+	private SpringValue _spring;
+	private SpringCurve _curve;
+	private SpringCurve _bounceCurve;
+	private SpringCurve _glideCurve;
+	private double _sampleTimes[8];
+	private double _sampleOffsets[8];
+	private int _samples = 0;
+	private int _sampleNext = 0;
+	/// The distance one wheel notch scrolls, in points.
+	public double lineStep = 40.0;
+	/// Whether the position may move past the ends while dragging. Off for
+	/// `SCROLL_FEEL_DESKTOP`.
+	public bool overscroll;
+
+	/// A still position at 0 with no content.
+	///
+	/// @param feel the platform behaviour
+	public ScrollPhysics(ScrollFeel feel) {
+		self._feel = feel;
+		self.overscroll = feel != SCROLL_FEEL_DESKTOP;
+		self._spring = Springs.at(0.0);
+		self._bounceCurve = feel == SCROLL_FEEL_ANDROID ? SpringCurves.of(0.3, 1.0, 0.05) : SpringCurves.of(0.4, 1.0, 0.05);
+		self._glideCurve = SpringCurves.of(0.25, 1.0, 0.05);
+		self._curve = self._glideCurve;
+	}
+
+	/// The feel of the platform the program runs on.
+	///
+	/// @returns Apple on macOS and iOS, Android on Android, desktop elsewhere
+	class ScrollFeel platformFeel() {
+		if (Platform.isApple()) { return SCROLL_FEEL_APPLE; }
+		if (Platform.isAndroid()) { return SCROLL_FEEL_ANDROID; }
+		return SCROLL_FEEL_DESKTOP;
+	}
+
+	/// The feel in use.
+	public ScrollFeel feel {
+		get { return self._feel; }
+	}
+
+	/// What the position is doing.
+	public ScrollMotion motion {
+		get { return self._motion; }
+	}
+
+	/// The position in points from the start of the content; below 0 or
+	/// above `maximum` while overscrolled.
+	public double offset {
+		get { return self._offset; }
+	}
+
+	/// The largest position inside the content: content length minus
+	/// viewport length, or 0.
+	public double maximum {
+		get { return self._content > self._viewport ? self._content - self._viewport : 0.0; }
+	}
+
+	/// The content's length in points.
+	public double contentLength {
+		get { return self._content; }
+	}
+
+	/// The viewport's length in points.
+	public double viewportLength {
+		get { return self._viewport; }
+	}
+
+	/// Whether the position is moving by itself and needs frames.
+	public bool isAnimating {
+		get { return self._motion == SCROLL_COASTING || self._motion == SCROLL_SPRINGING; }
+	}
+
+	/// The velocity in points per second: the fling's or the spring's, 0
+	/// otherwise.
+	public double velocity {
+		get {
+			if (self._motion == SCROLL_COASTING) { return self._coastVelocity * Math.powDouble(self.decay(), self._coastTime * 1000.0); }
+			if (self._motion == SCROLL_SPRINGING) { return self._spring.velocity; }
+			return 0.0;
+		}
+	}
+
+	@alloc(none)
+	private double decay() {
+		if (self._feel == SCROLL_FEEL_APPLE) { return 0.998; }
+		if (self._feel == SCROLL_FEEL_ANDROID) { return 0.997; }
+		return 0.996;
+	}
+
+	@alloc(none)
+	private double clampInside(double value) {
+		if (value < 0.0) { return 0.0; }
+		double maximum = self.maximum;
+		return value > maximum ? maximum : value;
+	}
+
+	/* Displayed overscroll for `pull` points of raw pull past an end. */
+	@alloc(none)
+	private double band(double pull) {
+		double size = self._viewport > 1.0 ? self._viewport : 1.0;
+		double distance = Math.absDouble(pull);
+		double coefficient = self._feel == SCROLL_FEEL_ANDROID ? 0.3 : 0.55;
+		double shown = (1.0 - 1.0 / (distance * coefficient / size + 1.0)) * size;
+		return pull < 0.0 ? -shown : shown;
+	}
+
+	/* The raw pull that shows `shown` points of overscroll; the inverse of band. */
+	@alloc(none)
+	private double unband(double shown) {
+		double size = self._viewport > 1.0 ? self._viewport : 1.0;
+		double distance = Math.absDouble(shown);
+		if (distance >= size * 0.999) { distance = size * 0.999; }
+		double coefficient = self._feel == SCROLL_FEEL_ANDROID ? 0.3 : 0.55;
+		double pull = (1.0 / (1.0 - distance / size) - 1.0) * size / coefficient;
+		return shown < 0.0 ? -pull : pull;
+	}
+
+	/// Sets the content and viewport lengths. A still position outside the
+	/// new range moves inside it at once.
+	///
+	/// @param content the content's length in points
+	/// @param viewport the viewport's length in points
+	@alloc(none)
+	public void setLengths(double content, double viewport) {
+		self._content = content > 0.0 ? content : 0.0;
+		self._viewport = viewport > 0.0 ? viewport : 0.0;
+		if (self._motion == SCROLL_IDLE) {
+			self._offset = self.clampInside(self._offset);
+		} else if (self._motion == SCROLL_SPRINGING && !self.isOutside(self._spring.target)) {
+			self._spring = Springs.retarget(self._spring, self.clampInside(self._spring.target));
+		}
+	}
+
+	@alloc(none)
+	private bool isOutside(double value) { return value < 0.0 || value > self.maximum; }
+
+	/// Moves the position by `delta` without animation and without
+	/// changing what it is doing: an anchor keeping content in place when
+	/// items above the viewport change size.
+	///
+	/// @param delta points to add
+	@alloc(none)
+	public void shift(double delta) {
+		self._offset += delta;
+		self._coastOrigin += delta;
+		self._spring.position += delta;
+		self._spring.target += delta;
+		for (int index = 0; index < 8; index++) { self._sampleOffsets[index] += delta; }
+		if (self._motion == SCROLL_IDLE) { self._offset = self.clampInside(self._offset); }
+	}
+
+	/// Jumps to `offset`, clamped inside the content, and stops.
+	///
+	/// @param offset the position in points
+	@alloc(none)
+	public void jumpTo(double offset) {
+		self._offset = self.clampInside(offset);
+		self._motion = SCROLL_IDLE;
+		self._pull = 0.0;
+		self._spring = Springs.at(self._offset);
+	}
+
+	/// Springs to `offset`, clamped inside the content, from the current
+	/// position and velocity.
+	///
+	/// @param offset the position in points
+	/// @param now the time in seconds
+	@alloc(none)
+	public void animateTo(double offset, double now) {
+		double velocity = self.velocity;
+		self._spring = Springs.retarget(Springs.at(self._offset), self.clampInside(offset));
+		self._spring.velocity = velocity;
+		self._spring.resting = self._spring.position == self._spring.target && velocity == 0.0;
+		self._curve = self._glideCurve;
+		self._motion = self._spring.resting ? SCROLL_IDLE : SCROLL_SPRINGING;
+		self._lastTime = now;
+	}
+
+	/// Where the position will come to rest if nothing else happens.
+	///
+	/// @returns the target of a spring, the end of a fling, or the position
+	@alloc(none)
+	public double restingOffset() {
+		if (self._motion == SCROLL_SPRINGING) { return self._spring.target; }
+		if (self._motion == SCROLL_COASTING) {
+			double rate = self.decay();
+			return self.clampInside(self._coastOrigin - self._coastVelocity / 1000.0 / Math.logDouble(rate));
+		}
+		return self.clampInside(self._offset);
+	}
+
+	@alloc(none)
+	private void sample(double now) {
+		self._sampleTimes[self._sampleNext] = now;
+		self._sampleOffsets[self._sampleNext] = self._pull != 0.0 ? self.unbandedOffset() : self._offset;
+		self._sampleNext = (self._sampleNext + 1) % 8;
+		if (self._samples < 8) { self._samples++; }
+	}
+
+	@alloc(none)
+	private double unbandedOffset() {
+		if (self._offset < 0.0) { return self._pull; }
+		if (self._offset > self.maximum) { return self.maximum + self._pull; }
+		return self._offset;
+	}
+
+	/* The drag's velocity over its last 100 ms, in points per second. */
+	@alloc(none)
+	private double trackedVelocity(double now) {
+		if (self._samples < 2) { return 0.0; }
+		int newest = (self._sampleNext + 7) % 8;
+		int oldest = newest;
+		for (int back = 1; back < self._samples; back++) {
+			int index = (newest - back + 8) % 8;
+			if (now - self._sampleTimes[index] > 0.1) { break; }
+			oldest = index;
+		}
+		double elapsed = self._sampleTimes[newest] - self._sampleTimes[oldest];
+		if (elapsed <= 0.0 || now - self._sampleTimes[newest] > 0.05) { return 0.0; }
+		return (self._sampleOffsets[newest] - self._sampleOffsets[oldest]) / elapsed;
+	}
+
+	/// Starts following a finger or a trackpad; stops any motion.
+	///
+	/// @param now the time in seconds
+	@alloc(none)
+	public void beginDrag(double now) {
+		self._motion = SCROLL_DRAGGING;
+		self._samples = 0;
+		self._sampleNext = 0;
+		self._pull = 0.0;
+		if (self._offset < 0.0 || self._offset > self.maximum) {
+			self._pull = self.unband(self._offset < 0.0 ? self._offset : self._offset - self.maximum);
+		}
+		self.sample(now);
+	}
+
+	/// Moves with the finger: `delta` points of content movement, positive
+	/// toward the end. Past either end the movement meets the feel's
+	/// resistance, or stops for the desktop feel.
+	///
+	/// @param delta points
+	/// @param now the time in seconds
+	@alloc(none)
+	public void dragBy(double delta, double now) {
+		if (self._motion != SCROLL_DRAGGING) { self.beginDrag(now); }
+		self.moveBanded(delta);
+		self.sample(now);
+	}
+
+	/* Adds delta to the unbanded position and shows it through the band. */
+	@alloc(none)
+	private void moveBanded(double delta) {
+		double maximum = self.maximum;
+		double raw = self.unbandedOffset() + delta;
+		if (!self.overscroll) {
+			self._offset = self.clampInside(raw);
+			self._pull = 0.0;
+			return;
+		}
+		if (raw < 0.0) {
+			self._pull = raw;
+			self._offset = self.band(raw);
+		} else if (raw > maximum) {
+			self._pull = raw - maximum;
+			self._offset = maximum + self.band(self._pull);
+		} else {
+			self._pull = 0.0;
+			self._offset = raw;
+		}
+	}
+
+	/// Lets go: past an end the position springs back, otherwise it coasts
+	/// with the drag's velocity.
+	///
+	/// @param now the time in seconds
+	@alloc(none)
+	public void endDrag(double now) { self.fling(self.trackedVelocity(now), now); }
+
+	/// Starts coasting at `velocity`, or springs back when past an end.
+	///
+	/// @param velocity points per second toward the end
+	/// @param now the time in seconds
+	@alloc(none)
+	public void fling(double velocity, double now) {
+		self._pull = 0.0;
+		self._lastTime = now;
+		if (self.isOutside(self._offset)) {
+			self.springBack(velocity);
+			return;
+		}
+		if (Math.absDouble(velocity) < 10.0) {
+			self._motion = SCROLL_IDLE;
+			return;
+		}
+		self._motion = SCROLL_COASTING;
+		self._coastOrigin = self._offset;
+		self._coastVelocity = velocity;
+		self._coastTime = 0.0;
+	}
+
+	@alloc(none)
+	private void springBack(double velocity) {
+		self._spring = Springs.retarget(Springs.at(self._offset), self.clampInside(self._offset));
+		self._spring.velocity = velocity;
+		self._spring.resting = false;
+		self._curve = self._bounceCurve;
+		self._motion = SCROLL_SPRINGING;
+	}
+
+	/// Follows one platform momentum event: `delta` points of movement the
+	/// platform computed after a fling.
+	///
+	/// @param delta points toward the end
+	@alloc(none)
+	public void momentumBy(double delta) {
+		if (self._motion != SCROLL_PLATFORM_MOMENTUM) {
+			self._motion = SCROLL_PLATFORM_MOMENTUM;
+			self._pull = self.isOutside(self._offset) ? self.unband(self._offset < 0.0 ? self._offset : self._offset - self.maximum) : 0.0;
+		}
+		self.moveBanded(delta);
+	}
+
+	/// Ends the platform's momentum: springs back when past an end.
+	///
+	/// @param now the time in seconds
+	@alloc(none)
+	public void endMomentum(double now) {
+		self._pull = 0.0;
+		self._lastTime = now;
+		if (self.isOutside(self._offset)) {
+			self.springBack(0.0);
+		} else {
+			self._motion = SCROLL_IDLE;
+		}
+	}
+
+	/// One wheel movement without phases: a mouse wheel notch or a
+	/// keyboard step. It glides to the new position, adding to a glide
+	/// already under way.
+	///
+	/// @param delta points toward the end
+	/// @param now the time in seconds
+	@alloc(none)
+	public void step(double delta, double now) {
+		double from = self._motion == SCROLL_SPRINGING ? self._spring.target : self._offset;
+		self.animateTo(from + delta, now);
+	}
+
+	/// Advances coasting or springing to `now`.
+	///
+	/// @param now the time in seconds
+	/// @returns true while still moving
+	@alloc(none)
+	public bool update(double now) {
+		double elapsed = now - self._lastTime;
+		self._lastTime = now;
+		if (elapsed < 0.0) { elapsed = 0.0; }
+		if (self._motion == SCROLL_COASTING) {
+			self._coastTime += elapsed;
+			double rate = self.decay();
+			double logRate = Math.logDouble(rate);
+			double factor = Math.powDouble(rate, self._coastTime * 1000.0);
+			double perMilli = self._coastVelocity / 1000.0;
+			self._offset = self._coastOrigin + perMilli * (factor - 1.0) / logRate;
+			double velocity = self._coastVelocity * factor;
+			if (self.isOutside(self._offset)) {
+				if (self.overscroll) {
+					self.springBack(velocity);
+				} else {
+					self._offset = self.clampInside(self._offset);
+					self._motion = SCROLL_IDLE;
+				}
+			} else if (Math.absDouble(velocity) < 10.0) {
+				self._motion = SCROLL_IDLE;
+			}
+			return self.isAnimating;
+		}
+		if (self._motion == SCROLL_SPRINGING) {
+			self._spring = Springs.advance(self._spring, self._curve, elapsed);
+			self._offset = self._spring.position;
+			if (!self.overscroll && self.isOutside(self._offset)) {
+				self._offset = self.clampInside(self._offset);
+				self._spring = Springs.at(self._offset);
+			}
+			if (self._spring.resting) { self._motion = SCROLL_IDLE; }
+			return self.isAnimating;
+		}
+		return false;
+	}
+
+	/// Stops all motion where the position is, inside the content.
+	@alloc(none)
+	public void stop() {
+		self._offset = self.clampInside(self._offset);
+		self._motion = SCROLL_IDLE;
+		self._pull = 0.0;
+		self._spring = Springs.at(self._offset);
+	}
+}

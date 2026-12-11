@@ -5,6 +5,24 @@
   "description": "GitHub's hosted macos-15 runners: every macos.yml job sets BTRC_TEST_RUNNER=macos-hosted (Stage 38, CL-R-36). A hosted runner expects only platform skips (tests for another OS or toolchain) and hardware skips (a device the image lacks, covered by the acceptance Mac); tests/harness/skips.py enforces both. Classified from macOS runs 37110991739 (main, 5b57618) and 37099829848 (stage30/ci-codex-lanes, 379ab93): unit 86 and btrc 3 skips, the corpus, bootstrap and strict-C11 shards none, all of them platform. Unlike the acceptance Mac, a hosted runner has no capability or runtime-probe rule: macos.yml enables developer mode, so a DAP session skip is a defect, ThreadSanitizer starts there, and clang's ASan+UBSan runtime runs. The two hardware rules matched nothing in those runs.",
   "rules": [
     {
+      "id": "drawn-ui-cross-toolchains",
+      "files": [
+        "tests/unit/python/test_ui_drawn_compile.py"
+      ],
+      "reason": "^needs (zig for the MinGW targets|the Android NDK \\(ANDROID_NDK_HOME\\)|javac and an Android platform \\(ANDROID_HOME\\)|a host C compiler)$",
+      "category": "platform",
+      "gating": {
+        "tools": [
+          "zig",
+          "ANDROID_NDK_HOME",
+          "javac",
+          "ANDROID_HOME"
+        ]
+      },
+      "covered_by": [],
+      "note": "Windows and Android cannot run here: their drawn accessibility and text input compile with zig's MinGW targets, the NDK and the build's javac flags, and the UI Automation mapping runs on the host."
+    },
+    {
       "id": "fskit-extension-signing",
       "files": [
         "tests/unit/python/test_native_fskit.py"
@@ -561,7 +579,9 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance_ios.py",
         "tests/unit/python/test_native_ui_ios_programs.py",
-        "tests/unit/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_stdlib_ios_programs.py",
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",
@@ -683,6 +703,7 @@
       "files": [
         "tests/unit/python/test_first_party_wayland_window.py",
         "tests/unit/python/test_gui_shared_frame_view.py",
+        "tests/unit/python/test_ui_drawn_wayland.py",
         "tests/unit/python/test_wayland_*.py"
       ],
       "reason": "^(headless GUI sessions are Linux-only|requires Linux and the explicitly built native header reader|the native Wayland (client|transport) requires Linux|requires Linux Wayland client and compositor|the independent physical keyboard oracle requires the host xkbcommon SDK|requires the desktop's AT-SPI client library, bus launcher, and gdbus|requires Linux ELF and empty-root tools)$",
@@ -895,13 +916,15 @@
         "tests/unit/python/test_media_dsp_parity.py",
         "tests/unit/python/test_native_ui_material_web.py",
         "tests/unit/python/test_native_ui_theme_appearance_web.py",
-        "tests/unit/python/test_ui_surface_web.py"
+        "tests/unit/python/test_ui_surface_web.py",
+        "tests/unit/python/test_ui_web_accessibility.py"
       ],
       "nodes": [
         "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
-        "tests/unit/python/test_ui_surface_web.py::*"
+        "tests/unit/python/test_ui_surface_web.py::*",
+        "tests/unit/python/test_ui_web_accessibility.py::*"
       ],
       "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
       "category": "platform",

@@ -1,0 +1,77 @@
+//! MCP over the same-user `LocalApplicationChannel` socket, so an agent
+//! can drive a running application. Each channel request carries one
+//! JSON-RPC message as UTF-8 and its response carries the reply; a
+//! notification gets an empty response.
+//!
+//! The server side is polled from the application's own event loop, on the
+//! thread that owns the document, so tool calls never race the UI.
+//! `MCPChannelClient.call` is the synchronous other end, for tests and
+//! for a small bridge that relays standard input to a running app.
+
+import Library.Core.Bytes;
+import Library.Core.Data.JSON;
+import Library.Interop.MCP.JSONRPC;
+import Library.Interop.MCP.MCPServer;
+import Library.Net.IPC.LocalApplicationChannel;
+
+/// Serves an `MCPServer` on a local channel socket.
+class MCPChannelServer {
+	/// The MCP server requests go to.
+	public MCPServer server;
+	private LocalApplicationChannelServer _channel;
+
+	private MCPChannelServer(MCPServer server, LocalApplicationChannelServer channel) {
+		self.server = server;
+		self._channel = channel;
+	}
+
+	/// Opens the socket at `path`. Its parent directory must belong to this
+	/// user with no access for others.
+	///
+	/// @param server the MCP server
+	/// @param path the socket's absolute path
+	/// @returns the open server, or null when the socket could not be opened
+	class MCPChannelServer? open(MCPServer server, string path) {
+		var opened = LocalApplicationChannelServer.open(path, LocalApplicationChannelConfiguration.standard());
+		var channel = opened.server;
+		if (channel == null) { return null; }
+		return MCPChannelServer(server, channel);
+	}
+
+	/// Moves pending bytes and answers at most one request. Call it from
+	/// the event loop each frame or tick, and keep calling it after a
+	/// request so the reply gets written.
+	///
+	/// @returns true when it answered a request
+	public bool poll() {
+		var polled = self._channel.poll();
+		var request = polled.request;
+		if (!polled.ready() || request == null) { return false; }
+		string reply = self.server.handleText(request.payload().toStringLossy());
+		self._channel.respond(request, Bytes.fromString(reply));
+		return true;
+	}
+
+	/// Closes the socket and removes it.
+	public void close() { self._channel.close(); }
+}
+
+/// The client end of an MCP channel socket.
+class MCPChannelClient {
+	/// Sends one message and waits for the reply.
+	///
+	/// @param path the socket's absolute path
+	/// @param message a JSON-RPC message
+	/// @param timeoutMilliseconds how long to wait in all
+	/// @returns the reply; a JSON-RPC error with a null id when the channel failed; JSON null for a notification
+	class JSONValue call(string path, JSONValue message, int timeoutMilliseconds = 10000) {
+		var result = LocalApplicationChannelClient.request(path, Bytes.fromString(message.stringify()), LocalApplicationChannelConfiguration.standard(), timeoutMilliseconds);
+		var response = result.response;
+		if (!result.completed() || response == null) { return JSONRPC.error(JSONValue.makeNull(), JSONRPC_INTERNAL_ERROR, f"the channel request failed ({result.nativeError})"); }
+		string text = response.toStringLossy();
+		if (text.isEmpty()) { return JSONValue.makeNull(); }
+		var reply = JSONValue.parse(text);
+		if (reply.isError()) { return JSONRPC.error(JSONValue.makeNull(), JSONRPC_PARSE_ERROR, "the reply is not JSON"); }
+		return reply;
+	}
+}

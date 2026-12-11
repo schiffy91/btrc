@@ -1,6 +1,7 @@
 /* The dispatcher (Shim/ShimDispatch.c) against a fake linked-in toolkit and
  * the modules ToolkitModule.c builds, found through BTRC_UI_TOOLKIT_PATH.
- * Run as `ToolkitDispatch choose` or `ToolkitDispatch init`. */
+ * Run as `ToolkitDispatch choose`, `ToolkitDispatch first` or
+ * `ToolkitDispatch init`. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +19,7 @@ const BtrcShimToolkit btrcShimBuiltinToolkit = {
 	.canvas = &fakeCanvas,
 	.material = NULL,
 	.sharedFrame = &fakeSharedFrame,
+	.accessibility = NULL,
 };
 
 static int failures = 0;
@@ -65,6 +67,16 @@ static int choose(void) {
 	expect(btrcShimFrameCreate(1u) == NULL && strcmp(btrcShimFrameTransport(), "") == 0, "an absent shared frame family creates nothing");
 	expect(btrcShimMaterialLimitation() == NULL, "a present family forwards");
 	puts("PASS: absent optional families answer null, false or empty");
+	expect(btrcShimToolkitHas("accessibility") && btrcShimAccessibilityPlatformName() == NULL, "the good module's accessibility forwards");
+	return failures == 0 ? 0 : 1;
+}
+
+static int first(void) {
+	expect(btrcShimToolkitUse("first"), "a table from the first ABI 1 release is chosen");
+	expect(btrcShimWindowId(NULL) == 42u && btrcShimToolkitHas("material"), "its families serve calls");
+	expect(!btrcShimToolkitHas("accessibility"), "a family appended after it is absent");
+	expect(strcmp(btrcShimAccessibilityPlatformName(), "none") == 0 && !btrcShimAccessibilityCommit(NULL, 1u) && btrcShimAccessibilityKeyAt(NULL, 1u, 0.0, 0.0) == -1LL && !btrcShimWindowDeliverText(NULL, "a"), "absent accessibility publishes nothing and refuses input");
+	puts("PASS: a table from before a family was appended lacks only that family");
 	return failures == 0 ? 0 : 1;
 }
 
@@ -80,7 +92,8 @@ static int initialize(void) {
 
 int main(int argc, char** argv) {
 	if (argc == 2 && strcmp(argv[1], "choose") == 0) { return choose(); }
+	if (argc == 2 && strcmp(argv[1], "first") == 0) { return first(); }
 	if (argc == 2 && strcmp(argv[1], "init") == 0) { return initialize(); }
-	fprintf(stderr, "usage: ToolkitDispatch choose|init\n");
+	fprintf(stderr, "usage: ToolkitDispatch choose|first|init\n");
 	return 2;
 }

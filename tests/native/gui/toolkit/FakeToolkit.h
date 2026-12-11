@@ -17,6 +17,7 @@ BTRC_SHIM_SURFACE(FAKE_FUNCTION, FAKE_VOID_FUNCTION)
 BTRC_SHIM_CANVAS(FAKE_FUNCTION, FAKE_VOID_FUNCTION)
 BTRC_SHIM_MATERIAL(FAKE_FUNCTION, FAKE_VOID_FUNCTION)
 BTRC_SHIM_SHARED_FRAME(FAKE_FUNCTION, FAKE_VOID_FUNCTION)
+BTRC_SHIM_ACCESSIBILITY(FAKE_FUNCTION, FAKE_VOID_FUNCTION)
 
 #define FAKE_ENTRY(type, function, member, parameters, arguments) .member = fake_##member,
 #define FAKE_VOID_ENTRY(function, member, parameters, arguments) .member = fake_##member,
@@ -26,4 +27,5 @@ static BtrcShimSurfaceFamily fakeSurface = {.size = sizeof(BtrcShimSurfaceFamily
 static BtrcShimCanvasFamily fakeCanvas = {.size = sizeof(BtrcShimCanvasFamily), BTRC_SHIM_CANVAS(FAKE_ENTRY, FAKE_VOID_ENTRY)};
 static BtrcShimMaterialFamily fakeMaterial = {.size = sizeof(BtrcShimMaterialFamily), BTRC_SHIM_MATERIAL(FAKE_ENTRY, FAKE_VOID_ENTRY)};
 static BtrcShimSharedFrameFamily fakeSharedFrame = {.size = sizeof(BtrcShimSharedFrameFamily), BTRC_SHIM_SHARED_FRAME(FAKE_ENTRY, FAKE_VOID_ENTRY)};
+static BtrcShimAccessibilityFamily fakeAccessibility = {.size = sizeof(BtrcShimAccessibilityFamily), BTRC_SHIM_ACCESSIBILITY(FAKE_ENTRY, FAKE_VOID_ENTRY)};
 #endif

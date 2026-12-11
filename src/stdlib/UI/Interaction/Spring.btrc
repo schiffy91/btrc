@@ -1,0 +1,263 @@
+//! Damped springs that move a value toward a target.
+//!
+//! A spring is advanced with the exact solution of the damped harmonic
+//! oscillator, not by integrating small steps, so the value after one step
+//! of 1/30 s is the value after two steps of 1/60 s: the motion does not
+//! depend on the frame rate. When the value is within `restDistance` of the
+//! target and slower than `restSpeed`, it is set to the target and the
+//! velocity to zero, so a spring stops exactly at rest.
+//!
+//! `SpringValue` is a plain value for code that keeps many springs in flat
+//! arrays; `Spring` wraps one for code that animates a single number.
+//!
+//! @example
+//!     import Library.UI.Interaction.Spring;
+//!
+//!     var spring = Spring(0.0, SpringCurves.smooth());
+//!     spring.target = 100.0;
+//!     for (int frame = 0; frame < 240 && !spring.isResting; frame++) { spring.advance(1.0 / 120.0); }
+//!     if (!spring.isResting || spring.value != 100.0) { return 1; }
+
+import Library.Core.Math;
+
+/// How a spring moves: its stiffness and damping for a unit mass.
+struct SpringCurve {
+	/// The force per unit of distance from the target.
+	double stiffness;
+	/// The force per unit of velocity that slows the spring.
+	double damping;
+	/// The distance from the target below which the spring may stop.
+	double restDistance;
+	/// The speed below which the spring may stop.
+	double restSpeed;
+};
+
+/// The state of one spring: where it is, how fast it moves and where it is
+/// going.
+struct SpringValue {
+	/// The current value.
+	double position;
+	/// The current velocity in units per second.
+	double velocity;
+	/// The value the spring moves toward.
+	double target;
+	/// Whether the spring is at its target with no velocity.
+	bool resting;
+};
+
+/// Builds spring curves. Every member is static and allocates nothing.
+class SpringCurves {
+	/// A curve from how long one oscillation takes and how strongly it is
+	/// damped, the way designers describe springs.
+	///
+	/// @param response the period of the undamped oscillation in seconds
+	/// @param dampingRatio 1 settles fastest without overshoot, below 1
+	/// bounces, above 1 creeps
+	/// @param restDistance the distance at which the spring stops
+	/// @returns the curve
+	@alloc(none)
+	class SpringCurve of(double response, double dampingRatio, double restDistance = 0.001) {
+		double period = response > 0.0001 ? response : 0.0001;
+		double angular = Math.TAUDouble() / period;
+		SpringCurve curve;
+		curve.stiffness = angular * angular;
+		curve.damping = 2.0 * (dampingRatio > 0.0 ? dampingRatio : 0.0) * angular;
+		curve.restDistance = restDistance > 0.0 ? restDistance : 0.000001;
+		curve.restSpeed = curve.restDistance * 10.0;
+		return curve;
+	}
+
+	/// No overshoot, about a third of a second: layout changes and most
+	/// transitions.
+	///
+	/// @returns the curve
+	@alloc(none)
+	class SpringCurve smooth() { return SpringCurves.of(0.35, 1.0); }
+
+	/// Quick and without overshoot: small movements such as focus rings.
+	///
+	/// @returns the curve
+	@alloc(none)
+	class SpringCurve snappy() { return SpringCurves.of(0.2, 1.0); }
+
+	/// A visible overshoot: playful motion and drops.
+	///
+	/// @returns the curve
+	@alloc(none)
+	class SpringCurve bouncy() { return SpringCurves.of(0.5, 0.6); }
+
+	/// The damping ratio of a curve: 1 is critical damping.
+	///
+	/// @param curve the curve
+	/// @returns damping over twice the square root of stiffness
+	@alloc(none)
+	class double dampingRatio(SpringCurve curve) {
+		double root = Math.sqrtDouble(curve.stiffness);
+		return root > 0.0 ? curve.damping / (2.0 * root) : 1.0;
+	}
+}
+
+/// Advances spring values. Every member is static and allocates nothing.
+class Springs {
+	/// A spring resting at `position`.
+	///
+	/// @param position the value and the target
+	/// @returns the spring value
+	@alloc(none)
+	class SpringValue at(double position) {
+		SpringValue value;
+		value.position = position;
+		value.velocity = 0.0;
+		value.target = position;
+		value.resting = true;
+		return value;
+	}
+
+	/// The same spring heading for a new target, keeping its position and
+	/// velocity.
+	///
+	/// @param value the spring
+	/// @param target the new target
+	/// @returns the retargeted spring
+	@alloc(none)
+	class SpringValue retarget(SpringValue value, double target) {
+		SpringValue next = value;
+		next.target = target;
+		next.resting = next.position == target && next.velocity == 0.0;
+		return next;
+	}
+
+	/// The spring after `seconds`, from the exact solution of its motion.
+	///
+	/// @param value the spring now
+	/// @param curve its stiffness and damping
+	/// @param seconds the time to advance; 0 or less changes nothing
+	/// @returns the spring later, at rest on its target once it settles
+	@alloc(none)
+	class SpringValue advance(SpringValue value, SpringCurve curve, double seconds) {
+		if (value.resting || seconds <= 0.0) { return value; }
+		double offset = value.position - value.target;
+		double speed = value.velocity;
+		double omega = Math.sqrtDouble(curve.stiffness > 0.0 ? curve.stiffness : 0.0);
+		double nextOffset = 0.0;
+		double nextSpeed = 0.0;
+		if (omega <= 0.0) {
+			nextOffset = offset + speed * seconds;
+			nextSpeed = speed;
+		} else {
+			double ratio = curve.damping / (2.0 * omega);
+			if (ratio < 0.999999) {
+				double damped = omega * Math.sqrtDouble(1.0 - ratio * ratio);
+				double decay = Math.expDouble(-ratio * omega * seconds);
+				double cosine = Math.cosDouble(damped * seconds);
+				double sine = Math.sinDouble(damped * seconds);
+				double b = (speed + ratio * omega * offset) / damped;
+				nextOffset = decay * (offset * cosine + b * sine);
+				nextSpeed = decay * ((b * damped - ratio * omega * offset) * cosine - (offset * damped + ratio * omega * b) * sine);
+			} else if (ratio <= 1.000001) {
+				double decay = Math.expDouble(-omega * seconds);
+				double b = speed + omega * offset;
+				nextOffset = decay * (offset + b * seconds);
+				nextSpeed = decay * (speed - omega * b * seconds);
+			} else {
+				double root = Math.sqrtDouble(ratio * ratio - 1.0);
+				double fast = -omega * (ratio + root);
+				double slow = -omega * (ratio - root);
+				double fastPart = (speed - slow * offset) / (fast - slow);
+				double slowPart = offset - fastPart;
+				double fastDecay = Math.expDouble(fast * seconds);
+				double slowDecay = Math.expDouble(slow * seconds);
+				nextOffset = slowPart * slowDecay + fastPart * fastDecay;
+				nextSpeed = slow * slowPart * slowDecay + fast * fastPart * fastDecay;
+			}
+		}
+		SpringValue next = value;
+		if (Math.absDouble(nextOffset) <= curve.restDistance && Math.absDouble(nextSpeed) <= curve.restSpeed) {
+			next.position = value.target;
+			next.velocity = 0.0;
+			next.resting = true;
+			return next;
+		}
+		next.position = value.target + nextOffset;
+		next.velocity = nextSpeed;
+		next.resting = false;
+		return next;
+	}
+
+	/// The spring moved straight to its target and stopped, as reduced
+	/// motion asks.
+	///
+	/// @param value the spring
+	/// @returns the spring at rest on its target
+	@alloc(none)
+	class SpringValue settle(SpringValue value) { return Springs.at(value.target); }
+}
+
+/// One animated number.
+class Spring {
+	private SpringValue _value;
+	/// How the spring moves.
+	public SpringCurve curve;
+
+	/// A spring resting at `position`.
+	///
+	/// @param position the starting value
+	/// @param curve how it moves
+	public Spring(double position, SpringCurve curve) {
+		self._value = Springs.at(position);
+		self.curve = curve;
+	}
+
+	/// The current value.
+	public double value {
+		get { return self._value.position; }
+	}
+
+	/// The current velocity in units per second.
+	public double velocity {
+		get { return self._value.velocity; }
+	}
+
+	/// The value the spring moves toward; setting it keeps the current
+	/// position and velocity.
+	public double target {
+		get { return self._value.target; }
+		set { self._value = Springs.retarget(self._value, value); }
+	}
+
+	/// Whether the spring has stopped on its target.
+	public bool isResting {
+		get { return self._value.resting; }
+	}
+
+	/// Moves the spring to `position` at rest, with no animation.
+	///
+	/// @param position the new value and target
+	@alloc(none)
+	public void jump(double position) { self._value = Springs.at(position); }
+
+	/// Gives the spring a velocity, as a fling does.
+	///
+	/// @param velocity units per second
+	@alloc(none)
+	public void push(double velocity) {
+		self._value.velocity = velocity;
+		self._value.resting = velocity == 0.0 && self._value.position == self._value.target;
+	}
+
+	/// Advances the spring.
+	///
+	/// @param seconds the time since the last advance
+	/// @returns true while the spring is still moving
+	@alloc(none)
+	public bool advance(double seconds) {
+		self._value = Springs.advance(self._value, self.curve, seconds);
+		return !self._value.resting;
+	}
+
+	/// The spring's state as a plain value.
+	///
+	/// @returns a copy of the state
+	@alloc(none)
+	public SpringValue state() { return self._value; }
+}

@@ -5,6 +5,24 @@
   "description": "windows.yml's native pytest steps (artifact storage and reparse portability, the Windows compatibility seams, and the bootstrap harness), each writing its own build/skip-report-windows-*.json and gated on it. Classified from Windows run 36898564289 on cf28fe7 (2026-10-01), whose one recorded skip was the POSIX process-group case, and from each selected file's os.name skip conditions. Its macOS coverage names macos-hosted, the runner macos.yml reports as since Stage 38 (CL-R-36), so every claim is checked against hosted reports on each push; the acceptance Mac runs a superset.",
   "rules": [
     {
+      "id": "drawn-ui-cross-toolchains",
+      "files": [
+        "tests/unit/python/test_ui_drawn_compile.py"
+      ],
+      "reason": "^needs (zig for the MinGW targets|the Android NDK \\(ANDROID_NDK_HOME\\)|javac and an Android platform \\(ANDROID_HOME\\)|a host C compiler)$",
+      "category": "missing-sdk",
+      "gating": {
+        "tools": [
+          "zig",
+          "ANDROID_NDK_HOME",
+          "javac",
+          "ANDROID_HOME"
+        ]
+      },
+      "covered_by": [],
+      "note": "Windows and Android cannot run here: their drawn accessibility and text input compile with zig's MinGW targets, the NDK and the build's javac flags, and the UI Automation mapping runs on the host."
+    },
+    {
       "id": "posix-filesystem-queue",
       "files": ["tests/unit/python/test_userspace_filesystem_runtime.py"],
       "reason": "^the POSIX queue harness uses poll and pthreads$",
@@ -264,7 +282,9 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance_ios.py",
         "tests/unit/python/test_native_ui_ios_programs.py",
-        "tests/unit/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_stdlib_ios_programs.py",
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",

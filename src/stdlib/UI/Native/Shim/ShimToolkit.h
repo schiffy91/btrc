@@ -26,13 +26,17 @@
  * it provides unavailable: its creators answer null and its queries answer
  * zero, false or an empty string, so the views built on it report that they
  * are not available (the design's Unavailable fallback). A present optional
- * family must set every member. Later versions only append members and
- * families, so a provider built against an older version keeps working.
+ * family must set every member. Later versions only append families, never
+ * members to a family, so a provider built against an older version keeps
+ * working: its table ends before the families appended since, and the
+ * dispatcher reads those as absent. A provider sets `size` to
+ * sizeof(BtrcShimToolkit) as its header had it.
  *
  * Each list is an X-macro: F(return type, function, member, parameters,
  * arguments) for a function that returns a value and V(function, member,
  * parameters, arguments) for one that returns nothing. */
 #include <stdbool.h>
+#include <stddef.h>
 #include "Shim.h"
 #include "ShimControls.h"
 #include "ShimSurface.h"
@@ -40,6 +44,7 @@
 #include "Material.h"
 #include "SharedFrame.h"
 #include "Menu.h"
+#include "ShimAccessibility.h"
 
 #define BTRC_SHIM_TOOLKIT_ABI 1u
 
@@ -235,6 +240,42 @@
 	F(int, btrcShimFrameWidth, frameWidth, (BtrcShimControl* control), (control)) \
 	F(int, btrcShimFrameHeight, frameHeight, (BtrcShimControl* control), (control))
 
+/* Accessibility and text input of views that draw their own elements
+ * (ShimAccessibility.h): the elements are handed over per view and
+ * published to the platform's accessibility API, assistive actions come
+ * back as BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION, and the test drivers run
+ * the input-method path. ShimAccessibility.c implements the element store
+ * over a toolkit's publishing hooks, and a toolkit may build it in.
+ * Optional; appended to ABI 1. */
+#define BTRC_SHIM_ACCESSIBILITY(F, V) \
+	V(btrcShimAccessibilityBegin, accessibilityBegin, (BtrcShimWindow* window, unsigned int view, float x, float y, float width, float height), (window, view, x, y, width, height)) \
+	V(btrcShimAccessibilityAdd, accessibilityAdd, (BtrcShimWindow* window, unsigned int view, long long key, long long parent, int role, const char* label, const char* value, const char* hint, float x, float y, float width, float height, unsigned int state, double minimum, double maximum, double current), (window, view, key, parent, role, label, value, hint, x, y, width, height, state, minimum, maximum, current)) \
+	F(bool, btrcShimAccessibilityCommit, accessibilityCommit, (BtrcShimWindow* window, unsigned int view), (window, view)) \
+	V(btrcShimAccessibilityAnnounce, accessibilityAnnounce, (BtrcShimWindow* window, const char* text, bool assertive), (window, text, assertive)) \
+	V(btrcShimAccessibilityRemove, accessibilityRemove, (BtrcShimWindow* window, unsigned int view), (window, view)) \
+	F(const char*, btrcShimAccessibilityPlatformName, accessibilityPlatformName, (void), ()) \
+	F(int, btrcShimAccessibilityExposedCount, accessibilityExposedCount, (BtrcShimWindow* window, unsigned int view), (window, view)) \
+	F(bool, btrcShimAccessibilityRead, accessibilityRead, (BtrcShimWindow* window, unsigned int view, int index), (window, view, index)) \
+	F(const char*, btrcShimAccessibilityReadRole, accessibilityReadRole, (void), ()) \
+	F(const char*, btrcShimAccessibilityReadSubrole, accessibilityReadSubrole, (void), ()) \
+	F(const char*, btrcShimAccessibilityReadLabel, accessibilityReadLabel, (void), ()) \
+	F(const char*, btrcShimAccessibilityReadValue, accessibilityReadValue, (void), ()) \
+	F(int, btrcShimAccessibilityReadDepth, accessibilityReadDepth, (void), ()) \
+	F(bool, btrcShimAccessibilityReadEnabled, accessibilityReadEnabled, (void), ()) \
+	F(bool, btrcShimAccessibilityReadFocused, accessibilityReadFocused, (void), ()) \
+	F(double, btrcShimAccessibilityReadX, accessibilityReadX, (void), ()) \
+	F(double, btrcShimAccessibilityReadY, accessibilityReadY, (void), ()) \
+	F(double, btrcShimAccessibilityReadWidth, accessibilityReadWidth, (void), ()) \
+	F(double, btrcShimAccessibilityReadHeight, accessibilityReadHeight, (void), ()) \
+	F(bool, btrcShimAccessibilityPerform, accessibilityPerform, (BtrcShimWindow* window, unsigned int view, int index, int action), (window, view, index, action)) \
+	F(long long, btrcShimAccessibilityKeyAt, accessibilityKeyAt, (BtrcShimWindow* window, unsigned int view, double x, double y), (window, view, x, y)) \
+	F(bool, btrcShimWindowDeliverText, windowDeliverText, (BtrcShimWindow* window, const char* text), (window, text)) \
+	F(bool, btrcShimWindowDeliverComposition, windowDeliverComposition, (BtrcShimWindow* window, const char* text, int start, int length), (window, text, start, length)) \
+	F(bool, btrcShimWindowDeliverCommand, windowDeliverCommand, (BtrcShimWindow* window, const char* name), (window, name)) \
+	F(bool, btrcShimWindowDeliverKey, windowDeliverKey, (BtrcShimWindow* window, const char* characters, int keyCode), (window, characters, keyCode)) \
+	F(double, btrcShimWindowTextInputCaret, windowTextInputCaret, (BtrcShimWindow* window, int component), (window, component)) \
+	F(const char*, btrcShimTextInputPlatformName, textInputPlatformName, (void), ())
+
 #define BTRC_SHIM_MEMBER(type, function, member, parameters, arguments) type (*member) parameters;
 #define BTRC_SHIM_VOID_MEMBER(function, member, parameters, arguments) void (*member) parameters;
 
@@ -268,6 +309,11 @@ typedef struct BtrcShimSharedFrameFamily {
 	BTRC_SHIM_SHARED_FRAME(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
 } BtrcShimSharedFrameFamily;
 
+typedef struct BtrcShimAccessibilityFamily {
+	unsigned int size;
+	BTRC_SHIM_ACCESSIBILITY(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimAccessibilityFamily;
+
 /* One toolkit. */
 typedef struct BtrcShimToolkit {
 	/* sizeof(BtrcShimToolkit) as the provider was built. */
@@ -290,7 +336,12 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimCanvasFamily* canvas;
 	const BtrcShimMaterialFamily* material;
 	const BtrcShimSharedFrameFamily* sharedFrame;
+	/* Appended to ABI 1: absent from a table that ends before it. */
+	const BtrcShimAccessibilityFamily* accessibility;
 } BtrcShimToolkit;
+
+/* The size of the first ABI 1 table, the smallest the dispatcher takes. */
+#define BTRC_SHIM_TOOLKIT_FIRST_SIZE offsetof(BtrcShimToolkit, accessibility)
 
 /* What a toolkit module exports. */
 typedef const BtrcShimToolkit* (*BtrcShimToolkitEntryFn)(unsigned int abiVersion);

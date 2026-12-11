@@ -126,6 +126,30 @@ void scrollClipAndHitTesting() {
 	print("PASS: scroll offsets, clipping and hit testing");
 }
 
+void rightToLeftAndScrollMinimum() {
+	var arena = UILayoutArena(16);
+	var tile = UILayoutStyle().withSize(UISizing.fixed(20.0f), UISizing.fixed(10.0f));
+	arena.rightToLeft = true;
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row().withSize(UISizing.fixed(100.0f), UISizing.fixed(20.0f)).withPaddingSides(5.0f, 0.0f, 0.0f, 0.0f).withGap(4.0f));
+	arena.leaf(UIIds.of("first"), tile);
+	arena.leaf(UIIds.of("second"), tile);
+	arena.close();
+	arena.endFrame();
+	expectBox(arena, "first", 75.0f, 0.0f, 20.0f, 10.0f);
+	expectBox(arena, "second", 51.0f, 0.0f, 20.0f, 10.0f);
+	arena.rightToLeft = false;
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("outer"), UILayoutStyle.row().withSize(UISizing.fixed(60.0f), UISizing.fixed(20.0f)));
+	arena.open(UIIds.of("scroller"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow()).withClip(true, false));
+	arena.leaf(UIIds.of("wide"), UILayoutStyle().withSize(UISizing.fixed(200.0f), UISizing.fixed(10.0f)));
+	arena.close();
+	arena.close();
+	arena.endFrame();
+	expectBox(arena, "scroller", 0.0f, 0.0f, 60.0f, 20.0f);
+	print("PASS: right to left placement and a scrolling element's minimum");
+}
+
 void transitions() {
 	var arena = UILayoutArena(16);
 	var tile = UILayoutStyle().withSize(UISizing.fixed(10.0f), UISizing.fixed(10.0f));
@@ -200,6 +224,7 @@ int main() {
 	aspectRatioAndAlignment();
 	textWrapping();
 	scrollClipAndHitTesting();
+	rightToLeftAndScrollMinimum();
 	transitions();
 	identitiesAndGrowth();
 	return 0;

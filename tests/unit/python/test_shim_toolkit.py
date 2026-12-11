@@ -30,10 +30,32 @@ FAMILIES = {
     "CANVAS": ("Canvas2D.h",),
     "MATERIAL": ("Material.h",),
     "SHARED_FRAME": ("SharedFrame.h",),
+    "ACCESSIBILITY": ("ShimAccessibility.h",),
 }
-OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME")
+OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY")
 # Shim/Menu.c builds menus the same way for every toolkit.
 GENERIC = {"btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuDestroy"}
+# ShimAccessibility.h's helpers, which no toolkit table carries: the element
+# store's own functions and the hooks it calls in the toolkit it is built into.
+ACCESSIBILITY_HELPERS = {
+    "btrcShimAccessibleViews",
+    "btrcShimAccessibleViewOf",
+    "btrcShimAccessibleNode",
+    "btrcShimAccessibleHit",
+    "btrcShimAccessibilityRequest",
+    "btrcShimAccessibilityForget",
+    "btrcShimAccessibleCopy",
+    "btrcShimTextBytes",
+    "btrcShimTextCharacters",
+    "btrcShimAccessibleTakes",
+    "btrcShimAccessibilityPublished",
+    "btrcShimAccessibilitySpeak",
+    "btrcShimAccessibilityPushAction",
+    "btrcShimAccessibilityPlatformCount",
+    "btrcShimAccessibilityPlatformRead",
+    "btrcShimAccessibilityPlatformPerform",
+    "btrcShimAccessibilityPlatformKeyAt",
+}
 # The directories whose sources make up a linked-in toolkit.
 LINKED_IN = (NATIVE / "Linux/Wayland", NATIVE / "Windows")
 
@@ -73,7 +95,12 @@ def listed(family: str) -> list[tuple[str, str]]:
 
 def test_lists_name_every_toolkit_function_of_the_headers():
     for family, headers in FAMILIES.items():
-        expected = [name for header in headers for name in declared(SHIM / header) if name not in GENERIC]
+        expected = [
+            name
+            for header in headers
+            for name in declared(SHIM / header)
+            if name not in GENERIC and name not in ACCESSIBILITY_HELPERS
+        ]
         assert [function for function, _ in listed(family)] == expected, family
 
 
@@ -141,6 +168,7 @@ def dispatcher(tmp_path_factory):
         ("refuses", "refuses", 3),
         ("notable", "notable", 4),
         ("short", "short", 5),
+        ("first", "first", 6),
         ("renamed", "good", 0),
     )
     for file, name, variant in variants:
@@ -186,6 +214,12 @@ def test_dispatcher_loads_checks_and_chooses_modules(dispatcher):
         "PASS: a module is loaded, chosen once, and serves every call",
         "PASS: absent optional families answer null, false or empty",
     ]
+
+
+def test_dispatcher_takes_a_table_from_before_a_family_was_appended(dispatcher):
+    result = run(dispatcher, "first", str(dispatcher.parent))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PASS: a table from before a family was appended lacks only that family"]
 
 
 def test_dispatcher_init_takes_the_linked_in_toolkit(dispatcher):

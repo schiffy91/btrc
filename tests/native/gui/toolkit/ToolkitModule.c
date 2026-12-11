@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "FakeToolkit.h"
 
-enum { MODULE_GOOD, MODULE_UNSET_MEMBER, MODULE_OLD_ABI, MODULE_REFUSES, MODULE_NO_TABLE, MODULE_SHORT_FAMILY };
+enum { MODULE_GOOD, MODULE_UNSET_MEMBER, MODULE_OLD_ABI, MODULE_REFUSES, MODULE_NO_TABLE, MODULE_SHORT_FAMILY, MODULE_FIRST_TABLE };
 
 static unsigned int moduleWindowId(BtrcShimWindow* window) {
 	(void)window;
@@ -29,6 +29,7 @@ static BtrcShimToolkit table = {
 	.canvas = NULL,
 	.material = &fakeMaterial,
 	.sharedFrame = NULL,
+	.accessibility = &fakeAccessibility,
 };
 
 BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion);
@@ -39,5 +40,8 @@ BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned in
 	if (MODULE_VARIANT == MODULE_UNSET_MEMBER) { fakeControls.buttonSetTitle = NULL; }
 	if (MODULE_VARIANT == MODULE_OLD_ABI) { table.abiVersion = BTRC_SHIM_TOOLKIT_ABI + 1u; }
 	if (MODULE_VARIANT == MODULE_SHORT_FAMILY) { fakeMaterial.size = sizeof(unsigned int); }
+	/* A provider built before accessibility was appended: its table ends
+	 * there, and what lies past its end is not its own. */
+	if (MODULE_VARIANT == MODULE_FIRST_TABLE) { table.size = (unsigned int)BTRC_SHIM_TOOLKIT_FIRST_SIZE; }
 	return &table;
 }

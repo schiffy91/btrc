@@ -160,6 +160,7 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	private IUISurfaceInput? _input = null;
 	private UILayoutArena _layout;
 	private UIRenderCommandBuffer _commands;
+	private float _width = 0.0f;
 	private UIFontSet _fonts;
 	private UIGPURenderer? _renderer = null;
 	private IWindow? _window = null;
@@ -347,6 +348,14 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 		}
 	}
 
+	/// Whether the surface reads right to left. The content builds and
+	/// handles input in left-to-right coordinates, where leading is left;
+	/// the surface mirrors every recorded command and native view across
+	/// its width, and mirrors pointer and scroll positions (and horizontal
+	/// scroll deltas) back before routing them. Glyphs and images are
+	/// placed mirrored but drawn unflipped.
+	public bool mirrored = false;
+
 	/// Builds, solves and records one frame at a size, and places the
 	/// native views, without drawing. A display frame calls this; tests,
 	/// audits and benchmarks call it directly.
@@ -366,6 +375,7 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 			self._layout.textCache().clear();
 		}
 		self._dirty = false;
+		self._width = width;
 		self._layout.beginFrame(width, height);
 		ReactiveScope.pushWithId(self._observer, self);
 		try {
@@ -376,6 +386,7 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 		self._layout.endFrame();
 		self._commands.reset();
 		self._content.record(self._layout, self._commands);
+		if (self.mirrored) { self._commands.mirror(width); }
 		self._commands.sortByZ();
 		self.placeChildren();
 		self.builds++;
@@ -387,6 +398,7 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 			bool visible = element >= 0;
 			if (visible) {
 				var box = self._layout.box(element);
+				if (self.mirrored) { box = BoundingBoxes.of(self._width - box.x - box.width, box.y, box.width, box.height); }
 				if (!placement.placed || !BoundingBoxes.same(box, placement.box)) {
 					placement.child.arrange(self._originX + (double)box.x, self._originY + (double)box.y, (double)box.width, (double)box.height);
 					placement.box = box;
@@ -476,11 +488,12 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	public bool pointer(AppPointerEvent event) {
 		var input = self._input;
 		if (input == null || self._closed) { return false; }
+		var routed = self.mirrored ? AppPointerEvent(event.action, event.button, (double)self._width - event.logicalX, event.logicalY, event.modifiers, event.clickCount, event.timestampNs, event.isDirectTouch) : event;
 		var target = self._captured;
-		if (UIIds.isNone(target)) { target = self._layout.hitTest((float)event.logicalX, (float)event.logicalY); }
-		if (event.action == APP_POINTER_PRESSED) { self._captured = target; }
-		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) { self._captured = UIIds.none(); }
-		return input.pointer(target, event);
+		if (UIIds.isNone(target)) { target = self._layout.hitTest((float)routed.logicalX, (float)routed.logicalY); }
+		if (routed.action == APP_POINTER_PRESSED) { self._captured = target; }
+		if (routed.action == APP_POINTER_RELEASED || routed.action == APP_POINTER_CANCELLED) { self._captured = UIIds.none(); }
+		return input.pointer(target, routed);
 	}
 
 	/// Routes a scroll event to the element under the pointer.
@@ -490,7 +503,8 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	public bool scroll(AppScrollEvent event) {
 		var input = self._input;
 		if (input == null || self._closed) { return false; }
-		return input.scroll(self._layout.hitTest((float)event.logicalX, (float)event.logicalY), event);
+		var routed = self.mirrored ? AppScrollEvent(-event.deltaX, event.deltaY, (double)self._width - event.logicalX, event.logicalY, event.precise, event.phase, event.momentumPhase, event.modifiers) : event;
+		return input.scroll(self._layout.hitTest((float)routed.logicalX, (float)routed.logicalY), routed);
 	}
 
 	/// Stops drawing and handling input and releases the renderer. Close

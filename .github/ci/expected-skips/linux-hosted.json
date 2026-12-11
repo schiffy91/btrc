@@ -5,6 +5,24 @@
   "description": "Direct pytest sessions on GitHub's hosted Ubuntu runners, including Android JNI and Windows cross-builds. Native reports separately identify their execution target. Only the exact Windows runtime-only cases below may skip; Android JNI admits no skips. This does not claim podman execution or physical Linux desktop qualification.",
   "rules": [
     {
+      "id": "drawn-ui-cross-toolchains",
+      "files": [
+        "tests/unit/python/test_ui_drawn_compile.py"
+      ],
+      "reason": "^needs (zig for the MinGW targets|the Android NDK \\(ANDROID_NDK_HOME\\)|javac and an Android platform \\(ANDROID_HOME\\)|a host C compiler)$",
+      "category": "platform",
+      "gating": {
+        "tools": [
+          "zig",
+          "ANDROID_NDK_HOME",
+          "javac",
+          "ANDROID_HOME"
+        ]
+      },
+      "covered_by": [],
+      "note": "Windows and Android cannot run here: their drawn accessibility and text input compile with zig's MinGW targets, the NDK and the build's javac flags, and the UI Automation mapping runs on the host."
+    },
+    {
       "id": "vulkan-metal-parity-needs-macos",
       "files": [
         "tests/unit/python/test_gpu_vulkan_metal_parity.py",
@@ -17,7 +35,9 @@
       ],
       "reason": "^requires both a Metal and a Vulkan device$",
       "category": "platform",
-      "covered_by": ["macos"],
+      "covered_by": [
+        "macos"
+      ],
       "note": "The comparison runs Metal and Vulkan on the same Mac with MoltenVK."
     },
     {
@@ -112,7 +132,9 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance_ios.py",
         "tests/unit/python/test_native_ui_ios_programs.py",
-        "tests/unit/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_stdlib_ios_programs.py",
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",

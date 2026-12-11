@@ -1,0 +1,379 @@
+//! A scrolling panel whose children are built only while they are in view.
+//!
+//! The content declares its children in order every frame, each under a
+//! key, with `child`. A child that is in the viewport (or within `overscan`
+//! points of it) is opened for the content to build and closed with
+//! `endChild`; any other child is skipped at its last measured height (or
+//! the estimate) and costs no element. Children may differ in kind and
+//! height, unlike a `VirtualList`'s items; the content's loop visits every
+//! child each frame, so use a `VirtualList` for very long runs of similar
+//! items.
+//!
+//! A panel that also scrolls sideways needs children with fixed widths, so
+//! the panel knows how wide its content is without building all of it.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Scroll.LazyScrollPanel;
+//!
+//!     var driver = MotionDriver();
+//!     var panel = LazyScrollPanel(UIIds.of("page"), driver, 100.0);
+//!     var block = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fixed(250.0f));
+//!     var layout = UILayoutArena();
+//!     int built = 0;
+//!     for (int frame = 0; frame < 2; frame++) {
+//!     	driver.beginFrame();
+//!     	layout.beginFrame(320.0f, 300.0f);
+//!     	panel.begin(layout);
+//!     	built = 0;
+//!     	for (int key = 0; key < 100; key++) {
+//!     		if (panel.child(layout, key, block)) {
+//!     			built++;
+//!     			panel.endChild(layout);
+//!     		}
+//!     	}
+//!     	panel.end(layout);
+//!     	layout.endFrame();
+//!     }
+//!     if (built != 2 || panel.builtCount != 2) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll.ScrollBody;
+
+/// A scroll panel that builds only the children in view.
+class LazyScrollPanel {
+	private int* _keys = null;
+	private float* _heights = null;
+	private float* _widths = null;
+	private int* _stamps = null;
+	private int _slots = 0;
+	private int _used = 0;
+	private int _stamp = 1;
+	private double _estimate;
+	private bool _scrollsX;
+	private UILayoutStyle _bodyStyle;
+	private Vector<int> _builtKeys = [];
+	private Vector<int> _nextKeys = [];
+	private double _cursor = 0.0;
+	private double _widest = 0.0;
+	private double _viewportWidth = 0.0;
+	private double _viewportHeight = 0.0;
+	private bool _placed = false;
+	private double _placedTop = 0.0;
+	private bool _hasAnchor = false;
+	private int _anchorKey = 0;
+	private double _anchorTop = 0.0;
+	private bool _anchorFound = false;
+	private bool _open = false;
+	private bool _unsettled = false;
+	private int _children = 0;
+	private int _pendingKey = 0;
+	private bool _pending = false;
+	private ScrollAlignment _pendingAlignment = SCROLL_ALIGN_START;
+	private bool _pendingAnimated = false;
+	/// The panel container's identity.
+	public UIId id;
+	/// The scroll position and its motion.
+	public ScrollBody body;
+	/// The container's layout: by default it fills its parent and clips.
+	public UILayoutStyle style;
+	/// Space between children in points.
+	public float gap = 0.0f;
+	/// How far past the viewport's edges children are still built, in points.
+	public double overscan = 100.0;
+	/// The viewport size assumed before the panel has been solved once.
+	public float initialViewport = 600.0f;
+
+	/// An empty panel.
+	///
+	/// @param id the container's identity
+	/// @param driver the clock and frame requests
+	/// @param estimate a child's height before it is measured
+	/// @param scrollsX whether the panel also scrolls sideways
+	public LazyScrollPanel(UIId id, MotionDriver driver, double estimate = 100.0, bool scrollsX = false) {
+		self.id = id;
+		self._estimate = estimate > 0.0 ? estimate : 1.0;
+		self._scrollsX = scrollsX;
+		self.body = ScrollBody(driver, scrollsX, true);
+		self.style = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withClip(true, true);
+		self._bodyStyle = UILayoutStyle.column().withSize(scrollsX ? UISizing.fixed(0.0f) : UISizing.grow(), UISizing.fixed(0.0f));
+		self.grow(256);
+		self._builtKeys.reserve(64);
+		self._nextKeys.reserve(64);
+	}
+
+	/* Rehashes the measured sizes into a table of at least `slots` slots. */
+	private void grow(int slots) {
+		int size = 16;
+		while (size < slots) { size *= 2; }
+		int* keys = (int*)__btrc_safe_calloc((size_t)size, sizeof(int));
+		float* heights = (float*)__btrc_safe_calloc((size_t)size, sizeof(float));
+		float* widths = (float*)__btrc_safe_calloc((size_t)size, sizeof(float));
+		int* stamps = (int*)__btrc_safe_calloc((size_t)size, sizeof(int));
+		int oldSlots = self._slots;
+		int* oldKeys = self._keys;
+		float* oldHeights = self._heights;
+		float* oldWidths = self._widths;
+		int* oldStamps = self._stamps;
+		self._keys = keys;
+		self._heights = heights;
+		self._widths = widths;
+		self._stamps = stamps;
+		self._slots = size;
+		self._used = 0;
+		for (int slot = 0; slot < oldSlots; slot++) {
+			if (oldStamps[slot] == self._stamp) { self.store(oldKeys[slot], oldHeights[slot], oldWidths[slot]); }
+		}
+		free(oldKeys);
+		free(oldHeights);
+		free(oldWidths);
+		free(oldStamps);
+	}
+
+	@alloc(none)
+	private int slotOf(int key) {
+		int mask = self._slots - 1;
+		int slot = (int)(((unsigned int)key * 2654435761u) & (unsigned int)mask);
+		while (self._stamps[slot] == self._stamp) {
+			if (self._keys[slot] == key) { return slot; }
+			slot = (slot + 1) & mask;
+		}
+		return -1 - slot;
+	}
+
+	@alloc(none)
+	private void store(int key, float height, float width) {
+		int slot = self.slotOf(key);
+		if (slot < 0) {
+			slot = -1 - slot;
+			self._stamps[slot] = self._stamp;
+			self._keys[slot] = key;
+			self._used++;
+		}
+		self._heights[slot] = height;
+		self._widths[slot] = width;
+	}
+
+	/// The height a child takes in the content: measured, or the estimate.
+	///
+	/// @param key the child's key
+	/// @returns its height in points
+	@alloc(none)
+	public double heightOf(int key) {
+		int slot = self.slotOf(key);
+		return slot >= 0 ? (double)self._heights[slot] : self._estimate;
+	}
+
+	/// Forgets every measured size.
+	@alloc(none)
+	public void clearMeasurements() {
+		self._stamp++;
+		self._used = 0;
+	}
+
+	/// The identity of a child's element.
+	///
+	/// @param key the child's key
+	/// @returns the identity
+	@alloc(none)
+	public UIId childId(int key) { return UIIds.child(self.id, "child", key); }
+
+	/// The content's height as of the last `end`.
+	public double contentHeight {
+		get { return self._cursor; }
+	}
+
+	/// The widest measured child, for a panel that scrolls sideways.
+	public double contentWidth {
+		get { return self._widest; }
+	}
+
+	/// How many children the last frame built.
+	public int builtCount {
+		get { return self._builtKeys.length; }
+	}
+
+	/// Starts the panel's frame: reads last frame's sizes, advances the
+	/// motion and opens the container and its body.
+	///
+	/// @param layout the arena
+	/// @returns the container's element index
+	public int begin(UILayoutArena layout) {
+		if (self._open) { throw "LazyScrollPanel: begin while the panel is open"; }
+		int previous = layout.find(self.id);
+		double width = self._viewportWidth;
+		double height = self._viewportHeight;
+		if (previous >= 0) {
+			BoundingBox box = layout.box(previous);
+			width = (double)box.width;
+			height = (double)box.height;
+		} else if (height <= 0.0) {
+			width = (double)self.initialViewport;
+			height = (double)self.initialViewport;
+		}
+		self._unsettled = width != self._viewportWidth || height != self._viewportHeight;
+		self._viewportWidth = width;
+		self._viewportHeight = height;
+		if (self._used * 2 >= self._slots) { self.grow(self._slots * 2); }
+		for (int built = 0; built < self._builtKeys.length; built++) {
+			int key = self._builtKeys.get(built);
+			int element = layout.find(self.childId(key));
+			if (element < 0) { continue; }
+			BoundingBox box = layout.box(element);
+			double before = self.heightOf(key);
+			self.store(key, box.height, box.width);
+			if ((double)box.width > self._widest) { self._widest = (double)box.width; }
+			if ((double)box.height != before) { self._unsettled = true; }
+		}
+		self.body.setLengths(self._widest, self._cursor, width, height);
+		self.body.update();
+		int container = layout.open(self.id, self.style);
+		layout.open(UIIds.child(self.id, "body"), self._bodyStyle);
+		self._cursor = 0.0;
+		self._placed = false;
+		self._anchorFound = false;
+		self._open = true;
+		self._children = 0;
+		self._nextKeys.clear();
+		return container;
+	}
+
+	/// Declares the next child. When it is near the viewport the panel
+	/// opens its element and returns true: build the child's content, then
+	/// call `endChild`. Otherwise it returns false and the child costs only
+	/// its height.
+	///
+	/// @param layout the arena
+	/// @param key the child's stable key
+	/// @param style the child element's layout
+	/// @returns true when the child is open for building
+	public bool child(UILayoutArena layout, int key, UILayoutStyle style) {
+		if (!self._open) { throw "LazyScrollPanel: child outside begin and end"; }
+		if (self._children > 0) { self._cursor += (double)self.gap; }
+		self._children++;
+		double top = self._cursor;
+		double height = self.heightOf(key);
+		self._cursor += height;
+		if (self._hasAnchor && key == self._anchorKey) {
+			self._hasAnchor = false;
+			if (top != self._anchorTop && self.body.offsetY > 0.0) {
+				self.body.vertical.shift(top - self._anchorTop);
+				if (self._placed) { layout.scroll((float)self.body.offsetX, (float)(self.body.offsetY - self._placedTop)); }
+			}
+		}
+		if (self._pending && key == self._pendingKey) { self.aim(top, height); }
+		if (!self._anchorFound && top + height > self.body.offsetY) {
+			self._anchorFound = true;
+			self._anchorKey = key;
+			self._anchorTop = top;
+		}
+		double low = self.body.offsetY - self.overscan;
+		double high = self.body.offsetY + self._viewportHeight + self.overscan;
+		if (top + height < low || top > high) { return false; }
+		if (!self._placed) {
+			layout.scroll((float)self.body.offsetX, (float)(self.body.offsetY - top));
+			self._placed = true;
+			self._placedTop = top;
+		}
+		layout.open(self.childId(key), style);
+		self._nextKeys.push(key);
+		if (self.slotOf(key) < 0) { self._unsettled = true; }
+		return true;
+	}
+
+	/// Closes the child `child` opened.
+	///
+	/// @param layout the arena
+	public void endChild(UILayoutArena layout) { layout.close(); }
+
+	/// Ends the panel's frame: closes the body and the container and asks
+	/// for another frame while sizes are still being measured.
+	///
+	/// @param layout the arena
+	public void end(UILayoutArena layout) {
+		if (!self._open) { throw "LazyScrollPanel: end without begin"; }
+		layout.close();
+		layout.close();
+		self._open = false;
+		self._hasAnchor = self._anchorFound;
+		var keys = self._builtKeys;
+		self._builtKeys = self._nextKeys;
+		self._nextKeys = keys;
+		if (self._pending) {
+			if (!self.body.isAnimating && !self._unsettled) { self._pending = false; }
+		}
+		if (self._unsettled || self._pending) { self.body.driver().keepRunning(); }
+	}
+
+	private void aim(double top, double height) {
+		double target = self.body.verticalTarget(top, height, self._pendingAlignment);
+		if (Math.absDouble(target - self.body.vertical.restingOffset()) >= 0.5) { self.body.scrollTo(self.body.offsetX, target, self._pendingAnimated); }
+	}
+
+	/// Scrolls to the child with `key` as the content declares it, and
+	/// keeps it there while children around it are measured.
+	///
+	/// @param key the child's key
+	/// @param alignment where it should sit
+	/// @param animated whether to spring there
+	public void scrollToChild(int key, ScrollAlignment alignment = SCROLL_ALIGN_START, bool animated = true) {
+		self._pending = true;
+		self._pendingKey = key;
+		self._pendingAlignment = alignment;
+		self._pendingAnimated = animated;
+		self.body.driver().wake();
+	}
+
+	/// Starts clipping drawing to the panel. Draw the built children, then
+	/// call `commands.clipEnd()`.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @returns false when the panel was not built this frame
+	public bool clipBegin(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		int container = layout.find(self.id);
+		if (container < 0) { return false; }
+		commands.clipBegin(layout.box(container));
+		return true;
+	}
+
+	/// Handles a wheel or trackpad event over the panel.
+	///
+	/// @param event the event
+	/// @returns true when the panel can scroll
+	public bool scroll(AppScrollEvent event) { return self.body.scroll(event); }
+
+	/// Handles a pointer event: direct touches drag the panel.
+	///
+	/// @param event the event, in surface points
+	/// @returns true once a touch is dragging
+	public bool pointer(AppPointerEvent event) { return self.body.pointer(event); }
+
+	/// Scrolls by arrows, Page Up and Page Down, Home and End.
+	///
+	/// @param event the key event
+	/// @returns true when the key scrolled
+	public bool key(AppKeyboardEvent event) { return self.body.key(event); }
+
+	/// Frees the size table.
+	public void __del__() {
+		free(self._keys);
+		free(self._heights);
+		free(self._widths);
+		free(self._stamps);
+		self._keys = null;
+		self._heights = null;
+		self._widths = null;
+		self._stamps = null;
+	}
+}

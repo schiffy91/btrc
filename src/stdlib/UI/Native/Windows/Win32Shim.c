@@ -7,6 +7,7 @@
 #include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 #include "../Shim/ShimInjectUtil.h"
+#include "../Shim/ShimAccessibility.h"
 
 #include <math.h>
 
@@ -919,6 +920,9 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		if (message == WM_LBUTTONDOWN) { SetFocus(handle); }
 		return message == WM_SYSKEYDOWN || message == WM_SYSKEYUP ? DefWindowProcW(handle, message, wide, value) : 0;
 	}
+	LRESULT answered = 0;
+	if (message == WM_GETOBJECT && btrcWinAccessibilityObject(window, wide, value, &answered)) { return answered; }
+	if (btrcWinImeMessage(window, message, wide, value, &answered)) { return answered; }
 	switch (message) {
 	case WM_CLOSE:
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED);
@@ -1239,6 +1243,7 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	if (btrcWinLock.window == window) { btrcWinLockEnd(false, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
 	if (btrcWinGrab.window == window) { btrcWinGrabEnd(false, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
 	btrcShimWindowSetDisplayFrameActive(window, false);
+	btrcShimAccessibilityForget(window);
 	/* Controls still in the window leave it first: none keeps a pointer to it. */
 	btrcShimWindowBeginPlacement(window);
 	btrcShimWindowEndPlacement(window);
@@ -1874,24 +1879,6 @@ void btrcShimWindowShowPicture(BtrcShimWindow* window, const unsigned char* pixe
 	(void)pixels;
 	(void)pixelWidth;
 	(void)pixelHeight;
-}
-
-/* Text a key types always arrives as TEXT_INPUT. Composition by an input
- * method is not reported: the provider's own editor is not used here. */
-void btrcShimWindowStartTextInput(BtrcShimWindow* window) { window->textInput = true; }
-
-void btrcShimWindowStopTextInput(BtrcShimWindow* window) { window->textInput = false; }
-
-bool btrcShimWindowTextInputActive(BtrcShimWindow* window) { return window->textInput; }
-
-void btrcShimWindowClearComposition(BtrcShimWindow* window) { (void)window; }
-
-void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int width, int height) {
-	(void)window;
-	(void)x;
-	(void)y;
-	(void)width;
-	(void)height;
 }
 
 static bool btrcWinOpenClipboardWithRetry(HWND owner) {

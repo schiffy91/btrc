@@ -1,0 +1,240 @@
+//! Every command an application offers, built once at startup: specs,
+//! handlers, identifier domains, and the state menus and toolbars read.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Set;
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Data.JSON;
+
+/// A registered command: its spec and its handler.
+class CommandEntry {
+	/// The declaration.
+	public CommandSpec spec;
+	/// The handler of a non-query command, or null.
+	public ICommand? command = null;
+	/// The handler's preview side, when it previews.
+	public IPreviewCommand? preview = null;
+	/// The reader of a query, or null.
+	public IQuery? query = null;
+	/// The checked state of a toggle, or null.
+	public ICheckedState? checker = null;
+
+	/// An entry.
+	///
+	/// @param spec the declaration
+	public CommandEntry(CommandSpec spec) { self.spec = spec; }
+
+	/// Whether the command can run, with or without arguments.
+	///
+	/// @param args a call's arguments, or null to ask about running at all
+	/// @returns the handler's answer; queries are always enabled
+	public CommandAvailability availability(CommandArguments? args) {
+		var command = self.command;
+		return command == null ? CommandAvailability.enabled() : command.availability(args);
+	}
+}
+
+/// A command's state for menus, buttons and the palette.
+class CommandState {
+	/// The command's name.
+	public string name;
+	/// Its title.
+	public string title;
+	/// Whether it can run.
+	public bool enabled;
+	/// Whether it is offered at all.
+	public bool visible;
+	/// Whether its toggle is on.
+	public bool checked;
+	/// Why it is disabled, or "".
+	public string reason;
+
+	/// A state.
+	///
+	/// @param name the command
+	/// @param title its title
+	/// @param availability whether it can run
+	/// @param checked whether its toggle is on
+	public CommandState(string name, string title, CommandAvailability availability, bool checked) {
+		self.name = name;
+		self.title = title;
+		self.enabled = availability.isEnabled();
+		self.visible = availability.kind != AVAILABILITY_HIDDEN;
+		self.checked = checked;
+		self.reason = availability.reason;
+	}
+
+	/// The state as JSON for `commands.state`.
+	///
+	/// @returns name, title, enabled, visible, checked and reason
+	public JSONValue toJSON() {
+		var json = JSONValue.makeObject();
+		json.set("name", JSONValue.makeString(self.name));
+		json.set("title", JSONValue.makeString(self.title));
+		json.set("enabled", JSONValue.makeBool(self.enabled));
+		json.set("visible", JSONValue.makeBool(self.visible));
+		json.set("checked", JSONValue.makeBool(self.checked));
+		if (!self.reason.isEmpty()) { json.set("reason", JSONValue.makeString(self.reason)); }
+		return json;
+	}
+}
+
+/// The commands an application offers.
+class CommandRegistry {
+	private Vector<CommandEntry> _entries = [];
+	private Map<string, int> _index = {};
+	private Map<string, IIdentifierDomain> _domains = {};
+
+	/// An empty registry.
+	public CommandRegistry() {}
+
+	/// Whether `name` is a well-formed command name: lowercase segments of
+	/// letters, digits and `-`, joined by dots, starting with a letter.
+	///
+	/// @param name the name
+	/// @returns true when well formed
+	class bool validName(string name) {
+		if (name.isEmpty() || name.length > 128) { return false; }
+		bool segmentStart = true;
+		for (int index = 0; index < name.length; index++) {
+			char c = name[index];
+			if (c == '.') {
+				if (segmentStart) { return false; }
+				segmentStart = true;
+				continue;
+			}
+			bool letter = c >= 'a' && c <= 'z';
+			bool digit = c >= '0' && c <= '9';
+			if (segmentStart && !letter) { return false; }
+			if (!letter && !digit && c != '-') { return false; }
+			segmentStart = false;
+		}
+		return !segmentStart;
+	}
+
+	private CommandEntry admit(CommandSpec spec) {
+		if (!CommandRegistry.validName(spec.name)) { throw f"CommandRegistry: {spec.name} is not a valid command name"; }
+		if (self._index.has(spec.name)) { throw f"CommandRegistry: {spec.name} is registered twice"; }
+		Set<string> seen = {};
+		for argument in spec.arguments {
+			if (argument.name.isEmpty() || seen.contains(argument.name)) { throw f"CommandRegistry: {spec.name} declares argument {argument.name} twice or without a name"; }
+			seen.add(argument.name);
+			if (argument.type == ARGUMENT_LIST && argument.item == null) { throw f"CommandRegistry: {spec.name}.{argument.name} is a list without an item type"; }
+		}
+		for name in spec.coalescingArguments {
+			if (spec.argumentNamed(name) == null) { throw f"CommandRegistry: {spec.name} coalesces by {name}, which it does not declare"; }
+		}
+		var entry = CommandEntry(spec);
+		self._index.put(spec.name, self._entries.length);
+		self._entries.push(entry);
+		return entry;
+	}
+
+	/// Adds a command.
+	///
+	/// @param spec its declaration; not a query
+	/// @param handler what runs it
+	/// @param checker the toggle's state, or null
+	/// @returns the entry
+	/// @throws when the name is malformed or taken, an argument is malformed, or the spec is a query
+	public CommandEntry add(CommandSpec spec, ICommand handler, ICheckedState? checker = null) {
+		if (spec.kind == COMMAND_QUERY) { throw f"CommandRegistry: {spec.name} is a query; use addQuery"; }
+		var entry = self.admit(spec);
+		entry.command = handler;
+		entry.checker = checker;
+		return entry;
+	}
+
+	/// Adds a command that previews during sessions.
+	///
+	/// @param spec its declaration; not a query
+	/// @param handler what previews and runs it
+	/// @returns the entry
+	public CommandEntry addPreview(CommandSpec spec, IPreviewCommand handler) {
+		var entry = self.add(spec, handler);
+		entry.preview = handler;
+		return entry;
+	}
+
+	/// Adds a query.
+	///
+	/// @param spec its declaration; a query
+	/// @param reader what answers it
+	/// @returns the entry
+	public CommandEntry addQuery(CommandSpec spec, IQuery reader) {
+		if (spec.kind != COMMAND_QUERY) { throw f"CommandRegistry: {spec.name} is not a query; use add"; }
+		var entry = self.admit(spec);
+		entry.query = reader;
+		return entry;
+	}
+
+	/// Adds the live identifiers of a domain.
+	///
+	/// @param domain the domain, such as "clip"
+	/// @param source what lists them
+	public void addDomain(string domain, IIdentifierDomain source) { self._domains.put(domain, source); }
+
+	/// The live identifiers of a domain.
+	///
+	/// @param domain the domain
+	/// @returns them, or empty when the domain is not registered
+	public Vector<string> identifiers(string domain) {
+		if (!self._domains.has(domain)) { return []; }
+		return self._domains.get(domain).identifiers(domain);
+	}
+
+	/// The entry named `name`, or null.
+	///
+	/// @param name the command
+	/// @returns the entry
+	public CommandEntry? entry(string name) {
+		if (!self._index.has(name)) { return null; }
+		return self._entries.get(self._index.get(name));
+	}
+
+	/// The spec named `name`, or null.
+	///
+	/// @param name the command
+	/// @returns the spec
+	public CommandSpec? spec(string name) {
+		var found = self.entry(name);
+		return found == null ? null : found.spec;
+	}
+
+	/// Every spec, in registration order.
+	///
+	/// @returns the specs
+	public Vector<CommandSpec> all() {
+		Vector<CommandSpec> specs = [];
+		for entry in self._entries { specs.push(entry.spec); }
+		return specs;
+	}
+
+	/// One command's state, in general or for one call.
+	///
+	/// @param name the command
+	/// @param args a call's arguments, or null to ask about running at all
+	/// @returns its state; an unknown command is hidden, and arguments that
+	/// do not validate disable it
+	public CommandState state(string name, JSONValue? args = null) {
+		var found = self.entry(name);
+		if (found == null) { return CommandState(name, name, CommandAvailability.hidden(), false); }
+		var checker = found.checker;
+		bool checked = checker != null && checker.checked();
+		if (args == null) { return CommandState(name, found.spec.title, found.availability(null), checked); }
+		string? invalid = found.spec.validate(args);
+		if (invalid != null) { return CommandState(name, found.spec.title, CommandAvailability.disabled(invalid), checked); }
+		return CommandState(name, found.spec.title, found.availability(found.spec.complete(args)), checked);
+	}
+
+	/// Every command's state, in registration order, for one menu refresh.
+	///
+	/// @returns the states
+	public Vector<CommandState> stateOfAll() {
+		Vector<CommandState> states = [];
+		for entry in self._entries { states.push(self.state(entry.spec.name)); }
+		return states;
+	}
+}

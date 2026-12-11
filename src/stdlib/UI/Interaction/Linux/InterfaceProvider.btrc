@@ -1,0 +1,158 @@
+//! Linux interface preferences through the XDG desktop portal's settings
+//! (`org.freedesktop.portal.Settings`) on the session bus: GNOME's
+//! `org.gnome.desktop.interface` `enable-animations` and
+//! `text-scaling-factor`, and KDE Plasma's `org.kde.kdeglobals.KDE`
+//! `AnimationDurationFactor` (0 turns animation off). The layout direction
+//! follows the language of `LC_ALL`, `LC_MESSAGES` or `LANG`. Changes arrive
+//! as `SettingChanged` signals that wait on the bus until `poll` reads them.
+
+import Library.Interop.DBus.DBusConnection;
+import Library.Interop.DBus.DBusMessage;
+import Library.System.Platform;
+import Library.UI.Interaction.InterfacePreferences;
+
+/// Reads the portal's interface settings and turns its signals into
+/// readings.
+class PlatformInterface {
+	private DBusConnection? _bus = null;
+	private bool _opened = false;
+	private bool _watching = false;
+	private IInterfaceObserver? _observer = null;
+	private InterfacePreferences _reading = InterfacePreferences();
+
+	/// A reader; the session bus is joined at the first reading.
+	public PlatformInterface() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "org.freedesktop.portal.Settings"; }
+
+	/// The current preferences. Without a session bus or a portal, motion
+	/// is on and text is unscaled.
+	///
+	/// @returns a new reading
+	public InterfacePreferences read() {
+		var reading = InterfacePreferences();
+		reading.direction = PlatformInterface.localeDirection();
+		DBusConnection? bus = self.bus();
+		if (bus != null) {
+			PlatformInterface.readInto(bus, reading, "org.gnome.desktop.interface", "enable-animations");
+			PlatformInterface.readInto(bus, reading, "org.gnome.desktop.interface", "text-scaling-factor");
+			PlatformInterface.readInto(bus, reading, "org.kde.kdeglobals.KDE", "AnimationDurationFactor");
+		}
+		self._reading = reading.copy();
+		return reading;
+	}
+
+	/// The direction of the language the locale variables name.
+	///
+	/// @returns right to left for Arabic, Hebrew, Persian, Urdu and the
+	/// other right-to-left scripts
+	class LayoutDirection localeDirection() {
+		string locale = Environment.get("LC_ALL", "");
+		if (locale == "") { locale = Environment.get("LC_MESSAGES", ""); }
+		if (locale == "") { locale = Environment.get("LANG", ""); }
+		return InterfacePreferences.directionOfLanguage(locale);
+	}
+
+	/// Starts turning the portal's `SettingChanged` signals into readings
+	/// for `observer`, delivered by `poll`.
+	///
+	/// @param observer who hears changes
+	/// @throws "Cannot watch the desktop portal's settings" when the bus
+	/// refuses the match rule
+	public void start(IInterfaceObserver observer) {
+		self._observer = observer;
+		DBusConnection? bus = self.bus();
+		if (bus == null || self._watching) { return; }
+		string rule = "type='signal',interface='org.freedesktop.portal.Settings',member='SettingChanged',path='/org/freedesktop/portal/desktop'";
+		if (!bus.addMatch(rule)) { throw "Cannot watch the desktop portal's settings"; }
+		self._watching = true;
+	}
+
+	/// Reads the signals that arrived and passes the observer one reading
+	/// when they changed it. Does not wait.
+	public void poll() {
+		DBusConnection? bus = self._bus;
+		IInterfaceObserver? observer = self._observer;
+		if (bus == null || observer == null) { return; }
+		if (!bus.readWrite(0)) {
+			self.forget();
+			return;
+		}
+		var reading = self._reading.copy();
+		DBusMessage? message = bus.popMessage();
+		while (message != null) {
+			if (message.isSignal("org.freedesktop.portal.Settings", "SettingChanged") && message.path() == "/org/freedesktop/portal/desktop") {
+				DBusReader arguments = message.reader();
+				string space = arguments.readString();
+				arguments.next();
+				string key = arguments.readString();
+				arguments.next();
+				PlatformInterface.apply(reading, space, key, arguments);
+			}
+			message = bus.popMessage();
+		}
+		if (!reading.same(self._reading)) {
+			self._reading = reading.copy();
+			observer.interfaceChanged(reading);
+		}
+	}
+
+	/// Stops observing and leaves the session bus.
+	public void stop() {
+		self._observer = null;
+		self.forget();
+	}
+
+	/// Applies one portal value to a reading. Values of another type, and
+	/// other keys, change nothing; extra variant wrapping is removed first.
+	///
+	/// @param reading the reading to change
+	/// @param space the setting's namespace
+	/// @param key the setting's key
+	/// @param value a reader standing on the value
+	class void apply(InterfacePreferences reading, string space, string key, DBusReader value) {
+		DBusReader inner = value;
+		while (inner.type() == DBUS_TYPE_VARIANT) { inner = inner.recurse(); }
+		if (space == "org.gnome.desktop.interface" && key == "enable-animations" && inner.type() == DBUS_TYPE_BOOLEAN) {
+			reading.reducedMotion = !inner.readBool();
+		} else if (space == "org.gnome.desktop.interface" && key == "text-scaling-factor" && inner.type() == DBUS_TYPE_DOUBLE) {
+			double scale = inner.readDouble();
+			if (scale >= 0.5 && scale <= 3.0) { reading.fontScale = scale; }
+		} else if (space == "org.kde.kdeglobals.KDE" && key == "AnimationDurationFactor" && inner.type() == DBUS_TYPE_DOUBLE) {
+			reading.reducedMotion = inner.readDouble() <= 0.0;
+		}
+	}
+
+	private DBusConnection? bus() {
+		if (!self._opened) {
+			self._opened = true;
+			self._bus = DBusConnection.session();
+		}
+		return self._bus;
+	}
+
+	private void forget() {
+		DBusConnection? bus = self._bus;
+		if (bus != null) { bus.close(); }
+		self._bus = null;
+		self._opened = false;
+		self._watching = false;
+	}
+
+	private class void readInto(DBusConnection bus, InterfacePreferences reading, string space, string key) {
+		DBusMessage? answer = bus.call(PlatformInterface.request("ReadOne", space, key), 3000);
+		if (answer == null && bus.lastError() == "org.freedesktop.DBus.Error.UnknownMethod") { answer = bus.call(PlatformInterface.request("Read", space, key), 3000); }
+		if (answer != null) { PlatformInterface.apply(reading, space, key, answer.reader()); }
+	}
+
+	private class DBusMessage request(string method, string space, string key) {
+		DBusMessage request = DBusMessage.methodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings", method);
+		DBusWriter arguments = request.writer();
+		arguments.appendString(space);
+		arguments.appendString(key);
+		return request;
+	}
+}

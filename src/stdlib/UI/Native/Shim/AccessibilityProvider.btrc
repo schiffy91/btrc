@@ -1,0 +1,115 @@
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IView;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimAccessibility;
+import Library.UI.Native.Shim.ShimToolkits;
+import Library.UI.Native.Shim.ShimView;
+
+/* Hears the window's ACCESSIBILITY_ACTION events for the view. A failure is
+ * kept for the next update to throw, never thrown into the event loop. */
+class ShimAccessibilityActions implements IShimAccessibilitySink {
+	private IAccessibleActions _actions;
+	public string failure = "";
+
+	public ShimAccessibilityActions(IAccessibleActions actions) { self._actions = actions; }
+
+	public void accessibleAction(long long key, int action) {
+		try { self._actions.accessibleAction(key, (AccessibleAction)action); }
+		catch (string error) { self.failure = error; }
+	}
+}
+
+/* The elements of one drawn view, kept by the shim and published by its
+ * backend (ShimAccessibility.h). */
+class ShimAccessibilityHost implements IAccessibilityHost {
+	private IShimView _view;
+	private ShimAccessibilityActions _sink;
+	private BtrcShimWindow* _window = null;
+	private bool _closed = false;
+
+	public ShimAccessibilityHost(IShimView view, IAccessibleActions actions) {
+		self._view = view;
+		self._sink = ShimAccessibilityActions(actions);
+		view.node().accessibilitySink = self._sink;
+	}
+
+	/* The window the view is in now, with the view's origin in it. */
+	private ShimHit? place() {
+		var host = self._view.node().host;
+		if (host == null) { return null; }
+		var locator = host.locator;
+		if (locator == null) { return null; }
+		var hit = locator.locateView(self._view.node().id);
+		if (hit == null) { return null; }
+		if (self._window != null && self._window != host.window) { btrcShimAccessibilityRemove(self._window, (unsigned int)self._view.node().id); }
+		self._window = host.window;
+		return hit;
+	}
+
+	public void update(AccessibilityTree tree) {
+		if (self._closed) { throw "AccessibilityBridge: update after close"; }
+		string failure = self._sink.failure;
+		if (failure != "") {
+			self._sink.failure = "";
+			throw failure;
+		}
+		var hit = self.place();
+		if (hit == null) { return; }
+		var node = self._view.node();
+		var window = self._window;
+		unsigned int view = (unsigned int)node.id;
+		btrcShimAccessibilityBegin(window, view, (float)hit.originX, (float)hit.originY, (float)node.width, (float)node.height);
+		for (int index = 0; index < tree.length; index++) {
+			var element = tree.node(index);
+			double x = tree.mirrorWidth > 0.0 ? tree.mirrorWidth - element.x - element.width : element.x;
+			btrcShimAccessibilityAdd(window, view, element.key, element.parent, (int)element.role, element.label, element.value, element.hint, (float)x, (float)element.y, (float)element.width, (float)element.height, (unsigned int)element.stateBits(), element.minimum, element.maximum, element.current);
+		}
+		btrcShimAccessibilityCommit(window, view);
+		for (int index = 0; index < tree.announcementCount; index++) { btrcShimAccessibilityAnnounce(window, tree.announcement(index), tree.isAssertive(index)); }
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		var node = self._view.node();
+		if (node.accessibilitySink == self._sink) { node.accessibilitySink = null; }
+		if (self._window != null) { btrcShimAccessibilityRemove(self._window, (unsigned int)node.id); }
+		self._window = null;
+	}
+
+	private unsigned int viewId() { return (unsigned int)self._view.node().id; }
+
+	public int exposedCount() { return self._window == null ? 0 : btrcShimAccessibilityExposedCount(self._window, self.viewId()); }
+
+	public ExposedAccessible exposed(int index) {
+		var reading = ExposedAccessible();
+		if (self._window == null || !btrcShimAccessibilityRead(self._window, self.viewId(), index)) { throw f"AccessibilityBridge: no exposed element {index}"; }
+		reading.role = Strings.copy((char*)btrcShimAccessibilityReadRole());
+		reading.subrole = Strings.copy((char*)btrcShimAccessibilityReadSubrole());
+		reading.label = Strings.copy((char*)btrcShimAccessibilityReadLabel());
+		reading.value = Strings.copy((char*)btrcShimAccessibilityReadValue());
+		reading.depth = btrcShimAccessibilityReadDepth();
+		reading.enabled = btrcShimAccessibilityReadEnabled();
+		reading.focused = btrcShimAccessibilityReadFocused();
+		reading.x = btrcShimAccessibilityReadX();
+		reading.y = btrcShimAccessibilityReadY();
+		reading.width = btrcShimAccessibilityReadWidth();
+		reading.height = btrcShimAccessibilityReadHeight();
+		return reading;
+	}
+
+	public bool performExposed(int index, AccessibleAction action) { return self._window != null && btrcShimAccessibilityPerform(self._window, self.viewId(), index, (int)action); }
+
+	public long long keyAt(double x, double y) { return self._window == null ? -1LL : btrcShimAccessibilityKeyAt(self._window, self.viewId(), x, y); }
+}
+
+class AccessibilityHostProvider {
+	class string platformApi() { return Strings.copy((char*)btrcShimAccessibilityPlatformName()); }
+
+	class IAccessibilityHost? attach(IView view, IAccessibleActions actions) {
+		IShimView? drawn = (IShimView?)view;
+		if (drawn == null || !ShimToolkits.has("accessibility")) { return null; }
+		return ShimAccessibilityHost(drawn, actions);
+	}
+}

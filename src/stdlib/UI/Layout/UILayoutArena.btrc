@@ -167,6 +167,12 @@ struct UILayoutChange {
 /// open-addressed identity table, and a pool that holds a copy of each
 /// text element's string.
 class UILayoutArena {
+	/// Whether the frame lays out right to left: each element's children are
+	/// placed mirrored inside it, so a row starts at the right, leading
+	/// padding and start alignment are on the right, and a horizontal scroll
+	/// position moves the children right. Sizes are not affected. Set it
+	/// before `endFrame`.
+	public bool rightToLeft = false;
 	private UILayoutElement* _elements = null;
 	private char* _textBytes = null;
 	private UITextLine* _lines = null;
@@ -711,7 +717,10 @@ class UILayoutArena {
 			}
 			float padding = horizontal ? element->paddingLeft + element->paddingRight : element->paddingTop + element->paddingBottom;
 			content += padding;
-			minimum += padding;
+			/* An element that clips along this axis scrolls its content, so
+			 * the content's minimum does not hold it open. */
+			bool clipped = horizontal ? element->clipX : element->clipY;
+			minimum = clipped ? padding : minimum + padding;
 		}
 		float size = 0.0f;
 		float least = sizing.min;
@@ -1035,6 +1044,7 @@ class UILayoutArena {
 					item->x = element->x + element->paddingLeft + element->childOffsetX + UILayoutArena.align(element->alignX, innerWidth - item->width);
 					cursor += item->height + element->gap;
 				}
+				if (self.rightToLeft) { item->x = 2.0f * element->x + element->width - item->x - item->width; }
 				item->clipLeft = clipLeft;
 				item->clipTop = clipTop;
 				item->clipRight = clipRight;

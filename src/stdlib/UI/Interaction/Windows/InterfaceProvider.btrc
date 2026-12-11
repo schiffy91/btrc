@@ -1,0 +1,52 @@
+//! Windows interface preferences: Animation effects
+//! (`SPI_GETCLIENTAREAANIMATION`), Text size (the `TextScaleFactor` the
+//! Accessibility settings write) and the display language's reading
+//! direction. `poll` reads them again.
+
+import Library.UI.Interaction.InterfacePreferences;
+
+/// Reads the Windows interface preferences.
+class PlatformInterface {
+	private IInterfaceObserver? _observer = null;
+	private InterfacePreferences _last = InterfacePreferences();
+
+	/// A reader.
+	public PlatformInterface() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "SystemParametersInfo"; }
+
+	/// The current preferences.
+	///
+	/// @returns a new reading
+	public InterfacePreferences read() {
+		var reading = InterfacePreferences();
+		reading.reducedMotion = btrcWindowsInterfaceReducedMotion();
+		reading.fontScale = btrcWindowsInterfaceFontScale();
+		reading.direction = btrcWindowsInterfaceRightToLeft() ? LAYOUT_RIGHT_TO_LEFT : LAYOUT_LEFT_TO_RIGHT;
+		self._last = reading;
+		return reading;
+	}
+
+	/// Starts reporting changes that `poll` finds to `observer`.
+	///
+	/// @param observer who hears changes
+	public void start(IInterfaceObserver observer) {
+		self._observer = observer;
+		self.read();
+	}
+
+	/// Reads the preferences again and reports a change.
+	public void poll() {
+		IInterfaceObserver? observer = self._observer;
+		if (observer == null) { return; }
+		InterfacePreferences previous = self._last;
+		InterfacePreferences reading = self.read();
+		if (!reading.same(previous)) { observer.interfaceChanged(reading); }
+	}
+
+	/// Stops reporting.
+	public void stop() { self._observer = null; }
+}

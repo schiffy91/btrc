@@ -364,9 +364,12 @@ macOS reports `appkit`, the web `dom`, iOS `uikit` and Android `android`.
 ### 8.3 The provider interface
 
 `ShimToolkit.h` (ABI version 1) has this shape. The table and every
-family begin with their own `size`, as the provider was built, so later
-versions append members and families at the end and a provider built
-against an older version keeps working.
+family begin with their own `size`, as the provider was built. Later
+versions append families at the end of the table, never members to a
+family, so a provider built against an older version keeps working: the
+dispatcher takes any table at least as long as the first ABI 1 table
+(`BTRC_SHIM_TOOLKIT_FIRST_SIZE`) and reads the families past its end as
+absent.
 
 ```c
 typedef struct BtrcShimToolkit {
@@ -382,6 +385,8 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimCanvasFamily* canvas;           /* Canvas2D.h */
 	const BtrcShimMaterialFamily* material;       /* Material.h */
 	const BtrcShimSharedFrameFamily* sharedFrame; /* SharedFrame.h */
+	/* Appended to ABI 1 with the ui-foundation merge. */
+	const BtrcShimAccessibilityFamily* accessibility; /* ShimAccessibility.h */
 } BtrcShimToolkit;
 ```
 
@@ -391,14 +396,22 @@ version, name or required members do not check out, and answers for an
 absent optional family: creators return null, queries false, zero or an
 empty string, and `btrcShimMaterialLimitation` says which toolkit lacks
 material views. `btrcShimToolkitHas(family)` tells BTRC which optional
-families the chosen toolkit has. `wayland` fills `canvas` and `material`;
-`win32` fills `canvas` and `sharedFrame`.
+families the chosen toolkit has. `wayland` fills `canvas`, `material` and
+`accessibility`; `win32` fills `canvas`, `sharedFrame` and `accessibility`.
 
-The families below come in later ABI versions, appended after
-`sharedFrame`, each optional, as the toolkits and the prefab components
-need them. The ui-foundation track's `ShimAccessibility.h` joins as one
-when it merges, and the completeness test then requires it in the lists
-and the rename header.
+The `accessibility` family carries the public functions of
+`ShimAccessibility.h`: a drawn view's elements handed over per view,
+announcements, the exposed-element readers, hit testing, and the
+input-method test drivers. `ShimAccessibility.c` is the element store
+behind the linked-in tables; a module may build it in and implement its
+publishing hooks (`btrcShimAccessibilityPublished`, `...PlatformRead` and
+the rest), or implement the family itself. Without the family,
+`AccessibilityBridge.attach` returns null and `platformApi()` answers
+"none"; drawn text input still works, since it runs on core events, and
+only the drivers refuse.
+
+The families below come later, appended after `accessibility`, each
+optional, as the toolkits and the prefab components need them.
 
 - **Hosts.** A host is a native area in which BTRC places controls
   absolutely, with the placement calls that today take a window
@@ -450,12 +463,11 @@ and the rename header.
   through `ISwapChainPanelNative`. The WinUI toolkit agent owns that driver
   change; it blocks only the `winui` GPU view. Bars drawn by the toolkit sit
   above the GPU view, so content scrolls under them (section 4).
-- **Accessibility.** For a GPU view's drawn elements, the operations of the
-  foundation track's `IAccessibilityHost` (update with the node list,
-  exposed count and element, perform an action, hit test), implemented
-  with `GtkAccessible`, `QAccessibleInterface`, a WinUI `AutomationPeer`, or
-  UI Automation providers (Win32, as `Win32Accessibility.c` does today).
-  Toolkit controls are accessible by themselves.
+- **Accessibility** (appended to version 1; listed for its mapping). A GPU
+  view's drawn elements are published with `GtkAccessible`,
+  `QAccessibleInterface`, a WinUI `AutomationPeer`, or UI Automation
+  providers (Win32, as `Win32Accessibility.c` does). Toolkit controls are
+  accessible by themselves.
 - **Automation.** `perform(control, action, value)` drives a control
   through the toolkit's own accessibility action (activate, set value,
   focus, expand) from inside the process, and `accessibleName(control)` and

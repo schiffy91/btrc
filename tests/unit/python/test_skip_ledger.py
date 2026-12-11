@@ -699,9 +699,12 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
     # simulators and send them input run where BTRC_IOS_UI_DEVICES asks, on
     # the acceptance Mac, and no CI runner asks. The ALSA sequencer cases need
     # /dev/snd/seq, which only the Linux desktop has, and it writes no CI report.
+    # The drawn UI's Windows and Android compile rows need zig, the NDK and an
+    # Android platform, which no CI runner sets up for them.
     uncovered = {rule_id for rule_id, rule in rules.items() if not rule.covered_by}
     assert uncovered == {
         "alsa-sequencer-device",
+        "drawn-ui-cross-toolchains",
         "android-device-bound",
         "gpu-cuda-nvidia",
         "gpu-nccl-multi-nvidia",

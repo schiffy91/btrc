@@ -5,6 +5,24 @@
   "description": "A physical Linux desktop outside any container (NixOS, x86_64): `.github/ci/headless-gate.sh nix develop --command make NIX= test`. That script runs the gate headless, so that no test reaches the desktop session it is started from: DISPLAY and WAYLAND_DISPLAY unset, a private XDG_RUNTIME_DIR, and none of the caller's environment (started from inside another Nix shell, a build would compile against that shell's CPATH). Classified on 2026-11-17 from this host's runs at 7463a68e. The parallel suite skips 4,535: 4,344 are the platform, SDK and provider skips of a Linux host, which linux-devcontainer.json documents and whose rules are repeated here unchanged; 186 are Linux GUI cases that have no display; four are audio cases that have no sound device; one is the real-desktop session check. The E40 burst stage skips 48, all macOS-only, and the bootstrap none. This qualifies the headless gate only. The check of a real X11 and Wayland session, which this runner alone can run and which linux-devcontainer.json expects of it, is not run by that gate and has no covering runner here: it stays awaiting (.github/ci/tiers.toml, hardware entry linux-desktop).",
   "rules": [
     {
+      "id": "drawn-ui-cross-toolchains",
+      "files": [
+        "tests/unit/python/test_ui_drawn_compile.py"
+      ],
+      "reason": "^needs (zig for the MinGW targets|the Android NDK \\(ANDROID_NDK_HOME\\)|javac and an Android platform \\(ANDROID_HOME\\)|a host C compiler)$",
+      "category": "missing-sdk",
+      "gating": {
+        "tools": [
+          "zig",
+          "ANDROID_NDK_HOME",
+          "javac",
+          "ANDROID_HOME"
+        ]
+      },
+      "covered_by": [],
+      "note": "Windows and Android cannot run here: their drawn accessibility and text input compile with zig's MinGW targets, the NDK and the build's javac flags, and the UI Automation mapping runs on the host."
+    },
+    {
       "id": "macos-only-fskit",
       "files": [
         "tests/unit/python/test_native_fskit.py"
@@ -592,7 +610,9 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance_ios.py",
         "tests/unit/python/test_native_ui_ios_programs.py",
-        "tests/unit/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_stdlib_ios_programs.py",
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",
@@ -872,13 +892,15 @@
         "tests/unit/python/test_media_dsp_parity.py",
         "tests/unit/python/test_native_ui_material_web.py",
         "tests/unit/python/test_native_ui_theme_appearance_web.py",
-        "tests/unit/python/test_ui_surface_web.py"
+        "tests/unit/python/test_ui_surface_web.py",
+        "tests/unit/python/test_ui_web_accessibility.py"
       ],
       "nodes": [
         "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
-        "tests/unit/python/test_ui_surface_web.py::*"
+        "tests/unit/python/test_ui_surface_web.py::*",
+        "tests/unit/python/test_ui_web_accessibility.py::*"
       ],
       "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
       "category": "missing-sdk",

@@ -5,6 +5,24 @@
   "description": "CI's Linux shards and `make linux-ci`, inside the podman devcontainer, classified from CI run 36898564273 on cf28fe7 (2026-10-01): the unit shard skips 3,108 and the btrc shard 34; the corpus, bootstrap and eight strict-C11 shards skip none. About 2,950 are macOS-only native interop. Rules marked 'Delete this rule once stage4/tools-ci ...' expire when that lane's dev-shell tools land (lldb, pugixml, sqlite, BTRC_NATIVE_PROVIDER_CC/CXX). Every covered_by macOS claim was checked against macOS run 36898564246's unit and btrc reports, and again (as macos-hosted) against macOS run 37110991739 in Stage 38. Every shard runs under .github/ci/virtual-display.sh (Xvfb and Mesa lavapipe), so the Linux GUI and GPU compute-adapter tests run and their skips are no longer expected. Its macOS coverage names macos-hosted, the runner macos.yml reports as since Stage 38 (CL-R-36), so every claim is checked against hosted reports on each push; the acceptance Mac runs a superset.",
   "rules": [
     {
+      "id": "drawn-ui-cross-toolchains",
+      "files": [
+        "tests/unit/python/test_ui_drawn_compile.py"
+      ],
+      "reason": "^needs (zig for the MinGW targets|the Android NDK \\(ANDROID_NDK_HOME\\)|javac and an Android platform \\(ANDROID_HOME\\)|a host C compiler)$",
+      "category": "missing-sdk",
+      "gating": {
+        "tools": [
+          "zig",
+          "ANDROID_NDK_HOME",
+          "javac",
+          "ANDROID_HOME"
+        ]
+      },
+      "covered_by": [],
+      "note": "Windows and Android cannot run here: their drawn accessibility and text input compile with zig's MinGW targets, the NDK and the build's javac flags, and the UI Automation mapping runs on the host."
+    },
+    {
       "id": "macos-only-fskit",
       "files": [
         "tests/unit/python/test_native_fskit.py"
@@ -592,7 +610,9 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance_ios.py",
         "tests/unit/python/test_native_ui_ios_programs.py",
-        "tests/unit/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_stdlib_ios_programs.py",
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",
@@ -837,13 +857,15 @@
         "tests/unit/python/test_media_dsp_parity.py",
         "tests/unit/python/test_native_ui_material_web.py",
         "tests/unit/python/test_native_ui_theme_appearance_web.py",
-        "tests/unit/python/test_ui_surface_web.py"
+        "tests/unit/python/test_ui_surface_web.py",
+        "tests/unit/python/test_ui_web_accessibility.py"
       ],
       "nodes": [
         "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
-        "tests/unit/python/test_ui_surface_web.py::*"
+        "tests/unit/python/test_ui_surface_web.py::*",
+        "tests/unit/python/test_ui_web_accessibility.py::*"
       ],
       "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
       "category": "missing-sdk",

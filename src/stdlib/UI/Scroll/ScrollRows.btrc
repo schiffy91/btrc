@@ -1,0 +1,366 @@
+//! The engine under the virtual containers: a long column of rows, most
+//! never built, with measured heights, a scroll body, anchoring and
+//! scroll-to-row. `VirtualList`, `VirtualGrid` and `ScrollSections` each
+//! map their items onto rows and build only the rows that intersect the
+//! viewport plus `overscan` rows on each side.
+//!
+//! A frame goes `begin` (read last frame's viewport and row heights, keep
+//! the first visible row where it was, advance the motion, choose the
+//! rows), `openBody`, one `built` per row the container builds, then
+//! `closeBody`. Row heights are read back from the arena's previous solved
+//! frame, which stays readable while the next frame is built, so measuring
+//! costs no extra pass.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Scroll.ScrollBody;
+import Library.UI.Scroll.ScrollExtents;
+
+/// Rows of a virtual container and the scroll position over them.
+class ScrollRows {
+	private Vector<int> _builtRows = [];
+	private Vector<UIId> _builtIds = [];
+	private Vector<int> _nextRows = [];
+	private Vector<UIId> _nextIds = [];
+	private int _first = 0;
+	private int _end = 0;
+	private double _viewportWidth = 0.0;
+	private double _viewportHeight = 0.0;
+	private bool _unsettled = false;
+	private int _pendingRow = -1;
+	private ScrollAlignment _pendingAlignment = SCROLL_ALIGN_START;
+	private bool _pendingAnimated = false;
+	private int _pendingFrames = 0;
+	private UILayoutStyle _bodyStyle;
+	/// The rows' heights, measured once built.
+	public ScrollExtents extents;
+	/// The scroll position and its motion.
+	public ScrollBody body;
+	private float _gap = 0.0f;
+	/// Space between rows in points.
+	public float gap {
+		get { return self._gap; }
+		set {
+			self._gap = value;
+			self._bodyStyle = self._bodyStyle.withGap(value);
+		}
+	}
+	/// Rows built beyond each edge of the viewport.
+	public int overscan = 2;
+	/// The viewport size assumed before the container has been solved once.
+	public float initialViewport = 600.0f;
+
+	/// Rows over a driver's clock, each estimated at `estimate` points.
+	///
+	/// @param driver the clock and frame requests
+	/// @param estimate a row's height before it is measured
+	/// @param scrollsX whether the body also scrolls sideways
+	public ScrollRows(MotionDriver driver, double estimate, bool scrollsX = false) {
+		self.extents = ScrollExtents(estimate);
+		self.body = ScrollBody(driver, scrollsX, true);
+		self._bodyStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fixed(0.0f));
+		self._builtRows.reserve(64);
+		self._builtIds.reserve(64);
+		self._nextRows.reserve(64);
+		self._nextIds.reserve(64);
+	}
+
+	/// The first row built this frame.
+	public int first {
+		get { return self._first; }
+	}
+
+	/// One past the last row built this frame.
+	public int end {
+		get { return self._end; }
+	}
+
+	/// The viewport width the rows were chosen for.
+	public double viewportWidth {
+		get { return self._viewportWidth; }
+	}
+
+	/// The viewport height the rows were chosen for.
+	public double viewportHeight {
+		get { return self._viewportHeight; }
+	}
+
+	/// The total content height: every row and the gaps between them.
+	public double contentHeight {
+		get {
+			double total = self.extents.total;
+			return self.extents.length > 0 ? total - (double)self.gap : 0.0;
+		}
+	}
+
+	/// A row's top in content points.
+	///
+	/// @param row the row
+	/// @returns its offset from the content's start
+	@alloc(none)
+	public double top(int row) { return self.extents.offsetOf(row); }
+
+	/// Sets how many rows there are. Rows past the end are forgotten and new
+	/// rows take the estimate.
+	///
+	/// @param count the row count
+	public void resize(int count) {
+		self.extents.resize(count);
+		self.dropBuiltFrom(count);
+	}
+
+	private void dropBuiltFrom(int count) {
+		for (int index = self._builtRows.length - 1; index >= 0; index--) {
+			if (self._builtRows.get(index) >= count) {
+				self._builtRows.remove(index);
+				self._builtIds.remove(index);
+			}
+		}
+	}
+
+	/// The row at the viewport's start, which anchoring keeps in place.
+	///
+	/// @returns the row, or -1 when there are none
+	@alloc(none)
+	public int anchorRow() { return self.extents.indexAt(self.body.offsetY); }
+
+	/// Inserts rows, keeping the content in the viewport where it is.
+	///
+	/// @param index where the rows go
+	/// @param count how many
+	public void insert(int index, int count) {
+		if (count <= 0) { return; }
+		int anchor = self.anchorRow();
+		double into = anchor >= 0 ? self.body.offsetY - self.extents.offsetOf(anchor) : 0.0;
+		self.extents.insert(index, count);
+		for (int built = 0; built < self._builtRows.length; built++) {
+			int row = self._builtRows.get(built);
+			if (row >= index) { self._builtRows.set(built, row + count); }
+		}
+		if (self._pendingRow >= index) { self._pendingRow += count; }
+		if (anchor >= 0 && self.body.offsetY > 0.0) {
+			int moved = anchor >= index ? anchor + count : anchor;
+			self.body.vertical.shift(self.extents.offsetOf(moved) + into - self.body.offsetY);
+		}
+	}
+
+	/// Removes rows, keeping the content in the viewport where it is; when
+	/// the anchor row is removed, the row after the removed ones takes its
+	/// place.
+	///
+	/// @param index the first row removed
+	/// @param count how many
+	public void remove(int index, int count) {
+		if (count <= 0) { return; }
+		int anchor = self.anchorRow();
+		double into = anchor >= 0 ? self.body.offsetY - self.extents.offsetOf(anchor) : 0.0;
+		self.extents.remove(index, count);
+		for (int built = self._builtRows.length - 1; built >= 0; built--) {
+			int row = self._builtRows.get(built);
+			if (row >= index + count) {
+				self._builtRows.set(built, row - count);
+			} else if (row >= index) {
+				self._builtRows.remove(built);
+				self._builtIds.remove(built);
+			}
+		}
+		if (self._pendingRow >= index + count) {
+			self._pendingRow -= count;
+		} else if (self._pendingRow >= index) {
+			self._pendingRow = -1;
+		}
+		if (anchor >= 0 && self.body.offsetY > 0.0) {
+			int moved = anchor;
+			if (anchor >= index + count) {
+				moved = anchor - count;
+			} else if (anchor >= index) {
+				moved = index;
+				into = 0.0;
+			}
+			if (moved >= self.extents.length) { moved = self.extents.length - 1; }
+			if (moved >= 0) { self.body.vertical.shift(self.extents.offsetOf(moved) + into - self.body.offsetY); }
+		}
+	}
+
+	/// Scrolls so a row sits where `alignment` says, and keeps it there
+	/// while rows around it are measured.
+	///
+	/// @param row the row
+	/// @param alignment where it should sit
+	/// @param animated whether to spring there
+	public void scrollToRow(int row, ScrollAlignment alignment, bool animated) {
+		if (row < 0 || row >= self.extents.length) { throw "ScrollRows: scroll target outside the rows"; }
+		self._pendingRow = row;
+		self._pendingAlignment = alignment;
+		self._pendingAnimated = animated;
+		self._pendingFrames = 0;
+		self.aimAtPending(true);
+	}
+
+	private void aimAtPending(bool always) {
+		int row = self._pendingRow;
+		if (row < 0) { return; }
+		double length = self.extents.lengthOf(row) - (double)self.gap;
+		double target = self.body.verticalTarget(self.extents.offsetOf(row), length, self._pendingAlignment);
+		double resting = self.body.vertical.restingOffset();
+		if (!always && Math.absDouble(target - resting) < 0.5) { return; }
+		self.body.scrollTo(self.body.offsetX, target, self._pendingAnimated);
+	}
+
+	/// Starts a frame: reads the viewport and the heights of last frame's
+	/// rows from `layout`'s previous solved frame, keeps the anchor row in
+	/// place, advances the motion and chooses this frame's rows.
+	///
+	/// @param layout the arena, between `beginFrame` and `endFrame`
+	/// @param container the identity of the container element
+	public void begin(UILayoutArena layout, UIId container) {
+		int previous = layout.find(container);
+		double width = self._viewportWidth;
+		double height = self._viewportHeight;
+		if (previous >= 0) {
+			BoundingBox box = layout.box(previous);
+			width = (double)box.width;
+			height = (double)box.height;
+		} else if (height <= 0.0) {
+			width = (double)self.initialViewport;
+			height = (double)self.initialViewport;
+		}
+		self._unsettled = width != self._viewportWidth || height != self._viewportHeight;
+		self._viewportWidth = width;
+		self._viewportHeight = height;
+		self.measure(layout);
+		self.body.setLengths(width, self.contentHeight, width, height);
+		if (self._pendingRow >= 0) {
+			self._pendingFrames++;
+			if (!self.body.isAnimating && self.extents.isMeasured(self._pendingRow) && self._pendingFrames > 1) {
+				self._pendingRow = -1;
+			} else {
+				self.aimAtPending(false);
+			}
+		}
+		self.body.update();
+		self.chooseRows();
+	}
+
+	/* Reads the solved heights of last frame's rows. A change above the
+	 * anchor row moves the position by the same amount. */
+	private void measure(UILayoutArena layout) {
+		int anchor = self.anchorRow();
+		double anchorTop = anchor >= 0 ? self.extents.offsetOf(anchor) : 0.0;
+		for (int built = 0; built < self._builtRows.length; built++) {
+			int row = self._builtRows.get(built);
+			if (row >= self.extents.length) { continue; }
+			int element = layout.find(self._builtIds.get(built));
+			if (element < 0) { continue; }
+			double height = (double)layout.box(element).height + (double)self.gap;
+			if (self.extents.setLength(row, height) != 0.0) { self._unsettled = true; }
+		}
+		if (anchor >= 0 && self.body.offsetY > 0.0) {
+			double moved = self.extents.offsetOf(anchor) - anchorTop;
+			if (moved != 0.0) { self.body.vertical.shift(moved); }
+		}
+	}
+
+	@alloc(none)
+	private void chooseRows() {
+		int count = self.extents.length;
+		if (count == 0) {
+			self._first = 0;
+			self._end = 0;
+			return;
+		}
+		double offset = self.body.offsetY;
+		int first = self.extents.indexAt(offset) - self.overscan;
+		int last = self.extents.indexAt(offset + self._viewportHeight) + self.overscan;
+		self._first = first < 0 ? 0 : first;
+		self._end = last + 1 > count ? count : last + 1;
+	}
+
+	/// Opens the container element and, inside it, the body the rows go
+	/// in, with the scroll offset applied. The body is zero points tall, so
+	/// the container's own size never depends on the rows: the rows overflow
+	/// the body and the container clips them.
+	///
+	/// @param layout the arena
+	/// @param container the container's identity
+	/// @param style the container's layout; it should clip
+	/// @returns the container's element index
+	public int openBody(UILayoutArena layout, UIId container, UILayoutStyle style) {
+		int element = layout.open(container, style);
+		layout.open(UIIds.child(container, "body"), self._bodyStyle);
+		double shift = self.body.offsetY - (self._first < self._end ? self.extents.offsetOf(self._first) : 0.0);
+		layout.scroll((float)self.body.offsetX, (float)shift);
+		self._nextRows.clear();
+		self._nextIds.clear();
+		return element;
+	}
+
+	/// Notes that a row was built as the element `id`, so its height is
+	/// read back next frame.
+	///
+	/// @param row the row
+	/// @param id the row element's identity
+	public void built(int row, UIId id) {
+		self._nextRows.push(row);
+		self._nextIds.push(id);
+		if (!self.extents.isMeasured(row)) { self._unsettled = true; }
+	}
+
+	/// Closes the body, leaving the container open for anything drawn
+	/// over the rows, and asks for another frame when a row was built at an
+	/// estimated height or the viewport changed, so the next frame lays out
+	/// with measured heights. The caller closes the container.
+	///
+	/// @param layout the arena
+	public void closeBody(UILayoutArena layout) {
+		layout.close();
+		var rows = self._builtRows;
+		self._builtRows = self._nextRows;
+		self._nextRows = rows;
+		var ids = self._builtIds;
+		self._builtIds = self._nextIds;
+		self._nextIds = ids;
+		if (self._unsettled || self._pendingRow >= 0) { self.body.driver().keepRunning(); }
+	}
+
+	/// How many rows were built this frame.
+	public int builtCount {
+		get { return self._builtRows.length; }
+	}
+
+	/// One built row.
+	///
+	/// @param index from 0 to `builtCount - 1`
+	/// @returns the row
+	public int builtRow(int index) { return self._builtRows.get(index); }
+
+	/// One built row's element identity.
+	///
+	/// @param index from 0 to `builtCount - 1`
+	/// @returns the identity
+	public UIId builtId(int index) { return self._builtIds.get(index); }
+
+	/// The built row an element belongs to: the element itself or one of
+	/// its ancestors is a row element.
+	///
+	/// @param layout the solved arena
+	/// @param element an element's index
+	/// @returns the row, or -1 when the element is in no built row
+	public int rowOfElement(UILayoutArena layout, int element) {
+		int current = element;
+		while (current >= 0) {
+			UIId id = layout.idAt(current);
+			for (int built = 0; built < self._builtIds.length; built++) {
+				if (UIIds.same(self._builtIds.get(built), id)) { return self._builtRows.get(built); }
+			}
+			current = layout.parentOf(current);
+		}
+		return -1;
+	}
+}

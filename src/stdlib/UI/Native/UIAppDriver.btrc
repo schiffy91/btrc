@@ -66,6 +66,19 @@ interface IUIAppDriverHost {
 	@ui Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers);
 }
 
+/// Methods an application adds to the driver socket, such as the MCP
+/// methods `Library.UI.Interaction.CommandDriverMethods` answers. The
+/// driver asks them only for a method it does not know itself.
+interface IUIAppDriverMethods {
+	/// Answers `method`, or declines it.
+	///
+	/// @param method the request's method
+	/// @param request the whole request object, with its id and params
+	/// @returns the reply as JSON text; "" for a request that wants no
+	/// reply; null to decline, which reports an unknown method
+	@ui string? call(string method, JSONValue request);
+}
+
 /// Internal UI work item that pumps the next pending `UIAppDriver` socket request.
 class UIAppDriverPumpWork implements IApplicationWork {
 	/// Creates a work item that services one pending driver request.
@@ -452,8 +465,14 @@ class UIAppDriverResizeWork implements IApplicationWork {
 class UIAppDriver {
 	private class IUIAppDriverHost? _host = null;
 	private class IUIAppDriverCaptureProvider? _captureProvider = null;
+	private class IUIAppDriverMethods? _methods = null;
 	private class long long _nextTouchId = 100LL;
 	private class bool _webActive = false;
+
+	/// Adds methods to the driver socket, replacing any added before.
+	///
+	/// @param methods the methods, or null to remove them
+	class void attachMethods(IUIAppDriverMethods? methods) { UIAppDriver._methods = methods; }
 
 	/// Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`.
 	///
@@ -1151,6 +1170,11 @@ class UIAppDriver {
 			return "";
 		}
 
+		var methods = UIAppDriver._methods;
+		if (methods != null) {
+			string? answered = methods.call(method, doc);
+			if (answered != null) { return answered; }
+		}
 		return UIAppDriver.makeErrorReply(reqId, hasId, f"unknown driver method: {method}");
 	}
 

@@ -29,6 +29,17 @@ MEDIA_TRASH_JAVA = ROOT / "src/stdlib/System/FileSystem/Android"
 MIDI_JAVA = ROOT / "src/stdlib/Media/MIDI/Android"
 SYSTEM_POWER_JAVA = ROOT / "src/stdlib/System/Power/Android"
 THEME_JAVA = ROOT / "src/stdlib/UI/Theme/Android"
+# Every stdlib Java source root an app packages.
+STDLIB_JAVA = (
+    SHIM_JAVA,
+    MEDIA_TRASH_JAVA,
+    MIDI_JAVA,
+    SYSTEM_POWER_JAVA,
+    USB_HOST_JAVA,
+    BLUETOOTH_JAVA,
+    GAMEPAD_JAVA,
+    THEME_JAVA,
+)
 ACTIVITY = "dev.btrc.shim.ShimActivity"
 ABIS = {"x86_64": "x86_64-linux-android29", "arm64-v8a": "aarch64-linux-android29"}
 MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
@@ -158,17 +169,7 @@ class GUIAppBuilder:
             encoding="utf-8",
         )
         dex = self.dex(
-            [
-                SHIM_JAVA,
-                MEDIA_TRASH_JAVA,
-                MIDI_JAVA,
-                SYSTEM_POWER_JAVA,
-                USB_HOST_JAVA,
-                BLUETOOTH_JAVA,
-                GAMEPAD_JAVA,
-                THEME_JAVA,
-                *java,
-            ],
+            [*STDLIB_JAVA, *java],
             work,
         )
         linked = work / "linked.apk"

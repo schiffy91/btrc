@@ -1,0 +1,54 @@
+//! Describes laid-out elements to an `AccessibilityTree`: each element's
+//! key comes from its layout id and its frame from the solved layout.
+//!
+//! @example
+//!     import Library.UI.Interaction.AccessibleElements;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Native.AccessibilityTree;
+//!
+//!     var layout = UILayoutArena();
+//!     layout.beginFrame(200.0f, 100.0f);
+//!     layout.leaf(UIIds.of("save"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.fixed(30.0f)));
+//!     layout.endFrame();
+//!     var tree = AccessibilityTree();
+//!     tree.begin();
+//!     var save = AccessibleElements.add(tree, layout, UIIds.of("save"), ACCESSIBLE_BUTTON, "Save");
+//!     tree.end();
+//!     if (save == null || save.width != 80.0) { return 1; }
+
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.AccessibilityTree;
+
+/// Adds laid-out elements to accessibility descriptions.
+class AccessibleElements {
+	/// The accessibility key of a layout id: its value without the sign
+	/// bit.
+	///
+	/// @param id the element's id
+	/// @returns the key
+	@alloc(none)
+	class long long keyOf(UIId id) { return (long long)(id.value & 0x7FFFFFFFFFFFFFFFULL); }
+
+	/// Adds an element with its solved frame.
+	///
+	/// @param tree the description being built
+	/// @param layout the solved arena
+	/// @param id the element
+	/// @param role what it is
+	/// @param label its name
+	/// @param parent the parent element's id, or `UIIds.none()` for a
+	/// top-level element
+	/// @returns the node to fill in, or null when the element is not in
+	/// the solved frame
+	class AccessibleNode? add(AccessibilityTree tree, UILayoutArena layout, UIId id, AccessibleRole role, string label, UIId parent = UIIds.none()) {
+		int element = layout.find(id);
+		if (element < 0) { return null; }
+		BoundingBox box = layout.box(element);
+		long long parentKey = UIIds.isNone(parent) ? -1LL : AccessibleElements.keyOf(parent);
+		var node = tree.add(AccessibleElements.keyOf(id), role, label, parentKey);
+		node.frame((double)box.x, (double)box.y, (double)box.width, (double)box.height);
+		return node;
+	}
+}

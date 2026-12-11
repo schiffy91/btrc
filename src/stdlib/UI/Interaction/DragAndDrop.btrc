@@ -1,0 +1,435 @@
+//! Dragging drawn elements onto other drawn elements in the same window.
+//!
+//! A `DragSource` says an element can be dragged and supplies `DragData`
+//! when a drag starts; a `DropTarget` says an element accepts some types of
+//! data and decides what a drop does. The content adds both every frame
+//! while building, the way it adds focus stops and gesture recognizers.
+//! `DragAndDrop` follows the pointer: a press on a source that moves past
+//! the slop starts a drag, the innermost target under the pointer that
+//! accepts one of the data's types is offered it, and the release drops it
+//! there. While dragging, the view's cursor shows what a drop would do:
+//! copy, move, or not allowed.
+//!
+//! @example
+//!     import Library.UI.Interaction.DragAndDrop;
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Native.App;
+//!
+//!     class Card implements IDragProvider {
+//!     	public DragData? dragData(UIId element) { return DragData.text("card 7"); }
+//!     	public void dragFinished(UIId element, DropOperation operation) {}
+//!     }
+//!     class Bin implements IDropHandler {
+//!     	public string got = "";
+//!     	public DropOperation dragOver(UIId target, DragData data, double x, double y) { return DROP_MOVE; }
+//!     	public void dragLeft(UIId target) {}
+//!     	public bool drop(UIId target, DragData data, DropOperation operation, double x, double y) { self.got = data.value("text/plain") ?? ""; return true; }
+//!     }
+//!
+//!     int main() {
+//!     	var layout = UILayoutArena();
+//!     	var cell = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
+//!     	layout.beginFrame(200.0f, 50.0f);
+//!     	layout.open(UIIds.of("row"), UILayoutStyle.row());
+//!     	layout.leaf(UIIds.of("card"), cell);
+//!     	layout.leaf(UIIds.of("bin"), cell);
+//!     	layout.close();
+//!     	layout.endFrame();
+//!     	var bin = Bin();
+//!     	var drags = DragAndDrop(MotionDriver());
+//!     	drags.beginFrame();
+//!     	drags.addSource(DragSource(UIIds.of("card"), Card()));
+//!     	drags.addTarget(DropTarget(UIIds.of("bin"), bin, ["text/plain"]));
+//!     	var keys = AppKeyModifiers(false, false, false, false);
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 10.0, 10.0, keys));
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
+//!     	if (bin.got != "card 7") { return 1; }
+//!     	return 0;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Render.UIRenderCommandBuffer;
+
+/// What a drop does with the data.
+enum DropOperation {
+	/// Nothing: the target refuses.
+	DROP_NONE,
+	/// The target keeps a copy; the source keeps its own.
+	DROP_COPY,
+	/// The target takes the data; the source removes its own.
+	DROP_MOVE,
+	/// The target refers to the source's data.
+	DROP_LINK
+};
+
+/// The data a drag carries: values under type names, such as
+/// `text/plain`, `text/uri-list` or an application's own type.
+class DragData {
+	private Vector<string> _types = [];
+	private Vector<string> _values = [];
+
+	/// Empty data.
+	public DragData() {}
+
+	/// Data with one plain-text value.
+	///
+	/// @param text the text
+	/// @returns the data
+	class DragData text(string text) {
+		var data = DragData();
+		data.set("text/plain", text);
+		return data;
+	}
+
+	/// Sets the value of a type.
+	///
+	/// @param type the type name
+	/// @param value its value
+	/// @returns the data
+	public DragData set(string type, string value) {
+		for (int index = 0; index < self._types.length; index++) {
+			if (self._types.get(index) == type) {
+				self._values.set(index, value);
+				return self;
+			}
+		}
+		self._types.push(type);
+		self._values.push(value);
+		return self;
+	}
+
+	/// The value of a type.
+	///
+	/// @param type the type name
+	/// @returns the value, or null when the data has no such type
+	public string? value(string type) {
+		for (int index = 0; index < self._types.length; index++) {
+			if (self._types.get(index) == type) { return self._values.get(index); }
+		}
+		return null;
+	}
+
+	/// Whether the data has a type.
+	///
+	/// @param type the type name
+	/// @returns true when it does
+	public bool has(string type) { return self.value(type) != null; }
+
+	/// The data's types, in the order they were set.
+	///
+	/// @returns the type names
+	public Vector<string> types() { return self._types; }
+}
+
+/// Supplies the data of a drag that starts on an element.
+interface IDragProvider {
+	/// The data to drag from `element`.
+	///
+	/// @param element the source element
+	/// @returns the data, or null to refuse the drag
+	DragData? dragData(UIId element);
+	/// The drag ended.
+	///
+	/// @param element the source element
+	/// @param operation what the drop did; `DROP_MOVE` asks the source to
+	/// remove what was dragged, `DROP_NONE` means nothing was dropped
+	void dragFinished(UIId element, DropOperation operation);
+}
+
+/// Decides what dropping onto an element does.
+interface IDropHandler {
+	/// The drag is over the target.
+	///
+	/// @param target the target element
+	/// @param data the dragged data
+	/// @param x the pointer's position in surface points
+	/// @param y the pointer's position in surface points
+	/// @returns what a drop here would do, or `DROP_NONE`
+	DropOperation dragOver(UIId target, DragData data, double x, double y);
+	/// The drag left the target without dropping.
+	///
+	/// @param target the target element
+	void dragLeft(UIId target);
+	/// The data was dropped on the target.
+	///
+	/// @param target the target element
+	/// @param data the dragged data
+	/// @param operation what `dragOver` last answered
+	/// @param x the pointer's position in surface points
+	/// @param y the pointer's position in surface points
+	/// @returns true when the drop was taken
+	bool drop(UIId target, DragData data, DropOperation operation, double x, double y);
+}
+
+/// An element that can be dragged.
+class DragSource {
+	/// The element.
+	public UIId id;
+	/// Supplies the data.
+	public IDragProvider provider;
+
+	/// A source.
+	///
+	/// @param id the element
+	/// @param provider supplies the data
+	public DragSource(UIId id, IDragProvider provider) {
+		self.id = id;
+		self.provider = provider;
+	}
+}
+
+/// An element that accepts drops.
+class DropTarget {
+	/// The element.
+	public UIId id;
+	/// Decides what a drop does.
+	public IDropHandler handler;
+	/// The data types it accepts.
+	public Vector<string> types;
+
+	/// A target.
+	///
+	/// @param id the element
+	/// @param handler decides what a drop does
+	/// @param types the data types it accepts
+	public DropTarget(UIId id, IDropHandler handler, Vector<string> types) {
+		self.id = id;
+		self.handler = handler;
+		self.types = types;
+	}
+
+	/// Whether it accepts any of the data's types.
+	///
+	/// @param data the dragged data
+	/// @returns true when one type matches
+	public bool accepts(DragData data) {
+		for type in self.types {
+			if (data.has(type)) { return true; }
+		}
+		return false;
+	}
+}
+
+/// Follows drags between this frame's sources and targets.
+class DragAndDrop {
+	private MotionDriver _driver;
+	private IView? _view = null;
+	private Vector<DragSource> _sources = [];
+	private Vector<DropTarget> _targets = [];
+	private DragSource? _pressed = null;
+	private DragData? _data = null;
+	private UIId _source;
+	private UIId _over;
+	private DropOperation _operation = DROP_NONE;
+	private double _startX = 0.0;
+	private double _startY = 0.0;
+	private double _x = 0.0;
+	private double _y = 0.0;
+	private BoundingBox _sourceBox;
+	/// How far the pointer moves before a press becomes a drag, in points.
+	public double slop = 4.0;
+
+	/// Drags without cursor feedback.
+	///
+	/// @param driver the frames a drag needs
+	public DragAndDrop(MotionDriver driver) {
+		self._driver = driver;
+		self._source = UIIds.none();
+		self._over = UIIds.none();
+		self._sourceBox = BoundingBoxes.empty();
+	}
+
+	/// Drags that set `view`'s cursor to show what a drop would do.
+	///
+	/// @param driver the frames a drag needs
+	/// @param view the view the content is drawn in
+	class DragAndDrop withCursor(MotionDriver driver, IView view) {
+		var drags = DragAndDrop(driver);
+		drags._view = view;
+		return drags;
+	}
+
+	/// Forgets last frame's sources and targets. Call before building.
+	public void beginFrame() {
+		self._sources.clear();
+		self._targets.clear();
+	}
+
+	/// Adds a source for this frame.
+	///
+	/// @param source the source
+	public void addSource(DragSource source) { self._sources.push(source); }
+
+	/// Adds a target for this frame.
+	///
+	/// @param target the target
+	public void addTarget(DropTarget target) { self._targets.push(target); }
+
+	/// Whether a drag is under way.
+	public bool isDragging {
+		get { return self._data != null; }
+	}
+
+	/// The element being dragged, or `UIIds.none()`.
+	public UIId source {
+		get { return self._source; }
+	}
+
+	/// The target the drag is over and that accepts it, or `UIIds.none()`.
+	public UIId target {
+		get { return self._over; }
+	}
+
+	/// What a drop now would do.
+	public DropOperation operation {
+		get { return self._operation; }
+	}
+
+	/* The source or target whose element is `target`'s element or its
+	 * nearest ancestor. */
+	private DragSource? sourceAt(UILayoutArena layout, double x, double y) {
+		int element = layout.hitTestIndex((float)x, (float)y);
+		while (element >= 0) {
+			UIId id = layout.idAt(element);
+			for source in self._sources {
+				if (UIIds.same(source.id, id)) { return source; }
+			}
+			element = layout.parentOf(element);
+		}
+		return null;
+	}
+
+	private DropTarget? targetAt(UILayoutArena layout, double x, double y, DragData data) {
+		int element = layout.hitTestIndex((float)x, (float)y);
+		while (element >= 0) {
+			UIId id = layout.idAt(element);
+			for target in self._targets {
+				if (UIIds.same(target.id, id) && target.accepts(data)) { return target; }
+			}
+			element = layout.parentOf(element);
+		}
+		return null;
+	}
+
+	private DropTarget? targetNamed(UIId id) {
+		for target in self._targets {
+			if (UIIds.same(target.id, id)) { return target; }
+		}
+		return null;
+	}
+
+	private void setCursor(ViewCursorKind kind) {
+		var view = self._view;
+		if (view != null) { view.setCursor(kind); }
+	}
+
+	/// Follows a pointer event. The content routes pointer events here
+	/// before its other handlers and stops when this returns true.
+	///
+	/// @param layout the solved arena
+	/// @param event the event, in surface points
+	/// @returns true while the event belongs to a drag
+	public bool pointer(UILayoutArena layout, AppPointerEvent event) {
+		double x = event.logicalX;
+		double y = event.logicalY;
+		if (event.action == APP_POINTER_PRESSED) {
+			self._pressed = self.sourceAt(layout, x, y);
+			self._startX = x;
+			self._startY = y;
+			return false;
+		}
+		var data = self._data;
+		if (event.action == APP_POINTER_DRAGGED) {
+			if (data == null) {
+				var pressed = self._pressed;
+				if (pressed == null) { return false; }
+				double dx = x - self._startX;
+				double dy = y - self._startY;
+				if (Math.sqrtDouble(dx * dx + dy * dy) <= self.slop) { return false; }
+				data = pressed.provider.dragData(pressed.id);
+				self._pressed = null;
+				if (data == null) { return false; }
+				self._data = data;
+				self._source = pressed.id;
+				self._sourceBox = layout.boxOf(pressed.id);
+			}
+			self._x = x;
+			self._y = y;
+			self.track(layout, data, x, y);
+			self._driver.wake();
+			return true;
+		}
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) {
+			self._pressed = null;
+			if (data == null) { return false; }
+			DropOperation result = DROP_NONE;
+			var over = self.targetNamed(self._over);
+			if (event.action == APP_POINTER_RELEASED && over != null && self._operation != DROP_NONE) {
+				if (over.handler.drop(over.id, data, self._operation, x, y)) { result = self._operation; }
+			} else if (over != null) {
+				over.handler.dragLeft(over.id);
+			}
+			var source = self._source;
+			for item in self._sources {
+				if (UIIds.same(item.id, source)) { item.provider.dragFinished(source, result); }
+			}
+			self._data = null;
+			self._source = UIIds.none();
+			self._over = UIIds.none();
+			self._operation = DROP_NONE;
+			self.setCursor(VIEW_CURSOR_DEFAULT);
+			self._driver.wake();
+			return true;
+		}
+		return false;
+	}
+
+	private void track(UILayoutArena layout, DragData data, double x, double y) {
+		var target = self.targetAt(layout, x, y, data);
+		UIId next = target != null ? target.id : UIIds.none();
+		if (!UIIds.same(next, self._over)) {
+			var previous = self.targetNamed(self._over);
+			if (previous != null) { previous.handler.dragLeft(previous.id); }
+			self._over = next;
+		}
+		self._operation = target != null ? target.handler.dragOver(target.id, data, x, y) : DROP_NONE;
+		if (self._operation == DROP_COPY) {
+			self.setCursor(VIEW_CURSOR_COPY);
+		} else if (self._operation == DROP_NONE) {
+			self.setCursor(VIEW_CURSOR_NOT_ALLOWED);
+		} else {
+			self.setCursor(VIEW_CURSOR_CLOSED_HAND);
+		}
+	}
+
+	/// Where the dragged element would be drawn now: its box moved with the
+	/// pointer.
+	///
+	/// @returns the box, or an empty box when nothing is dragged
+	public BoundingBox previewBox() {
+		if (self._data == null) { return BoundingBoxes.empty(); }
+		return BoundingBoxes.of(self._sourceBox.x + (float)(self._x - self._startX), self._sourceBox.y + (float)(self._y - self._startY), self._sourceBox.width, self._sourceBox.height);
+	}
+
+	/// Draws a simple drag preview: a translucent rounded box where the
+	/// dragged element is, and an outline around the accepting target.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param color the preview's colour; its alpha is halved
+	/// @param z the preview's draw order
+	public void recordPreview(UILayoutArena layout, UIRenderCommandBuffer commands, Float4 color, int z = 900000) {
+		if (self._data == null) { return; }
+		commands.rectangle(self.previewBox(), Float4(color.x, color.y, color.z, color.w * 0.5f), 6.0f, z);
+		if (!UIIds.isNone(self._over) && self._operation != DROP_NONE) { commands.border(layout.boxOf(self._over), color, 2.0f, 6.0f, z); }
+	}
+}
