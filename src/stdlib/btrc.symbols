@@ -1,4 +1,4 @@
-btrc-symbols 1 89f5a348-5048357-319
+btrc-symbols 1 a0af08b2-5060817-320
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -838,10 +838,12 @@ GPUBuffer	GPU/GPUBuffer.btrc
 GPUBufferRanges	GPU/GPUBuffer.btrc
 GPUBufferStorage	GPU/GPUBuffer.btrc
 GPUBufferTransfer	GPU/GPUBuffer.btrc
+GPUColorSpace	GPU/GPUSurfaceRenderer.btrc
 GPUCommandBatch	GPU/GPUCommandBatch.btrc
 GPUCompare	GPU/GPURenderPipeline.btrc
 GPUCullMode	GPU/GPURenderPipeline.btrc
 GPUDSP	Media/DSP/GPUDSP.btrc
+GPUDepthFormat	GPU/GPUSurfaceRenderer.btrc
 GPUDevice	GPU/GPUDevice.btrc
 GPUDeviceState	GPU/GPUDevice.btrc
 GPUFeature	GPU/GPUDevice.btrc
@@ -875,12 +877,14 @@ GPUTextureFormat	GPU/GPUTexture.btrc
 GPUTextureFormats	GPU/GPUTexture.btrc
 GPUTextureStorage	GPU/GPUTexture.btrc
 GPUTopology	GPU/GPURenderPipeline.btrc
+GPUViewConfiguration	GPU/GPUSurfaceRenderer.btrc
 GPU_ADDRESS_CLAMP_TO_EDGE	GPU/GPUSampler.btrc
 GPU_ADDRESS_MIRROR_REPEAT	GPU/GPUSampler.btrc
 GPU_ADDRESS_REPEAT	GPU/GPUSampler.btrc
 GPU_BACKEND_CUDA	GPU/GPUDevice.btrc
 GPU_BACKEND_METAL	GPU/GPUDevice.btrc
 GPU_BACKEND_VULKAN	GPU/GPUDevice.btrc
+GPU_BACKEND_WEBGPU	GPU/GPUDevice.btrc
 GPU_BLEND_ADDITIVE	GPU/GPURenderPipeline.btrc
 GPU_BLEND_ALPHA	GPU/GPURenderPipeline.btrc
 GPU_BLEND_NONE	GPU/GPURenderPipeline.btrc
@@ -893,6 +897,10 @@ GPU_BUFFER_USE_INDEX	GPU/GPUBuffer.btrc
 GPU_BUFFER_USE_INDIRECT	GPU/GPUBuffer.btrc
 GPU_BUFFER_USE_STORAGE	GPU/GPUBuffer.btrc
 GPU_BUFFER_USE_VERTEX	GPU/GPUBuffer.btrc
+GPU_COLOR_SPACE_DISPLAY_P3	GPU/GPUSurfaceRenderer.btrc
+GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16	GPU/GPUSurfaceRenderer.btrc
+GPU_COLOR_SPACE_REC2020	GPU/GPUSurfaceRenderer.btrc
+GPU_COLOR_SPACE_SRGB	GPU/GPUSurfaceRenderer.btrc
 GPU_COMPARE_ALWAYS	GPU/GPURenderPipeline.btrc
 GPU_COMPARE_EQUAL	GPU/GPURenderPipeline.btrc
 GPU_COMPARE_GREATER	GPU/GPURenderPipeline.btrc
@@ -904,6 +912,9 @@ GPU_COMPARE_NOT_EQUAL	GPU/GPURenderPipeline.btrc
 GPU_CULL_BACK	GPU/GPURenderPipeline.btrc
 GPU_CULL_FRONT	GPU/GPURenderPipeline.btrc
 GPU_CULL_NONE	GPU/GPURenderPipeline.btrc
+GPU_DEPTH_FLOAT32	GPU/GPUSurfaceRenderer.btrc
+GPU_DEPTH_FLOAT32_STENCIL8	GPU/GPUSurfaceRenderer.btrc
+GPU_DEPTH_NONE	GPU/GPUSurfaceRenderer.btrc
 GPU_DEVICE_CLOSED	GPU/GPUDevice.btrc
 GPU_DEVICE_CLOSING	GPU/GPUDevice.btrc
 GPU_DEVICE_FAILED	GPU/GPUDevice.btrc
@@ -2697,6 +2708,7 @@ WORK_SUSPENSION_DEFER	UI/Native/IApplication.btrc
 WORK_SUSPENSION_REPLACE	UI/Native/IApplication.btrc
 Watchdog	UI/Native/UIWatchdog.btrc
 WebBundle	UI/Native/IWebView.btrc
+WebCanvasSurface	GPU/Web/WebCanvasSurface.btrc
 WebNavigationEvent	UI/Native/IWebView.btrc
 WebNavigationOutcome	UI/Native/IWebView.btrc
 WebView	UI/Native/WebView.btrc
