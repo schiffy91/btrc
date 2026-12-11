@@ -1,0 +1,272 @@
+/* MaterialSurface in a real window: one system material of every kind
+ * beneath the GPU view, at the elements' solved boxes, and one frosted
+ * fill the engine draws. The GPU readback shows the engine leaving the
+ * materials' pixels transparent or tinted; the probe shows AppKit gave each
+ * material the backdrop layer that blurs, below a transparent Metal layer.
+ * Reduced transparency then hides them behind opaque fills. The screen
+ * may be locked, so frames are driven by the journey itself. Run with
+ * BTRC_GUI_BACKGROUND=1. */
+import Library.GPU.GPUReadback;
+import Library.Media.Image;
+import Library.UI.Icons;
+import Library.UI.Layout;
+import Library.UI.Material;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IWindow;
+import Library.UI.Render;
+import Library.UI.Theme;
+
+import ./Probe.btrc;
+
+class Scene implements IUISurfaceContent {
+	public ActiveTheme theme;
+	public MaterialSurface sidebar = MaterialSurface(MATERIAL_SIDEBAR);
+	public MaterialSurface bar = MaterialSurface(MATERIAL_BAR, 12.0f);
+	public MaterialSurface popover = MaterialSurface(MATERIAL_POPOVER, 10.0f);
+	public MaterialSurface sheet = MaterialSurface(MATERIAL_SHEET);
+	public MaterialSurface window = MaterialSurface(MATERIAL_WINDOW);
+	public MaterialSurface frosted = MaterialSurface(MATERIAL_POPOVER, 10.0f);
+	public VectorIconAtlas atlas = VectorIconAtlas();
+	public VectorIcon search;
+	public UISurface? surface = null;
+	public bool reduced = false;
+	public float scale = 2.0f;
+	public bool complete = false;
+
+	public Scene(ActiveTheme theme) {
+		self.theme = theme;
+		self.search = VectorIcon.named("search") ?? VectorIcon.svg("<svg/>");
+	}
+
+	public void build(UILayoutArena layout) {
+		layout.open(UIIds.of("root"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow()));
+		layout.leaf(UIIds.of("sidebar"), UILayoutStyle.row().withSize(UISizing.fixed(140.0f), UISizing.grow()));
+		layout.open(UIIds.of("main"), UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withPadding(16.0f).withGap(16.0f));
+		layout.leaf(UIIds.of("bar"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f)));
+		layout.open(UIIds.of("tiles"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(100.0f)).withGap(12.0f));
+		layout.leaf(UIIds.of("popover"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.grow()));
+		layout.leaf(UIIds.of("sheet"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.grow()));
+		layout.leaf(UIIds.of("window"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.grow()));
+		layout.leaf(UIIds.of("frosted"), UILayoutStyle.row().withSize(UISizing.fixed(80.0f), UISizing.grow()));
+		layout.close();
+		layout.close();
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		var tokens = self.theme.current();
+		UIGPURenderer? renderer = null;
+		var surface = self.surface;
+		if (surface != null) { renderer = surface.renderer(); }
+		/* Something vivid under the frosted fill's lower half. */
+		var frostedBox = layout.boxOf(UIIds.of("frosted"));
+		commands.rectangle(BoundingBoxes.of(frostedBox.x, frostedBox.y + frostedBox.height * 0.5f, frostedBox.width, frostedBox.height * 0.5f), UIColors.hex(0xFF2D55FF), 0.0f, 0);
+		bool done = true;
+		done = self.sidebar.record(commands, renderer, layout.boxOf(UIIds.of("sidebar")), tokens, self.reduced, self.scale, 1) && done;
+		done = self.bar.record(commands, renderer, layout.boxOf(UIIds.of("bar")), tokens, self.reduced, self.scale, 1) && done;
+		done = self.popover.record(commands, renderer, layout.boxOf(UIIds.of("popover")), tokens, self.reduced, self.scale, 1) && done;
+		done = self.sheet.record(commands, renderer, layout.boxOf(UIIds.of("sheet")), tokens, self.reduced, self.scale, 1) && done;
+		done = self.window.record(commands, renderer, layout.boxOf(UIIds.of("window")), tokens, self.reduced, self.scale, 1) && done;
+		done = self.frosted.record(commands, renderer, frostedBox, tokens, self.reduced, self.scale, 1) && done;
+		var barBox = layout.boxOf(UIIds.of("bar"));
+		done = self.atlas.drawToken(commands, renderer, self.search, BoundingBoxes.of(barBox.x + 12.0f, barBox.y + 12.0f, 20.0f, 20.0f), tokens, "text.primary", self.scale, 2) && done;
+		self.complete = done;
+	}
+}
+
+class Journey implements IApplicationWork {
+	public UISurface surface;
+	public Scene scene;
+	public IGPUView view;
+	public int step = 0;
+	public bool done = false;
+	private GPUReadback? _readback = null;
+	private Image? _pixels = null;
+	private Timer _deadline = Timer();
+
+	public Journey(UISurface surface, Scene scene, IGPUView view) {
+		self.surface = surface; self.scene = scene; self.view = view;
+		self._deadline.start();
+	}
+
+	private void frame() {
+		if (!self.view.poll()) { throw "GPU view not ready"; }
+		if (self.view.beginFrame(0.0, 0.0, 0.0, 0.0) != GPU_SURFACE_FRAME_READY) { throw "no frame"; }
+		var target = self.view.frameRenderer();
+		float scale = (float)self.view.backingScale();
+		self.scene.scale = scale;
+		self.surface.update((float)target.width() / scale, (float)target.height() / scale, scale);
+		self.surface.draw(target);
+		var readback = self.view.readback();
+		if (!readback.submit()) { throw "readback not submitted"; }
+		self._readback = readback;
+	}
+
+	private Image? pixels() {
+		var readback = self._readback;
+		if (readback == null) { throw "no readback"; }
+		readback.poll();
+		if (readback.state() == GPU_READBACK_FAILED) { throw readback.error(); }
+		if (readback.state() != GPU_READBACK_READY) { return null; }
+		self._readback = null;
+		return readback.takeImage();
+	}
+
+	private int alphaAt(Image pixels, string id, float dx, float dy) {
+		var box = self.surface.layout().boxOf(UIIds.of(id));
+		float scale = self.scene.scale;
+		return pixels.pixel((int)((box.x + dx) * scale), (int)((box.y + dy) * scale)).alpha;
+	}
+
+	/* Materials and the icon atlas let go of the renderer before the
+	 * surface closes it. */
+	private void finish() {
+		for material in [self.scene.sidebar, self.scene.bar, self.scene.popover, self.scene.sheet, self.scene.window, self.scene.frosted] { material.close(); }
+		self.scene.atlas.clear();
+		self.surface.close();
+	}
+
+	private void check(bool condition, string what) {
+		if (!condition) { throw f"failed: {what}"; }
+	}
+
+	public void run() {
+		try {
+			self.advance();
+		} catch (string error) {
+			print(f"FAIL: {error}");
+			self.finish();
+			GUI.requestQuit();
+		}
+	}
+
+	private void advance() {
+		if (self._deadline.elapsed() > 20.0f) { throw f"timeout at step {self.step}"; }
+		if (self.step == 0) {
+			/* The first frame creates the renderer; the second has the
+			 * icon and the grain, which need it. */
+			self.frame();
+			self.step = 1;
+		} else if (self.step == 1) {
+			if (self.pixels() == null) { GUI.postAfter(0.005, self); return; }
+			self.surface.invalidate();
+			self.frame();
+			self.check(self.scene.complete, "the second frame records everything");
+			self.step = 2;
+		} else if (self.step == 2) {
+			var maybe = self.pixels();
+			if (maybe == null) { GUI.postAfter(0.005, self); return; }
+			self._pixels = maybe;
+			/* AppKit builds the materials' layers in its next turns. */
+			self.step = 3;
+			GUI.postAfter(0.3, self);
+			return;
+		} else if (self.step == 3) {
+			MaterialProbe.describe();
+			int followers = MaterialProbe.inactiveFollowers();
+			self.check(MaterialProbe.backdropMaterials() == 5 - followers, f"every active material has a backdrop layer, found {MaterialProbe.backdropMaterials()} with {followers} inactive");
+			MaterialProbe.activateFollowers();
+			self.step = 4;
+			GUI.postAfter(0.3, self);
+			return;
+		} else if (self.step == 4) {
+			var pixels = self._pixels ?? Image(1, 1);
+			int glass = (self.scene.bar.isGlass() ? 1 : 0) + (self.scene.popover.isGlass() ? 1 : 0) + (self.scene.sheet.isGlass() ? 1 : 0);
+			self.check(MaterialProbe.materialViews() == 5, f"five system materials, found {MaterialProbe.materialViews()}");
+			self.check(MaterialProbe.glassViews() == glass, "glass where the system has it");
+			self.check(MaterialProbe.backdropMaterials() == 5, f"every material has a backdrop layer once active, found {MaterialProbe.backdropMaterials()}");
+			self.check(MaterialProbe.materialsBelowMetal() == 5, "every material is beneath the GPU view");
+			self.check(MaterialProbe.transparentMetalLayers() == 1, "the GPU view's layer composites with transparency");
+			self.check(MaterialProbe.hiddenMaterials() == 0, "no material is hidden");
+			self.check(self.scene.frosted.rendering() == MATERIAL_RENDERING_FROSTED && self.scene.sidebar.rendering() == MATERIAL_RENDERING_NATIVE, "renderings");
+			print(f"PASS: five system materials ({glass} Liquid Glass) beneath a transparent GPU view, each with its backdrop layer");
+			int glassAlpha = (int)(self.scene.theme.current().color("surface.glass").alpha * 255.0 + 0.5);
+			int sidebar = self.alphaAt(pixels, "sidebar", 70.0f, 150.0f);
+			self.check(sidebar > glassAlpha - 3 && sidebar < glassAlpha + 3, f"the sidebar shows the tint over its material: alpha {sidebar}, tint {glassAlpha}");
+			int bar = self.alphaAt(pixels, "bar", 200.0f, 22.0f);
+			self.check(self.scene.bar.isGlass() ? bar == 0 : bar > glassAlpha - 3 && bar < glassAlpha + 3, f"the bar shows its material: alpha {bar}");
+			int icon = 0;
+			for (float y = 14.0f; y < 30.0f; y += 0.5f) {
+				for (float x = 14.0f; x < 30.0f; x += 0.5f) { if (self.alphaAt(pixels, "bar", x, y) > 200) { icon++; } }
+			}
+			self.check(icon > 20, "the search icon is drawn on the bar");
+			Vector<int> grain = [];
+			for (float x = 10.0f; x < 70.0f; x += 0.5f) { grain.push(pixels.pixel((int)((self.surface.layout().boxOf(UIIds.of("frosted")).x + x) * self.scene.scale), (int)((self.surface.layout().boxOf(UIIds.of("frosted")).y + 20.0f) * self.scene.scale)).red); }
+			int low = 255;
+			int high = 0;
+			for value in grain {
+				if (value < low) { low = value; }
+				if (value > high) { high = value; }
+			}
+			self.check(high - low >= 3 && high - low < 40, f"the frosted fill has grain: {low} to {high}");
+			int frostedTop = self.alphaAt(pixels, "frosted", 40.0f, 20.0f);
+			int frostedBottom = self.alphaAt(pixels, "frosted", 40.0f, 80.0f);
+			self.check(frostedTop >= glassAlpha - 3 && frostedBottom == 255, f"the frosted fill is translucent over nothing and over content: {frostedTop}, {frostedBottom}");
+			print(f"PASS: the engine leaves the materials translucent (alpha {sidebar}, bar {bar}) and draws the frosted fill with grain ({low} to {high})");
+			if (MaterialProbe.screenLocked() == 0) {
+				self.check(MaterialProbe.captureWindow() == 1, "window capture");
+				print("CAPTURE: material.png");
+			} else {
+				print("CAPTURE: skipped, the screen is locked so the window server composites nothing");
+			}
+			self.scene.reduced = true;
+			self.surface.invalidate();
+			self.frame();
+			self.step = 5;
+		} else if (self.step == 5) {
+			var maybe = self.pixels();
+			if (maybe == null) { GUI.postAfter(0.005, self); return; }
+			var pixels = maybe;
+			self.check(MaterialProbe.hiddenMaterials() == 5, "reduced transparency hides every material");
+			self.check(self.alphaAt(pixels, "sidebar", 70.0f, 150.0f) == 255 && self.alphaAt(pixels, "bar", 200.0f, 22.0f) == 255 && self.alphaAt(pixels, "frosted", 40.0f, 20.0f) == 255, "opaque fills");
+			self.check(self.scene.sidebar.rendering() == MATERIAL_RENDERING_OPAQUE, "rendering is opaque");
+			print("PASS: reduced transparency swaps every material for an opaque fill");
+			self.scene.reduced = false;
+			self.surface.invalidate();
+			self.frame();
+			self.step = 6;
+		} else if (self.step == 6) {
+			if (self.pixels() == null) { GUI.postAfter(0.005, self); return; }
+			self.check(MaterialProbe.hiddenMaterials() == 0, "materials return with transparency");
+			print("PASS: materials return when transparency is allowed again");
+			self.finish();
+			GUI.requestQuit();
+			self.done = true;
+			return;
+		}
+		GUI.postAfter(0.005, self);
+	}
+}
+
+int main() {
+	string? path = UIFontSet.systemFontPath();
+	if (path == null) { return 77; }
+	GUI.initialize();
+	var window = GUI.createWindow("Materials", 520.0, 300.0);
+	var root = GUI.createContainer();
+	var view = GUI.createGPUView(true);
+	root.attach(view);
+	window.attachRoot(root);
+	var theme = ActiveTheme(ThemeDefinition.named("glass-dark") ?? ThemeDefinition(), SystemAppearance(COLOR_SCHEME_DARK));
+	var scene = Scene(theme);
+	var surface = UISurface(scene, UIFontSet(path));
+	scene.surface = surface;
+	surface.attach(window, view);
+	surface.arrange(0.0, 0.0, 520.0, 300.0);
+	bool native = scene.sidebar.attach(surface, UIIds.of("sidebar"), root, view);
+	native = scene.bar.attach(surface, UIIds.of("bar"), root, view) && native;
+	native = scene.popover.attach(surface, UIIds.of("popover"), root, view) && native;
+	native = scene.sheet.attach(surface, UIIds.of("sheet"), root, view) && native;
+	native = scene.window.attach(surface, UIIds.of("window"), root, view) && native;
+	if (!native) { throw "a system material is missing on macOS"; }
+	window.show();
+	var journey = Journey(surface, scene, view);
+	GUI.postAfter(0.1, journey);
+	GUI.run();
+	if (!journey.done) { return 1; }
+	GUI.close();
+	return 0;
+}

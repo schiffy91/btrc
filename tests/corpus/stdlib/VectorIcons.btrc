@@ -1,0 +1,89 @@
+import Library.Core.Collections.Array;
+import Library.UI.Icons;
+import Library.Testing.Expect;
+
+double area(Image mask) {
+	double total = 0.0;
+	for (int y = 0; y < mask.height; y++) {
+		for (int x = 0; x < mask.width; x++) { total += (double)mask.pixel(x, y).alpha / 255.0; }
+	}
+	return total;
+}
+
+void table() {
+	var names = IconSymbols.names();
+	Expect.intEq(names.length, 61);
+	for name in names {
+		var symbol = IconSymbols.find(name);
+		Expect.isTrue(symbol != null, f"{name} is in the table");
+		if (symbol == null) { continue; }
+		Expect.isTrue(!symbol.appleName.isEmpty() && !symbol.freedesktopNames.isEmpty() && !symbol.materialName.isEmpty(), f"{name} has every platform name");
+		Expect.isTrue(symbol.fluentCodepoint >= 0xE700 && symbol.fluentCodepoint <= 0xF8FF, f"{name} is in the icon font's private use area");
+	}
+	var check = IconSymbols.find("check");
+	Expect.isTrue(check != null && check.freedesktopNames.length == 2 && check.freedesktopNames.get(1) == "emblem-ok", "alternative freedesktop names");
+	print("PASS: every logical name has a name on every platform");
+}
+
+void bundled() {
+	for name in IconSymbols.names() {
+		var icon = VectorIcon.named(name, false);
+		Expect.isTrue(icon != null && icon.source() == VECTOR_ICON_BUNDLED, f"{name} draws its bundled drawing");
+		if (icon == null) { continue; }
+		var mask = icon.mask(24);
+		double covered = area(mask);
+		Expect.isTrue(covered > 12.0 && covered < 400.0, f"{name} covers a plausible area at 24 pixels: {covered}");
+		int edge = 0;
+		for (int index = 0; index < 24; index++) {
+			edge += mask.pixel(index, 0).alpha + mask.pixel(index, 23).alpha + mask.pixel(0, index).alpha + mask.pixel(23, index).alpha;
+		}
+		Expect.isTrue(edge < 255 * 6, f"{name} stays off the edges of its square");
+		double large = area(icon.mask(96));
+		Expect.isTrue(large > covered * 12.0 && large < covered * 20.0, f"{name} scales with its size: {covered} at 24, {large} at 96");
+	}
+	print("PASS: every bundled drawing rasterizes inside its square");
+}
+
+void exactShapes() {
+	var add = VectorIcon.named("add", false);
+	Expect.isTrue(add != null, "add exists");
+	if (add == null) { return; }
+	/* Two 14 by 2 bars crossing on a 2 by 2 square, each with two round caps of radius 1. */
+	double expected = 2.0 * 14.0 * 2.0 - 4.0 + 2.0 * 3.14159265;
+	double measured = area(add.mask(24));
+	Expect.isTrue(measured > expected - 0.3 && measured < expected + 0.3, f"add covers {expected}, measured {measured}");
+	var stop = VectorIcon.named("stop", false);
+	if (stop == null) { return; }
+	/* A 12 by 12 square with 2 unit corner radii. */
+	double square = 144.0 - (4.0 - 3.14159265) * 4.0;
+	double stopArea = area(stop.mask(24));
+	Expect.isTrue(stopArea > square - 0.3 && stopArea < square + 0.3, f"stop covers {square}, measured {stopArea}");
+	Expect.isTrue(stop.mask(24).pixel(12, 12).alpha == 255 && stop.mask(24).pixel(12, 12).red == 255, "white, opaque inside");
+	print("PASS: exact areas of bundled drawings");
+}
+
+void caching() {
+	var icon = VectorIcon.svg("<svg viewBox='0 0 8 8'><circle cx='4' cy='4' r='3' fill='currentColor'/></svg>", "dot");
+	Expect.isTrue(icon.source() == VECTOR_ICON_SVG && icon.name == "dot", "an SVG icon");
+	var first = icon.mask(32);
+	Expect.isTrue(icon.mask(32) == first && icon.cachedSizes() == 1, "one raster per size");
+	icon.mask(64);
+	Expect.intEq(icon.cachedSizes(), 2);
+	icon.clearCache();
+	Expect.intEq(icon.cachedSizes(), 0);
+	var other = VectorIcon.svg("<svg viewBox='0 0 8 8'/>", "empty");
+	Expect.isTrue(other.id != icon.id, "icons have distinct ids");
+	Expect.isTrue(area(other.mask(8)) == 0.0, "an empty drawing covers nothing");
+	Expect.isTrue(VectorIcon.named("not-an-icon") == null, "unknown names");
+	Expect.intEq(VectorIconAtlas.pixelsFor(BoundingBoxes.of(0.0f, 0.0f, 20.0f, 16.0f), 2.0f), 32);
+	Expect.intEq(VectorIconAtlas.pixelsFor(BoundingBoxes.of(0.0f, 0.0f, 0.1f, 0.1f), 1.0f), 1);
+	print("PASS: masks are cached per size");
+}
+
+int main() {
+	table();
+	bundled();
+	exactShapes();
+	caching();
+	return 0;
+}

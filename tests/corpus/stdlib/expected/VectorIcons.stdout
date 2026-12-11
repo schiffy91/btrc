@@ -1,0 +1,4 @@
+PASS: every logical name has a name on every platform
+PASS: every bundled drawing rasterizes inside its square
+PASS: exact areas of bundled drawings
+PASS: masks are cached per size

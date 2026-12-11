@@ -1,0 +1,45 @@
+// The freedesktop icon theme provider against a synthetic theme the test
+// writes into private XDG directories: the theme GTK's settings name, the
+// directory nearest the size asked for, symbolic icons first, a parent
+// theme reached through Inherits, and the bundled drawing where the theme
+// has no icon.
+import Library.Media.Image;
+import Library.UI.Icons;
+
+double share(Image mask) {
+	double total = 0.0;
+	for (int y = 0; y < mask.height; y++) {
+		for (int x = 0; x < mask.width; x++) { total += (double)mask.pixel(x, y).alpha / 255.0; }
+	}
+	return total / (double)(mask.width * mask.height);
+}
+
+void check(bool condition, string what) {
+	if (!condition) { throw f"failed: {what}"; }
+}
+
+int main() {
+	check(SystemSymbols.source() == "freedesktop icon theme TestTheme", f"the theme GTK names: {SystemSymbols.source()}");
+	var search = IconSymbols.find("search");
+	var close = IconSymbols.find("close");
+	var add = IconSymbols.find("add");
+	if (search == null || close == null || add == null) { return 2; }
+	var small = SystemSymbols.render(search, 16);
+	var large = SystemSymbols.render(search, 48);
+	if (small == null || large == null) { throw "failed: the theme's search icon"; }
+	check(share(small) > 0.99, f"16 pixels come from the 16x16 directory: {share(small)}");
+	check(share(large) > 0.55 && share(large) < 0.58, f"48 pixels come from the scalable directory: {share(large)}");
+	var parent = SystemSymbols.render(close, 24);
+	check(parent != null && share(parent) > 0.13 && share(parent) < 0.19, "close comes from the parent theme");
+	check(SystemSymbols.render(add, 24) == null, "the theme has no add icon");
+	var plus = VectorIcon.named("add");
+	if (plus == null) { return 3; }
+	plus.mask(24);
+	check(plus.source() == VECTOR_ICON_BUNDLED, "add falls back to its bundled drawing");
+	var found = VectorIcon.named("search");
+	if (found == null) { return 4; }
+	found.mask(16);
+	check(found.source() == VECTOR_ICON_SYSTEM, "search stays the theme's");
+	print("PASS: the freedesktop theme in use, its nearest size, its parent and the bundled fallback");
+	return 0;
+}

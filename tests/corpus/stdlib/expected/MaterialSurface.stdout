@@ -1,0 +1,3 @@
+PASS: every kind has a system material kind
+PASS: the frosted fill is the tint, and opaque when transparency is reduced
+PASS: the grain is uniform, fixed noise

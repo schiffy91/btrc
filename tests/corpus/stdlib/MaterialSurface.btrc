@@ -1,0 +1,69 @@
+import Library.Testing.Expect;
+import Library.UI.Layout;
+import Library.UI.Material;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Render;
+import Library.UI.Theme;
+
+void kinds() {
+	Expect.isTrue(MaterialSurface.viewKind(MATERIAL_WINDOW) == MATERIAL_VIEW_WINDOW, "window");
+	Expect.isTrue(MaterialSurface.viewKind(MATERIAL_SIDEBAR) == MATERIAL_VIEW_SIDEBAR, "sidebar");
+	Expect.isTrue(MaterialSurface.viewKind(MATERIAL_BAR) == MATERIAL_VIEW_BAR, "bar");
+	Expect.isTrue(MaterialSurface.viewKind(MATERIAL_POPOVER) == MATERIAL_VIEW_POPOVER, "popover");
+	Expect.isTrue(MaterialSurface.viewKind(MATERIAL_SHEET) == MATERIAL_VIEW_SHEET, "sheet");
+	print("PASS: every kind has a system material kind");
+}
+
+void frosted() {
+	var theme = ActiveTheme(ThemeDefinition.named("glass-dark") ?? ThemeDefinition(), SystemAppearance(COLOR_SCHEME_DARK));
+	var tokens = theme.current();
+	var tint = tokens.color("surface.glass").toFloat4();
+	Expect.isTrue(tint.w > 0.0f && tint.w < 1.0f, "the glass theme's tint is translucent");
+	var material = MaterialSurface(MATERIAL_POPOVER, 8.0f);
+	Expect.isTrue(material.rendering() == MATERIAL_RENDERING_FROSTED && !material.isGlass(), "unattached materials are frosted");
+	var commands = UIRenderCommandBuffer();
+	var box = BoundingBoxes.of(10.0f, 20.0f, 100.0f, 60.0f);
+	Expect.isTrue(!material.record(commands, null, box, tokens, false, 2.0f, 3), "the grain waits for a renderer");
+	Expect.intEq(commands.length, 1);
+	var fill = commands.command(0);
+	Expect.isTrue(fill.kind == UI_COMMAND_RECTANGLE && fill.z == 3 && fill.color.w == tint.w && fill.radii.x == 8.0f, "a tinted, rounded fill");
+	commands.reset();
+	Expect.isTrue(material.record(commands, null, box, tokens, true, 2.0f, 3), "the opaque fill needs no renderer");
+	Expect.intEq(commands.length, 1);
+	Expect.isTrue(commands.command(0).color.w == 1.0f && material.rendering() == MATERIAL_RENDERING_OPAQUE, "reduced transparency is opaque");
+	commands.reset();
+	material.record(commands, null, box, tokens, false, 2.0f, 3);
+	Expect.isTrue(material.rendering() == MATERIAL_RENDERING_FROSTED, "frosted again");
+	material.close();
+	print("PASS: the frosted fill is the tint, and opaque when transparency is reduced");
+}
+
+void grain() {
+	var tile = FrostedNoise.tile();
+	Expect.isTrue(tile == FrostedNoise.tile(), "one shared tile");
+	Expect.intEq(tile.width, 128);
+	long long total = 0LL;
+	int low = 255;
+	int high = 0;
+	for (int y = 0; y < tile.height; y++) {
+		for (int x = 0; x < tile.width; x++) {
+			var pixel = tile.pixel(x, y);
+			Expect.isTrue(pixel.red == 255 && pixel.green == 255 && pixel.blue == 255, "white");
+			total += (long long)pixel.alpha;
+			if (pixel.alpha < low) { low = pixel.alpha; }
+			if (pixel.alpha > high) { high = pixel.alpha; }
+		}
+	}
+	double mean = (double)total / (double)(tile.width * tile.height);
+	Expect.isTrue(mean > 120.0 && mean < 135.0 && low < 5 && high > 250, f"uniform noise: mean {mean}, {low} to {high}");
+	Expect.intEq(tile.pixel(0, 0).alpha, 0);
+	Expect.intEq(tile.pixel(1, 0).alpha, 82);
+	print("PASS: the grain is uniform, fixed noise");
+}
+
+int main() {
+	kinds();
+	frosted();
+	grain();
+	return 0;
+}

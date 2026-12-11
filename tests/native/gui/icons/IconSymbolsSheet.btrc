@@ -1,0 +1,71 @@
+// Draws every logical icon twice, the system's symbol and the bundled
+// drawing, and checks each covers a plausible part of its square. With a
+// path argument it also writes the pairs as a PNG contact sheet: one row
+// per icon, system symbol on the left, bundled drawing on the right.
+import Library.Core.Collections.Vector;
+import Library.Media.Image;
+import Library.Media.Image.PNG;
+import Library.System.FileSystem;
+import Library.UI.Icons;
+
+double coverage(Image mask) {
+	double total = 0.0;
+	for (int y = 0; y < mask.height; y++) {
+		for (int x = 0; x < mask.width; x++) { total += (double)mask.pixel(x, y).alpha / 255.0; }
+	}
+	return total / (double)(mask.width * mask.height);
+}
+
+void paste(Image sheet, Image mask, int left, int top) {
+	for (int y = 0; y < mask.height; y++) {
+		for (int x = 0; x < mask.width; x++) {
+			int ink = 255 - mask.pixel(x, y).alpha;
+			sheet.setRGBA(left + x, top + y, ink, ink, ink, 255);
+		}
+	}
+}
+
+int main(Vector<string> args) {
+	int pixels = 48;
+	var names = IconSymbols.names();
+	int columns = 8;
+	int rows = (names.length + columns - 1) / columns;
+	var sheet = Image(columns * (pixels * 2 + 24) + 8, rows * (pixels + 16) + 8);
+	for (int y = 0; y < sheet.height; y++) {
+		for (int x = 0; x < sheet.width; x++) { sheet.setRGBA(x, y, 255, 255, 255, 255); }
+	}
+	int missing = 0;
+	int index = 0;
+	for name in names {
+		var symbol = IconSymbols.find(name);
+		if (symbol == null) { return 2; }
+		var system = SystemSymbols.render(symbol, pixels);
+		var bundled = VectorIcon.named(name, false);
+		if (bundled == null) { return 3; }
+		var own = bundled.mask(pixels);
+		if (system == null) {
+			print(f"MISSING: {name} ({symbol.appleName})");
+			missing++;
+		} else {
+			double share = coverage(system);
+			if (share < 0.02 || share > 0.9) {
+				print(f"FAIL: {name} ({symbol.appleName}) covers {share} of its square");
+				return 4;
+			}
+		}
+		int left = 8 + (index % columns) * (pixels * 2 + 24);
+		int top = 8 + (index / columns) * (pixels + 16);
+		if (system != null) { paste(sheet, system, left, top); }
+		paste(sheet, own, left + pixels + 4, top);
+		index++;
+	}
+	var invented = IconSymbol("invented", "not.a.symbol.anywhere", "not-an-icon-anywhere", 0xE700, "invented", "<svg/>");
+	if (SystemSymbols.render(invented, pixels) != null) {
+		print("FAIL: a symbol that does not exist was drawn");
+		return 5;
+	}
+	if (args.length == 1 && !FileSystem.writeBytes(args.get(0), PNG.encode(sheet))) { return 6; }
+	print(f"source: {SystemSymbols.source()}");
+	print(f"drawn: {names.length - missing} of {names.length}");
+	return missing == 0 ? 0 : 1;
+}
