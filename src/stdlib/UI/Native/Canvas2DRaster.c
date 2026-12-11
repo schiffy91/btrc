@@ -659,15 +659,24 @@ static void drawText(void *context, const char *utf8, double x, double y, double
 		bool solid = raster->fill.kind == BTRC_CANVAS_FILL_COLOR;
 		if (boxOf(raster, corners, 4, &box) && box.left < box.right && invert(toPixels, fromPixels) && (solid || invert(m, paintInverse))) {
 			const unsigned char *mask = level(raster)->mask;
-			for (int py = box.top; py < box.bottom; ++py) {
-				size_t row = (size_t)py * (size_t)raster->width;
-				for (int px = box.left; px < box.right; ++px) {
-					double u, v, color[4];
-					apply(fromPixels, (double)px + 0.5, (double)py + 0.5, &u, &v);
-					colorAt(&raster->fill, paintInverse, px, py, color);
-					double coverage = sampleGlyphs(&glyphs, u - 0.5, v - 0.5, color);
-					if (mask) { coverage *= (double)mask[row + (size_t)px] / 255.0; }
-					blend(raster->pixels + (row + (size_t)px) * 4u, color, coverage);
+			/* A coverage layer, then any color glyphs over it. */
+			BtrcCanvasGlyphs layer = glyphs;
+			for (int pass = 0; pass < 2; ++pass) {
+				if (pass == 1) {
+					if (!glyphs.overlay || glyphs.color) { break; }
+					layer.pixels = glyphs.overlay;
+					layer.color = true;
+				}
+				for (int py = box.top; py < box.bottom; ++py) {
+					size_t row = (size_t)py * (size_t)raster->width;
+					for (int px = box.left; px < box.right; ++px) {
+						double u, v, color[4];
+						apply(fromPixels, (double)px + 0.5, (double)py + 0.5, &u, &v);
+						colorAt(&raster->fill, paintInverse, px, py, color);
+						double coverage = sampleGlyphs(&layer, u - 0.5, v - 0.5, color);
+						if (mask) { coverage *= (double)mask[row + (size_t)px] / 255.0; }
+						blend(raster->pixels + (row + (size_t)px) * 4u, color, coverage);
+					}
 				}
 			}
 		}

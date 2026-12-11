@@ -21,6 +21,9 @@ typedef struct BtrcCanvasGlyphs {
 	int left, top;
 	/* False for one byte of coverage a pixel, true for straight-alpha RGBA. */
 	bool color;
+	/* Straight-alpha RGBA color glyphs of the same size, drawn over a
+	 * coverage `pixels` layer, or NULL. */
+	const unsigned char *overlay;
 	/* The line's height above its baseline, in points. */
 	double ascent;
 	/* The source's own handle, given back to release. */

@@ -75,10 +75,13 @@ BtrcShimControl *btrcShimLabelCreate(unsigned id, const char *text) {
     BtrcWaylandLabel *label = calloc(1, sizeof *label);
     if (!label) { return NULL; }
     label->size = 13;
-    if (!setText(label, text ? text : "") || !layout(label, 1, -1)) {
+    /* A label whose text cannot be laid out now (no usable desktop font)
+     * still exists; it measures and draws empty until text shapes. */
+    if (!setText(label, text ? text : "")) {
         btrcWaylandLabelDestroy(label);
         return NULL;
     }
+    layout(label, 1, -1);
     return btrcWaylandAdoptLabel(id, label);
 }
 

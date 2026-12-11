@@ -660,7 +660,7 @@ def test_linux_system_text_runs(tmp_path, request, gui_provider_root, frontend, 
             timeout=60,
         )
         assert result.returncode == 0, result.stdout + result.stderr
-        assert "PASS: native text ligatures, kerning, ellipsis and owned pixels" in result.stdout
+        assert "PASS: native text ligatures, kerning, ellipsis, missing-glyph boxes and owned pixels" in result.stdout
     contextual = subprocess.run(
         [program, "--context", tests / "fixtures/shaping-classes.ttf"],
         capture_output=True,

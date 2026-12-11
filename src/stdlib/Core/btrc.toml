@@ -28,6 +28,8 @@ exports = [
 	"Memory.BufferPool",
 	"Memory.SlabPool",
 	"Reactive.StateCell",
+	"Text.Bidi",
+	"Text.CharacterProperties",
 	"Text.Glob",
 	"Text.Grapheme",
 	"Text.LineBreak",

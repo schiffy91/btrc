@@ -4,6 +4,7 @@ import Library.System.FileSystem;
 import Library.Core.Collections.Vector;
 
 import ./DesktopFontSettings.btrc;
+import ./InstalledFont.btrc;
 import ./InstalledFontCatalog.btrc;
 
 /// The desktop's native font matcher consumes SFNT resources. Follow its
@@ -80,5 +81,28 @@ class DefaultTextFont {
 			chosen = wrappers.matchAny(weight, false, latin, true);
 		}
 		return chosen == null || chosen.faceIndex != 0 ? "" : chosen.path;
+	}
+
+	/// Finds an installed face for characters the default face lacks,
+	/// following the desktop's sans-serif family order, as fontconfig does.
+	///
+	/// @param scalars the code points of one character cluster
+	/// @param bold whether the text is bold
+	/// @param color whether the cluster asks for emoji presentation
+	/// @returns the face, or null when no installed face covers the cluster
+	class InstalledFont? fallback(Vector<int> scalars, bool bold, bool color) {
+		var config = DefaultTextFont.settings;
+		if (config == null) {
+			config = DesktopFontSettings.system();
+			DefaultTextFont.settings = config;
+		}
+		var installed = DefaultTextFont.desktop;
+		if (installed == null) {
+			var roots = config.roots;
+			if (roots.isEmpty()) { roots = InstalledFontCatalog.dataRoots(getenv("HOME"), getenv("XDG_DATA_HOME"), getenv("XDG_DATA_DIRS")); }
+			installed = InstalledFontCatalog(roots, INSTALLED_DESKTOP_FILES);
+			DefaultTextFont.desktop = installed;
+		}
+		return installed.fallbackFor(config.families, bold ? 700 : 400, scalars, color);
 	}
 }

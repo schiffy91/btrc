@@ -1,13 +1,31 @@
 import Library.Core.Collections.Vector;
 
 /* One positioned glyph in design units. cluster is a byte offset into the
- * original UTF-8 line, even after substitution combines several characters. */
+ * original UTF-8 line, even after substitution combines several characters.
+ * The remaining fields are shaping state: the feature mask a lookup must
+ * share with the glyph, its GDEF class (1 base, 2 ligature, 3 mark,
+ * 4 component), the ligature a mark was skipped inside, and a mark or
+ * cursive attachment that positioning resolves after GPOS. */
 class LayoutGlyph {
 	public int id;
 	public int cluster;
 	public int advance = 0;
 	public int xOffset = 0;
 	public int yOffset = 0;
+	public int codepoint = 0;
+	public int mask = 0;
+	public int glyphClass = 1;
+	public int ligatureId = 0;
+	public int component = 0;
+	public int components = 1;
+	public int attachTo = -1;
+	public int attachX = 0;
+	public int attachY = 0;
+	public bool cursive = false;
+	// No glyph in the face for a character that should be visible.
+	public bool missing = false;
+	// A default-ignorable character: no ink and no advance.
+	public bool hidden = false;
 
 	public LayoutGlyph(int id, int cluster) { self.id = id; self.cluster = cluster; }
 }
@@ -16,6 +34,8 @@ class LayoutGlyphRun {
 	public Vector<LayoutGlyph> glyphs = [];
 	public int unitsPerEm;
 	public bool legacyPositioned = false;
+	// Glyphs are in visual order; a right-to-left run was reversed after positioning.
+	public bool rightToLeft = false;
 
 	public LayoutGlyphRun(int unitsPerEm) { self.unitsPerEm = unitsPerEm; }
 }

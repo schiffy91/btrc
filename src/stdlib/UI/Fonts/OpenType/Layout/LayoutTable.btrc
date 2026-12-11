@@ -3,46 +3,82 @@ import Library.Core.Collections.Vector;
 import ../OpenTypeData.btrc;
 
 /* Offsets in a Layout table are relative to their owning structure. Keep
- * every read within that one table, including extension subtable offsets. */
+ * every read within that one table, including extension subtable offsets.
+ *
+ * The table selects the first script the caller lists that the font has,
+ * then DFLT, dflt and latn, and its default language system. Each lookup a
+ * selected feature names is kept in LookupList order with a mask: bit n
+ * for the caller's feature n, and REQUIRED for the language system's
+ * required feature. A glyph takes part in a lookup when the masks share a
+ * bit. Feature variations are not applied, which is the default instance
+ * of a variable font. */
 class LayoutTable {
+	class int REQUIRED = 1073741824;
+
 	public OpenTypeData data;
 	private int list;
 	public Vector<int> order = [];
+	public Vector<int> masks = [];
 	public bool hasKerning = false;
+	// The script tag the font matched, 0 when none did.
+	public long long script = 0LL;
 
-	public LayoutTable(OpenTypeData data, Vector<long long> active, long long script, bool requireDefaultEnglish = false) {
+	public LayoutTable(OpenTypeData data, Vector<long long> features, Vector<long long> scripts) {
 		self.data = data;
 		if (data.u16(0) != 1 || data.u16(2) > 1) { throw "Unsupported layout table"; }
-		if (data.u16(2) == 1 && data.u32(10) != 0LL) { throw "Unsupported variable layout"; }
-		int scripts = data.u16(4);
-		int features = data.u16(6);
+		if (features.length > 30) { throw "Too many layout features"; }
+		int scriptList = data.u16(4);
+		int featureList = data.u16(6);
 		self.list = data.u16(8);
-		int scriptBase = self.record(scripts, script);
-		if (scriptBase == 0) { scriptBase = self.record(scripts, 0x44464c54LL); } // DFLT
+		int scriptBase = 0;
+		Vector<long long> candidates = [];
+		for tag in scripts { candidates.push(tag); }
+		candidates.push(0x44464c54LL); // DFLT
+		candidates.push(0x64666c74LL); // dflt
+		candidates.push(0x6c61746eLL); // latn
+		for tag in candidates {
+			scriptBase = self.record(scriptList, tag);
+			if (scriptBase != 0) { self.script = tag; break; }
+		}
 		if (scriptBase == 0) { return; }
-		if (requireDefaultEnglish && self.record(scriptBase + 2, 0x454e4720LL) != 0) { throw "Font has language-specific English shaping"; }
 		int language = data.u16(scriptBase);
 		if (language == 0) { return; }
 		language += scriptBase;
 		int required = data.u16(language + 2);
 		int count = data.u16(language + 4);
-		int featureCount = data.u16(features);
-		data.need((long long)features + 2LL, (long long)featureCount * 6LL);
+		int featureCount = data.u16(featureList);
+		data.need((long long)featureList + 2LL, (long long)featureCount * 6LL);
 		for (int i = -1; i < count; i++) {
 			int n = i < 0 ? required : data.u16(language + 6 + 2 * i);
 			if (i < 0 && n == 0xffff) { continue; }
 			if (n >= featureCount) { throw "Invalid layout feature index"; }
-			int at = features + 2 + 6 * n;
-			if (i >= 0 && active.indexOf(data.u32(at)) < 0) { continue; }
-			if (data.u32(at) == 0x6b65726eLL) { self.hasKerning = true; }
-			int feature = features + data.u16(at + 4);
+			int at = featureList + 2 + 6 * n;
+			long long tag = data.u32(at);
+			int bit = i < 0 ? LayoutTable.REQUIRED : 0;
+			if (i >= 0) {
+				int index = features.indexOf(tag);
+				if (index < 0) { continue; }
+				bit = 1 << index;
+			}
+			if (tag == 0x6b65726eLL) { self.hasKerning = true; }
+			int feature = featureList + data.u16(at + 4);
 			int indices = data.u16(feature + 2);
 			for (int j = 0; j < indices; j++) {
-				int index = data.u16(feature + 4 + j * 2);
-				if (self.order.indexOf(index) < 0) { self.order.push(index); }
+				int lookup = data.u16(feature + 4 + j * 2);
+				int known = self.order.indexOf(lookup);
+				if (known < 0) {
+					self.order.push(lookup);
+					self.masks.push(bit);
+				} else { self.masks.set(known, self.masks.get(known) | bit); }
 			}
 		}
-		self.order.sort();
+		// Insertion sort keeps each mask with its lookup.
+		for (int i = 1; i < self.order.length; i++) {
+			for (int j = i; j > 0 && self.order.get(j - 1) > self.order.get(j); j--) {
+				self.order.swap(j - 1, j);
+				self.masks.swap(j - 1, j);
+			}
+		}
 	}
 
 	private int record(int base, long long tag) {
@@ -54,6 +90,8 @@ class LayoutTable {
 		}
 		return 0;
 	}
+
+	public int lookupCount() { return self.data.u16(self.list); }
 
 	public int lookup(int index) {
 		if (index < 0 || index >= self.data.u16(self.list)) { throw "Invalid layout lookup index"; }

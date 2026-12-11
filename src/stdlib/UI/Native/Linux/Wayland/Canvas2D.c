@@ -33,9 +33,12 @@ static bool shape(void *context, const char *utf8, double size, int weight, doub
     btrcSystemTextCloseFont(font);
     if (!run) { return false; }
     int format = btrcSystemTextPixelFormat(run);
-    bool known = format == BTRC_TEXT_MASK8 || format == BTRC_TEXT_STRAIGHT_RGBA8;
+    bool known = format == BTRC_TEXT_MASK8 || format == BTRC_TEXT_STRAIGHT_RGBA8 || format == BTRC_TEXT_MASK8_RGBA8;
+    const unsigned char *pixels = known ? btrcSystemTextPixels(run) : NULL;
+    size_t plane = (size_t)btrcSystemTextInkWidth(run) * (size_t)btrcSystemTextInkHeight(run);
     *glyphs = (BtrcCanvasGlyphs){
-        .pixels = known ? btrcSystemTextPixels(run) : NULL,
+        .pixels = pixels,
+        .overlay = pixels && format == BTRC_TEXT_MASK8_RGBA8 ? pixels + plane : NULL,
         .width = btrcSystemTextInkWidth(run),
         .height = btrcSystemTextInkHeight(run),
         .left = btrcSystemTextInkLeft(run),

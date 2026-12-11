@@ -211,7 +211,8 @@ static void setFont(BtrcWaylandButton *button, double size, bool bold) {
     button->side = side;
 }
 
-/* A title must be representable by the available system text provider. */
+/* Any UTF-8 title is accepted. One the system text provider cannot lay
+ * out now (no usable desktop font) measures and draws empty. */
 BtrcShimControl *btrcShimButtonCreate(unsigned id, const char *title) {
     static const BtrcWaylandButtonMethods methods = {destroy, measure, paint, setFont};
     if (!title) { return NULL; }
@@ -219,11 +220,11 @@ BtrcShimControl *btrcShimButtonCreate(unsigned id, const char *title) {
     if (!button) { return NULL; }
     button->centered = button->bordered = true;
     button->fontSize = 13;
-    if (!btrcWaylandSetControlText(&button->title, title) ||
-        (*title && !btrcWaylandLayoutControlText(&button->title, button->fontSize, false, 1, 0, BTRC_TEXT_UNBOUNDED))) {
+    if (!btrcWaylandSetControlText(&button->title, title)) {
         destroy(button);
         return NULL;
     }
+    if (*title) { btrcWaylandLayoutControlText(&button->title, button->fontSize, false, 1, 0, BTRC_TEXT_UNBOUNDED); }
     return btrcWaylandAdoptButton(id, button, &methods);
 }
 

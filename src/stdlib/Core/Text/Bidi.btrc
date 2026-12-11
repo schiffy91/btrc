@@ -1,0 +1,460 @@
+//! The Unicode Bidirectional Algorithm (UAX #9) for one paragraph of UTF-8
+//! text: embedding levels and the visual order of its runs.
+//!
+//! Text that mixes left-to-right scripts with Arabic or Hebrew is stored in
+//! logical order and displayed in visual order. `Bidi.analyze` resolves the
+//! paragraph direction (rule P2/P3, or the one you ask for), the explicit
+//! embeddings, overrides and isolates (X1-X8), the weak and neutral types
+//! (W1-W7, N0-N2, paired brackets included) and the implicit levels (I1-I2),
+//! then resets trailing whitespace (L1). `visualRuns` reorders the level runs
+//! (L2). Each level run is resolved on its own: an isolate's content and the
+//! text around it are not joined into one isolating run sequence, which only
+//! matters for neutrals next to an isolate. Mirroring (L4) is left to the
+//! shaper, which knows the font. All positions are UTF-8 byte offsets.
+//!
+//! @example
+//!     import Library.Core.Text.Bidi;
+//!
+//!     // "abc" then the Hebrew letters alef, bet: two runs, the second right to left.
+//!     var bidi = Bidi.analyze("abc \xd7\x90\xd7\x91");
+//!     if (bidi.paragraphLevel != 0) { return 1; }
+//!     var runs = bidi.visualRuns();
+//!     if (runs.length != 2 || runs.get(1).start != 4 || !runs.get(1).isRightToLeft()) { return 1; }
+//!     if (Bidi.analyze("\xd7\x90 abc").paragraphLevel != 1) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.CharacterProperties;
+import Library.Core.Text.Strings;
+
+/// The base direction of a paragraph.
+enum TextDirection { TEXT_DIRECTION_AUTO, TEXT_DIRECTION_LEFT_TO_RIGHT, TEXT_DIRECTION_RIGHT_TO_LEFT };
+
+/// A UTF-8 byte range whose characters share one embedding level.
+class BidiRun {
+	/// First byte of the run.
+	public int start;
+	/// Byte after the run.
+	public int end;
+	/// The resolved embedding level; odd levels are right to left.
+	public int level;
+
+	/// A run covering `[start, end)` at `level`.
+	public BidiRun(int start, int end, int level) {
+		self.start = start;
+		self.end = end;
+		self.level = level;
+	}
+
+	/// Whether the run is displayed right to left.
+	public bool isRightToLeft() { return (self.level & 1) != 0; }
+}
+
+/// The resolved embedding levels of one paragraph.
+///
+/// The object keeps only the scalar offsets and levels, not the text.
+class Bidi {
+	private Vector<int> _offsets;
+	private Vector<int> _levels;
+	private int _paragraph;
+
+	private Bidi(Vector<int> offsets, Vector<int> levels, int paragraph) {
+		self._offsets = offsets;
+		self._levels = levels;
+		self._paragraph = paragraph;
+	}
+
+	/// The paragraph embedding level: 0 for left to right, 1 for right to left.
+	public int paragraphLevel { get { return self._paragraph; } }
+
+	/// Whether any character resolved to a right-to-left level. When false, the
+	/// visual order is the logical order.
+	public bool hasRightToLeft() {
+		for level in self._levels { if ((level & 1) != 0) { return true; } }
+		return false;
+	}
+
+	/// The embedding level of the character that contains `byteOffset`; the
+	/// paragraph level outside the text.
+	public int levelAt(int byteOffset) {
+		int lo = 0;
+		int hi = self._levels.length;
+		if (hi == 0 || byteOffset < 0 || byteOffset >= self._offsets.last()) { return self._paragraph; }
+		while (lo + 1 < hi) {
+			int mid = lo + (hi - lo) / 2;
+			if (self._offsets.get(mid) <= byteOffset) { lo = mid; }
+			else { hi = mid; }
+		}
+		return self._levels.get(lo);
+	}
+
+	/// The paragraph's level runs in visual order, left to right (rule L2).
+	/// Each run is a contiguous logical byte range; a right-to-left run is
+	/// itself displayed reversed.
+	public Vector<BidiRun> visualRuns() {
+		Vector<BidiRun> runs = [];
+		int count = self._levels.length;
+		if (count == 0) { return runs; }
+		Vector<int> order = [];
+		int highest = 0;
+		int lowestOdd = 127;
+		for (int i = 0; i < count; i++) {
+			order.push(i);
+			int level = self._levels.get(i);
+			if (level > highest) { highest = level; }
+			if ((level & 1) != 0 && level < lowestOdd) { lowestOdd = level; }
+		}
+		for (int level = highest; level >= lowestOdd; level--) {
+			int i = 0;
+			while (i < count) {
+				if (self._levels.get(order.get(i)) < level) { i++; continue; }
+				int j = i;
+				while (j < count && self._levels.get(order.get(j)) >= level) { j++; }
+				int a = i;
+				int b = j - 1;
+				while (a < b) {
+					order.swap(a, b);
+					a++;
+					b--;
+				}
+				i = j;
+			}
+		}
+		int i = 0;
+		while (i < count) {
+			int first = order.get(i);
+			int level = self._levels.get(first);
+			int last = first;
+			int j = i + 1;
+			bool backward = (level & 1) != 0;
+			while (j < count && self._levels.get(order.get(j)) == level && order.get(j) == (backward ? last - 1 : last + 1)) {
+				last = order.get(j);
+				j++;
+			}
+			int low = first < last ? first : last;
+			int high = first < last ? last : first;
+			runs.push(new BidiRun(self._offsets.get(low), self._offsets.get(high + 1), level));
+			i = j;
+		}
+		return runs;
+	}
+
+	private class bool isolateInitiator(int t) { return t == (int)BIDI_LRI || t == (int)BIDI_RLI || t == (int)BIDI_FSI; }
+
+	private class bool removedByX9(int t) {
+		return t == (int)BIDI_RLE || t == (int)BIDI_LRE || t == (int)BIDI_RLO || t == (int)BIDI_LRO || t == (int)BIDI_PDF || t == (int)BIDI_BN;
+	}
+
+	private class bool neutralOrIsolate(int t) {
+		return t == (int)BIDI_B || t == (int)BIDI_S || t == (int)BIDI_WS || t == (int)BIDI_ON || Bidi.isolateInitiator(t) || t == (int)BIDI_PDI;
+	}
+
+	/* P2 and P3: the first strong type, skipping isolated content, from
+	 * `start` up to a paragraph separator or the PDI closing the isolate
+	 * `start` begins inside. Returns 0, 1, or -1 when nothing is strong. */
+	private class int firstStrong(Vector<int> types, int start, bool stopAtPdi) {
+		int depth = 0;
+		for (int i = start; i < types.length; i++) {
+			int t = types.get(i);
+			if (Bidi.isolateInitiator(t)) { depth++; }
+			else if (t == (int)BIDI_PDI) {
+				if (depth > 0) { depth--; }
+				else if (stopAtPdi) { return -1; }
+			} else if (t == (int)BIDI_B) { return -1; }
+			else if (depth == 0 && t == (int)BIDI_L) { return 0; }
+			else if (depth == 0 && (t == (int)BIDI_R || t == (int)BIDI_AL)) { return 1; }
+		}
+		return -1;
+	}
+
+	/// Resolves the embedding levels of one paragraph of UTF-8 text.
+	///
+	/// A malformed byte counts as U+FFFD, an other-neutral character.
+	///
+	/// @param text the paragraph
+	/// @param direction the paragraph direction, or `TEXT_DIRECTION_AUTO` to
+	/// take it from the first strong character (left to right when none)
+	/// @returns the resolved levels
+	/// @throws a string when `text` is null
+	class Bidi analyze(string text, TextDirection direction = TEXT_DIRECTION_AUTO) {
+		if (text == null) { throw "Bidi text cannot be null"; }
+		Vector<int> offsets = [];
+		Vector<int> codes = [];
+		Vector<int> types = [];
+		int at = 0;
+		while (at < text.length) {
+			offsets.push(at);
+			int cp = UTF8.decode(text, text.length, &at);
+			codes.push(cp);
+			types.push((int)CharacterProperties.bidiClass(cp));
+		}
+		offsets.push(text.length);
+		int count = codes.length;
+		int paragraph = direction == TEXT_DIRECTION_RIGHT_TO_LEFT ? 1 : 0;
+		if (direction == TEXT_DIRECTION_AUTO && Bidi.firstStrong(types, 0, false) == 1) { paragraph = 1; }
+		Vector<int> levels = [];
+		Bidi.explicitLevels(types, levels, paragraph);
+		Vector<int> resolved = [];
+		for t in types { resolved.push(t); }
+		// X10: resolve each level run of the characters X9 keeps.
+		int i = 0;
+		while (i < count) {
+			if (Bidi.removedByX9(types.get(i))) { i++; continue; }
+			int level = levels.get(i);
+			Vector<int> run = [];
+			int j = i;
+			while (j < count && (Bidi.removedByX9(types.get(j)) || levels.get(j) == level)) {
+				if (!Bidi.removedByX9(types.get(j))) { run.push(j); }
+				j++;
+			}
+			int before = paragraph;
+			for (int k = i - 1; k >= 0; k--) { if (!Bidi.removedByX9(types.get(k))) { before = levels.get(k); break; } }
+			int after = paragraph;
+			if (!Bidi.isolateInitiator(types.get(run.last()))) {
+				for (int k = j; k < count; k++) { if (!Bidi.removedByX9(types.get(k))) { after = levels.get(k); break; } }
+			}
+			int sos = ((before > level ? before : level) & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
+			int eos = ((after > level ? after : level) & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
+			Bidi.resolveWeak(resolved, run, sos);
+			Bidi.resolveBrackets(codes, types, resolved, run, level, sos);
+			Bidi.resolveNeutral(resolved, run, level, sos, eos);
+			for k in run {
+				int t = resolved.get(k);
+				int value = levels.get(k);
+				if ((value & 1) == 0) {
+					if (t == (int)BIDI_R) { value += 1; }
+					else if (t == (int)BIDI_AN || t == (int)BIDI_EN) { value += 2; }
+				} else if (t == (int)BIDI_L || t == (int)BIDI_EN || t == (int)BIDI_AN) { value += 1; }
+				levels.set(k, value);
+			}
+			i = j;
+		}
+		// Characters X9 removed take the level of the character before them.
+		for (int k = 0; k < count; k++) {
+			if (Bidi.removedByX9(types.get(k))) { levels.set(k, k == 0 ? paragraph : levels.get(k - 1)); }
+		}
+		// L1: separators, and whitespace before them or at the end, return to the paragraph level.
+		bool trailing = true;
+		for (int k = count - 1; k >= 0; k--) {
+			int t = types.get(k);
+			if (t == (int)BIDI_S || t == (int)BIDI_B) {
+				levels.set(k, paragraph);
+				trailing = true;
+			} else if (trailing && (t == (int)BIDI_WS || Bidi.isolateInitiator(t) || t == (int)BIDI_PDI || Bidi.removedByX9(t))) {
+				levels.set(k, paragraph);
+			} else { trailing = false; }
+		}
+		return Bidi(offsets, levels, paragraph);
+	}
+
+	/* X1-X8 with the 125-level directional status stack. Embedding and
+	 * override characters keep the level they appear at; X9 drops them. */
+	private class void explicitLevels(Vector<int> types, Vector<int> levels, int paragraph) {
+		Vector<int> stackLevels = [paragraph];
+		Vector<int> stackOverrides = [0];
+		Vector<bool> stackIsolates = [false];
+		int overflowIsolates = 0;
+		int overflowEmbeddings = 0;
+		int validIsolates = 0;
+		for (int i = 0; i < types.length; i++) {
+			int t = types.get(i);
+			int top = stackLevels.last();
+			int over = stackOverrides.last();
+			if (t == (int)BIDI_RLE || t == (int)BIDI_LRE || t == (int)BIDI_RLO || t == (int)BIDI_LRO) {
+				bool odd = t == (int)BIDI_RLE || t == (int)BIDI_RLO;
+				int next = odd ? (top + 1) | 1 : (top + 2) & ~1;
+				if (next <= 125 && overflowIsolates == 0 && overflowEmbeddings == 0) {
+					stackLevels.push(next);
+					stackOverrides.push(t == (int)BIDI_RLO ? (int)BIDI_R : t == (int)BIDI_LRO ? (int)BIDI_L : 0);
+					stackIsolates.push(false);
+				} else if (overflowIsolates == 0) { overflowEmbeddings++; }
+				levels.push(top);
+			} else if (Bidi.isolateInitiator(t)) {
+				levels.push(top);
+				if (over != 0) { types.set(i, over); }
+				bool odd = t == (int)BIDI_RLI;
+				if (t == (int)BIDI_FSI) { odd = Bidi.firstStrong(types, i + 1, true) == 1; }
+				int next = odd ? (top + 1) | 1 : (top + 2) & ~1;
+				if (next <= 125 && overflowIsolates == 0 && overflowEmbeddings == 0) {
+					validIsolates++;
+					stackLevels.push(next);
+					stackOverrides.push(0);
+					stackIsolates.push(true);
+				} else { overflowIsolates++; }
+			} else if (t == (int)BIDI_PDI) {
+				if (overflowIsolates > 0) { overflowIsolates--; }
+				else if (validIsolates > 0) {
+					overflowEmbeddings = 0;
+					while (!stackIsolates.last()) {
+						stackLevels.pop();
+						stackOverrides.pop();
+						stackIsolates.pop();
+					}
+					stackLevels.pop();
+					stackOverrides.pop();
+					stackIsolates.pop();
+					validIsolates--;
+				}
+				levels.push(stackLevels.last());
+				if (stackOverrides.last() != 0) { types.set(i, stackOverrides.last()); }
+			} else if (t == (int)BIDI_PDF) {
+				if (overflowIsolates == 0) {
+					if (overflowEmbeddings > 0) { overflowEmbeddings--; }
+					else if (!stackIsolates.last() && stackLevels.length >= 2) {
+						stackLevels.pop();
+						stackOverrides.pop();
+						stackIsolates.pop();
+					}
+				}
+				levels.push(top);
+			} else if (t == (int)BIDI_B) {
+				levels.push(paragraph);
+			} else {
+				levels.push(top);
+				if (over != 0 && t != (int)BIDI_BN) { types.set(i, over); }
+			}
+		}
+	}
+
+	/* W1-W7 over one level run, in place on the resolved types. */
+	private class void resolveWeak(Vector<int> types, Vector<int> run, int sos) {
+		int previous = sos;
+		for k in run {
+			int t = types.get(k);
+			if (t == (int)BIDI_NSM) {
+				t = Bidi.isolateInitiator(previous) || previous == (int)BIDI_PDI ? (int)BIDI_ON : previous;
+				types.set(k, t);
+			}
+			previous = t;
+		}
+		int strong = sos;
+		for k in run {
+			int t = types.get(k);
+			if (t == (int)BIDI_EN && strong == (int)BIDI_AL) { types.set(k, (int)BIDI_AN); }
+			else if (t == (int)BIDI_L || t == (int)BIDI_R || t == (int)BIDI_AL) { strong = t; }
+		}
+		for k in run { if (types.get(k) == (int)BIDI_AL) { types.set(k, (int)BIDI_R); } }
+		for (int n = 1; n + 1 < run.length; n++) {
+			int t = types.get(run.get(n));
+			int a = types.get(run.get(n - 1));
+			int b = types.get(run.get(n + 1));
+			if ((t == (int)BIDI_ES || t == (int)BIDI_CS) && a == (int)BIDI_EN && b == (int)BIDI_EN) { types.set(run.get(n), (int)BIDI_EN); }
+			else if (t == (int)BIDI_CS && a == (int)BIDI_AN && b == (int)BIDI_AN) { types.set(run.get(n), (int)BIDI_AN); }
+		}
+		for (int n = 0; n < run.length; n++) {
+			if (types.get(run.get(n)) != (int)BIDI_ET) { continue; }
+			int end = n;
+			while (end < run.length && types.get(run.get(end)) == (int)BIDI_ET) { end++; }
+			bool number = (n > 0 && types.get(run.get(n - 1)) == (int)BIDI_EN) || (end < run.length && types.get(run.get(end)) == (int)BIDI_EN);
+			if (number) { for (int m = n; m < end; m++) { types.set(run.get(m), (int)BIDI_EN); } }
+			n = end - 1;
+		}
+		for k in run {
+			int t = types.get(k);
+			if (t == (int)BIDI_ES || t == (int)BIDI_ET || t == (int)BIDI_CS) { types.set(k, (int)BIDI_ON); }
+		}
+		strong = sos;
+		for k in run {
+			int t = types.get(k);
+			if (t == (int)BIDI_EN && strong == (int)BIDI_L) { types.set(k, (int)BIDI_L); }
+			else if (t == (int)BIDI_L || t == (int)BIDI_R) { strong = t; }
+		}
+	}
+
+	private class int strongDirection(int t) {
+		if (t == (int)BIDI_L) { return (int)BIDI_L; }
+		if (t == (int)BIDI_R || t == (int)BIDI_AL || t == (int)BIDI_EN || t == (int)BIDI_AN) { return (int)BIDI_R; }
+		return -1;
+	}
+
+	/* N0: paired brackets take the embedding direction when it occurs
+	 * inside them, else the opposite direction when it occurs both inside
+	 * and before them. Pairs are found with a 63-entry stack (BD16). */
+	private class void resolveBrackets(Vector<int> codes, Vector<int> original, Vector<int> types, Vector<int> run, int level, int sos) {
+		Vector<int> openers = [];
+		Vector<int> openerCodes = [];
+		Vector<int> pairs = [];
+		for (int n = 0; n < run.length; n++) {
+			int k = run.get(n);
+			if (types.get(k) != (int)BIDI_ON) { continue; }
+			int cp = codes.get(k);
+			int pair = CharacterProperties.bracketPair(cp);
+			if (pair < 0) { continue; }
+			if (CharacterProperties.isOpeningBracket(cp)) {
+				if (openers.length == 63) { break; }
+				openers.push(n);
+				openerCodes.push(pair);
+				continue;
+			}
+			for (int s = openers.length - 1; s >= 0; s--) {
+				int want = openerCodes.get(s);
+				// U+2329/U+232A and U+3008/U+3009 are canonically equivalent brackets.
+				bool match = want == cp || (want == 0x232a && cp == 0x3009) || (want == 0x3009 && cp == 0x232a);
+				if (!match) { continue; }
+				pairs.push(openers.get(s));
+				pairs.push(n);
+				while (openers.length > s) {
+					openers.pop();
+					openerCodes.pop();
+				}
+				break;
+			}
+		}
+		// Process pairs in order of their opening position.
+		for (int p = 0; p < pairs.length; p += 2) {
+			for (int q = p + 2; q < pairs.length; q += 2) {
+				if (pairs.get(q) < pairs.get(p)) {
+					int a = pairs.get(p);
+					int b = pairs.get(p + 1);
+					pairs.set(p, pairs.get(q));
+					pairs.set(p + 1, pairs.get(q + 1));
+					pairs.set(q, a);
+					pairs.set(q + 1, b);
+				}
+			}
+		}
+		int embedding = (level & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
+		for (int p = 0; p < pairs.length; p += 2) {
+			int open = pairs.get(p);
+			int close = pairs.get(p + 1);
+			bool same = false;
+			bool opposite = false;
+			for (int n = open + 1; n < close; n++) {
+				int d = Bidi.strongDirection(types.get(run.get(n)));
+				if (d == embedding) { same = true; }
+				else if (d >= 0) { opposite = true; }
+			}
+			int chosen = -1;
+			if (same) { chosen = embedding; }
+			else if (opposite) {
+				int context = sos;
+				for (int n = open - 1; n >= 0; n--) {
+					int d = Bidi.strongDirection(types.get(run.get(n)));
+					if (d >= 0) { context = d; break; }
+				}
+				chosen = context != embedding ? context : embedding;
+			}
+			if (chosen < 0) { continue; }
+			for n in [open, close] {
+				types.set(run.get(n), chosen);
+				for (int m = n + 1; m < run.length && original.get(run.get(m)) == (int)BIDI_NSM; m++) { types.set(run.get(m), chosen); }
+			}
+		}
+	}
+
+	/* N1 and N2: a sequence of neutrals takes the direction of matching
+	 * strong neighbors (numbers count as R), else the embedding direction. */
+	private class void resolveNeutral(Vector<int> types, Vector<int> run, int level, int sos, int eos) {
+		int embedding = (level & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
+		int n = 0;
+		while (n < run.length) {
+			if (!Bidi.neutralOrIsolate(types.get(run.get(n)))) { n++; continue; }
+			int end = n;
+			while (end < run.length && Bidi.neutralOrIsolate(types.get(run.get(end)))) { end++; }
+			int before = n == 0 ? sos : Bidi.strongDirection(types.get(run.get(n - 1)));
+			int after = end == run.length ? eos : Bidi.strongDirection(types.get(run.get(end)));
+			int chosen = before == after && before >= 0 ? before : embedding;
+			for (int m = n; m < end; m++) { types.set(run.get(m), chosen); }
+			n = end;
+		}
+	}
+}

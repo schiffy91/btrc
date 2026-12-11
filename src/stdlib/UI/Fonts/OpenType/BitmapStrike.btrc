@@ -16,6 +16,8 @@ class BitmapStrike {
 	private int bitDepth;
 	public int ascender;
 	public int height;
+	// The strike's pixels per em, when selectNearest chose it.
+	public int ppem = 0;
 
 	public BitmapStrike(OpenTypeData data, OpenTypeSpan locations, OpenTypeSpan images, int record, int bitDepth) {
 		self.data = data;
@@ -66,6 +68,30 @@ class BitmapStrike {
 			}
 		}
 		return null;
+	}
+
+	/* The color strike closest to `ppem`: the smallest at least that large,
+	 * else the largest. Its glyphs are then scaled to the requested size. */
+	class BitmapStrike? selectNearest(OpenTypeData data, OpenTypeSpan locations, OpenTypeSpan images, int ppem) {
+		if (locations.length < 8 || images.length < 4 || data.u32(locations.offset) != 0x30000LL || data.u32(images.offset) != 0x30000LL) { throw "Invalid color bitmap tables"; }
+		long long count = data.u32(locations.offset + 4);
+		if (count > (long long)(locations.length - 8) / 48LL) { throw "Truncated bitmap strikes"; }
+		int best = -1;
+		int size = 0;
+		for (int i = 0; i < (int)count; i++) {
+			int at = locations.offset + 8 + i * 48;
+			int strike = data.u8(at + 44);
+			if (data.u8(at + 46) != 32 || (data.u8(at + 47) & 1) == 0 || strike != data.u8(at + 45) || strike == 0) { continue; }
+			bool better = best < 0 || (strike >= ppem && (size < ppem || strike < size)) || (size < ppem && strike > size);
+			if (better) {
+				best = at;
+				size = strike;
+			}
+		}
+		if (best < 0) { return null; }
+		var selected = new BitmapStrike(data, locations, images, best, 32);
+		selected.ppem = size;
+		return selected;
 	}
 
 	private int record(int glyph) {
@@ -153,7 +179,8 @@ class BitmapStrike {
 		return new FontGlyph(advance, left, top, width, rows, width, FONT_PIXEL_GRAY, 256, gray);
 	}
 
-	public FontGlyph? glyph(int id, bool render) {
+	/* Finds a glyph's image and its metrics in the strike. */
+	private BitmapLocation? locate(int id) {
 		int record = self.record(id);
 		if (record < 0) { return null; }
 		long long offset = self.data.u32(record + 4);
@@ -205,26 +232,93 @@ class BitmapStrike {
 			image += size;
 			length -= size;
 		} else if ((imageFormat != 5 && imageFormat != 19) || metrics < 0) { throw "Unsupported bitmap glyph format"; }
-		int rows = self.data.u8(metrics);
-		int width = self.data.u8(metrics + 1);
-		int left = self.data.s8(metrics + 2);
-		int top = self.data.s8(metrics + 3);
-		long long advance = (long long)self.data.u8(metrics + 4) * 64LL;
-		if (imageFormat < 17) {
-			bool bitAligned = imageFormat == 2 || imageFormat == 5 || imageFormat == 7;
-			return self.decodeRaw(image, length, bitAligned, width, rows, left, top, advance, render);
+		var at = new BitmapLocation();
+		at.image = image;
+		at.length = length;
+		at.imageFormat = imageFormat;
+		at.rows = self.data.u8(metrics);
+		at.width = self.data.u8(metrics + 1);
+		at.left = self.data.s8(metrics + 2);
+		at.top = self.data.s8(metrics + 3);
+		at.advance = (long long)self.data.u8(metrics + 4) * 64LL;
+		return at;
+	}
+
+	public FontGlyph? glyph(int id, bool render) {
+		var at = self.locate(id);
+		if (at == null) { return null; }
+		int rows = at.rows;
+		int width = at.width;
+		long long advance = at.advance;
+		if (at.imageFormat < 17) {
+			bool bitAligned = at.imageFormat == 2 || at.imageFormat == 5 || at.imageFormat == 7;
+			return self.decodeRaw(at.image, at.length, bitAligned, width, rows, at.left, at.top, advance, render);
 		}
-		if (length < 4) { throw "Truncated bitmap image"; }
-		long long size = self.data.u32(image);
-		if (size > (long long)(length - 4)) { throw "Truncated bitmap PNG"; }
-		var png = self.data.slice(image + 4, (int)size);
-		var bitmap = PNG.decode(png, width * rows);
-		if (bitmap.width != width || bitmap.height != rows) { throw "PNG does not match its bitmap strike metrics"; }
+		var bitmap = self.png(at);
 		if (!render) { return new FontGlyph(advance, 0, 0, 0, 0, 0, FONT_PIXEL_UNSUPPORTED, 0, new Bytes()); }
 		var mask = Bytes.zeros(width * rows);
 		for (int i = 0; i < width * rows; i++) {
 			mask.set(i, self.coverage((int)bitmap.data[i * 4], (int)bitmap.data[i * 4 + 1], (int)bitmap.data[i * 4 + 2], (int)bitmap.data[i * 4 + 3]));
 		}
-		return new FontGlyph(advance, left, top, width, rows, width, FONT_PIXEL_GRAY, 256, mask);
+		return new FontGlyph(advance, at.left, at.top, width, rows, width, FONT_PIXEL_GRAY, 256, mask);
+	}
+
+	private Image png(BitmapLocation at) {
+		if (at.length < 4) { throw "Truncated bitmap image"; }
+		long long size = self.data.u32(at.image);
+		if (size > (long long)(at.length - 4)) { throw "Truncated bitmap PNG"; }
+		var png = self.data.slice(at.image + 4, (int)size);
+		var bitmap = PNG.decode(png, at.width * at.rows);
+		if (bitmap.width != at.width || bitmap.height != at.rows) { throw "PNG does not match its bitmap strike metrics"; }
+		return bitmap;
+	}
+
+	/// The straight-alpha RGBA image of a color glyph, in strike pixels, or
+	/// null when this strike has no color image for it.
+	public ColorGlyphImage? colorImage(int id) {
+		var at = self.locate(id);
+		if (at == null || at.imageFormat < 17) { return null; }
+		var bitmap = self.png(at);
+		var rgba = Bytes.zeros(at.width * at.rows * 4);
+		for (int i = 0; i < at.width * at.rows * 4; i++) { rgba.set(i, (int)bitmap.data[i]); }
+		return new ColorGlyphImage(at.width, at.rows, at.left, at.top, (int)(at.advance / 64LL), rgba);
+	}
+}
+
+/* Where a glyph's image lies and the strike metrics that describe it. */
+class BitmapLocation {
+	public int image = 0;
+	public int length = 0;
+	public int imageFormat = 0;
+	public int rows = 0;
+	public int width = 0;
+	public int left = 0;
+	public int top = 0;
+	public long long advance = 0LL;
+}
+
+/// A color glyph image: straight-alpha RGBA rows, with its bearing and advance in pixels.
+class ColorGlyphImage {
+	/// Width in pixels.
+	public int width;
+	/// Height in pixels.
+	public int rows;
+	/// Pixels from the pen to the image's left edge.
+	public int left;
+	/// Pixels from the baseline up to the image's top edge.
+	public int top;
+	/// Horizontal advance in pixels.
+	public int advance;
+	/// RGBA bytes, four per pixel, rows top to bottom.
+	public Bytes rgba;
+
+	/// An image with the given size, bearings, advance and pixels.
+	public ColorGlyphImage(int width, int rows, int left, int top, int advance, Bytes rgba) {
+		self.width = width;
+		self.rows = rows;
+		self.left = left;
+		self.top = top;
+		self.advance = advance;
+		self.rgba = rgba;
 	}
 }
