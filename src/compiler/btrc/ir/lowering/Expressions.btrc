@@ -1802,8 +1802,10 @@ class ExpressionLowerer {
 		}
 		string resultC = self.cTypes.lower(resultType);
 		if (op == "/" || op == "%") {
-			bool dspFloatDiv = self.context.dspKernelBody && op == "/" && (NumericSemantics.isFloating(leftType) || NumericSemantics.isFloating(rightType));
-			if (!dspFloatDiv) {
+			/* IEEE division by zero is defined (an infinity or NaN), so a
+			 * floating quotient is plain C division with no zero check. */
+			bool floatDiv = op == "/" && (NumericSemantics.isFloating(leftType) || NumericSemantics.isFloating(rightType));
+			if (!floatDiv) {
 				string helper = "__btrc_div";
 				if (op == "%") { helper = "__btrc_mod"; }
 				self.context.referenceHelper(helper);

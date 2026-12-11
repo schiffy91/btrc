@@ -119,7 +119,6 @@ class LoweringContext {
 	public Node? currentReturnType;
 	public bool currentReturnOwned;
 	public bool genericBody;
-	public bool dspKernelBody = false;
 	public bool batchExplicitReleases;
 	public bool hasBatchedCycleRelease;
 	public bool collectionEdgeKeeps;

@@ -270,6 +270,11 @@ int main() {
 }
 ```
 
+Floating-point `/` is plain IEEE division everywhere, so a zero divisor gives
+an infinity or a NaN and realtime code may divide floats freely. Integer `/`
+and every `%` exit the program on a zero divisor, so realtime code rejects
+them.
+
 Realtime code is built from a small set of fixed-size types: fixed arrays,
 `OwnedBuffer<T>`, `Span<T>`, `Atomic<T>` and `SPSCQueue<T>`. They are
 specified in [realtime primitives](../specs/realtime-primitives.md).

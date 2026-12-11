@@ -45,6 +45,16 @@ operations afterward. `OwnedBuffer<Atomic<T>>`, `Array<Atomic<T>>`, aggregate
 atomic fields, managed buffer payloads, and unsupported atomic payloads remain
 rejected.
 
+## Division
+
+A `/` whose operands include a `float`, `double` or `long double` is plain C
+division in every function: division by zero gives an infinity or a NaN as
+IEEE 754 defines, with no check, so realtime code may use it.  Integer `/` and
+every `%` (integer or floating) keep their runtime check, which prints a
+message and exits on a zero divisor, so realtime code rejects them as a
+`checked '/' operator` or `checked '%' operator`.  For an integer quotient on
+a realtime path, divide as floats or compute it off that path.
+
 ## Borrowed spans
 
 `Span<T>` has the value representation `{ T* data; size_t length; }`.  It does

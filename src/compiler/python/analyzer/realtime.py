@@ -457,12 +457,12 @@ class RealtimeAnalyzer:
             left_type = self.session.node_types.get(id(node.left))
             right_type = self.session.node_types.get(id(node.right))
             if not overloaded and node.op in {"/", "%"}:
-                dsp_float_div = (
-                    node.op == "/"
-                    and getattr(callable_.declaration, "dsp_mode", "") in {"elementwise", "per_track"}
-                    and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type))
+                # A floating quotient is plain IEEE division; integer `/` and
+                # every `%` keep a zero check that exits the process.
+                float_div = node.op == "/" and (
+                    TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type)
                 )
-                if not dsp_float_div:
+                if not float_div:
                     self._effect(callable_, "runtime", f"checked '{node.op}' operator", node)
             elif self._string_type(left_type) or self._string_type(right_type):
                 self._effect(callable_, "strings", f"string '{node.op}' operator", node)

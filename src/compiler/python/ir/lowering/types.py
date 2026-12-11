@@ -935,11 +935,9 @@ class CTypeLowerer:
         ):
             return self.lower_numeric_operation(operator, left, right, left_type, right_type)
         if operator in {"/", "%"}:
-            if (
-                self._session.dsp_kernel_body
-                and operator == "/"
-                and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type))
-            ):
+            # IEEE division by zero is defined (an infinity or NaN), so a
+            # floating quotient is plain C division with no zero check.
+            if operator == "/" and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type)):
                 return self.lower_numeric_operation(operator, left, right, left_type, right_type)
             return self.lower_checked_divmod(operator, left, right, left_type, right_type)
         if operator == "??":

@@ -54,24 +54,12 @@ static inline unsigned long long __btrc_div_g_ullong(unsigned long long a, unsig
     if (b == 0ULL) { fprintf(stderr, "Division by zero\n"); exit(1); }
     return a / b;
 }
-static inline float __btrc_div_g_float(float a, float b) {
-    if (b == 0.0F) { fprintf(stderr, "Division by zero\n"); exit(1); }
-    return a / b;
-}
-static inline double __btrc_div_g_double(double a, double b) {
-    if (b == 0.0) { fprintf(stderr, "Division by zero\n"); exit(1); }
-    return a / b;
-}
-static inline long double __btrc_div_g_ldouble(long double a, long double b) {
-    if (b == 0.0L) { fprintf(stderr, "Division by zero\n"); exit(1); }
-    return a / b;
-}
+/* Floating '/' is plain C division (IEEE 754 defines a zero divisor), so this
+   helper has no floating entries: a floating operand is a compile error. */
 #define __btrc_div(a, b) (_Generic(((a) + (b)), \
     int: __btrc_div_g_int, unsigned int: __btrc_div_g_uint, \
     long: __btrc_div_g_long, unsigned long: __btrc_div_g_ulong, \
-    long long: __btrc_div_g_llong, unsigned long long: __btrc_div_g_ullong, \
-    float: __btrc_div_g_float, double: __btrc_div_g_double, \
-    long double: __btrc_div_g_ldouble)((a), (b)))
+    long long: __btrc_div_g_llong, unsigned long long: __btrc_div_g_ullong)((a), (b)))
 /* btrc-runtime-helper:end __btrc_div */
 /* btrc-runtime-helper:begin __btrc_mod */
 static inline int __btrc_mod_g_int(int a, int b) {

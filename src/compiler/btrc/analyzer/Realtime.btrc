@@ -725,8 +725,10 @@ class RealtimeAnalyzer {
 			Node? leftType = self.expressionTypes.infer(node.left, callable.variables);
 			Node? rightType = self.expressionTypes.infer(node.right, callable.variables);
 			if (!overloaded && (node.op == "/" || node.op == "%")) {
-				bool dspFloatDiv = node.op == "/" && (callable.declaration.dspMode == "elementwise" || callable.declaration.dspMode == "per_track") && ((leftType != null && NumericSemantics.isFloating(leftType)) || (rightType != null && NumericSemantics.isFloating(rightType)));
-				if (!dspFloatDiv) {
+				/* A floating quotient is plain IEEE division; integer `/` and
+				 * every `%` keep a zero check that exits the process. */
+				bool floatDiv = node.op == "/" && ((leftType != null && NumericSemantics.isFloating(leftType)) || (rightType != null && NumericSemantics.isFloating(rightType)));
+				if (!floatDiv) {
 					self.effect(callable, "runtime", "checked '" + node.op + "' operator", node);
 				}
 			} else if (leftType != null && leftType.base == "string" || rightType != null && rightType.base == "string") {
