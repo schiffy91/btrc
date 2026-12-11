@@ -239,7 +239,10 @@ in each `[update].flakes` directory, with `nix flake update <input>` (or
 git package whose URL names the same repository as the flake input and whose
 requested `rev` follows the flake's branch (`HEAD`, the flake's `ref`, or
 `main`/`master` when the flake names none) is repinned to the new commit.
-Packages pinned to another `rev` are reported and left alone.
+Packages pinned to another `rev` are reported and left alone. The lock's graph
+hash is recomputed, so the file is byte for byte what `btrcpy --fetch` would
+write when the package's manifest did not change; when it did, the next compile
+refreshes that package's stamp and keeps the new pin.
 
-`--check` changes nothing: it asks `nix flake metadata --refresh` for the
+`--check` changes nothing: it asks `nix flake prefetch --refresh` for the
 input's newest revision and exits 1 when any lock would move.

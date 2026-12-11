@@ -8,6 +8,7 @@
 //! `--check` nothing is written: the newest commit is read with
 //! `nix flake metadata` and the command fails when anything would move.
 
+import Library.Crypto.Hash.SHA256;
 import Library.System.FileSystem;
 import Library.System.Process;
 import Library.System.Terminal.Console;
@@ -141,12 +142,14 @@ class FlakeUpdate {
 	}
 
 	/// The newest commit `reference` resolves to, read without writing any lock.
+	/// `nix flake prefetch` fetches the source alone, so it also resolves inputs
+	/// declared with `flake = false`, which `nix flake metadata` cannot.
 	public string latest(string reference, string cwd) {
-		ExecResult result = self.runNix(["flake", "metadata", "--json", "--refresh", reference], cwd);
-		if (!result.ok()) { throw f"'nix flake metadata {reference}' failed: {result.err.trim()}"; }
+		ExecResult result = self.runNix(["flake", "prefetch", "--json", "--refresh", reference], cwd);
+		if (!result.ok()) { throw f"'nix flake prefetch {reference}' failed: {result.err.trim()}"; }
 		JSONValue metadata = JSONValue.parse(result.out);
 		JSONValue locked = metadata.get("locked");
-		if (!locked.has("rev")) { throw f"'nix flake metadata {reference}' reported no commit"; }
+		if (!locked.has("rev")) { throw f"'nix flake prefetch {reference}' reported no commit"; }
 		return locked.get("rev").asString();
 	}
 
@@ -219,7 +222,13 @@ class FlakeUpdate {
 			Console.log(f"{label}: no package is fetched from {input.repository}; nothing to repin");
 			return;
 		}
-		if (changes > 0 && !self.check && !FileSystem.writeAtomic(lockPath, lock.stringify(), 0o644)) {
+		if (changes == 0 || self.check) { return; }
+		/* The graph hash is the SHA-256 of the canonical packages array, as the
+		 * compilers write it. A package whose manifest differs at the new commit
+		 * still has a stale stamp; the compiler rebuilds that graph from the
+		 * manifests, keeping these pins. */
+		lock.set("manifest-hash", JSONValue.makeString(SHA256.digest(packages.stringify())));
+		if (!FileSystem.writeAtomic(lockPath, lock.stringify(), 0o644)) {
 			throw f"cannot write '{lockPath}'";
 		}
 	}

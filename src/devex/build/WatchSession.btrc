@@ -92,6 +92,9 @@ class WatchSession {
 		} else {
 			Console.error(self.style.red(f"{label} failed after {seconds}; watching for the next change"));
 		}
+		/* A pipe (an editor, a test) sees each report when it happens. */
+		Console.flush();
+		Console.flushError();
 		return ok;
 	}
 
@@ -107,6 +110,7 @@ class WatchSession {
 		FileWatcher watcher = FileWatcher.open(self.rootDir, 10);
 		bool lastOk = self.build("Initial build", MonotonicClock.milliseconds());
 		Console.log(self.style.dim(f"Watching {self.rootDir} (Ctrl-C stops)"));
+		Console.flush();
 		int rebuilds = 0;
 		while (maxRebuilds <= 0 || rebuilds < maxRebuilds) {
 			Vector<string> changed = self.relevantPaths(watcher.poll(1000));
@@ -133,6 +137,7 @@ class WatchSession {
 			string first = PathTools.basename(changed.get(0));
 			string more = changed.length > 1 ? f" and {changed.length - 1} more" : "";
 			Console.log(self.style.cyan(f"Changed {first}{more}"));
+			Console.flush();
 			lastOk = self.build("Rebuilt", firstSeen);
 			rebuilds++;
 		}

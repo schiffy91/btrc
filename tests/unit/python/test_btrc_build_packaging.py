@@ -16,6 +16,7 @@ Covers:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import plistlib
@@ -382,7 +383,8 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _flake(directory: Path, url: str) -> None:
-    _write_text(directory / "flake.nix", f'{{\n  inputs.btrc.url = "{url}";\n  outputs = {{ self, btrc }}: {{ }};\n}}\n')
+    flake = f'{{\n  inputs.btrc = {{ url = "{url}"; flake = false; }};\n  outputs = {{ self, btrc }}: {{ }};\n}}\n'
+    _write_text(directory / "flake.nix", flake)
     subprocess.run(
         ["nix", "--extra-experimental-features", "nix-command flakes", "flake", "lock"],
         cwd=directory,
@@ -456,6 +458,10 @@ def test_update_moves_flakes_and_lock_pins_together(btrc_build, tmp_path):
         assert packages["fromBtrc"]["commit"] == second
         assert packages["pinnedTag"]["commit"] == first
         assert "\n" not in text and ": " not in text
+        # The graph hash covers the canonical packages array, as the compilers compute it.
+        document = json.loads(text)
+        canonical = json.dumps(document["packages"], sort_keys=True, separators=(",", ":"))
+        assert document["manifest-hash"] == hashlib.sha256(canonical.encode()).hexdigest()
     assert "package pinnedTag is pinned to 'v1' by its manifest" in moved.stdout
 
     settled = _run(btrc_build, ["update", "--check", "-w", str(workspaces[0]), "-w", str(workspaces[1])], tmp_path)
