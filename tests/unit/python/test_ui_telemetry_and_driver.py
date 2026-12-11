@@ -684,6 +684,76 @@ def test_live_appkit_metal_driver_healthy_freeze_and_mcp(native_project, native_
     quit_payload = json.loads(mcp_replies[4]["result"]["content"][0]["text"])
     assert quit_payload["ok"] is True and quit_payload["exit_code"] == 0
 
+    # 4. The same app over tcp://127.0.0.1:<port>, the transport Windows uses. The
+    # session sends a per-run BTRC_DRIVER_TOKEN with every request.
+    tcp_scenario_path = tmp_path / "tcp_scenario.json"
+    tcp_scenario_path.write_text(
+        json.dumps(
+            {
+                "name": "Healthy AppKit CUJ over TCP",
+                "timeout_sec": 45,
+                "steps": [
+                    {"action": "wait", "ms": 150},
+                    {
+                        "action": "assert_view",
+                        "role": "button",
+                        "title": "Paint Accent",
+                    },
+                    {"action": "click", "role": "button", "title": "Paint Accent"},
+                    {"action": "wait", "ms": 50},
+                    {"action": "assert_view", "role": "label", "text": "Painted"},
+                    {"action": "telemetry"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    tcp_run = subprocess.run(
+        [
+            sys.executable,
+            str(BTRC_DRIVE),
+            "run",
+            str(tcp_scenario_path),
+            "--binary",
+            str(app_bin),
+            "--transport",
+            "tcp",
+        ],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert tcp_run.returncode == 0, tcp_run.stdout + "\n" + tcp_run.stderr
+
+    # 5. This app registers no commands, so a journey stops with a message that names
+    # the missing UIAppDriver.attachCommands rather than a raw driver error.
+    journey_path = tmp_path / "journey.toml"
+    journey_path.write_text(
+        '[[step]]\ncommand = "paint.accent"\ninput = [ { action = "click", role = "button", title = "Paint Accent" } ]\n',
+        encoding="utf-8",
+    )
+    cuj_run = subprocess.run(
+        [
+            sys.executable,
+            str(BTRC_DRIVE),
+            "cuj",
+            str(journey_path),
+            "--binary",
+            str(app_bin),
+            "--transport",
+            "tcp",
+        ],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=90,
+    )
+    assert cuj_run.returncode == 1, cuj_run.stdout + "\n" + cuj_run.stderr
+    assert "has no command channel" in cuj_run.stderr and "UIAppDriver.attachCommands" in cuj_run.stderr
+
 
 @pytest.mark.macos_gui
 def test_macos_application_dispatches_ui_destructor_to_main_thread(native_project, native_compile) -> None:

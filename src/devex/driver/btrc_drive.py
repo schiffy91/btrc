@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 import os
+import secrets
 import shutil
 import socket
 import struct
@@ -26,6 +27,8 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from src.devex.driver.command_channel import CommandChannel, CommandChannelError, CommandSpecView, outcome_is_done
 
 # ---------------------------------------------------------------------------
 # Pure-Python PNG decoder & before/after pixel-diff verification
@@ -447,10 +450,16 @@ def _reserve_loopback_port() -> int:
 
 
 class AppDriverClient:
-    """Newline-delimited JSON-RPC client for BTRC_DRIVER_SOCK or tcp://host:port."""
+    """Newline-delimited JSON-RPC client for BTRC_DRIVER_SOCK or tcp://host:port.
 
-    def __init__(self, socket_path: str | Path, timeout: float = 30.0) -> None:
+    When a token is set (by default from `BTRC_DRIVER_TOKEN`), every request
+    carries it as a top-level `token` field. An app started with that variable
+    refuses TCP requests without it; the Unix socket has file permissions.
+    """
+
+    def __init__(self, socket_path: str | Path, timeout: float = 30.0, token: str | None = None) -> None:
         self.socket_path = str(socket_path)
+        self.token = os.environ.get("BTRC_DRIVER_TOKEN", "") if token is None else token
         self.endpoint = self.socket_path
         self.transport, self._target = parse_driver_endpoint(self.socket_path)
         self.timeout = timeout
@@ -516,13 +525,10 @@ class AppDriverClient:
     ) -> dict[str, Any]:
         req_id = self._next_id
         self._next_id += 1
-        payload = (
-            json.dumps(
-                {"id": req_id, "method": method, "params": params or {}},
-                separators=(",", ":"),
-            )
-            + "\n"
-        )
+        request: dict[str, Any] = {"id": req_id, "method": method, "params": params or {}}
+        if self.token:
+            request["token"] = self.token
+        payload = json.dumps(request, separators=(",", ":")) + "\n"
         encoded = payload.encode("utf-8")
 
         for attempt in range(2):
@@ -611,6 +617,7 @@ class ManagedAppSession:
     transport: str = "auto"
     extra_env: dict[str, str] = field(default_factory=dict)
     startup_timeout: float = 20.0
+    token: str = ""
     temp_dir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="btrc-drive-")))
     proc: subprocess.Popen[str] | None = None
     client: AppDriverClient | None = None
@@ -630,6 +637,8 @@ class ManagedAppSession:
         if use_tcp:
             port = _reserve_loopback_port()
             self.driver_endpoint = f"tcp://127.0.0.1:{port}"
+            if not self.token:
+                self.token = secrets.token_hex(16)
         else:
             self.driver_endpoint = str(self.socket_path)
 
@@ -639,6 +648,10 @@ class ManagedAppSession:
         env["BTRC_DRIVER_SOCK"] = self.driver_endpoint
         if self.driver_endpoint.startswith("tcp://"):
             env["BTRC_DRIVER_ADDR"] = self.driver_endpoint
+        if self.token:
+            env["BTRC_DRIVER_TOKEN"] = self.token
+        else:
+            env.pop("BTRC_DRIVER_TOKEN", None)
         env["BTRC_TELEMETRY"] = "1"
         env["BTRC_TELEMETRY_OUT"] = str(self.telemetry_out)
         if not self.foreground:
@@ -661,7 +674,7 @@ class ManagedAppSession:
             stderr=subprocess.PIPE,
             text=True,
         )
-        self.client = AppDriverClient(self.driver_endpoint)
+        self.client = AppDriverClient(self.driver_endpoint, token=self.token)
         return self.client.wait_ready(timeout=self.startup_timeout, proc=self.proc)
 
     def read_exit_telemetry(self) -> dict[str, Any] | None:
@@ -821,6 +834,164 @@ def _maybe_resolve_selector_coords(client: AppDriverClient, params: dict[str, An
     return resolved
 
 
+def step_action_and_params(step: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """Split a scenario step into its driver method and parameters.
+
+    Keys other than `action`, `method`, `params` and `name` become parameters,
+    so `{"action": "click", "x": 4}` and `{"action": "click", "params": {"x": 4}}`
+    mean the same thing.
+    """
+    action = str(step.get("action") or step.get("method") or "")
+    params = dict(step.get("params", {})) if isinstance(step.get("params"), dict) else {}
+    for k, v in step.items():
+        if k not in ("action", "method", "params", "name"):
+            params.setdefault(k, v)
+    return action, params
+
+
+def execute_driver_step(
+    client: AppDriverClient,
+    action: str,
+    params: dict[str, Any],
+    *,
+    label: str,
+    index: int,
+    artifacts_dir: Path,
+    timeout: float,
+) -> tuple[dict[str, Any], str | None, dict[str, Any] | None]:
+    """Run one input, capture or assertion step and return its record, failure and visual check.
+
+    `wait`/`sleep`, the pixel assertions and `assert_view` run here; every other
+    action is sent to the app as a driver method. Selector parameters on pointer
+    actions resolve to the matched view's centre first.
+    """
+    step_t0 = time.monotonic()
+    params = dict(params)
+    try:
+        if action in ("wait", "sleep"):
+            ms = float(params.get("ms", params.get("durationMs", 50.0)))
+            time.sleep(max(0.0, ms / 1000.0))
+            return {"step": label, "action": action, "ok": True, "ms": ms}, None, None
+
+        if action in ("assert_visual_change", "assert_no_jump"):
+            before_p = _resolve_artifact_path(str(params["beforePng"]), artifacts_dir)
+            after_p = _resolve_artifact_path(str(params["afterPng"]), artifacts_dir)
+            if action == "assert_visual_change":
+                res = assert_visual_change(
+                    before_p,
+                    after_p,
+                    roi=params.get("roi"),
+                    min_changed_pct=float(params.get("minChangedPct", 0.5)),
+                    channel_tolerance=int(params.get("channelTolerance", 2)),
+                )
+            else:
+                res = assert_no_jump(
+                    before_p,
+                    after_p,
+                    roi=params.get("roi"),
+                    max_diff_pct=float(params.get("maxDiffPct", 5.0)),
+                    channel_tolerance=int(params.get("channelTolerance", 2)),
+                )
+            failure = None if res["passed"] else f"step {label}: {res['error']}"
+            return (
+                {"step": label, "action": action, "ok": res["passed"], "result": res},
+                failure,
+                res,
+            )
+
+        if action == "assert_view":
+            inspected = client.call("inspect", {}, timeout=timeout)
+            found = find_matching_view(inspected, params)
+            ok = found is not None
+            failure = None if ok else f"step {label}: view not found matching {params}"
+            return (
+                {"step": label, "action": action, "ok": ok, "matched": found},
+                failure,
+                None,
+            )
+
+        if action == "screenshot":
+            raw_path = str(params.get("path", f"shot_{index}.png"))
+            resolved_path = _resolve_artifact_path(raw_path, artifacts_dir)
+            resolved_path.parent.mkdir(parents=True, exist_ok=True)
+            params["path"] = str(resolved_path)
+
+        if action in (
+            "click",
+            "double_click",
+            "trackpad_scroll",
+            "trackpad_two_finger_swipe",
+            "trackpad_pinch",
+        ):
+            params = _maybe_resolve_selector_coords(client, params)
+
+        resp = client.call(action, params, timeout=timeout)
+        ok = bool(resp.get("ok", False))
+        record = {
+            "step": label,
+            "action": action,
+            "ok": ok,
+            "elapsed_ms": round((time.monotonic() - step_t0) * 1000.0, 2),
+            "response": resp,
+        }
+        return (
+            record,
+            None if ok else f"step {label} failed: {resp.get('error', resp)}",
+            None,
+        )
+    except Exception as exc:
+        return (
+            {"step": label, "action": action, "ok": False, "error": str(exc)},
+            f"step {label} raised: {exc}",
+            None,
+        )
+
+
+_PEAK_TELEMETRY_KEYS = (
+    "max_hitch_ms",
+    "hitches_16ms",
+    "hitches_33ms",
+    "hitches_100ms",
+    "hitches_500ms",
+    "frame_count",
+    "frames_presented",
+    "gpu_errors",
+    "input_events_received",
+)
+
+
+def finish_session(
+    session: ManagedAppSession,
+    *,
+    live_telemetry: dict[str, Any],
+    sent_quit: bool,
+    budgets: dict[str, Any] | None,
+) -> tuple[int, dict[str, Any], list[str]]:
+    """Quit the app, merge live and exit telemetry, and check budgets.
+
+    Returns the exit code, the merged telemetry and the budget failures. The
+    exit telemetry wins, except that peak counters keep the live snapshot's
+    value when it is higher.
+    """
+    if not sent_quit and session.client is not None and session.proc is not None and session.proc.poll() is None:
+        with contextlib.suppress(Exception):
+            tel_resp = session.client.call("telemetry", {}, timeout=5.0)
+            if tel_resp.get("ok") and isinstance(tel_resp.get("telemetry"), dict):
+                live_telemetry = tel_resp["telemetry"]
+    exit_code = session.stop(request_quit=not sent_quit, wait_timeout=10.0)
+    exit_telemetry = session.read_exit_telemetry()
+    final_telemetry = exit_telemetry if isinstance(exit_telemetry, dict) else live_telemetry
+    if isinstance(live_telemetry, dict) and isinstance(exit_telemetry, dict):
+        for peak_key in _PEAK_TELEMETRY_KEYS:
+            if float(live_telemetry.get(peak_key, 0)) > float(final_telemetry.get(peak_key, 0)):
+                final_telemetry[peak_key] = live_telemetry[peak_key]
+    return (
+        exit_code,
+        final_telemetry,
+        evaluate_budgets(final_telemetry, exit_code, budgets),
+    )
+
+
 def run_scenario(
     scenario: dict[str, Any],
     *,
@@ -880,155 +1051,37 @@ def run_scenario(
                 failures.append(f"Scenario timed out at step #{idx} ({step.get('action', step.get('method', '?'))})")
                 break
 
-            action = str(step.get("action") or step.get("method") or "")
-            params = dict(step.get("params", {})) if isinstance(step.get("params"), dict) else {}
-            for k, v in step.items():
-                if k not in ("action", "method", "params", "name"):
-                    params.setdefault(k, v)
-
+            action, params = step_action_and_params(step)
             step_label = str(step.get("name") or f"{idx}:{action}")
-            step_t0 = time.monotonic()
-
-            try:
-                if action in ("wait", "sleep"):
-                    ms = float(params.get("ms", params.get("durationMs", 50.0)))
-                    time.sleep(max(0.0, ms / 1000.0))
-                    step_results.append({"step": step_label, "action": action, "ok": True, "ms": ms})
-                    continue
-
-                if action == "assert_visual_change":
-                    before_p = _resolve_artifact_path(str(params["beforePng"]), art_dir)
-                    after_p = _resolve_artifact_path(str(params["afterPng"]), art_dir)
-                    res = assert_visual_change(
-                        before_p,
-                        after_p,
-                        roi=params.get("roi"),
-                        min_changed_pct=float(params.get("minChangedPct", 0.5)),
-                        channel_tolerance=int(params.get("channelTolerance", 2)),
-                    )
-                    visual_checks.append(res)
-                    step_results.append(
-                        {
-                            "step": step_label,
-                            "action": action,
-                            "ok": res["passed"],
-                            "result": res,
-                        }
-                    )
-                    if not res["passed"]:
-                        failures.append(f"step {step_label}: {res['error']}")
-                    continue
-
-                if action == "assert_no_jump":
-                    before_p = _resolve_artifact_path(str(params["beforePng"]), art_dir)
-                    after_p = _resolve_artifact_path(str(params["afterPng"]), art_dir)
-                    res = assert_no_jump(
-                        before_p,
-                        after_p,
-                        roi=params.get("roi"),
-                        max_diff_pct=float(params.get("maxDiffPct", 5.0)),
-                        channel_tolerance=int(params.get("channelTolerance", 2)),
-                    )
-                    visual_checks.append(res)
-                    step_results.append(
-                        {
-                            "step": step_label,
-                            "action": action,
-                            "ok": res["passed"],
-                            "result": res,
-                        }
-                    )
-                    if not res["passed"]:
-                        failures.append(f"step {step_label}: {res['error']}")
-                    continue
-
-                if action == "assert_view":
-                    inspected = session.client.call("inspect", {}, timeout=remaining)
-                    found = find_matching_view(inspected, params)
-                    ok = found is not None
-                    step_results.append(
-                        {
-                            "step": step_label,
-                            "action": action,
-                            "ok": ok,
-                            "matched": found,
-                        }
-                    )
-                    if not ok:
-                        failures.append(f"step {step_label}: view not found matching {params}")
-                    continue
-
-                if action == "screenshot":
-                    raw_path = str(params.get("path", f"shot_{idx}.png"))
-                    resolved_path = _resolve_artifact_path(raw_path, art_dir)
-                    resolved_path.parent.mkdir(parents=True, exist_ok=True)
-                    params["path"] = str(resolved_path)
-
-                if action in (
-                    "click",
-                    "double_click",
-                    "trackpad_scroll",
-                    "trackpad_two_finger_swipe",
-                    "trackpad_pinch",
-                ):
-                    params = _maybe_resolve_selector_coords(session.client, params)
-
-                resp = session.client.call(action, params, timeout=remaining)
-                ok = bool(resp.get("ok", False))
-                if action == "telemetry" and ok and isinstance(resp.get("telemetry"), dict):
-                    live_telemetry = resp["telemetry"]
-                if action == "quit":
-                    sent_quit = True
-                step_results.append(
-                    {
-                        "step": step_label,
-                        "action": action,
-                        "ok": ok,
-                        "elapsed_ms": round((time.monotonic() - step_t0) * 1000.0, 2),
-                        "response": resp,
-                    }
-                )
-                if not ok:
-                    failures.append(f"step {step_label} failed: {resp.get('error', resp)}")
-            except Exception as exc:
-                step_results.append(
-                    {
-                        "step": step_label,
-                        "action": action,
-                        "ok": False,
-                        "error": str(exc),
-                    }
-                )
-                failures.append(f"step {step_label} raised: {exc}")
-
-        if not sent_quit and session.proc is not None and session.proc.poll() is None:
-            with contextlib.suppress(Exception):
-                tel_resp = session.client.call("telemetry", {}, timeout=5.0)
-                if tel_resp.get("ok") and isinstance(tel_resp.get("telemetry"), dict):
-                    live_telemetry = tel_resp["telemetry"]
+            record, failure, visual = execute_driver_step(
+                session.client,
+                action,
+                params,
+                label=step_label,
+                index=idx,
+                artifacts_dir=art_dir,
+                timeout=remaining,
+            )
+            step_results.append(record)
+            if visual is not None:
+                visual_checks.append(visual)
+            if failure is not None:
+                failures.append(failure)
+            response = record.get("response")
+            if action == "telemetry" and record["ok"] and isinstance(response, dict):
+                if isinstance(response.get("telemetry"), dict):
+                    live_telemetry = response["telemetry"]
+            if action == "quit" and response is not None:
+                sent_quit = True
     except Exception as exc:
         failures.append(f"driver session failed: {exc}")
     finally:
-        exit_code = session.stop(request_quit=not sent_quit, wait_timeout=10.0)
-        exit_telemetry = session.read_exit_telemetry()
-        final_telemetry = exit_telemetry if isinstance(exit_telemetry, dict) else live_telemetry
-        if isinstance(live_telemetry, dict) and isinstance(exit_telemetry, dict):
-            # Preserve peak hitch / frame counts if live snapshot captured them before exit.
-            for peak_key in (
-                "max_hitch_ms",
-                "hitches_16ms",
-                "hitches_33ms",
-                "hitches_100ms",
-                "hitches_500ms",
-                "frame_count",
-                "frames_presented",
-                "gpu_errors",
-                "input_events_received",
-            ):
-                if float(live_telemetry.get(peak_key, 0)) > float(final_telemetry.get(peak_key, 0)):
-                    final_telemetry[peak_key] = live_telemetry[peak_key]
-
-        budget_failures = evaluate_budgets(final_telemetry, exit_code, scenario.get("budgets"))
+        exit_code, final_telemetry, budget_failures = finish_session(
+            session,
+            live_telemetry=live_telemetry,
+            sent_quit=sent_quit,
+            budgets=scenario.get("budgets"),
+        )
         failures.extend(budget_failures)
 
         report = {
@@ -1278,7 +1331,143 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Cleanly quit the active app session and return exit code and final telemetry.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "commands",
+        "description": "List the app's registered commands and queries with kinds, argument schemas and state.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "command",
+        "description": "Invoke an app command with JSON arguments; returns the outcome, history position and revision.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "arguments": {"type": "object"},
+                "expectRevision": {"type": "integer"},
+                "confirm": {"type": "string"},
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "query",
+        "description": "Run an app query with JSON arguments; queries never change the document revision.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "undo",
+        "description": "Undo one step of the app's document history.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "redo",
+        "description": "Redo one step of the app's document history.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "history",
+        "description": "List the app's history steps, position, save point and dirty flag.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "digest",
+        "description": "Return the app document's digest and revision.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "revision",
+        "description": "Return the app document's revision and history position.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "journal",
+        "description": "Return command journal entries ({seq, name, args, source, position}) from seq `since` on.",
+        "inputSchema": {"type": "object", "properties": {"since": {"type": "integer"}}},
+    },
 ]
+
+_OWN_TOOL_NAMES = frozenset(tool["name"] for tool in MCP_TOOLS)
+_CHANNEL_VERBS = (
+    "commands",
+    "command",
+    "query",
+    "undo",
+    "redo",
+    "history",
+    "digest",
+    "revision",
+    "journal",
+)
+
+
+def call_channel_verb(channel: CommandChannel, verb: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Run one command-channel verb with MCP-style arguments and return its reply."""
+    if verb == "commands":
+        return channel.listing()
+    if verb == "command":
+        expect = args.get("expectRevision")
+        return channel.invoke(
+            str(args["name"]),
+            _json_object(args.get("arguments", {}), "arguments"),
+            expect_revision=None if expect is None else int(expect),
+            confirm=None if args.get("confirm") is None else str(args["confirm"]),
+        )
+    if verb == "query":
+        return channel.query(str(args["name"]), _json_object(args.get("arguments", {}), "arguments"))
+    if verb == "journal":
+        return channel.journal(int(args.get("since", 0)))
+    method = {
+        "undo": channel.undo,
+        "redo": channel.redo,
+        "history": channel.history,
+        "digest": channel.digest,
+        "revision": channel.revision,
+    }[verb]
+    return method()
+
+
+def _json_object(value: Any, what: str) -> dict[str, Any]:
+    if isinstance(value, str):
+        value = json.loads(value) if value.strip() else {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{what} must be a JSON object")
+    return value
+
+
+def app_tool_entries(
+    specs: list[CommandSpecView],
+) -> tuple[list[dict[str, Any]], dict[str, CommandSpecView]]:
+    """MCP tool entries for an app's commands and queries, beside btrc-drive's own tools.
+
+    An app tool whose name collides with one of btrc-drive's tools gets an
+    `app.` prefix. Returns the entries and a map from tool name to spec.
+    """
+    tools: list[dict[str, Any]] = []
+    by_tool: dict[str, CommandSpecView] = {}
+    for spec in specs:
+        tool_name = f"app.{spec.name}" if spec.name in _OWN_TOOL_NAMES else spec.name
+        raw = spec.raw
+        schema = raw.get("inputSchema") if isinstance(raw.get("inputSchema"), dict) else None
+        annotations: dict[str, Any] = {"readOnlyHint": spec.is_query}
+        if spec.kind == "DESTRUCTIVE":
+            annotations["destructiveHint"] = True
+        if isinstance(raw.get("idempotent"), bool):
+            annotations["idempotentHint"] = raw["idempotent"]
+        tools.append(
+            {
+                "name": tool_name,
+                "description": str(raw.get("summary") or raw.get("title") or spec.name),
+                "inputSchema": schema or {"type": "object", "properties": {}},
+                "annotations": annotations,
+            }
+        )
+        by_tool[tool_name] = spec
+    return tools, by_tool
 
 
 class StdioMcpServer:
@@ -1288,6 +1477,7 @@ class StdioMcpServer:
         self._session: ManagedAppSession | None = None
         self._attached_client: AppDriverClient | None = AppDriverClient(socket_path) if socket_path else None
         self._framed_mode = False
+        self._app_tool_map: dict[str, CommandSpecView] = {}
 
     def _active_client(self) -> AppDriverClient:
         if self._session is not None and self._session.client is not None:
@@ -1295,6 +1485,21 @@ class StdioMcpServer:
         if self._attached_client is not None:
             return self._attached_client
         raise RuntimeError("No active app session; call launch_app first")
+
+    def _app_tools(self) -> list[dict[str, Any]]:
+        """The attached app's commands and queries as tools; empty without an app or a channel."""
+        try:
+            client = self._active_client()
+            tools, self._app_tool_map = app_tool_entries(CommandChannel(client).specs())
+        except RuntimeError, OSError, ValueError:
+            self._app_tool_map = {}
+            return []
+        return tools
+
+    def _app_tool_spec(self, name: str) -> CommandSpecView | None:
+        if name not in self._app_tool_map:
+            self._app_tools()
+        return self._app_tool_map.get(name)
 
     def _call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "launch_app":
@@ -1355,6 +1560,15 @@ class StdioMcpServer:
             return resp
 
         client = self._active_client()
+        if name in _CHANNEL_VERBS:
+            return call_channel_verb(CommandChannel(client), name, args)
+        if name not in _OWN_TOOL_NAMES:
+            spec = self._app_tool_spec(name)
+            if spec is not None:
+                channel = CommandChannel(client)
+                if spec.is_query:
+                    return channel.query(spec.name, dict(args))
+                return channel.invoke(spec.name, dict(args))
         params = dict(args)
         if name in (
             "click",
@@ -1384,19 +1598,27 @@ class StdioMcpServer:
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": MCP_TOOLS}}
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"tools": [*MCP_TOOLS, *self._app_tools()]},
+            }
         if method == "tools/call":
             params = msg.get("params") or {}
             tool_name = str(params.get("name", ""))
             tool_args = params.get("arguments") or {}
             try:
                 result = self._call_tool(tool_name, tool_args)
+                not_done = isinstance(result, dict) and result.get("outcome") not in (
+                    None,
+                    "done",
+                )
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
                     "result": {
                         "content": [{"type": "text", "text": json.dumps(result)}],
-                        "isError": False,
+                        "isError": not_done,
                     },
                 }
             except Exception as exc:
@@ -1518,6 +1740,88 @@ def _build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--max-diff-pct", type=float, default=None)
     p_diff.add_argument("--tolerance", type=int, default=2)
 
+    endpoint = argparse.ArgumentParser(add_help=False)
+    endpoint.add_argument(
+        "--socket",
+        "--addr",
+        dest="socket",
+        default=os.environ.get("BTRC_DRIVER_SOCK") or os.environ.get("BTRC_DRIVER_ADDR"),
+        help="Unix socket path or tcp://127.0.0.1:<port> (default: BTRC_DRIVER_SOCK)",
+    )
+    endpoint.add_argument("--timeout", type=float, default=30.0)
+
+    sub.add_parser("commands", parents=[endpoint], help="List the app's commands and queries")
+    p_command = sub.add_parser(
+        "command",
+        parents=[endpoint],
+        help="Invoke an app command; exit 1 unless it is done",
+    )
+    p_command.add_argument("name", help="Command name, for example clip.split")
+    p_command.add_argument("arguments", nargs="?", default="{}", help="JSON object of arguments")
+    p_command.add_argument(
+        "--expect-revision",
+        type=int,
+        help="Answer stale unless the document is at this revision",
+    )
+    p_command.add_argument("--confirm", help="Confirmation token from a needs-confirmation outcome")
+    p_query = sub.add_parser("query", parents=[endpoint], help="Run an app query")
+    p_query.add_argument("name", help="Query name, for example clip.list")
+    p_query.add_argument("arguments", nargs="?", default="{}", help="JSON object of arguments")
+    sub.add_parser(
+        "undo",
+        parents=[endpoint],
+        help="Undo one history step; exit 1 if nothing was undone",
+    )
+    sub.add_parser(
+        "redo",
+        parents=[endpoint],
+        help="Redo one history step; exit 1 if nothing was redone",
+    )
+    sub.add_parser(
+        "history",
+        parents=[endpoint],
+        help="Print the history steps, position and dirty flag",
+    )
+    sub.add_parser("digest", parents=[endpoint], help="Print the document digest and revision")
+    sub.add_parser(
+        "revision",
+        parents=[endpoint],
+        help="Print the document revision and history position",
+    )
+    p_journal = sub.add_parser("journal", parents=[endpoint], help="Print the command journal")
+    p_journal.add_argument("--since", type=int, default=0, help="First journal seq to print")
+
+    p_cuj = sub.add_parser(
+        "cuj",
+        help="Run a journey through commands and through real input, and compare the command journals",
+    )
+    p_cuj.add_argument("journey", help="Journey TOML (or .json) file")
+    p_cuj.add_argument("--binary", required=True, help="Compiled btrc app executable")
+    p_cuj.add_argument("--args", nargs="*", default=[], help="Extra arguments passed to the app")
+    p_cuj.add_argument(
+        "--pass",
+        dest="passes",
+        choices=("both", "commands", "input"),
+        default="both",
+        help="Run both passes (default) or only one; the journals are compared only after both",
+    )
+    p_cuj.add_argument("--report", help="Write the full JSON report to this path")
+    p_cuj.add_argument("--artifacts-dir", help="Keep screenshots under <dir>/commands and <dir>/input")
+    p_cuj.add_argument("--timeout", type=float, default=None, help="Timeout per pass in seconds")
+    p_cuj.add_argument("--metal-debug", action="store_true", help="Enable MTL_DEBUG_LAYER=1")
+    p_cuj.add_argument("--foreground", action="store_true", help="Run without BTRC_GUI_BACKGROUND=1")
+    p_cuj.add_argument(
+        "--no-watchdog-fail",
+        action="store_true",
+        help="Disable BTRC_UI_WATCHDOG_FAIL=1",
+    )
+    p_cuj.add_argument(
+        "--no-lock",
+        action="store_true",
+        help="Do not wrap with withlock.sh gui-capture",
+    )
+    p_cuj.add_argument("--transport", choices=("auto", "unix", "tcp"), default="auto")
+
     p_mcp = sub.add_parser("mcp", help="Run as a standard JSON-RPC 2.0 stdio MCP server")
     p_mcp.add_argument(
         "--socket",
@@ -1526,6 +1830,60 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Optional Unix socket path or tcp://host:port to attach to",
     )
     return parser
+
+
+def _run_channel_verb(ns: argparse.Namespace) -> int:
+    if not ns.socket:
+        print(
+            "btrc-drive: no driver endpoint; pass --socket or set BTRC_DRIVER_SOCK",
+            file=sys.stderr,
+        )
+        return 2
+    args: dict[str, Any] = {}
+    if ns.subcommand in ("command", "query"):
+        args = {"name": ns.name, "arguments": ns.arguments}
+        if ns.subcommand == "command":
+            args["expectRevision"] = ns.expect_revision
+            args["confirm"] = ns.confirm
+    elif ns.subcommand == "journal":
+        args = {"since": ns.since}
+    client = AppDriverClient(ns.socket, timeout=ns.timeout)
+    try:
+        reply = call_channel_verb(CommandChannel(client, timeout=ns.timeout), ns.subcommand, args)
+    except (CommandChannelError, OSError, ValueError) as exc:
+        print(f"btrc-drive {ns.subcommand}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+    print(json.dumps(reply, indent=2))
+    if ns.subcommand in ("command", "undo", "redo"):
+        return 0 if outcome_is_done(reply) else 1
+    return 0
+
+
+def _run_cuj(ns: argparse.Namespace) -> int:
+    from src.devex.driver.cuj import PASSES, load_journey, run_journey
+
+    report = run_journey(
+        load_journey(ns.journey),
+        binary=ns.binary,
+        extra_args=ns.args,
+        passes=PASSES if ns.passes == "both" else (ns.passes,),
+        report_path=ns.report,
+        artifacts_dir=ns.artifacts_dir,
+        timeout_sec=ns.timeout,
+        use_lock=not ns.no_lock,
+        transport=ns.transport,
+        foreground=True if ns.foreground else None,
+        watchdog_fail=False if ns.no_watchdog_fail else None,
+        metal_debug=True if ns.metal_debug else None,
+    )
+    matched = sum(1 for row in report["equivalence"] if row["matched"])
+    runs = " ".join(f"{mode}={'PASS' if result['passed'] else 'FAIL'}" for mode, result in report["passes"].items())
+    print(f"{report['verdict']}: {report['journey']} {runs} matched={matched}/{len(report['equivalence'])}")
+    for reason in report["failures"]:
+        print(f"  FAIL: {reason}", file=sys.stderr)
+    return 0 if report["passed"] else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1596,6 +1954,12 @@ def main(argv: list[str] | None = None) -> int:
         res = compare_pngs(ns.before_png, ns.after_png, roi=roi, channel_tolerance=ns.tolerance)
         print(json.dumps(res, indent=2))
         return 0
+
+    if ns.subcommand in _CHANNEL_VERBS:
+        return _run_channel_verb(ns)
+
+    if ns.subcommand == "cuj":
+        return _run_cuj(ns)
 
     if ns.subcommand == "mcp":
         return StdioMcpServer(socket_path=ns.socket).serve()
