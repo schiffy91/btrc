@@ -400,8 +400,17 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
 - Text controls and `GUI.rasterizeText` use first-party TrueType/OpenType
   shaping and rasterization against the desktop's configured sans font (Noto
   Sans Regular/Bold is verified; select a font directory with `FONTCONFIG_FILE`
-  if needed). The first-party Latin text renderer covers printable ASCII,
-  precomposed Latin-1 letters, nonbreaking space, and ellipsis.
+  if needed). Any UTF-8 text shapes (`Fonts/Linux/Fonts/SystemTextFont.btrc`):
+  a line is split by bidi level (UAX #9 at the paragraph level, so isolates
+  are not resolved as separate sequences), script and font, and each run gets
+  the font's GSUB and GPOS lookups, Arabic joining forms and mirrored
+  brackets. A character the desktop font lacks comes from an installed face
+  found in the fontconfig family order: TrueType outlines (a variable font at
+  its default instance) or CBDT color bitmaps, scaled from the nearest strike
+  and drawn in their own colors. A character no installed face has draws as
+  an outlined box. Caret stops are grapheme boundaries. Indic reordering,
+  CFF and CFF2 fallback faces (such as Noto Sans CJK) and COLR color fonts
+  are not implemented: those characters fall to another face or a box.
 - Desktop accessibility (`Linux/Wayland/Accessibility.btrc`) speaks AT-SPI
   directly over the first-party D-Bus client, exposing windows, buttons,
   labels, editable text fields with Unicode selection/replacement, sliders,

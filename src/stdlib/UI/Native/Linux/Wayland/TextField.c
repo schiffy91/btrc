@@ -96,8 +96,9 @@ void btrcShimTextSetBorderless(BtrcShimControl *control, bool borderless) {
     btrcWaylandControlChanged(control);
 }
 
+/* The caret's x for a byte offset. Right-to-left text puts offset 0 at the
+ * right end, so even that offset asks the run. */
 static double advance(BtrcWaylandTextField *field, BtrcSystemTextRun *run, char *text, size_t offset) {
-    if (!offset) { return 0; }
     double position;
     if (offset <= INT_MAX && btrcSystemTextCaretX(run, (int)offset, &position)) { return position; }
     if (!text || offset > strlen(text)) { return 0; }

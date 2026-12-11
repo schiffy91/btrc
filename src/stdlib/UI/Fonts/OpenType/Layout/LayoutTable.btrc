@@ -14,7 +14,6 @@ import ../OpenTypeData.btrc;
  * of a variable font. */
 class LayoutTable {
 	class int REQUIRED = 1073741824;
-
 	public OpenTypeData data;
 	private int list;
 	public Vector<int> order = [];

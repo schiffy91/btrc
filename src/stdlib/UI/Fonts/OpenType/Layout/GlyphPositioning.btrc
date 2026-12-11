@@ -72,6 +72,7 @@ class GlyphPositioning {
 	}
 
 	private int anchorX(int at) { return self.table.data.s16(at + 2); }
+
 	private int anchorY(int at) { return self.table.data.s16(at + 4); }
 
 	private int apply(int kind, int sub, int p, int depth) {

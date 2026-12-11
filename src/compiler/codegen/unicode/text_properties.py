@@ -71,9 +71,7 @@ def generate(root):
     scripts = [order.index("Zzzz")] * size
     fill(scripts, root / "Scripts.txt", lambda row: order.index(codes[row[1]]))
     assert len(order) < 256
-    packed = [
-        bidi[cp] | joining[cp] << 5 | marks[cp] << 8 | flags[cp] << 10 | scripts[cp] << 13 for cp in range(size)
-    ]
+    packed = [bidi[cp] | joining[cp] << 5 | marks[cp] << 8 | flags[cp] << 10 | scripts[cp] << 13 for cp in range(size)]
     ranges = []
     first = 0
     for value, items in groupby(packed):

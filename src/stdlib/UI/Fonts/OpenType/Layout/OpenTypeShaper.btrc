@@ -75,13 +75,9 @@ class OpenTypeShaper {
 
 	/* GSUB feature bits: global features first, then the joining forms.
 	 * The directional features apply in their direction only. */
-	class Vector<long long> substitutionFeatures() {
-		return [0x63636d70LL, 0x6c6f636cLL, 0x726c6967LL, 0x72636c74LL, 0x63616c74LL, 0x6c696761LL, 0x636c6967LL, 0x6c747261LL, 0x6c74726dLL, 0x72746c61LL, 0x69736f6cLL, 0x66696e61LL, 0x6d656469LL, 0x696e6974LL];
-	}
+	class Vector<long long> substitutionFeatures() { return [0x63636d70LL, 0x6c6f636cLL, 0x726c6967LL, 0x72636c74LL, 0x63616c74LL, 0x6c696761LL, 0x636c6967LL, 0x6c747261LL, 0x6c74726dLL, 0x72746c61LL, 0x69736f6cLL, 0x66696e61LL, 0x6d656469LL, 0x696e6974LL]; }
 
-	class Vector<long long> positioningFeatures() {
-		return [0x6b65726eLL, 0x6d61726bLL, 0x6d6b6d6bLL, 0x63757273LL, 0x64697374LL, 0x6162766dLL, 0x626c776dLL];
-	}
+	class Vector<long long> positioningFeatures() { return [0x6b65726eLL, 0x6d61726bLL, 0x6d6b6d6bLL, 0x63757273LL, 0x64697374LL, 0x6162766dLL, 0x626c776dLL]; }
 
 	private LayoutTable? table(OpenTypeSpan? span, Map<long long, LayoutTable> cache, int script, bool gsub) {
 		if (span == null) { return null; }
@@ -158,6 +154,7 @@ class OpenTypeShaper {
 	}
 
 	private class bool joinsBackward(JoiningType t) { return t == JOINING_DUAL || t == JOINING_RIGHT || t == JOINING_CAUSING; }
+
 	private class bool joinsForward(JoiningType t) { return t == JOINING_DUAL || t == JOINING_LEFT || t == JOINING_CAUSING; }
 
 	/* The joining type of the nearest non-transparent character before
@@ -190,9 +187,7 @@ class OpenTypeShaper {
 		return 1 << 10;
 	}
 
-	private class bool spaceLike(int cp) {
-		return cp == 0xa0 || (cp >= 0x2000 && cp <= 0x200a) || cp == 0x202f || cp == 0x205f || cp == 0x3000;
-	}
+	private class bool spaceLike(int cp) { return cp == 0xa0 || (cp >= 0x2000 && cp <= 0x200a) || cp == 0x202f || cp == 0x205f || cp == 0x3000; }
 
 	/// Shapes `text[start, end)` as one run of one script and direction.
 	///

@@ -177,7 +177,6 @@ class SystemTextFont {
 	class Map<string, Bytes>? files = null;
 	/// The fallback face chosen for each cluster text, "" when none covers it.
 	class Map<string, string>? choices = null;
-
 	private Vector<SystemTextFace> faces = [];
 	private Vector<string> faceKeys = [];
 	private bool desktopPositions;

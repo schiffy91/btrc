@@ -1,0 +1,28 @@
+import Library.UI.Native.ILabel;
+import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Native.Linux.Wayland.WaylandUnicode;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim.ShimLabel;
+import Library.Testing;
+
+extern int waylandUnicodePixels();
+
+int main() {
+	WaylandUnicode.install();
+	SystemTextABI.install();
+	if (!btrcShimInit()) { return 1; }
+	// The public label takes any text: symbols, emoji, CJK, Arabic, marks,
+	// and a character no installed font has, which draws as a box.
+	var context = ShimContext(16);
+	ILabel label = ShimLabel(context, "▶  Start VM");
+	double start = label.fittingWidth();
+	Expect.isTrue(start > 0.0);
+	for text in ["★", "😀", "中文", "مرحبا", "éä", "󰀀", "👨‍👩‍👧 ☺️ שלום 123"] {
+		label.setText(text);
+		Expect.strEq(label.text(), text);
+		Expect.isTrue(label.fittingWidth() > 0.0);
+	}
+	label.close();
+	return waylandUnicodePixels();
+}

@@ -140,13 +140,9 @@ class Bidi {
 
 	private class bool isolateInitiator(int t) { return t == (int)BIDI_LRI || t == (int)BIDI_RLI || t == (int)BIDI_FSI; }
 
-	private class bool removedByX9(int t) {
-		return t == (int)BIDI_RLE || t == (int)BIDI_LRE || t == (int)BIDI_RLO || t == (int)BIDI_LRO || t == (int)BIDI_PDF || t == (int)BIDI_BN;
-	}
+	private class bool removedByX9(int t) { return t == (int)BIDI_RLE || t == (int)BIDI_LRE || t == (int)BIDI_RLO || t == (int)BIDI_LRO || t == (int)BIDI_PDF || t == (int)BIDI_BN; }
 
-	private class bool neutralOrIsolate(int t) {
-		return t == (int)BIDI_B || t == (int)BIDI_S || t == (int)BIDI_WS || t == (int)BIDI_ON || Bidi.isolateInitiator(t) || t == (int)BIDI_PDI;
-	}
+	private class bool neutralOrIsolate(int t) { return t == (int)BIDI_B || t == (int)BIDI_S || t == (int)BIDI_WS || t == (int)BIDI_ON || Bidi.isolateInitiator(t) || t == (int)BIDI_PDI; }
 
 	/* P2 and P3: the first strong type, skipping isolated content, from
 	 * `start` up to a paragraph separator or the PDI closing the isolate
