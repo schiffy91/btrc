@@ -4,7 +4,7 @@ A program started as a background job of a non-interactive shell ignores
 SIGINT and SIGQUIT, and exec keeps an ignored signal ignored. Without a reset
 in the child, ``terminateGracefully`` with ``STOP_REQUEST_INTERRUPT`` asks a
 child that cannot hear it and ends in a kill. The program here runs with
-SIGINT ignored and starts ``/bin/sleep`` (which installs no handler) through
+SIGINT ignored and starts ``sleep`` (which installs no handler) through
 each spawn path: ``BackgroundProcess`` (posix_spawn on macOS, fork on Linux),
 ``PipeProcess`` with ``killOnDrop`` (the Linux parent-death fork) and a plain
 ``PipeProcess``. Each child must end within the grace period, the background
@@ -36,17 +36,17 @@ PROGRAM = r"""
     }
 
     int main() {
-        var background = BackgroundProcess.start("/bin/sleep", ["30"], stdinMode=CHILD_STDIN_NULL);
+        var background = BackgroundProcess.start("sleep", ["30"], stdinMode=CHILD_STDIN_NULL);
         Timer.sleepMillis(200);
         var stop = background.terminateGracefully(3000, STOP_REQUEST_INTERRUPT);
         print(f"background {outcome(stop)} {background.code()}");
 
-        var owned = PipeProcess("/bin/sleep", ["30"], killOnDrop=true);
+        var owned = PipeProcess("sleep", ["30"], killOnDrop=true);
         Timer.sleepMillis(200);
         stop = owned.terminateGracefully(3000, STOP_REQUEST_INTERRUPT);
         print(f"owned pipe {outcome(stop)}");
 
-        var plain = PipeProcess("/bin/sleep", ["30"]);
+        var plain = PipeProcess("sleep", ["30"]);
         Timer.sleepMillis(200);
         stop = plain.terminateGracefully(3000, STOP_REQUEST_INTERRUPT);
         print(f"plain pipe {outcome(stop)}");
