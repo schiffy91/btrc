@@ -54,8 +54,6 @@ static inline unsigned long long __btrc_div_g_ullong(unsigned long long a, unsig
     if (b == 0ULL) { fprintf(stderr, "Division by zero\n"); exit(1); }
     return a / b;
 }
-/* Floating '/' is plain C division (IEEE 754 defines a zero divisor), so this
-   helper has no floating entries: a floating operand is a compile error. */
 #define __btrc_div(a, b) (_Generic(((a) + (b)), \
     int: __btrc_div_g_int, unsigned int: __btrc_div_g_uint, \
     long: __btrc_div_g_long, unsigned long: __btrc_div_g_ulong, \
