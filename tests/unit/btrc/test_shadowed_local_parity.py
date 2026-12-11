@@ -73,9 +73,7 @@ int main() {
 """
 
 
-def test_shadowing_locals_and_their_temporaries_get_the_same_c_names(
-    semantic_btrcc: Path, tmp_path: Path
-) -> None:
+def test_shadowing_locals_and_their_temporaries_get_the_same_c_names(semantic_btrcc: Path, tmp_path: Path) -> None:
     program = tmp_path / "Shadowing.btrc"
     program.write_text(PROGRAM)
     reference_c = tmp_path / "reference.c"

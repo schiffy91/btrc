@@ -105,9 +105,7 @@ def _compile_pair(
     return reference, reference_c, selfhost
 
 
-def test_float_division_is_plain_c_and_divides_by_zero_to_inf(
-    semantic_btrcc: Path, tmp_path: Path
-) -> None:
+def test_float_division_is_plain_c_and_divides_by_zero_to_inf(semantic_btrcc: Path, tmp_path: Path) -> None:
     reference, reference_c, selfhost = _compile_pair(semantic_btrcc, tmp_path, PROGRAM)
     assert reference.returncode == 0, reference.stderr
     assert selfhost.returncode == 0, selfhost.stderr
@@ -146,9 +144,7 @@ def test_float_division_is_plain_c_and_divides_by_zero_to_inf(
 
 
 @pytest.mark.parametrize("name", sorted(REFUSED))
-def test_checked_division_stays_refused_in_realtime_code(
-    semantic_btrcc: Path, tmp_path: Path, name: str
-) -> None:
+def test_checked_division_stays_refused_in_realtime_code(semantic_btrcc: Path, tmp_path: Path, name: str) -> None:
     source, operation = REFUSED[name]
     reference, _reference_c, selfhost = _compile_pair(semantic_btrcc, tmp_path, source)
     assert reference.returncode == 1
