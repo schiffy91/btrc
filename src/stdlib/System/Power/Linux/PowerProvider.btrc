@@ -14,8 +14,9 @@
  * takes an "idle:sleep" inhibitor, and goes without one when logind refuses.
  *
  * What is supported is what answers when it is asked: a system lock needs
- * logind on the system bus, a display lock needs a ScreenSaver service on the
- * session bus. Each question opens a connection of its own and closes it, so
+ * logind on the system bus to grant this process an inhibitor, which polkit
+ * allows a local session and refuses a service or an SSH login; a display
+ * lock needs a ScreenSaver service on the session bus. Each question opens a connection of its own and closes it, so
  * the answers are safe to ask from any thread.
  *
  * Events. A monitor owns one system-bus connection and no thread: nextEvent
@@ -195,6 +196,11 @@ class PowerProvider {
 			if (system == null) { return false; }
 			DBusConnection bus = system;
 			bool found = LinuxPowerBus.hasOwner(bus, LinuxPowerBus.logind());
+			/* polkit grants a sleep inhibitor to a local session and refuses a
+			 * process outside one (a service, an SSH login) unless someone
+			 * authorizes it, so the question is asked of logind itself: the
+			 * inhibitor it grants ends here, when its reply is dropped. */
+			if (found) { found = LinuxPowerBus.inhibit(bus, "sleep", "checking that a wake lock may be held") != null; }
 			bus.close();
 			return found;
 		}

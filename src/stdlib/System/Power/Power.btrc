@@ -37,8 +37,10 @@ enum WakeLockKind {
 /// the machine to sleep, close the lid or lock the screen.
 ///
 /// @platform linux partial `WAKE_LOCK_SYSTEM` needs logind on the system bus
-/// and `WAKE_LOCK_DISPLAY` needs an `org.freedesktop.ScreenSaver` service on
-/// the session bus; `isSupported` is false where they are missing.
+/// to grant the program an inhibitor, which polkit allows a local session and
+/// refuses a service or an SSH login, and `WAKE_LOCK_DISPLAY` needs an
+/// `org.freedesktop.ScreenSaver` service on the session bus; `isSupported` is
+/// false where they are missing or refuse.
 /// @platform ios partial `WAKE_LOCK_DISPLAY` only: it disables the app's idle
 /// timer. An app cannot keep the device awake with the display off.
 /// @platform android partial Nothing until the app's activity has called
@@ -85,11 +87,11 @@ class WakeLock {
 		}
 	}
 
-	/// Whether this system can hold a lock of a kind.
+	/// Whether this program can hold a lock of a kind on this system.
 	///
 	/// @param kind the kind to ask about
-	/// @returns false when the system has no such lock; the constructor
-	/// throws for that kind
+	/// @returns false when the system has no such lock or will not grant it
+	/// to this program; the constructor throws for that kind
 	class bool isSupported(WakeLockKind kind) { return PowerProvider.wakeLockSupported((int)kind); }
 
 	/// What the lock keeps awake.
