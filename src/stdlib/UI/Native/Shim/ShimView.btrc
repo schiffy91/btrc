@@ -246,6 +246,9 @@ interface IShimTextSink {
 	void textInput(string value);
 	void textEditing(string value, int start, int length);
 	void textCommand(string name);
+	/* A key pressed while the view has focus: true when it was an editing
+	 * key the sink sent on as a command, so the view does not hear it. */
+	bool textKey(unsigned int key, unsigned int modifiers);
 	/* The view took focus at this origin in the window: ask for text input
 	 * there if it is wanted. */
 	void textInputArea(ShimViewHost host, double x, double y);

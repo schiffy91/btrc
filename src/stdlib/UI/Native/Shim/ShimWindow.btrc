@@ -1417,6 +1417,14 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IShimLocator, IContr
 			self.deliverScroll((double)event->wheelX, (double)event->wheelY, event->data1 != 0);
 			return;
 		}
+		if (type == (unsigned int)BTRC_SHIM_EVENT_KEY_DOWN && event->down != 0 && self._host.focusedId != 0) {
+			var editing = self.locate(self._host.focusedId);
+			var sink = editing == null ? null : editing.view.node().textSink;
+			if (sink != null && sink.textKey(event->key, event->modifiers)) {
+				self._host.invalidation.mark();
+				return;
+			}
+		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_KEY_DOWN || type == (unsigned int)BTRC_SHIM_EVENT_KEY_UP) {
 			self._modifiers = ShimKeys.modifiers(event->modifiers);
 			var code = ShimKeys.keyCode(event->key, event->scancode);
