@@ -1,4 +1,4 @@
-btrc-symbols 1 4ccd1e2e-5448795-361
+btrc-symbols 1 1108efc0-5450368-361
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -2371,6 +2371,7 @@ UIFormSection	UI/Declarative/AdaptivePresets.btrc
 UIFrame	UI/Canvas/Render.btrc
 UIFrameStatus	UI/Canvas/Render.btrc
 UIGPUCanvas	UI/Declarative/UINode.btrc
+UIGPUObjects	UI/Render/UIGPURenderer.btrc
 UIGPURenderer	UI/Render/UIGPURenderer.btrc
 UIGallery	UI/Declarative/AdaptivePresets.btrc
 UIGalleryTransformHook	UI/Declarative/AdaptivePresets.btrc
