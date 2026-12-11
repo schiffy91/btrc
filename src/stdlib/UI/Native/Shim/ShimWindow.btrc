@@ -1649,15 +1649,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 
 	public void setFullScreen(bool fullScreen) { self.requestMode(WINDOW_MODE_FULL_SCREEN, fullScreen, "full screen"); }
 
-	public bool isFullScreen() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_FULL_SCREEN); }
+	public bool isFullScreen() { return self.isOpen() && btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_FULL_SCREEN); }
 
 	public void setPointerLock(bool locked) { self.requestMode(WINDOW_MODE_POINTER_LOCK, locked, "pointer lock"); }
 
-	public bool isPointerLocked() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_POINTER_LOCK); }
+	public bool isPointerLocked() { return self.isOpen() && btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_POINTER_LOCK); }
 
 	public void setKeyboardGrab(bool grabbed) { self.requestMode(WINDOW_MODE_KEYBOARD_GRAB, grabbed, "keyboard grab"); }
 
-	public bool isKeyboardGrabbed() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_KEYBOARD_GRAB); }
+	public bool isKeyboardGrabbed() { return self.isOpen() && btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_KEYBOARD_GRAB); }
 
 	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onModeChanged(handler, owner, self._callbacks); }
 

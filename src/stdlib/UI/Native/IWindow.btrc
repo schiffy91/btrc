@@ -177,7 +177,7 @@ interface IWindow {
 	/// @platform ios, android: a window already fills its scene; full screen hides the system bars.
 	/// @platform macos: the system's own full screen, on a Space of its own. A request made while the application is not active waits until it is.
 	void setFullScreen(bool fullScreen);
-	/// Reports whether the window fills its screen now.
+	/// Reports whether the window fills its screen now; false once the window is closed.
 	bool isFullScreen();
 	/// Asks for the pointer to be hidden and held in the window, its movement arriving at `onPointerMotion` as distances. Only the active window can hold the pointer; the system ends the hold when the window stops being active or the person leaves it, and reports why.
 	///
@@ -185,7 +185,7 @@ interface IWindow {
 	/// @platform web: the browser grants it only from a click or key press, and ends it on Escape.
 	/// @platform macos: only the key window of the active application can hold the pointer; the distances carry the system's pointer acceleration.
 	void setPointerLock(bool locked);
-	/// Reports whether the pointer is held in the window now.
+	/// Reports whether the pointer is held in the window now; false once the window is closed.
 	bool isPointerLocked();
 	/// Asks for the system's own shortcuts to be sent to this window's key handler while it is active, for a remote or virtual machine console.
 	///
@@ -193,7 +193,7 @@ interface IWindow {
 	/// @platform linux: the compositor may ask the person, and may refuse.
 	/// @platform macos: needs the Accessibility permission. Shortcuts the system handles before the session's event stream, such as locking the screen, still act.
 	void setKeyboardGrab(bool grabbed);
-	/// Reports whether the system's shortcuts reach this window now.
+	/// Reports whether the system's shortcuts reach this window now; false once the window is closed.
 	bool isKeyboardGrabbed();
 	/// Registers a scoped receiver for every change of a window mode, asked for or not.
 	ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner);

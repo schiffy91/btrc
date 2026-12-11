@@ -233,19 +233,19 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 	public void setFullScreen(bool fullScreen) { self.requestMode(WINDOW_MODE_FULL_SCREEN, fullScreen, "full screen"); }
 
 	/// Reports whether the browser shows this window in full screen, as the last mode change said.
-	public bool isFullScreen() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_FULL_SCREEN); }
+	public bool isFullScreen() { return self.isOpen() && btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_FULL_SCREEN); }
 
 	/// Asks the browser to lock the pointer to this window's root element, without pointer acceleration where the browser can, or to let it go. The person's Escape ends the lock, and so does the document losing focus.
 	public void setPointerLock(bool locked) { self.requestMode(WINDOW_MODE_POINTER_LOCK, locked, "pointer lock"); }
 
 	/// Reports whether the pointer is locked to this window, as the last mode change said.
-	public bool isPointerLocked() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_POINTER_LOCK); }
+	public bool isPointerLocked() { return self.isOpen() && btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_POINTER_LOCK); }
 
 	/// Asks the browser to send the system's own key combinations to the page, or to stop. The browser holds the keys only for a document in full screen, so the grab is refused unless this window is in full screen, and it ends when the window leaves full screen or the document loses focus.
 	public void setKeyboardGrab(bool grabbed) { self.requestMode(WINDOW_MODE_KEYBOARD_GRAB, grabbed, "keyboard grab"); }
 
 	/// Reports whether the browser holds the keys for this window, as the last mode change said.
-	public bool isKeyboardGrabbed() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_KEYBOARD_GRAB); }
+	public bool isKeyboardGrabbed() { return self.isOpen() && btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_KEYBOARD_GRAB); }
 
 	/// Registers a scoped receiver for every change of a window mode, asked for or not.
 	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onModeChanged(handler, owner, self.scope()); }
