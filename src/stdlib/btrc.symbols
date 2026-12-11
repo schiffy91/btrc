@@ -1,4 +1,4 @@
-btrc-symbols 1 14a86162-4803757-300
+btrc-symbols 1 d85bf654-4806368-301
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -2006,6 +2006,7 @@ TextControlEvent	UI/Native/ControlEvents.btrc
 TextRasterization	UI/Fonts/TextRun.btrc
 TextRun	UI/Fonts/TextRun.btrc
 TextRunRasterizer	UI/Fonts/TextRun.btrc
+ThreadId	System/Concurrency/ThreadId.btrc
 Timer	Core/Time/Timer.btrc
 TooLarge	Net/IPC/LocalApplicationChannel.btrc
 TouchCluster	UI/Native/TouchGestures.btrc

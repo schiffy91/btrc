@@ -27117,6 +27117,31 @@ name = "weight"
 doc = "Font weight requested for the rasterized line."
 
 [[members]]
+type = "ThreadId"
+name = "current"
+doc = "The thread that is running the caller."
+
+[[members]]
+type = "ThreadId"
+name = "equals"
+doc = "Whether both values name the same thread; the same as `==`."
+
+[[members]]
+type = "ThreadId"
+name = "isCurrent"
+doc = "Whether the caller is running on this thread."
+
+[[members]]
+type = "ThreadId"
+name = "number"
+doc = "The operating system's number for the thread: the one a debugger and the system's thread listings show, for log lines and diagnostics."
+
+[[members]]
+type = "ThreadId"
+name = "toString"
+doc = "The thread's number as text, for log lines."
+
+[[members]]
 type = "Timer"
 name = "elapsed"
 doc = "The measured time in seconds."
