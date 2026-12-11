@@ -228,16 +228,22 @@ class CommandKeymap implements IKeyChordHandler {
 	}
 }
 
-/* A template action that invokes a command. */
+/// A template action that invokes a command, as `CommandBindingSource`
+/// resolves `action = "<command>"`.
 class CommandAction implements IUIAction {
 	private Commands _commands;
 	private string _name;
 
+	/// An action that invokes `name` on `commands`.
+	///
+	/// @param commands the dispatcher
+	/// @param name the command
 	public CommandAction(Commands commands, string name) {
 		self._commands = commands;
 		self._name = name;
 	}
 
+	/// Invokes the command with no arguments, from a button.
 	public void invoke() { self._commands.invoke(self._name, null, COMMAND_SOURCE_BUTTON); }
 }
 
