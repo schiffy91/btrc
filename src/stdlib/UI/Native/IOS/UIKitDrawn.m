@@ -386,9 +386,11 @@ static void btrcUIKitTextPush(BtrcUIKitWindow* window, unsigned int type, NSStri
 	btrcUIKitPush(&event, text.UTF8String);
 }
 
-static int btrcUIKitUtf8(NSString* text, NSUInteger units) {
+/* Characters (code points) in the first `units` UTF-16 units: the shim's
+ * TEXT_EDITING offsets. */
+static int btrcUIKitCharacters(NSString* text, NSUInteger units) {
 	units = MIN(units, text.length);
-	return (int)[[text substringToIndex:units] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+	return (int)([[text substringToIndex:units] lengthOfBytesUsingEncoding:NSUTF32LittleEndianStringEncoding] / 4);
 }
 
 @implementation BtrcUIKitTextInputView
@@ -419,8 +421,8 @@ static int btrcUIKitUtf8(NSString* text, NSUInteger units) {
 - (UITextAutocorrectionType)autocorrectionType { return UITextAutocorrectionTypeNo; }
 
 - (void)composition {
-	btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_EDITING, marked, btrcUIKitUtf8(marked, selection.location),
-		btrcUIKitUtf8(marked, selection.location + selection.length) - btrcUIKitUtf8(marked, selection.location));
+	btrcUIKitTextPush(owner, BTRC_SHIM_EVENT_TEXT_EDITING, marked, btrcUIKitCharacters(marked, selection.location),
+		btrcUIKitCharacters(marked, selection.location + selection.length) - btrcUIKitCharacters(marked, selection.location));
 }
 
 - (void)commit:(NSString*)text {
@@ -666,17 +668,20 @@ bool btrcShimWindowDeliverText(BtrcShimWindow* window, const char* text) {
 	return done;
 }
 
-/* start and length in UTF-8 bytes. */
+/* UTF-16 units of `text` in its first `characters` code points. */
+static NSUInteger btrcUIKitUnits(NSString* text, int characters) {
+	NSUInteger unit = 0;
+	for (int counted = 0; unit < text.length && counted < characters; counted++) {
+		unit += CFStringIsSurrogateHighCharacter([text characterAtIndex:unit]) && unit + 1 < text.length ? 2 : 1;
+	}
+	return unit;
+}
+
+/* start and length count characters (code points). */
 bool btrcShimWindowDeliverComposition(BtrcShimWindow* window, const char* text, int start, int length) {
 	NSString* value = btrcUIKitString(text);
-	NSUInteger from = 0, to = 0, bytes = 0;
-	for (NSUInteger unit = 0; unit < value.length;) {
-		NSRange glyph = [value rangeOfComposedCharacterSequenceAtIndex:unit];
-		if ((int)bytes < start) { from = NSMaxRange(glyph); }
-		if ((int)bytes < start + length) { to = NSMaxRange(glyph); }
-		bytes += [[value substringWithRange:glyph] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-		unit = NSMaxRange(glyph);
-	}
+	NSUInteger from = btrcUIKitUnits(value, start);
+	NSUInteger to = btrcUIKitUnits(value, start + length);
 	bool done = btrcUIKitDeliver(window, ^(BtrcUIKitTextInputView* view) {
 		if (value.length == 0) { [view drop]; }
 		else { [view setMarkedText:value selectedRange:NSMakeRange(from, to - from)]; }

@@ -19,7 +19,7 @@ from tests.unit.python.ios_simulator_fixtures import FRONTENDS, simulators  # no
 
 PROGRAM = REPO / "tests/native/gui/TextInputLive.btrc"
 EXPECTED_AFTER_FIRST = [
-    "PASS: the delete key went through the input method as deleteBackward:",
+    "PASS: the delete key arrived as deleteBackward:",
     "PASS: the input method is given the drawn caret's rectangle",
 ]
 
@@ -62,7 +62,7 @@ def test_drawn_views_receive_text_input(native_project, native_compile, sanitize
     lines = completed.stdout.splitlines()
     assert lines[0].startswith("PASS: committed and composed text arrived: insert caf")
     assert lines[1:] == [
-        "PASS: the delete key went through the input method as deleteBackward:",
+        "PASS: the delete key arrived as deleteBackward:",
         "PASS: the input method is given the drawn caret's rectangle",
     ]
 

@@ -15,7 +15,6 @@ import android.view.inputmethod.CursorAnchorInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -539,8 +538,9 @@ final class ShimDrawn {
         });
     }
 
-    private static int utf8(String text, int units) {
-        return text.substring(0, Math.max(0, Math.min(units, text.length()))).getBytes(StandardCharsets.UTF_8).length;
+    /** Characters (code points) in the first `units` UTF-16 units: the shim's TEXT_EDITING offsets. */
+    private static int characters(String text, int units) {
+        return text.codePointCount(0, Math.max(0, Math.min(units, text.length())));
     }
 
     /** What the input method sends, as the program's TEXT_ events. Nothing
@@ -566,10 +566,10 @@ final class ShimDrawn {
                 String units = text;
                 int begin = Math.min(selection[0], units.length());
                 int end = Math.min(selection[0] + selection[1], units.length());
-                push(TEXT_EDITING, text, utf8(text, begin), utf8(text, end) - utf8(text, begin));
+                push(TEXT_EDITING, text, characters(text, begin), characters(text, end) - characters(text, begin));
                 selection = null;
             } else {
-                push(TEXT_EDITING, text, utf8(text, cursor), 0);
+                push(TEXT_EDITING, text, characters(text, cursor), 0);
             }
         }
 

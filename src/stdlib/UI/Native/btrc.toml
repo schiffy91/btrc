@@ -2145,9 +2145,10 @@ symbols = [
 	"btrcShimAccessibilityPlatformName", "btrcShimAccessibilityExposedCount", "btrcShimAccessibilityRead", "btrcShimAccessibilityReadRole", "btrcShimAccessibilityReadSubrole",
 	"btrcShimAccessibilityReadLabel", "btrcShimAccessibilityReadValue", "btrcShimAccessibilityReadDepth", "btrcShimAccessibilityReadEnabled", "btrcShimAccessibilityReadFocused",
 	"btrcShimAccessibilityReadX", "btrcShimAccessibilityReadY", "btrcShimAccessibilityReadWidth", "btrcShimAccessibilityReadHeight", "btrcShimAccessibilityPerform", "btrcShimAccessibilityKeyAt",
-	"btrcShimWindowDeliverText", "btrcShimWindowDeliverComposition", "btrcShimWindowDeliverCommand", "btrcShimWindowDeliverKey", "btrcShimWindowTextInputCaret", "btrcShimTextInputPlatformName"
+	"btrcShimWindowDeliverText", "btrcShimWindowDeliverComposition", "btrcShimWindowDeliverCommand", "btrcShimWindowDeliverKey", "btrcShimWindowTextInputCaret", "btrcShimTextInputPlatformName",
+	"btrcShimTextBytes", "btrcShimTextCharacters"
 ]
-read-only-borrows = ["btrcShimAccessibilityAdd.label", "btrcShimAccessibilityAdd.value", "btrcShimAccessibilityAdd.hint", "btrcShimAccessibilityAnnounce.text", "btrcShimWindowDeliverText.text", "btrcShimWindowDeliverComposition.text", "btrcShimWindowDeliverCommand.name", "btrcShimWindowDeliverKey.characters"]
+read-only-borrows = ["btrcShimTextBytes.text", "btrcShimTextCharacters.text", "btrcShimAccessibilityAdd.label", "btrcShimAccessibilityAdd.value", "btrcShimAccessibilityAdd.hint", "btrcShimAccessibilityAnnounce.text", "btrcShimWindowDeliverText.text", "btrcShimWindowDeliverComposition.text", "btrcShimWindowDeliverCommand.name", "btrcShimWindowDeliverKey.characters"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.sources]]

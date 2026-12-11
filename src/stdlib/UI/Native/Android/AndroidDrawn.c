@@ -134,15 +134,17 @@ static bool btrcDrawnDeliver(BtrcShimWindow* window, int kind, const char* text,
 
 bool btrcShimWindowDeliverText(BtrcShimWindow* window, const char* text) { return btrcDrawnDeliver(window, 1, text, 0, 0); }
 
-/* start and length in UTF-8 bytes; the connection takes UTF-16 units. */
+/* start and length count characters (code points); the connection takes
+ * UTF-16 units. */
 bool btrcShimWindowDeliverComposition(BtrcShimWindow* window, const char* text, int start, int length) {
-	int units = 0, end = 0;
+	int units = 0, end = 0, counted = 0;
 	for (int at = 0; text[at] != '\0'; at++) {
 		unsigned char byte = (unsigned char)text[at];
 		if ((byte & 0xc0u) == 0x80u) { continue; }
 		int width = byte >= 0xf0u ? 2 : 1;
-		if (at < start) { units += width; }
-		if (at < start + length) { end += width; }
+		if (counted < start) { units += width; }
+		if (counted < start + length) { end += width; }
+		counted++;
 	}
 	return btrcDrawnDeliver(window, 2, text, units, end - units);
 }

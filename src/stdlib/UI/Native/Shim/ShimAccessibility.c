@@ -173,6 +173,23 @@ bool btrcShimAccessibilityRequest(BtrcShimWindow* window, unsigned int view, lon
 	return btrcShimAccessibilityPushAction(window, view, key, action);
 }
 
+int btrcShimTextBytes(const char* text, int characters) {
+	int at = 0;
+	for (int counted = 0; text && text[at] && counted < characters; counted++) {
+		at++;
+		while (((unsigned char)text[at] & 0xc0) == 0x80) { at++; }
+	}
+	return at;
+}
+
+int btrcShimTextCharacters(const char* text, int bytes) {
+	int counted = 0;
+	for (int at = 0; text && text[at] && at < bytes; at++) {
+		if (((unsigned char)text[at] & 0xc0) != 0x80) { counted++; }
+	}
+	return counted;
+}
+
 void btrcShimAccessibleCopy(char* target, size_t size, const char* text) {
 	if (!size) { return; }
 	size_t length = text ? strlen(text) : 0;

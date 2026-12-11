@@ -28,7 +28,10 @@ class ShimTextInputEvents implements IShimTextSink {
 
 	public void textEditing(string value, int start, int length) {
 		if (!self.active) { return; }
-		try { self._client.composeText(value, start, length); }
+		/* The event counts characters; the client is given UTF-8 bytes. */
+		int from = btrcShimTextBytes(value, start);
+		int to = btrcShimTextBytes(value, start + length);
+		try { self._client.composeText(value, from, to - from); }
 		catch (string error) { self.failure = error; }
 	}
 
@@ -172,7 +175,9 @@ class ShimTextInputHost implements ITextInputHost {
 
 	public void deliverComposition(string text, int selectionStart, int selectionLength) {
 		self.check();
-		if (!btrcShimWindowDeliverComposition(self.window(), text, selectionStart, selectionLength)) { throw "TextInputBridge: the input method refused the composition"; }
+		int from = btrcShimTextCharacters(text, selectionStart);
+		int to = btrcShimTextCharacters(text, selectionStart + selectionLength);
+		if (!btrcShimWindowDeliverComposition(self.window(), text, from, to - from)) { throw "TextInputBridge: the input method refused the composition"; }
 	}
 
 	public void deliverCommand(string name) {

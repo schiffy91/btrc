@@ -167,6 +167,11 @@ bool btrcShimAccessibilityRequest(BtrcShimWindow* window, unsigned int view, lon
 void btrcShimAccessibilityForget(BtrcShimWindow* window);
 /* Copies at most `size - 1` bytes of `text`, cut at a character boundary. */
 void btrcShimAccessibleCopy(char* target, size_t size, const char* text);
+/* The shim's TEXT_EDITING offsets count characters (code points); the
+ * client is given UTF-8 bytes. These convert an offset into `text`, stopping
+ * at its end. */
+int btrcShimTextBytes(const char* text, int characters);
+int btrcShimTextCharacters(const char* text, int bytes);
 /* Whether the element takes the action: press for the pressable roles,
  * increment and decrement for sliders, focus for all, cancel for dialogs
  * and groups. */

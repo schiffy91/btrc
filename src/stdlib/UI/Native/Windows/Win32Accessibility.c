@@ -730,21 +730,21 @@ void btrcShimWindowSetTextInputArea(BtrcShimWindow *window, int x, int y, int wi
 	if (window->textInput) { btrcWinImePlace(window); }
 }
 
-/* What the input method reported: the composition with its caret in UTF-8
- * bytes, or the committed result. */
+/* What the input method reported: the composition with its caret in
+ * characters (code points), as the shim's TEXT_EDITING carries it, or the
+ * committed result. */
 static void btrcWinImeComposition(BtrcShimWindow *window, const wchar_t *text, int caret) {
 	char *narrow = btrcWinNarrow(text);
 	if (narrow == NULL) { return; }
-	int bytes = 0;
-	if (caret > 0) {
-		bytes = WideCharToMultiByte(CP_UTF8, 0, text, caret, NULL, 0, NULL, NULL);
-		if (bytes < 0) { bytes = 0; }
+	int characters = 0;
+	for (int unit = 0; unit < caret && text[unit] != 0; unit++) {
+		if (!IS_LOW_SURROGATE(text[unit])) { characters++; }
 	}
 	BtrcShimEvent event;
 	memset(&event, 0, sizeof event);
 	event.type = BTRC_SHIM_EVENT_TEXT_EDITING;
 	event.window = window->id;
-	event.data1 = bytes;
+	event.data1 = characters;
 	window->composing = narrow[0] != '\0';
 	btrcWinPush(&event, narrow);
 	free(narrow);
@@ -820,7 +820,9 @@ bool btrcShimWindowDeliverComposition(BtrcShimWindow *window, const char *text, 
 	if (window == NULL || !window->textInput) { return false; }
 	wchar_t *wide = btrcWinWide(text);
 	if (wide == NULL) { return false; }
-	int units = start <= 0 ? 0 : MultiByteToWideChar(CP_UTF8, 0, text, start, NULL, 0);
+	/* `start` counts characters. */
+	int units = 0;
+	for (int counted = 0; wide[units] != 0 && counted < start; counted++) { units += IS_HIGH_SURROGATE(wide[units]) && wide[units + 1] != 0 ? 2 : 1; }
 	btrcWinImeComposition(window, wide, units);
 	free(wide);
 	return true;
