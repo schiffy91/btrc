@@ -17,12 +17,18 @@ typedef struct {
     int arc_stripe;
     void* arc_deferred_head;
     void* arc_deferred_tail;
+    void* arc_incoming_free;
+    int arc_incoming_free_count;
     void (*abandon_drain_callback)(void);
     void** abandon_queue;
     int abandon_count;
     int abandon_cap;
 } __btrc_tls_record;
+#ifdef BTRC_SINGLE_THREADED
+static __btrc_tls_record __btrc_tls;
+#else
 static _Thread_local __btrc_tls_record __btrc_tls;
+#endif
 /* btrc-runtime-helper:end __btrc_tls_state */
 /* btrc-runtime-helper:begin __btrc_copy_error_message */
 static inline void __btrc_copy_error_message(
