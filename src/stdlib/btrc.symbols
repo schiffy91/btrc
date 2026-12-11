@@ -1,4 +1,4 @@
-btrc-symbols 1 a0af08b2-5060817-320
+btrc-symbols 1 c8697608-5106847-324
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -652,6 +652,8 @@ ExclusiveLeaseOpen	System/FileSystem/FileSystemHandles.btrc
 ExecResult	System/Process/Command.btrc
 ExecutionGraph	System/Graph/Graph.btrc
 Expect	Testing/Expect.btrc
+FILE_CLONE_COPIED_BYTES	System/FileSystem/FileSystem.btrc
+FILE_CLONE_SHARED_BLOCKS	System/FileSystem/FileSystem.btrc
 FILE_DIRECTORY	System/FileSystem/IO.btrc
 FILE_LINE_READ_END	System/FileSystem/IO.btrc
 FILE_LINE_READ_IO_FAILED	System/FileSystem/IO.btrc
@@ -698,6 +700,7 @@ FS_SYMLINK	System/FileSystem/FileSystemTypes.btrc
 FS_UNSUPPORTED	System/FileSystem/FileSystemTypes.btrc
 FS_WRONG_TYPE	System/FileSystem/FileSystemTypes.btrc
 File	System/FileSystem/IO.btrc
+FileCloneMethod	System/FileSystem/FileSystem.btrc
 FileHandle	System/FileSystem/FileSystemHandles.btrc
 FileHandleOpen	System/FileSystem/FileSystemHandles.btrc
 FileKind	System/FileSystem/IO.btrc
@@ -981,6 +984,9 @@ GPU_TOPOLOGY_LINE_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_POINT_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_STRIP	GPU/GPURenderPipeline.btrc
+GRACEFUL_STOP_ALREADY_EXITED	System/Process/ChildProcess.btrc
+GRACEFUL_STOP_EXITED	System/Process/ChildProcess.btrc
+GRACEFUL_STOP_KILLED	System/Process/ChildProcess.btrc
 GUI	UI/Native/Native.btrc
 GUIBackgroundDispatcher	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundSlot	UI/Native/BackgroundDispatch.btrc
@@ -1012,6 +1018,7 @@ GamepadInfo	Hardware/Gamepad/GamepadTypes.btrc
 GamepadState	Hardware/Gamepad/GamepadTypes.btrc
 GemmSettings	GPU/Blas.btrc
 Glob	Core/Text/Glob.btrc
+GracefulStop	System/Process/ChildProcess.btrc
 GraphCLI	System/Graph/Graph.btrc
 GraphNode	System/Graph/Graph.btrc
 GraphParser	System/Graph/Graph.btrc
@@ -1178,6 +1185,7 @@ IPinchGestureHandler	UI/Native/TouchGestures.btrc
 IPoolable	Core/Memory/SlabPool.btrc
 IPoolableFactory	Core/Memory/SlabPool.btrc
 IPopoverHandler	UI/Native/Popover.btrc
+IPowerEventHandler	System/Power/Power.btrc
 IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
 IPv4Network	Net/Sockets/IPv4Address.btrc
@@ -1214,6 +1222,11 @@ ITextControlEventHandler	UI/Native/ITextField.btrc
 ITextField	UI/Native/ITextField.btrc
 ITouchGestureRecognizer	UI/Native/TouchGestures.btrc
 ITray	UI/Native/Tray/ITray.btrc
+ITrayItem	UI/Native/ITrayItem.btrc
+ITrayItemPeer	UI/Native/Tray/TrayItemPeer.btrc
+ITrayItemPeerEvents	UI/Native/Tray/TrayItemPeer.btrc
+ITrayMenuSink	UI/Native/Tray/TrayItemPeer.btrc
+ITrayMenuSource	UI/Native/Tray/TrayItemPeer.btrc
 IUIAction	UI/Declarative/UIBindings.btrc
 IUIAppDriverCaptureProvider	UI/Native/UIAppDriver.btrc
 IUIAppDriverHost	UI/Native/UIAppDriver.btrc
@@ -1246,6 +1259,8 @@ IWindowCloseRequestHandler	UI/Native/IWindow.btrc
 IWindowCloseTransaction	UI/Native/IWindow.btrc
 IWindowDisplayFrameHandler	UI/Native/IWindow.btrc
 IWindowKeyHandler	UI/Native/IWindow.btrc
+IWindowModeHandler	UI/Native/IWindow.btrc
+IWindowPointerMotionHandler	UI/Native/IWindow.btrc
 IWindowScreenHandler	UI/Native/IWindow.btrc
 IWindowStateHandler	UI/Native/IWindow.btrc
 IWorkerPool	System/Concurrency/WorkerPools.btrc
@@ -1601,6 +1616,18 @@ POPOVER_BOTTOM	UI/Native/Popover.btrc
 POPOVER_LEADING	UI/Native/Popover.btrc
 POPOVER_TOP	UI/Native/Popover.btrc
 POPOVER_TRAILING	UI/Native/Popover.btrc
+POWER_EVENT_BATTERY_LEVEL	System/Power/Power.btrc
+POWER_EVENT_DISPLAY_OFF	System/Power/Power.btrc
+POWER_EVENT_DISPLAY_ON	System/Power/Power.btrc
+POWER_EVENT_LID_CLOSED	System/Power/Power.btrc
+POWER_EVENT_LID_OPENED	System/Power/Power.btrc
+POWER_EVENT_ON_BATTERY	System/Power/Power.btrc
+POWER_EVENT_ON_EXTERNAL_POWER	System/Power/Power.btrc
+POWER_EVENT_SLEEP	System/Power/Power.btrc
+POWER_EVENT_WAKE	System/Power/Power.btrc
+POWER_SOURCE_BATTERY	System/Power/Power.btrc
+POWER_SOURCE_EXTERNAL	System/Power/Power.btrc
+POWER_SOURCE_UNKNOWN	System/Power/Power.btrc
 PRIVATE_FILE_DATA	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_FAILED	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_MISSING	System/FileSystem/FileSystemTypes.btrc
@@ -1640,6 +1667,7 @@ PluralCategory	Core/Text/Plurals.btrc
 PluralKind	Core/Text/Plurals.btrc
 PluralOperands	Core/Text/Plurals.btrc
 Plurals	Core/Text/Plurals.btrc
+PointerMotionEvent	UI/Native/IWindow.btrc
 PollSet	Net/Sockets/TCPStream.btrc
 Poly1305	Crypto/Primitives/Poly1305.btrc
 Poly1305Core	Crypto/Primitives/Poly1305.btrc
@@ -1651,6 +1679,11 @@ PopoverEscapeKeyAdapter	UI/Native/Popover.btrc
 PopoverOverlayPointerAdapter	UI/Native/Popover.btrc
 PopoverRegistration	UI/Native/Popover.btrc
 PortableEncodedImageDecoder	Media/Image/PortableEncodedImageDecoder.btrc
+Power	System/Power/Power.btrc
+PowerEvent	System/Power/Power.btrc
+PowerEventKind	System/Power/Power.btrc
+PowerSource	System/Power/Power.btrc
+PowerSubscription	System/Power/Power.btrc
 PpmCursor	Media/Image/Pixels.btrc
 PrivateDirectory	System/FileSystem/FileSystemHandles.btrc
 PrivateDirectoryOpen	System/FileSystem/FileSystemHandles.btrc
@@ -1725,6 +1758,9 @@ REALTIME_CLIP_TRANSPORT_NOT_FOUND	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OK	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_WRONG_STATE	Media/Transport/RealtimeClipTransport.btrc
+RENAME_NO_REPLACE_DESTINATION_EXISTS	System/FileSystem/FileSystem.btrc
+RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS	System/FileSystem/FileSystem.btrc
+RENAME_NO_REPLACE_RENAMED	System/FileSystem/FileSystem.btrc
 RESPONSIVE_COMPACT	Testing/ResponsiveMatrix.btrc
 RESPONSIVE_LANDSCAPE	Testing/ResponsiveMatrix.btrc
 RESPONSIVE_MEDIUM	Testing/ResponsiveMatrix.btrc
@@ -1793,6 +1829,7 @@ ReduceSettings	ML/Kernels.btrc
 Regex	Core/Text/Regex.btrc
 RegularFileSnapshot	System/FileSystem/FileSystemHandles.btrc
 RegularFileSnapshotOpen	System/FileSystem/FileSystemHandles.btrc
+RenameNoReplaceResult	System/FileSystem/FileSystem.btrc
 RequireBatchRecording	GPU/GPUCommandBatch.btrc
 RequireOutsideRenderPass	GPU/GPUCommandBatch.btrc
 RequireUIThread	UI/Native/Native.btrc
@@ -1937,6 +1974,9 @@ STANDARD_EDIT_COPY	UI/Native/Menu.btrc
 STANDARD_EDIT_CUT	UI/Native/Menu.btrc
 STANDARD_EDIT_PASTE	UI/Native/Menu.btrc
 STANDARD_EDIT_SELECT_ALL	UI/Native/Menu.btrc
+STOP_REQUEST_ALREADY_SENT	System/Process/ChildProcess.btrc
+STOP_REQUEST_INTERRUPT	System/Process/ChildProcess.btrc
+STOP_REQUEST_TERMINATE	System/Process/ChildProcess.btrc
 SWIPE_DOWN	UI/Native/TouchGestures.btrc
 SWIPE_LEFT	UI/Native/TouchGestures.btrc
 SWIPE_RIGHT	UI/Native/TouchGestures.btrc
@@ -2067,6 +2107,7 @@ StaleAttempt	UI/Native/IWindow.btrc
 StaleRevision	UI/Native/IWindow.btrc
 StandardEditAction	UI/Native/Menu.btrc
 StateCell	Core/Reactive/StateCell.btrc
+StopRequest	System/Process/ChildProcess.btrc
 StringBuilder	Core/Text/StringBuilder.btrc
 Strings	Core/Text/Strings.btrc
 Surface	UI/Fonts/Raster.btrc
@@ -2251,6 +2292,7 @@ TextControlEvent	UI/Native/ControlEvents.btrc
 TextRasterization	UI/Fonts/TextRun.btrc
 TextRun	UI/Fonts/TextRun.btrc
 TextRunRasterizer	UI/Fonts/TextRun.btrc
+ThreadId	System/Concurrency/ThreadId.btrc
 Timer	Core/Time/Timer.btrc
 TooLarge	Net/IPC/LocalApplicationChannel.btrc
 TouchCluster	UI/Native/TouchGestures.btrc
@@ -2264,6 +2306,7 @@ TouchVelocity	UI/Native/TouchGestures.btrc
 Tray	UI/Native/Tray/TrayModel.btrc
 TrayCommand	UI/Native/Tray/TrayModel.btrc
 TrayItem	UI/Native/Tray/TrayModel.btrc
+TrayItemPeers	UI/Native/Tray/TrayItemPeer.btrc
 TraySignal	UI/Native/Tray/TrayModel.btrc
 TrustedKey	Crypto/Keys/TrustedKeys.btrc
 TrustedKeys	Crypto/Keys/TrustedKeys.btrc
@@ -2660,6 +2703,7 @@ VIEW_CURSOR_COPY	UI/Native/IView.btrc
 VIEW_CURSOR_CROSSHAIR	UI/Native/IView.btrc
 VIEW_CURSOR_DEFAULT	UI/Native/IView.btrc
 VIEW_CURSOR_MOVE	UI/Native/IView.btrc
+VIEW_CURSOR_NONE	UI/Native/IView.btrc
 VIEW_CURSOR_NOT_ALLOWED	UI/Native/IView.btrc
 VIEW_CURSOR_OPEN_HAND	UI/Native/IView.btrc
 VIEW_CURSOR_POINTER	UI/Native/IView.btrc
@@ -2675,6 +2719,8 @@ ViewportMetrics	UI/Native/ViewportMetrics.btrc
 ViewportOrientation	UI/Native/ViewportMetrics.btrc
 ViewportSizeClass	UI/Native/ViewportMetrics.btrc
 ViewportTransform2D	UI/Native/ContinuousGesture.btrc
+WAKE_LOCK_DISPLAY	System/Power/Power.btrc
+WAKE_LOCK_SYSTEM	System/Power/Power.btrc
 WEB_NAVIGATION_ALLOWED	UI/Native/IWebView.btrc
 WEB_NAVIGATION_HANDED_TO_SYSTEM	UI/Native/IWebView.btrc
 WEB_NAVIGATION_REFUSED	UI/Native/IWebView.btrc
@@ -2698,6 +2744,13 @@ WINDOW_EXPOSURE_REASON_MINIMIZED	UI/Native/IView.btrc
 WINDOW_EXPOSURE_REASON_NONE	UI/Native/IView.btrc
 WINDOW_EXPOSURE_REASON_OCCLUDED	UI/Native/IView.btrc
 WINDOW_EXPOSURE_UNKNOWN	UI/Native/IView.btrc
+WINDOW_MODE_CHANGE_FOCUS_LOST	UI/Native/IWindow.btrc
+WINDOW_MODE_CHANGE_REFUSED	UI/Native/IWindow.btrc
+WINDOW_MODE_CHANGE_REQUESTED	UI/Native/IWindow.btrc
+WINDOW_MODE_CHANGE_USER	UI/Native/IWindow.btrc
+WINDOW_MODE_FULL_SCREEN	UI/Native/IWindow.btrc
+WINDOW_MODE_KEYBOARD_GRAB	UI/Native/IWindow.btrc
+WINDOW_MODE_POINTER_LOCK	UI/Native/IWindow.btrc
 WORKER_REPLY_EMPTY	System/Concurrency/WorkerPools.btrc
 WORKER_REPLY_FAILED	System/Concurrency/WorkerPools.btrc
 WORKER_REPLY_RAISED	System/Concurrency/WorkerPools.btrc
@@ -2706,6 +2759,8 @@ WORKER_REPLY_TIMEOUT	System/Concurrency/WorkerPools.btrc
 WORK_SUSPENSION_CANCEL	UI/Native/IApplication.btrc
 WORK_SUSPENSION_DEFER	UI/Native/IApplication.btrc
 WORK_SUSPENSION_REPLACE	UI/Native/IApplication.btrc
+WakeLock	System/Power/Power.btrc
+WakeLockKind	System/Power/Power.btrc
 Watchdog	UI/Native/UIWatchdog.btrc
 WebBundle	UI/Native/IWebView.btrc
 WebCanvasSurface	GPU/Web/WebCanvasSurface.btrc
@@ -2718,6 +2773,9 @@ WindowCloseResult	UI/Native/IWindow.btrc
 WindowCloseState	UI/Native/IWindow.btrc
 WindowExposure	UI/Native/IView.btrc
 WindowExposureReason	UI/Native/IView.btrc
+WindowMode	UI/Native/IWindow.btrc
+WindowModeChangeReason	UI/Native/IWindow.btrc
+WindowModeEvent	UI/Native/IWindow.btrc
 WindowState	UI/Native/IWindow.btrc
 WindowsRFCOMM	Hardware/Bluetooth/WindowsRFCOMM.btrc
 WinsockDiagnostics	Net/HTTP/HTTPSocket.btrc

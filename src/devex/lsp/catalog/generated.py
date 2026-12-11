@@ -975,8 +975,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("multiplyBytes", "Bytes?", "method", (("Bytes", "scalar"), ("Bytes", "point"),), "The shared secret of a secret scalar and a peer's public key."),
     )),
     ("SQLite", (
-        BuiltinMemberSpec("libraryVersion", "string", "method", (), "libraryVersion"),
-        BuiltinMemberSpec("isBundled", "bool", "method", (), "isBundled"),
+        BuiltinMemberSpec("libraryVersion", "string", "method", (), "The version of the library, such as \"3.53.3\"."),
+        BuiltinMemberSpec("isBundled", "bool", "method", (), "Whether the library is the copy the package carries."),
     )),
     ("Blas", (
         BuiltinMemberSpec("usesVendorKernel", "bool", "method", (("GPUDevice", "device"),), "Whether gemm on this device's batches reaches the vendor GEMM for float."),
@@ -1006,7 +1006,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("halfToFloat", "float", "method", (("unsigned short", "halfBits"),), "IEEE-754 binary16 to binary32, exactly."),
     )),
     ("WebCanvasSurface", (
-        BuiltinMemberSpec("source", "BtrcGpuSurfaceSource", "method", (("string", "selector"),), "source"),
+        BuiltinMemberSpec("source", "BtrcGpuSurfaceSource", "method", (("string", "selector"),), "The surface source for the canvas `selector` finds, for example `#view`. The canvas is looked up when the renderer is made, which throws when nothing matches. Throws here when `selector` is empty."),
     )),
     ("L2CAP", (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has L2CAP channels at all."),
@@ -1014,15 +1014,15 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("waitFor", "bool", "method", (("int", "descriptor"), ("bool", "writing"), ("long long", "deadline"),), "Waits until a socket is ready for reading or writing, or the deadline passes. An interrupted wait is resumed."),
     )),
     ("GamepadEvdevBattery", (
-        BuiltinMemberSpec("parse", "GamepadBattery?", "method", (("string", "capacity"), ("string", "level"), ("string", "status"),), "parse"),
+        BuiltinMemberSpec("parse", "GamepadBattery?", "method", (("string", "capacity"), ("string", "level"), ("string", "status"),), "Makes a reading from the attributes of one power supply."),
     )),
     ("GamepadButtons", (
-        BuiltinMemberSpec("count", "int", "method", (), "count"),
-        BuiltinMemberSpec("axisCount", "int", "method", (), "axisCount"),
-        BuiltinMemberSpec("bit", "unsigned long long", "method", (("int", "button"),), "bit"),
-        BuiltinMemberSpec("name", "string", "method", (("int", "button"),), "name"),
-        BuiltinMemberSpec("named", "int", "method", (("string", "name"),), "named"),
-        BuiltinMemberSpec("axisName", "string", "method", (("int", "axis"),), "axisName"),
+        BuiltinMemberSpec("count", "int", "method", (), "How many buttons the standard layout has. Button numbers run from 0 to one less than this."),
+        BuiltinMemberSpec("axisCount", "int", "method", (), "How many axes the standard layout has."),
+        BuiltinMemberSpec("bit", "unsigned long long", "method", (("int", "button"),), "The bit of one button in a button mask."),
+        BuiltinMemberSpec("name", "string", "method", (("int", "button"),), "A short lower-case name for a button, for configuration files and logs."),
+        BuiltinMemberSpec("named", "int", "method", (("string", "name"),), "The button a name stands for."),
+        BuiltinMemberSpec("axisName", "string", "method", (("int", "axis"),), "A short lower-case name for an axis."),
     )),
     ("HIDReportDescriptor", (
         BuiltinMemberSpec("numbered", "bool", "method", (("Bytes", "descriptor"),), "Whether a report descriptor numbers its reports."),
@@ -1948,6 +1948,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("hasNativeContextMenus", "bool", "method", (), "Reports whether the installed provider can present native context menus."),
         BuiltinMemberSpec("setMenuBar", "ICallbackRegistration", "method", (("MenuBar", "bar"), ("IMenuHandler", "handler"), ("CallbackScope", "owner"),), "Install the application's menus in the system menu bar until the registration is cancelled (see IApplication)."),
         BuiltinMemberSpec("showContextMenu", "ICallbackRegistration", "method", (("IView", "view"), ("double", "x"), ("double", "y"), ("Menu", "menu"), ("IMenuHandler", "handler"), ("CallbackScope", "owner"),), "Pop a native context menu up over `view` at view-local (x, y), never inside the input handler that asks (see IApplication)."),
+        BuiltinMemberSpec("supportsTrayItems", "bool", "method", (), "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."),
+        BuiltinMemberSpec("createTrayItem", "ITrayItem", "method", (), "Creates a hidden, empty item in the desktop's status area (see ITrayItem). `GUI.close()` closes the items that are still open."),
         BuiltinMemberSpec("modifierState", "AppKeyModifiers", "method", (), "The modifier keys held now, for a click or a button that acts differently with Option or Shift."),
         BuiltinMemberSpec("chooseDirectory", "string?", "method", (("DirectoryPickerRequest", "request"),), "Legacy nested loop: excluded from executor fairness and forbidden inside close-decision handlers."),
         BuiltinMemberSpec("chooseFile", "Vector<string>?", "method", (("FilePickerRequest", "request"),), "Legacy nested loop: opens the target's native file or folder picker modally (single/multiple files, single/multiple directories, mixed on macOS, or save file). Excluded from executor fairness and forbidden inside close-decision handlers."),
@@ -1978,6 +1980,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("rasterize", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."),
         BuiltinMemberSpec("rasterizeHandle", "IImageHandle", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol and converts it into a native image handle."),
         BuiltinMemberSpec("badge", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "background"), ("RGBA", "foreground"), ("double", "cornerRadius"),), "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."),
+    )),
+    ("TrayItemPeers", (
+        BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has a status area for applications."),
+        BuiltinMemberSpec("create", "ITrayItemPeer", "method", (("ITrayItemPeerEvents", "events"),), "Creates a hidden item that reports to `events`."),
     )),
     ("TraySignal", (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
