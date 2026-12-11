@@ -84,10 +84,15 @@ int systemTextHitTest(void* opaque, double x) {
 	if (count == 0 || x != x) { return -1; }
 	int best = -1;
 	double distance = 0.0;
+	// Positions are fractions of a pixel, so a midpoint can miss by a
+	// rounding error; distances that close count as a tie.
+	double tie = 0.000001;
 	for (int i = 0; i < count; i++) {
 		double d = run.caretPositions.get(i) - x;
 		if (d < 0.0) { d = -d; }
-		if (best < 0 || d < distance || (d == distance && run.caretBytes.get(i) > run.caretBytes.get(best))) {
+		bool closer = d < distance - tie;
+		bool tied = d <= distance + tie && run.caretBytes.get(i) > run.caretBytes.get(best < 0 ? 0 : best);
+		if (best < 0 || closer || tied) {
 			best = i;
 			distance = d;
 		}
