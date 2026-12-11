@@ -6575,8 +6575,11 @@ btrcc at 4 workers and gives the plan every job. btrdaw's `jobs = 4` should be
 removed; the cap protects memory now, and leaving the line in keeps the plan
 at 4.
 
-With btrcc at 4 workers and the plan at 32 (observed compiles on), cold
-btrdaw-ui took 32.3 s at load 14.5: btrcc 23.4 s and the plan 8.9 s.
+With btrcc at 4 workers and the plan at 32 (observed compiles on), three
+cold btrdaw-ui builds took 32.3, 32.3 and 34.4 s at loads 14.5, 12.9 and
+13.6: btrcc 23.0 to 23.5 s and the plan 8.9 to 10.9 s. One run with btrcc at
+8 workers (load 13.1) took 19.9 s in btrcc at 9.5 GB peak PSS; that one sample
+is not enough to raise the cap.
 
 What is left of cold is btrcc's own 20 to 22 s, of which 11 to 12 s is serial
 frontend work (lex, parse, visibility, analysis); threads cannot help it while
