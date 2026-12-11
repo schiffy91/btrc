@@ -1788,6 +1788,26 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontWidth", "int", "method", (("Font", "font"), ("string", "text"),), "Measures the widest line using the supplied font's advances."),
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
+    ("AccessibleElements", (
+        BuiltinMemberSpec("keyOf", "long long", "method", (("UIId", "id"),), "keyOf"),
+        BuiltinMemberSpec("add", "AccessibleNode?", "method", (("AccessibilityTree", "tree"), ("UILayoutArena", "layout"), ("UIId", "id"), ("AccessibleRole", "role"), ("string", "label"), ("UIId", "parent"),), "add"),
+    )),
+    ("MeasuredSizes", (
+        BuiltinMemberSpec("of", "MeasuredSize", "method", (("float", "width"), ("float", "height"),), "of"),
+    )),
+    ("SpringCurves", (
+        BuiltinMemberSpec("of", "SpringCurve", "method", (("double", "response"), ("double", "dampingRatio"), ("double", "restDistance"),), "of"),
+        BuiltinMemberSpec("smooth", "SpringCurve", "method", (), "smooth"),
+        BuiltinMemberSpec("snappy", "SpringCurve", "method", (), "snappy"),
+        BuiltinMemberSpec("bouncy", "SpringCurve", "method", (), "bouncy"),
+        BuiltinMemberSpec("dampingRatio", "double", "method", (("SpringCurve", "curve"),), "dampingRatio"),
+    )),
+    ("Springs", (
+        BuiltinMemberSpec("at", "SpringValue", "method", (("double", "position"),), "at"),
+        BuiltinMemberSpec("retarget", "SpringValue", "method", (("SpringValue", "value"), ("double", "target"),), "retarget"),
+        BuiltinMemberSpec("advance", "SpringValue", "method", (("SpringValue", "value"), ("SpringCurve", "curve"), ("double", "seconds"),), "advance"),
+        BuiltinMemberSpec("settle", "SpringValue", "method", (("SpringValue", "value"),), "settle"),
+    )),
     ("BoundingBoxes", (
         BuiltinMemberSpec("of", "BoundingBox", "method", (("float", "x"), ("float", "y"), ("float", "width"), ("float", "height"),), "of"),
         BuiltinMemberSpec("empty", "BoundingBox", "method", (), "empty"),

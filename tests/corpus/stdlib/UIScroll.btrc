@@ -26,7 +26,9 @@ class Rows implements IScrollItems {
 class Tiles implements IScrollItems {
 	public UILayoutStyle tile = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(100.0f));
 	public int itemKey(int index) { return index; }
+
 	public void buildItem(UILayoutArena layout, int index) { layout.leaf(UIIds.none(), self.tile); }
+
 	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
 }
 
@@ -34,9 +36,13 @@ class Contacts implements IScrollSections {
 	public UILayoutStyle header = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(28.0f));
 	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f));
 	public int itemKey(int section, int index) { return index; }
+
 	public void buildHeader(UILayoutArena layout, int section, bool collapsed) { layout.leaf(UIIds.none(), self.header); }
+
 	public void buildItem(UILayoutArena layout, int section, int index) { layout.leaf(UIIds.none(), self.row); }
+
 	public void recordHeader(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int element, bool pinned) {}
+
 	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int index, int element) {}
 }
 

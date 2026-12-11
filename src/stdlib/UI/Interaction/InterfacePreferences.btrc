@@ -50,9 +50,7 @@ class InterfacePreferences {
 	///
 	/// @param other the other reading
 	/// @returns true when they match
-	public bool same(InterfacePreferences other) {
-		return self.reducedMotion == other.reducedMotion && self.fontScale == other.fontScale && self.direction == other.direction;
-	}
+	public bool same(InterfacePreferences other) { return self.reducedMotion == other.reducedMotion && self.fontScale == other.fontScale && self.direction == other.direction; }
 
 	/// A copy of the reading.
 	///

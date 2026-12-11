@@ -27,18 +27,21 @@ class Append implements IUndoable {
 	}
 
 	public void undo() { self.text.pop(); }
+
 	public void redo() { self.text.push(self.piece); }
 }
 
 class Card implements IDragProvider {
 	public DropOperation finished = DROP_NONE;
 	public DragData? dragData(UIId element) { return DragData.text("card 7"); }
+
 	public void dragFinished(UIId element, DropOperation operation) { self.finished = operation; }
 }
 
 class Bin implements IDropHandler {
 	public string got = "";
 	public DropOperation dragOver(UIId target, DragData data, double x, double y) { return DROP_MOVE; }
+
 	public void dragLeft(UIId target) {}
 
 	public bool drop(UIId target, DragData data, DropOperation operation, double x, double y) {
