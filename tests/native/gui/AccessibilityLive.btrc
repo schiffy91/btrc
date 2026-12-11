@@ -4,6 +4,7 @@
 // performs assistive actions the same way. No screen reader runs and no
 // input is injected.
 //
+// `font <path>` names the font where the system's is not at a usual place.
 // With `peer <directory>` it publishes the same elements and waits for a
 // client in another process to act on them; it then reports the actions it
 // heard and quits once `<directory>/done` exists.
@@ -228,8 +229,12 @@ class Journey implements IApplicationWork {
 }
 
 int main(Vector<string> args) {
-	string peer = args.length > 2 && args.get(1) == "peer" ? args.get(2) : "";
+	string peer = "";
 	string? path = UIFontSet.systemFontPath();
+	for (int index = 1; index + 1 < args.length; index++) {
+		if (args.get(index) == "peer") { peer = args.get(index + 1); }
+		if (args.get(index) == "font") { path = args.get(index + 1); }
+	}
 	if (path == null) { return 77; }
 	GUI.initialize();
 	var window = GUI.createWindow("Drawn accessibility", 360.0, 240.0);

@@ -69,7 +69,7 @@ def wait_until(predicate, what, seconds=10.0):
     raise AssertionError(f"timed out waiting for {what}")
 
 
-def main(executable, directory):
+def main(executable, directory, *extra):
     directory = Path(directory)
     Atspi.init()
     announcements = []
@@ -84,7 +84,7 @@ def main(executable, directory):
     listener = Atspi.EventListener.new(heard)
     listener.register("object:announcement")
     listener.register("object:state-changed")
-    with subprocess.Popen([executable, "peer", str(directory)], stdout=subprocess.PIPE, text=True) as app:
+    with subprocess.Popen([executable, "peer", str(directory), *extra], stdout=subprocess.PIPE, text=True) as app:
         try:
             ready = app.stdout.readline().strip()
             assert ready == "READY AT-SPI2", ready

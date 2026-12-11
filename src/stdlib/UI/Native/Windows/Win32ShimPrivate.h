@@ -47,6 +47,10 @@ struct BtrcShimWindow {
 	bool hasCustomAppearance;
 	bool darkAppearance;
 	bool textInput;
+	/* Drawn text input: the caret in client pixels, and whether a
+	 * composition is open (Win32Accessibility.c). */
+	RECT textArea;
+	bool composing;
 	struct BtrcWinPad *pads;
 	bool pointerPadActive;
 	HANDLE lastPointerDevice;
@@ -108,6 +112,11 @@ void btrcWinPushWindow(BtrcShimWindow* window, unsigned int type);
 /* Queue what a mouse or keyboard message says, for the window, whichever of
  * its windows the message was for; false when the message is neither. */
 bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wide, LPARAM value);
+
+/* Drawn elements and drawn text input (Win32Accessibility.c): WM_GETOBJECT
+ * and the IME messages; true when the message was answered. */
+bool btrcWinAccessibilityObject(BtrcShimWindow* window, WPARAM wide, LPARAM value, LRESULT* result);
+bool btrcWinImeMessage(BtrcShimWindow* window, UINT message, WPARAM wide, LPARAM value, LRESULT* result);
 
 /* The controls (Win32Controls.c). */
 void btrcWinTouchInit(void);
