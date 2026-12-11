@@ -208,9 +208,12 @@ def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None: 
         channel = by_input.channel
         button = _button(channel.call("inspect")["windows"], "Add Note")
         assert button is not None, "the window has an Add Note button"
+        frame = button.get(
+            "frame", button
+        )  # the shim's inspect nests the frame; AppKit's is flat
         clicked = channel.call(
             "click",
-            {"x": button["x"] + button["w"] / 2, "y": button["y"] + button["h"] / 2},
+            {"x": frame["x"] + frame["w"] / 2, "y": frame["y"] + frame["h"] / 2},
         )
         assert clicked["ok"], clicked
         _settle(channel, 1)
