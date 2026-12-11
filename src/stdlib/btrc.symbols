@@ -1,4 +1,4 @@
-btrc-symbols 1 415f056b-4967027-320
+btrc-symbols 1 3bf09238-4971206-321
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -185,6 +185,7 @@ AppTouchGesture	UI/Native/App.btrc
 AppTouchGestureKind	UI/Native/App.btrc
 AppTouchKind	UI/Native/App.btrc
 AppTouchPhase	UI/Native/App.btrc
+AppearanceMonitor	UI/Theme/AppearanceMonitor.btrc
 ApplicationActivity	UI/Native/IWindow.btrc
 ApplicationDirectories	System/FileSystem/ApplicationDirectories.btrc
 ApplicationDirectoryEnvironmentValue	System/FileSystem/ApplicationDirectories.btrc

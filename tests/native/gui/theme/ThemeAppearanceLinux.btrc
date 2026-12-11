@@ -1,0 +1,232 @@
+// Library.UI.Theme's Linux appearance monitor against a synthetic desktop
+// portal on a private session bus. The portal runs on its own thread and
+// serves org.freedesktop.portal.Settings; a test interface changes its values
+// and emits SettingChanged as a desktop does. Nothing reaches the user's
+// session or its settings.
+
+import Library.Interop.DBus;
+import Library.UI.Theme;
+import Library.UI.Theme.AppearanceMonitor;
+
+class Recorder implements IAppearanceObserver {
+	public int changes = 0;
+	public SystemAppearance last = SystemAppearance.light();
+	public void appearanceChanged(SystemAppearance appearance) {
+		self.changes++;
+		self.last = appearance;
+	}
+}
+
+/// The portal's state and its message loop.
+class Portal {
+	private DBusConnection bus;
+	private int scheme = 0;
+	private int contrast = 0;
+	private double red = -1.0;
+	private double green = -1.0;
+	private double blue = -1.0;
+	private bool legacy = false;
+
+	public Portal(DBusConnection bus) { self.bus = bus; }
+
+	class string testInterface() { return "org.btrc.test.Portal"; }
+
+	public void serve() {
+		if (!self.bus.ownName("org.freedesktop.portal.Desktop")) { throw "Cannot own the portal name"; }
+		bool running = true;
+		while (running && self.bus.readWrite(1000)) {
+			DBusMessage? message = self.bus.popMessage();
+			while (message != null) {
+				if (!self.answer(message)) { running = false; }
+				message = self.bus.popMessage();
+			}
+		}
+	}
+
+	private bool answer(DBusMessage message) {
+		string settings = "org.freedesktop.portal.Settings";
+		if (message.isMethodCall(settings, "ReadOne") || message.isMethodCall(settings, "Read")) {
+			bool wrapped = message.member() == "Read";
+			if (self.legacy && !wrapped) {
+				self.bus.send(DBusMessage.error(message, "org.freedesktop.DBus.Error.UnknownMethod", "No such method"));
+				return true;
+			}
+			DBusReader arguments = message.reader();
+			string space = arguments.readString();
+			arguments.next();
+			string key = arguments.readString();
+			if (space != "org.freedesktop.appearance" || !(key == "color-scheme" || key == "accent-color" || key == "contrast")) {
+				self.bus.send(DBusMessage.error(message, "org.freedesktop.portal.Error.NotFound", "Requested setting not found"));
+				return true;
+			}
+			DBusMessage reply = DBusMessage.methodReturn(message);
+			DBusWriter body = reply.writer();
+			if (wrapped) {
+				DBusWriter outer = body.openVariant("v");
+				self.value(outer, key);
+				outer.close();
+			} else {
+				self.value(body, key);
+			}
+			self.bus.send(reply);
+			return true;
+		}
+		if (message.isMethodCall(Portal.testInterface(), "Set")) {
+			DBusReader arguments = message.reader();
+			string key = arguments.readString();
+			arguments.next();
+			int number = (int)arguments.readUInt32();
+			if (key == "color-scheme") { self.scheme = number; }
+			if (key == "contrast") { self.contrast = number; }
+			if (key == "legacy") { self.legacy = number == 1; }
+			self.bus.send(DBusMessage.methodReturn(message));
+			if (key != "legacy") { self.changed(key); }
+			return true;
+		}
+		if (message.isMethodCall(Portal.testInterface(), "SetAccent")) {
+			DBusReader arguments = message.reader();
+			self.red = arguments.readDouble();
+			arguments.next();
+			self.green = arguments.readDouble();
+			arguments.next();
+			self.blue = arguments.readDouble();
+			self.bus.send(DBusMessage.methodReturn(message));
+			self.changed("accent-color");
+			return true;
+		}
+		if (message.isMethodCall(Portal.testInterface(), "Quit")) {
+			self.bus.send(DBusMessage.methodReturn(message));
+			return false;
+		}
+		return true;
+	}
+
+	private void value(DBusWriter writer, string key) {
+		if (key == "accent-color") {
+			DBusWriter variant = writer.openVariant("(ddd)");
+			DBusWriter triple = variant.openStruct();
+			triple.appendDouble(self.red);
+			triple.appendDouble(self.green);
+			triple.appendDouble(self.blue);
+			triple.close();
+			variant.close();
+			return;
+		}
+		DBusWriter variant = writer.openVariant("u");
+		variant.appendUInt32((unsigned int)(key == "contrast" ? self.contrast : self.scheme));
+		variant.close();
+	}
+
+	private void changed(string key) {
+		DBusMessage signal = DBusMessage.signal("/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings", "SettingChanged");
+		DBusWriter body = signal.writer();
+		body.appendString("org.freedesktop.appearance");
+		body.appendString(key);
+		self.value(body, key);
+		self.bus.send(signal);
+	}
+}
+
+DBusConnection connect() {
+	DBusConnection? opened = DBusConnection.session();
+	if (opened == null) { throw "No private session bus"; }
+	return opened;
+}
+
+DBusMessage portalCall(string member) { return DBusMessage.methodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", Portal.testInterface(), member); }
+
+void set(DBusConnection control, string key, int value) {
+	DBusMessage request = portalCall("Set");
+	DBusWriter arguments = request.writer();
+	arguments.appendString(key);
+	arguments.appendUInt32((unsigned int)value);
+	if (control.call(request, 5000) == null) { throw f"Set {key} failed: {control.lastError()}"; }
+}
+
+void setAccent(DBusConnection control, double red, double green, double blue) {
+	DBusMessage request = portalCall("SetAccent");
+	DBusWriter arguments = request.writer();
+	arguments.appendDouble(red);
+	arguments.appendDouble(green);
+	arguments.appendDouble(blue);
+	if (control.call(request, 5000) == null) { throw f"SetAccent failed: {control.lastError()}"; }
+}
+
+// Polls as a UI timer would until the expected number of changes arrived,
+// then a little longer to catch any extra one.
+void pollFor(AppearanceMonitor monitor, Recorder recorder, int expected) {
+	for (int index = 0; index < 400 && recorder.changes < expected; index++) {
+		monitor.poll();
+		Timer.sleep(0.005);
+	}
+	for (int index = 0; index < 10; index++) {
+		monitor.poll();
+		Timer.sleep(0.005);
+	}
+}
+
+void check(bool condition, string what) {
+	if (!condition) { throw f"failed: {what}"; }
+}
+
+int main() {
+	var server = spawn(() => { Portal(connect()).serve(); });
+	DBusConnection control = connect();
+	bool ready = false;
+	for (int index = 0; index < 200 && !ready; index++) {
+		DBusMessage request = DBusMessage.methodCall("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner");
+		request.writer().appendString("org.freedesktop.portal.Desktop");
+		DBusMessage? answer = control.call(request, 5000);
+		ready = answer != null && answer.reader().readBool();
+		if (!ready) { Timer.sleep(0.01); }
+	}
+	check(ready, "the portal owns its name");
+
+	var monitor = AppearanceMonitor();
+	check(AppearanceMonitor.source() == "org.freedesktop.portal.Settings", "source");
+	check(monitor.current().isLight() && monitor.current().accent == null && !monitor.current().highContrast, "no preference reads light");
+	var recorder = Recorder();
+	var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), monitor.current());
+	monitor.subscribe(recorder);
+	monitor.subscribe(active);
+	check(recorder.changes == 0 && !active.current().isDark(), "subscribing reads without a change");
+
+	set(control, "color-scheme", 1);
+	pollFor(monitor, recorder, 1);
+	check(recorder.changes == 1 && !recorder.last.isLight() && active.current().isDark(), "dark arrives through SettingChanged");
+
+	setAccent(control, 1.0, 0.25, 0.5);
+	pollFor(monitor, recorder, 2);
+	Color? accent = recorder.last.accent;
+	check(recorder.changes == 2 && accent != null && accent?.toHex() == "#ff4080", "the accent arrives");
+	check(active.current().color("accent.primary") != ThemeDefinition.named("studio-dark")?.resolve(COLOR_SCHEME_DARK).color("accent.primary"), "the system theme takes the accent");
+
+	set(control, "color-scheme", 1);
+	pollFor(monitor, recorder, 3);
+	check(recorder.changes == 2, "a signal that changes nothing reaches no one");
+
+	set(control, "contrast", 1);
+	pollFor(monitor, recorder, 3);
+	check(recorder.changes == 3 && recorder.last.highContrast && active.current().highContrast, "high contrast arrives");
+	check(active.current().failures().isEmpty(), "the system theme keeps its contrast promises at 7:1");
+
+	setAccent(control, -1.0, -1.0, -1.0);
+	pollFor(monitor, recorder, 4);
+	check(recorder.changes == 4 && recorder.last.accent == null, "an accent outside [0, 1] is no accent");
+
+	check(!monitor.refresh(), "a fresh reading matches the signals");
+	set(control, "legacy", 1);
+	var older = AppearanceMonitor();
+	check(!older.current().isLight() && older.current().highContrast, "the Read fallback of a version 1 portal");
+	older.close();
+
+	monitor.close();
+	set(control, "color-scheme", 0);
+	pollFor(monitor, recorder, 5);
+	check(recorder.changes == 4, "nothing after close");
+
+	if (control.call(portalCall("Quit"), 5000) == null) { throw "Quit failed"; }
+	server.join();
+	print("PASS: org.freedesktop.portal.Settings readings, SettingChanged, the Read fallback and the system theme");
+	return 0;
+}
