@@ -191,8 +191,9 @@ static void wipe(Raster *raster) {
 
 /* Cover one closed figure given in the drawing's coordinates. */
 static void piece(Raster *raster, const double *points, int count) {
-	double pixels[(DISC_LIMIT + 1) * 2];
-	if (count > DISC_LIMIT) { return; }
+	/* Zeroed: GCC at -O2 cannot see that boxOf reads only the `count` points written below. */
+	double pixels[(DISC_LIMIT + 1) * 2] = {0};
+	if (count < 1 || count > DISC_LIMIT) { return; }
 	const double *m = level(raster)->m;
 	for (int index = 0; index < count; ++index) { apply(m, points[index * 2], points[index * 2 + 1], &pixels[index * 2], &pixels[index * 2 + 1]); }
 	Box box;
