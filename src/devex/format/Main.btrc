@@ -1,0 +1,66 @@
+//! `btrc-format`: checks that BTRC sources are formatted, or formats them
+//! in place.
+//!
+//! The exit status is 0 when every file is formatted, 1 when a check found
+//! a file that would change, and 2 for a file that cannot be read,
+//! formatted or written and for a wrong command line.
+
+import Library.System.FileSystem.IO;
+import Library.System.Terminal.Console;
+
+import ./BtrcFormatter.btrc;
+import ./CommandLine.btrc;
+import ./FormatRun.btrc;
+import ./LanguageGrammar.btrc;
+import ./SourceFiles.btrc;
+
+/// Ends a run that cannot start.
+int refuse(string message) {
+	Console.writeError(f"btrc-format: {message}\n");
+	return 2;
+}
+
+/// Checks the source on standard input.
+int checkStandardInput(BtrcFormatter formatter, bool showDiff) {
+	SourceText source = SourceText();
+	File input = File("/dev/stdin", "rb");
+	if (input.ok()) {
+		source.decode(input.readBytes(), false);
+		input.close();
+	}
+	FileReport report = FileReport();
+	if (!source.error.isEmpty()) {
+		Console.writeError(f"<stdin>:1:1: BTRC-FMT002: {source.error}\n");
+		return 2;
+	}
+	report.check(formatter, source, "<stdin>", "input", showDiff);
+	FileReport.emit(report.diagnostics, report.nulAt, report.output);
+	return report.status;
+}
+
+int main(Vector<string> arguments) {
+	CommandLine command = CommandLine(arguments);
+	if (command.finished) {
+		Console.write(command.output);
+		Console.writeError(command.errorOutput);
+		return command.exitCode;
+	}
+	bool standardInput = command.paths.contains("-");
+	Vector<SourceFile> files = [];
+	if (!standardInput) {
+		SourceDiscovery discovery = SourceDiscovery(command.paths, command.exclusions, command.jobs);
+		if (!discovery.error.isEmpty()) { return refuse(discovery.error); }
+		files = discovery.files;
+		if (files.isEmpty()) { return refuse("no .btrc files found"); }
+	}
+	LanguageGrammar language = LanguageGrammar();
+	if (language.grammar == null) { return refuse(language.error); }
+	BtrcFormatter formatter = BtrcFormatter(command.style, language.grammar);
+	if (standardInput) { return checkStandardInput(formatter, command.showDiff); }
+
+	bool checking = command.mode == "check";
+	FormatRun run = FormatRun(formatter, files, checking ? RUN_CHECK : RUN_WRITE, command.showDiff);
+	run.run(FormatRun.workerCount(command.jobs, files.length));
+	if (run.failed) { return 2; }
+	return checking && run.changed ? 1 : 0;
+}

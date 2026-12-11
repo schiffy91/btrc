@@ -1,0 +1,154 @@
+//! Statements and labels: a statement the author wrapped goes back on one
+//! line when the width allows, and a label's colon follows its name.
+
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./SourceEdits.btrc;
+import ./Spelling.btrc;
+import ./StyleConfig.btrc;
+import ./TextRules.btrc;
+import ./TokenSpacing.btrc;
+
+/// Lays out every statement that ends in a semicolon.
+///
+/// A statement that holds a comment, a directive, a string spanning lines or
+/// string pieces on separate lines keeps its layout. So does one that holds a
+/// multiline collection or table literal, unless the style collapses data.
+class StatementLayout implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public StatementLayout(StyleConfig style) { self.style = style; }
+
+	/* Whether the statement holds a block, or a bracketed or parenthesized
+	 * list of values written across lines. */
+	private class bool hasStructuralData(SourceView view, int start, int end) {
+		for (int token = start; token < end; token++) {
+			int spelling = view.tokenSpellings.get(token);
+			int close = view.pairs.get(token);
+			if (spelling == SPELL_OPEN_BRACE && (close < 0 ? token : close) < end) { return true; }
+			if ((spelling != SPELL_OPEN_BRACKET && spelling != SPELL_OPEN_PAREN) || close < 0) { continue; }
+			if (close >= end || view.tokenLines.get(token) == view.tokenLines.get(close)) { continue; }
+			int previous = token > start ? view.tokenSpellings.get(token - 1) : SPELL_OTHER;
+			if (spelling == SPELL_OPEN_BRACKET && Spellings.opensExpressionBrace(previous)) { return true; }
+			if (spelling == SPELL_OPEN_PAREN && (previous == SPELL_ASSIGN || previous == SPELL_RETURN)) {
+				for (int inner = token + 1; inner < close; inner++) {
+					if (view.tokenSpellings.get(inner) == SPELL_COMMA) { return true; }
+				}
+			}
+		}
+		return false;
+	}
+
+	/* The call of the statement to break across lines: the widest
+	 * parenthesized group that follows a name or a closing delimiter and
+	 * holds a `,`, `&&` or `||` of its own. Returns its `(`, or -1. */
+	private class int breakableCall(SourceView view, int start, int end) {
+		int best = -1;
+		int bestWidth = -1;
+		for (int token = start + 1; token < end; token++) {
+			if (view.tokenSpellings.get(token) != SPELL_OPEN_PAREN) { continue; }
+			int close = view.pairs.get(token);
+			if (close < 0 || close >= end) { continue; }
+			int previous = view.tokenSpellings.get(token - 1);
+			if (view.tokenKinds.get(token - 1) != LEXEME_WORD && previous != SPELL_CLOSE_PAREN && previous != SPELL_CLOSE_BRACKET && previous != SPELL_GREATER) { continue; }
+			int depth = 0;
+			bool breakable = false;
+			for (int inner = token + 1; inner < close && !breakable; inner++) {
+				int spelling = view.tokenSpellings.get(inner);
+				if (spelling == SPELL_OPEN_PAREN || spelling == SPELL_OPEN_BRACKET) {
+					depth++;
+				} else if (spelling == SPELL_CLOSE_PAREN || spelling == SPELL_CLOSE_BRACKET) {
+					if (depth > 0) { depth--; }
+				} else if (depth == 0 && (spelling == SPELL_COMMA || spelling == SPELL_AND_AND || spelling == SPELL_OR_OR)) {
+					breakable = true;
+				}
+			}
+			if (breakable && close - token > bestWidth) {
+				best = token;
+				bestWidth = close - token;
+			}
+		}
+		return best;
+	}
+
+	private string renderMultiline(SourceView view, TokenSpacing spacing, int start, int end) {
+		int firstLexeme = view.tokens.get(start);
+		int lastLexeme = view.tokens.get(end);
+		int open = StatementLayout.breakableCall(view, start, end);
+		StringBuilder builder = StringBuilder();
+		if (open < 0) {
+			Vector<int> clauses = spacing.segments(firstLexeme, lastLexeme, true, false, true);
+			if (clauses.length <= 2) { return spacing.collapse(firstLexeme, lastLexeme); }
+			for (int index = 0; index < clauses.length; index += 2) {
+				if (index > 0) { builder.appendChar('\n'); }
+				builder.append(spacing.collapse(clauses.get(index), clauses.get(index + 1)));
+			}
+			return builder.toString();
+		}
+		int close = view.pairs.get(open);
+		int openLexeme = view.tokens.get(open);
+		int closeLexeme = view.tokens.get(close);
+		bool hasComma = false;
+		for (int token = open + 1; token < close && !hasComma; token++) { hasComma = view.tokenSpellings.get(token) == SPELL_COMMA; }
+		Vector<int> segments = hasComma ? spacing.segments(openLexeme + 1, closeLexeme - 1, false, true, false) : spacing.segments(openLexeme + 1, closeLexeme - 1, true, false, true);
+		builder.append(spacing.collapse(firstLexeme, openLexeme - 1));
+		builder.append(self.style.openingParen == OPENING_PAREN_SAME_LINE ? "(" : "\n(");
+		for (int index = 0; index < segments.length; index += 2) {
+			builder.appendChar('\n');
+			builder.append(spacing.collapse(segments.get(index), segments.get(index + 1)));
+		}
+		builder.append(self.style.multilineClosingParen == CLOSING_PAREN_OWN_LINE ? "\n)" : ")");
+		builder.append(spacing.collapse(closeLexeme + 1, lastLexeme));
+		return builder.toString();
+	}
+
+	/// Lays out the statements of the source `view` describes.
+	///
+	/// @returns the changed text, or null when no statement changes
+	public string? apply(SourceView view) {
+		StyleConfig style = self.style;
+		if (!style.singleLineStatements) { return null; }
+		view.indexStatements();
+		string source = view.source;
+		TokenSpacing spacing = TokenSpacing(view, false);
+		SourceEdits edits = SourceEdits();
+		for (int statement = 0; statement < view.statementStarts.length; statement++) {
+			int end = view.statementEnds.get(statement);
+			int startToken = view.stackedDecoratorEnd(view.statementStarts.get(statement), end);
+			bool oneLine = view.tokenLines.get(startToken) == view.tokenLines.get(end);
+			if (oneLine && style.lineWidth == 0) { continue; }
+			int firstLexeme = view.tokens.get(startToken);
+			int lastLexeme = view.tokens.get(end);
+			if (spacing.protectedLayout(firstLexeme, lastLexeme)) { continue; }
+			if (!style.singleLineData && StatementLayout.hasStructuralData(view, startToken, end)) { continue; }
+			string collapsed = spacing.collapse(firstLexeme, lastLexeme);
+			int start = view.tokenStart(startToken);
+			int stop = view.tokenEnd(end);
+			bool exceedsWidth = style.lineWidth > 0 && LineWidth.expanded(source, LineWidth.lineStart(source, start), start, collapsed, true, style.indentWidth) > style.lineWidth;
+			if (oneLine && !exceedsWidth) { continue; }
+			string replacement = exceedsWidth ? self.renderMultiline(view, spacing, startToken, end) : collapsed;
+			if (replacement != view.slice(start, stop)) { edits.add(start, stop, replacement); }
+		}
+		return edits.apply(source);
+	}
+}
+
+/// Removes the blanks between a statement label and its colon.
+class LabelLayout implements ILayoutPass {
+	/// Makes the rule; it has no options.
+	public LabelLayout() {}
+
+	/// Closes up the labels of the source `view` describes.
+	///
+	/// @returns the changed text, or null when every label is already closed up
+	public string? apply(SourceView view) {
+		SourceEdits edits = SourceEdits();
+		for colon in view.labelColonTokens {
+			int nameEnd = view.tokenEnd(colon - 1);
+			int colonStart = view.tokenStart(colon);
+			if (colonStart > nameEnd && UnicodeWhitespace.blank(view.source, nameEnd, colonStart)) { edits.add(nameEnd, colonStart, ""); }
+		}
+		return edits.apply(view.source);
+	}
+}

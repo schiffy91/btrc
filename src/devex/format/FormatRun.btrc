@@ -1,0 +1,317 @@
+//! One run of the formatter over a set of files, spread over worker
+//! processes and reported in file order.
+
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.WorkerPools;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.System.Terminal.Console;
+
+import ./BtrcFormatter.btrc;
+import ./SourceFiles.btrc;
+import ./SyntaxValidator.btrc;
+import ./TextRules.btrc;
+import ./UnifiedDiff.btrc;
+
+/// What a run does with a file that is not formatted.
+enum RunMode {
+	RUN_CHECK,
+	RUN_WRITE
+};
+
+/// How one file came out.
+enum FileOutcome {
+	FILE_FORMATTED,
+	FILE_CHANGED,
+	FILE_FAILED
+};
+
+/// What formatting one file produced.
+class FileReport {
+	/// The `FileOutcome`.
+	public int status = FILE_FORMATTED;
+	/// The lines for standard error, each ended by a newline.
+	public string diagnostics = "";
+	/// The text for standard output.
+	public string output = "";
+	/// The offset in `diagnostics` at which a NUL byte is printed, or -1.
+	/// A string cannot hold the byte, and the diagnostic for a NUL byte in
+	/// a source quotes it.
+	public int nulAt = -1;
+
+	/// Makes the report of a file that needed nothing.
+	public FileReport() {}
+
+	private void fail(string diagnostic) {
+		self.status = FILE_FAILED;
+		self.diagnostics = diagnostic + "\n";
+	}
+
+	/* Refuses a source that holds a NUL byte. The compiler reads no NUL
+	 * byte outside a comment or a literal, so the failure is the first
+	 * lexical error before the byte, or the byte itself. */
+	private void refuseNul(BtrcFormatter formatter, string prefix, string label) {
+		FormatFailure? lexical = formatter.lexFailure(prefix);
+		if (lexical != null) {
+			self.fail(f"{label}:{lexical.line}:{lexical.column}: BTRC-FMT002: {lexical.message}");
+			return;
+		}
+		int line = 1;
+		int lineStart = 0;
+		int length = prefix.length;
+		for (int index = 0; index < length; index++) {
+			if (prefix[index] != '\n') { continue; }
+			line++;
+			lineStart = index + 1;
+		}
+		int column = TextLines.codePoints(prefix, lineStart, length) + 1;
+		string head = f"{label}:{line}:{column}: BTRC-FMT002: Unexpected character '";
+		self.fail(f"{head}' at {line}:{column}");
+		self.nulAt = head.length;
+	}
+
+	/// Prints a file's diagnostics on standard error and its output on
+	/// standard output.
+	///
+	/// @param diagnostics the lines for standard error
+	/// @param nulAt the offset in `diagnostics` at which a NUL byte is printed, or -1
+	/// @param output the text for standard output
+	class void emit(string diagnostics, int nulAt, string output) {
+		if (nulAt >= 0) {
+			Console.writeError(diagnostics.substring(0, nulAt));
+			Console.flushError();
+			// A string cannot hold the NUL byte the message quotes, so it goes out as a byte.
+			File errors = File("/dev/stderr", "ab");
+			if (errors.ok()) {
+				errors.writeBytes(Bytes.zeros(1));
+				errors.close();
+			}
+			Console.writeError(diagnostics.substring(nulAt, diagnostics.length - nulAt));
+		} else if (!diagnostics.isEmpty()) {
+			Console.writeError(diagnostics);
+		}
+		Console.flushError();
+		if (!output.isEmpty()) { Console.write(output); }
+	}
+
+	/// Checks or formats one source text.
+	///
+	/// @param formatter the style to apply
+	/// @param source the text, as read
+	/// @param label the name diagnostics and the diff give the source
+	/// @param subject what the source is called when it would change: `file` or `input`
+	/// @param showDiff whether to produce a unified diff for a source that would change
+	/// @returns the formatted text when it differs from the source, else null
+	public string? check(BtrcFormatter formatter, SourceText source, string label, string subject, bool showDiff) {
+		if (source.nulOffset >= 0) {
+			self.refuseNul(formatter, source.text, label);
+			return null;
+		}
+		FormatOutcome outcome = formatter.format(source.text, label);
+		FormatFailure? failure = outcome.failure;
+		if (failure != null) {
+			self.fail(f"{label}:{failure.line}:{failure.column}: BTRC-FMT002: {failure.message}");
+			return null;
+		}
+		if (!outcome.changed) { return null; }
+		self.status = FILE_CHANGED;
+		if (subject.isEmpty()) { return outcome.text; }
+		self.diagnostics = f"{label}:{TextLines.firstChanged(source.text, outcome.text)}:1: BTRC-FMT001: {subject} would be reformatted\n";
+		if (showDiff) { self.output = UnifiedDiff(source.text, outcome.text).render(label); }
+		return outcome.text;
+	}
+
+	/// Checks the file at `path`, or formats it in place.
+	///
+	/// @param formatter the style to apply
+	/// @param path the file, spelled as diagnostics print it
+	/// @param mode the `RunMode`
+	/// @param showDiff whether a check produces a unified diff
+	public void run(BtrcFormatter formatter, string path, int mode, bool showDiff) {
+		SourceText source = SourceText.read(path);
+		if (!source.error.isEmpty()) {
+			self.fail(f"{path}:1:1: BTRC-FMT002: cannot read source: {source.error}");
+			return;
+		}
+		string? formatted = self.check(formatter, source, path, mode == RUN_CHECK ? "file" : "", showDiff);
+		if (formatted == null || mode == RUN_CHECK) { return; }
+		string error = SourceText.replace(path, formatted);
+		if (!error.isEmpty()) { self.fail(f"{path}:1:1: BTRC-FMT003: cannot write source: {error}"); }
+	}
+}
+
+/// Formats the files of one run, a range at a time.
+///
+/// A request names a range of files as `first:count`. The reply holds one
+/// record for each file, in order: a line of numbers, the file's status
+/// and the byte lengths of its diagnostics and output, followed by
+/// those two texts. A fourth number is the offset in the diagnostics at
+/// which a NUL byte is printed, or -1.
+class FileRangeFormatter implements IWorkerRequestHandler {
+	private BtrcFormatter formatter;
+	private Vector<SourceFile> files;
+	private int mode;
+	private bool showDiff;
+
+	/// Makes a handler for the files of a run.
+	public FileRangeFormatter(BtrcFormatter formatter, Vector<SourceFile> files, int mode, bool showDiff) {
+		self.formatter = formatter;
+		self.files = files;
+		self.mode = mode;
+		self.showDiff = showDiff;
+	}
+
+	/// Formats the files a request names and returns their records.
+	public string handle(string request) {
+		int colon = request.indexOf(":");
+		int first = Strings.toInt(request.substring(0, colon));
+		int count = Strings.toInt(request.substring(colon + 1, request.length - colon - 1));
+		StringBuilder reply = StringBuilder();
+		for (int index = first; index < first + count; index++) {
+			FileReport report = FileReport();
+			report.run(self.formatter, self.files.get(index).display, self.mode, self.showDiff);
+			reply.append(f"{report.status} {report.diagnostics.length} {report.output.length} {report.nulAt}\n");
+			reply.append(report.diagnostics);
+			reply.append(report.output);
+		}
+		return reply.toString();
+	}
+}
+
+/// A run of the formatter over files.
+///
+/// The files are split into ranges that worker processes format. Each
+/// range's diagnostics and output are printed when every range before it
+/// has been printed, so a run prints the same bytes in the same order
+/// whatever the number of workers.
+class FormatRun {
+	/// Whether any file would change, or was changed.
+	public bool changed = false;
+	/// Whether any file could not be read, formatted or written.
+	public bool failed = false;
+	private FileRangeFormatter handler;
+	private int fileCount;
+	private int rangeSize = 1;
+	private int rangeCount = 0;
+	private Vector<string> replies = [];
+	private Vector<bool> finished = [];
+	private int printed = 0;
+
+	/// Prepares a run.
+	///
+	/// @param formatter the style to apply
+	/// @param files the files, in the order they are reported
+	/// @param mode the `RunMode`
+	/// @param showDiff whether a check prints a unified diff for each file that would change
+	public FormatRun(BtrcFormatter formatter, Vector<SourceFile> files, int mode, bool showDiff) {
+		self.handler = FileRangeFormatter(formatter, files, mode, showDiff);
+		self.fileCount = files.length;
+	}
+
+	/// How many worker processes a run over `fileCount` files uses.
+	///
+	/// @param requested the number asked for; 0 for one for each CPU
+	/// @returns between 1 and 64, and no more than one worker for every
+	/// eight files, since a process costs more to start than a few files
+	/// cost to format
+	class int workerCount(int requested, int fileCount) {
+		int workers = requested > 0 ? requested : Platform.cpuCount();
+		int useful = (fileCount + 7) / 8;
+		if (workers > useful) { workers = useful; }
+		if (workers > 64) { workers = 64; }
+		return workers < 1 ? 1 : workers;
+	}
+
+	private string request(int range) {
+		int first = range * self.rangeSize;
+		int count = self.fileCount - first < self.rangeSize ? self.fileCount - first : self.rangeSize;
+		return f"{first}:{count}";
+	}
+
+	/* Prints the records of one range's reply. */
+	private void print(string reply) {
+		int length = reply.length;
+		int index = 0;
+		while (index < length) {
+			int lineEnd = reply.find("\n", index);
+			Vector<string> header = Strings.split(reply.substring(index, lineEnd - index), " ");
+			int status = Strings.toInt(header.get(0));
+			int diagnosticsLength = Strings.toInt(header.get(1));
+			int outputLength = Strings.toInt(header.get(2));
+			index = lineEnd + 1;
+			if (status == FILE_FAILED) { self.failed = true; }
+			if (status == FILE_CHANGED) { self.changed = true; }
+			FileReport.emit(reply.substring(index, diagnosticsLength), Strings.toInt(header.get(3)), reply.substring(index + diagnosticsLength, outputLength));
+			index += diagnosticsLength + outputLength;
+		}
+		Console.flush();
+	}
+
+	private void finish(int range, string reply) {
+		self.replies.set(range, reply);
+		self.finished.set(range, true);
+		while (self.printed < self.rangeCount && self.finished.get(self.printed)) {
+			self.print(self.replies.get(self.printed));
+			self.replies.set(self.printed, "");
+			self.printed++;
+		}
+	}
+
+	/* Hands ranges to the pool's workers until none is left or a worker
+	 * is lost. A range a lost worker held stays unfinished. */
+	private void dispatch(IWorkerPool pool) {
+		int workers = pool.size();
+		Vector<int> held = [];
+		for (int worker = 0; worker < workers; worker++) { held.push(-1); }
+		int next = 0;
+		int inFlight = 0;
+		for (int worker = 0; worker < workers && next < self.rangeCount; worker++) {
+			if (!pool.send(worker, self.request(next))) { return; }
+			held.set(worker, next);
+			next++;
+			inFlight++;
+		}
+		while (inFlight > 0) {
+			WorkerReply reply = pool.awaitReply(-1);
+			if (reply.kind != WorkerReplyKind.WORKER_REPLY_READY) { return; }
+			int worker = reply.worker;
+			self.finish(held.get(worker), reply.payload);
+			held.set(worker, -1);
+			inFlight--;
+			if (next >= self.rangeCount) { continue; }
+			if (!pool.send(worker, self.request(next))) { return; }
+			held.set(worker, next);
+			next++;
+			inFlight++;
+		}
+	}
+
+	/// Formats every file and prints what the run reports.
+	///
+	/// @param workers how many worker processes to use; 1 formats in this process
+	public void run(int workers) {
+		self.rangeSize = self.fileCount / (workers * 8);
+		if (self.rangeSize < 1) { self.rangeSize = 1; }
+		if (self.rangeSize > 64) { self.rangeSize = 64; }
+		self.rangeCount = (self.fileCount + self.rangeSize - 1) / self.rangeSize;
+		for (int range = 0; range < self.rangeCount; range++) {
+			self.replies.push("");
+			self.finished.push(false);
+		}
+		if (workers > 1) {
+			IWorkerPool? pool = HostWorkerPools().open(workers, self.handler);
+			if (pool != null) {
+				try {
+					self.dispatch(pool);
+					pool.close();
+				} finally {
+					pool.terminate();
+				}
+			}
+		}
+		/* Whatever no worker finished is formatted here. */
+		for (int range = 0; range < self.rangeCount; range++) {
+			if (!self.finished.get(range)) { self.finish(range, self.handler.handle(self.request(range))); }
+		}
+	}
+}

@@ -1,0 +1,68 @@
+//! Replacements of byte ranges of one text, applied together.
+
+import ./StableOrder.btrc;
+
+/// A set of replacements of byte ranges of one source text.
+///
+/// Edits may be added in any order. `apply` takes them from the end of the
+/// text toward its start and drops an edit that reaches into one already
+/// taken, so of two overlapping edits the one that starts later wins.
+class SourceEdits implements IOrdering {
+	private Vector<int> starts = [];
+	private Vector<int> ends = [];
+	private Vector<string> replacements = [];
+
+	/// Makes an empty set.
+	public SourceEdits() {}
+
+	/// Whether no edit has been added.
+	public bool isEmpty() { return self.starts.length == 0; }
+
+	/// Replaces `source[start, end)` with `replacement`.
+	///
+	/// @param start the first byte to replace
+	/// @param end the byte after the last one to replace; equal to `start` to insert
+	/// @param replacement the new text
+	public void add(int start, int end, string replacement) {
+		self.starts.push(start);
+		self.ends.push(end);
+		self.replacements.push(replacement);
+	}
+
+	/// Whether edit `left` is applied before edit `right`: the one that
+	/// starts later goes first, then the one that ends later.
+	public bool before(int left, int right) {
+		int leftStart = self.starts.get(left);
+		int rightStart = self.starts.get(right);
+		if (leftStart != rightStart) { return leftStart > rightStart; }
+		return self.ends.get(left) > self.ends.get(right);
+	}
+
+	/// Applies every edit that does not overlap a later one.
+	///
+	/// @param source the text the edits' offsets refer to
+	/// @returns the edited text, or null when there are no edits
+	public string? apply(string source) {
+		if (self.starts.length == 0) { return null; }
+		Vector<int> order = StableOrder.of(self.starts.length, self);
+		Vector<int> taken = [];
+		int length = source.length;
+		int lastStart = length;
+		for index in order {
+			if (self.ends.get(index) > lastStart) { continue; }
+			taken.push(index);
+			lastStart = self.starts.get(index);
+		}
+		StringBuilder builder = StringBuilder();
+		int cursor = 0;
+		for (int position = taken.length - 1; position >= 0; position--) {
+			int index = taken.get(position);
+			int start = self.starts.get(index);
+			if (start > cursor) { builder.append(source.substring(cursor, start - cursor)); }
+			builder.append(self.replacements.get(index));
+			cursor = self.ends.get(index);
+		}
+		if (cursor < length) { builder.append(source.substring(cursor, length - cursor)); }
+		return builder.toString();
+	}
+}

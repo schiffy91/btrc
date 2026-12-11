@@ -1,0 +1,52 @@
+//! Stable sorting of numbered items by a rule the caller supplies.
+
+/// Decides which of two numbered items comes first.
+interface IOrdering {
+	/// Whether item `left` must come before item `right`.
+	///
+	/// @returns false when `right` must come first and when neither must
+	bool before(int left, int right);
+}
+
+/// Sorts item numbers without reordering items that compare equal.
+///
+/// Every member is static.
+class StableOrder {
+	/// The numbers 0 to `count - 1` in the order `ordering` gives.
+	///
+	/// Two items of which neither comes before the other stay in ascending
+	/// order of their numbers.
+	///
+	/// @param count how many items there are
+	/// @param ordering the rule that compares two items
+	/// @returns the item numbers, first to last
+	class Vector<int> of(int count, IOrdering ordering) {
+		Vector<int> order = [];
+		Vector<int> scratch = [];
+		for (int index = 0; index < count; index++) {
+			order.push(index);
+			scratch.push(index);
+		}
+		for (int width = 1; width < count; width *= 2) {
+			for (int low = 0; low < count; low += width * 2) {
+				int middle = low + width < count ? low + width : count;
+				int high = low + width * 2 < count ? low + width * 2 : count;
+				int left = low;
+				int right = middle;
+				for (int target = low; target < high; target++) {
+					if (left < middle && (right >= high || !ordering.before(order.get(right), order.get(left)))) {
+						scratch.set(target, order.get(left));
+						left++;
+					} else {
+						scratch.set(target, order.get(right));
+						right++;
+					}
+				}
+			}
+			Vector<int> swap = order;
+			order = scratch;
+			scratch = swap;
+		}
+		return order;
+	}
+}

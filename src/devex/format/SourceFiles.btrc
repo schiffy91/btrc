@@ -1,0 +1,496 @@
+//! The files a run formats: which ones a command line names, how one is
+//! read, and how one is replaced.
+
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.WorkerPools;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+
+/// One `.btrc` file to format.
+class SourceFile {
+	/// The path as diagnostics print it: the path given on the command
+	/// line, or that path joined with the file's place below it.
+	public string display;
+	/// The absolute, normalized path that identifies the file and orders the run.
+	public string key;
+
+	/// Names a file.
+	public SourceFile(string display, string key) {
+		self.display = display;
+		self.key = key;
+	}
+}
+
+/// Spells paths the way the command line's diagnostics do.
+///
+/// Every member is static.
+class PathSpelling {
+	/* The leading slashes a normalized path keeps: two when the path
+	 * starts with exactly two, else one, or none for a relative path. */
+	private class int rootLength(string path) {
+		int length = path.length;
+		if (length == 0 || path[0] != '/') { return 0; }
+		return length >= 2 && path[1] == '/' && (length == 2 || path[2] != '/') ? 2 : 1;
+	}
+
+	/// A path without repeated slashes, `.` components or a trailing slash.
+	///
+	/// `..` components stay. An empty path is `.`.
+	class string normalized(string path) {
+		int root = PathSpelling.rootLength(path);
+		Vector<string> parts = [];
+		for part in Strings.split(path, "/") {
+			if (!part.isEmpty() && part != ".") { parts.push(part); }
+		}
+		string text = Strings.repeat("/", root) + Strings.join(parts, "/");
+		return text.isEmpty() ? "." : text;
+	}
+
+	/// The path of `name` inside the directory `directory`.
+	///
+	/// @param directory a normalized path
+	class string child(string directory, string name) {
+		if (directory == ".") { return name; }
+		return directory.endsWith("/") ? directory + name : directory + "/" + name;
+	}
+
+	/// The absolute form of a path, with `..` components resolved by name.
+	///
+	/// Links are not followed.
+	///
+	/// @param path the path to resolve
+	/// @param workingDirectory the absolute directory a relative path starts from
+	class string absolute(string path, string workingDirectory) {
+		string joined = path.startsWith("/") ? path : (workingDirectory.endsWith("/") ? workingDirectory + path : workingDirectory + "/" + path);
+		int root = PathSpelling.rootLength(joined);
+		Vector<string> parts = [];
+		for part in Strings.split(joined, "/") {
+			if (part.isEmpty() || part == ".") { continue; }
+			if (part != ".." || (root == 0 && parts.length == 0) || (parts.length > 0 && parts.get(parts.length - 1) == "..")) {
+				parts.push(part);
+			} else if (parts.length > 0) {
+				parts.pop();
+			}
+		}
+		string text = Strings.repeat("/", root) + Strings.join(parts, "/");
+		return text.isEmpty() ? "." : text;
+	}
+
+	/// Whether a file name ends in `.btrc` after a stem that is more than dots.
+	class bool sourceName(string name) {
+		int length = name.length;
+		if (length < 6 || !name.endsWith(".btrc")) { return false; }
+		for (int index = 0; index < length - 5; index++) {
+			if (name[index] != '.') { return true; }
+		}
+		return false;
+	}
+
+	/// A text in quotes, as the reference implementation prints a string.
+	///
+	/// The quotes are single unless the text holds a single quote and no
+	/// double quote. Backslashes, the quote, and control characters are escaped.
+	class string quoted(string text) {
+		bool single = text.indexOf("'") < 0 || text.indexOf("\"") >= 0;
+		char quote = single ? '\'' : '"';
+		StringBuilder builder = StringBuilder();
+		builder.appendChar(quote);
+		int length = text.length;
+		for (int index = 0; index < length; index++) {
+			char value = text[index];
+			int code = (int)(unsigned char)value;
+			if (value == '\\' || value == quote) {
+				builder.appendChar('\\');
+				builder.appendChar(value);
+			} else if (value == '\n') {
+				builder.append("\\n");
+			} else if (value == '\r') {
+				builder.append("\\r");
+			} else if (value == '\t') {
+				builder.append("\\t");
+			} else if (code < 0x20 || code == 0x7F) {
+				string digits = "0123456789abcdef";
+				builder.append("\\x");
+				builder.appendChar(digits[code / 16]);
+				builder.appendChar(digits[code % 16]);
+			} else {
+				builder.appendChar(value);
+			}
+		}
+		builder.appendChar(quote);
+		return builder.toString();
+	}
+}
+
+/// How many directory entries a worker looks at before it answers. A
+/// worker hands back the directories it has not read by then, so one deep
+/// tree is shared between the workers.
+const int SCAN_REQUEST_ENTRIES = 2000;
+
+/// How many entries a scan looks at in its own process before it starts
+/// workers. A small tree costs less to read than the workers cost to start.
+const int SCAN_SERIAL_ENTRIES = 2000;
+
+/// The `.btrc` files below a directory.
+///
+/// A directory reached through a symbolic link is not entered, and a
+/// directory that cannot be read holds nothing. A symbolic link to a file
+/// counts as that file.
+class DirectoryScan {
+	/// The files found so far, each as the directory's path joined with
+	/// the file's place below it, in no particular order.
+	public Vector<string> files = [];
+	/// The directories found and not read yet.
+	public Vector<string> pending = [];
+
+	/// Starts a scan of one directory.
+	///
+	/// @param directory the directory to look below
+	public DirectoryScan(string directory) { self.pending.push(directory); }
+
+	/// Reads pending directories, the last found first, until none is
+	/// left or enough entries have been looked at.
+	///
+	/// @param entries how many entries to look at before stopping; the directory being read is finished first
+	public void advance(int entries) {
+		int seen = 0;
+		while (self.pending.length > 0 && seen < entries) {
+			string current = self.pending.pop();
+			for name in Directory(current).entries() {
+				seen++;
+				string path = PathSpelling.child(current, name);
+				FileStatus status = FileStatus(path);
+				if (status.linkFound && !status.isSymlink() && status.isDir()) { self.pending.push(path); }
+				if (status.isFile() && PathSpelling.sourceName(name)) { self.files.push(path); }
+			}
+		}
+	}
+
+	/// Reads every directory that is left.
+	///
+	/// @param workers how many worker processes may share the work; 1 reads in this process
+	public void finish(int workers) {
+		self.advance(SCAN_SERIAL_ENTRIES);
+		if (workers > 1 && self.pending.length > 0) { self.share(workers); }
+		while (self.pending.length > 0) { self.advance(SCAN_SERIAL_ENTRIES); }
+	}
+
+	/// What a worker found, as the text of its reply: each path preceded by
+	/// `F` for a file or `D` for a directory left unread, its length in
+	/// bytes and a space.
+	public string encoded() {
+		StringBuilder reply = StringBuilder();
+		for path in self.files { reply.append(f"F{path.length} {path}"); }
+		for path in self.pending { reply.append(f"D{path.length} {path}"); }
+		return reply.toString();
+	}
+
+	/* Adds what a worker's reply holds. */
+	private void take(string reply) {
+		int length = reply.length;
+		int index = 0;
+		while (index < length) {
+			bool file = reply[index] == 'F';
+			int space = reply.find(" ", index);
+			int size = Strings.toInt(reply.substring(index + 1, space - index - 1));
+			string path = reply.substring(space + 1, size);
+			if (file) {
+				self.files.push(path);
+			} else {
+				self.pending.push(path);
+			}
+			index = space + 1 + size;
+		}
+	}
+
+	/* Hands pending directories to worker processes until none is left.
+	 * When the workers cannot be started or one is lost, the directories
+	 * nobody finished stay pending. */
+	private void share(int workers) {
+		IWorkerPool? pool = HostWorkerPools().open(workers, DirectoryScanStep());
+		if (pool == null) { return; }
+		try {
+			Vector<string> held = [];
+			for (int worker = 0; worker < pool.size(); worker++) { held.push(""); }
+			int inFlight = 0;
+			bool lost = false;
+			while (!lost) {
+				for (int worker = 0; worker < held.length && self.pending.length > 0; worker++) {
+					if (!held.get(worker).isEmpty()) { continue; }
+					string directory = self.pending.pop();
+					if (!pool.send(worker, directory)) {
+						self.pending.push(directory);
+						lost = true;
+						break;
+					}
+					held.set(worker, directory);
+					inFlight++;
+				}
+				if (lost || inFlight == 0) { break; }
+				WorkerReply reply = pool.awaitReply(-1);
+				if (reply.kind != WorkerReplyKind.WORKER_REPLY_READY) {
+					lost = true;
+					break;
+				}
+				held.set(reply.worker, "");
+				inFlight--;
+				self.take(reply.payload);
+			}
+			for directory in held {
+				if (!directory.isEmpty()) { self.pending.push(directory); }
+			}
+			pool.close();
+		} finally {
+			pool.terminate();
+		}
+	}
+}
+
+/// A worker's part of a shared scan: it reads below one directory until
+/// it has looked at enough entries.
+class DirectoryScanStep implements IWorkerRequestHandler {
+	/// Makes the handler.
+	public DirectoryScanStep() {}
+
+	/// Reads below the directory a request names.
+	///
+	/// @param request the directory's path
+	/// @returns what `DirectoryScan.encoded` gives for the files found and the directories left unread
+	public string handle(string request) {
+		DirectoryScan scan = DirectoryScan(request);
+		scan.advance(SCAN_REQUEST_ENTRIES);
+		return scan.encoded();
+	}
+}
+
+/// The `.btrc` files a list of paths names.
+///
+/// A file path names itself; a directory names every `.btrc` file below it.
+/// Directories reached through a symbolic link below a named directory are
+/// not entered. The files are ordered by absolute path, and a file named
+/// more than once appears once, spelled as its last naming spells it.
+class SourceDiscovery {
+	/// The files, in the order the run reports them.
+	public Vector<SourceFile> files = [];
+	/// Why discovery failed, as printed after `btrc-format: `; "" when it did not.
+	public string error = "";
+	private Map<string, int> indexByKey = {};
+	private Vector<SourceFile> found = [];
+	private string workingDirectory;
+	private int workers;
+
+	/// Finds the files.
+	///
+	/// @param paths the files and directories to look at
+	/// @param exclusions exact files to leave out; each must have been found
+	/// @param jobs how many worker processes may read a large directory tree; 0 for one for each CPU
+	public SourceDiscovery(Vector<string> paths, Vector<string> exclusions, int jobs) {
+		self.workingDirectory = Platform.currentDirectory();
+		self.workers = jobs > 0 ? jobs : Platform.cpuCount();
+		if (self.workers > 64) { self.workers = 64; }
+		for raw in paths {
+			string path = PathSpelling.normalized(raw);
+			FileStatus status = FileStatus(path);
+			if (!status.exists()) {
+				self.error = f"path does not exist: {path}";
+				return;
+			}
+			if (status.isDir()) {
+				self.walk(path);
+			} else if (status.isFile() && PathSpelling.sourceName(PathTools.basename(path))) {
+				self.record(path);
+			}
+		}
+		Vector<string> excludedKeys = [];
+		Vector<string> excludedPaths = [];
+		for raw in exclusions {
+			string key = PathSpelling.absolute(PathSpelling.normalized(raw), self.workingDirectory);
+			int known = excludedKeys.indexOf(key);
+			if (known >= 0) {
+				excludedPaths.set(known, raw);
+			} else {
+				excludedKeys.push(key);
+				excludedPaths.push(raw);
+			}
+		}
+		int unmatched = -1;
+		for (int index = 0; index < excludedKeys.length; index++) {
+			if (self.indexByKey.has(excludedKeys.get(index))) { continue; }
+			if (unmatched < 0 || Strings.lessThan(excludedKeys.get(index), excludedKeys.get(unmatched))) { unmatched = index; }
+		}
+		if (unmatched >= 0) {
+			self.error = f"excluded file was not discovered: {excludedPaths.get(unmatched)}";
+			return;
+		}
+		for file in self.found {
+			if (!excludedKeys.contains(file.key)) { self.files.push(file); }
+		}
+		self.files.sortBy((SourceFile left, SourceFile right) => Strings.lessThan(left.key, right.key));
+	}
+
+	private void record(string display) {
+		string key = PathSpelling.absolute(display, self.workingDirectory);
+		if (self.indexByKey.has(key)) {
+			self.found.get(self.indexByKey.get(key)).display = display;
+			return;
+		}
+		self.indexByKey.put(key, self.found.length);
+		self.found.push(SourceFile(display, key));
+	}
+
+	private void walk(string directory) {
+		DirectoryScan scan = DirectoryScan(directory);
+		scan.finish(self.workers);
+		for path in scan.files { self.record(path); }
+	}
+}
+
+/// The text of one source, or why it could not be read.
+///
+/// A source is UTF-8. In a file, every `\r\n` and lone `\r` becomes `\n`.
+class SourceText {
+	/// The text; "" when reading failed.
+	public string text = "";
+	/// Why reading failed, as printed after `cannot read source: `; "" when it did not.
+	public string error = "";
+	/// The offset of the first NUL byte in the file, or -1. A text with a
+	/// NUL byte ends at it.
+	public int nulOffset = -1;
+
+	/// Makes an empty result.
+	public SourceText() {}
+
+	/// Reads the file at `path`, following links.
+	class SourceText read(string path) {
+		SourceText result = SourceText();
+		File file = File(path, "rb");
+		if (!file.ok()) {
+			result.error = SourceText.openError(path);
+			return result;
+		}
+		Bytes content = file.readBytes();
+		bool readFailed = file.failed();
+		file.close();
+		if (readFailed) {
+			result.error = SourceText.openError(path);
+			return result;
+		}
+		result.decode(content, true);
+		return result;
+	}
+
+	/// Decodes the bytes of a source into this result.
+	///
+	/// @param content the bytes as stored
+	/// @param lineFeeds whether every `\r\n` and lone `\r` becomes `\n`
+	public void decode(Bytes content, bool lineFeeds) {
+		if (!content.isNulFreeUtf8()) {
+			self.error = SourceText.decodeError(content);
+			if (!self.error.isEmpty()) { return; }
+			self.nulOffset = content.findByte(0);
+		}
+		string text = content.toString();
+		self.text = lineFeeds && text.indexOf("\r") >= 0 ? SourceText.withLineFeeds(text) : text;
+	}
+
+	private class string withLineFeeds(string text) {
+		StringBuilder builder = StringBuilder();
+		int length = text.length;
+		int start = 0;
+		for (int index = 0; index < length; index++) {
+			if (text[index] != '\r') { continue; }
+			builder.append(text.substring(start, index - start));
+			builder.appendChar('\n');
+			if (index + 1 < length && text[index + 1] == '\n') { index++; }
+			start = index + 1;
+		}
+		builder.append(text.substring(start, length - start));
+		return builder.toString();
+	}
+
+	/* Why the file cannot be opened, spelled as the reference
+	 * implementation spells an operating-system error. */
+	private class string openError(string path) {
+		FileStatus status = FileStatus(path);
+		string reason = "[Errno 13] Permission denied";
+		if (!status.exists()) {
+			reason = status.isMissing() ? "[Errno 2] No such file or directory" : f"[Errno {status.error}] Cannot read file";
+		} else if (status.isDir()) {
+			reason = "[Errno 21] Is a directory";
+		}
+		return f"{reason}: {PathSpelling.quoted(path)}";
+	}
+
+	private class string hexByte(int value) {
+		string digits = "0123456789abcdef";
+		return f"0x{digits[value / 16]}{digits[value % 16]}";
+	}
+
+	private class bool continuation(Bytes content, int index) { return (content.get(index) & 0xC0) == 0x80; }
+
+	/* The first place the bytes are not UTF-8, described as the reference
+	 * implementation's decoder describes it; "" when they are UTF-8. */
+	private class string decodeError(Bytes content) {
+		int length = content.length;
+		int index = 0;
+		while (index < length) {
+			int first = content.get(index);
+			if (first < 0x80) {
+				index++;
+				continue;
+			}
+			int available = length - index;
+			int needed = first >= 0xF0 ? 4 : (first >= 0xE0 ? 3 : 2);
+			/* How many bytes of the sequence are acceptable, 0 for a byte that cannot start one. */
+			int good = 1;
+			if (first < 0xC2 || first > 0xF4) {
+				good = 0;
+			} else if (available >= 2) {
+				int second = content.get(index + 1);
+				bool secondFits = (second & 0xC0) == 0x80;
+				if (first == 0xE0) { secondFits = secondFits && second >= 0xA0; }
+				if (first == 0xED) { secondFits = secondFits && second < 0xA0; }
+				if (first == 0xF0) { secondFits = secondFits && second >= 0x90; }
+				if (first == 0xF4) { secondFits = secondFits && second < 0x90; }
+				if (secondFits) {
+					good = 2;
+					if (needed >= 3 && available >= 3 && SourceText.continuation(content, index + 2)) {
+						good = 3;
+						if (needed == 4 && available >= 4 && SourceText.continuation(content, index + 3)) { good = 4; }
+					}
+				}
+			}
+			if (good == needed) {
+				index += needed;
+				continue;
+			}
+			if (good == 0) { return f"'utf-8' codec can't decode byte {SourceText.hexByte(first)} in position {index}: invalid start byte"; }
+			bool truncated = good == available;
+			int end = truncated ? length : index + good;
+			string reason = truncated ? "unexpected end of data" : "invalid continuation byte";
+			if (end - index == 1) { return f"'utf-8' codec can't decode byte {SourceText.hexByte(first)} in position {index}: {reason}"; }
+			return f"'utf-8' codec can't decode bytes in position {index}-{end - 1}: {reason}";
+		}
+		return "";
+	}
+
+	/// Replaces the file at `path` with `text`, keeping its permission bits.
+	///
+	/// A symbolic link is followed, so the file it names is replaced and
+	/// the link stays. The new content is complete on disk before it takes
+	/// the file's place.
+	///
+	/// @returns "" when the file was replaced, else why it was not
+	class string replace(string path, string text) {
+		string target = FileSystem.realPath(path);
+		if (target.isEmpty()) { return f"[Errno 2] No such file or directory: {PathSpelling.quoted(path)}"; }
+		FileStatus status = FileStatus(target);
+		if (!status.exists()) { return f"[Errno 2] No such file or directory: {PathSpelling.quoted(target)}"; }
+		int mode = status.permissions();
+		if (!FileSystem.writeAtomic(target, text, mode)) { return f"[Errno 13] Permission denied: {PathSpelling.quoted(target)}"; }
+		/* The requested mode was masked by the process umask; the file keeps its own bits. */
+		if (FileStatus(target).permissions() != mode) { FileSystem.chmod(target, mode); }
+		return "";
+	}
+}

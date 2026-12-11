@@ -1,0 +1,146 @@
+//! Signatures and control conditions: one line when the style and the width
+//! allow, otherwise one parameter or clause to a line.
+
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./SourceEdits.btrc;
+import ./Spelling.btrc;
+import ./StyleConfig.btrc;
+import ./TokenSpacing.btrc;
+
+/// Lays out every function signature and every control condition.
+///
+/// A construct that holds a line comment, or adjacent string pieces on
+/// separate lines, keeps its layout.
+class ConstructLayout implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public ConstructLayout(StyleConfig style) { self.style = style; }
+
+	/* The construct with its parentheses open across lines. The header may
+	 * hold an earlier "(": a workgroup clause or a tuple return type. */
+	private string renderMultiline(SourceView view, TokenSpacing spacing, int construct, int firstLexeme) {
+		bool condition = view.constructKinds.get(construct) == CONSTRUCT_CONDITION;
+		int openLexeme = view.tokens.get(view.constructOpens.get(construct));
+		int closeLexeme = view.tokens.get(view.constructCloses.get(construct));
+		bool sameLine = self.style.openingParen == OPENING_PAREN_SAME_LINE;
+		StringBuilder builder = StringBuilder();
+		builder.append(spacing.collapse(firstLexeme, openLexeme - 1));
+		if (sameLine) {
+			builder.append(condition ? " (" : "(");
+		} else {
+			builder.append("\n(");
+		}
+		Vector<int> segments = spacing.segments(openLexeme + 1, closeLexeme - 1, condition, !condition, false);
+		for (int index = 0; index < segments.length; index += 2) {
+			builder.appendChar('\n');
+			builder.append(spacing.collapse(segments.get(index), segments.get(index + 1)));
+		}
+		builder.append(self.style.multilineClosingParen == CLOSING_PAREN_OWN_LINE ? "\n)" : ")");
+		return builder.toString();
+	}
+
+	/// Lays out the constructs of the source `view` describes.
+	///
+	/// @returns the changed text, or null when no construct changes
+	public string? apply(SourceView view) {
+		view.indexConstructs();
+		string source = view.source;
+		StyleConfig style = self.style;
+		TokenSpacing spacing = TokenSpacing(view, false);
+		SourceEdits edits = SourceEdits();
+		bool sameLine = style.openingParen == OPENING_PAREN_SAME_LINE;
+		for (int construct = 0; construct < view.constructKinds.length; construct++) {
+			bool signature = view.constructKinds.get(construct) == CONSTRUCT_SIGNATURE;
+			int open = view.constructOpens.get(construct);
+			int close = view.constructCloses.get(construct);
+			int startToken = view.constructStarts.get(construct);
+			if (signature) { startToken = view.stackedDecoratorEnd(startToken, open); }
+			int firstLexeme = view.tokens.get(startToken);
+			int lastLexeme = view.tokens.get(close);
+			if (spacing.hasLineComment(firstLexeme, lastLexeme) || spacing.splitsAdjacentStrings(firstLexeme, lastLexeme)) { continue; }
+			bool wantsSingleLine = signature ? style.singleLineSignatures : style.singleLineConditions;
+			int start = view.tokenStart(startToken);
+			int end = view.tokenEnd(close);
+			if (wantsSingleLine && sameLine && style.lineWidth == 0) {
+				if (!spacing.collapsed(firstLexeme, lastLexeme)) { edits.add(start, end, spacing.collapse(firstLexeme, lastLexeme)); }
+				continue;
+			}
+			string collapsed = spacing.collapse(firstLexeme, lastLexeme);
+			bool multiline = view.tokenLines.get(open) != view.tokenLines.get(close);
+			bool exceedsWidth = style.lineWidth > 0 && LineWidth.expanded(source, LineWidth.lineStart(source, start), start, collapsed, false, style.indentWidth) > style.lineWidth;
+			string replacement = collapsed;
+			if (!(wantsSingleLine && sameLine && !exceedsWidth)) {
+				if (!multiline && !exceedsWidth && sameLine) { continue; }
+				replacement = self.renderMultiline(view, spacing, construct, firstLexeme);
+			}
+			if (replacement != view.slice(start, end)) { edits.add(start, end, replacement); }
+		}
+		return edits.apply(source);
+	}
+}
+
+/// Writes a function whose body is empty or one statement on one line.
+///
+/// A function that holds a comment, a directive or string pieces split
+/// across lines keeps its layout, and so does one the line width cannot hold.
+class TrivialFunctionLayout implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public TrivialFunctionLayout(StyleConfig style) { self.style = style; }
+
+	private class bool oneSpace(SourceView view, int start, int end) { return end - start == 1 && view.source[start] == ' '; }
+
+	/// Compacts the trivial functions of the source `view` describes.
+	///
+	/// @returns the changed text, or null when no function changes
+	public string? apply(SourceView view) {
+		if (!self.style.compactTrivialFunctions) { return null; }
+		view.indexConstructs();
+		string source = view.source;
+		TokenSpacing spacing = TokenSpacing(view, false);
+		SourceEdits edits = SourceEdits();
+		for (int callable = 0; callable < view.functionConstructs.length; callable++) {
+			int construct = view.functionConstructs.get(callable);
+			int bodyOpen = view.constructBodies.get(construct);
+			int bodyClose = view.functionBodyCloses.get(callable);
+			int semicolons = 0;
+			bool nested = false;
+			for (int token = bodyOpen + 1; token < bodyClose && !nested; token++) {
+				int spelling = view.tokenSpellings.get(token);
+				nested = spelling == SPELL_OPEN_BRACE || spelling == SPELL_CLOSE_BRACE;
+				if (spelling == SPELL_SEMICOLON) { semicolons++; }
+			}
+			bool emptyBody = bodyClose == bodyOpen + 1;
+			if (nested || (!emptyBody && semicolons != 1)) { continue; }
+			int close = view.constructCloses.get(construct);
+			int startToken = view.stackedDecoratorEnd(view.constructStarts.get(construct), view.constructOpens.get(construct));
+			int firstLexeme = view.tokens.get(startToken);
+			int headerLast = view.tokens.get(close);
+			int openLexeme = view.tokens.get(bodyOpen);
+			int closeLexeme = view.tokens.get(bodyClose);
+			if (spacing.protectedLayout(firstLexeme, closeLexeme)) { continue; }
+			int start = view.tokenStart(startToken);
+			int end = view.tokenEnd(bodyClose);
+			if (self.style.lineWidth == 0) {
+				bool compact = spacing.collapsed(firstLexeme, headerLast) && TrivialFunctionLayout.oneSpace(view, view.tokenEnd(close), view.tokenStart(bodyOpen));
+				if (compact && emptyBody) {
+					compact = closeLexeme == openLexeme + 1;
+				} else if (compact) {
+					int bodyFirst = view.tokens.get(bodyOpen + 1);
+					int bodyLast = view.tokens.get(bodyClose - 1);
+					compact = TrivialFunctionLayout.oneSpace(view, view.tokenEnd(bodyOpen), view.tokenStart(bodyOpen + 1)) && TrivialFunctionLayout.oneSpace(view, view.tokenEnd(bodyClose - 1), view.tokenStart(bodyClose)) && spacing.collapsed(bodyFirst, bodyLast);
+				}
+				if (compact) { continue; }
+			}
+			string header = spacing.collapse(firstLexeme, headerLast);
+			string body = spacing.collapse(openLexeme + 1, closeLexeme - 1);
+			string replacement = body.isEmpty() ? header + " {}" : header + " { " + body + " }";
+			if (self.style.lineWidth > 0 && LineWidth.expanded(source, LineWidth.lineStart(source, start), start, replacement, true, self.style.indentWidth) > self.style.lineWidth) { continue; }
+			if (replacement != view.slice(start, end)) { edits.add(start, end, replacement); }
+		}
+		return edits.apply(source);
+	}
+}

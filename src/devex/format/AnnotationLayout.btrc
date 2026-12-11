@@ -1,0 +1,73 @@
+//! Annotations: each is written canonically, and leading decorators take
+//! lines of their own above a declaration.
+
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./SourceEdits.btrc;
+import ./Spelling.btrc;
+import ./TokenSpacing.btrc;
+
+/// Writes each annotation canonically.
+///
+/// `@gpu(compute, workgroup = [8, 8, 1])` and `@vertex_input(instance)` take
+/// no space before or inside the clause's parentheses and one on each side of
+/// its `=`. Stacked decorators before a declaration each take their own line
+/// above it; an inline annotation is followed by one space.
+class AnnotationLayout implements ILayoutPass {
+	/// Makes the rule; it has no options.
+	public AnnotationLayout() {}
+
+	private void markStacked(SourceView view, Vector<bool> stacked, int start, int limit) {
+		if (start >= limit || view.annotationStartingAt(start) < 0) { return; }
+		for span in view.stackedLeadingDecorators(start, limit) { stacked.set(span, true); }
+	}
+
+	/// Lays out the annotations of the source `view` describes.
+	///
+	/// @returns the changed text, or null when no annotation changes
+	public string? apply(SourceView view) {
+		int count = view.annotationStarts.length;
+		if (count == 0) { return null; }
+		view.indexStatements();
+		Vector<bool> stacked = [];
+		for (int index = 0; index < count; index++) { stacked.push(false); }
+		for (int construct = 0; construct < view.constructKinds.length; construct++) {
+			if (view.constructKinds.get(construct) == CONSTRUCT_SIGNATURE) { self.markStacked(view, stacked, view.constructStarts.get(construct), view.constructOpens.get(construct)); }
+		}
+		for open in view.classBraces { self.markStacked(view, stacked, view.declarationStart(open), open); }
+		for (int statement = 0; statement < view.statementStarts.length; statement++) { self.markStacked(view, stacked, view.statementStarts.get(statement), view.statementEnds.get(statement)); }
+
+		string source = view.source;
+		TokenSpacing spacing = TokenSpacing(view, true);
+		SourceEdits edits = SourceEdits();
+		for (int index = 0; index < count; index++) {
+			int firstToken = view.annotationStarts.get(index);
+			int lastToken = view.annotationEnds.get(index);
+			int firstLexeme = view.tokens.get(firstToken);
+			int lastLexeme = view.tokens.get(lastToken);
+			int start = view.tokenStart(firstToken);
+			int end = view.tokenEnd(lastToken);
+			if (!spacing.protectedLayout(firstLexeme, lastLexeme) && !spacing.collapsed(firstLexeme, lastLexeme)) { edits.add(start, end, spacing.collapse(firstLexeme, lastLexeme)); }
+			if (lastToken + 1 >= view.tokenCount) { continue; }
+			int followingStart = view.tokenStart(lastToken + 1);
+			bool blanks = true;
+			bool lineBreak = false;
+			bool lineBreaksOnly = true;
+			for (int offset = end; offset < followingStart; offset++) {
+				char value = source[offset];
+				if (value == '\n') { lineBreak = true; }
+				if (value != ' ' && value != '\t') { blanks = false; }
+				if (value != ' ' && value != '\t' && value != '\r' && value != '\n') { lineBreaksOnly = false; }
+			}
+			if (stacked.get(index)) {
+				if (lineBreaksOnly && !lineBreak) { edits.add(end, followingStart, "\n"); }
+				continue;
+			}
+			int following = view.tokenSpellings.get(lastToken + 1);
+			bool attaches = following == SPELL_OPEN_PAREN || following == SPELL_SEMICOLON || following == SPELL_COMMA || following == SPELL_CLOSE_BRACKET || following == SPELL_CLOSE_PAREN;
+			bool oneSpace = followingStart - end == 1 && source[end] == ' ';
+			if (!attaches && !oneSpace && blanks) { edits.add(end, followingStart, " "); }
+		}
+		return edits.apply(source);
+	}
+}

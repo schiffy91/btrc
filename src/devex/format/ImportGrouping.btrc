@@ -1,0 +1,127 @@
+//! Import order: `Library` imports first, then user imports and `#include`
+//! lines.
+
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./Spelling.btrc;
+import ./StyleConfig.btrc;
+import ./TextRules.btrc;
+
+/// Recognises the lines that import a module or include a header.
+///
+/// Every member is static.
+class ImportLines {
+	/// Whether the directive token `token` is an `#include`.
+	class bool includeDirective(SourceView view, int token) {
+		int start = view.tokenStart(token);
+		return view.tokenEnd(token) - start >= 8 && Spellings.matches(view.source, start, 8, "#include");
+	}
+}
+
+/// Stable-partitions the leading import header into two groups.
+///
+/// Import order is kept within each group. A header that holds a comment, or
+/// anything else between its first and last import, is left in place:
+/// moving a comment apart from its declaration would lose what it describes.
+class ImportGrouping implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public ImportGrouping(StyleConfig style) { self.style = style; }
+
+	/* The lines `first` to `last` joined, without line feeds at either end. */
+	private class string unit(SourceView view, int first, int last) {
+		StringBuilder builder = StringBuilder();
+		for (int line = first; line <= last; line++) {
+			if (line > first) { builder.appendChar('\n'); }
+			builder.append(view.lineText(line));
+		}
+		string text = builder.toString();
+		int length = text.length;
+		int start = 0;
+		while (start < length && text[start] == '\n') { start++; }
+		int end = length;
+		while (end > start && text[end - 1] == '\n') { end--; }
+		return start == 0 && end == length ? text : text.substring(start, end - start);
+	}
+
+	/// Groups the imports of the source `view` describes.
+	///
+	/// @returns the regrouped text, or null when the header is already
+	/// grouped, has fewer than two imports, or must stay in place
+	public string? apply(SourceView view) {
+		if (!self.style.groupImports) { return null; }
+		Vector<int> firstLines = [];
+		Vector<int> lastLines = [];
+		Vector<bool> standard = [];
+		int depth = 0;
+		for (int token = 0; token < view.tokenCount; token++) {
+			int spelling = view.tokenSpellings.get(token);
+			if (spelling == SPELL_OPEN_BRACE) {
+				depth++;
+			} else if (spelling == SPELL_CLOSE_BRACE && depth > 0) {
+				depth--;
+			}
+			if (depth > 0) { continue; }
+			bool library = false;
+			if (view.tokenKinds.get(token) == LEXEME_PREPROCESSOR) {
+				if (!ImportLines.includeDirective(view, token)) { continue; }
+			} else if (spelling == SPELL_IMPORT) {
+				library = view.spellingAt(token + 1) == SPELL_LIBRARY;
+			} else {
+				continue;
+			}
+			int lexeme = view.tokens.get(token);
+			int firstLine = view.lines.get(lexeme) - 1;
+			int lastLine = view.endLines.get(lexeme) - 1;
+			firstLines.push(firstLine);
+			lastLines.push(lastLine > firstLine ? lastLine : firstLine);
+			standard.push(library);
+		}
+		int count = firstLines.length;
+		if (count < 2) { return null; }
+		int headerFirst = firstLines.get(0);
+		int headerLast = lastLines.get(count - 1);
+		if (headerLast >= view.lineCount) { return null; }
+		Vector<bool> importLine = [];
+		for (int line = headerFirst; line <= headerLast; line++) { importLine.push(false); }
+		for (int index = 0; index < count; index++) {
+			for (int line = firstLines.get(index); line <= lastLines.get(index); line++) {
+				if (line >= headerFirst && line <= headerLast) { importLine.set(line - headerFirst, true); }
+			}
+		}
+		for (int line = headerFirst; line <= headerLast; line++) {
+			if (!importLine.get(line - headerFirst) && !UnicodeWhitespace.blank(view.source, view.lineStarts.get(line), view.lineContentEnds.get(line))) { return null; }
+		}
+		for (int lexeme = 0; lexeme < view.lexemeCount; lexeme++) {
+			int kind = view.kinds.get(lexeme);
+			if (kind != LEXEME_LINE_COMMENT && kind != LEXEME_BLOCK_COMMENT) { continue; }
+			int line = view.lines.get(lexeme);
+			if (line > headerLast + 1) { break; }
+			if (line >= headerFirst + 1) { return null; }
+		}
+
+		StringBuilder builder = StringBuilder();
+		bool wroteStandard = false;
+		for (int pass = 0; pass < 2; pass++) {
+			bool wantStandard = pass == 0;
+			bool wroteAny = false;
+			for (int index = 0; index < count; index++) {
+				if (standard.get(index) != wantStandard) { continue; }
+				if (wroteAny) {
+					builder.appendRepeat('\n', self.style.blankLinesWithinImportGroups + 1);
+				} else if (wroteStandard) {
+					builder.appendRepeat('\n', self.style.blankLinesBetweenImportGroups + 1);
+				}
+				builder.append(ImportGrouping.unit(view, firstLines.get(index), lastLines.get(index)));
+				wroteAny = true;
+			}
+			if (wantStandard) { wroteStandard = wroteAny; }
+		}
+		string replacement = builder.toString();
+		int start = view.lineStarts.get(headerFirst);
+		int end = view.lineContentEnds.get(headerLast);
+		if (replacement == view.slice(start, end)) { return null; }
+		return view.slice(0, start) + replacement + view.slice(end, view.length);
+	}
+}

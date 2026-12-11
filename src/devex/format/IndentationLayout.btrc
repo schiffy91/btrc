@@ -1,0 +1,353 @@
+//! Indentation: every line starts at the depth its braces, continuations and
+//! unbraced bodies give it, and ends without trailing blanks.
+
+import ./ConditionalLayout.btrc;
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./Spelling.btrc;
+import ./StyleConfig.btrc;
+import ./TextRules.btrc;
+import ./TokenSpacing.btrc;
+
+/// Where the indentation walk stands after a line.
+///
+/// Unbraced bodies indent one level past their header. `bodyExtra` is the
+/// extra indentation of the current statement. `headerExtra` is set while the
+/// previous line ended a header (`if (...)`, `else`, `do`). The pending ifs
+/// hold the extra of each unbraced `if` that a later `else` may still bind
+/// to. The pending dos hold, for each `do` whose closing `while` is still to
+/// come, its extra and how many ifs were pending at the `do`: the ifs opened
+/// inside its body close with it. Each brace opens a frame that saves these
+/// and starts again with none.
+class IndentState {
+	/// How many braces are open.
+	public int braceDepth = 0;
+	/// How many parentheses and brackets are open.
+	public int parenDepth = 0;
+	/// The extra indentation of the current statement.
+	public int bodyExtra = 0;
+	/// The extra a body takes after the header the previous line ended, or -1.
+	public int headerExtra = -1;
+	/// The last token before the current line, or -1.
+	public int previousToken = -1;
+	/// The first token of the line that held `previousToken`, or -1.
+	public int previousFirst = -1;
+	/// The extras of every open brace frame, added up.
+	public int outerExtra = 0;
+	private Vector<int> ifs = [];
+	private int ifsBase = 0;
+	private Vector<int> dos = [];
+	private int dosBase = 0;
+	private Vector<int> frames = [];
+
+	/// Makes the state at the start of a source.
+	public IndentState() {}
+
+	/// A copy the walk may change without changing this state.
+	public IndentState copy() {
+		IndentState other = IndentState();
+		other.braceDepth = self.braceDepth;
+		other.parenDepth = self.parenDepth;
+		other.bodyExtra = self.bodyExtra;
+		other.headerExtra = self.headerExtra;
+		other.previousToken = self.previousToken;
+		other.previousFirst = self.previousFirst;
+		other.outerExtra = self.outerExtra;
+		other.ifs = self.ifs.copy();
+		other.ifsBase = self.ifsBase;
+		other.dos = self.dos.copy();
+		other.dosBase = self.dosBase;
+		other.frames = self.frames.copy();
+		return other;
+	}
+
+	/// Whether an unbraced `if` of this frame may still take an `else`.
+	public bool hasPendingIf() { return self.ifs.length > self.ifsBase; }
+
+	/// Records an unbraced `if` whose statement has extra indentation `extra`.
+	public void pushIf(int extra) { self.ifs.push(extra); }
+
+	/// Takes the nearest pending `if` and returns its extra indentation.
+	public int popIf() { return self.ifs.pop(); }
+
+	/// Forgets every pending `if` of this frame.
+	public void clearIfs() { self.keepIfs(0); }
+
+	private void keepIfs(int count) {
+		while (self.ifs.length > self.ifsBase + count) { self.ifs.pop(); }
+	}
+
+	/// Whether a `do` of this frame still waits for its `while`.
+	public bool hasPendingDo() { return self.dos.length > self.dosBase; }
+
+	/// Records a `do` whose statement has extra indentation `extra`.
+	public void pushDo(int extra) {
+		self.dos.push(extra);
+		self.dos.push(self.ifs.length - self.ifsBase);
+	}
+
+	/// Closes the nearest pending `do`: the ifs opened inside its body are
+	/// forgotten.
+	///
+	/// @returns the extra indentation of the `do`
+	public int popDo() {
+		int openIfs = self.dos.pop();
+		int extra = self.dos.pop();
+		self.keepIfs(openIfs);
+		return extra;
+	}
+
+	/// Opens a brace frame.
+	///
+	/// @param frameExtra the extra indentation the frame's lines take
+	public void openBrace(int frameExtra) {
+		self.braceDepth++;
+		self.frames.push(frameExtra);
+		self.frames.push(self.bodyExtra);
+		self.frames.push(self.ifsBase);
+		self.frames.push(self.dosBase);
+		self.outerExtra += frameExtra;
+		self.bodyExtra = 0;
+		self.ifsBase = self.ifs.length;
+		self.dosBase = self.dos.length;
+	}
+
+	/// Closes the innermost brace frame, if one is open.
+	///
+	/// @param lineExtra the current line's extra indentation
+	/// @returns the line's extra indentation from here on: the closed frame's
+	/// own extra, or `lineExtra` when no frame was open
+	public int closeBrace(int lineExtra) {
+		if (self.braceDepth > 0) { self.braceDepth--; }
+		if (self.frames.length == 0) { return lineExtra; }
+		while (self.ifs.length > self.ifsBase) { self.ifs.pop(); }
+		while (self.dos.length > self.dosBase) { self.dos.pop(); }
+		self.dosBase = self.frames.pop();
+		self.ifsBase = self.frames.pop();
+		self.bodyExtra = self.frames.pop();
+		int frameExtra = self.frames.pop();
+		self.outerExtra -= frameExtra;
+		return frameExtra;
+	}
+}
+
+/// Indents every line and removes trailing blanks.
+///
+/// Lines inside a string, a block comment or a directive that started on an
+/// earlier line, and lines of a conditional region that is kept verbatim,
+/// stay as written.
+class IndentationLayout implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public IndentationLayout(StyleConfig style) { self.style = style; }
+
+	/* The first token on line `number`, or -1. */
+	private class int firstToken(SourceView view, int number) { return number < view.lineFirstTokens.length ? view.lineFirstTokens.get(number) : -1; }
+
+	private bool startsWithContinuation(SourceView view, TokenSpacing spacing, int first, int previous) {
+		if (first < 0) { return false; }
+		int spelling = view.tokenSpellings.get(first);
+		if (!Spellings.leadsContinuation(spelling)) { return false; }
+		if (Spellings.ambiguousPrefix(spelling)) { return !spacing.prefixOperatorAfter(previous < 0 ? -1 : view.tokens.get(previous)); }
+		return true;
+	}
+
+	/* A line continuing the string-literal pieces the previous line ended
+	 * with. A quoted import may omit its ';', so the path a previous import
+	 * line ends with is never a piece the next line continues. */
+	private bool continuesAdjacentStrings(SourceView view, int first, int previous, int previousFirst) {
+		if (first < 0 || previous < 0 || view.tokenKinds.get(previous) != LEXEME_STRING) { return false; }
+		int kind = view.tokenKinds.get(first);
+		if (kind != LEXEME_STRING && kind != LEXEME_WORD) { return false; }
+		return !(previousFirst >= 0 && view.tokenSpellings.get(previousFirst) == SPELL_IMPORT);
+	}
+
+	/* The line as it should be written, or null when it already is. */
+	private string? indented(SourceView view, int line, int level) {
+		string source = view.source;
+		int start = view.lineStarts.get(line);
+		int end = view.lineContentEnds.get(line);
+		int contentStart = start;
+		while (contentStart < end && (source[contentStart] == ' ' || source[contentStart] == '\t')) { contentStart++; }
+		int contentEnd = end;
+		while (contentEnd > contentStart && (source[contentEnd - 1] == ' ' || source[contentEnd - 1] == '\t')) { contentEnd--; }
+		bool tabs = self.style.indentStyle == INDENT_TABS;
+		int width = level <= 0 ? 0 : (tabs ? level : level * self.style.indentWidth);
+		bool same = contentEnd == end && contentStart - start == width;
+		char fill = tabs ? '\t' : ' ';
+		for (int index = start; same && index < contentStart; index++) { same = source[index] == fill; }
+		if (same) { return null; }
+		return self.style.indentation(level) + source.substring(contentStart, contentEnd - contentStart);
+	}
+
+	/// Indents the source `view` describes.
+	///
+	/// @returns the indented text, or null when every line is already right
+	public string? apply(SourceView view) {
+		string source = view.source;
+		Vector<bool> protectedLines = view.protectedLineStarts();
+		TokenSpacing spacing = TokenSpacing(view, false);
+		ConditionalLayout conditionals = ConditionalLayout(view);
+
+		/* A wrapped type header: every line after the keyword's continues it,
+		 * except one that opens the body, and the body nests one level in
+		 * from the keyword's line however the header wraps. */
+		Vector<int> headerContinuations = [];
+		Vector<bool> typeBodyBraces = [];
+		Vector<int> headers = view.typeHeaders();
+		if (headers.length > 0) {
+			for (int line = 0; line <= view.lastLexemeLine + 1; line++) { headerContinuations.push(-1); }
+			for (int token = 0; token < view.tokenCount; token++) { typeBodyBraces.push(false); }
+			for (int index = 0; index < headers.length; index += 2) {
+				int headerStart = headers.get(index);
+				int headerEnd = headers.get(index + 1);
+				typeBodyBraces.set(headerEnd, true);
+				int headerLine = view.tokenLines.get(headerStart);
+				for (int token = headerStart; token <= headerEnd; token++) {
+					int line = view.tokenLines.get(token);
+					if (line != headerLine && headerContinuations.get(line) < 0) { headerContinuations.set(line, token != headerEnd ? 1 : 0); }
+				}
+			}
+		}
+
+		IndentState state = IndentState();
+		Vector<IndentState> saved = [];
+		/* The output is built from the first line that changes; a source
+		 * with a carriage return is always rebuilt, since its lines are
+		 * joined with plain line feeds. */
+		StringBuilder? output = null;
+		if (source.indexOf("\r") >= 0) { output = StringBuilder(); }
+		int lineCount = view.lineCount;
+		for (int line = 0; line < lineCount; line++) {
+			int number = line + 1;
+			int first = IndentationLayout.firstToken(view, number);
+			int last = first < 0 ? -1 : view.lineLastTokens.get(number);
+			int lineExtra = 0;
+			int mark = conditionals.mark(number);
+			if (mark == MARK_BRANCH && saved.length > 0) { state = saved.get(saved.length - 1).copy(); }
+			string? rendered = null;
+			bool walk = true;
+			int lineStart = view.lineStarts.get(line);
+			int lineEnd = view.lineContentEnds.get(line);
+			if (conditionals.skipped(number)) {
+				walk = false;
+			} else if ((number < protectedLines.length && protectedLines.get(number)) || conditionals.verbatim(number)) {
+				walk = true;
+			} else if (UnicodeWhitespace.blank(source, lineStart, lineEnd)) {
+				if (lineEnd > lineStart) { rendered = ""; }
+			} else {
+				int firstSpelling = first < 0 ? SPELL_OTHER : view.tokenSpellings.get(first);
+				int level = 0;
+				if (first < 0 || view.tokenKinds.get(first) != LEXEME_PREPROCESSOR) {
+					int previous = state.previousToken;
+					bool closesGroup = firstSpelling == SPELL_CLOSE_PAREN || firstSpelling == SPELL_CLOSE_BRACKET;
+					bool continued = (state.parenDepth > 0 && !closesGroup) || self.startsWithContinuation(view, spacing, first, previous) || (previous >= 0 && Spellings.trailsContinuation(view.tokenSpellings.get(previous))) || self.continuesAdjacentStrings(view, first, previous, state.previousFirst);
+					bool followsLabel = previous >= 0 && view.labelColons.get(previous);
+					bool startsLabel = first >= 0 && first + 1 < view.tokenCount && view.labelColons.get(first + 1);
+					if (followsLabel || startsLabel) { continued = false; }
+					if (number < headerContinuations.length && headerContinuations.get(number) >= 0) { continued = headerContinuations.get(number) == 1; }
+					if (continued || firstSpelling == SPELL_CLOSE_BRACE || (state.parenDepth > 0 && closesGroup)) {
+						/* A closing ')' or ']' line stays with its statement. */
+					} else if (state.headerExtra >= 0) {
+						state.bodyExtra = state.headerExtra + (firstSpelling == SPELL_OPEN_BRACE ? 0 : 1);
+					} else if (followsLabel) {
+						/* The statement a label names keeps the label's depth. */
+					} else if (firstSpelling == SPELL_ELSE) {
+						/* The nearest if still open for an else. */
+						if (state.hasPendingIf()) { state.bodyExtra = state.popIf(); }
+					} else if (firstSpelling == SPELL_WHILE && state.hasPendingDo()) {
+						/* A do-while's closing `while` aligns with its `do`;
+						 * the ifs enclosing that do stay open for an else. */
+						state.bodyExtra = state.popDo();
+					} else {
+						state.bodyExtra = 0;
+						state.clearIfs();
+					}
+					level = state.braceDepth - (firstSpelling == SPELL_CLOSE_BRACE ? 1 : 0) + state.outerExtra;
+					if (firstSpelling != SPELL_CLOSE_BRACE) { level += state.bodyExtra; }
+					if (continued) { level++; }
+					/* A header or '{' on a continuation line outside any
+					 * parentheses (after `case X:`, a lambda after `=`)
+					 * nests its body past the continuation; inside
+					 * parentheses every body line is already continued. */
+					if (continued && state.parenDepth == 0) { lineExtra++; }
+				}
+				rendered = self.indented(view, line, level);
+			}
+
+			if (output == null && rendered != null) {
+				output = StringBuilder();
+				output.append(source.substring(0, lineStart));
+			} else if (output != null && line > 0) {
+				output.appendChar('\n');
+			}
+			if (output != null) { output.append(rendered != null ? rendered : source.substring(lineStart, lineEnd - lineStart)); }
+			if (!walk) { continue; }
+
+			lineExtra += state.bodyExtra;
+			for (int token = first; first >= 0 && token <= last; token++) {
+				int kind = view.tokenKinds.get(token);
+				int spelling = view.tokenSpellings.get(token);
+				if (kind == LEXEME_WORD) {
+					if (spelling == SPELL_DO) {
+						state.pushDo(lineExtra);
+					} else if (token == first) {
+						/* A line-first else or while was bound above. */
+					} else if (spelling == SPELL_ELSE && state.hasPendingIf()) {
+						state.popIf();
+					} else if (spelling == SPELL_WHILE && state.hasPendingDo()) {
+						/* A while right after a statement closes the open do. */
+						int before = view.tokenSpellings.get(token - 1);
+						if (before == SPELL_SEMICOLON || before == SPELL_CLOSE_BRACE) { state.popDo(); }
+					}
+					continue;
+				}
+				if (kind != LEXEME_SYMBOL) { continue; }
+				if (spelling == SPELL_OPEN_BRACE) {
+					/* A type body nests past its header's first line, not
+					 * past the continuation line its '{' may close the
+					 * header on. */
+					bool typeBody = typeBodyBraces.length > 0 && typeBodyBraces.get(token);
+					state.openBrace(typeBody ? state.bodyExtra : lineExtra);
+					lineExtra = 0;
+				} else if (spelling == SPELL_CLOSE_BRACE) {
+					lineExtra = state.closeBrace(lineExtra);
+				} else if (spelling == SPELL_OPEN_PAREN || spelling == SPELL_OPEN_BRACKET) {
+					state.parenDepth++;
+				} else if (spelling == SPELL_CLOSE_PAREN || spelling == SPELL_CLOSE_BRACKET) {
+					if (state.parenDepth > 0) { state.parenDepth--; }
+					/* An if may take an else from its condition's ')' on,
+					 * so a body on the header's line, or a braced one,
+					 * keeps it open. */
+					if (spelling == SPELL_CLOSE_PAREN && view.endsBodyHeader(token) && view.tokenSpellings.get(view.pairs.get(token) - 1) == SPELL_IF) { state.pushIf(lineExtra); }
+				}
+			}
+			if (first >= 0 && view.tokenKinds.get(first) != LEXEME_PREPROCESSOR) { state.headerExtra = view.endsBodyHeader(last) ? lineExtra : -1; }
+			/* A conditional directive line is transparent: a statement
+			 * continued across one still continues from the line before it. */
+			if (first >= 0 && !ConditionalLayout.conditional(view, first)) {
+				state.previousToken = last;
+				state.previousFirst = first;
+			}
+			if (mark == MARK_OPEN) {
+				saved.push(state.copy());
+			} else if (mark == MARK_CLOSE && saved.length > 0) {
+				saved.pop();
+			}
+		}
+
+		if (output == null) { return null; }
+		string result = output.toString();
+		int length = result.length;
+		bool finalNewline = view.length > 0 && source[view.length - 1] == '\n';
+		if (finalNewline && (length == 0 || result[length - 1] != '\n')) {
+			result = result + "\n";
+		} else if (!finalNewline) {
+			int end = length;
+			while (end > 0 && result[end - 1] == '\n') { end--; }
+			if (end < length) { result = result.substring(0, end); }
+		}
+		return result == source ? null : result;
+	}
+}

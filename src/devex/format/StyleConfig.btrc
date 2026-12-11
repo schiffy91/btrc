@@ -1,0 +1,73 @@
+//! The layout policy `btrc-format` applies, one field per command-line option.
+
+/// How an indentation level is written.
+enum IndentStyle {
+	INDENT_TABS,
+	INDENT_SPACES
+};
+
+/// Where the opening parenthesis of a multiline construct goes.
+enum OpeningParen {
+	OPENING_PAREN_SAME_LINE,
+	OPENING_PAREN_NEXT_LINE
+};
+
+/// Where the closing parenthesis of a multiline construct goes.
+enum ClosingParen {
+	CLOSING_PAREN_OWN_LINE,
+	CLOSING_PAREN_SAME_LINE
+};
+
+/// Complete BTRC layout policy.
+///
+/// A zero `lineWidth` means unlimited width; the other integer fields are
+/// exact whitespace counts. The fields start at the default style.
+class StyleConfig {
+	/// Whether a level is one tab or `indentWidth` spaces.
+	public IndentStyle indentStyle = INDENT_TABS;
+	/// The columns one level takes; with tabs, only where a tab is measured.
+	public int indentWidth = 4;
+	/// The widest line to produce, or 0 for no limit.
+	public int lineWidth = 0;
+	/// Collapse function and method signatures when width permits.
+	public bool singleLineSignatures = true;
+	/// Collapse control conditions when width permits.
+	public bool singleLineConditions = true;
+	/// Collapse ordinary statements when width permits.
+	public bool singleLineStatements = true;
+	/// Also collapse explicitly multiline collection and table literals.
+	public bool singleLineData = false;
+	/// Where a multiline construct's `(` goes.
+	public OpeningParen openingParen = OPENING_PAREN_SAME_LINE;
+	/// Where a multiline construct's `)` goes.
+	public ClosingParen multilineClosingParen = CLOSING_PAREN_OWN_LINE;
+	/// Write a function whose body is at most one statement on one line.
+	public bool compactTrivialFunctions = true;
+	/// Blank lines between two functions of one scope.
+	public int blankLinesBetweenFunctions = 1;
+	/// Blank lines between two fields of one type.
+	public int blankLinesBetweenFields = 0;
+	/// Blank lines after a type body's `{`.
+	public int blankLinesAfterClassOpening = 0;
+	/// Blank lines before a type body's `}`.
+	public int blankLinesBeforeClassClosing = 0;
+	/// Put `Library` imports before user imports and `#include` lines.
+	public bool groupImports = true;
+	/// Blank lines between the two import groups.
+	public int blankLinesBetweenImportGroups = 1;
+	/// Blank lines between two imports of one group.
+	public int blankLinesWithinImportGroups = 0;
+
+	/// Makes the default style.
+	public StyleConfig() {}
+
+	/// The whitespace that indents a line by `level` levels.
+	///
+	/// @param level the nesting depth; 0 or less gives no indentation
+	/// @returns `level` tabs, or `level * indentWidth` spaces
+	public string indentation(int level) {
+		if (level <= 0) { return ""; }
+		if (self.indentStyle == INDENT_TABS) { return Strings.repeat("\t", level); }
+		return Strings.repeat(" ", self.indentWidth * level);
+	}
+}

@@ -1,0 +1,308 @@
+//! Blank lines: how many separate imports, functions, fields and the ends of
+//! a type body.
+
+import ./ImportGrouping.btrc;
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./Spelling.btrc;
+import ./StableOrder.btrc;
+import ./StyleConfig.btrc;
+import ./TextRules.btrc;
+
+/// The blank-line counts wanted between pairs of lines of one source.
+///
+/// A gap names two lines, counted from 0, and how many blank lines belong
+/// between them. A later gap for the same two lines replaces an earlier one.
+class LineGaps implements IOrdering {
+	private Vector<int> lefts = [];
+	private Vector<int> rights = [];
+	private Vector<int> counts = [];
+
+	/// Makes an empty set.
+	public LineGaps() {}
+
+	/// How many gaps were added, replaced ones included.
+	public int size() { return self.lefts.length; }
+
+	/// The upper line of gap `index`.
+	public int left(int index) { return self.lefts.get(index); }
+
+	/// The lower line of gap `index`.
+	public int right(int index) { return self.rights.get(index); }
+
+	/// The blank lines gap `index` wants.
+	public int count(int index) { return self.counts.get(index); }
+
+	/// Wants `count` blank lines between lines `left` and `right`.
+	public void add(int left, int right, int count) {
+		self.lefts.push(left);
+		self.rights.push(right);
+		self.counts.push(count);
+	}
+
+	/// Moves the lower end of gap `index` to line `right`.
+	public void moveRight(int index, int right) { self.rights.set(index, right); }
+
+	/// Whether gap `left` is applied before gap `right`: the one lower in
+	/// the source goes first.
+	public bool before(int left, int right) {
+		int leftLine = self.lefts.get(left);
+		int rightLine = self.lefts.get(right);
+		if (leftLine != rightLine) { return leftLine > rightLine; }
+		return self.rights.get(left) > self.rights.get(right);
+	}
+
+	/// The gaps to apply, from the end of the source toward its start.
+	///
+	/// @returns gap indexes; of several gaps for the same two lines only
+	/// the one added last
+	public Vector<int> settled() {
+		Vector<int> order = StableOrder.of(self.lefts.length, self);
+		Vector<int> result = [];
+		for (int position = 0; position < order.length; position++) {
+			int index = order.get(position);
+			bool replaced = false;
+			if (position + 1 < order.length) {
+				int next = order.get(position + 1);
+				replaced = self.lefts.get(next) == self.lefts.get(index) && self.rights.get(next) == self.rights.get(index);
+			}
+			if (!replaced) { result.push(index); }
+		}
+		return result;
+	}
+}
+
+/// Orders the functions of a source by enclosing brace, then by position.
+class FunctionsByScope implements IOrdering {
+	private SourceView view;
+
+	/// Makes the ordering for the functions `view` has indexed.
+	public FunctionsByScope(SourceView view) { self.view = view; }
+
+	/// Whether function `left` comes before function `right`.
+	public bool before(int left, int right) {
+		int leftParent = self.view.functionParents.get(left);
+		int rightParent = self.view.functionParents.get(right);
+		if (leftParent != rightParent) { return leftParent < rightParent; }
+		return self.view.constructStarts.get(self.view.functionConstructs.get(left)) < self.view.constructStarts.get(self.view.functionConstructs.get(right));
+	}
+}
+
+/// Sets the number of blank lines between declarations.
+///
+/// Only runs of blank lines change: a gap whose two lines have anything else
+/// between them is left alone. A `///` block stays on the declaration below
+/// it, and spacing between two declarations is measured above the block.
+class BlankLineLayout implements ILayoutPass {
+	private StyleConfig style;
+
+	/// Makes the rule for one style.
+	public BlankLineLayout(StyleConfig style) { self.style = style; }
+
+	private void collectImportGaps(SourceView view, LineGaps gaps) {
+		int depth = 0;
+		int previousLine = -1;
+		bool previousStandard = false;
+		for (int token = 0; token < view.tokenCount; token++) {
+			int spelling = view.tokenSpellings.get(token);
+			if (spelling == SPELL_OPEN_BRACE) {
+				depth++;
+			} else if (spelling == SPELL_CLOSE_BRACE && depth > 0) {
+				depth--;
+			}
+			if (depth > 0) { continue; }
+			bool standard = false;
+			if (view.tokenKinds.get(token) == LEXEME_PREPROCESSOR) {
+				if (!ImportLines.includeDirective(view, token)) { continue; }
+			} else if (spelling == SPELL_IMPORT) {
+				standard = view.spellingAt(token + 1) == SPELL_LIBRARY;
+			} else {
+				continue;
+			}
+			int line = view.tokenLines.get(token) - 1;
+			if (previousLine == line) { continue; }
+			if (previousLine >= 0) { gaps.add(previousLine, line, standard == previousStandard ? self.style.blankLinesWithinImportGroups : self.style.blankLinesBetweenImportGroups); }
+			previousLine = line;
+			previousStandard = standard;
+		}
+	}
+
+	private void collectFunctionGaps(SourceView view, LineGaps gaps) {
+		int count = view.functionConstructs.length;
+		if (count < 2) { return; }
+		Vector<int> order = StableOrder.of(count, FunctionsByScope(view));
+		for (int position = 0; position + 1 < count; position++) {
+			int left = order.get(position);
+			int right = order.get(position + 1);
+			if (view.functionParents.get(left) != view.functionParents.get(right)) { continue; }
+			int leftLine = view.tokenLines.get(view.functionBodyCloses.get(left)) - 1;
+			int rightLine = view.tokenLines.get(view.constructStarts.get(view.functionConstructs.get(right))) - 1;
+			gaps.add(leftLine, rightLine, self.style.blankLinesBetweenFunctions);
+		}
+	}
+
+	private void collectClassGaps(SourceView view, LineGaps gaps) {
+		for open in view.classBraces {
+			int close = view.pairs.get(open);
+			if (close < 0) { continue; }
+			int openLine = view.tokenLines.get(open);
+			int closeLine = view.tokenLines.get(close);
+			for (int token = open + 1; token < close; token++) {
+				if (view.tokenLines.get(token) > openLine) {
+					gaps.add(openLine - 1, view.tokenLines.get(token) - 1, self.style.blankLinesAfterClassOpening);
+					break;
+				}
+			}
+			for (int token = close - 1; token > open; token--) {
+				if (view.tokenLines.get(token) < closeLine) {
+					gaps.add(view.tokenLines.get(token) - 1, closeLine - 1, self.style.blankLinesBeforeClassClosing);
+					break;
+				}
+			}
+		}
+	}
+
+	private void collectFieldGaps(SourceView view, LineGaps gaps) {
+		for open in view.classBraces {
+			int close = view.pairs.get(open);
+			if (close < 0) { continue; }
+			int nested = 0;
+			int previousField = -1;
+			for (int token = open + 1; token < close; token++) {
+				int spelling = view.tokenSpellings.get(token);
+				if (spelling == SPELL_OPEN_BRACE) {
+					nested++;
+				} else if (spelling == SPELL_CLOSE_BRACE) {
+					if (nested > 0) { nested--; }
+				} else if (spelling == SPELL_SEMICOLON && nested == 0 && !view.signatureSemicolons.get(token)) {
+					if (previousField >= 0) { gaps.add(view.tokenLines.get(previousField) - 1, view.tokenLines.get(token) - 1, self.style.blankLinesBetweenFields); }
+					previousField = token;
+				}
+			}
+		}
+	}
+
+	/* Keep each `///` block on the declaration below it. A run of
+	 * standalone `///` lines belongs to the next line of code: no blank line
+	 * may part them, and a gap that ends at that declaration ends at the
+	 * block's first line instead. */
+	private void attachDocBlocks(SourceView view, LineGaps gaps) {
+		int lineTotal = (view.lineCount > view.lastLexemeLine ? view.lineCount : view.lastLexemeLine) + 2;
+		Vector<int> firstOnLine = [];
+		for (int line = 0; line < lineTotal; line++) { firstOnLine.push(-1); }
+		bool anyDoc = false;
+		for (int lexeme = 0; lexeme < view.lexemeCount; lexeme++) {
+			int kind = view.kinds.get(lexeme);
+			if (kind == LEXEME_WHITESPACE || kind == LEXEME_NEWLINE) { continue; }
+			int line = view.lines.get(lexeme) - 1;
+			if (firstOnLine.get(line) >= 0) { continue; }
+			firstOnLine.set(line, lexeme);
+			if (BlankLineLayout.docComment(view, lexeme)) { anyDoc = true; }
+		}
+		if (!anyDoc) { return; }
+		Vector<int> blockStart = [];
+		for (int line = 0; line < lineTotal; line++) { blockStart.push(-1); }
+		int existing = gaps.size();
+		for (int line = 0; line < lineTotal; line++) {
+			if (!BlankLineLayout.docLine(view, firstOnLine, line) || (line > 0 && BlankLineLayout.docLine(view, firstOnLine, line - 1))) { continue; }
+			int last = line;
+			while (last + 1 < lineTotal && BlankLineLayout.docLine(view, firstOnLine, last + 1)) { last++; }
+			int declaration = last + 1;
+			while (declaration < view.lineCount && UnicodeWhitespace.blank(view.source, view.lineStarts.get(declaration), view.lineContentEnds.get(declaration))) { declaration++; }
+			if (declaration >= lineTotal) { continue; }
+			int first = firstOnLine.get(declaration);
+			if (first < 0 || view.kinds.get(first) == LEXEME_LINE_COMMENT || view.kinds.get(first) == LEXEME_BLOCK_COMMENT) { continue; }
+			gaps.add(last, declaration, 0);
+			blockStart.set(declaration, line);
+		}
+		for (int index = 0; index < existing; index++) {
+			int right = gaps.right(index);
+			int start = right < lineTotal ? blockStart.get(right) : -1;
+			if (start >= 0 && gaps.left(index) < start) { gaps.moveRight(index, start); }
+		}
+	}
+
+	private class bool docComment(SourceView view, int lexeme) {
+		if (view.kinds.get(lexeme) != LEXEME_LINE_COMMENT) { return false; }
+		int start = view.starts.get(lexeme);
+		int length = view.starts.get(lexeme + 1) - start;
+		string source = view.source;
+		return length >= 3 && source[start + 2] == '/' && !(length >= 4 && source[start + 3] == '/');
+	}
+
+	private class bool docLine(SourceView view, Vector<int> firstOnLine, int line) {
+		int lexeme = firstOnLine.get(line);
+		return lexeme >= 0 && BlankLineLayout.docComment(view, lexeme);
+	}
+
+	/* The text of entry `entry` of the working line list: an original line
+	 * of the source, or an inserted empty line. */
+	private class bool blankEntry(SourceView view, int entry) { return entry < 0 || UnicodeWhitespace.blank(view.source, view.lineStarts.get(entry), view.lineContentEnds.get(entry)); }
+
+	private class bool emptyEntry(SourceView view, int entry) { return entry < 0 || view.lineStarts.get(entry) == view.lineContentEnds.get(entry); }
+
+	/// Sets the blank lines of the source `view` describes.
+	///
+	/// @returns the changed text, or null when every gap is already right
+	public string? apply(SourceView view) {
+		view.indexConstructs();
+		LineGaps gaps = LineGaps();
+		self.collectImportGaps(view, gaps);
+		self.collectFunctionGaps(view, gaps);
+		self.collectClassGaps(view, gaps);
+		self.collectFieldGaps(view, gaps);
+		self.attachDocBlocks(view, gaps);
+
+		string source = view.source;
+		int lineCount = view.lineCount;
+		/* Most sources need no change: then every gap already holds exactly
+		 * its count of empty lines, whatever order the gaps are taken in. */
+		bool settled = source.indexOf("\r") < 0;
+		for (int index = 0; settled && index < gaps.size(); index++) {
+			int left = gaps.left(index);
+			int right = gaps.right(index);
+			if (right <= left) { continue; }
+			bool blank = true;
+			bool empty = true;
+			for (int line = left + 1; blank && line < right; line++) {
+				blank = line < lineCount && BlankLineLayout.blankEntry(view, line);
+				empty = empty && blank && BlankLineLayout.emptyEntry(view, line);
+			}
+			if (blank && (!empty || right - left - 1 != gaps.count(index))) { settled = false; }
+		}
+		if (settled) { return null; }
+
+		Vector<int> lines = [];
+		for (int line = 0; line < lineCount; line++) { lines.push(line); }
+		for index in gaps.settled() {
+			int left = gaps.left(index);
+			int right = gaps.right(index);
+			if (right <= left || right > lines.length) { continue; }
+			bool blank = true;
+			for (int line = left + 1; blank && line < right; line++) { blank = BlankLineLayout.blankEntry(view, lines.get(line)); }
+			if (!blank) { continue; }
+			Vector<int> next = [];
+			for (int line = 0; line <= left; line++) { next.push(lines.get(line)); }
+			for (int added = 0; added < gaps.count(index); added++) { next.push(-1); }
+			for (int line = right; line < lines.length; line++) { next.push(lines.get(line)); }
+			lines = next;
+		}
+		StringBuilder builder = StringBuilder();
+		for (int line = 0; line < lines.length; line++) {
+			if (line > 0) { builder.appendChar('\n'); }
+			int entry = lines.get(line);
+			if (entry >= 0) { builder.append(view.lineText(entry)); }
+		}
+		string rendered = builder.toString();
+		int length = rendered.length;
+		bool finalNewline = view.length > 0 && source[view.length - 1] == '\n';
+		if (finalNewline && (length == 0 || rendered[length - 1] != '\n')) {
+			rendered = rendered + "\n";
+		} else if (!finalNewline) {
+			int end = length;
+			while (end > 0 && rendered[end - 1] == '\n') { end--; }
+			if (end < length) { rendered = rendered.substring(0, end); }
+		}
+		return rendered == source ? null : rendered;
+	}
+}
