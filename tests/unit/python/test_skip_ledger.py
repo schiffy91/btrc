@@ -712,6 +712,7 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "target-abi-msvc-runner-bound",
         "target-abi-stage25-host-lane",
         "target-abi-linux-aarch64-sysroot",
+        "webgpu-browser-bound",
     }
     for rule_id in (
         "pugixml-sdk",
