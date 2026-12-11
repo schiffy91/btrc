@@ -793,6 +793,20 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("pop", "void", "method", (), "Pops the innermost reactive observer from the tracking stack."),
         BuiltinMemberSpec("track", "void", "method", (("IReactiveSource", "source"),), "Records a read dependency from the active observer to `source`."),
     )),
+    ("CharacterProperties", (
+        BuiltinMemberSpec("bidiClass", "BidiClass", "method", (("int", "cp"),), "The bidirectional class of a code point."),
+        BuiltinMemberSpec("joiningType", "JoiningType", "method", (("int", "cp"),), "The joining type of a code point; most characters do not join."),
+        BuiltinMemberSpec("markKind", "MarkKind", "method", (("int", "cp"),), "Whether a code point is a combining mark (General_Category Mn, Mc or Me), and which kind."),
+        BuiltinMemberSpec("isDefaultIgnorable", "bool", "method", (("int", "cp"),), "Whether a code point is Default_Ignorable_Code_Point: drawn with no ink and no advance when a font has no glyph for it."),
+        BuiltinMemberSpec("isEmojiPresentation", "bool", "method", (("int", "cp"),), "Whether a code point has Emoji_Presentation, so it prefers a color emoji face."),
+        BuiltinMemberSpec("isExtendedPictographic", "bool", "method", (("int", "cp"),), "Whether a code point is Extended_Pictographic."),
+        BuiltinMemberSpec("script", "int", "method", (("int", "cp"),), "The script of a code point as an index: 0 is Common, 1 is Inherited and 2 is Unknown."),
+        BuiltinMemberSpec("openTypeScript", "long long", "method", (("int", "script"),), "The OpenType script tag of a script index; DFLT for Common, Inherited and Unknown."),
+        BuiltinMemberSpec("legacyOpenTypeScript", "long long", "method", (("int", "script"),), "The older OpenType script tag a font may use instead, or 0 when the script has one tag."),
+        BuiltinMemberSpec("mirror", "int", "method", (("int", "cp"),), "The Bidi_Mirroring_Glyph of a code point, or the code point itself."),
+        BuiltinMemberSpec("bracketPair", "int", "method", (("int", "cp"),), "The Bidi_Paired_Bracket of a code point, or -1 when it is not a paired bracket."),
+        BuiltinMemberSpec("isOpeningBracket", "bool", "method", (("int", "cp"),), "Whether a code point is an opening paired bracket (Bidi_Paired_Bracket_Type Open)."),
+    )),
     ("Glob", (
         BuiltinMemberSpec("matches", "bool", "method", (("string", "pattern"), ("string", "text"),), "Whether `text` matches `pattern` from start to end."),
         BuiltinMemberSpec("anyMatches", "bool", "method", (("Vector<string>", "patterns"), ("string", "text"),), "Whether `text` matches at least one of several patterns."),
@@ -1888,9 +1902,13 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("DefaultTextFont", (
         BuiltinMemberSpec("invalidate", "void", "method", (), "Discards cached Linux font choices before resolving the next face."),
         BuiltinMemberSpec("path", "string", "method", (("bool", "bold"), ("double", "logicalSize"),), "Resolves the file path of the default text face for the requested use."),
+        BuiltinMemberSpec("fallback", "InstalledFont?", "method", (("Vector<int>", "scalars"), ("bool", "bold"), ("bool", "color"),), "Finds an installed face for characters the default face lacks, following the desktop's sans-serif family order, as fontconfig does."),
     )),
     ("SystemTextABI", (
         BuiltinMemberSpec("install", "void", "method", (), "Registers the Linux system font operations used by native text layout."),
+    )),
+    ("SystemPaintedGlyph", (
+        BuiltinMemberSpec("colored", "SystemPaintedGlyph", "method", (("ColorGlyphImage", "image"), ("int", "x"), ("int", "y"),), "Places a color glyph image at the supplied ink-run offset."),
     )),
     ("GUIRaster", (
         BuiltinMemberSpec("glyph", "unsigned long long", "method", (("int", "codepoint"),), "One byte per glyph row, top row in the low byte; bit zero is leftmost."),

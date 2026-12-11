@@ -3102,6 +3102,51 @@ name = "value"
 doc = "The 6-bit value of one alphabet character."
 
 [[members]]
+type = "Bidi"
+name = "analyze"
+doc = "Resolves the embedding levels of one paragraph of UTF-8 text."
+
+[[members]]
+type = "Bidi"
+name = "hasRightToLeft"
+doc = "Whether any character resolved to a right-to-left level. When false, the visual order is the logical order."
+
+[[members]]
+type = "Bidi"
+name = "levelAt"
+doc = "The embedding level of the character that contains `byteOffset`; the paragraph level outside the text."
+
+[[members]]
+type = "Bidi"
+name = "paragraphLevel"
+doc = "The paragraph embedding level: 0 for left to right, 1 for right to left."
+
+[[members]]
+type = "Bidi"
+name = "visualRuns"
+doc = "The paragraph's level runs in visual order, left to right (rule L2). Each run is a contiguous logical byte range; a right-to-left run is itself displayed reversed."
+
+[[members]]
+type = "BidiRun"
+name = "end"
+doc = "Byte after the run."
+
+[[members]]
+type = "BidiRun"
+name = "isRightToLeft"
+doc = "Whether the run is displayed right to left."
+
+[[members]]
+type = "BidiRun"
+name = "level"
+doc = "The resolved embedding level; odd levels are right to left."
+
+[[members]]
+type = "BidiRun"
+name = "start"
+doc = "First byte of the run."
+
+[[members]]
 type = "BitPattern32"
 name = "floatingPoint"
 doc = "The IEEE 754 single-precision `float` whose bits are `bits`."
@@ -5302,6 +5347,66 @@ name = "sealBytes"
 doc = "Encrypts the plaintext and appends its 16-byte authentication tag."
 
 [[members]]
+type = "CharacterProperties"
+name = "bidiClass"
+doc = "The bidirectional class of a code point."
+
+[[members]]
+type = "CharacterProperties"
+name = "bracketPair"
+doc = "The Bidi_Paired_Bracket of a code point, or -1 when it is not a paired bracket."
+
+[[members]]
+type = "CharacterProperties"
+name = "isDefaultIgnorable"
+doc = "Whether a code point is Default_Ignorable_Code_Point: drawn with no ink and no advance when a font has no glyph for it."
+
+[[members]]
+type = "CharacterProperties"
+name = "isEmojiPresentation"
+doc = "Whether a code point has Emoji_Presentation, so it prefers a color emoji face."
+
+[[members]]
+type = "CharacterProperties"
+name = "isExtendedPictographic"
+doc = "Whether a code point is Extended_Pictographic."
+
+[[members]]
+type = "CharacterProperties"
+name = "isOpeningBracket"
+doc = "Whether a code point is an opening paired bracket (Bidi_Paired_Bracket_Type Open)."
+
+[[members]]
+type = "CharacterProperties"
+name = "joiningType"
+doc = "The joining type of a code point; most characters do not join."
+
+[[members]]
+type = "CharacterProperties"
+name = "legacyOpenTypeScript"
+doc = "The older OpenType script tag a font may use instead, or 0 when the script has one tag."
+
+[[members]]
+type = "CharacterProperties"
+name = "markKind"
+doc = "Whether a code point is a combining mark (General_Category Mn, Mc or Me), and which kind."
+
+[[members]]
+type = "CharacterProperties"
+name = "mirror"
+doc = "The Bidi_Mirroring_Glyph of a code point, or the code point itself."
+
+[[members]]
+type = "CharacterProperties"
+name = "openTypeScript"
+doc = "The OpenType script tag of a script index; DFLT for Common, Inherited and Unknown."
+
+[[members]]
+type = "CharacterProperties"
+name = "script"
+doc = "The script of a code point as an index: 0 is Common, 1 is Inherited and 2 is Unknown."
+
+[[members]]
 type = "ChildDescriptorMapping"
 name = "childDescriptor"
 doc = "The number the child sees it as: 3 or more, and below the process's descriptor limit minus one."
@@ -7325,6 +7430,11 @@ doc = "The width of the full-size image, before any scaling: upright on macOS an
 type = "DefaultTextFont"
 name = "desktop"
 doc = "Cached desktop font selection."
+
+[[members]]
+type = "DefaultTextFont"
+name = "fallback"
+doc = "Finds an installed face for characters the default face lacks, following the desktop's sans-serif family order, as fontconfig does."
 
 [[members]]
 type = "DefaultTextFont"
@@ -16940,6 +17050,11 @@ doc = "Returns the font search roots used to discover installed faces."
 type = "InstalledFontCatalog"
 name = "faces"
 doc = "Faces discovered under the catalog's font roots."
+
+[[members]]
+type = "InstalledFontCatalog"
+name = "fallbackFor"
+doc = "Finds a face system text can draw that covers every scalar, for characters the primary face lacks. Faces of the configured families come first, in order, then any installed face. With `color`, faces with color glyphs are tried before outline faces."
 
 [[members]]
 type = "InstalledFontCatalog"
@@ -27964,7 +28079,7 @@ doc = "Distance from the baseline to the ascent line."
 [[members]]
 type = "SystemInkRun"
 name = "caretBytes"
-doc = "UTF-8 byte offsets at valid caret stops."
+doc = "UTF-8 byte offsets at valid caret stops: grapheme cluster boundaries, in logical order."
 
 [[members]]
 type = "SystemInkRun"
@@ -27975,6 +28090,11 @@ doc = "Horizontal positions corresponding to the caret byte offsets."
 type = "SystemInkRun"
 name = "descent"
 doc = "Distance from the baseline to the descent line."
+
+[[members]]
+type = "SystemInkRun"
+name = "format"
+doc = "1 when `pixels` is one coverage byte per pixel; 3 when that coverage plane is followed by a straight-alpha RGBA plane of color glyphs."
 
 [[members]]
 type = "SystemInkRun"
@@ -28008,8 +28128,28 @@ doc = "Width of the pixel data in backing pixels."
 
 [[members]]
 type = "SystemPaintedGlyph"
+name = "color"
+doc = "Color pixels drawn at this position, or null for a coverage glyph."
+
+[[members]]
+type = "SystemPaintedGlyph"
+name = "colored"
+doc = "Places a color glyph image at the supplied ink-run offset."
+
+[[members]]
+type = "SystemPaintedGlyph"
 name = "glyph"
-doc = "Rasterized glyph drawn at this position."
+doc = "Rasterized coverage drawn at this position, or null for a color glyph."
+
+[[members]]
+type = "SystemPaintedGlyph"
+name = "height"
+doc = "Height of the image in backing pixels."
+
+[[members]]
+type = "SystemPaintedGlyph"
+name = "width"
+doc = "Width of the image in backing pixels."
 
 [[members]]
 type = "SystemPaintedGlyph"
@@ -28032,14 +28172,69 @@ name = "fill"
 doc = "Fills a raw buffer with random bytes."
 
 [[members]]
+type = "SystemShapedRun"
+name = "end"
+doc = "UTF-8 byte offset just past the run's text."
+
+[[members]]
+type = "SystemShapedRun"
+name = "face"
+doc = "Index of the face that shaped the run in its font's fallback chain."
+
+[[members]]
+type = "SystemShapedRun"
+name = "glyphs"
+doc = "The run's glyphs, in visual order."
+
+[[members]]
+type = "SystemShapedRun"
+name = "start"
+doc = "UTF-8 byte offset where the run's text starts."
+
+[[members]]
 type = "SystemTextABI"
 name = "install"
 doc = "Registers the Linux system font operations used by native text layout."
 
 [[members]]
+type = "SystemTextFace"
+name = "color"
+doc = "A glyph's color image, or null when it has none."
+
+[[members]]
+type = "SystemTextFace"
+name = "coverage"
+doc = "A glyph's coverage, or null when it cannot be drawn."
+
+[[members]]
+type = "SystemTextFace"
+name = "isColor"
+doc = "Whether this face draws color bitmaps."
+
+[[members]]
+type = "SystemTextFace"
+name = "metrics"
+doc = "Line metrics of an outline face."
+
+[[members]]
+type = "SystemTextFace"
+name = "shaper"
+doc = "The face's shaper."
+
+[[members]]
+type = "SystemTextFont"
+name = "choices"
+doc = "The fallback face chosen for each cluster text, \"\" when none covers it."
+
+[[members]]
+type = "SystemTextFont"
+name = "files"
+doc = "Font files read for fallback faces, shared by every font object."
+
+[[members]]
 type = "SystemTextFont"
 name = "shape"
-doc = "Shapes the text with the selected face and returns its metrics, ink and caret stops."
+doc = "Shapes the text with the selected face and its fallbacks and returns its metrics, ink and caret stops."
 
 [[members]]
 type = "SystemTray"

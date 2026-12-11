@@ -1,4 +1,4 @@
-btrc-symbols 1 8dcc36fd-5365832-352
+btrc-symbols 1 e9dced7c-5469054-354
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -291,6 +291,29 @@ BAYER_GBRG	Media/Image/RawMosaic.btrc
 BAYER_GRBG	Media/Image/RawMosaic.btrc
 BAYER_NONE	Media/Image/RawMosaic.btrc
 BAYER_RGGB	Media/Image/RawMosaic.btrc
+BIDI_AL	Core/Text/CharacterProperties.btrc
+BIDI_AN	Core/Text/CharacterProperties.btrc
+BIDI_B	Core/Text/CharacterProperties.btrc
+BIDI_BN	Core/Text/CharacterProperties.btrc
+BIDI_CS	Core/Text/CharacterProperties.btrc
+BIDI_EN	Core/Text/CharacterProperties.btrc
+BIDI_ES	Core/Text/CharacterProperties.btrc
+BIDI_ET	Core/Text/CharacterProperties.btrc
+BIDI_FSI	Core/Text/CharacterProperties.btrc
+BIDI_L	Core/Text/CharacterProperties.btrc
+BIDI_LRE	Core/Text/CharacterProperties.btrc
+BIDI_LRI	Core/Text/CharacterProperties.btrc
+BIDI_LRO	Core/Text/CharacterProperties.btrc
+BIDI_NSM	Core/Text/CharacterProperties.btrc
+BIDI_ON	Core/Text/CharacterProperties.btrc
+BIDI_PDF	Core/Text/CharacterProperties.btrc
+BIDI_PDI	Core/Text/CharacterProperties.btrc
+BIDI_R	Core/Text/CharacterProperties.btrc
+BIDI_RLE	Core/Text/CharacterProperties.btrc
+BIDI_RLI	Core/Text/CharacterProperties.btrc
+BIDI_RLO	Core/Text/CharacterProperties.btrc
+BIDI_S	Core/Text/CharacterProperties.btrc
+BIDI_WS	Core/Text/CharacterProperties.btrc
 BIG_ENDIAN_ORDER	Core/Bytes/Bytes.btrc
 BLAKE2b	Crypto/Primitives/BLAKE2b.btrc
 BLAKE2bCore	Crypto/Primitives/BLAKE2b.btrc
@@ -347,6 +370,9 @@ BankSwitchStorage	Media/Realtime/BankSwitch.btrc
 BankSwitches	Media/Realtime/BankSwitch.btrc
 Base64	Core/Bytes/Base64.btrc
 BayerPattern	Media/Image/RawMosaic.btrc
+Bidi	Core/Text/Bidi.btrc
+BidiClass	Core/Text/CharacterProperties.btrc
+BidiRun	Core/Text/Bidi.btrc
 BitOrder	Core/Bytes/BitReader.btrc
 BitPattern32	Core/Bytes/BitPattern.btrc
 BitReader	Core/Bytes/BitReader.btrc
@@ -484,6 +510,7 @@ Canvas2DPathStep	UI/Native/Canvas2D.btrc
 Canvas2DView	UI/Native/Canvas2DView.btrc
 ChaCha20	Crypto/Primitives/ChaCha20.btrc
 ChaCha20Poly1305	Crypto/Primitives/ChaCha20.btrc
+CharacterProperties	Core/Text/CharacterProperties.btrc
 ChildDescriptorMapping	System/Process/Command.btrc
 ChildProcess	System/Process/ChildProcess.btrc
 ChildProcessCapture	System/Process/ChildProcess.btrc
@@ -1339,6 +1366,12 @@ IntBufferBucket	Core/Memory/BufferPool.btrc
 Invalid	Net/IPC/LocalApplicationChannel.btrc
 InvalidArgument	Media/Realtime/RealtimeClock.btrc
 Iterable	Core/Collections/Iterable.btrc
+JOINING_CAUSING	Core/Text/CharacterProperties.btrc
+JOINING_DUAL	Core/Text/CharacterProperties.btrc
+JOINING_LEFT	Core/Text/CharacterProperties.btrc
+JOINING_NONE	Core/Text/CharacterProperties.btrc
+JOINING_RIGHT	Core/Text/CharacterProperties.btrc
+JOINING_TRANSPARENT	Core/Text/CharacterProperties.btrc
 JPEG	Media/Image/JPEG.btrc
 JPEGDctComponent	Media/Image/JPEG.btrc
 JPEGDctImage	Media/Image/JPEG.btrc
@@ -1357,6 +1390,7 @@ JSON_NUMBER	Core/Data/JSON.btrc
 JSON_OBJECT	Core/Data/JSON.btrc
 JSON_STRING	Core/Data/JSON.btrc
 JavaVirtualMachine	Interop/Java/JavaVirtualMachine.btrc
+JoiningType	Core/Text/CharacterProperties.btrc
 KeyChord	UI/Native/KeyChords.btrc
 KeyChordMap	UI/Native/KeyChords.btrc
 L2CAP	Hardware/Bluetooth/L2CAP.btrc
@@ -1434,6 +1468,10 @@ LocalChannelReadKind	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelReadResult	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
+MARK_ENCLOSING	Core/Text/CharacterProperties.btrc
+MARK_NONE	Core/Text/CharacterProperties.btrc
+MARK_NONSPACING	Core/Text/CharacterProperties.btrc
+MARK_SPACING	Core/Text/CharacterProperties.btrc
 MASK_PROVENANCE_APPLE_VISION	Media/Image/ImageCodec.btrc
 MASK_PROVENANCE_BORDER_HEURISTIC	Media/Image/ImageCodec.btrc
 MENU_ITEM_ACTION	UI/Native/Menu.btrc
@@ -1526,6 +1564,7 @@ MacOSRunLoopState	UI/Native/MacOS/MacOSRunLoop.btrc
 Map	Core/Collections/Map.btrc
 Mapped	Media/Realtime/RealtimeClock.btrc
 MappedFile	System/FileSystem/MappedFile.btrc
+MarkKind	Core/Text/CharacterProperties.btrc
 MaskProvenance	Media/Image/ImageCodec.btrc
 Math	Core/Math/Math.btrc
 MediaPagerInteraction	UI/Native/MediaPagerInteraction.btrc
@@ -2149,7 +2188,9 @@ SystemImageDecoder	Media/Image/SystemImageDecoder.btrc
 SystemInkRun	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemPaintedGlyph	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemRandom	Crypto/Primitives/SystemRandom.btrc
+SystemShapedRun	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemTextABI	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
+SystemTextFace	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemTextFont	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemTray	UI/Native/Tray/Tray.btrc
 TAPE_ADD	ML/Tape.btrc
@@ -2197,6 +2238,9 @@ TENSOR_UINT8	ML/Tensor.btrc
 TEXT_ALIGN_CENTER	UI/Native/ILabel.btrc
 TEXT_ALIGN_LEADING	UI/Native/ILabel.btrc
 TEXT_ALIGN_TRAILING	UI/Native/ILabel.btrc
+TEXT_DIRECTION_AUTO	Core/Text/Bidi.btrc
+TEXT_DIRECTION_LEFT_TO_RIGHT	Core/Text/Bidi.btrc
+TEXT_DIRECTION_RIGHT_TO_LEFT	Core/Text/Bidi.btrc
 THEME_CONTRAST_HIGH	UI/Theme/ThemeDefinition.btrc
 THEME_CONTRAST_STANDARD	UI/Theme/ThemeDefinition.btrc
 THEME_CONTRAST_SYSTEM	UI/Theme/ThemeDefinition.btrc
@@ -2324,6 +2368,7 @@ TextAlignment	UI/Native/ILabel.btrc
 TextCache	UI/Native/TextCache.btrc
 TextCacheNode	UI/Native/TextCache.btrc
 TextControlEvent	UI/Native/ControlEvents.btrc
+TextDirection	Core/Text/Bidi.btrc
 TextRasterization	UI/Fonts/TextRun.btrc
 TextRun	UI/Fonts/TextRun.btrc
 TextRunRasterizer	UI/Fonts/TextRun.btrc
