@@ -184,13 +184,15 @@ interface IWindow {
 	/// @platform ios: needs a hardware pointer and a window that fills its screen.
 	/// @platform web: the browser grants it only from a click or key press, and ends it on Escape.
 	/// @platform macos: only the key window of the active application can hold the pointer; the distances carry the system's pointer acceleration.
+	/// @platform linux: needs a compositor with the pointer-constraints and relative-pointer protocols. A request made before the window has the keyboard, as right after `show`, is refused.
+	/// @platform windows: the person leaves a held pointer only by switching windows, so the hold ends with `WINDOW_MODE_CHANGE_FOCUS_LOST`.
 	void setPointerLock(bool locked);
 	/// Reports whether the pointer is held in the window now; false once the window is closed.
 	bool isPointerLocked();
 	/// Asks for the system's own shortcuts to be sent to this window's key handler while it is active, for a remote or virtual machine console.
 	///
 	/// @platform web: the browser grants it only to a window that fills its screen.
-	/// @platform linux: the compositor may ask the person, and may refuse.
+	/// @platform linux: needs a compositor with the keyboard-shortcuts-inhibit protocol (labwc has none). The compositor may ask the person, and may refuse.
 	/// @platform macos: needs the Accessibility permission. Shortcuts the system handles before the session's event stream, such as locking the screen, still act.
 	void setKeyboardGrab(bool grabbed);
 	/// Reports whether the system's shortcuts reach this window now; false once the window is closed.
