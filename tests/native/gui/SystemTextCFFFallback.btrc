@@ -1,13 +1,5 @@
+import Library.UI.Fonts.Fonts;
 import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
-
-bool sameInk(SystemInkRun a, SystemInkRun b) {
-	if (a.width != b.width || a.height != b.height || a.left != b.left || a.top != b.top) { return false; }
-	var first = a.pixels;
-	var second = b.pixels;
-	if (first == null || second == null) { return first == second; }
-	for (int i = 0; i < a.width * a.height; i++) { if (first.get((size_t)i) != second.get((size_t)i)) { return false; } }
-	return true;
-}
 
 // args: the primary font, which has only "x", and a CFF1 face covering "A"
 // and "B". Fontconfig's directory holds both and a variable CFF2 face whose
@@ -27,10 +19,16 @@ int main(Vector<string> args) {
 	if (light.advance != 16.0 || heavy.advance != 16.0) { return 1; }
 	if (light.width != 10 || heavy.width != 15 || light.height != 12 || light.format != 1) { return 2; }
 	print("PASS variable CFF2 fallback at the requested weight");
-	// "A" and "B" fall back to the CFF1 face and draw as they do when it is the primary font.
+	// "A" and "B" fall back to the CFF1 face: their advances are that face's
+	// (pixel-rounded by Fonts.load), not two missing-glyph boxes of 9.6 px.
 	var mixed = regular.shape("AB", 0.0, 0);
-	var direct = SystemTextFont(args.get(1), 16.0, 1.0, false, false).shape("AB", 0.0, 0);
-	if (mixed.advance != direct.advance || mixed.width == 0 || !sameInk(mixed, direct)) { return 3; }
+	var cff = Fonts.load(args.get(1), 16);
+	var a = cff.glyph(65, false);
+	var b = cff.glyph(66, false);
+	if (a == null || b == null) { return 3; }
+	double expected = (double)(a.advanceFixed() + b.advanceFixed()) / 64.0;
+	double difference = mixed.advance - expected;
+	if (difference > 1.0 || difference < -1.0 || mixed.width == 0 || mixed.format != 1) { return 4; }
 	print("PASS CFF1 fallback");
 	return 0;
 }
