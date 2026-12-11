@@ -596,8 +596,8 @@ GUIBACKGROUNDVALUEACTION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/gpuframestream.btrc
 GPUFRAMESTREAM_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("upload", "GPUBuffer<T>", "method", (("Array<T>", "elements"), ("int", "count"),), "upload"),
-    BuiltinMemberSpec("close", "void", "method", (), "close"),
+    BuiltinMemberSpec("upload", "GPUBuffer<T>", "method", (("Array<T>", "elements"), ("int", "count"),), "Elements 0 to count - 1 of `elements`, in a buffer no earlier frame still reads."),
+    BuiltinMemberSpec("close", "void", "method", (), "Closes every buffer. Later uploads throw."),
 )
 
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
@@ -982,8 +982,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("multiplyBytes", "Bytes?", "method", (("Bytes", "scalar"), ("Bytes", "point"),), "The shared secret of a secret scalar and a peer's public key."),
     )),
     ("SQLite", (
-        BuiltinMemberSpec("libraryVersion", "string", "method", (), "libraryVersion"),
-        BuiltinMemberSpec("isBundled", "bool", "method", (), "isBundled"),
+        BuiltinMemberSpec("libraryVersion", "string", "method", (), "The version of the library, such as \"3.53.3\"."),
+        BuiltinMemberSpec("isBundled", "bool", "method", (), "Whether the library is the copy the package carries."),
     )),
     ("Blas", (
         BuiltinMemberSpec("usesVendorKernel", "bool", "method", (("GPUDevice", "device"),), "Whether gemm on this device's batches reaches the vendor GEMM for float."),
@@ -1013,7 +1013,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("halfToFloat", "float", "method", (("unsigned short", "halfBits"),), "IEEE-754 binary16 to binary32, exactly."),
     )),
     ("WebCanvasSurface", (
-        BuiltinMemberSpec("source", "BtrcGpuSurfaceSource", "method", (("string", "selector"),), "source"),
+        BuiltinMemberSpec("source", "BtrcGpuSurfaceSource", "method", (("string", "selector"),), "The surface source for the canvas `selector` finds, for example `#view`. The canvas is looked up when the renderer is made, which throws when nothing matches. Throws here when `selector` is empty."),
     )),
     ("L2CAP", (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has L2CAP channels at all."),
@@ -1021,15 +1021,15 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("waitFor", "bool", "method", (("int", "descriptor"), ("bool", "writing"), ("long long", "deadline"),), "Waits until a socket is ready for reading or writing, or the deadline passes. An interrupted wait is resumed."),
     )),
     ("GamepadEvdevBattery", (
-        BuiltinMemberSpec("parse", "GamepadBattery?", "method", (("string", "capacity"), ("string", "level"), ("string", "status"),), "parse"),
+        BuiltinMemberSpec("parse", "GamepadBattery?", "method", (("string", "capacity"), ("string", "level"), ("string", "status"),), "Makes a reading from the attributes of one power supply."),
     )),
     ("GamepadButtons", (
-        BuiltinMemberSpec("count", "int", "method", (), "count"),
-        BuiltinMemberSpec("axisCount", "int", "method", (), "axisCount"),
-        BuiltinMemberSpec("bit", "unsigned long long", "method", (("int", "button"),), "bit"),
-        BuiltinMemberSpec("name", "string", "method", (("int", "button"),), "name"),
-        BuiltinMemberSpec("named", "int", "method", (("string", "name"),), "named"),
-        BuiltinMemberSpec("axisName", "string", "method", (("int", "axis"),), "axisName"),
+        BuiltinMemberSpec("count", "int", "method", (), "How many buttons the standard layout has. Button numbers run from 0 to one less than this."),
+        BuiltinMemberSpec("axisCount", "int", "method", (), "How many axes the standard layout has."),
+        BuiltinMemberSpec("bit", "unsigned long long", "method", (("int", "button"),), "The bit of one button in a button mask."),
+        BuiltinMemberSpec("name", "string", "method", (("int", "button"),), "A short lower-case name for a button, for configuration files and logs."),
+        BuiltinMemberSpec("named", "int", "method", (("string", "name"),), "The button a name stands for."),
+        BuiltinMemberSpec("axisName", "string", "method", (("int", "axis"),), "A short lower-case name for an axis."),
     )),
     ("HIDReportDescriptor", (
         BuiltinMemberSpec("numbered", "bool", "method", (("Bytes", "descriptor"),), "Whether a report descriptor numbers its reports."),
