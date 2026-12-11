@@ -6493,6 +6493,12 @@ its files. What is left of the 1.3 s: the native header reader (0.39 s; the
 receipt cache that skips it is Apple-only), loading the generation (0.29 s),
 the import graph (0.26 s) and source snapshot (0.07 s).
 
+On the Mac (Apple clang `-O2` for both builds, three runs each, load 8.6 to
+9.0 from other agents), btrcc's no-op went from 1.17 to 1.20 s to 1.03 to
+1.04 s: `artifact-hit` (0.29 s) is gone and loading the generation takes
+0.13 s. clang already inlined the rotations, and the Apple receipt cache
+already skips the header reader, so the Mac had less to gain.
+
 A one-file edit is still whole-program in the frontend. Head's leaf edit
 spends 10.1 s in phases: analysis 4.5 s, module-unit lowering and
 optimization 1.7 s (forked workers), resolve and native bindings 1.1 s, lex
