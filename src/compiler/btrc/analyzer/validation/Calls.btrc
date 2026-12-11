@@ -307,6 +307,21 @@ class CallValidator {
 		return true;
 	}
 
+	/* An Array<T> backing is a named local or parameter, so lexical borrow rules see its owner. */
+	private void validateArraySpan(Node call, Node backing, Map<string, Node> vars) {
+		if (call.args().length == 2) { TypeValidator.fail("Span(Array<T>) takes its length from the array", call); }
+		if (backing.isNullable) { TypeValidator.fail("Span(Array<T>) backing cannot be nullable", call); }
+		Node source = call.args().get(0);
+		if (source.kind != NK_IDENTIFIER || !vars.has(source.name) || !self.state.localBindings.has(source.name)) {
+			TypeValidator.fail("Span(Array<T>) backing must be a local or parameter name", call);
+		}
+	}
+
+	/* A reference to a class object, which is not a pointer to its elements. */
+	private bool classObject(Node typeExpr) {
+		return typeExpr.pointerDepth <= 1 && !typeExpr.isArray && (self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base));
+	}
+
 	public void validateCall(Node call, Map<string, Node> vars) {
 		self.borrows.validateConditionalRawProjectionCall(call,  vars);
 		self.validateSourceMacroCall(call,  vars);
@@ -386,8 +401,12 @@ class CallValidator {
 					TypeValidator.fail("'Span()' expects 1 or 2 arguments but got " + Strings.fromInt(call.args().length), call);
 				}
 				Node? backing = self.types.resolveAliases(self.types.inferType(call.args().get(0), vars));
-				if (backing == null || (!backing.isArray && backing.pointerDepth == 0)) {
-					TypeValidator.fail("Span() backing must be a fixed array or raw pointer", call);
+				if (backing != null && TypeValidator.arrayObjectElement(backing) != null) {
+					self.validateArraySpan(call, backing, vars);
+					return;
+				}
+				if (backing == null || (!backing.isArray && backing.pointerDepth == 0) || self.classObject(backing)) {
+					TypeValidator.fail("Span() backing must be a fixed array, a raw pointer, or an Array<T>", call);
 				}
 				Node concreteBacking = backing;
 				if (call.args().length == 1 && !concreteBacking.isArray) {

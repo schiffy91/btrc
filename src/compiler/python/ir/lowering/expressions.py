@@ -16,6 +16,7 @@ from src.compiler.python.ir.nodes import (
     IRCall,
     IRCast,
     IRCommaExpr,
+    IRCompoundLiteral,
     IRDeref,
     IRExpr,
     IRExprStmt,
@@ -686,6 +687,10 @@ class ExpressionLowerer:
         provenance: CallableProvenance,
     ) -> IRExpr:
         """Traverse a call once in language order, then form its ABI order."""
+        if plan.dispatch is CallDispatch.SPAN_CONSTRUCTOR and len(plan.source.args) == 1:
+            array_span = self._array_span(plan.source.args[0], plan.receiver_type, provenance)
+            if array_span is not None:
+                return array_span
         callable_environment = (
             provenance.environment(plan.callee.name)
             if plan.dispatch is CallDispatch.CALLABLE and isinstance(plan.callee, Identifier)
@@ -1099,6 +1104,22 @@ class ExpressionLowerer:
                 )
             expanded.append(row)
         return expanded
+
+    def _array_span(self, source, span_type, provenance) -> IRExpr | None:
+        """`Span(values)` over a named Array<T>: its slots and length, read without a retain."""
+        if self._types.canonical_type(self._session.type_of(source)).base != "Array":
+            return None
+        if span_type is None or span_type.base != "Span" or len(span_type.generic_args) != 1:
+            raise CodegenError("Span construction has no concrete analyzed element type")
+        owner = self.lower_expr(source, provenance)
+        length = IRFieldAccess(obj=self.lower_expr(source, provenance), field="len", arrow=True)
+        return IRCompoundLiteral(
+            c_type=CType(text=self._types.render(span_type)),
+            fields=[
+                ("data", IRFieldAccess(obj=owner, field="data", arrow=True)),
+                ("length", IRCast(target_type=CType(text="size_t"), expr=length)),
+            ],
+        )
 
     def _span_extent(self, source, provenance) -> IRExpr:
         """A fixed array's element count, lowered from its constant bound.

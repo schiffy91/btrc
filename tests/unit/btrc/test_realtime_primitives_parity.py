@@ -18,6 +18,8 @@ def _compile_pair(
     semantic_btrcc: Path,
     tmp_path: Path,
     source: str,
+    *,
+    stdlib: bool = False,
 ) -> tuple[
     subprocess.CompletedProcess[str], Path, subprocess.CompletedProcess[str], Path
 ]:
@@ -31,7 +33,7 @@ def _compile_pair(
             sys.executable,
             "-m",
             "src.compiler.python.main",
-            "--no-stdlib",
+            *([] if stdlib else ["--no-stdlib"]),
             "--no-cache",
             str(program),
             "-o",
@@ -45,7 +47,7 @@ def _compile_pair(
         timeout=120,
     )
     selfhost = subprocess.run(
-        [str(semantic_btrcc), "--no-stdlib", str(program)],
+        [str(semantic_btrcc), *([] if stdlib else ["--no-stdlib"]), str(program)],
         cwd=REPO,
         env=environment,
         check=False,
@@ -90,7 +92,12 @@ def _compile_pair(
         ),
         (
             "int main() { Span<int> view = Span(1, 1); return 0; }",
-            "Span() backing must be a fixed array or raw pointer",
+            "Span() backing must be a fixed array, a raw pointer, or an Array<T>",
+        ),
+        (
+            "class Thing { public int x = 0; } "
+            "int main() { Thing thing = Thing(); Span<int> view = Span(thing, 1); return 0; }",
+            "Span() backing must be a fixed array, a raw pointer, or an Array<T>",
         ),
         (
             'int main() { int values[1] = {1}; Span<int> view = Span(values, "one"); return 0; }',
@@ -128,6 +135,26 @@ def _compile_pair(
             "Span<const T>.trySet is not available",
         ),
         (
+            "class Box<T> { public T value; } "
+            "int main() { Box<ReadOnlySpan<int>> box = new Box<ReadOnlySpan<int>>(); return 0; }",
+            "Variable 'box' cannot contain nonescaping Span<T> in aggregate or managed storage",
+        ),
+        (
+            "class Box<T> { public T value; } "
+            "int main() {\n    Box<const int> box = new Box<const int>();\n    return 0;\n}",
+            "Generic argument 1 for 'Box' is invalid: generic arguments cannot be const-qualified",
+        ),
+        (
+            "void fill(Span<int> values) { values.trySet(0, 1); } "
+            "int main() { int values[4]; ReadOnlySpan<int> view = Span(values); fill(view); return 0; }",
+            "Argument 'values' to 'fill()' expects 'Span<int>' but got 'Span<const int>'",
+        ),
+        (
+            "int main() { int values[4]; Span<int> view = Span(values); "
+            "ReadOnlySpan<int> readOnly = Span(values); var either = true ? view : readOnly; return 0; }",
+            "Ternary branches have incompatible types 'Span<int>' and 'Span<const int>'",
+        ),
+        (
             "struct Holder { Atomic<int> value; }; int main() { Holder first; Holder second = first; return 0; }",
             "Struct field 'Holder.value' cannot embed an Atomic<T> owner in shallow copyable storage; "
             "keep Atomic<T> as a direct class field or local owner",
@@ -141,6 +168,7 @@ def _compile_pair(
         "cas-order",
         "span-count",
         "span-invalid-backing",
+        "span-class-backing",
         "span-invalid-extent",
         "span-vla",
         "atomic-copy",
@@ -149,6 +177,10 @@ def _compile_pair(
         "read-only-span-return",
         "read-only-span-capture",
         "read-only-span-write",
+        "boxed-read-only-span",
+        "const-generic-argument-position",
+        "read-only-span-narrowing",
+        "mixed-span-ternary",
         "aggregate-atomic-copy",
     ),
 )
@@ -316,3 +348,142 @@ def test_read_only_span_is_the_spelling_of_a_span_of_const(
     )
     assert built.returncode == 0, built.stderr
     assert subprocess.run([str(executable)], check=False, timeout=30).returncode == 0
+
+
+ARRAY_SPAN = """
+int total(ReadOnlySpan<int> values) {
+    int sum = 0;
+    for value in values { sum += value; }
+    return sum;
+}
+void scale(Span<int> values, int factor) {
+    for (size_t index = 0; index < values.length(); index++) {
+        int value = 0;
+        if (values.tryGet(index, &value)) { values.trySet(index, value * factor); }
+    }
+}
+int fromParameter(Array<int> values) {
+    ReadOnlySpan<int> view = Span(values);
+    return total(view);
+}
+int main() {
+    Array<int> values = Array(4);
+    for (int index = 0; index < values.length; index++) { values[index] = index + 1; }
+    Span<int> view = Span(values);
+    scale(view, 2);
+    ReadOnlySpan<int> readOnly = Span(values);
+    if (total(readOnly) != 20 || total(view) != 20) { return 1; }
+    if (total(Span(values)) != 20 || fromParameter(values) != 20) { return 2; }
+    var count = () => {
+        Span<int> captured = Span(values);
+        return (int)captured.length();
+    };
+    ReadOnlySpan<int> either = count() > 2 ? view : Span(values);
+    if (count() != 4 || total(either) != 20) { return 3; }
+    return values[3] == 8 ? 0 : 4;
+}
+"""
+
+
+def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: Path) -> None:
+    reference, reference_c, selfhost, selfhost_c = _compile_pair(
+        semantic_btrcc, tmp_path, ARRAY_SPAN, stdlib=True
+    )
+    assert reference.returncode == 0, reference.stderr
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert selfhost_c.read_text() == reference_c.read_text()
+    if not HOST_C_COMPILERS:
+        pytest.skip("needs a C compiler")
+    executable = tmp_path / "array-span"
+    built = subprocess.run(
+        [
+            HOST_C_COMPILERS[0],
+            "-std=c11",
+            "-pedantic-errors",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            str(reference_c),
+            "-o",
+            str(executable),
+            "-lm",
+            "-lpthread",
+        ],
+        cwd=REPO,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert built.returncode == 0, built.stderr
+    assert subprocess.run([str(executable)], check=False, timeout=30).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("source", "diagnostic"),
+    (
+        (
+            "int main() { Array<int> values = Array(4); Span<int> view = Span(values); "
+            "values.free(); return (int)view.length(); }",
+            "Cannot free borrowed owner 'values' while 'view' still borrows it",
+        ),
+        (
+            "int main() { Array<int> values = Array(4); Span<int> view = Span(values); "
+            "values = Array(2); return (int)view.length(); }",
+            "Cannot reassign borrowed owner 'values' while 'view' still borrows it",
+        ),
+        (
+            "int main() { Array<int> values = Array(4); Span<int> view = Span(values, 2); "
+            "return (int)view.length(); }",
+            "Span(Array<T>) takes its length from the array",
+        ),
+        (
+            "class Holder { public Array<int> values = Array(4); } "
+            "int main() { Holder holder = Holder(); Span<int> view = Span(holder.values); "
+            "return (int)view.length(); }",
+            "Span(Array<T>) backing must be a local or parameter name",
+        ),
+        (
+            "Array<int> make() { return Array(4); } "
+            "int main() { Span<int> view = Span(make()); return (int)view.length(); }",
+            "Span(Array<T>) backing must be a local or parameter name",
+        ),
+        (
+            "int main() { Array<int>? values = Array(4); Span<int> view = Span(values); "
+            "return (int)view.length(); }",
+            "Span(Array<T>) backing cannot be nullable",
+        ),
+        (
+            "int main() { Array<string> names = Array(2); var view = Span(names); "
+            "return (int)view.length(); }",
+            "Span<T> element type must be realtime POD without managed ownership",
+        ),
+        (
+            "import Library.Core.Bytes.Bytes; "
+            "int main() { Bytes data = Bytes(); var view = Span(data); return (int)view.length(); }",
+            "Span() backing must be a fixed array, a raw pointer, or an Array<T>",
+        ),
+    ),
+    ids=(
+        "free-while-borrowed",
+        "reassign-while-borrowed",
+        "explicit-length",
+        "field-backing",
+        "temporary-backing",
+        "nullable-backing",
+        "managed-element",
+        "bytes-backing",
+    ),
+)
+def test_array_span_refusals_are_exactly_equal(
+    semantic_btrcc: Path, tmp_path: Path, source: str, diagnostic: str
+) -> None:
+    reference, _reference_c, selfhost, _selfhost_c = _compile_pair(
+        semantic_btrcc, tmp_path, source, stdlib=True
+    )
+    assert reference.returncode == 1
+    assert selfhost.returncode == 1
+    reference_identity = diagnostic_identity(reference.stderr)
+    assert diagnostic in reference_identity[0]
+    assert diagnostic_identity(selfhost.stderr) == reference_identity

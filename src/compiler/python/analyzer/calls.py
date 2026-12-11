@@ -811,7 +811,9 @@ class CallAnalyzer:
                 return TypeExpr(base="Atomic", generic_args=[argument_type or TypeExpr(base="int")])
             if name == "Span" and expr.args:
                 argument_type = self.types.canonical_type(self.type_of(expr.args[0]))
-                if argument_type is not None and argument_type.is_array:
+                if self.types.array_object_element(argument_type) is not None:
+                    element = self.types.array_object_element(argument_type)
+                elif argument_type is not None and argument_type.is_array:
                     element = self.types.strip_outer_storage(argument_type, array=True)
                 elif argument_type is not None and argument_type.pointer_depth > 0:
                     element = self.types.strip_outer_storage(argument_type)
@@ -1306,8 +1308,14 @@ class CallAnalyzer:
             )
             return
         source = self.types.canonical_type(self.type_of(expression.args[0]))
-        if source is None or (not source.is_array and source.pointer_depth == 0):
-            self.session.error("Span() backing must be a fixed array or raw pointer", expression.line, expression.col)
+        if self.types.array_object_element(source) is not None:
+            self._validate_array_span(expression)
+            return
+        if source is None or (not source.is_array and source.pointer_depth == 0) or self._is_class_object(source):
+            self.session.error(
+                "Span() backing must be a fixed array, a raw pointer, or an Array<T>", expression.line, expression.col
+            )
+            return
         if len(expression.args) == 1 and (source is None or not source.is_array):
             self.session.error("Span(pointer) requires an explicit element count", expression.line, expression.col)
         if (
@@ -1325,6 +1333,25 @@ class CallAnalyzer:
             count_type = self.types.canonical_type(self.type_of(expression.args[1]))
             if count_type is not None and not self.types.is_integral_value(count_type):
                 self.session.error("Span() element count must be integral", expression.line, expression.col)
+
+    def _validate_array_span(self, expression) -> None:
+        """An Array<T> backing is a named local or parameter, so lexical borrow rules can see its owner."""
+        if len(expression.args) == 2:
+            self.session.error("Span(Array<T>) takes its length from the array", expression.line, expression.col)
+            return
+        if self.types.canonical_type(self.type_of(expression.args[0])).is_nullable:
+            self.session.error("Span(Array<T>) backing cannot be nullable", expression.line, expression.col)
+            return
+        backing = expression.args[0]
+        symbol = self.session.scope.lookup(backing.name) if isinstance(backing, Identifier) else None
+        if symbol is None or symbol.kind == "function" or symbol is self.session.global_scope.lookup(backing.name):
+            self.session.error(
+                "Span(Array<T>) backing must be a local or parameter name", expression.line, expression.col
+            )
+
+    def _is_class_object(self, type_expr) -> bool:
+        """A reference to a class object, which is not a pointer to its elements."""
+        return type_expr.pointer_depth <= 1 and not type_expr.is_array and type_expr.base in self.index.class_table
 
     def _validate_method_call(self, expr):
         callee = expr.callee

@@ -1072,6 +1072,11 @@ class ExpressionValidator implements ICallInitializerValidator {
 				Node freed = expression.args().get(0);
 				while (freed.kind == NK_CAST_EXPR && freed.expr != null) { freed = freed.expr; }
 				self.types.rejectBorrowedOwnerMutation(freed, "free", expression);
+			} else if (expression.callee != null && expression.callee.kind == NK_FIELD_ACCESS_EXPR && expression.callee.field == "free" && expression.args().length == 0 && expression.callee.obj != null) {
+				Node? receiver = self.types.resolveAliases(self.types.inferType(expression.callee.obj, vars));
+				if (receiver != null && TypeValidator.arrayObjectElement(receiver) != null) {
+					self.types.rejectBorrowedOwnerMutation(expression.callee.obj, "free", expression);
+				}
 			}
 			self.names.deferGeneratedSymbolCall(expression, vars);
 			self.calls.validateCall(expression,  vars);
@@ -1101,7 +1106,7 @@ class ExpressionValidator implements ICallInitializerValidator {
 			if (first != null && second != null) {
 				self.validatePortableNumericMix(expression, first, second, "Ternary expression");
 			}
-			if (first != null && second != null && !self.types.assignmentCompatible(first, second) && !self.types.assignmentCompatible(second, first)) {
+			if (first != null && second != null && ((!self.types.assignmentCompatible(first, second) && !self.types.assignmentCompatible(second, first)) || self.mixesSpanConstness(first, second))) {
 				TypeValidator.fail("Ternary branches have incompatible types '" + self.types.sourceText(first) + "' and '" + self.types.sourceText(second) + "'", expression);
 			}
 			self.validateFlexibleArrayOperand(expression, "Conditional expression", vars);
@@ -1269,6 +1274,14 @@ class ExpressionValidator implements ICallInitializerValidator {
 		if (lambdaType != null && lambdaType.genericArgs().length > 0) {
 			self.types.validateFlexibleArrayValue(lambdaType.genericArgs().get(0), "Lambda return type", expression);
 		}
+	}
+
+	/* A Span<T> branch beside a Span<const T> one: C has no common type for the two structs. */
+	private bool mixesSpanConstness(Node first, Node second) {
+		Node? left = self.types.resolveAliases(first);
+		Node? right = self.types.resolveAliases(second);
+		if (left == null || right == null) { return false; }
+		return TypeValidator.readOnlySpanView(left, right) || TypeValidator.readOnlySpanView(right, left);
 	}
 
 	public LambdaValidationPlan planLambda(Node expression, Map<string, Node> vars) {

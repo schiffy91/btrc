@@ -1197,7 +1197,7 @@ class GenericSpecializer implements IParallelBodyTask {
 			for argument in methodArgs { instanceArguments.push(argument); }
 			if (!self.admitSpecialization("method '" + owner + "'", instanceArguments, site)) { return; }
 		}
-		self.validateGenericArgumentsForOwner(owner, methodArgs);
+		self.validateGenericArgumentsForOwner(owner, methodArgs, site);
 
 		string definingOwner = a.methodOwner(classBase, method);
 		Map<string, Node> full = definingOwner != "" ? SemanticTypeSystem.ancestorTypeMap(a, classBase, classArgs, definingOwner) : {};
@@ -1206,10 +1206,10 @@ class GenericSpecializer implements IParallelBodyTask {
 			full.put(methodDecl.genericParams().get(mi), methodArgs.get(mi));
 			mi = mi + 1;
 		}
-		self.validateSpecializedType(owner, methodDecl.returnType, full, a);
+		self.validateSpecializedType(owner, methodDecl.returnType, full, a, site);
 		int vsi = 0;
 		while (vsi < methodDecl.params().length) {
-			self.validateSpecializedType(owner, methodDecl.params().get(vsi).type, full, a);
+			self.validateSpecializedType(owner, methodDecl.params().get(vsi).type, full, a, site);
 			vsi = vsi + 1;
 		}
 
@@ -1589,12 +1589,15 @@ class GenericSpecializer implements IParallelBodyTask {
 		return seen;
 	}
 
-	private void validateGenericArgumentsForOwner(string owner, Vector<Node> args) {
+	private void validateGenericArgumentsForOwner(string owner, Vector<Node> args, Node? site) {
 		int index = 0;
 		while (index < args.length) {
 			string problem = TypeIdentity.genericArgumentProblem(args.get(index));
 			if (problem != "") {
-				TypeIdentity.fail("Generic argument " + Strings.fromInt(index + 1) + " for '" + owner + "' is invalid: " + problem);
+				Node? bad = TypeIdentity.genericArgumentProblemType(args.get(index), false);
+				int line = bad != null && bad.line != 0 ? bad.line : (site == null ? 0 : site.line);
+				int col = bad != null && bad.col != 0 ? bad.col : (site == null ? 0 : site.col);
+				FeDiagnosticSources.fail("Generic argument " + Strings.fromInt(index + 1) + " for '" + owner + "' is invalid: " + problem, line, col);
 			}
 			index = index + 1;
 		}
@@ -1603,22 +1606,22 @@ class GenericSpecializer implements IParallelBodyTask {
 	/* Qualifiers are coherent inside structural Tuple/__fn_ptr shapes, but not in
      * a nested writable class specialization. Validate only known generic classes
      * and then recurse so nested class shapes cannot bypass the policy. */
-	private void validateNestedClassArguments(string owner, Node? typeExpr, Analyzed a) {
+	private void validateNestedClassArguments(string owner, Node? typeExpr, Analyzed a, Node? site) {
 		if (typeExpr == null) { return; }
 		if (a.genericClassTable.has(typeExpr.base)) {
-			self.validateGenericArgumentsForOwner(owner + " via " + typeExpr.base, typeExpr.genericArgs());
+			self.validateGenericArgumentsForOwner(owner + " via " + typeExpr.base, typeExpr.genericArgs(), site);
 		}
 		int index = 0;
 		while (index < typeExpr.genericArgs().length) {
-			self.validateNestedClassArguments(owner, typeExpr.genericArgs().get(index), a);
+			self.validateNestedClassArguments(owner, typeExpr.genericArgs().get(index), a, site);
 			index = index + 1;
 		}
 	}
 
-	private void validateSpecializedType(string owner, Node? declared, Map<string, Node> substitutions, Analyzed a) {
+	private void validateSpecializedType(string owner, Node? declared, Map<string, Node> substitutions, Analyzed a, Node? site) {
 		if (declared == null) { return; }
 		Node resolved = SemanticTypeSystem.resolveGenericType(declared, substitutions, a);
-		self.validateNestedClassArguments(owner, resolved, a);
+		self.validateNestedClassArguments(owner, resolved, a, site);
 		self.validateSpecializedContracts(resolved, a);
 	}
 
@@ -1637,7 +1640,7 @@ class GenericSpecializer implements IParallelBodyTask {
 
 	private void validateGenericClassSpecialization(Node typeExpr, Analyzed a) {
 		if (!a.genericClassTable.has(typeExpr.base)) { return; }
-		self.validateGenericArgumentsForOwner(typeExpr.base, typeExpr.genericArgs());
+		self.validateGenericArgumentsForOwner(typeExpr.base, typeExpr.genericArgs(), typeExpr);
 		Node declaration = a.genericClassTable.get(typeExpr.base);
 		if (declaration.genericParams().length != typeExpr.genericArgs().length) { return; }
 		Map<string, Node> substitutions = {};
@@ -1647,18 +1650,18 @@ class GenericSpecializer implements IParallelBodyTask {
 			parameter = parameter + 1;
 		}
 		for parentArg in declaration.parentGenericArgs() {
-			self.validateSpecializedType(typeExpr.base, parentArg, substitutions, a);
+			self.validateSpecializedType(typeExpr.base, parentArg, substitutions, a, typeExpr);
 		}
 		int memberIndex = 0;
 		while (memberIndex < declaration.members().length) {
 			Node member = declaration.members().get(memberIndex);
 			if (member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) {
-				self.validateSpecializedType(typeExpr.base, member.type, substitutions, a);
+				self.validateSpecializedType(typeExpr.base, member.type, substitutions, a, typeExpr);
 			} else if (member.kind == NK_METHOD_DECL) {
-				self.validateSpecializedType(typeExpr.base, member.returnType, substitutions, a);
+				self.validateSpecializedType(typeExpr.base, member.returnType, substitutions, a, typeExpr);
 				int paramIndex = 0;
 				while (paramIndex < member.params().length) {
-					self.validateSpecializedType(typeExpr.base, member.params().get(paramIndex).type, substitutions, a);
+					self.validateSpecializedType(typeExpr.base, member.params().get(paramIndex).type, substitutions, a, typeExpr);
 					paramIndex = paramIndex + 1;
 				}
 			}
