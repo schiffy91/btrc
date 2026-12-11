@@ -397,7 +397,9 @@ def test_type_declarations_follow_the_reference_plan() -> None:
     # canonical=True before emit_module_unit.
     assert emitter.count("IRTypeDeclarationPlanner.plan(m)") == 4
     assert emitter.count("IRTypeDeclarationPlanner.plan(m, true)") == 1
-    module_unit = emitter[emitter.index("public string emitModuleUnit(") : emitter.index("public string emitRuntimeUnit(")]
+    module_unit = emitter[
+        emitter.index("public string emitModuleUnit(") : emitter.index("public string emitRuntimeUnit(")
+    ]
     assert "IRTypeDeclarationPlanner.plan(m, true)" in module_unit
     for retired in ("emitOrderedAliases", "self.emitStruct(m.", "self.emitEnum(m.", "self.emitTaggedUnion(m."):
         assert retired not in unit

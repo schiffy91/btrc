@@ -985,7 +985,17 @@ int main() {
         env = _repo_env({"BTRC_NATIVE_TARGET": pt.row.triple, "BTRC_NATIVE_SYSROOT": sysroot})
         out_c = tmp_path / f"probe_{label}.c"
         built = subprocess.run(
-            [sys.executable, "-m", "src.compiler.python.main", "--no-cache", "--target", label, str(probe), "-o", str(out_c)],
+            [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                "--no-cache",
+                "--target",
+                label,
+                str(probe),
+                "-o",
+                str(out_c),
+            ],
             cwd=REPO,
             env=env,
             capture_output=True,
@@ -1014,7 +1024,17 @@ int main() {
     web_out = tmp_path / "probe_web-wasm32.c"
     web_env = _repo_env({"BTRC_NATIVE_TARGET": PackageTarget.parse("web-wasm32").row.triple})
     web_built = subprocess.run(
-        [sys.executable, "-m", "src.compiler.python.main", "--no-cache", "--target", "web-wasm32", str(web_probe), "-o", str(web_out)],
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            "--no-cache",
+            "--target",
+            "web-wasm32",
+            str(web_probe),
+            "-o",
+            str(web_out),
+        ],
         cwd=REPO,
         env=web_env,
         capture_output=True,
