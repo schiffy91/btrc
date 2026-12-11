@@ -261,6 +261,24 @@
         jni = pkgs.mkShell (defaultShell // {
           packages = defaultShell.packages ++ [ self.packages.${system}.btrc-jni pkgs.jdk17_headless ];
         });
+        # The default shell plus Emscripten from the pinned nixpkgs, for
+        # web-wasm32 compiles and the live browser tests
+        # (tests/harness/webgpu_browser.py), kept out of the default shell
+        # and the CI image. emcc writes its library cache, so the hook seeds
+        # a writable copy of the package's prebuilt cache once. Enter it with
+        # a GC root:
+        #   nix develop .#web --profile ~/.cache/btrc/gcroots/web
+        web = pkgs.mkShell (defaultShell // {
+          packages = defaultShell.packages ++ [ pkgs.emscripten ];
+          shellHook = ''
+            export EM_CACHE="''${XDG_CACHE_HOME:-$HOME/.cache}/btrc/emscripten/${builtins.baseNameOf pkgs.emscripten}"
+            if [ ! -e "$EM_CACHE/sysroot/include/emscripten/version.h" ]; then
+              mkdir -p "$EM_CACHE"
+              cp -R ${pkgs.emscripten}/share/emscripten/cache/. "$EM_CACHE/"
+              chmod -R u+w "$EM_CACHE"
+            fi
+          '';
+        });
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         embedded-web = import ./nix/embedded-web-shell.nix { inherit pkgs defaultShell; };
       } // lib.optionalAttrs isDarwin {
