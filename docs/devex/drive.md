@@ -58,6 +58,28 @@ travels but nothing refuses a request without it.
 The AppKit and shim drivers serve one client at a time. While `btrc-drive mcp`
 or a running journey holds the connection, other clients wait.
 
+## Keys
+
+A `key` step names a key: a letter or digit, `return`, `escape`,
+`backspace`, `tab`, `space`, punctuation by name or character (`minus` or
+`-`), `capslock`, `f1` to `f12`, `printscreen`, `scrolllock`, `pause`,
+`insert`, `delete`, `home`, `end`, `pageup`, `pagedown`, the arrows (`left`
+or `arrowleft`), `kp_enter`, `menu`, and the modifiers `shift`, `control`
+(`ctrl`), `alt` (`option`), `command` (`meta`, `super`, `gui`) and their
+`right` forms (`rightshift`, `rightctrl`, `rightalt`, `rightgui`). Case does
+not matter. A step with only one character of `text` uses that character's
+key.
+
+Every name is a physical key of a US ANSI keyboard.
+`src/stdlib/UI/Native/DriverKeys.h` holds its USB HID usage and the scan code
+of the same key in each platform's namespace, and the injected event carries
+the `AppScanCode` a real press would: `APP_SCAN_MAC_VIRTUAL` on macOS, XKB
+keycodes on Wayland, AT set 1 on Windows, HID usages on iOS and evdev codes on
+Android. Apps that forward raw keys, such as a VM console or an emulator, can
+be driven this way. On macOS a modifier arrives as flags-changed events, as it
+does from a keyboard. The web provider has no scan-code namespace, so its key
+events carry none.
+
 ## The command channel
 
 The stdlib commands design

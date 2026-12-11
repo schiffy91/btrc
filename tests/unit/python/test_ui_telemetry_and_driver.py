@@ -228,6 +228,7 @@ class AppCounters {
 	public int magnifyEvents = 0;
 	public double magnifyTotal = 0.0;
 	public int keyEvents = 0;
+	public string scanCodes = "";
 	public int metalFrames = 0;
 	public int resizeEvents = 0;
 	public bool painted = false;
@@ -326,6 +327,13 @@ class KeyObserver implements IWindowKeyHandler {
 	public bool key(AppKeyboardEvent event) {
 		if (event.action == APP_KEY_PRESSED) {
 			self._counters.keyEvents = self._counters.keyEvents + 1;
+			var physical = event.scanCode;
+			if (physical == null) {
+				self._counters.scanCodes = f"{self._counters.scanCodes} none";
+			} else {
+				int setIndex = (int)physical.set;
+				self._counters.scanCodes = f"{self._counters.scanCodes} {setIndex}:{physical.code}";
+			}
 			return true;
 		}
 		return false;
@@ -412,6 +420,7 @@ int main() {
 	GUI.run();
 	scope.cancel();
 
+	Console.log(f"SCANS{counters.scanCodes}");
 	Console.log(f"COUNTS paint={counters.paintClicks} press={counters.pointerPresses} dbl={counters.pointerDoubleClicks} drag={counters.pointerDrags} move={counters.pointerMoves} sdir={counters.scrollDirectEvents} smom={counters.scrollMomentumEvents} sprec={counters.preciseScrollEvents} touch2={counters.touchTwoFingerFrames} touchend={counters.touchEndedFrames} mag={counters.magnifyEvents} keys={counters.keyEvents} metal={counters.metalFrames}");
 	return 0;
 }
@@ -753,6 +762,63 @@ def test_live_appkit_metal_driver_healthy_freeze_and_mcp(native_project, native_
     )
     assert cuj_run.returncode == 1, cuj_run.stdout + "\n" + cuj_run.stderr
     assert "has no command channel" in cuj_run.stderr and "UIAppDriver.attachCommands" in cuj_run.stderr
+
+    # 6. Driver keys carry the physical key a real press would: the app reads the
+    # macOS virtual key code (APP_SCAN_MAC_VIRTUAL, set 0) as its AppScanCode.
+    expected_scans = {
+        "a": 0x00,
+        "Z": 0x06,
+        "7": 0x1A,
+        "0": 0x1D,
+        "shift": 0x38,
+        "rightcontrol": 0x3E,
+        "option": 0x3A,
+        "command": 0x37,
+        "f1": 0x7A,
+        "f5": 0x60,
+        "f12": 0x6F,
+        "left": 0x7B,
+        "right": 0x7C,
+        "up": 0x7E,
+        "down": 0x7D,
+    }
+    keys_scenario_path = tmp_path / "keys_scenario.json"
+    keys_report_path = tmp_path / "keys_report.json"
+    keys_scenario_path.write_text(
+        json.dumps(
+            {
+                "name": "Driver keys carry scan codes",
+                "timeout_sec": 45,
+                "steps": [
+                    {"action": "wait", "ms": 150},
+                    *({"action": "key", "key": name, "modifiers": []} for name in expected_scans),
+                    {"action": "wait", "ms": 50},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    keys_run = subprocess.run(
+        [
+            sys.executable,
+            str(BTRC_DRIVE),
+            "run",
+            str(keys_scenario_path),
+            "--binary",
+            str(app_bin),
+            "--report",
+            str(keys_report_path),
+        ],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert keys_run.returncode == 0, keys_run.stdout + "\n" + keys_run.stderr
+    keys_stdout = json.loads(keys_report_path.read_text(encoding="utf-8"))["stdout"]
+    scans_line = next(line for line in keys_stdout.splitlines() if line.startswith("SCANS"))
+    assert scans_line.split()[1:] == [f"0:{code}" for code in expected_scans.values()], scans_line
 
 
 @pytest.mark.macos_gui

@@ -4,12 +4,57 @@
  * injection hooks across Wayland, Win32, UIKit, and Android. */
 
 #include "Shim.h"
+#include "../DriverKeys.h"
 #include <ctype.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
 typedef bool (*BtrcShimInjectEmitFn)(void* ctx, const BtrcShimEvent* ev, const char* text);
+
+/* The scan-code namespace this platform's real key events use, so an injected
+ * key carries the same physical key a press would: AT set 1 from Win32, Linux
+ * evdev codes from Android, HID usages from UIKit and XKB keycodes from
+ * Wayland. */
+#ifndef BTRC_SHIM_DRIVER_PHYSICAL_SET
+#if defined(_WIN32)
+#define BTRC_SHIM_DRIVER_PHYSICAL_SET BTRC_SHIM_PHYSICAL_AT_SET1
+#elif defined(__ANDROID__)
+#define BTRC_SHIM_DRIVER_PHYSICAL_SET BTRC_SHIM_PHYSICAL_EVDEV
+#elif defined(__APPLE__)
+#define BTRC_SHIM_DRIVER_PHYSICAL_SET BTRC_SHIM_PHYSICAL_USB_KEYBOARD
+#else
+#define BTRC_SHIM_DRIVER_PHYSICAL_SET BTRC_SHIM_PHYSICAL_XKB
+#endif
+#endif
+
+/* A driver key's code in one scan-code namespace; false when it has none. */
+static inline bool btrcShimDriverPhysicalCode(
+	const BtrcDriverKey* key,
+	enum BtrcShimPhysicalKeySet set,
+	unsigned int* outCode
+) {
+	if (key == NULL) {
+		return false;
+	}
+	switch (set) {
+	case BTRC_SHIM_PHYSICAL_XKB:
+		*outCode = (unsigned int)key->evdev + 8u;
+		return true;
+	case BTRC_SHIM_PHYSICAL_AT_SET1:
+		*outCode = (unsigned int)key->atSet1;
+		return true;
+	case BTRC_SHIM_PHYSICAL_USB_KEYBOARD:
+		*outCode = (unsigned int)key->usage;
+		return true;
+	case BTRC_SHIM_PHYSICAL_EVDEV:
+		*outCode = (unsigned int)key->evdev;
+		return true;
+	case BTRC_SHIM_PHYSICAL_NONE:
+	default:
+		return false;
+	}
+}
 
 static inline unsigned int btrcShimMapDriverButton(int button) {
 	if (button == 2) {
@@ -399,6 +444,11 @@ static inline bool btrcShimEmitKeyEvents(
 	downEv.scancode = scancode;
 	downEv.modifiers = modifiers;
 	downEv.down = 1;
+	unsigned int physicalCode = 0u;
+	if (btrcShimDriverPhysicalCode(btrcDriverKeyFor(keyName, text), BTRC_SHIM_DRIVER_PHYSICAL_SET, &physicalCode)) {
+		downEv.physicalSet = BTRC_SHIM_DRIVER_PHYSICAL_SET;
+		downEv.physicalCode = physicalCode;
+	}
 	bool ok = emit(ctx, &downEv, NULL);
 
 	const char* emitText = (text != NULL && text[0] != '\0') ? text : NULL;

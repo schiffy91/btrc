@@ -3,9 +3,11 @@
 #endif
 
 #import "AppKitTelemetry.h"
+#include "../DriverKeys.h"
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <IOKit/hidsystem/IOLLEvent.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
@@ -2176,67 +2178,59 @@ bool btrcDriverInjectTwoFingerTouch(
 	}
 }
 
+/* The characters an unmodified press of a driver key types on a US layout. */
+static const char* btrcDriverKeyCharacters(const BtrcDriverKey* key, const char* name) {
+	if (name[0] != '\0' && name[1] == '\0' && (isalnum((unsigned char)name[0]) || ispunct((unsigned char)name[0]))) {
+		return name;
+	}
+	switch (key->usage) {
+	case 0x28u: return "\r";
+	case 0x29u: return "\x1b";
+	case 0x2Au: return "\x7f";
+	case 0x2Bu: return "\t";
+	case 0x2Cu: return " ";
+	case 0x2Du: return "-";
+	case 0x2Eu: return "=";
+	case 0x2Fu: return "[";
+	case 0x30u: return "]";
+	case 0x31u: return "\\";
+	case 0x33u: return ";";
+	case 0x34u: return "'";
+	case 0x35u: return "`";
+	case 0x36u: return ",";
+	case 0x37u: return ".";
+	case 0x38u: return "/";
+	default: return key->usage >= 0x04u && key->usage <= 0x27u ? key->name : "";
+	}
+}
+
+/* The modifier flags a modifier key sets while held, device bit included; 0 for other keys. */
+static NSEventModifierFlags btrcDriverModifierKeyFlags(unsigned short code) {
+	switch (code) {
+	case kVK_Shift: return NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+	case kVK_RightShift: return NSEventModifierFlagShift | NX_DEVICERSHIFTKEYMASK;
+	case kVK_Control: return NSEventModifierFlagControl | NX_DEVICELCTLKEYMASK;
+	case kVK_RightControl: return NSEventModifierFlagControl | NX_DEVICERCTLKEYMASK;
+	case kVK_Option: return NSEventModifierFlagOption | NX_DEVICELALTKEYMASK;
+	case kVK_RightOption: return NSEventModifierFlagOption | NX_DEVICERALTKEYMASK;
+	case kVK_Command: return NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+	case kVK_RightCommand: return NSEventModifierFlagCommand | NX_DEVICERCMDKEYMASK;
+	case kVK_CapsLock: return NSEventModifierFlagCapsLock;
+	default: return 0;
+	}
+}
+
+/* Resolves a driver key name through DriverKeys.h to its macOS virtual key
+ * code and default characters; false for unknown names and keys a Mac
+ * keyboard lacks. */
 static bool btrcDriverResolveKeyCode(const char* name, unsigned short* outCode, const char** outChars) {
-	if (name == NULL || name[0] == '\0') {
+	const BtrcDriverKey* key = btrcDriverKeyNamed(name);
+	if (key == NULL || key->macVirtual == BTRC_DRIVER_KEY_NO_CODE) {
 		return false;
 	}
-	char low[32];
-	size_t n = strlen(name);
-	if (n >= sizeof(low)) {
-		n = sizeof(low) - 1u;
-	}
-	for (size_t i = 0u; i < n; i++) {
-		low[i] = (char)tolower((unsigned char)name[i]);
-	}
-	low[n] = '\0';
-
-	*outChars = "";
-	if (strcmp(low, "escape") == 0 || strcmp(low, "esc") == 0) { *outCode = kVK_Escape; *outChars = "\x1b"; return true; }
-	if (strcmp(low, "return") == 0 || strcmp(low, "enter") == 0) { *outCode = kVK_Return; *outChars = "\r"; return true; }
-	if (strcmp(low, "space") == 0 || strcmp(low, " ") == 0) { *outCode = kVK_Space; *outChars = " "; return true; }
-	if (strcmp(low, "left") == 0 || strcmp(low, "arrowleft") == 0) { *outCode = kVK_LeftArrow; return true; }
-	if (strcmp(low, "right") == 0 || strcmp(low, "arrowright") == 0) { *outCode = kVK_RightArrow; return true; }
-	if (strcmp(low, "up") == 0 || strcmp(low, "arrowup") == 0) { *outCode = kVK_UpArrow; return true; }
-	if (strcmp(low, "down") == 0 || strcmp(low, "arrowdown") == 0) { *outCode = kVK_DownArrow; return true; }
-	if (strcmp(low, "tab") == 0) { *outCode = kVK_Tab; *outChars = "\t"; return true; }
-	if (strcmp(low, "backspace") == 0) { *outCode = kVK_Delete; *outChars = "\x7f"; return true; }
-	if (strcmp(low, "delete") == 0 || strcmp(low, "forwarddelete") == 0) { *outCode = kVK_ForwardDelete; return true; }
-	if (strcmp(low, "home") == 0) { *outCode = kVK_Home; return true; }
-	if (strcmp(low, "end") == 0) { *outCode = kVK_End; return true; }
-	if (strcmp(low, "page_up") == 0 || strcmp(low, "pageup") == 0) { *outCode = kVK_PageUp; return true; }
-	if (strcmp(low, "page_down") == 0 || strcmp(low, "pagedown") == 0) { *outCode = kVK_PageDown; return true; }
-	if (strcmp(low, "minus") == 0 || strcmp(low, "-") == 0) { *outCode = kVK_ANSI_Minus; *outChars = "-"; return true; }
-	if (strcmp(low, "equal") == 0 || strcmp(low, "=") == 0) { *outCode = kVK_ANSI_Equal; *outChars = "="; return true; }
-	if (strcmp(low, "comma") == 0 || strcmp(low, ",") == 0) { *outCode = kVK_ANSI_Comma; *outChars = ","; return true; }
-	if (strcmp(low, "period") == 0 || strcmp(low, ".") == 0) { *outCode = kVK_ANSI_Period; *outChars = "."; return true; }
-	if (strcmp(low, "slash") == 0 || strcmp(low, "/") == 0) { *outCode = kVK_ANSI_Slash; *outChars = "/"; return true; }
-	if (strcmp(low, "backslash") == 0 || strcmp(low, "\\") == 0) { *outCode = kVK_ANSI_Backslash; *outChars = "\\"; return true; }
-	if (strcmp(low, "left_bracket") == 0 || strcmp(low, "[") == 0) { *outCode = kVK_ANSI_LeftBracket; *outChars = "["; return true; }
-	if (strcmp(low, "right_bracket") == 0 || strcmp(low, "]") == 0) { *outCode = kVK_ANSI_RightBracket; *outChars = "]"; return true; }
-
-	if (n == 1u) {
-		char ch = low[0];
-		static const struct { char c; unsigned short code; } kMap[] = {
-			{'a', kVK_ANSI_A}, {'b', kVK_ANSI_B}, {'c', kVK_ANSI_C}, {'d', kVK_ANSI_D},
-			{'e', kVK_ANSI_E}, {'f', kVK_ANSI_F}, {'g', kVK_ANSI_G}, {'h', kVK_ANSI_H},
-			{'i', kVK_ANSI_I}, {'j', kVK_ANSI_J}, {'k', kVK_ANSI_K}, {'l', kVK_ANSI_L},
-			{'m', kVK_ANSI_M}, {'n', kVK_ANSI_N}, {'o', kVK_ANSI_O}, {'p', kVK_ANSI_P},
-			{'q', kVK_ANSI_Q}, {'r', kVK_ANSI_R}, {'s', kVK_ANSI_S}, {'t', kVK_ANSI_T},
-			{'u', kVK_ANSI_U}, {'v', kVK_ANSI_V}, {'w', kVK_ANSI_W}, {'x', kVK_ANSI_X},
-			{'y', kVK_ANSI_Y}, {'z', kVK_ANSI_Z},
-			{'0', kVK_ANSI_0}, {'1', kVK_ANSI_1}, {'2', kVK_ANSI_2}, {'3', kVK_ANSI_3},
-			{'4', kVK_ANSI_4}, {'5', kVK_ANSI_5}, {'6', kVK_ANSI_6}, {'7', kVK_ANSI_7},
-			{'8', kVK_ANSI_8}, {'9', kVK_ANSI_9},
-		};
-		for (size_t i = 0u; i < sizeof(kMap) / sizeof(kMap[0]); i++) {
-			if (kMap[i].c == ch) {
-				*outCode = kMap[i].code;
-				*outChars = name;
-				return true;
-			}
-		}
-	}
-	return false;
+	*outCode = key->macVirtual;
+	*outChars = btrcDriverKeyCharacters(key, name);
+	return true;
 }
 
 bool btrcDriverInjectKey(
@@ -2270,9 +2264,20 @@ bool btrcDriverInjectKey(
 
 		bool consumed = false;
 		if (mapped) {
-			NSEvent* down = [NSEvent keyEventWithType:NSEventTypeKeyDown
+			/* A modifier key reaches AppKit as flags-changed events: its flags held, then released. */
+			NSEventModifierFlags held = btrcDriverModifierKeyFlags(code);
+			NSEventType downType = held != 0 ? NSEventTypeFlagsChanged : NSEventTypeKeyDown;
+			NSEventType upType = held != 0 ? NSEventTypeFlagsChanged : NSEventTypeKeyUp;
+			NSEventMask downMask = held != 0 ? NSEventMaskFlagsChanged : NSEventMaskKeyDown;
+			NSEventMask upMask = held != 0 ? NSEventMaskFlagsChanged : NSEventMaskKeyUp;
+			NSEventModifierFlags downFlags = flags | held;
+			NSEventModifierFlags upFlags = flags & ~held;
+			if (held != 0) {
+				chars = @"";
+			}
+			NSEvent* down = [NSEvent keyEventWithType:downType
 				location:NSZeroPoint
-				modifierFlags:flags
+				modifierFlags:downFlags
 				timestamp:ts
 				windowNumber:win.windowNumber
 				context:nil
@@ -2284,20 +2289,20 @@ bool btrcDriverInjectKey(
 			id downObj = down;
 			if (down == nil || down.window != win) {
 				downFallback = [[BtrcDriverEvent alloc] init];
-				downFallback.type = NSEventTypeKeyDown;
+				downFallback.type = downType;
 				downFallback.window = win;
-				downFallback.modifierFlags = flags;
+				downFallback.modifierFlags = downFlags;
 				downFallback.timestamp = ts;
 				downFallback.keyCode = code;
 				downFallback.isARepeat = NO;
 				downObj = downFallback;
 			}
-			consumed = btrcDispatchThroughLocalMonitors(downObj, NSEventMaskKeyDown);
+			consumed = btrcDispatchThroughLocalMonitors(downObj, downMask);
 			BTRC_TEL_RELEASE(downFallback);
 
-			NSEvent* up = [NSEvent keyEventWithType:NSEventTypeKeyUp
+			NSEvent* up = [NSEvent keyEventWithType:upType
 				location:NSZeroPoint
-				modifierFlags:flags
+				modifierFlags:upFlags
 				timestamp:ts + 0.004
 				windowNumber:win.windowNumber
 				context:nil
@@ -2309,15 +2314,15 @@ bool btrcDriverInjectKey(
 			id upObj = up;
 			if (up == nil || up.window != win) {
 				upFallback = [[BtrcDriverEvent alloc] init];
-				upFallback.type = NSEventTypeKeyUp;
+				upFallback.type = upType;
 				upFallback.window = win;
-				upFallback.modifierFlags = flags;
+				upFallback.modifierFlags = upFlags;
 				upFallback.timestamp = ts + 0.004;
 				upFallback.keyCode = code;
 				upFallback.isARepeat = NO;
 				upObj = upFallback;
 			}
-			(void)btrcDispatchThroughLocalMonitors(upObj, NSEventMaskKeyUp);
+			(void)btrcDispatchThroughLocalMonitors(upObj, upMask);
 			BTRC_TEL_RELEASE(upFallback);
 		}
 
