@@ -143,7 +143,21 @@ class ErrorGuardPruner:
     def _label_names(function: IRFunctionDef) -> set[str]:
         return {node.name for node in function.walk() if isinstance(node, IRLabel)}
 
-    def _sweep(self, statements: list[IRStmt], goto_counts: dict[str, int], once_referenced: set[str]) -> bool:
+    @classmethod
+    def sweep(cls, function: IRFunctionDef, statements: list[IRStmt]) -> None:
+        """Apply rules 2 to 4 to ``statements`` of ``function`` until nothing changes.
+
+        For a statement list another Stage 5 owner rewrote after the effects
+        were applied; the rest of the function is left as it is.
+        """
+
+        goto_counts = cls._goto_counts(function)
+        referenced = set(goto_counts)
+        while cls._sweep(statements, goto_counts, referenced):
+            pass
+
+    @classmethod
+    def _sweep(cls, statements: list[IRStmt], goto_counts: dict[str, int], once_referenced: set[str]) -> bool:
         """One pass of rules 2 to 4 over a statement list and the lists inside it.
 
         Rule 2: after a statement that cannot fall through, statements up to
@@ -162,7 +176,7 @@ class ErrorGuardPruner:
             if isinstance(statement, IRLabel):
                 if goto_counts.get(statement.name, 0) > 0:
                     if kept and isinstance(kept[-1], IRGoto) and kept[-1].name == statement.name:
-                        self._drop_gotos(kept.pop(), goto_counts)
+                        cls._drop_gotos(kept.pop(), goto_counts)
                         changed = True
                         reachable = True
                         if goto_counts.get(statement.name, 0) > 0 or not (
@@ -180,15 +194,15 @@ class ErrorGuardPruner:
                 continue
             if not reachable:
                 # A local a later label's code still names keeps its declaration.
-                if isinstance(statement, IRVarDecl) and self._names_variable(statements[index + 1 :], statement.name):
+                if isinstance(statement, IRVarDecl) and cls._names_variable(statements[index + 1 :], statement.name):
                     kept.append(statement)
                 else:
-                    self._drop_gotos(statement, goto_counts)
+                    cls._drop_gotos(statement, goto_counts)
                     changed = True
                 continue
             kept.append(statement)
-            for nested, _barrier in self._analysis.nested_lists(statement):
-                changed = self._sweep(nested, goto_counts, once_referenced) or changed
+            for nested, _barrier in ErrorEffectAnalysis.nested_lists(statement):
+                changed = cls._sweep(nested, goto_counts, once_referenced) or changed
             if not IRStatementSequence._statement_may_fall_through(statement):
                 reachable = False
         if changed:

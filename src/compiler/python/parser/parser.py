@@ -759,6 +759,11 @@ class Parser:
             while self._match(TokenKind.COMMA):
                 generic_args.append(self._parse_generic_arg())
             self._expect_gt()
+        # ReadOnlySpan<T> is the spelling of Span<const T>: one borrowed view
+        # type, so every span rule applies to both spellings.
+        if base == "ReadOnlySpan" and len(generic_args) == 1:
+            base = "Span"
+            generic_args[0].is_const = True
 
         # Array suffix []
         is_array = False

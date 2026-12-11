@@ -2258,6 +2258,12 @@ class Parser {
 			}
 			self.expectGt();
 		}
+		/* ReadOnlySpan<T> is the spelling of Span<const T>: one borrowed view
+		 * type, so every span rule applies to both spellings. */
+		if (ty.base == "ReadOnlySpan" && ty.genericArgs().length == 1) {
+			ty.base = "Span";
+			ty.genericArgs().get(0).isConst = true;
+		}
 
 		// Array suffix []
 		if (self.check("LBRACKET") && self.peekAt(1).type == "RBRACKET") {

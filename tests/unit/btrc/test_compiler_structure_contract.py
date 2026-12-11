@@ -123,6 +123,7 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/optimization/exceptions/Effects.btrc
     ir/optimization/exceptions/Guards.btrc
     ir/optimization/JavaAdapters.btrc
+    ir/optimization/Loops.btrc
     ir/optimization/Optimizer.btrc
     ir/optimization/Realtime.btrc
     ir/runtime/Catalog.btrc
@@ -281,6 +282,7 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/gpu/Spirv.btrc": "GpuSpirvEmitter",
     "ir/gpu/Verifier.btrc": "GpuModuleVerifier",
     "ir/optimization/ArcElision.btrc": "ArcElisionPass",
+    "ir/optimization/Loops.btrc": "BoundsCheckVersioning",
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/JavaAdapters.btrc": "JavaAdapterValidator",
