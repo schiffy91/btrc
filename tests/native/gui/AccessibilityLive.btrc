@@ -185,11 +185,11 @@ class Journey implements IApplicationWork {
 			print(f"PASS: five drawn elements exposed: {group.role} {play.role} {volume.role} {mute.role} {status.role}");
 			self._step = 1;
 		} else if (self._step == 1) {
-			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_PRESS));
-			Expect.isTrue(self.bridge.performExposed(self.indexOf("Volume"), ACCESSIBLE_ACTION_INCREMENT));
-			Expect.isTrue(self.bridge.performExposed(self.indexOf("Mute"), ACCESSIBLE_ACTION_PRESS));
-			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_FOCUS));
-			Expect.isTrue(self.bridge.performExposed(self.indexOf("Player"), ACCESSIBLE_ACTION_CANCEL));
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_PRESS), "press Play");
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Volume"), ACCESSIBLE_ACTION_INCREMENT), "increment Volume");
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Mute"), ACCESSIBLE_ACTION_PRESS), "press Mute");
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_FOCUS), "focus Play");
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Player"), ACCESSIBLE_ACTION_CANCEL), f"cancel Player ({AccessibilityBridge.platformApi()})");
 			self._step = 2;
 		} else if (self._step == 2) {
 			/* Where the platform queues actions they arrive with the window's
