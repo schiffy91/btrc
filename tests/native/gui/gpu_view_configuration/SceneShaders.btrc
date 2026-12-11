@@ -24,11 +24,12 @@ struct SceneCorner {
 @gpu(pixel) Float4 scenePixel(SceneCorner corner, SceneShape shape) { return shape.tint; }
 
 /* The near shape is red and left of center, the far one green and right of
- * center; they overlap around the middle of the view. */
-SceneShape sceneShape(bool near, float brightness) {
+ * center; they overlap around the middle of the view. The parameter is not
+ * called near: Windows headers define near and far as empty macros. */
+SceneShape sceneShape(bool nearer, float brightness) {
 	SceneShape shape;
-	shape.tint = near ? Float4(brightness, 0.0f, 0.0f, 1.0f) : Float4(0.0f, brightness, 0.0f, 1.0f);
-	shape.placement = Float4(0.4f, 0.8f, near ? -0.2f : 0.2f, 0.0f);
-	shape.shape = Float4(near ? 0.25f : 0.75f, 0.15f, 0.0f, 0.0f);
+	shape.tint = nearer ? Float4(brightness, 0.0f, 0.0f, 1.0f) : Float4(0.0f, brightness, 0.0f, 1.0f);
+	shape.placement = Float4(0.4f, 0.8f, nearer ? -0.2f : 0.2f, 0.0f);
+	shape.shape = Float4(nearer ? 0.25f : 0.75f, 0.15f, 0.0f, 0.0f);
 	return shape;
 }
