@@ -127,7 +127,7 @@ class Portal {
 	}
 }
 
-DBusConnection connect() {
+DBusConnection sessionBus() {
 	DBusConnection? opened = DBusConnection.session();
 	if (opened == null) { throw "No private session bus"; }
 	return opened;
@@ -170,8 +170,8 @@ void check(bool condition, string what) {
 }
 
 int main() {
-	var server = spawn(() => { Portal(connect()).serve(); });
-	DBusConnection control = connect();
+	var server = spawn(() => { Portal(sessionBus()).serve(); });
+	DBusConnection control = sessionBus();
 	bool ready = false;
 	for (int index = 0; index < 200 && !ready; index++) {
 		DBusMessage request = DBusMessage.methodCall("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner");
@@ -199,7 +199,8 @@ int main() {
 	pollFor(monitor, recorder, 2);
 	Color? accent = recorder.last.accent;
 	check(recorder.changes == 2 && accent != null && accent?.toHex() == "#ff4080", "the accent arrives");
-	check(active.current().color("accent.primary") != ThemeDefinition.named("studio-dark")?.resolve(COLOR_SCHEME_DARK).color("accent.primary"), "the system theme takes the accent");
+	var unaccented = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), SystemAppearance(COLOR_SCHEME_DARK));
+	check(active.current().color("accent.primary") != unaccented.current().color("accent.primary"), "the system theme takes the accent");
 
 	set(control, "color-scheme", 1);
 	pollFor(monitor, recorder, 3);
