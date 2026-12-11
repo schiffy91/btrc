@@ -139,6 +139,9 @@ int waylandUnicodePixels(void) {
         runs[i] = btrcSystemTextShapeLine(font, LABELS[i], 0, BTRC_TEXT_UNBOUNDED);
         assert(labels[i] && runs[i]);
         assert(btrcSystemTextInkWidth(runs[i]) > 0 && btrcSystemTextInkHeight(runs[i]) > 0);
+        /* A wrapping label starts its first line at the frame's top; each
+         * label is wide enough to keep its text on that one line. */
+        btrcShimLabelSetWrapping(labels[i], true);
         btrcShimLabelSetCentered(labels[i], true);
         btrcShimLabelSetSecondary(labels[i], true);
         widths[i] = (int)ceil(btrcSystemTextAdvance(runs[i])) + 1;
