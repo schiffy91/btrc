@@ -39,6 +39,7 @@ public final class ShimActivity extends Activity {
         dev.btrc.hardware.BluetoothRadio.install(this);
         dev.btrc.media.MidiBridge.install(this);
         dev.btrc.hardware.Gamepads.install(this);
+        dev.btrc.theme.Appearance.install(this);
         Shim.attach(this);
         watchBack();
         String[] given = getIntent().getStringArrayExtra("arguments");
@@ -114,6 +115,7 @@ public final class ShimActivity extends Activity {
     @Override
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        dev.btrc.theme.Appearance.configurationChanged(newConfig);
         Shim.observeConfigurationChanged();
     }
 

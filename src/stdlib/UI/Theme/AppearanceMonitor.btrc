@@ -21,11 +21,17 @@
 //!   events wait until `poll`.
 //! - iOS and iPadOS: the foreground window scene's `UITraitCollection` and
 //!   `UIAccessibility`; `poll` reads them again.
+//! - Android: `Configuration.uiMode`, Material You's `system_accent1_500`
+//!   and the high-contrast text setting, through `dev.btrc.theme.Appearance`
+//!   (`Android/Appearance.java`). The host activity installs it and passes
+//!   it each `onConfigurationChanged`, which waits until `poll`. The activity
+//!   must declare `uiMode` in `android:configChanges`.
+//! - Web: the `prefers-color-scheme`, `prefers-contrast`, `forced-colors`
+//!   and `prefers-reduced-transparency` media features and the CSS
+//!   `AccentColor` system colour. Their `change` events wait until `poll`.
 //!
 //! Create the monitor, subscribe and poll on the UI thread. Where changes
-//! wait for `poll`, call it from a short repeating UI timer. Android and
-//! Web have no provider yet, so importing this module for them is a compile
-//! error; use `SystemAppearance` readings of your own there.
+//! wait for `poll`, call it from a short repeating UI timer.
 //!
 //! @platform macos full Light or dark, accent colour, high contrast and
 //! reduced transparency, each with a change notification.
@@ -36,10 +42,15 @@
 //! registry change events.
 //! @platform ios partial Light or dark, high contrast and reduced
 //! transparency; UIKit has no system accent colour.
-//! @platform android unsupported No provider yet: `UiModeManager` and
-//! Material You colours are not read.
-//! @platform web unsupported No provider yet: `prefers-color-scheme` and
-//! `prefers-contrast` are not read.
+//! @platform android partial Light or dark, the Material You accent on
+//! Android 12 and later, and high-contrast text; Android has no reduced
+//! transparency setting. Changes arrive through the activity's
+//! `onConfigurationChanged`; before Android 16 a high-contrast text change
+//! is seen with the next reading.
+//! @platform web partial Light or dark, high contrast (`prefers-contrast:
+//! more` or `forced-colors: active`) and reduced transparency, each with a
+//! `change` event; the accent is the CSS `AccentColor` where the browser
+//! supports it, and browsers send no event when it changes.
 //!
 //! @example
 //!     import Library.UI.Theme;
@@ -108,7 +119,7 @@ class AppearanceMonitor implements IAppearanceObserver {
 
 	/// Delivers the changes the system reported since the last call.
 	///
-	/// On Linux the portal's signals wait on the session bus until this
+	/// On Linux, Windows, iOS, Android and the Web changes wait until this
 	/// runs; call it from the UI loop, for example on a short repeating
 	/// timer. On macOS changes arrive on the main queue by themselves and
 	/// this does nothing.

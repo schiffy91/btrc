@@ -12088,6 +12088,11 @@ doc = "Adds a depth/stencil attachment and the values used when clearing it."
 
 [[members]]
 type = "GPURenderTargets"
+name = "discardDepthStencil"
+doc = "The depth and stencil values are dropped when the pass ends instead of stored: for a depth target nothing reads afterwards. Call it after depthStencil."
+
+[[members]]
+type = "GPURenderTargets"
 name = "driverDescriptor"
 doc = "Returns the current attachment or pipeline description by value for a native driver call."
 
@@ -12428,6 +12433,16 @@ doc = "Releases this resource and its device reference. Callers must finish usin
 
 [[members]]
 type = "GPUSurfaceRenderer"
+name = "configuration"
+doc = "The configuration in effect: what configure() set, with the color space the surface settled on."
+
+[[members]]
+type = "GPUSurfaceRenderer"
+name = "configure"
+doc = "Sets depth, multisampling and color space for the frames that follow. Call it between frames. A color space the surface's display cannot present falls back as GPUColorSpace describes, and configuration() then reports the space in use. An offscreen renderer has no display: it records the color space its compositor presents the target in. Pipelines must be created for the new state (see renderState)."
+
+[[members]]
+type = "GPUSurfaceRenderer"
 name = "device"
 doc = "Returns the GPU device that owns this resource."
 
@@ -12459,7 +12474,7 @@ doc = "Presents to the window system surface `source` names. The device must hav
 [[members]]
 type = "GPUSurfaceRenderer"
 name = "format"
-doc = "The frame format: the target's, or the surface's: BGRA8_UNORM, or RGBA16_FLOAT with an extended range when HDR was preferred, unless the surface refused that, in which case the first frame reports the backend's choice."
+doc = "The frame format: the target's, or the surface's: BGRA8_UNORM, or RGBA16_FLOAT with an extended range when HDR was preferred, or the format of the configured color space (GPUViewConfiguration.frameFormat), unless the surface refused that, in which case the first frame reports the backend's choice."
 
 [[members]]
 type = "GPUSurfaceRenderer"
@@ -12513,6 +12528,11 @@ doc = "Frames submitted so far; a compositor samples an offscreen target only af
 
 [[members]]
 type = "GPUSurfaceRenderer"
+name = "renderState"
+doc = "A render state that matches this renderer's frames: one color target of format() with `blend`, the configured depth format compared with GPU_COMPARE_LESS and written, and the configured sample count. Call it after configure(); a surface may still settle on another format at its first frame."
+
+[[members]]
+type = "GPUSurfaceRenderer"
 name = "requestCapture"
 doc = "Makes the next frame capturable; the frame after it is configured without the copy usage again, so a window frame stays framebuffer-only where the platform composites that without a copy."
 
@@ -12520,6 +12540,11 @@ doc = "Makes the next frame capturable; the frame after it is configured without
 type = "GPUSurfaceRenderer"
 name = "resize"
 doc = "Changes the drawable size in pixels. The next frame uses the updated extent."
+
+[[members]]
+type = "GPUSurfaceRenderer"
+name = "supportsColorSpace"
+doc = "Whether the surface can present `colorSpace` on the display it is on now. sRGB always can. An offscreen renderer answers for sRGB only: its compositor decides the rest."
 
 [[members]]
 type = "GPUSurfaceRenderer"
@@ -13027,6 +13052,56 @@ name = "width"
 doc = "Width of the base image in texels."
 
 [[members]]
+type = "GPUViewConfiguration"
+name = "colorSpace"
+doc = "The color space frames are presented in."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "copy"
+doc = "A separate value with the same three settings."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "depth"
+doc = "Selects the depth and stencil attachment."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "depthFormat"
+doc = "The depth and stencil attachment of each frame."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "depthTextureFormat"
+doc = "The texture format of the depth attachment. Throws for GPU_DEPTH_NONE."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "fallback"
+doc = "The space tried when the display cannot present `colorSpace`. sRGB is always presentable and falls back to itself."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "frameFormat"
+doc = "The frame format a surface is asked for in `colorSpace`."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "sampleCount"
+doc = "Samples per pixel: 1, or 4 for multisample antialiasing resolved into the frame."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "samples"
+doc = "Selects 1 or 4 samples per pixel."
+
+[[members]]
+type = "GPUViewConfiguration"
+name = "space"
+doc = "Selects the color space frames are presented in."
+
+[[members]]
 type = "GUI"
 name = "attachHost"
 doc = "The facade owns slot cleanup even when the host, not run(), drives turns."
@@ -13520,6 +13595,511 @@ doc = "Returns the height allocated to text at the current scale or font."
 type = "GUIRaster"
 name = "textWidth"
 doc = "Measures the horizontal extent of the supplied text."
+
+[[members]]
+type = "GamepadBattery"
+name = "level"
+doc = "The charge."
+
+[[members]]
+type = "GamepadBattery"
+name = "status"
+doc = "Whether the pad is charging."
+
+[[members]]
+type = "GamepadButtons"
+name = "axisCount"
+doc = "How many axes the standard layout has."
+
+[[members]]
+type = "GamepadButtons"
+name = "axisName"
+doc = "A short lower-case name for an axis."
+
+[[members]]
+type = "GamepadButtons"
+name = "bit"
+doc = "The bit of one button in a button mask."
+
+[[members]]
+type = "GamepadButtons"
+name = "count"
+doc = "How many buttons the standard layout has. Button numbers run from 0 to one less than this."
+
+[[members]]
+type = "GamepadButtons"
+name = "name"
+doc = "A short lower-case name for a button, for configuration files and logs."
+
+[[members]]
+type = "GamepadButtons"
+name = "named"
+doc = "The button a name stands for."
+
+[[members]]
+type = "GamepadDevice"
+name = "axis"
+doc = "The value of an axis, as of the hub's last update."
+
+[[members]]
+type = "GamepadDevice"
+name = "battery"
+doc = "The pad's battery."
+
+[[members]]
+type = "GamepadDevice"
+name = "connected"
+doc = "Whether the pad is still attached, as of the hub's last update."
+
+[[members]]
+type = "GamepadDevice"
+name = "id"
+doc = "The pad's id, the number events carry."
+
+[[members]]
+type = "GamepadDevice"
+name = "info"
+doc = "Who the pad is."
+
+[[members]]
+type = "GamepadDevice"
+name = "pressed"
+doc = "Whether a button is down, as of the hub's last update."
+
+[[members]]
+type = "GamepadDevice"
+name = "rumble"
+doc = "Runs the pad's rumble motors. A new call replaces the one before."
+
+[[members]]
+type = "GamepadDevice"
+name = "setExclusive"
+doc = "Takes the pad away from every other program, or gives it back. While a pad is exclusive only this hub receives its input."
+
+[[members]]
+type = "GamepadDevice"
+name = "state"
+doc = "The pad's buttons and axes as of the hub's last update."
+
+[[members]]
+type = "GamepadDevice"
+name = "stopRumble"
+doc = "Stops the rumble motors."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "centred"
+doc = "A raw value as a position around the centre of the range."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "code"
+doc = "The `ABS_*` code."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "flat"
+doc = "How far from the centre still counts as centred."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "fuzz"
+doc = "The noise the kernel filters out."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "maximum"
+doc = "The highest value the axis reports."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "minimum"
+doc = "The lowest value the axis reports."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "travelled"
+doc = "A raw value as travel from the low end of the range."
+
+[[members]]
+type = "GamepadEvdevAxis"
+name = "value"
+doc = "The value when the device was opened."
+
+[[members]]
+type = "GamepadEvdevBattery"
+name = "parse"
+doc = "Makes a reading from the attributes of one power supply."
+
+[[members]]
+type = "GamepadEvdevDecoder"
+name = "beginResync"
+doc = "Clears `needsResync` before the current values are fed."
+
+[[members]]
+type = "GamepadEvdevDecoder"
+name = "feed"
+doc = "Takes one `input_event`."
+
+[[members]]
+type = "GamepadEvdevDecoder"
+name = "needsResync"
+doc = "Whether the kernel dropped events (`SYN_DROPPED`), so the state may be wrong. Read the device's keys and axes again, call `beginResync`, and feed the current value of each as an ordinary event."
+
+[[members]]
+type = "GamepadEvdevDecoder"
+name = "seedKey"
+doc = "Marks a key as held when the device was opened (`EVIOCGKEY`). No event is reported for it."
+
+[[members]]
+type = "GamepadEvdevDecoder"
+name = "state"
+doc = "The state after the events fed so far. This is the decoder's own state, not a copy."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "addAxis"
+doc = "Records an axis of the device. A second description of the same code replaces the first."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "addKey"
+doc = "Records that the device can send a key."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "addProperty"
+doc = "Records a device property."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "axes"
+doc = "Every axis of the device, in the order they were added."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "axis"
+doc = "The description of one axis."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "bus"
+doc = "The bus type."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "driver"
+doc = "The kernel driver bound to the device."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "hasAxis"
+doc = "Whether the device has an axis."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "hasKey"
+doc = "Whether the device can send a key."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "hasProperty"
+doc = "Whether the device has a property."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "hasRumble"
+doc = "Whether the device plays `FF_RUMBLE` effects."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "isGamepad"
+doc = "Whether this is a game controller."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "name"
+doc = "The device name."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "product"
+doc = "The product ID."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "setDriver"
+doc = "Records the kernel driver bound to the device, as sysfs names it: \"xpad\", \"playstation\", \"nintendo\", \"hid-generic\". Leave it unset for a device without one, such as a uinput device."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "setRumble"
+doc = "Records whether the device plays `FF_RUMBLE` effects."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "vendor"
+doc = "The vendor ID."
+
+[[members]]
+type = "GamepadEvdevDescriptor"
+name = "version"
+doc = "The version number."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "analogTrigger"
+doc = "Whether a trigger has an axis of its own. When it has not, its key moves the trigger axis between 0 and 1."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "axes"
+doc = "The axes the device can report: bit `n` for `GamepadAxis` number `n`."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "axis"
+doc = "The axis a centred or trigger axis code feeds."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "button"
+doc = "The button a key code is."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "buttons"
+doc = "The buttons the device can report, as a mask of `GamepadButton` bits."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "forDevice"
+doc = "Works out the layout of a device."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "inverted"
+doc = "Whether a centred axis code grows the other way from the standard layout, as the kernel's stick y does."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "layout"
+doc = "The name of the layout: \"xbox\", \"steam-deck\", \"dualshock4\", \"dualsense\", \"switch-pro\", \"8bitdo\" or \"generic\"."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "role"
+doc = "What an axis code is."
+
+[[members]]
+type = "GamepadEvdevMapping"
+name = "trackpads"
+doc = "Whether the layout has trackpads whose touch is read from their position: a pad counts as touched while either of its axes is away from 0."
+
+[[members]]
+type = "GamepadEvent"
+name = "axis"
+doc = "The axis of a `GAMEPAD_EVENT_AXIS` event."
+
+[[members]]
+type = "GamepadEvent"
+name = "button"
+doc = "The button of a `GAMEPAD_EVENT_BUTTON` event."
+
+[[members]]
+type = "GamepadEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "GamepadEvent"
+name = "pad"
+doc = "The pad it happened to."
+
+[[members]]
+type = "GamepadEvent"
+name = "pressed"
+doc = "Whether a `GAMEPAD_EVENT_BUTTON` event is a press."
+
+[[members]]
+type = "GamepadEvent"
+name = "value"
+doc = "The new value of the axis of a `GAMEPAD_EVENT_AXIS` event."
+
+[[members]]
+type = "GamepadHub"
+name = "addListener"
+doc = "Adds a listener that `update()` calls for each event. Adding the same listener twice does nothing."
+
+[[members]]
+type = "GamepadHub"
+name = "backend"
+doc = "The service the pads come from: \"evdev\" on Linux, \"GameController\" on macOS and iOS, \"XInput\" on Windows, \"InputDevice\" on Android and \"Gamepad API\" on the Web."
+
+[[members]]
+type = "GamepadHub"
+name = "battery"
+doc = "A pad's battery; see `GamepadDevice.battery`."
+
+[[members]]
+type = "GamepadHub"
+name = "close"
+doc = "Stops watching. Rumble is stopped, exclusive pads are given back and every pad of this hub reads as gone. Closing twice does nothing."
+
+[[members]]
+type = "GamepadHub"
+name = "connected"
+doc = "Whether a pad is attached as of the last update."
+
+[[members]]
+type = "GamepadHub"
+name = "open"
+doc = "Starts watching for pads."
+
+[[members]]
+type = "GamepadHub"
+name = "pad"
+doc = "One attached pad."
+
+[[members]]
+type = "GamepadHub"
+name = "pads"
+doc = "The pads attached as of the last update, in the order they arrived."
+
+[[members]]
+type = "GamepadHub"
+name = "removeListener"
+doc = "Removes a listener."
+
+[[members]]
+type = "GamepadHub"
+name = "rumble"
+doc = "Runs a pad's rumble motors; see `GamepadDevice.rumble`."
+
+[[members]]
+type = "GamepadHub"
+name = "setExclusive"
+doc = "Takes a pad away from other programs or gives it back; see `GamepadDevice.setExclusive`."
+
+[[members]]
+type = "GamepadHub"
+name = "state"
+doc = "A pad's buttons and axes as of the last update."
+
+[[members]]
+type = "GamepadHub"
+name = "update"
+doc = "Reads what happened since the last call."
+
+[[members]]
+type = "GamepadInfo"
+name = "canBeExclusive"
+doc = "Whether `GamepadDevice.setExclusive` can work on this pad."
+
+[[members]]
+type = "GamepadInfo"
+name = "hasAxis"
+doc = "Whether the pad has an axis."
+
+[[members]]
+type = "GamepadInfo"
+name = "hasBattery"
+doc = "Whether `GamepadDevice.battery` can report for this pad."
+
+[[members]]
+type = "GamepadInfo"
+name = "hasButton"
+doc = "Whether the pad has a button."
+
+[[members]]
+type = "GamepadInfo"
+name = "hasRumble"
+doc = "Whether `GamepadDevice.rumble` can work on this pad."
+
+[[members]]
+type = "GamepadInfo"
+name = "id"
+doc = "The hub's number for this connection. It stays the same while the pad is connected and is not reused by the same hub; a pad that is unplugged and plugged back in gets a new one."
+
+[[members]]
+type = "GamepadInfo"
+name = "layout"
+doc = "The name of the mapping that turns the pad's own controls into the standard layout. On Linux it names the pad family: \"xbox\", \"dualshock4\", \"dualsense\", \"switch-pro\", \"8bitdo\", \"steam-deck\" or \"generic\". Elsewhere the system does the mapping and this is the hub's `backend()`: \"GameController\", \"XInput\", \"InputDevice\" or \"Gamepad API\"."
+
+[[members]]
+type = "GamepadInfo"
+name = "location"
+doc = "Where the system keeps the device: the event node on Linux, such as \"/dev/input/event7\". Empty on the other platforms."
+
+[[members]]
+type = "GamepadInfo"
+name = "matches"
+doc = "Whether the pad has this vendor and product ID. A negative `product` matches every product of the vendor."
+
+[[members]]
+type = "GamepadInfo"
+name = "name"
+doc = "The product name the system reports, such as \"Xbox Wireless Controller\"."
+
+[[members]]
+type = "GamepadInfo"
+name = "product"
+doc = "The USB or Bluetooth product ID."
+
+[[members]]
+type = "GamepadInfo"
+name = "setCapabilities"
+doc = "Records what the pad can do. Providers call this once."
+
+[[members]]
+type = "GamepadInfo"
+name = "vendor"
+doc = "The USB or Bluetooth vendor ID."
+
+[[members]]
+type = "GamepadState"
+name = "atRest"
+doc = "Whether nothing is held: every button up and every axis within `tolerance` of its resting value, which is 0 for all of them."
+
+[[members]]
+type = "GamepadState"
+name = "axis"
+doc = "The value of an axis."
+
+[[members]]
+type = "GamepadState"
+name = "buttons"
+doc = "Every button as one mask: bit `n` is set while button number `n` is down."
+
+[[members]]
+type = "GamepadState"
+name = "copy"
+doc = "An independent copy of this state."
+
+[[members]]
+type = "GamepadState"
+name = "letGo"
+doc = "Lets go of everything: releases every held button and returns every axis to 0, reporting each change as `moveTo` does. A hub does this to a pad's state just before it reports the pad gone."
+
+[[members]]
+type = "GamepadState"
+name = "moveTo"
+doc = "Makes this state equal to `next` and reports what changed: one `GAMEPAD_EVENT_BUTTON` event for each button that differs, in button order, then one `GAMEPAD_EVENT_AXIS` event for each axis that differs."
+
+[[members]]
+type = "GamepadState"
+name = "pressed"
+doc = "Whether a button is down."
+
+[[members]]
+type = "GamepadState"
+name = "setAxis"
+doc = "Sets one axis. The value is clamped to the axis's range."
+
+[[members]]
+type = "GamepadState"
+name = "setButton"
+doc = "Sets one button."
 
 [[members]]
 type = "Glob"
@@ -23162,6 +23742,531 @@ name = "tryPushBorrowed"
 doc = "Copies one value into the queue, from the producer thread."
 
 [[members]]
+type = "SQLite"
+name = "isBundled"
+doc = "Whether the library is the copy the package carries."
+
+[[members]]
+type = "SQLite"
+name = "libraryVersion"
+doc = "The version of the library, such as \"3.53.3\"."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "begin"
+doc = "Starts a transaction. It ends at `commit` or `rollback`, and rolls back when the returned object is released first."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "changes"
+doc = "The rows the latest INSERT, UPDATE or DELETE on this connection changed. Rows changed by triggers and foreign-key actions are not counted."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "close"
+doc = "Closes the connection and every statement prepared on it. A transaction left open is rolled back. Calling it again does nothing."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "create"
+doc = "Opens a database for reading and writing, and creates the file when it does not exist."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "execute"
+doc = "Runs SQL that needs no parameters and whose rows nobody reads. The text may hold several statements separated by `;`. They run in order and stop at the first failure; statements before it stay done unless a transaction is rolled back."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "inMemory"
+doc = "Opens a new, empty database held in memory. It is private to this connection and is gone when the connection closes."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "inTransaction"
+doc = "Whether a transaction is open on the connection."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "isOpen"
+doc = "Whether the connection is open."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "isReadOnly"
+doc = "Whether the connection can only read."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "lastErrorCode"
+doc = "The extended result code of the latest failure on this connection, such as 2067 for a unique constraint."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "lastErrorMessage"
+doc = "SQLite's message for the latest failure."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "lastInsertRowId"
+doc = "The row id of the latest successful INSERT on this connection."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "lastPrimaryErrorCode"
+doc = "The primary result code of the latest failure: the low byte of `lastErrorCode`, to compare with a `SQLiteCode`."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "openImmutable"
+doc = "Opens a file that nothing will change while it is open, for reading only."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "openReadOnly"
+doc = "Opens an existing database for reading only."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "openReadWrite"
+doc = "Opens an existing database for reading and writing."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "path"
+doc = "The path the database was opened with."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "prepare"
+doc = "Compiles one statement."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "query"
+doc = "Runs one statement and returns every row."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "run"
+doc = "Runs one statement for its effect."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "setBusyTimeout"
+doc = "Sets how long a statement waits for another connection's lock."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "setDefensive"
+doc = "Turns defensive mode on or off. In defensive mode SQL cannot write to the schema table or to shadow tables, or otherwise damage the file on purpose."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "setLimit"
+doc = "Lowers or reads one of the connection's limits."
+
+[[members]]
+type = "SQLiteDatabase"
+name = "totalChanges"
+doc = "The rows changed since the connection opened."
+
+[[members]]
+type = "SQLiteRow"
+name = "bytesOrNull"
+doc = "A column as bytes, or null for NULL."
+
+[[members]]
+type = "SQLiteRow"
+name = "columnIndex"
+doc = "The first column with this name."
+
+[[members]]
+type = "SQLiteRow"
+name = "columnName"
+doc = "The name of a column: its `AS` name, or what SQLite derives from the expression."
+
+[[members]]
+type = "SQLiteRow"
+name = "doubleOr"
+doc = "A column as a number, with a fallback for NULL."
+
+[[members]]
+type = "SQLiteRow"
+name = "getBool"
+doc = "A column as a flag."
+
+[[members]]
+type = "SQLiteRow"
+name = "getBytes"
+doc = "A column as bytes."
+
+[[members]]
+type = "SQLiteRow"
+name = "getDouble"
+doc = "A column as a number, converted as `SQLiteValue.asDouble` converts."
+
+[[members]]
+type = "SQLiteRow"
+name = "getInt"
+doc = "A column as an integer, converted as `SQLiteValue.asInt` converts."
+
+[[members]]
+type = "SQLiteRow"
+name = "getText"
+doc = "A column as text."
+
+[[members]]
+type = "SQLiteRow"
+name = "intOr"
+doc = "A column as an integer, with a fallback for NULL."
+
+[[members]]
+type = "SQLiteRow"
+name = "isNull"
+doc = "Whether a column holds NULL."
+
+[[members]]
+type = "SQLiteRow"
+name = "length"
+doc = "The number of columns."
+
+[[members]]
+type = "SQLiteRow"
+name = "named"
+doc = "The value in the first column with this name."
+
+[[members]]
+type = "SQLiteRow"
+name = "textOrNull"
+doc = "A column as text, or null for NULL."
+
+[[members]]
+type = "SQLiteRow"
+name = "type"
+doc = "The storage class of a column's value."
+
+[[members]]
+type = "SQLiteRow"
+name = "value"
+doc = "The value in a column."
+
+[[members]]
+type = "SQLiteRows"
+name = "add"
+doc = "Adds a row with one value for each column."
+
+[[members]]
+type = "SQLiteRows"
+name = "columnCount"
+doc = "The number of columns, which an empty result has too."
+
+[[members]]
+type = "SQLiteRows"
+name = "columnName"
+doc = "The name of a column."
+
+[[members]]
+type = "SQLiteRows"
+name = "first"
+doc = "The first row, or null for an empty result."
+
+[[members]]
+type = "SQLiteRows"
+name = "get"
+doc = "A row."
+
+[[members]]
+type = "SQLiteRows"
+name = "isEmpty"
+doc = "Whether the result has no rows."
+
+[[members]]
+type = "SQLiteRows"
+name = "iterGet"
+doc = "The for-in protocol: a row."
+
+[[members]]
+type = "SQLiteRows"
+name = "iterLen"
+doc = "The for-in protocol: the number of rows."
+
+[[members]]
+type = "SQLiteRows"
+name = "length"
+doc = "The number of rows."
+
+[[members]]
+type = "SQLiteStatement"
+name = "adopt"
+doc = "Wraps a statement the database just compiled. `SQLiteDatabase.prepare` is the way to get a statement."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bind"
+doc = "Binds a value by its storage class."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindAll"
+doc = "Binds parameters 1, 2, 3 and so on."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindBool"
+doc = "Binds a flag as the integer 1 or 0."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindBytes"
+doc = "Binds a byte string. SQLite copies it. An empty `Bytes` binds an empty byte string, not NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindDouble"
+doc = "Binds a floating-point number."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindInt"
+doc = "Binds an integer."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindNamed"
+doc = "Binds a value to a named parameter."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindNull"
+doc = "Binds NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "bindText"
+doc = "Binds text. SQLite copies it."
+
+[[members]]
+type = "SQLiteStatement"
+name = "clearBindings"
+doc = "Sets every parameter back to NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "close"
+doc = "Closes the statement and frees what SQLite holds for it. Calling it again does nothing."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnBool"
+doc = "A column of the current row as a flag."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnBytes"
+doc = "A column of the current row as bytes."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnBytesOrNull"
+doc = "A column of the current row as bytes, or null for NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnCount"
+doc = "The number of columns in a row of the result."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnDouble"
+doc = "A column of the current row as a floating-point number, converted as SQLite converts: text gives its leading number or 0.0, NULL gives 0.0."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnDoubleOr"
+doc = "A column of the current row as a number, with a fallback for NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnInt"
+doc = "A column of the current row as an integer, converted as SQLite converts: a number is truncated toward zero, text gives its leading integer or 0, NULL gives 0."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnIntOr"
+doc = "A column of the current row as an integer, with a fallback for NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnIsNull"
+doc = "Whether a column of the current row holds NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnName"
+doc = "The name of a result column: its `AS` name, or what SQLite derives from the expression."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnText"
+doc = "A column of the current row as text."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnTextOrNull"
+doc = "A column of the current row as text, or null for NULL."
+
+[[members]]
+type = "SQLiteStatement"
+name = "columnType"
+doc = "The storage class of a column in the current row."
+
+[[members]]
+type = "SQLiteStatement"
+name = "isOpen"
+doc = "Whether the statement can still be used."
+
+[[members]]
+type = "SQLiteStatement"
+name = "isReadOnly"
+doc = "Whether the statement leaves the database file unchanged."
+
+[[members]]
+type = "SQLiteStatement"
+name = "parameterCount"
+doc = "The highest parameter number in the statement."
+
+[[members]]
+type = "SQLiteStatement"
+name = "parameterIndex"
+doc = "The number of a named parameter."
+
+[[members]]
+type = "SQLiteStatement"
+name = "reset"
+doc = "Abandons the rows not yet read, so the statement can run again. The bound values stay."
+
+[[members]]
+type = "SQLiteStatement"
+name = "row"
+doc = "A copy of the current row."
+
+[[members]]
+type = "SQLiteStatement"
+name = "rows"
+doc = "Steps the statement to its end and returns every remaining row."
+
+[[members]]
+type = "SQLiteStatement"
+name = "run"
+doc = "Runs the statement to its end and ignores any rows."
+
+[[members]]
+type = "SQLiteStatement"
+name = "sql"
+doc = "The SQL the statement was compiled from."
+
+[[members]]
+type = "SQLiteStatement"
+name = "step"
+doc = "Moves to the next row."
+
+[[members]]
+type = "SQLiteTransaction"
+name = "commit"
+doc = "Makes the changes permanent."
+
+[[members]]
+type = "SQLiteTransaction"
+name = "isActive"
+doc = "Whether the transaction is still open."
+
+[[members]]
+type = "SQLiteTransaction"
+name = "rollback"
+doc = "Undoes the changes. Does nothing when the transaction has ended."
+
+[[members]]
+type = "SQLiteValue"
+name = "asBool"
+doc = "The value as a flag."
+
+[[members]]
+type = "SQLiteValue"
+name = "asBytes"
+doc = "The value as bytes."
+
+[[members]]
+type = "SQLiteValue"
+name = "asDouble"
+doc = "The value as a floating-point number."
+
+[[members]]
+type = "SQLiteValue"
+name = "asInt"
+doc = "The value as an integer."
+
+[[members]]
+type = "SQLiteValue"
+name = "asText"
+doc = "The value as text."
+
+[[members]]
+type = "SQLiteValue"
+name = "bytesOrNull"
+doc = "The value as bytes, or null for NULL."
+
+[[members]]
+type = "SQLiteValue"
+name = "isNull"
+doc = "Whether the value is NULL."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofBool"
+doc = "A true or false, stored as the integer 1 or 0."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofBytes"
+doc = "A byte string. The bytes are copied."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofDouble"
+doc = "A floating-point number."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofInt"
+doc = "An integer."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofNull"
+doc = "A NULL."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofStored"
+doc = "A value with its conversions already made, as a statement reads a cell."
+
+[[members]]
+type = "SQLiteValue"
+name = "ofText"
+doc = "Text."
+
+[[members]]
+type = "SQLiteValue"
+name = "textOrNull"
+doc = "The value as text, or null for NULL."
+
+[[members]]
+type = "SQLiteValue"
+name = "type"
+doc = "The storage class."
+
+[[members]]
 type = "SSHWire"
 name = "field"
 doc = "Reads the field that starts at `offset`."
@@ -25030,6 +26135,161 @@ doc = "Quotes a word so a POSIX shell reads it back as exactly one word."
 type = "ShellWords"
 name = "redact"
 doc = "Replaces a secret in a command line with \"***\", including the forms shell quoting gives it."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "abandonClaim"
+doc = "Fault injection for tests of a consumer's recovery: claims room for a message and stops where a producer that died in the middle of a write would have stopped. The consumer waits at the claim while this process runs with the endpoint open, and skips it once the process has ended or the endpoint is closed. The endpoint writes nothing afterwards."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "capabilities"
+doc = "What rings can do here. `blockingWait` is about the calling thread."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "capacity"
+doc = "The room for messages."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "close"
+doc = "Detaches from the ring and tells the other side that this endpoint closed; calling it again does nothing. The ring and the messages in it stay for the other endpoints."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "create"
+doc = "Creates a named ring and attaches to it."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "createAnonymous"
+doc = "Creates a ring without a name and attaches to it. Another process attaches with `openDescriptor` once `descriptor()` has reached it."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "descriptor"
+doc = "The file descriptor of the ring's memory, to hand to another process over a Unix socket or Binder. It is closed on `exec` and with this endpoint."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "isOpen"
+doc = "Whether the endpoint is attached."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "maxMessageBytes"
+doc = "The longest message the ring takes: half the capacity less 8 bytes, so that an empty ring always has room for it."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "mode"
+doc = "Whether the ring takes one producer or several."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "name"
+doc = "The name the ring was created or opened under."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "open"
+doc = "Attaches to a named ring another endpoint created."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "openDescriptor"
+doc = "Attaches to the ring behind a descriptor, as `descriptor()` of another endpoint gave it. The descriptor stays the caller's: the endpoint works on a duplicate."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "peerState"
+doc = "The other side right now. A consumer sees the producers as one peer."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "pendingBytes"
+doc = "How much of the capacity is in use: messages not yet read, with their 8-byte headers and padding."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "read"
+doc = "Takes the next message, waiting for one when the ring is empty."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "remove"
+doc = "Removes a ring's name. Endpoints that are attached keep working; the memory is freed when the last of them closes."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "role"
+doc = "The side this endpoint took."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "tryRead"
+doc = "Takes the next message if one is ready, without waiting."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "tryWrite"
+doc = "Writes one message if the ring has room for it, without waiting."
+
+[[members]]
+type = "ShmRingBuffer"
+name = "write"
+doc = "Writes one message, waiting for room when the ring is full."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "blockingWait"
+doc = "Whether the calling thread may wait in `write` and `read`. False on the browser's main thread and on a page without shared memory."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "crashDetection"
+doc = "Whether a process that ended without closing is told apart from one that closed, so that `SHM_RING_PEER_GONE` and `SHM_PEER_GONE` occur."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "crossProcess"
+doc = "Whether another process can attach. False on the web, where a ring joins the workers of one page."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "descriptorAttach"
+doc = "Whether `createAnonymous` and `openDescriptor` work."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "kernelWait"
+doc = "Whether a waiter is woken by the system as soon as the other side acts. Where it is false a waiter looks again every millisecond."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "namedAttach"
+doc = "Whether `create` and `open` work: a ring can be found by name."
+
+[[members]]
+type = "ShmRingCapabilities"
+name = "persistent"
+doc = "Whether a named ring stays until `remove`, even with no endpoint open. Where it is false the ring ends with its last endpoint."
+
+[[members]]
+type = "ShmRingMessage"
+name = "message"
+doc = "The message, set exactly when `status` is `SHM_RING_OK`. A message may be empty."
+
+[[members]]
+type = "ShmRingMessage"
+name = "ok"
+doc = "Whether a message was read."
+
+[[members]]
+type = "ShmRingMessage"
+name = "status"
+doc = "How the read ended."
 
 [[members]]
 type = "SignalBuffer"
@@ -39050,6 +40310,11 @@ doc = "Creates a bundle of web assets rooted at a nonempty directory path."
 type = "WebBundle"
 name = "fromFiles"
 doc = "Creates a bundle backed by an in-memory map of asset paths to bytes."
+
+[[members]]
+type = "WebCanvasSurface"
+name = "source"
+doc = "The surface source for the canvas `selector` finds, for example `#view`. The canvas is looked up when the renderer is made, which throws when nothing matches. Throws here when `selector` is empty."
 
 [[members]]
 type = "WebNavigationEvent"

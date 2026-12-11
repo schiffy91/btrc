@@ -505,7 +505,10 @@ the system's own views through JNI (`Android/Java`, package `dev.btrc.shim`):
 - An app has no pkg-config search path, so its build gives the compiler and
   the linker the GPU driver's libraries (Library.GPU's manifest names them)
   and packs them and the shim's Java into the app (`tests/targets/android/gui.py` does this
-  for tests, with the SDK's own tools).
+  for tests, with the SDK's own tools). `ShimActivity` also installs the
+  Java halves of other packages and calls them, so those go into the app
+  too: Library.UI.Theme's `Android/Appearance.java` among them, which
+  `onConfigurationChanged` tells of each change.
 
 On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
 

@@ -429,7 +429,8 @@
         "tests/unit/python/test_windows_http.py",
         "tests/unit/python/test_windows_process.py",
         "tests/unit/python/test_native_gamepad.py",
-        "tests/unit/python/test_native_sqlite.py"
+        "tests/unit/python/test_native_sqlite.py",
+        "tests/unit/python/test_native_ui_theme_appearance_android.py"
       ],
       "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
@@ -814,7 +815,8 @@
       "id": "webgpu-browser-bound",
       "files": [
         "tests/unit/python/test_gpu_webgpu_driver.py",
-        "tests/unit/python/test_media_dsp_parity.py"
+        "tests/unit/python/test_media_dsp_parity.py",
+        "tests/unit/python/test_native_ui_theme_appearance_web.py"
       ],
       "nodes": [
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
