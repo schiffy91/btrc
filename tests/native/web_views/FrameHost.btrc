@@ -3,7 +3,7 @@ import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.SharedFrameView;
-import Library.UI.Native.DomHost.WebSharedFrameView;
+import Library.UI.Native.Web.WebSharedFrameView;
 
 /* Runs the Web shared-frame view against WebDomFrame.c built for the host.
  * WebFrameTest.deliver stands in for one message event. Each failed check

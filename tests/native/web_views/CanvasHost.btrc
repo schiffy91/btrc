@@ -3,7 +3,7 @@ import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.Canvas2D;
 import Library.UI.Native.Canvas2DView;
-import Library.UI.Native.DomHost.WebCanvas2DView;
+import Library.UI.Native.Web.WebCanvas2DView;
 
 /* Runs the Web canvas view against WebDomCanvas2D.c built for the host. No
  * page draws here: the checks are that the recorded drawing reaches the
