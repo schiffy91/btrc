@@ -10,6 +10,13 @@
 //! blocking the main thread or imposing overhead when `BTRC_DRIVER_SOCK` is
 //! unset.
 //!
+//! `attachCommands` adds `btrc-drive`'s command channel (`commands`,
+//! `command`, `query`, `undo`, `redo`, `history`, `digest`, `revision`,
+//! `journal`, see `docs/devex/drive.md`), and `attachMethods` adds others,
+//! such as the MCP methods `Library.UI.Interaction.CommandDriver` answers.
+//! When `BTRC_DRIVER_TOKEN` is set, a request without that `token` is
+//! refused.
+//!
 //! Gesture and pointer stream commands accept an optional `inputHz` parameter
 //! so suites can reproduce 60 Hz, 120 Hz trackpad gestures, or 1000-8000 Hz
 //! high-DPI mouse storms.
@@ -28,6 +35,8 @@
 //! ```
 
 import Library.Core.Collections.Vector;
+import Library.Core.Commands.CommandChannel;
+import Library.Core.Commands;
 import Library.Core.Data.JSON;
 import Library.Core.Math;
 import Library.Core.Text.Strings;
@@ -466,8 +475,25 @@ class UIAppDriver {
 	private class IUIAppDriverHost? _host = null;
 	private class IUIAppDriverCaptureProvider? _captureProvider = null;
 	private class IUIAppDriverMethods? _methods = null;
+	private class CommandChannel? _commands = null;
+	private class string _token = "";
 	private class long long _nextTouchId = 100LL;
 	private class bool _webActive = false;
+
+	/// Answers `btrc-drive`'s command channel (`commands`, `command`,
+	/// `query`, `undo`, `redo`, `history`, `digest`, `revision`, `journal`)
+	/// from `commands`, with source `DRIVER`, replacing any attached before.
+	/// The journal starts recording here.
+	///
+	/// @param commands the app's dispatcher, or null to stop answering
+	class void attachCommands(Commands? commands) { UIAppDriver._commands = commands == null ? null : CommandChannel(commands); }
+
+	/// Requires every request to carry `token` as its top-level `token`
+	/// field. `start` reads it from `BTRC_DRIVER_TOKEN`, which `btrc-drive`
+	/// sets for each run.
+	///
+	/// @param token the token, or "" to accept requests without one
+	class void requireToken(string token) { UIAppDriver._token = token; }
 
 	/// Adds methods to the driver socket, replacing any added before.
 	///
@@ -482,6 +508,7 @@ class UIAppDriver {
 	class bool start(string socketPath, IUIAppDriverHost host) {
 		if (socketPath == null || socketPath.isEmpty() || host == null) { return false; }
 		UIAppDriver._host = host;
+		UIAppDriver._token = Environment.get("BTRC_DRIVER_TOKEN", "");
 		if (socketPath == "web://window.__btrcDriver") {
 			UIAppDriver._webActive = true;
 			return true;
@@ -750,6 +777,7 @@ class UIAppDriver {
 			if (m.has("option") && m.get("option").isBool() && m.get("option").asBool()) { mask = mask | 4u; }
 			if (m.has("command") && m.get("command").isBool() && m.get("command").asBool()) { mask = mask | 8u; }
 			if (m.has("cmd") && m.get("cmd").isBool() && m.get("cmd").asBool()) { mask = mask | 8u; }
+			if (m.has("primary") && m.get("primary").isBool() && m.get("primary").asBool()) { mask = mask | (Platform.primaryModifierIsCommand() ? 8u : 2u); }
 			return mask;
 		}
 		if (m.isArray()) {
@@ -761,6 +789,7 @@ class UIAppDriver {
 				else if (s == "control" || s == "ctrl") { mask = mask | 2u; }
 				else if (s == "alt" || s == "option") { mask = mask | 4u; }
 				else if (s == "command" || s == "cmd" || s == "meta" || s == "super") { mask = mask | 8u; }
+				else if (s == "primary") { mask = mask | (Platform.primaryModifierIsCommand() ? 8u : 2u); }
 			}
 		}
 		return mask;
@@ -803,6 +832,10 @@ class UIAppDriver {
 		}
 		bool hasId = doc.has("id") && doc.get("id").isNumber();
 		int reqId = hasId ? doc.get("id").asInt() : 0;
+		if (!UIAppDriver._token.isEmpty()) {
+			bool tokened = doc.has("token") && doc.get("token").isString() && doc.get("token").asString() == UIAppDriver._token;
+			if (!tokened) { return UIAppDriver.makeErrorReply(reqId, hasId, "driver token missing or wrong"); }
+		}
 		string method = "";
 		if (doc.has("method") && doc.get("method").isString()) {
 			method = doc.get("method").asString();
@@ -1170,6 +1203,16 @@ class UIAppDriver {
 			return "";
 		}
 
+		var channel = UIAppDriver._commands;
+		if (channel != null && CommandChannel.handles(method)) {
+			var fields = channel.answer(method, doc.has("params") && doc.get("params").isObject() ? doc.get("params") : JSONValue.makeObject());
+			if (fields != null && fields.has("error")) { return UIAppDriver.makeErrorReply(reqId, hasId, fields.get("error").asString()); }
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			if (fields != null) {
+				for key in fields.keys() { reply.set(key, fields.get(key)); }
+			}
+			return reply.stringify();
+		}
 		var methods = UIAppDriver._methods;
 		if (methods != null) {
 			string? answered = methods.call(method, doc);

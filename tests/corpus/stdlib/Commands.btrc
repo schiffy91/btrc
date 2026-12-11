@@ -396,10 +396,16 @@ void limitsAndJournal() {
 	recorded.transaction("Paste Notes", failing);
 	recorded.undo();
 	recorded.invoke("notes.count");
-	Expect.intEq(journal.lines.length, 4, "two commands, the paste and an undo; not the rolled-back paste, no queries");
+	recorded.invoke("note.rename", args("{\"id\": \"n9\", \"text\": \"x\"}"));
+	Expect.intEq(journal.lines.length, 5, "two commands, the paste, an undo and the refused rename; not the rolled-back paste, no queries");
+	var entries = journal.since(0).elements();
+	Expect.isTrue(entries.get(2).get("name").asString() == "transaction" && entries.get(2).get("args").get("commands").elements().length == 3, "the paste is one entry holding its commands");
+	Expect.isTrue(entries.get(3).get("name").asString() == "history.undo" && entries.get(3).get("source").asString() == "INTERNAL", "undo is history.undo");
+	Expect.isTrue(entries.get(4).get("outcome").asString() == "rejected" && entries.get(4).get("seq").asInt() == 4 && journal.next == 5, "a refused call is recorded with its outcome");
+	Expect.intEq(journal.since(3).elements().length, 2, "since reads from a sequence number");
 	var replayed = Notes();
 	var target = make(replayed, SetWeight(replayed));
-	Expect.intEq(CommandJournal.replay(target, journal.lines), 4, "every line replays");
+	Expect.intEq(CommandJournal.replay(target, journal.lines), 4, "every entry that ran replays; the refused one is skipped");
 	Expect.isTrue(replayed.digest() == source.digest() && target.history.undoCount == recorded.history.undoCount, "replay reproduces the document and its history");
 }
 

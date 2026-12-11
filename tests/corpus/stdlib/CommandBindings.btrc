@@ -242,7 +242,33 @@ void driver() {
 	var unknown = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 3, \"method\": \"nope\"}"));
 	Expect.isTrue(!unknown.get("ok").asBool(), "other methods are still unknown");
 	UIAppDriver.attachMethods(null);
-	print("PASS: the driver socket answers MCP from the app's commands");
+
+	UIAppDriver.attachCommands(commands);
+	var listing = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 4, \"method\": \"commands\"}"));
+	Expect.isTrue(listing.get("ok").asBool() && listing.get("commands").elements().get(0).get("kind").asString() == "EDIT", "commands lists kinds");
+	var added = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 5, \"method\": \"command\", \"params\": {\"name\": \"shape.add\", \"arguments\": {\"shape\": \"circle\"}}}"));
+	Expect.isTrue(added.get("outcome").asString() == "done" && added.get("position").asInt() == 2 && canvas.shapes.length == 2, "command runs from DRIVER");
+	var stale = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 6, \"method\": \"command\", \"params\": {\"name\": \"shape.add\", \"arguments\": {\"shape\": \"circle\"}, \"expectRevision\": 0}}"));
+	Expect.isTrue(stale.get("outcome").asString() == "stale" && stale.get("revision").asInt() == 2, "stale names the current revision");
+	var undone = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 7, \"method\": \"undo\"}"));
+	Expect.isTrue(undone.get("outcome").asString() == "done" && canvas.shapes.length == 1, "undo");
+	var journal = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 8, \"method\": \"journal\", \"params\": {\"since\": 0}}"));
+	var entries = journal.get("entries").elements();
+	Expect.isTrue(entries.length == 3 && journal.get("next").asInt() == 3, "the journal holds the call, the stale call and the undo");
+	Expect.isTrue(entries.get(0).get("source").asString() == "DRIVER" && entries.get(1).get("outcome").asString() == "stale" && entries.get(2).get("name").asString() == "history.undo", "with sources and outcomes");
+	var history = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 9, \"method\": \"history\"}"));
+	Expect.isTrue(history.get("steps").elements().length == 1 && history.get("dirty").asBool(), "history");
+	var digest = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 10, \"method\": \"digest\"}"));
+	Expect.isTrue(digest.get("digest").asString() == canvas.digest(), "digest");
+	var badQuery = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 11, \"method\": \"query\", \"params\": {\"name\": \"shape.add\"}}"));
+	Expect.isTrue(!badQuery.get("ok").asBool(), "query refuses a command that is not a query");
+	UIAppDriver.requireToken("secret");
+	var refused = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 12, \"method\": \"revision\"}"));
+	var allowed = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 13, \"method\": \"revision\", \"token\": \"secret\"}"));
+	Expect.isTrue(!refused.get("ok").asBool() && allowed.get("ok").asBool() && allowed.get("revision").asInt() == 3, "the token is checked");
+	UIAppDriver.requireToken("");
+	UIAppDriver.attachCommands(null);
+	print("PASS: the driver socket answers MCP and the btrc-drive command channel, behind the run's token");
 }
 
 int main() {

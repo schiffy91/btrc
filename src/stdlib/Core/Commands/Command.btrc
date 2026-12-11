@@ -70,24 +70,24 @@ enum CommandSource {
 
 /// Names for `CommandSource` values, as journals and tool results spell them.
 class CommandSources {
-	/// The source's name.
+	/// The source's name, as the design and `btrc-drive` spell it.
 	///
 	/// @param source the source
-	/// @returns "menu", "shortcut", "button", "context-menu", "gesture", "inspector", "dialog", "palette", "mcp", "driver", "cli", "script" or "internal"
+	/// @returns "MENU", "SHORTCUT", "BUTTON", "CONTEXT_MENU", "GESTURE", "INSPECTOR", "DIALOG", "PALETTE", "MCP", "DRIVER", "CLI", "SCRIPT" or "INTERNAL"
 	class string name(CommandSource source) {
-		if (source == COMMAND_SOURCE_MENU) { return "menu"; }
-		if (source == COMMAND_SOURCE_SHORTCUT) { return "shortcut"; }
-		if (source == COMMAND_SOURCE_BUTTON) { return "button"; }
-		if (source == COMMAND_SOURCE_CONTEXT_MENU) { return "context-menu"; }
-		if (source == COMMAND_SOURCE_GESTURE) { return "gesture"; }
-		if (source == COMMAND_SOURCE_INSPECTOR) { return "inspector"; }
-		if (source == COMMAND_SOURCE_DIALOG) { return "dialog"; }
-		if (source == COMMAND_SOURCE_PALETTE) { return "palette"; }
-		if (source == COMMAND_SOURCE_MCP) { return "mcp"; }
-		if (source == COMMAND_SOURCE_DRIVER) { return "driver"; }
-		if (source == COMMAND_SOURCE_CLI) { return "cli"; }
-		if (source == COMMAND_SOURCE_SCRIPT) { return "script"; }
-		return "internal";
+		if (source == COMMAND_SOURCE_MENU) { return "MENU"; }
+		if (source == COMMAND_SOURCE_SHORTCUT) { return "SHORTCUT"; }
+		if (source == COMMAND_SOURCE_BUTTON) { return "BUTTON"; }
+		if (source == COMMAND_SOURCE_CONTEXT_MENU) { return "CONTEXT_MENU"; }
+		if (source == COMMAND_SOURCE_GESTURE) { return "GESTURE"; }
+		if (source == COMMAND_SOURCE_INSPECTOR) { return "INSPECTOR"; }
+		if (source == COMMAND_SOURCE_DIALOG) { return "DIALOG"; }
+		if (source == COMMAND_SOURCE_PALETTE) { return "PALETTE"; }
+		if (source == COMMAND_SOURCE_MCP) { return "MCP"; }
+		if (source == COMMAND_SOURCE_DRIVER) { return "DRIVER"; }
+		if (source == COMMAND_SOURCE_CLI) { return "CLI"; }
+		if (source == COMMAND_SOURCE_SCRIPT) { return "SCRIPT"; }
+		return "INTERNAL";
 	}
 
 	/// The source a name spells.

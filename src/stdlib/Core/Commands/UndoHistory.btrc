@@ -163,7 +163,7 @@ class HistoryStep {
 		step.set("title", JSONValue.makeString(self.title));
 		step.set("caption", JSONValue.makeString(self.caption));
 		step.set("command", JSONValue.makeString(self.command));
-		step.set("bytes", JSONValue.makeIntegral((double)self.sizeBytes()));
+		step.set("sizeBytes", JSONValue.makeIntegral((double)self.sizeBytes()));
 		step.set("source", JSONValue.makeString(self.source));
 		step.set("barrier", JSONValue.makeBool(self.barrier));
 		return step;

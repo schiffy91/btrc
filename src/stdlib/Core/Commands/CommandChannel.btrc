@@ -1,0 +1,176 @@
+//! The command channel `btrc-drive` speaks on an app's driver endpoint:
+//! `commands`, `command`, `query`, `undo`, `redo`, `history`, `digest`,
+//! `revision` and `journal`, with the reply fields `docs/devex/drive.md`
+//! lists. `UIAppDriver.attachCommands` answers them in a running app; the
+//! channel itself only maps a request's method and params to reply fields,
+//! so a headless tool can serve it on any transport.
+//!
+//! Every call comes from source `DRIVER`. The channel keeps its own
+//! `CommandJournal`, which `journal` reads.
+//!
+//! @example
+//!     import Library.Core.Commands.CommandChannel;
+//!     import Library.Core.Commands;
+//!     import Library.Core.Data.JSON;
+//!
+//!     int main() {
+//!     	var channel = CommandChannel(Commands());
+//!     	var reply = channel.answer("revision", JSONValue.makeObject());
+//!     	return reply != null && reply.get("revision").asInt() == 0 ? 0 : 1;
+//!     }
+
+import Library.Core.Commands.Command;
+import Library.Core.Commands.CommandJournal;
+import Library.Core.Commands;
+import Library.Core.Data.JSON;
+
+/// Answers the driver's command-channel methods from a dispatcher.
+class CommandChannel {
+	/// The dispatcher.
+	public Commands commands;
+	/// The journal `journal` reads; it records from the channel's creation.
+	public CommandJournal journal;
+
+	/// A channel over `commands`.
+	///
+	/// @param commands the dispatcher
+	public CommandChannel(Commands commands) {
+		self.commands = commands;
+		self.journal = CommandJournal(commands);
+	}
+
+	/// The kind as the channel spells it.
+	///
+	/// @param kind the kind
+	/// @returns "EDIT", "VIEW", "ACTION", "DESTRUCTIVE" or "QUERY"
+	class string kindName(CommandKind kind) {
+		if (kind == COMMAND_EDIT) { return "EDIT"; }
+		if (kind == COMMAND_VIEW) { return "VIEW"; }
+		if (kind == COMMAND_ACTION) { return "ACTION"; }
+		if (kind == COMMAND_DESTRUCTIVE) { return "DESTRUCTIVE"; }
+		return "QUERY";
+	}
+
+	/// Whether `method` is one of the channel's.
+	///
+	/// @param method a driver method
+	/// @returns true for the nine command-channel methods
+	class bool handles(string method) { return method == "commands" || method == "command" || method == "query" || method == "undo" || method == "redo" || method == "history" || method == "digest" || method == "revision" || method == "journal"; }
+
+	/// The reply fields for one request, to set beside `ok`. A JSON object
+	/// with an `error` string means the request itself was wrong, and the
+	/// driver answers `ok: false` with it.
+	///
+	/// @param method the request's method
+	/// @param params the request's params object
+	/// @returns the reply fields, or null when `method` is not the channel's
+	public JSONValue? answer(string method, JSONValue params) {
+		if (!CommandChannel.handles(method)) { return null; }
+		if (method == "commands") { return self.listing(); }
+		if (method == "undo") { return CommandChannel.outcome(self.commands.undo(COMMAND_SOURCE_DRIVER)); }
+		if (method == "redo") { return CommandChannel.outcome(self.commands.redo(COMMAND_SOURCE_DRIVER)); }
+		if (method == "history") { return self.history(); }
+		if (method == "digest") {
+			var reply = JSONValue.makeObject();
+			reply.set("digest", JSONValue.makeString(self.commands.digest()));
+			reply.set("revision", JSONValue.makeIntegral((double)self.commands.revision));
+			return reply;
+		}
+		if (method == "revision") {
+			var reply = JSONValue.makeObject();
+			reply.set("revision", JSONValue.makeIntegral((double)self.commands.revision));
+			reply.set("position", JSONValue.makeIntegral((double)self.commands.history.position));
+			return reply;
+		}
+		if (method == "journal") {
+			int since = params.isObject() && params.has("since") && params.get("since").isNumber() ? params.get("since").asInt() : 0;
+			var reply = JSONValue.makeObject();
+			reply.set("entries", self.journal.since(since));
+			reply.set("next", JSONValue.makeInt(self.journal.next));
+			return reply;
+		}
+		if (!params.isObject() || !params.has("name") || !params.get("name").isString()) { return CommandChannel.error(f"{method} needs a name"); }
+		string name = params.get("name").asString();
+		JSONValue? args = params.has("arguments") && !params.get("arguments").isNull() ? params.get("arguments") : null;
+		if (method == "query") {
+			var spec = self.commands.registry.spec(name);
+			if (spec == null || spec.kind != COMMAND_QUERY) { return CommandChannel.error(f"no query {name}"); }
+			var read = self.commands.invoke(name, args, COMMAND_SOURCE_DRIVER);
+			if (!read.ok()) { return CommandChannel.error(read.reason); }
+			var reply = JSONValue.makeObject();
+			reply.set("result", read.result);
+			reply.set("revision", JSONValue.makeIntegral((double)read.revision));
+			return reply;
+		}
+		long long expect = params.has("expectRevision") && params.get("expectRevision").isNumber() ? (long long)params.get("expectRevision").asFloat() : -1LL;
+		string confirm = params.has("confirm") && params.get("confirm").isString() ? params.get("confirm").asString() : "";
+		return CommandChannel.outcome(self.commands.invoke(name, args, COMMAND_SOURCE_DRIVER, expect, confirm));
+	}
+
+	private class JSONValue error(string message) {
+		var reply = JSONValue.makeObject();
+		reply.set("error", JSONValue.makeString(message));
+		return reply;
+	}
+
+	/// An outcome as the channel's reply fields: `outcome` and the case's own.
+	///
+	/// @param outcome the outcome
+	/// @returns done: result, position, revision; rejected: reason; stale:
+	/// revision; needs-confirmation: token, summary; pending: job; failed: message
+	class JSONValue outcome(CommandOutcome outcome) {
+		var reply = JSONValue.makeObject();
+		reply.set("outcome", JSONValue.makeString(outcome.status()));
+		if (outcome.kind == OUTCOME_DONE || outcome.kind == OUTCOME_PENDING) {
+			reply.set("result", outcome.result);
+			reply.set("position", JSONValue.makeIntegral((double)outcome.position));
+			reply.set("revision", JSONValue.makeIntegral((double)outcome.revision));
+			var selection = outcome.selection;
+			if (selection != null) { reply.set("selection", selection); }
+			if (outcome.kind == OUTCOME_PENDING) { reply.set("job", JSONValue.makeString(outcome.job)); }
+		} else if (outcome.kind == OUTCOME_STALE) {
+			reply.set("revision", JSONValue.makeIntegral((double)outcome.revision));
+		} else if (outcome.kind == OUTCOME_NEEDS_CONFIRMATION) {
+			reply.set("token", JSONValue.makeString(outcome.token));
+			reply.set("summary", JSONValue.makeString(outcome.reason));
+		} else if (outcome.kind == OUTCOME_FAILED) {
+			reply.set("message", JSONValue.makeString(outcome.reason));
+		} else {
+			reply.set("reason", JSONValue.makeString(outcome.reason));
+			reply.set("revision", JSONValue.makeIntegral((double)outcome.revision));
+		}
+		return reply;
+	}
+
+	private JSONValue listing() {
+		var list = JSONValue.makeArray();
+		for spec in self.commands.registry.all() {
+			var state = self.commands.registry.state(spec.name);
+			var item = JSONValue.makeObject();
+			item.set("name", JSONValue.makeString(spec.name));
+			item.set("title", JSONValue.makeString(spec.title));
+			item.set("summary", JSONValue.makeString(spec.summary));
+			item.set("kind", JSONValue.makeString(CommandChannel.kindName(spec.kind)));
+			item.set("inputSchema", spec.inputSchema());
+			item.set("enabled", JSONValue.makeBool(state.enabled));
+			item.set("checked", JSONValue.makeBool(state.checked));
+			if (!state.reason.isEmpty()) { item.set("reason", JSONValue.makeString(state.reason)); }
+			item.set("idempotent", JSONValue.makeBool(spec.idempotent));
+			list.push(item);
+		}
+		var reply = JSONValue.makeObject();
+		reply.set("commands", list);
+		return reply;
+	}
+
+	private JSONValue history() {
+		var history = self.commands.history.toJSON();
+		var reply = JSONValue.makeObject();
+		reply.set("steps", history.get("undo"));
+		reply.set("redo", history.get("redo"));
+		reply.set("position", history.get("position"));
+		reply.set("savedPosition", history.get("savedPosition"));
+		reply.set("dirty", history.get("dirty"));
+		return reply;
+	}
+}

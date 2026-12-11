@@ -123,6 +123,19 @@
       "note": "CX-UIA-09 shell requires its host provider; both frontends and sanitizer modes run on the named stand-in."
     },
     {
+      "id": "commands-journey-driver-socket",
+      "files": [
+        "tests/unit/python/test_commands_journey.py"
+      ],
+      "reason": "^the driver socket journey runs on macOS and Linux$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted",
+        "linux-devcontainer"
+      ],
+      "note": "The notes journey drives a window through the Unix-socket driver; macOS runs it in the background and Linux in a private headless Wayland session. The command channel itself is covered on Windows by the CommandBindings corpus case."
+    },
+    {
       "id": "ui-shell-linux-only",
       "files": [
         "tests/unit/python/test_native_ui_shell_linux.py"
