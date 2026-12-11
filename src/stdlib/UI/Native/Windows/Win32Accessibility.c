@@ -653,6 +653,10 @@ bool btrcShimAccessibilityPlatformPerform(BtrcShimWindow *window, BtrcShimAccess
 		if (target < element->minimum) { target = element->minimum; }
 		done = node->range.lpVtbl->SetValue(&node->range, target);
 	} else if (action == BTRC_SHIM_ACCESSIBLE_ACTION_FOCUS) { done = node->fragment.lpVtbl->SetFocus(&node->fragment); }
+	/* UI Automation has no dismiss pattern: a screen reader sends Escape,
+	 * which reaches the view as a key. The action goes to the queue as the
+	 * view's own Escape handling would send it. */
+	else if (action == BTRC_SHIM_ACCESSIBLE_ACTION_CANCEL) { done = btrcShimAccessibilityRequest(window, view->view, element->key, action) ? S_OK : E_FAIL; }
 	btrcUiaRelease(node);
 	return SUCCEEDED(done);
 }
