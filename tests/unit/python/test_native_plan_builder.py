@@ -1409,7 +1409,10 @@ def test_object_cache_validates_system_headers(cached_program, monkeypatch):
     assert sum("-c" in command for command in commands) == 1
 
 
-def test_object_cache_does_not_publish_inputs_changed_during_compile(tmp_path):
+def test_object_cache_does_not_publish_inputs_changed_during_compile(tmp_path, monkeypatch):
+    # The preprocessing path's own check; an observed compile that sees the
+    # change takes this path (test_native_direct_records.py).
+    monkeypatch.setenv("BTRC_NATIVE_OBSERVED_COMPILES", "0")
     plan = tmp_path / "program.link.json"
     plan.write_text(NativeLinkPlan(PackageTarget.parse(None)).canonical_json())
     source = tmp_path / "program.c"
