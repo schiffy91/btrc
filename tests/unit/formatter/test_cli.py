@@ -10,6 +10,9 @@ import pytest
 from src.devex.formatter.cli import build_parser, main
 from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
+# Every test here runs against the Python reference and the compiled formatter (conftest.py).
+pytestmark = pytest.mark.usefixtures("formatter_implementation")
+
 
 def test_every_style_default_has_a_cli_override() -> None:
     arguments = build_parser().parse_args(

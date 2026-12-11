@@ -76,6 +76,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     common.add_argument("--blank-lines-between-import-groups", type=_nonnegative_integer, default=1, metavar="N")
     common.add_argument("--blank-lines-within-import-groups", type=_nonnegative_integer, default=0, metavar="N")
+    # The compiled formatter spreads files over N processes. This reference
+    # formats them one after another and accepts the option so both tools
+    # take the same command line.
+    common.add_argument(
+        "--jobs",
+        type=_positive_integer,
+        default=None,
+        metavar="N",
+        help="number of worker processes; the default is one for each CPU",
+    )
 
     parser = argparse.ArgumentParser(
         prog="btrc-format",
