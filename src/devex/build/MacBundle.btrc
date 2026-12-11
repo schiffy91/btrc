@@ -328,6 +328,9 @@ class MacAppBundle {
 		}
 		for helper in self.config.helpers {
 			Vector<string> args = self.signArguments(self.entitlementsFor(self.config.macos.entitlementsFor(helper), f"helper-{helper}", scratch, bundlesLibraries));
+			/* Without one, codesign keeps the linker's `<name>-<hash>` identifier. */
+			args.push("--identifier");
+			args.push(f"{self.config.id}.{BundleConfig.identifierPart(helper)}");
 			args.push(PathTools.join(macos, helper));
 			self.tool.run(self.codesign, args);
 		}

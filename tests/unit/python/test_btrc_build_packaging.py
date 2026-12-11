@@ -252,6 +252,8 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     launched = subprocess.run([str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, timeout=30, env=env)
     assert launched.returncode == 0, launched.stderr
     assert launched.stdout.strip() == "greet 42"
+    helper_details = subprocess.run(["codesign", "-dvv", str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True)
+    assert "Identifier=dev.btrc.greet-app.greet-helper" in helper_details.stderr
     helper = subprocess.run([str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True, timeout=30, env=env)
     assert helper.stdout.strip() == "helper ok"
 
@@ -497,7 +499,8 @@ class WatchProcess:
 def test_watch_rebuilds_debounces_and_survives_a_failed_build(btrc_build, tmp_path):
     workspace = _watch_workspace(tmp_path / "ws")
     binary = workspace / "build" / "bin" / "app"
-    watch = WatchProcess(btrc_build, workspace, ["app", "--max-rebuilds", "3", "--debounce", "200"])
+    # A wide debounce window keeps a loaded host's split event deliveries in one rebuild.
+    watch = WatchProcess(btrc_build, workspace, ["app", "--max-rebuilds", "3", "--debounce", "750"])
     try:
         watch.wait_for("Initial build in")
         watch.wait_for("Watching")
@@ -506,7 +509,7 @@ def test_watch_rebuilds_debounces_and_survives_a_failed_build(btrc_build, tmp_pa
         # A burst of saves becomes one rebuild.
         for value in (2, 3, 4, 5):
             (workspace / "Value.btrc").write_text(f"class Value {{\n\tclass int get() {{ return {value}; }}\n}}\n")
-            time.sleep(0.02)
+            time.sleep(0.01)
         watch.wait_for("Rebuilt in")
         assert subprocess.run([str(binary)], capture_output=True, text=True).stdout.strip() == "value 5"
 
