@@ -43,7 +43,7 @@ path is relative to the workspace root and may not leave it.
 | `module_units` | `false` | Build with module units (per-module C and objects) |
 | `jobs` | `"auto"` | Parallel jobs, `"auto"` or 1 to 64 |
 | `target` | `"host"` | Target triple such as `macos-arm64` or `windows-x86_64` |
-| `release` | `false` | Optimized build by default |
+| `release` | `false` | Release builds by default: `-O2` without debug info. Development builds use `-O1 -g`; sanitizer builds use `-O1 -g` with the sanitizers |
 
 ### `[bin.NAME]`
 

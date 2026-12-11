@@ -22,7 +22,7 @@ class BtrcBuildCLI {
 		self.spec.option("--dir", "DIR", "Workspace directory to run in", "-C");
 
 		CLISpec buildCmd = CLISpec("build", "Compile and link one or more declared [bin.*] targets");
-		buildCmd.flag("--release", "Build with release optimization (-O2, no debug info)");
+		buildCmd.flag("--release", "Build with release optimization (-O2, no debug info; the default is -O1 with debug info)");
 		buildCmd.flag("--sanitize", "Enable ASan + UBSan instrumentation");
 		buildCmd.flag("--bundle", "Assemble desktop .app bundle for targets with bundle metadata");
 		buildCmd.option("--target", "TRIPLE", "Compilation target triple (e.g. macos-arm64, linux-x86_64)");
@@ -88,7 +88,7 @@ class BtrcBuildCLI {
 		bundleCmd.positional("bin_name", "Binary with legacy bundle_* keys to package when there is no [bundle] table", false);
 
 		CLISpec watchCmd = CLISpec("watch", "Build, then rebuild with module units whenever a source changes");
-		watchCmd.flag("--release", "Build with release optimization");
+		watchCmd.flag("--release", "Build with release optimization (-O2, no debug info; the default is -O1 with debug info)");
 		watchCmd.option("--target", "TRIPLE", "Compilation target triple");
 		watchCmd.option("--jobs", "N", "Maximum parallel build jobs", "-j");
 		watchCmd.option("--debounce", "MS", "Quiet time after the last change before rebuilding (default 50)");

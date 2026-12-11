@@ -665,7 +665,10 @@ class BuildPlanner {
 			link.args.push(self.toolchain.sanitizeCxx);
 		} else {
 			link.args.push("--optimization");
-			link.args.push(releaseMode ? "2" : "0");
+			/* Development builds keep debug info at -O1: a DSP-heavy app runs
+			 * about three times faster than at -O0 for a few seconds more of
+			 * cold native build, and an edit recompiles only its own units. */
+			link.args.push(releaseMode ? "2" : "1");
 			if (!releaseMode) { link.args.push("--debug-info"); }
 			link.args.push("--object-cache");
 			link.args.push(self.layout.objectsDir);

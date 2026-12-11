@@ -459,7 +459,7 @@ class TestManifestParsingAndDiagnostics:
         assert "[dry-run] compile cli-alpha:" in dev_res.stdout
         assert "[dry-run] compile cli-beta:" in dev_res.stdout
         assert "--target linux-x86_64" in dev_res.stdout
-        assert "--optimization 0 --debug-info" in dev_res.stdout
+        assert "--optimization 1 --debug-info" in dev_res.stdout
         assert not build_dir.exists()
 
         rel_res = _run_cli(btrc_build_bin, ["build", "cli-alpha", "--release", "--dry-run"], cwd=ws)
