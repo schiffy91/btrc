@@ -1,0 +1,21 @@
+//! Android and the Web: neither offers a symbol set an application can
+//! draw from (Android ships no Material Symbols font, and a page cannot
+//! read the system's), so every logical icon is its bundled drawing.
+
+import Library.Media.Image;
+import Library.UI.Icons.IconSymbols;
+
+/// Reports that this platform has no system symbol set.
+class PlatformSymbols {
+	/// The symbol set icons come from.
+	///
+	/// @returns a short name for reports
+	class string source() { return "bundled drawings"; }
+
+	/// There is no system symbol to draw here.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the mask's side in pixels
+	/// @returns null: `VectorIcon` draws the bundled drawing instead
+	class Image? render(IconSymbol symbol, int pixels) { return null; }
+}

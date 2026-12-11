@@ -1,0 +1,129 @@
+//! An icon: an SVG drawing or a logical name, drawn as a coverage mask at
+//! whatever pixel size a box and backing scale need.
+//!
+//! `VectorIcon.named("search")` draws the system's symbol for the name
+//! (SF Symbols, the freedesktop theme, Segoe Fluent Icons) and falls back to
+//! the bundled drawing where the system has none. `VectorIcon.svg(text)`
+//! draws any SVG in the subset `VectorDrawing` reads. Masks are cached per
+//! pixel size, so a size is rasterized once.
+//!
+//! An icon has one colour, chosen when it is drawn: the mask is white with
+//! the coverage in alpha, and the engine's icon command tints it.
+//!
+//! @example
+//!     import Library.UI.Icons.VectorIcon;
+//!
+//!     var plus = VectorIcon.named("add", false);
+//!     if (plus == null || plus.name != "add") { return 1; }
+//!     var mask = plus.mask(24);
+//!     if (mask.width != 24 || mask.pixel(12, 12).alpha != 255 || mask.pixel(1, 1).alpha != 0) { return 1; }
+//!     if (plus.mask(24) != mask || plus.cachedSizes() != 1) { return 1; }
+//!     if (VectorIcon.named("no-such-icon") != null) { return 1; }
+
+import Library.Core.Collections.Map;
+import Library.Media.Image;
+import Library.UI.Icons.IconSymbols;
+import Library.UI.Icons.SystemSymbols;
+import Library.UI.Icons.VectorDrawing;
+import Library.UI.Icons.VectorRasterizer;
+
+/// Where an icon's pixels come from.
+enum VectorIconSource {
+	/// The operating system's symbol set.
+	VECTOR_ICON_SYSTEM,
+	/// The drawing bundled for a logical name.
+	VECTOR_ICON_BUNDLED,
+	/// An SVG the application supplied.
+	VECTOR_ICON_SVG
+};
+
+/// An icon, rasterized on demand at any pixel size. UI thread.
+class VectorIcon {
+	private class int _nextId = 1;
+	/// The logical name, or the name given to an SVG icon.
+	public string name;
+	/// A number no other icon of this process has, for caches keyed by icon.
+	public int id;
+	private VectorDrawing _drawing;
+	private IconSymbol? _symbol = null;
+	private bool _system = false;
+	private Map<int, Image> _masks = {};
+
+	private VectorIcon(string name, VectorDrawing drawing) {
+		self.name = name;
+		self._drawing = drawing;
+		self.id = VectorIcon._nextId;
+		VectorIcon._nextId++;
+	}
+
+	/// The icon for a logical name, such as `search` or `chevron-left`.
+	///
+	/// @param name the logical name; `IconSymbols.names()` lists them
+	/// @param system whether to draw the system's symbol where it has one;
+	/// false always draws the bundled drawing
+	/// @returns the icon, or null when no icon has that name
+	class VectorIcon? named(string name, bool system = true) {
+		var symbol = IconSymbols.find(name);
+		if (symbol == null) { return null; }
+		var icon = VectorIcon(name, VectorDrawing.parse(symbol.svg));
+		icon._symbol = symbol;
+		icon._system = system;
+		return icon;
+	}
+
+	/// An icon drawn from an SVG document.
+	///
+	/// @param text the document, in the subset `VectorDrawing` reads
+	/// @param name a name for reports and caches
+	/// @returns the icon
+	/// @throws when the document is malformed
+	class VectorIcon svg(string text, string name = "svg") { return VectorIcon(name, VectorDrawing.parse(text)); }
+
+	/// Where the masks this icon draws come from now. A logical icon reports
+	/// `VECTOR_ICON_SYSTEM` until a size the system cannot draw switches it
+	/// to its bundled drawing for good.
+	///
+	/// @returns the source
+	public VectorIconSource source() {
+		if (self._symbol == null) { return VECTOR_ICON_SVG; }
+		return self._system ? VECTOR_ICON_SYSTEM : VECTOR_ICON_BUNDLED;
+	}
+
+	/// The drawing the icon falls back to, or draws from when it is not a
+	/// system symbol.
+	///
+	/// @returns the drawing
+	public VectorDrawing drawing() { return self._drawing; }
+
+	/// The icon at `pixels` by `pixels`: white, with the coverage in alpha.
+	/// The first call for a size rasterizes it; later calls return the same
+	/// image.
+	///
+	/// @param pixels the side in pixels, 1 to 4096
+	/// @returns the mask
+	public Image mask(int pixels) {
+		if (self._masks.has(pixels)) { return self._masks.get(pixels); }
+		Image? image = null;
+		var symbol = self._symbol;
+		if (self._system && symbol != null) {
+			image = SystemSymbols.render(symbol, pixels);
+			if (image == null) {
+				/* Every size of an icon comes from one source. */
+				self._system = false;
+				self._masks = {};
+			}
+		}
+		var drawn = image ?? VectorRasterizer.render(self._drawing, pixels, pixels);
+		self._masks.put(pixels, drawn);
+		return drawn;
+	}
+
+	/// How many sizes are cached.
+	///
+	/// @returns the number of masks held
+	public int cachedSizes() { return self._masks.length; }
+
+	/// Drops every cached mask, for example after the system's symbols or
+	/// icon theme changed.
+	public void clearCache() { self._masks = {}; }
+}

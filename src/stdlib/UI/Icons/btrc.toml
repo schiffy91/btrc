@@ -3,7 +3,12 @@ manifest-version = 1
 [package]
 name = "btrc_stdlib_ui_icons"
 exports = [
+	"IconSymbols",
+	"Icons",
+	"SystemSymbols",
 	"VectorDrawing",
+	"VectorIcon",
+	"VectorIconAtlas",
 	"VectorPath",
 	"VectorRasterizer",
 ]
@@ -11,3 +16,100 @@ exports = [
 [dependencies]
 core = { path = "../../Core" }
 media_image = { path = "../../Media/Image" }
+system_filesystem = { path = "../../System/FileSystem" }
+system_platform = { path = "../../System/Platform" }
+ui_layout = { path = "../Layout" }
+ui_render = { path = "../Render" }
+ui_theme = { path = "../Theme" }
+
+# SF Symbols: AppKit on macOS, UIKit on iOS.
+[[package.providers]]
+module = "SystemSymbols"
+implementation = "Apple.SymbolProvider"
+os = ["macos", "ios"]
+
+# The freedesktop icon theme in use.
+[[package.providers]]
+module = "SystemSymbols"
+implementation = "Linux.SymbolProvider"
+os = ["linux"]
+
+# Segoe Fluent Icons, or Segoe MDL2 Assets on Windows 10.
+[[package.providers]]
+module = "SystemSymbols"
+implementation = "Windows.SymbolProvider"
+os = ["windows"]
+
+# Android and the Web have no system symbol set; the bundled drawings are used.
+[[package.providers]]
+module = "SystemSymbols"
+implementation = "Portable.SymbolProvider"
+os = ["android", "web"]
+
+[[native.bindings]]
+module = "Apple.SymbolProvider"
+header = "Apple/AppleSymbols.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcIconsRenderAppleSymbol"]
+read-only-borrows = ["btrcIconsRenderAppleSymbol.name"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Apple/AppKitSymbols.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Apple.SymbolProvider"]
+os = ["macos"]
+
+[[native.sources]]
+path = "Apple/UIKitSymbols.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Apple.SymbolProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "AppKit"
+modules = ["Apple.SymbolProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "UIKit"
+modules = ["Apple.SymbolProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "CoreGraphics"
+modules = ["Apple.SymbolProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Apple.SymbolProvider"]
+os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "Windows.SymbolProvider"
+header = "Windows/FluentSymbols.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcIconsRenderFluentGlyph"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/FluentSymbols.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.SymbolProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "gdi32"
+modules = ["Windows.SymbolProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "user32"
+modules = ["Windows.SymbolProvider"]
+os = ["windows"]

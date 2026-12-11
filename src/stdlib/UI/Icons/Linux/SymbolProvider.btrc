@@ -1,0 +1,284 @@
+//! The freedesktop icon theme in use on Linux.
+//!
+//! The theme is KDE's `[Icons] Theme` in `kdeglobals`, else GTK's
+//! `gtk-icon-theme-name` in `gtk-4.0/settings.ini` or `gtk-3.0/settings.ini`,
+//! else Breeze under KDE and Adwaita elsewhere. Lookup follows the Icon
+//! Theme Specification: the theme, its `Inherits` chain, then `hicolor`,
+//! in `$XDG_DATA_HOME/icons`, `~/.icons` and each `$XDG_DATA_DIRS/icons`,
+//! the directory whose size is nearest first. Only SVG files are read,
+//! symbolic ones (`<name>-symbolic.svg`) before plain ones, since an icon is
+//! drawn in one colour; a full-colour icon draws as its silhouette.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+import Library.Media.Image;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.UI.Icons.IconSymbols;
+import Library.UI.Icons.VectorDrawing;
+import Library.UI.Icons.VectorRasterizer;
+
+/* One directory of a theme and the sizes it serves. */
+class IconThemeDirectory {
+	public string path;
+	public int size = 0;
+	public int minimum = 0;
+	public int maximum = 0;
+	public bool scalable = false;
+
+	public IconThemeDirectory(string path) { self.path = path; }
+
+	/* How far its icons are from `pixels`, as the specification measures it. */
+	public int distance(int pixels) {
+		if (self.scalable) {
+			if (pixels < self.minimum) { return self.minimum - pixels; }
+			if (pixels > self.maximum) { return pixels - self.maximum; }
+			return 0;
+		}
+		return self.size > pixels ? self.size - pixels : pixels - self.size;
+	}
+}
+
+/* A theme's directories and parents, read from its index.theme. */
+class IconTheme {
+	public string name;
+	public Vector<string> roots = [];
+	public Vector<IconThemeDirectory> directories = [];
+	public Vector<string> parents = [];
+
+	public IconTheme(string name) { self.name = name; }
+}
+
+/// Draws logical icons from the freedesktop icon theme in use.
+class PlatformSymbols {
+	private class Vector<IconTheme>? _chain = null;
+	private class string _themeName = "";
+	private class Map<string, string> _paths = {};
+
+	/// The symbol set icons come from.
+	///
+	/// @returns a short name for reports, naming the theme
+	class string source() {
+		PlatformSymbols.chain();
+		return f"freedesktop icon theme {PlatformSymbols._themeName}";
+	}
+
+	/// Draws the theme's icon for `symbol` at `pixels` by `pixels`.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the mask's side in pixels
+	/// @returns a white mask whose alpha is the coverage, or null when the
+	/// theme has no SVG icon under any of the symbol's names, or the file
+	/// is not SVG this reader understands
+	class Image? render(IconSymbol symbol, int pixels) {
+		string path = PlatformSymbols.find(symbol, pixels);
+		if (path.isEmpty()) { return null; }
+		try {
+			var drawing = VectorDrawing.parse(FileSystem.readText(path));
+			return VectorRasterizer.render(drawing, pixels, pixels);
+		} catch (string error) {
+			return null;
+		}
+	}
+
+	/// The file the theme draws `symbol` from at `pixels`.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the size wanted
+	/// @returns the path, or an empty string when the theme has none
+	class string find(IconSymbol symbol, int pixels) {
+		string key = f"{symbol.name}@{pixels}";
+		if (PlatformSymbols._paths.has(key)) { return PlatformSymbols._paths.get(key); }
+		string found = "";
+		Vector<string> variants = [];
+		for name in symbol.freedesktopNames { variants.push(f"{name}-symbolic"); }
+		for name in symbol.freedesktopNames { variants.push(name); }
+		var chain = PlatformSymbols.chain();
+		for variant in variants {
+			for theme in chain {
+				found = PlatformSymbols.lookup(theme, variant, pixels);
+				if (!found.isEmpty()) { break; }
+			}
+			if (!found.isEmpty()) { break; }
+		}
+		PlatformSymbols._paths.put(key, found);
+		return found;
+	}
+
+	private class string lookup(IconTheme theme, string variant, int pixels) {
+		/* Nearest size first; equal distances keep the theme's order. */
+		Vector<IconThemeDirectory> ordered = [];
+		for directory in theme.directories {
+			int at = ordered.length;
+			ordered.push(directory);
+			while (at > 0 && ordered.get(at - 1).distance(pixels) > directory.distance(pixels)) {
+				ordered.set(at, ordered.get(at - 1));
+				at--;
+			}
+			ordered.set(at, directory);
+		}
+		for directory in ordered {
+			for root in theme.roots {
+				string path = f"{root}/{directory.path}/{variant}.svg";
+				if (FileSystem.isFile(path)) { return path; }
+			}
+		}
+		return "";
+	}
+
+	/* The directories icon themes live in, most specific first. */
+	private class Vector<string> bases() {
+		Vector<string> bases = [];
+		string home = Environment.get("HOME", "");
+		string dataHome = Environment.get("XDG_DATA_HOME", "");
+		if (dataHome.isEmpty() && !home.isEmpty()) { dataHome = f"{home}/.local/share"; }
+		if (!dataHome.isEmpty()) { bases.push(f"{dataHome}/icons"); }
+		if (!home.isEmpty()) { bases.push(f"{home}/.icons"); }
+		string dataDirs = Environment.get("XDG_DATA_DIRS", "");
+		if (dataDirs.isEmpty()) { dataDirs = "/usr/local/share:/usr/share"; }
+		for directory in Strings.split(dataDirs, ":") {
+			if (!directory.isEmpty()) { bases.push(f"{directory}/icons"); }
+		}
+		return bases;
+	}
+
+	/* The value of `key` in section `section` of an INI file, or "". */
+	private class string setting(string path, string section, string key) {
+		if (!FileSystem.isFile(path)) { return ""; }
+		string text = "";
+		try {
+			text = FileSystem.readText(path);
+		} catch (string error) {
+			return "";
+		}
+		string current = "";
+		for raw in Strings.split(text, "\n") {
+			string line = raw.trim();
+			if (line.startsWith("[") && line.endsWith("]")) {
+				current = line.substring(1, line.length - 2);
+				continue;
+			}
+			int equals = line.indexOf("=");
+			if (current != section || equals < 0) { continue; }
+			if (line.substring(0, equals).trim() == key) { return line.substring(equals + 1, line.length - equals - 1).trim(); }
+		}
+		return "";
+	}
+
+	/// The name of the icon theme the desktop asks for.
+	///
+	/// @returns the theme's directory name
+	class string preferredTheme() {
+		string home = Environment.get("HOME", "");
+		string config = Environment.get("XDG_CONFIG_HOME", "");
+		if (config.isEmpty() && !home.isEmpty()) { config = f"{home}/.config"; }
+		if (!config.isEmpty()) {
+			string kde = PlatformSymbols.setting(f"{config}/kdeglobals", "Icons", "Theme");
+			if (!kde.isEmpty()) { return kde; }
+			for version in ["gtk-4.0", "gtk-3.0"] {
+				string gtk = PlatformSymbols.setting(f"{config}/{version}/settings.ini", "Settings", "gtk-icon-theme-name");
+				if (!gtk.isEmpty()) { return gtk; }
+			}
+		}
+		return Environment.get("XDG_CURRENT_DESKTOP", "").toUpper().indexOf("KDE") >= 0 ? "breeze" : "Adwaita";
+	}
+
+	private class IconTheme? load(string name, Vector<string> bases) {
+		var theme = IconTheme(name);
+		string index = "";
+		for base in bases {
+			string root = f"{base}/{name}";
+			if (!FileSystem.isFile(f"{root}/index.theme")) { continue; }
+			theme.roots.push(root);
+			if (index.isEmpty()) { index = f"{root}/index.theme"; }
+		}
+		if (index.isEmpty()) { return null; }
+		string text = "";
+		try {
+			text = FileSystem.readText(index);
+		} catch (string error) {
+			return null;
+		}
+		Map<string, IconThemeDirectory> sections = {};
+		string current = "";
+		for raw in Strings.split(text, "\n") {
+			string line = raw.trim();
+			if (line.startsWith("[") && line.endsWith("]")) {
+				current = line.substring(1, line.length - 2);
+				continue;
+			}
+			int equals = line.indexOf("=");
+			if (equals < 0) { continue; }
+			string key = line.substring(0, equals).trim();
+			string value = line.substring(equals + 1, line.length - equals - 1).trim();
+			if (current == "Icon Theme") {
+				if (key == "Inherits") {
+					for parent in Strings.split(value, ",") {
+						if (!parent.trim().isEmpty()) { theme.parents.push(parent.trim()); }
+					}
+				} else if (key == "Directories" || key == "ScaledDirectories") {
+					for path in Strings.split(value, ",") {
+						string clean = path.trim();
+						if (!clean.isEmpty() && !sections.has(clean)) {
+							var directory = IconThemeDirectory(clean);
+							sections.put(clean, directory);
+							theme.directories.push(directory);
+						}
+					}
+				}
+			} else if (sections.has(current)) {
+				var directory = sections.get(current);
+				if (key == "Size") {
+					directory.size = Strings.toInt(value);
+					if (directory.minimum == 0) { directory.minimum = directory.size; }
+					if (directory.maximum == 0) { directory.maximum = directory.size; }
+				} else if (key == "MinSize") {
+					directory.minimum = Strings.toInt(value);
+				} else if (key == "MaxSize") {
+					directory.maximum = Strings.toInt(value);
+				} else if (key == "Type") {
+					directory.scalable = value == "Scalable";
+				}
+			}
+		}
+		return theme;
+	}
+
+	private class Vector<IconTheme> chain() {
+		var existing = PlatformSymbols._chain;
+		if (existing != null) { return existing; }
+		var bases = PlatformSymbols.bases();
+		Vector<IconTheme> chain = [];
+		Vector<string> pending = [PlatformSymbols.preferredTheme()];
+		Vector<string> seen = [];
+		bool first = true;
+		while (!pending.isEmpty()) {
+			string name = pending.get(0);
+			pending.remove(0);
+			if (seen.contains(name)) { continue; }
+			seen.push(name);
+			var theme = PlatformSymbols.load(name, bases);
+			if (theme == null) {
+				if (first) {
+					/* The desktop's theme is not installed: try the common ones. */
+					pending.push("breeze");
+					pending.push("Adwaita");
+				}
+				continue;
+			}
+			if (first || PlatformSymbols._themeName.isEmpty()) { PlatformSymbols._themeName = name; }
+			first = false;
+			chain.push(theme);
+			for parent in theme.parents { pending.push(parent); }
+		}
+		if (!seen.contains("hicolor")) {
+			var hicolor = PlatformSymbols.load("hicolor", bases);
+			if (hicolor != null) { chain.push(hicolor); }
+		}
+		if (PlatformSymbols._themeName.isEmpty()) { PlatformSymbols._themeName = "hicolor"; }
+		PlatformSymbols._chain = chain;
+		return chain;
+	}
+}

@@ -77,9 +77,7 @@ class VectorTransform {
 	///
 	/// @param inner the transform applied first
 	/// @returns the combined transform
-	public VectorTransform after(VectorTransform inner) {
-		return VectorTransform(self.a * inner.a + self.c * inner.b, self.b * inner.a + self.d * inner.b, self.a * inner.c + self.c * inner.d, self.b * inner.c + self.d * inner.d, self.a * inner.e + self.c * inner.f + self.e, self.b * inner.e + self.d * inner.f + self.f);
-	}
+	public VectorTransform after(VectorTransform inner) { return VectorTransform(self.a * inner.a + self.c * inner.b, self.b * inner.a + self.d * inner.b, self.a * inner.c + self.c * inner.d, self.b * inner.c + self.d * inner.d, self.a * inner.e + self.c * inner.f + self.e, self.b * inner.e + self.d * inner.f + self.f); }
 
 	/// Where the point lands on x.
 	///

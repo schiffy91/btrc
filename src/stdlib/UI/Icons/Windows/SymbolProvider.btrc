@@ -1,0 +1,24 @@
+//! Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on Windows 10.
+
+import Library.Media.Image;
+import Library.UI.Icons.IconSymbols;
+
+/// Draws logical icons from the Windows icon font.
+class PlatformSymbols {
+	/// The symbol set icons come from.
+	///
+	/// @returns a short name for reports
+	class string source() { return "Segoe Fluent Icons"; }
+
+	/// Draws the glyph for `symbol` at `pixels` by `pixels`.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the mask's side in pixels
+	/// @returns a white mask whose alpha is the coverage, or null when
+	/// neither icon font is installed or has the glyph
+	class Image? render(IconSymbol symbol, int pixels) {
+		var image = Image(pixels, pixels);
+		if (!btrcIconsRenderFluentGlyph(symbol.fluentCodepoint, pixels, image.data)) { return null; }
+		return image;
+	}
+}

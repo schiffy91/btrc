@@ -1,0 +1,24 @@
+//! SF Symbols on macOS (AppKit) and iOS (UIKit).
+
+import Library.Media.Image;
+import Library.UI.Icons.IconSymbols;
+
+/// Draws logical icons from SF Symbols.
+class PlatformSymbols {
+	/// The symbol set icons come from.
+	///
+	/// @returns a short name for reports
+	class string source() { return "SF Symbols"; }
+
+	/// Draws the symbol for `symbol` at `pixels` by `pixels`.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the mask's side in pixels
+	/// @returns a white mask whose alpha is the coverage, or null when this
+	/// system has no such symbol
+	class Image? render(IconSymbol symbol, int pixels) {
+		var image = Image(pixels, pixels);
+		if (!btrcIconsRenderAppleSymbol(symbol.appleName, pixels, image.data)) { return null; }
+		return image;
+	}
+}

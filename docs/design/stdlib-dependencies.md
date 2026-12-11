@@ -28,6 +28,11 @@ failure names the module, the target and the dependency.
   - `src/stdlib/UI/Native/Linux/Wayland/KEYSYM-LICENSE.txt`
   - `src/stdlib/UI/Native/Linux/Wayland/KeysymData.h`
 
+## Bundled data drawn for this project
+
+- Bundled icon drawings. The 61 SVG drawings in Library.UI.Icons, the fallback where a system has no symbol for a logical icon and what Android and the Web draw. They were drawn for btrc on a 24 unit grid from circles, lines and arcs; none is traced from or derived from SF Symbols, Segoe Fluent Icons, Material Symbols or a freedesktop theme. The table also records each icon's name in those sets so the system's own glyph can be drawn at run time; no glyph of theirs is copied. Licence: MIT, as the rest of btrc (LICENSE).
+  - `src/stdlib/UI/Icons/IconSymbols.btrc`
+
 ## Owner decisions
 
 ### A web view on Linux (WebKitGTK)

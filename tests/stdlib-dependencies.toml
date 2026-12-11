@@ -357,6 +357,14 @@ source = "https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2
 # Owner decisions on capability, packaging and the supported OS baseline.
 # Keep requirements pending until their approved replacements are qualified.
 
+# Data that ships in the stdlib and was made for it rather than copied:
+# recorded so a reader can see where it came from and under what terms.
+[[original-data]]
+name = "Bundled icon drawings"
+description = "The 61 SVG drawings in Library.UI.Icons, the fallback where a system has no symbol for a logical icon and what Android and the Web draw. They were drawn for btrc on a 24 unit grid from circles, lines and arcs; none is traced from or derived from SF Symbols, Segoe Fluent Icons, Material Symbols or a freedesktop theme. The table also records each icon's name in those sets so the system's own glyph can be drawn at run time; no glyph of theirs is copied."
+license = "MIT, as the rest of btrc (LICENSE)"
+files = ["src/stdlib/UI/Icons/IconSymbols.btrc"]
+
 [[decisions]]
 title = "A web view on Linux (WebKitGTK)"
 text = """

@@ -1,0 +1,45 @@
+//! The operating system's own symbol set: SF Symbols on macOS and iOS, the
+//! freedesktop icon theme in use on Linux, Segoe Fluent Icons on Windows
+//! (Segoe MDL2 Assets on Windows 10). Android and the Web have none an
+//! application can draw from, so there every icon is its bundled drawing.
+//!
+//! `VectorIcon.named` asks here first and falls back to the bundled
+//! drawing when the system has no symbol for a name.
+//!
+//! @platform macos full SF Symbols through AppKit.
+//! @platform ios full SF Symbols through UIKit.
+//! @platform linux full SVG icons of the freedesktop icon theme in use.
+//! @platform windows full Segoe Fluent Icons, else Segoe MDL2 Assets, through GDI.
+//! @platform android none No system symbol set; the bundled drawings are used.
+//! @platform web none No system symbol set; the bundled drawings are used.
+//!
+//! @example
+//!     import Library.UI.Icons.IconSymbols;
+//!     import Library.UI.Icons.SystemSymbols;
+//!
+//!     var symbol = IconSymbols.find("search");
+//!     if (symbol == null || SystemSymbols.source().isEmpty()) { return 1; }
+
+import Library.Media.Image;
+import Library.UI.Icons.IconSymbols;
+
+/// Draws logical icons with the platform's symbol set. Every member is
+/// static.
+class SystemSymbols {
+	/// The symbol set this platform draws from, such as `SF Symbols`.
+	///
+	/// @returns a short name for reports
+	class string source() { return PlatformSymbols.source(); }
+
+	/// Draws the system's symbol for `symbol`, fitted and centred in a
+	/// `pixels` by `pixels` square.
+	///
+	/// @param symbol the logical icon
+	/// @param pixels the mask's side in pixels, 1 to 4096
+	/// @returns a white mask whose alpha is the coverage, or null when the
+	/// system has no symbol for it
+	class Image? render(IconSymbol symbol, int pixels) {
+		if (pixels <= 0 || pixels > 4096) { throw f"SystemSymbols: {pixels} pixels is not a mask size"; }
+		return PlatformSymbols.render(symbol, pixels);
+	}
+}

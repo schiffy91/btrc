@@ -1,0 +1,121 @@
+//! Puts icons into the engine's renderer and records their draw commands.
+//!
+//! The renderer keeps each icon's mask in its atlas. This atlas remembers
+//! which mask, at which pixel size, the renderer already holds, so an icon
+//! drawn at the same size and backing scale every frame is rasterized and
+//! uploaded once and costs one icon command per frame after that.
+//!
+//! The renderer exists once its surface has drawn a frame: until then
+//! `draw` records nothing and returns false, and the caller asks for one
+//! more frame (`UISurface.invalidate()`). The atlas holds the renderer it
+//! last drew with; call `clear()` before the surface closes.
+//!
+//! @example
+//! ```btrc no-run
+//! import Library.UI.Icons;
+//! import Library.UI.Layout;
+//! import Library.UI.Render;
+//!
+//! // Inside IUISurfaceContent.record:
+//! var search = VectorIcon.named("search") ?? VectorIcon.svg("<svg viewBox='0 0 1 1'/>");
+//! if (!atlas.draw(commands, surface.renderer(), search, layout.box(layout.find(UIIds.of("search"))), tokens.color("text.secondary").toFloat4(), scale)) {
+//! 	surface.invalidate();
+//! }
+//! ```
+
+import Library.Core.Collections.Map;
+import Library.Core.Math;
+import Library.UI.Icons.VectorIcon;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Render.UIGPURenderer;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// Which icon masks a renderer holds. UI thread.
+class VectorIconAtlas {
+	private UIGPURenderer? _renderer = null;
+	private Map<long long, int> _numbers = {};
+	/// Masks rasterized and handed to the renderer so far.
+	public int uploads = 0;
+
+	/// An atlas that has given no renderer anything yet.
+	public VectorIconAtlas() {}
+
+	/// Forgets the renderer and every icon number it gave out, for when its
+	/// surface closes.
+	public void clear() {
+		self._renderer = null;
+		self._numbers = {};
+	}
+
+	/// The pixel side an icon gets in `box` at `scale`: the shorter side of
+	/// the box in backing pixels, at least 1.
+	///
+	/// @param box where the icon goes, in points
+	/// @param scale backing pixels per point
+	/// @returns the side in pixels
+	class int pixelsFor(BoundingBox box, float scale) {
+		float side = Math.fmin(box.width, box.height) * scale;
+		int pixels = (int)(side + 0.5f);
+		return pixels < 1 ? 1 : pixels;
+	}
+
+	/// The renderer's number for `icon` at `pixels`, rasterizing and adding
+	/// the mask the first time.
+	///
+	/// @param renderer the renderer
+	/// @param icon the icon
+	/// @param pixels the mask's side in pixels
+	/// @returns the icon number for `UIRenderCommandBuffer.icon`
+	public int number(UIGPURenderer renderer, VectorIcon icon, int pixels) {
+		if (self._renderer != renderer) {
+			self._renderer = renderer;
+			self._numbers = {};
+		}
+		long long key = ((long long)icon.id << 16) | (long long)(pixels & 0xFFFF);
+		if (self._numbers.has(key)) { return self._numbers.get(key); }
+		int number = renderer.addIcon(icon.mask(pixels));
+		self._numbers.put(key, number);
+		self.uploads++;
+		return number;
+	}
+
+	/// Records `icon` in `box`, as a square of the box's shorter side
+	/// centred in it, tinted `color`.
+	///
+	/// @param commands the frame's commands
+	/// @param renderer the renderer that will draw them, or null before the
+	/// first frame
+	/// @param icon the icon
+	/// @param box where, in points
+	/// @param color the tint: straight-alpha sRGB from 0 to 1
+	/// @param scale backing pixels per point
+	/// @param z the command's draw order
+	/// @returns true when the command was recorded; false when there is no
+	/// renderer yet
+	public bool draw(UIRenderCommandBuffer commands, UIGPURenderer? renderer, VectorIcon icon, BoundingBox box, Float4 color, float scale, int z = 0) {
+		if (renderer == null) { return false; }
+		int pixels = VectorIconAtlas.pixelsFor(box, scale);
+		int number = self.number(renderer, icon, pixels);
+		float side = (float)pixels / (scale > 0.0f ? scale : 1.0f);
+		var square = BoundingBoxes.of(box.x + (box.width - side) * 0.5f, box.y + (box.height - side) * 0.5f, side, side);
+		commands.icon(square, number, color, z);
+		return true;
+	}
+
+	/// Records `icon` tinted with a theme colour, such as `text.secondary`
+	/// or `accent.primary`.
+	///
+	/// @param commands the frame's commands
+	/// @param renderer the renderer that will draw them, or null before the
+	/// first frame
+	/// @param icon the icon
+	/// @param box where, in points
+	/// @param tokens the theme on screen
+	/// @param token the colour token
+	/// @param scale backing pixels per point
+	/// @param z the command's draw order
+	/// @returns true when the command was recorded
+	/// @throws when the theme has no such colour token
+	public bool drawToken(UIRenderCommandBuffer commands, UIGPURenderer? renderer, VectorIcon icon, BoundingBox box, ThemeTokens tokens, string token, float scale, int z = 0) { return self.draw(commands, renderer, icon, box, tokens.color(token).toFloat4(), scale, z); }
+}
