@@ -53,12 +53,51 @@ struct UIDrawBatch {
 	BoundingBox box;
 };
 
+/// The GPU objects a `UIGPURenderer` draws with. The renderer lets go of
+/// them when it closes, so they are released then, while nothing else
+/// refers to them, and never later with a cycle of objects the renderer may
+/// be part of: a destructor that runs with a cycle can find the fields it
+/// reads already released.
+class UIGPUObjects {
+	/// The device the objects live on.
+	public GPUDevice device;
+	/// The pipeline instanced draws use.
+	public GPURenderPipeline<uiDrawVertex, uiDrawPixel> pipeline;
+	/// The stream each frame's instances go up in.
+	public GPUFrameStream<UIDrawInstance> stream;
+	/// The glyph atlas, which also holds icons and small images.
+	public UIGlyphAtlas atlas;
+	/// The textures of images too large for the atlas.
+	public Vector<GPUTexture2D> textures = [];
+
+	/// Holds the objects of one renderer.
+	///
+	/// @param device the device they live on
+	/// @param pipeline the instanced pipeline
+	/// @param stream the instance stream
+	/// @param atlas the glyph atlas
+	public UIGPUObjects(GPUDevice device, GPURenderPipeline<uiDrawVertex, uiDrawPixel> pipeline, GPUFrameStream<UIDrawInstance> stream, UIGlyphAtlas atlas) {
+		self.device = device;
+		self.pipeline = pipeline;
+		self.stream = stream;
+		self.atlas = atlas;
+	}
+
+	/// Closes the stream, the pipeline, the atlas and the textures.
+	public void close() {
+		self.stream.close();
+		self.pipeline.close();
+		self.atlas.close();
+		for texture in self.textures { texture.close(); }
+		self.textures.clear();
+	}
+}
+
 /// The instanced SDF renderer of `Library.UI`. UI thread.
 class UIGPURenderer {
-	private GPUDevice _device;
+	private UIGPUObjects? _gpu = null;
+	private UIFontSet _fonts;
 	private GPUTextureFormat _format;
-	private GPURenderPipeline<uiDrawVertex, uiDrawPixel> _pipeline;
-	private GPUFrameStream<UIDrawInstance> _stream;
 	private Array<UIDrawInstance> _instances;
 	private int _count = 0;
 	private UIDrawBatch* _batches = null;
@@ -67,8 +106,6 @@ class UIGPURenderer {
 	private Float4* _clips = null;
 	private float* _clipRadii = null;
 	private int _clipDepth = 0;
-	private UIGlyphAtlas _atlas;
-	private Vector<GPUTexture2D> _textures = [];
 	private Vector<int> _imageTexture = [];
 	private Vector<Float4> _imageRegion = [];
 	private IUICustomDraw? _custom = null;
@@ -88,18 +125,18 @@ class UIGPURenderer {
 	/// is then made through the view, which closes it before its device
 	public UIGPURenderer(GPUDevice device, GPUTextureFormat format, UIFontSet fonts, IGPUView? view = null) {
 		if (device.state() != GPU_DEVICE_READY) { throw "UIGPURenderer requires a ready device"; }
-		self._device = device;
+		self._fonts = fonts;
 		self._format = format;
 		self._view = view;
-		self._pipeline = self.makePipeline(format);
-		self._stream = new GPUFrameStream<UIDrawInstance>(device, 4096);
+		var pipeline = self.makePipeline(device, format);
+		var stream = new GPUFrameStream<UIDrawInstance>(device, 4096);
 		Array<UIDrawInstance> instances = Array(4096);
 		self._instances = instances;
 		self._batchCapacity = 256;
 		self._batches = (UIDrawBatch*)__btrc_safe_calloc((size_t)self._batchCapacity, sizeof(UIDrawBatch));
 		self._clips = (Float4*)__btrc_safe_calloc((size_t)64, sizeof(Float4));
 		self._clipRadii = (float*)__btrc_safe_calloc((size_t)64, sizeof(float));
-		self._atlas = UIGlyphAtlas(device, fonts);
+		self._gpu = UIGPUObjects(device, pipeline, stream, UIGlyphAtlas(device, fonts));
 	}
 
 	/// Straight-alpha source-over blending into one colour target of `format`.
@@ -112,9 +149,9 @@ class UIGPURenderer {
 		return GPURenderPipeline.create(device, uiDrawVertex, uiDrawPixel, state);
 	}
 
-	private GPURenderPipeline<uiDrawVertex, uiDrawPixel> makePipeline(GPUTextureFormat format) {
+	private GPURenderPipeline<uiDrawVertex, uiDrawPixel> makePipeline(GPUDevice device, GPUTextureFormat format) {
 		var view = self._view;
-		if (view == null) { return UIGPURenderer.createPipeline(self._device, format); }
+		if (view == null) { return UIGPURenderer.createPipeline(device, format); }
 		var state = GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).topology(GPU_TOPOLOGY_TRIANGLE_LIST).cull(GPU_CULL_NONE);
 		return view.createPipeline(uiDrawVertex, uiDrawPixel, state);
 	}
@@ -125,17 +162,21 @@ class UIGPURenderer {
 	/// @returns false once closed
 	public bool isOpen() { return !self._closed; }
 
-	private void requireOpen() { if (self._closed) { throw "UIGPURenderer is closed"; } }
+	private UIGPUObjects gpu() {
+		var gpu = self._gpu;
+		if (gpu == null) { throw "UIGPURenderer is closed"; }
+		return gpu;
+	}
 
 	/// The glyph atlas, which also holds icons and small images.
 	///
 	/// @returns the atlas
-	public UIGlyphAtlas atlas() { return self._atlas; }
+	public UIGlyphAtlas atlas() { return self.gpu().atlas; }
 
 	/// The fonts text commands name.
 	///
 	/// @returns the font set
-	public UIFontSet fonts() { return self._atlas.fonts(); }
+	public UIFontSet fonts() { return self._fonts; }
 
 	/// Sets who draws `UI_COMMAND_CUSTOM` commands.
 	///
@@ -149,14 +190,15 @@ class UIGPURenderer {
 	/// @param image the pixels, straight alpha
 	/// @returns the image's number
 	public int addImage(Image image) {
-		self.requireOpen();
-		if (image.width * 4 <= self._atlas.size && image.height * 4 <= self._atlas.size) {
-			int region = self._atlas.addImage(image);
+		var gpu = self.gpu();
+		var atlas = gpu.atlas;
+		if (image.width * 4 <= atlas.size && image.height * 4 <= atlas.size) {
+			int region = atlas.addImage(image);
 			self._imageTexture.push(-1);
-			self._imageRegion.push(self._atlas.region(region));
+			self._imageRegion.push(atlas.region(region));
 		} else {
-			self._textures.push(GPUTexture2D.fromImage(self._device, image));
-			self._imageTexture.push(self._textures.length - 1);
+			gpu.textures.push(GPUTexture2D.fromImage(gpu.device, image));
+			self._imageTexture.push(gpu.textures.length - 1);
 			self._imageRegion.push(Float4(0.0f, 0.0f, 1.0f, 1.0f));
 		}
 		return self._imageTexture.length - 1;
@@ -168,10 +210,10 @@ class UIGPURenderer {
 	/// @param mask the icon's pixels; only alpha is read
 	/// @returns the icon's number
 	public int addIcon(Image mask) {
-		self.requireOpen();
-		int region = self._atlas.addImage(mask);
+		var atlas = self.gpu().atlas;
+		int region = atlas.addImage(mask);
 		self._imageTexture.push(-1);
-		self._imageRegion.push(self._atlas.region(region));
+		self._imageRegion.push(atlas.region(region));
 		return self._imageTexture.length - 1;
 	}
 
@@ -230,7 +272,7 @@ class UIGPURenderer {
 		item.color = command.color;
 		item.endColor = command.endColor;
 		item.radii = Float4(command.radii.x * scale, command.radii.y * scale, command.radii.z * scale, command.radii.w * scale);
-		item.uv = self._atlas.white();
+		item.uv = self.gpu().atlas.white();
 		item.params = Float4(command.borderWidth * scale, command.blur * scale, 0.0f, 0.0f);
 		item.kind = (int)kind;
 		if (kind == UI_DRAW_FILL) {
@@ -261,7 +303,8 @@ class UIGPURenderer {
 	}
 
 	private void text(UIRenderCommandBuffer commands, UIRenderCommand command, float scale) {
-		var fonts = self._atlas.fonts();
+		var atlas = self.gpu().atlas;
+		var fonts = self._fonts;
 		int pixels = fonts.pixelSize(command.fontSize);
 		string content = commands.textOf(command);
 		float lineHeight = command.box.height * scale;
@@ -269,13 +312,13 @@ class UIGPURenderer {
 		float height = fonts.lineHeight(command.font, command.fontSize) * scale;
 		float baseline = (float)(int)(command.box.y * scale + (lineHeight - height) * 0.5f + ascent + 0.5f);
 		float pen = command.box.x * scale;
-		float side = (float)self._atlas.size;
+		float side = (float)atlas.size;
 		int position = 0;
 		int length = command.textLength;
 		while (position < length) {
 			int codepoint = UTF8.decode(content, length, &position);
 			if (codepoint < 0) { break; }
-			var glyph = self._atlas.glyph(command.font, pixels, codepoint);
+			var glyph = atlas.glyph(command.font, pixels, codepoint);
 			if (glyph.width > 0) {
 				UIDrawInstance item;
 				memset(&item, 0, sizeof(UIDrawInstance));
@@ -302,14 +345,14 @@ class UIGPURenderer {
 	/// @param target a surface renderer whose frame has begun
 	/// @param scale backing pixels per logical point
 	public void render(UIRenderCommandBuffer commands, GPUSurfaceRenderer target, float scale) {
-		self.requireOpen();
+		var gpu = self.gpu();
 		var format = target.format();
 		if (format != self._format) {
-			self._pipeline.close();
-			self._pipeline = self.makePipeline(format);
+			gpu.pipeline.close();
+			gpu.pipeline = self.makePipeline(gpu.device, format);
 			self._format = format;
 		}
-		self._atlas.fonts().scale = scale;
+		self._fonts.scale = scale;
 		self._count = 0;
 		self._batchCount = 0;
 		self._clipDepth = 0;
@@ -357,7 +400,7 @@ class UIGPURenderer {
 		self.instanceCount = self._count;
 		self.drawCalls = 0;
 		if (self._count == 0 && self._batchCount == 0) { return; }
-		var instances = self._stream.upload(self._instances, self._count);
+		var instances = gpu.stream.upload(self._instances, self._count);
 		var pass = target.pass();
 		var viewport = Float2((float)target.width(), (float)target.height());
 		for (int index = 0; index < self._batchCount; index++) {
@@ -375,22 +418,24 @@ class UIGPURenderer {
 			frame.viewport = viewport;
 			frame.first = batch.first;
 			frame.reserved = 0;
-			var texture = batch.texture < 0 ? self._atlas.texture() : self._textures.get(batch.texture);
-			pass.draw(self._pipeline, 6, batch.count, frame, instances, texture);
+			var texture = batch.texture < 0 ? gpu.atlas.texture() : gpu.textures.get(batch.texture);
+			pass.draw(gpu.pipeline, 6, batch.count, frame, instances, texture);
 			self.drawCalls++;
 		}
 	}
 
-	/// Releases the pipeline, the instance stream, the atlas and the image
-	/// textures.
+	/// Closes the pipeline, the instance stream, the atlas and the image
+	/// textures, and lets go of them and of the view, so a renderer kept
+	/// after this holds no GPU object. Later calls throw, except `close()`
+	/// and `isOpen()`.
 	public void close() {
 		if (self._closed) { return; }
 		self._closed = true;
-		self._stream.close();
-		self._pipeline.close();
-		self._atlas.close();
-		for texture in self._textures { texture.close(); }
-		self._textures.clear();
+		var gpu = self._gpu;
+		self._gpu = null;
+		self._view = null;
+		self._custom = null;
+		if (gpu != null) { gpu.close(); }
 		free(self._batches);
 		free(self._clips);
 		free(self._clipRadii);
@@ -399,9 +444,10 @@ class UIGPURenderer {
 		self._clipRadii = null;
 	}
 
-	/// Frees the batch and clip tables. The pipeline, stream, atlas and
-	/// textures close in their own destructors; managed fields may already
-	/// be released here when the renderer is collected with a cycle.
+	/// Frees the batch and clip tables. The GPU objects close in their own
+	/// destructors when the renderer was never closed; managed fields may
+	/// already be released here when the renderer is collected with a
+	/// cycle.
 	public void __del__() {
 		free(self._batches);
 		free(self._clips);
