@@ -83,7 +83,9 @@ class Journey implements IApplicationWork {
 			var target = self.view.frameRenderer();
 			float scale = (float)self.view.backingScale();
 			self.surface.update((float)target.width() / scale, (float)target.height() / scale, scale, target);
-			self.check(self.panel.records == 1 && self.panel.nullRecords == 0, "the first record sees the renderer");
+			/* A display frame may have recorded already; no record, the first
+			 * included, may find the renderer missing. */
+			self.check(self.panel.records >= 1 && self.panel.nullRecords == 0, "the first record sees the renderer");
 			print("PASS: the first record sees the renderer");
 			self.surface.draw(target);
 			var readback = self.view.readback();
