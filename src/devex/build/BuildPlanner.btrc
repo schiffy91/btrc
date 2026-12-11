@@ -439,6 +439,19 @@ class BuildPlanner {
 		return inner < 1 ? 1 : inner;
 	}
 
+	/* Each forked module-unit worker holds a copy-on-write image of the whole
+	 * program. On a cold btrdaw-ui (December 11), btrcc's peak proportional
+	 * set size on Linux was 5.4 GB with 4 workers, 9.5 GB with 8 and 20 to
+	 * 31 GB with 32, which ran no faster than 8; on a 10-core Mac, 10 workers
+	 * took 17.7 s against 22 s for 4. The native plan's compiles scale on. */
+	class int maxCompilerJobs = 8;
+
+	/// Caps the compiler's module-unit workers below the plan's `innerJobs`.
+	class int compilerJobs(int innerJobs) {
+		if (innerJobs < 1) { return 1; }
+		return innerJobs < BuildPlanner.maxCompilerJobs ? innerJobs : BuildPlanner.maxCompilerJobs;
+	}
+
 	/// Expands a workspace-relative file glob (supporting `*`, `?`, `[...]`, and `**`),
 	/// returning sorted relative POSIX paths.
 	class Vector<string> expandFileGlob(string rootDir, string pattern, string buildDirRel) {
@@ -568,7 +581,7 @@ class BuildPlanner {
 			compile.args.push(unitsPrefix);
 			compile.args.push("--module-units");
 			compile.args.push("--jobs");
-			compile.args.push(Strings.fromInt(innerJobs > 0 ? innerJobs : 1));
+			compile.args.push(Strings.fromInt(BuildPlanner.compilerJobs(innerJobs)));
 		}
 		compile.args.push(absEntry);
 		compile.args.push("-o");

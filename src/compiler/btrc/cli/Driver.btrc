@@ -2164,13 +2164,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 			string? content = null;
 			if (self.open(reference, false, true)) {
 				var unitLease = self.lease;
-				if (unitLease != null) {
-					var module = self.readModuleUnit(reference, unitLease);
-					if (module != null && module.text.length <= remaining.get(0) && self.payloadDigest(index, module.text) == hashes.at(index).asString()) {
-						content = module.text;
-						remaining.set(0, remaining.get(0) - module.text.length);
-					}
-				}
+				if (unitLease != null) { content = self.readModuleUnitText(reference, unitLease, index, hashes.at(index).asString(), remaining); }
 			}
 			if (content == null) { return null; }
 			payloads.set(index, content);
@@ -2185,8 +2179,10 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var result = BtrccCompilationResult(true, payloads.get(0), manifest.get("diagnostic").asString(), planText);
 		Vector<string>? paths = FeNativeLinkPlan.cachedUnitPaths(plan, self.unitsPrefix, count);
 		if (paths == null) { return null; }
+		/* Each unit's text was checked against its listed digest above. */
 		for (int index = 0; index < count; index++) {
 			result.units.push(payloads.get(index + 1));
+			result.unitDigests.push(hashes.at(index + 1).asString());
 			result.unitPaths.push(paths.get(index));
 		}
 		return result;
@@ -2278,6 +2274,27 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 			return BtrccModuleUnitPayload(record, contents.get(1), contents.get(2), contents.get(3));
 		}
 		return BtrccModuleUnitPayload(record, contents.get(1));
+	}
+
+	/* A stored generation needs only a referenced unit's C text, hashed once.
+	 * The entry's receipt must list the digest the generation lists; the
+	 * entry's other files are verified when a compile reuses the entry. */
+	private string? readModuleUnitText(string identity, ExclusiveFileLease lease, int slot, string expected, Vector<int> remaining) {
+		string key = self.key(identity, true);
+		string prefix = "btrc-module-cache-entry-v2\n" + key + "\n";
+		var stored = lease.readRegularChild("record.txt", 536870912 + prefix.length + 260);
+		if (!stored.isRead() || !stored.bytes().isNulFreeUtf8()) { return null; }
+		string framed = stored.bytes().toString();
+		bool bundle = framed.startsWith(prefix);
+		if (!bundle) { prefix = "btrc-module-cache-entry-v1\n" + key + "\n"; }
+		if (!framed.startsWith(prefix)) { return null; }
+		/* The digest line is short; the record after it is not needed here. */
+		string head = framed.substring(prefix.length, framed.length - prefix.length < 400 ? framed.length - prefix.length : 400);
+		int newline = head.indexOf("\n");
+		if (newline < 0 || prefix.length + newline == framed.length - 1) { return null; }
+		Vector<string> hashes = Strings.split(head.substring(0, newline), " ");
+		if (hashes.length != (bundle ? 4 : 2) || hashes.get(1) != expected) { return null; }
+		return self.readPayload(lease, "unit.c", slot, expected, remaining);
 	}
 
 	private string? readFallbackFile(string path, int maxBytes) {

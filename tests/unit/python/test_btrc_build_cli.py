@@ -706,6 +706,12 @@ cmd = ["rm", "-rf", "build"]
         assert dry_res.returncode == 0, dry_res.stderr
         assert "--module-units --jobs 4" in dry_res.stdout
 
+        # The plan takes every job; the compiler's forked workers stop at eight.
+        wide_res = _run_cli(btrc_build_bin, ["build", "btrdaw-ui", "--dry-run", "--jobs", "16"], cwd=proto)
+        assert wide_res.returncode == 0, wide_res.stderr
+        assert "--module-units --jobs 8 " in wide_res.stdout
+        assert "--jobs 16" in wide_res.stdout
+
         check_res = _run_cli(btrc_build_bin, ["check", "--pure", "--layers"], cwd=proto)
         assert check_res.returncode == 0, f"btrdaw prototype check failed:\n{check_res.stdout}\n{check_res.stderr}"
         assert "Pure-BTRC & layering check PASSED (6 files" in check_res.stdout
