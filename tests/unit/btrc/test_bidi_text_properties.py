@@ -81,17 +81,17 @@ string runs(string text, TextDirection direction) {
 int verifyTables(string path) {
 \tBytes expected = FileSystem.readBytes(path);
 \tif (expected.length != 0x110000 * 2) { return 1; }
-\tint unassigned = 0;
 \tfor (int cp = 0; cp < 0x110000; cp++) {
-\t\t// Python reports no bidi class for unassigned code points; the
-\t\t// derived data gives them the default of their block, which is
-\t\t// only checked by the explicit cases below.
 \t\tint bidi = expected.get(cp * 2);
-\t\tif (bidi != (int)CharacterProperties.bidiClass(cp) && !(bidi == 0 && (int)CharacterProperties.markKind(cp) == 0)) { unassigned++; }
-\t\telse if (bidi != (int)CharacterProperties.bidiClass(cp) && bidi != 0) { return 2; }
+\t\tif (bidi != 255 && bidi != (int)CharacterProperties.bidiClass(cp)) {
+\t\t\tprint(f"bidi class of {cp}: {(int)CharacterProperties.bidiClass(cp)}, expected {bidi}");
+\t\t\treturn 2;
+\t\t}
 \t\tif (expected.get(cp * 2 + 1) != (int)CharacterProperties.markKind(cp)) { return 3; }
 \t}
-\tif (unassigned > 0x10000) { return 4; }
+\t// Unassigned code points take their block's default class.
+\tif (CharacterProperties.bidiClass(0x05ff) != BIDI_R || CharacterProperties.bidiClass(0x07bf) != BIDI_AL) { return 4; }
+\tif (CharacterProperties.bidiClass(0xfdd0) != BIDI_BN || CharacterProperties.bidiClass(0x20cf) != BIDI_ET) { return 5; }
 \treturn 0;
 }
 
@@ -108,7 +108,8 @@ int verifyCases() {
 \tlong long hani = CharacterProperties.openTypeScript(CharacterProperties.script(0x4e2d));
 \tif (arab != 0x61726162LL || hani != 0x68616e69LL) { return 18; }
 \tif (CharacterProperties.script(0x41) == CharacterProperties.script(0x0627) || CharacterProperties.script(0x0301) != 1) { return 19; }
-\tif (CharacterProperties.bidiClass(-1) != BIDI_L || CharacterProperties.markKind(0x110000) != MARK_NONE) { return 20; }
+\t// Values outside the code space read as the noncharacter U+10FFFF.
+\tif (CharacterProperties.bidiClass(-1) != BIDI_BN || CharacterProperties.markKind(0x110000) != MARK_NONE) { return 20; }
 \treturn 0;
 }
 
@@ -135,12 +136,12 @@ int main(Vector<string> args) {
 
 EXPECTED = """\
 p0 0-4@0 4-8@1
-p1 4-8@0 0-4@1
+p1 5-8@2 0-5@1
 p1 9-12@2 0-9@1
 p0 0-4@0 13-16@2 4-13@1
-p1 15-16@1 14-15@1 13-14@1 11-13@1 10-11@1 0-10@1
+p1 0-15@1
 p1 7-8@2 1-7@1 0-1@2
-p0 0-1@0 1-4@1 4-7@0 7-8@0
+p0 0-4@0 4-6@1 6-10@0
 p0
 p0 0-13@0
 """
