@@ -3646,7 +3646,7 @@ class ModuleUnitInterfaces {
 	}
 
 	/// Builds the versioned validation cache context key for `options` and `target`.
-	class string context(BtrccOptions options, string target) { return f"validation-record-v13;target={target};strict={options.strictImports};stdlib={options.includeStdlib};stdlib-strict={options.stdlibStrict}"; }
+	class string context(BtrccOptions options, string target) { return f"validation-record-v14;target={target};strict={options.strictImports};stdlib={options.includeStdlib};stdlib-strict={options.stdlibStrict}"; }
 
 	/// Returns the version header prefix for cached module-interface text.
 	class string headerPrefix() { return "btrc-module-interface-v1\n"; }
