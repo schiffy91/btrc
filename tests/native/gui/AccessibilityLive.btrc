@@ -11,6 +11,7 @@
 
 import Library.Core.Time.Timer;
 import Library.System.FileSystem;
+import Library.System.Terminal.Console;
 import Library.Testing.Expect;
 import Library.UI.Interaction.AccessibleElements;
 import Library.UI.Layout;
@@ -136,6 +137,7 @@ class Journey implements IApplicationWork {
 		self.refresh();
 		if (self._step == 0) {
 			print(f"READY {AccessibilityBridge.platformApi()}");
+			Console.flush();
 			self._step = 1;
 		}
 		if (FileSystem.exists(self.peer + "/done")) {

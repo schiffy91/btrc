@@ -1378,6 +1378,17 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IShimLocator, IContr
 		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_TOUCH) { self.deliverTouch(event); return; }
 		if (!self._host.eligible) { return; }
+		/* An assistive action names the drawn view in `control`. */
+		if (type == (unsigned int)BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION) {
+			var located = self.locate((int)event->control);
+			if (located != null) {
+				var sink = located.view.node().accessibilitySink;
+				long long key = ((long long)(unsigned int)event->data2 << 32) | (long long)(unsigned int)event->data1;
+				if (sink != null) { sink.accessibleAction(key, (int)event->button); }
+			}
+			self._host.invalidation.mark();
+			return;
+		}
 		if (event->control != 0u) {
 			int id = (int)event->control;
 			/* GTK gave a native control the keyboard, or took it away: the
@@ -1465,16 +1476,6 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IShimLocator, IContr
 					if (sink != null) { sink.textCommand(Strings.copy((char*)event->text)); }
 				}
 			}
-			return;
-		}
-		if (type == (unsigned int)BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION) {
-			var located = self.locate((int)event->control);
-			if (located != null) {
-				var sink = located.view.node().accessibilitySink;
-				long long key = ((long long)(unsigned int)event->data2 << 32) | (long long)(unsigned int)event->data1;
-				if (sink != null) { sink.accessibleAction(key, (int)event->button); }
-			}
-			self._host.invalidation.mark();
 			return;
 		}
 	}
