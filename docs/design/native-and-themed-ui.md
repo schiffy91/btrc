@@ -16,8 +16,11 @@ component (a toolbar, a table, a slider) with two renderers:
 - **Themed mode** draws the component with the GPU engine from theme tokens,
   so it looks the same on every platform. An app or a window opts in.
 
-Windows and Linux native toolkits are waiting on the owner's choice. This
-design fixes the seam they will plug into and builds neither.
+Windows and Linux each get two native toolkits, chosen when the program
+starts: WinUI 3 (Windows App SDK) or Win32 common controls on Windows, Qt 6
+or GTK 4 with libadwaita on Linux. Section 8 fixes the selection rule, the
+provider interface those four toolkits implement and the conformance suite
+every provider must pass, so separate agents can build them independently.
 
 ## 1. Component model
 
@@ -161,15 +164,16 @@ Missing today, in the order the apps need them: `IToolbar`, `ISplitLayout`,
 `ISwitch`, `IStepper`, native `SearchField`, `ICollectionView`, `ITabView`,
 a determinate `IProgressIndicator`, `ICheckbox`, then the pickers.
 
-**Backend seam.** Each new interface gets a module in `Library.UI.Native`
-with a `[[package.providers]]` entry per platform, as `MaterialView` does.
-macOS and the web get real providers first, iOS and Android next.
-Windows and Linux get the existing `Unavailable` pattern until the owner
-picks their toolkits: the factory reports that the control is not available
-(`GUI.createToolbar()` returns null), and the prefab mounts its themed
-renderer inside a native GPU view in that window. Apps keep running on every
-platform, and nothing is a stub. Controls that already exist on Windows and
-Linux (`IButton`, `ISlider` and the rest) keep their current providers.
+**Backend seam.** Each new interface is declared once in `Library.UI.Native`.
+macOS and the web implement it in their BTRC providers (AppKit through the
+Objective-C bindings, the DOM through `WebDom.c`). Every other platform
+reaches its toolkit through the shim's C provider table (section 8), where
+each new interface is an optional family. A provider that has not
+implemented a family leaves it null, and the factory reports the control as
+unavailable (`GUI.createToolbar()` returns null). The prefab then mounts its
+themed renderer inside a native GPU view in that window, so apps keep
+running on every platform and nothing is a stub. Windows and Linux keep the
+`Unavailable` provider modules only where the shim does not apply.
 
 ## 4. GPU content inside native chrome
 
@@ -250,14 +254,214 @@ action that names no registered command.
 1. `Library.UI.Declarative`: `IUIPrefab`, `UIPrefabRegistry`,
    `.prefab.toml` loading, validation, round trip and hot reload, the
    `presentation` setting, `IUICommands`.
-2. `Library.UI.Native` on macOS and the web: `IToolbar`, `ISplitLayout`,
+2. The toolkit seam from section 8: `ShimToolkit.h`, the dispatcher, the
+   selection rule, module loading, the existing Wayland and Win32 backends
+   moved behind the table, and the conformance suite passing on both. The
+   four toolkit agents start from this commit.
+3. `Library.UI.Native` on macOS and the web: `IToolbar`, `ISplitLayout`,
    `ITableView`/`IOutlineView`, native `Popover`, `ISegmentedControl`,
    `ISwitch`, `IStepper`, native `SearchField`, GPU views that report safe
    area and scroll under bars.
-3. Native renderers for the prefabs the apps need first: toolbar and
+4. Native renderers for the prefabs the apps need first: toolbar and
    transport bar, sidebar and inspector, tables, sliders and knobs, menus,
    sheets and popovers.
-4. Themed renderers for the same prefabs, then the remaining prefabs.
-5. iOS and Android providers.
-6. A seven-screen gallery checked with `btrc-ui-preview --audit` in both
+5. Themed renderers for the same prefabs, then the remaining prefabs.
+6. iOS and Android families in `UIKitShim.m` and `AndroidShim.c`.
+7. A seven-screen gallery checked with `btrc-ui-preview --audit` in both
    modes.
+
+## 8. Toolkit providers on Windows and Linux
+
+### 8.1 Where the seam is
+
+macOS and the web have one toolkit each and keep their BTRC providers.
+Linux, Windows, iOS and Android already share one C contract, the shim
+(`Shim/Shim.h`, `Shim/ShimControls.h`, `Shim/ShimSurface.h`): BTRC holds
+opaque handles, places controls, and polls events; no toolkit callback
+enters BTRC. Today each OS links exactly one implementation of those
+functions.
+
+The seam turns that contract into a table. A new header,
+`Shim/ShimToolkit.h`, declares `BtrcShimToolkit`: one function pointer per
+shim function, grouped into families. A dispatcher, `Shim/ShimDispatch.c`,
+defines every `btrcShim*` symbol BTRC binds today by forwarding to the
+selected table, so no BTRC code changes. `btrcShimInit` runs the selection
+(8.2) before anything else.
+
+| OS | Toolkits | Linked how |
+| --- | --- | --- |
+| Linux | `qt` (Qt 6 Widgets), `gtk` (GTK 4 with libadwaita), `wayland` (today's first-party drawn controls) | `qt` and `gtk` are toolkit modules loaded at run time; `wayland` is linked in |
+| Windows | `winui` (WinUI 3, Windows App SDK), `win32` (common controls, today's backend) | `winui` is a toolkit module; `win32` is linked in |
+| iOS, Android | `uikit`, `android` | linked in, one table each |
+
+A toolkit module is a shared library (`libbtrc-toolkit-qt.so`,
+`libbtrc-toolkit-gtk.so`, `btrc-toolkit-winui.dll`). Loading it at run time
+keeps a GNOME machine without Qt, or a Windows machine without the App SDK
+runtime, able to start the program. Each module exports one C symbol:
+
+```c
+const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion);
+```
+
+It returns null when it cannot serve that ABI version. The loader searches
+`$BTRC_UI_TOOLKIT_PATH`, then the executable's directory, then
+`<executable>/../lib/btrc`. The package manifest declares a module with a
+new `[[native.toolkits]]` entry (name, OS, sources, `pkg-config` packages
+or libraries, language `c` or `c++`), and the link plan builds it next to
+the executable. Modules that use C++ (Qt, WinUI) keep C++ inside the module
+and export only the C entry.
+
+### 8.2 Selection rule
+
+`btrcShimInit` picks the first toolkit that loads and whose `probe()`
+succeeds, in this order:
+
+1. `BTRC_UI_TOOLKIT` in the environment (`qt`, `gtk`, `wayland`, `winui`,
+   `win32`). If that toolkit fails to load or probe, initialization fails
+   with its reason. Tests rely on this being strict.
+2. The user's choice, `toolkit = "..."` in `$XDG_CONFIG_HOME/btrc/ui.toml`
+   on Linux or `%APPDATA%\btrc\ui.toml` on Windows. Falls through on failure.
+3. The app's preference, `GUI.preferToolkit(name)` before
+   `GUI.initialize`, or `toolkit = "..."` under `[app]` in `.ui.toml`.
+   Falls through on failure.
+4. Automatic:
+   - Linux: `qt` when any entry of `XDG_CURRENT_DESKTOP` (split at `:`,
+     case ignored) is `KDE`, `LXQt`, `Deepin`, `DDE` or `UKUI`, or
+     `KDE_FULL_SESSION` is `true`; otherwise `gtk`. If the first fails, try
+     the other, then `wayland`.
+   - Windows: `winui` when the Windows App SDK runtime the module was built
+     for is installed (its bootstrapper's `MddBootstrapInitialize2`
+     succeeds) on Windows 10 1809 or later; otherwise `win32`.
+
+`GUI.toolkit()` returns the chosen name and `GUI.toolkitReason()` says why
+(for example `automatic: XDG_CURRENT_DESKTOP=KDE` or
+`gtk failed: libadwaita-1.so.0 not found; using wayland`). A choice is made
+once per process.
+
+### 8.3 The provider interface
+
+`ShimToolkit.h` (ABI version 1) has this shape. Every family begins with
+its own `size`, so later versions can add members at the end; a provider
+fills the members it implements.
+
+```c
+typedef struct BtrcShimToolkit {
+	unsigned int abiVersion;            /* BTRC_SHIM_TOOLKIT_ABI (1) */
+	const char* name;                   /* "qt", "gtk", "winui", ... */
+	bool (*probe)(char* reason, int reasonSize); /* display reachable, libraries usable */
+	/* Required: everything Shim.h and ShimControls.h declare today. */
+	const BtrcShimCoreFamily* core;         /* init, events, wake, windows, clipboard, dialogs, menus */
+	const BtrcShimControlFamily* controls;  /* buttons, labels, text, sliders, selects, ... */
+	const BtrcShimSurfaceFamily* surface;   /* btrcShimWindowSurfaceSource and GPU views */
+	/* Optional: null means the interface is unavailable on this toolkit. */
+	const BtrcShimHostFamily* hosts;
+	const BtrcShimToolbarFamily* toolbar;
+	const BtrcShimSplitFamily* split;
+	const BtrcShimTableFamily* table;
+	const BtrcShimPopoverFamily* popover;
+	const BtrcShimChoiceFamily* choice;     /* segmented control, switch, tri-state checkbox */
+	const BtrcShimStepperFamily* stepper;
+	const BtrcShimSearchFamily* search;
+	const BtrcShimAccessibilityFamily* accessibility; /* drawn elements of a GPU view */
+	const BtrcShimAutomationFamily* automation;       /* in-process actions for tests */
+} BtrcShimToolkit;
+```
+
+The `core`, `controls` and `surface` members are the existing functions
+with the existing comments moved into the families unchanged; the existing
+Wayland and Win32 backends become the first two tables. The optional
+families add:
+
+- **Hosts.** A host is a native area in which BTRC places controls
+  absolutely, with the placement calls that today take a window
+  (`beginPlacement`, `place`, `placeHole`, `endPlacement`). A window's
+  content is a host; so are each split pane and each popover. A host
+  reports its size with `BTRC_SHIM_EVENT_HOST_RESIZED`.
+- **Toolbar.** `create(window, id)`, `addButton(item, label, symbol,
+  toolTip)`, `addToggle(item, label, symbol, checked)`, `addSearch(item,
+  placeholder)`, `addControl(item, control)`, `addSpace(flexible)`,
+  `addSeparator`, `setItemEnabled`, `setItemChecked`, `setItemLabel`,
+  `contentInset` (the height the bar takes from the content's safe area).
+  Events `TOOLBAR_ITEM`, `TOOLBAR_TOGGLE`, `TOOLBAR_SEARCH`. Mapping:
+  `AdwHeaderBar` in an `AdwToolbarView`, `QToolBar` in a `QMainWindow`,
+  WinUI `CommandBar` in the title bar area, Win32 `TOOLBARCLASSNAME`.
+- **Split.** Sidebar, content and inspector panes, each a host; minimum,
+  maximum and preferred widths; `setCollapsed(pane, bool)`. Events
+  `SPLIT_COLLAPSED`, `SPLIT_RESIZED`. Mapping: `AdwOverlaySplitView` (and a
+  second one for the inspector), `QSplitter`, WinUI `NavigationView` pane
+  plus `SplitView`, Win32 child windows with a divider.
+- **Table.** Columns (title, width, resizable, sortable); `setRowCount`;
+  `setCell(row, column, text, symbol, checked)`; `reloadRows(first,
+  count)`; `setOutline(row, depth, expandable, expanded)` for trees;
+  `scrollToRow`; `setSelection`. The provider realizes only visible rows
+  and reports `TABLE_VISIBLE(first, count)`; BTRC answers with `setCell`
+  for those rows plus a small overscan, which keeps the no-callback rule.
+  Events also cover selection, activation, sort, expand and inline edit.
+  Mapping: `GtkColumnView` over a `GListModel`, `QTableView` and
+  `QTreeView` over a model, WinUI `ListView` (`TreeView` for outlines), Win32
+  `WC_LISTVIEW` in virtual mode (`LVS_OWNERDATA`) and `WC_TREEVIEW`.
+- **Popover.** `create(anchorControl or anchor rectangle, preferredEdge)`,
+  returning a host; `show`, `close`. Events `POPOVER_CLOSED`. Mapping:
+  `GtkPopover`, a `QWidget` with `Qt::Popup`, WinUI `Flyout`, a Win32
+  `WS_POPUP` window.
+- **Choice, stepper, search.** `AdwToggleGroup` or linked `GtkToggleButton`s,
+  `GtkSwitch`, `GtkCheckButton` (inconsistent), `GtkSpinButton`,
+  `GtkSearchEntry`; `QButtonGroup`, `QCheckBox` (tristate), `QSpinBox`,
+  `QLineEdit` with a clear button; WinUI `SelectorBar` or `RadioButtons`,
+  `ToggleSwitch`, `CheckBox` (three-state), `NumberBox`, `AutoSuggestBox`;
+  Win32 grouped `BS_AUTORADIOBUTTON`, `BS_AUTO3STATE`, `UPDOWN_CLASS`,
+  `WC_EDIT` with `EM_SETCUEBANNER`.
+- **Surface.** A GPU view is a control whose `surfaceSource` fills a
+  `BtrcGpuSurfaceSource`: `BTRC_GPU_SURFACE_WAYLAND` from a subsurface of the
+  toplevel for `gtk`, `qt` and `wayland`; `BTRC_GPU_SURFACE_WIN32` from a
+  child `HWND` for `win32`. WinUI content cannot sit above a child `HWND`,
+  so `winui` hosts a `SwapChainPanel` and needs a new driver surface kind
+  for a composition swap chain; that driver change belongs to the GPU
+  track and blocks only the `winui` GPU view. Bars drawn by the toolkit sit
+  above the GPU view, so content scrolls under them (section 4).
+- **Accessibility.** For a GPU view's drawn elements, the operations of the
+  foundation track's `IAccessibilityHost` (update with the node list,
+  exposed count and element, perform an action, hit test), implemented
+  with `GtkAccessible`, `QAccessibleInterface`, a WinUI `AutomationPeer`, or
+  UI Automation providers (Win32, as `Win32Accessibility.c` does today).
+  Toolkit controls are accessible by themselves.
+- **Automation.** `perform(control, action, value)` drives a control
+  through the toolkit's own accessibility action (activate, set value,
+  focus, expand) from inside the process, and `accessibleName(control)` and
+  `accessibleRole(control)` read back what assistive technology sees.
+  Tests use this instead of injecting OS input.
+
+Every function runs on the thread that called `init`, except `pushWake`.
+Strings in are UTF-8 and borrowed for the call; strings out stay valid
+until the next call on the same object. A control's programmatic setter
+never produces an event; only a person, or `automation.perform`, does.
+
+### 8.4 Conformance suite
+
+One suite, `tests/native/gui/toolkit/`, runs unchanged against every table.
+The driver, `tests/unit/python/test_ui_toolkit_conformance.py`, runs each
+case once per toolkit available on the host with `BTRC_UI_TOOLKIT` set,
+under a headless compositor on Linux, with `BTRC_GUI_BACKGROUND=1` and a
+timeout. A provider is conformant when every case passes or appears in
+`.github/ci/expected-skips/<platform>.json` with the reason "family not yet
+implemented by <toolkit>". Finishing a family means removing its ledger
+lines.
+
+| Case | Checks |
+| --- | --- |
+| `ToolkitTable` (C) | the module loads, `btrcShimToolkitEntry(1)` returns a table, `abiVersion`, `name` and every required member are set, each family's `size` is at least the version 1 size |
+| `Lifecycle` | 100 cycles of init, window create, show, hide, destroy under ASan with no leak and no stray event |
+| `EventLoop` | `pushWake` from another thread ends `waitEvent` within 50 ms; a timeout is honoured within 20 ms |
+| `Window` | title, size, minimum size, safe area, dark and inherited appearance, close request event |
+| `Controls` | for each control: natural size above zero, placed frame captured with non-background pixels, accessible role and label read through `automation`, one event per `automation.perform`, none per setter |
+| `Hosts`, `Toolbar`, `Split`, `Popover`, `Choice`, `Stepper`, `Search` | each family's operations, events and accessible roles |
+| `Table` | 100,000 rows with at most visible plus overscan rows realized, `scrollToRow`, selection and activation events, outline expand and collapse |
+| `GPUView` | a valid surface source, one presented frame, its colour captured beneath a toolbar |
+| `DrawnAccessibility` | drawn elements exposed with role, label, value and frame; press and increment reach the element |
+| `Selection` | `BTRC_UI_TOOLKIT` strictness, the user and app preference fallbacks, and the automatic rule given a fake `XDG_CURRENT_DESKTOP` or a missing App SDK runtime |
+
+The suite and the table header land first (section 7, step 2), passing on
+`wayland` and `win32`. Each toolkit agent then owns one module directory,
+`src/stdlib/UI/Native/Toolkits/{Qt,GTK,WinUI}/`, or the existing
+`Windows/` sources for Win32's new families, and needs nothing else from
+the others.
