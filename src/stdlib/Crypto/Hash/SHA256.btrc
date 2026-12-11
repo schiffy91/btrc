@@ -112,9 +112,10 @@ class SHA256State implements IBinaryDigest {
 		for (int index = 0; index < 64; index++) { self.constants[index] = initialConstants[index]; }
 	}
 
-	private unsigned int rotateRight(unsigned int value, int count) { return (value >> count) | (value << (32 - count)); }
-
-	/* Complete blocks are consumed directly; no input pointer survives this call. */
+	/* Complete blocks are consumed directly; no input pointer survives this call.
+	 * Rotations are written out: gcc does not inline a rotate helper inside a
+	 * very large translation unit such as the compiler's own, and a call per
+	 * rotation made hashing about three times slower there. */
 	private void compress(unsigned char* source) {
 		for (int index = 0; index < 16; index++) {
 			int base = index * 4;
@@ -124,8 +125,8 @@ class SHA256State implements IBinaryDigest {
 		for (int index = 16; index < 64; index++) {
 			unsigned int previous15 = self.buffers.words[index - 15];
 			unsigned int previous2 = self.buffers.words[index - 2];
-			unsigned int sigma0 = self.rotateRight(previous15, 7) ^ self.rotateRight(previous15, 18) ^ (previous15 >> 3);
-			unsigned int sigma1 = self.rotateRight(previous2, 17) ^ self.rotateRight(previous2, 19) ^ (previous2 >> 10);
+			unsigned int sigma0 = ((previous15 >> 7) | (previous15 << 25)) ^ ((previous15 >> 18) | (previous15 << 14)) ^ (previous15 >> 3);
+			unsigned int sigma1 = ((previous2 >> 17) | (previous2 << 15)) ^ ((previous2 >> 19) | (previous2 << 13)) ^ (previous2 >> 10);
 			self.buffers.words[index] = self.buffers.words[index - 16] + sigma0 + self.buffers.words[index - 7] + sigma1;
 		}
 		unsigned int a = self.buffers.hashState[0];
@@ -138,10 +139,10 @@ class SHA256State implements IBinaryDigest {
 		unsigned int h = self.buffers.hashState[7];
 		int round = 0;
 		while (round < 64) {
-			unsigned int sum1 = self.rotateRight(e, 6) ^ self.rotateRight(e, 11) ^ self.rotateRight(e, 25);
+			unsigned int sum1 = ((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7));
 			unsigned int choice = (e & f) ^ ((~e) & g);
 			unsigned int temporary1 = h + sum1 + choice + self.constants[round] + self.buffers.words[round];
-			unsigned int sum0 = self.rotateRight(a, 2) ^ self.rotateRight(a, 13) ^ self.rotateRight(a, 22);
+			unsigned int sum0 = ((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10));
 			unsigned int majority = (a & b) ^ (a & c) ^ (b & c);
 			unsigned int temporary2 = sum0 + majority;
 			h = g;
