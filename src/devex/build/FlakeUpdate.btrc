@@ -1,0 +1,257 @@
+//! `btrc-build update`: move the btrc flake input, and the `btrc.lock` pins that
+//! follow it, in one or more workspaces.
+//!
+//! Each workspace's own `flake.lock` and the flakes named in `[update].flakes`
+//! are updated with `nix flake update <input>` (`nix flake lock --update-input`
+//! before Nix 2.19). A `btrc.lock` package fetched from the same repository at
+//! the ref the flake follows is then repinned to the flake's new commit. With
+//! `--check` nothing is written: the newest commit is read with
+//! `nix flake metadata` and the command fails when anything would move.
+
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.Terminal.Console;
+
+import ./BundleManifest.btrc;
+import ./WorkspaceManifest.btrc;
+
+/// One flake input as `flake.lock` records it.
+class LockedInput {
+	/// Node name in `flake.lock`.
+	public string node;
+	/// Locked commit (`locked.rev`), or empty for inputs without one.
+	public string rev;
+	/// The `original` attributes as a flake reference string.
+	public string reference;
+	/// The ref the input follows (`original.ref`), or empty for the default branch.
+	public string ref;
+	/// The repository the input names, normalized for comparison with git URLs.
+	public string repository;
+
+	/// Records a locked input.
+	public LockedInput(string node, string rev, string reference, string ref, string repository) {
+		self.node = node;
+		self.rev = rev;
+		self.reference = reference;
+		self.ref = ref;
+		self.repository = repository;
+	}
+}
+
+/// Reads and moves the btrc input across workspaces.
+class FlakeUpdate {
+	private bool check;
+	private bool verbose;
+	private string nix;
+	private bool legacyNix;
+	private int moved;
+
+	/// Prepares an update; with `check` set nothing is written.
+	public FlakeUpdate(bool check, bool verbose) {
+		self.check = check;
+		self.verbose = verbose;
+		string? found = Process.findExecutable("nix");
+		self.nix = found ?? "";
+		self.legacyNix = false;
+		self.moved = 0;
+	}
+
+	/// Normalizes a repository URL or flake reference to `host/owner/repo`.
+	class string normalizeRepository(string url) {
+		string text = url.trim();
+		for prefix in ["git+", "https://", "http://", "ssh://", "git://", "file://"] {
+			if (text.startsWith(prefix)) { text = text.substring(prefix.length, text.length - prefix.length); }
+		}
+		if (text.startsWith("git@")) { text = text.substring(4, text.length - 4).replace(":", "/"); }
+		int query = text.indexOf("?");
+		if (query >= 0) { text = text.substring(0, query); }
+		while (text.endsWith("/")) { text = text.substring(0, text.length - 1); }
+		if (text.endsWith(".git")) { text = text.substring(0, text.length - 4); }
+		return text.toLower();
+	}
+
+	/// The flake reference and repository for a lock node's `original` attributes.
+	///
+	/// @returns two strings: the reference and the normalized repository
+	/// @throws for an input type this command cannot name
+	class Vector<string> describeOriginal(JSONValue original) {
+		string kind = original.get("type").asString();
+		string ref = original.has("ref") ? original.get("ref").asString() : "";
+		if (kind == "github" || kind == "gitlab" || kind == "sourcehut") {
+			string owner = original.get("owner").asString();
+			string repo = original.get("repo").asString();
+			string host = original.has("host") ? original.get("host").asString() : (kind == "github" ? "github.com" : (kind == "gitlab" ? "gitlab.com" : "git.sr.ht"));
+			string reference = ref.isEmpty() ? f"{kind}:{owner}/{repo}" : f"{kind}:{owner}/{repo}/{ref}";
+			if (original.has("host")) { reference = f"{reference}?host={host}"; }
+			return [reference, FlakeUpdate.normalizeRepository(f"{host}/{owner}/{repo}")];
+		}
+		if (kind == "git") {
+			string url = original.get("url").asString();
+			string reference = url.startsWith("git+") ? url : f"git+{url}";
+			if (!ref.isEmpty()) { reference = f"{reference}{url.contains("?") ? "&" : "?"}ref={ref}"; }
+			return [reference, FlakeUpdate.normalizeRepository(url)];
+		}
+		if (kind == "path") {
+			string path = original.get("path").asString();
+			return [f"path:{path}", FlakeUpdate.normalizeRepository(path)];
+		}
+		throw f"flake input type '{kind}' is not supported by btrc-build update";
+	}
+
+	/// Reads `input` from the `flake.lock` at `path`.
+	///
+	/// @throws when the lock is unreadable or has no such input
+	class LockedInput readLock(string path, string input) {
+		if (!FileSystem.isFile(path)) { throw f"'{path}' does not exist"; }
+		JSONValue lock = JSONValue.parse(FileSystem.readText(path));
+		JSONValue nodes = lock.get("nodes");
+		string rootName = lock.has("root") ? lock.get("root").asString() : "root";
+		JSONValue inputs = nodes.get(rootName).get("inputs");
+		if (!inputs.has(input)) { throw f"'{path}' has no input named '{input}'"; }
+		JSONValue target = inputs.get(input);
+		if (!target.isString()) { throw f"'{path}': input '{input}' follows another input; update that one instead"; }
+		string node = target.asString();
+		JSONValue entry = nodes.get(node);
+		JSONValue locked = entry.get("locked");
+		string rev = locked.has("rev") ? locked.get("rev").asString() : "";
+		Vector<string> described = FlakeUpdate.describeOriginal(entry.get("original"));
+		string ref = entry.get("original").has("ref") ? entry.get("original").get("ref").asString() : "";
+		return LockedInput(node, rev, described.get(0), ref, described.get(1));
+	}
+
+	/// The first seven characters of a commit, or `(none)`.
+	class string abbreviate(string rev) { return rev.isEmpty() ? "(none)" : (rev.length > 7 ? rev.substring(0, 7) : rev); }
+
+	private void requireNix() {
+		if (self.nix.isEmpty()) { throw "btrc-build update needs nix on PATH"; }
+		ExecResult version = Process.run(self.nix, ["--version"], timeoutMilliseconds=60000);
+		if (!version.ok()) { throw f"'nix --version' failed: {version.err.trim()}"; }
+		Vector<string> words = Strings.split(version.out.trim(), " ");
+		Vector<string> parts = Strings.split(words.get(words.length - 1), ".");
+		int majorVersion = parts.length > 0 ? Strings.toInt(parts.get(0)) : 0;
+		int minorVersion = parts.length > 1 ? Strings.toInt(parts.get(1)) : 0;
+		self.legacyNix = majorVersion < 2 || (majorVersion == 2 && minorVersion < 19);
+	}
+
+	private ExecResult runNix(Vector<string> args, string cwd) {
+		Vector<string> full = ["--extra-experimental-features", "nix-command flakes"];
+		for arg in args { full.push(arg); }
+		if (self.verbose) { Console.log(f"+ (cd {cwd} && {ChildProcess.render(self.nix, full)})"); }
+		return Process.run(self.nix, full, cwd=cwd, timeoutMilliseconds=600000);
+	}
+
+	/// The newest commit `reference` resolves to, read without writing any lock.
+	public string latest(string reference, string cwd) {
+		ExecResult result = self.runNix(["flake", "metadata", "--json", "--refresh", reference], cwd);
+		if (!result.ok()) { throw f"'nix flake metadata {reference}' failed: {result.err.trim()}"; }
+		JSONValue metadata = JSONValue.parse(result.out);
+		JSONValue locked = metadata.get("locked");
+		if (!locked.has("rev")) { throw f"'nix flake metadata {reference}' reported no commit"; }
+		return locked.get("rev").asString();
+	}
+
+	/* One flake: read its pin, then update it (or, with --check, compare it with
+	 * the newest commit). Returns the commit the flake now pins or would pin. */
+	private string updateFlake(string workspace, string flakeDir, string input) {
+		string lockPath = PathTools.join(flakeDir, "flake.lock");
+		LockedInput before = FlakeUpdate.readLock(lockPath, input);
+		string label = PathTools.join(PathTools.basename(workspace), FlakeUpdate.relative(lockPath, workspace));
+		string after = "";
+		if (self.check) {
+			after = self.latest(before.reference, flakeDir);
+		} else {
+			Vector<string> args = self.legacyNix ? ["flake", "lock", "--update-input", input] : ["flake", "update", input];
+			ExecResult result = self.runNix(args, flakeDir);
+			if (!result.ok()) { throw f"'nix {args.join(" ")}' failed in '{flakeDir}': {result.err.trim()}"; }
+			after = FlakeUpdate.readLock(lockPath, input).rev;
+		}
+		if (after == before.rev) {
+			Console.log(f"{label}: {input} is at {FlakeUpdate.abbreviate(after)}, up to date");
+		} else {
+			self.moved++;
+			string verb = self.check ? "would move" : "moved";
+			Console.log(f"{label}: {input} {verb} from {FlakeUpdate.abbreviate(before.rev)} to {FlakeUpdate.abbreviate(after)}");
+		}
+		return after;
+	}
+
+	class string relative(string path, string root) {
+		if (path.startsWith(f"{root}/")) { return path.substring(root.length + 1, path.length - root.length - 1); }
+		return path;
+	}
+
+	/* Repins btrc.lock packages fetched from the input's repository at the ref the
+	 * flake follows. A package pinned to another ref is reported, not moved. */
+	private void updatePackageLock(string workspace, LockedInput input, string rev) {
+		string lockPath = PathTools.join(workspace, "btrc.lock");
+		string label = PathTools.join(PathTools.basename(workspace), "btrc.lock");
+		if (!FileSystem.isFile(lockPath)) { return; }
+		JSONValue lock = JSONValue.parse(FileSystem.readText(lockPath));
+		if (!lock.isObject() || !lock.get("schema").isInt() || lock.get("schema").asInt() != 3) {
+			throw f"'{lockPath}' is not a schema-3 btrc.lock";
+		}
+		JSONValue packages = lock.get("packages");
+		int pins = 0;
+		int changes = 0;
+		for (int index = 0; index < packages.length; index++) {
+			JSONValue entry = packages.at(index);
+			JSONValue source = entry.get("source");
+			if (!source.has("git") || FlakeUpdate.normalizeRepository(source.get("git").asString()) != input.repository) { continue; }
+			pins++;
+			string name = entry.get("name").asString();
+			string requested = source.get("rev").asString();
+			bool follows = requested == "HEAD" || requested == input.ref || (input.ref.isEmpty() && (requested == "main" || requested == "master"));
+			if (!follows) {
+				Console.log(f"{label}: package {name} is pinned to '{requested}' by its manifest; left at {FlakeUpdate.abbreviate(source.get("commit").asString())}");
+				continue;
+			}
+			string current = source.get("commit").asString();
+			if (current == rev) {
+				Console.log(f"{label}: package {name} is at {FlakeUpdate.abbreviate(rev)}, up to date");
+				continue;
+			}
+			changes++;
+			self.moved++;
+			Console.log(f"{label}: package {name} {self.check ? "would move" : "moved"} from {FlakeUpdate.abbreviate(current)} to {FlakeUpdate.abbreviate(rev)}");
+			source.set("commit", JSONValue.makeString(rev));
+		}
+		if (pins == 0) {
+			Console.log(f"{label}: no package is fetched from {input.repository}; nothing to repin");
+			return;
+		}
+		if (changes > 0 && !self.check && !FileSystem.writeAtomic(lockPath, lock.stringify(), 0o644)) {
+			throw f"cannot write '{lockPath}'";
+		}
+	}
+
+	/// Updates (or with `--check`, inspects) each workspace directory in `workspaces`.
+	///
+	/// @returns 0 when everything succeeded and, with `--check`, nothing would move;
+	/// 1 when `--check` found something out of date
+	/// @throws when a workspace, flake or tool fails
+	public int run(Vector<string> workspaces) {
+		self.requireNix();
+		for raw in workspaces {
+			string workspace = PathTools.absolute(raw);
+			WorkspaceManifest manifest = WorkspaceManifest.load(WorkspaceManifest.findManifest(workspace));
+			UpdateConfig config = manifest.update;
+			Vector<string> flakes = [manifest.rootDir];
+			for extra in config.flakes { flakes.push(PathTools.join(manifest.rootDir, extra)); }
+			LockedInput primary = FlakeUpdate.readLock(PathTools.join(manifest.rootDir, "flake.lock"), config.input);
+			string primaryRev = "";
+			for flake in flakes {
+				string rev = self.updateFlake(manifest.rootDir, flake, config.input);
+				if (flake == manifest.rootDir) { primaryRev = rev; }
+				else if (rev != primaryRev) {
+					Console.error(f"btrc-build: warning: {FlakeUpdate.relative(flake, manifest.rootDir)} pins {config.input} at {FlakeUpdate.abbreviate(rev)} but the workspace flake pins {FlakeUpdate.abbreviate(primaryRev)}");
+				}
+			}
+			self.updatePackageLock(manifest.rootDir, primary, primaryRev);
+		}
+		if (self.check && self.moved > 0) {
+			Console.error(f"btrc-build: {self.moved} pin(s) out of date");
+			return 1;
+		}
+		return 0;
+	}
+}

@@ -1,12 +1,13 @@
 //! Declarative workspace and build manifest model for extended `btrc.toml`.
 //!
 //! Supports `[workspace]`, `[defaults]`, `[bin.*]`, `[tests.*]`, `[checks]`,
-//! and `[task.*]` alongside standard `[package]`, `[dependencies]`, and
+//! `[task.*]`, `[bundle]` and `[update]` alongside standard `[package]`, `[dependencies]`, and
 //! `[native]` sections with full backward compatibility.
 
 import Library.Core.Data.TOML;
 import Library.System.FileSystem;
 
+import ./BundleManifest.btrc;
 import ./TomlParser.btrc;
 
 /// `[workspace]` configuration: member globs and build directory.
@@ -198,6 +199,10 @@ class WorkspaceManifest {
 	public ChecksConfig checks;
 	public Vector<TaskConfig> tasks;
 	public Vector<DependencyPathEntry> dependencyPaths;
+	/// The `[bundle]` table, or null when the manifest has none.
+	public BundleConfig? bundle;
+	/// The `[update]` table, or its defaults.
+	public UpdateConfig update;
 
 	public WorkspaceManifest(string manifestPath, string rootDir) {
 		self.manifestPath = manifestPath;
@@ -211,6 +216,36 @@ class WorkspaceManifest {
 		self.checks = ChecksConfig();
 		self.tasks = [];
 		self.dependencyPaths = [];
+		self.bundle = null;
+		self.update = UpdateConfig();
+	}
+
+	/// The bundle to package: `[bundle]`, else the one `[bin.*]` target with legacy
+	/// `bundle_*` keys (or the one named `binName`).
+	///
+	/// @throws when nothing declares a bundle, or several legacy targets do and none is named
+	public BundleConfig bundleFor(string binName = "") {
+		BundleConfig? declared = self.bundle;
+		if (declared != null) {
+			if (!binName.isEmpty() && binName != declared.bin) {
+				throw f"{self.manifestPath}: [bundle].bin is '{declared.bin}', not '{binName}'";
+			}
+			return declared;
+		}
+		Vector<BinTarget> candidates = [];
+		for bin in self.bins {
+			if (bin.hasBundleMetadata() && (binName.isEmpty() || bin.name == binName)) { candidates.push(bin); }
+		}
+		if (candidates.isEmpty()) {
+			throw binName.isEmpty() ? f"{self.manifestPath}: no [bundle] table (and no [bin.*] with bundle_name or bundle_id)" : f"{self.manifestPath}: [bin.{binName}] declares no bundle_name or bundle_id and there is no [bundle] table";
+		}
+		if (candidates.length > 1) {
+			throw f"{self.manifestPath}: several [bin.*] targets declare bundle keys; name one or add a [bundle] table";
+		}
+		BinTarget bin = candidates.get(0);
+		BundleConfig legacy = BundleConfig.fromLegacyBin(bin.name, bin.bundleName, bin.bundleId, bin.bundleIcon, bin.bundleInfoPlist, bin.bundleEntitlements, bin.bundleHelpers);
+		legacy.validate(f"{self.manifestPath}: [bin.{bin.name}]");
+		return legacy;
 	}
 
 	/// Looks up a declared `[bin.<name>]` target, or returns null.
@@ -286,21 +321,7 @@ class WorkspaceManifest {
 		}
 	}
 
-	class void validateSafeRelativePath(string value, string location, string fieldName) {
-		string trimmed = value.trim();
-		if (trimmed.isEmpty()) {
-			throw f"{location}: {fieldName} must not be empty";
-		}
-		if (PathTools.isAbsolute(trimmed)) {
-			throw f"{location}: {fieldName} must be a workspace-relative path, found '{trimmed}'";
-		}
-		Vector<string> parts = Strings.split(trimmed.replace("\\", "/"), "/");
-		for part in parts {
-			if (part == "..") {
-				throw f"{location}: {fieldName} must not escape the workspace root: '{trimmed}'";
-			}
-		}
-	}
+	class void validateSafeRelativePath(string value, string location, string fieldName) { ManifestToml.requireRelativePath(value, location, fieldName); }
 
 	class string normalizeSanitizer(string raw, string location) {
 		string lowered = raw.trim().toLower();
@@ -357,6 +378,8 @@ class WorkspaceManifest {
 			"tests",
 			"checks",
 			"task",
+			"bundle",
+			"update",
 		], "root manifest");
 		TOMLValue? versionVal = root.entry("manifest-version");
 		if (versionVal == null) {
@@ -575,6 +598,37 @@ class WorkspaceManifest {
 			}
 			task.env = ManifestToml.optionalStringTable(tk, "env");
 			manifest.tasks.push(task);
+		}
+
+		// Optional [bundle] application packaging.
+		TOMLTable? bundleTable = ManifestToml.optionalTable(root, "bundle");
+		if (bundleTable != null) {
+			BundleConfig bundle = BundleConfig.fromTable(bundleTable);
+			string where = f"{bundleTable.source}:{bundleTable.line}";
+			if (manifest.findBin(bundle.bin) == null) {
+				throw f"{where}: [bundle].bin references unknown binary '{bundle.bin}'";
+			}
+			for helper in bundle.helpers {
+				if (manifest.findBin(helper) == null) {
+					throw f"{where}: [bundle].helpers references unknown binary '{helper}'";
+				}
+			}
+			for entry in bundle.macos.helperEntitlements {
+				bool listed = false;
+				for helper in bundle.helpers {
+					if (helper == entry.key) { listed = true; }
+				}
+				if (!listed) {
+					throw f"{where}: [bundle.macos].helper_entitlements names '{entry.key}', which is not in [bundle].helpers";
+				}
+			}
+			manifest.bundle = bundle;
+		}
+
+		// Optional [update] flake inputs.
+		TOMLTable? updateTable = ManifestToml.optionalTable(root, "update");
+		if (updateTable != null) {
+			manifest.update = UpdateConfig.fromTable(updateTable);
 		}
 
 		return manifest;

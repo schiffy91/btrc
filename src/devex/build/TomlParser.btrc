@@ -78,6 +78,24 @@ class ManifestToml {
 		}
 	}
 
+	/// Requires `value` to be a non-empty workspace-relative path that never climbs out with `..`.
+	///
+	/// @throws a diagnostic prefixed with `location` naming `fieldName`
+	class void requireRelativePath(string value, string location, string fieldName) {
+		string trimmed = value.trim();
+		if (trimmed.isEmpty()) {
+			throw f"{location}: {fieldName} must not be empty";
+		}
+		if (PathTools.isAbsolute(trimmed)) {
+			throw f"{location}: {fieldName} must be a workspace-relative path, found '{trimmed}'";
+		}
+		for part in Strings.split(trimmed.replace("\\", "/"), "/") {
+			if (part == "..") {
+				throw f"{location}: {fieldName} must not escape the workspace root: '{trimmed}'";
+			}
+		}
+	}
+
 	/// Reads an optional string directly from `table` without dotted-path splitting.
 	class string optionalString(TOMLTable table, string key, string fallback = "") {
 		TOMLValue? value = table.entry(key);

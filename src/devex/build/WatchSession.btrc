@@ -1,0 +1,142 @@
+//! `btrc-build watch`: rebuild declared binaries whenever their sources change.
+//!
+//! The session builds once, then watches the workspace with `FileWatcher`.
+//! A change to a `.btrc`, `.toml` or native source starts a quiet period; each
+//! further change restarts it, so an editor's burst of writes and renames
+//! becomes one rebuild. Builds always use module units, so an edit recompiles
+//! only the units it changed before the link. A failed build prints its
+//! diagnostics and the session keeps watching.
+
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileWatcher;
+import Library.System.Terminal.Console;
+
+import ./BuildPlanner.btrc;
+import ./BuildRunner.btrc;
+import ./WorkspaceManifest.btrc;
+
+/// Watches a workspace and rebuilds on change.
+class WatchSession {
+	private string manifestPath;
+	private string rootDir;
+	private string realRoot;
+	private Vector<string> bins;
+	private BuildOptions opts;
+	private int debounceMs;
+	private WorkspaceManifest manifest;
+	private OutputStyle style;
+
+	/// Prepares to watch the workspace of `manifest`, rebuilding `bins` (all when empty).
+	///
+	/// @param debounceMs quiet time after the last change before a rebuild starts
+	public WatchSession(WorkspaceManifest manifest, Vector<string> bins, BuildOptions opts, int debounceMs) {
+		self.manifest = manifest;
+		self.manifestPath = manifest.manifestPath;
+		self.rootDir = manifest.rootDir;
+		string real = FileSystem.realPath(manifest.rootDir);
+		self.realRoot = real.isEmpty() ? manifest.rootDir : real;
+		self.bins = bins;
+		self.opts = opts;
+		self.opts.forceModuleUnits = true;
+		self.debounceMs = debounceMs < 0 ? 0 : debounceMs;
+		self.style = OutputStyle();
+	}
+
+	/// Whether a change at `path` should start a rebuild.
+	///
+	/// Sources are `.btrc`, `.toml` and C, C++ and Objective-C files. Anything under
+	/// the build directory or a hidden directory, and editor backup and swap
+	/// files, is ignored.
+	public bool relevant(string path, string buildDir) {
+		string relative = path;
+		for root in [self.realRoot, self.rootDir] {
+			if (path.startsWith(f"{root}/")) { relative = path.substring(root.length + 1, path.length - root.length - 1); }
+		}
+		if (relative == path && PathTools.isAbsolute(path)) { return false; }
+		if (relative == buildDir || relative.startsWith(f"{buildDir}/")) { return false; }
+		for part in Strings.split(relative, "/") {
+			if (part.startsWith(".") || part == "node_modules" || part == "__pycache__") { return false; }
+		}
+		string name = PathTools.basename(relative);
+		if (name.endsWith("~") || name.startsWith("#") || name == "4913") { return false; }
+		for extension in [".btrc", ".toml", ".h", ".c", ".m", ".mm", ".cpp", ".hpp"] {
+			if (name.endsWith(extension)) { return true; }
+		}
+		return false;
+	}
+
+	private Vector<string> relevantPaths(Vector<FileWatchEvent> events) {
+		Vector<string> paths = [];
+		for event in events {
+			if (event.kind == FILE_WATCH_RESCAN) {
+				paths.push(event.path);
+				continue;
+			}
+			if (!event.isDirectory && self.relevant(event.path, self.manifest.workspace.buildDir) && !paths.contains(event.path)) { paths.push(event.path); }
+		}
+		return paths;
+	}
+
+	private bool build(string label, long long startedMs) {
+		BuildRunner runner = BuildRunner(self.manifest, Toolchain.discover());
+		bool ok = false;
+		try {
+			ok = runner.buildBins(self.bins, self.opts);
+		} catch (string error) {
+			Console.error(self.style.red(f"btrc-build: {error}"));
+		}
+		long long elapsed = MonotonicClock.milliseconds() - startedMs;
+		string seconds = OutputStyle.formatSeconds((float)elapsed / 1000.0f);
+		if (ok) {
+			Console.log(self.style.green(f"{label} in {seconds}"));
+		} else {
+			Console.error(self.style.red(f"{label} failed after {seconds}; watching for the next change"));
+		}
+		return ok;
+	}
+
+	/// Builds, then rebuilds after each change until interrupted or until
+	/// `maxRebuilds` rebuilds have run (0 means no limit).
+	///
+	/// @returns 0 when the session ends after `maxRebuilds` with the last build passing, else 1
+	public int run(int maxRebuilds) {
+		if (!FileWatcher.supported()) {
+			Console.error("btrc-build: watch needs a file watcher, which this platform does not provide");
+			return 1;
+		}
+		FileWatcher watcher = FileWatcher.open(self.rootDir, 10);
+		bool lastOk = self.build("Initial build", MonotonicClock.milliseconds());
+		Console.log(self.style.dim(f"Watching {self.rootDir} (Ctrl-C stops)"));
+		int rebuilds = 0;
+		while (maxRebuilds <= 0 || rebuilds < maxRebuilds) {
+			Vector<string> changed = self.relevantPaths(watcher.poll(1000));
+			if (changed.isEmpty()) { continue; }
+			long long firstSeen = MonotonicClock.milliseconds();
+			while (true) {
+				Vector<string> more = self.relevantPaths(watcher.poll(self.debounceMs));
+				if (more.isEmpty()) { break; }
+				for path in more {
+					if (!changed.contains(path)) { changed.push(path); }
+				}
+			}
+			bool manifestChanged = false;
+			for path in changed {
+				if (path == self.manifestPath || path == PathTools.join(self.realRoot, "btrc.toml")) { manifestChanged = true; }
+			}
+			if (manifestChanged) {
+				try {
+					self.manifest = WorkspaceManifest.load(self.manifestPath, self.rootDir);
+				} catch (string error) {
+					Console.error(self.style.red(f"btrc-build: {error}; keeping the previous manifest"));
+				}
+			}
+			string first = PathTools.basename(changed.get(0));
+			string more = changed.length > 1 ? f" and {changed.length - 1} more" : "";
+			Console.log(self.style.cyan(f"Changed {first}{more}"));
+			lastOk = self.build("Rebuilt", firstSeen);
+			rebuilds++;
+		}
+		watcher.close();
+		return lastOk ? 0 : 1;
+	}
+}

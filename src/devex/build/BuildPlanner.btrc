@@ -328,6 +328,8 @@ class BuildOptions {
 	public bool dryRun;
 	public bool verbose;
 	public bool bundle;
+	/// Builds every binary with `--module-units`, whatever the manifest says (`watch` sets it).
+	public bool forceModuleUnits;
 
 	public BuildOptions() {
 		self.releaseMode = false;
@@ -338,6 +340,7 @@ class BuildOptions {
 		self.dryRun = false;
 		self.verbose = false;
 		self.bundle = false;
+		self.forceModuleUnits = false;
 	}
 }
 
@@ -508,8 +511,9 @@ class BuildPlanner {
 		string target = self.resolveTarget(opts.target);
 		string binName = sanitizers.length > 0 ? f"{bin.name}_san" : bin.name;
 		string genSubdir = PathTools.join(self.layout.generatedDir, binName);
-		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{binName}.exe" : binName);
-		return self.buildCompilePlan(bin.name, bin.entry, genSubdir, binName, outBin, bin.useModuleUnits(self.manifest.defaults), releaseMode, target, innerJobs, sanitizers);
+		string outBin = PathTools.join(self.layout.binDir, target.startsWith("windows") ? f"{binName}.exe" : binName);
+		bool moduleUnits = opts.forceModuleUnits || bin.useModuleUnits(self.manifest.defaults);
+		return self.buildCompilePlan(bin.name, bin.entry, genSubdir, binName, outBin, moduleUnits, releaseMode, target, innerJobs, sanitizers);
 	}
 
 	/// Builds a `CompileTargetPlan` for one glob-discovered `.btrc` test file.
@@ -519,8 +523,8 @@ class BuildPlanner {
 		Vector<string> sanitizers = self.effectiveTestSanitizers(suite, opts);
 		string artifactStem = sanitizers.length > 0 ? f"{suite.name}-{stem}_san" : f"{suite.name}-{stem}";
 		string genSubdir = PathTools.join(PathTools.join(self.layout.generatedDir, "tests"), artifactStem);
-		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{artifactStem}.exe" : artifactStem);
 		string target = self.resolveTarget(opts.target);
+		string outBin = PathTools.join(self.layout.binDir, target.startsWith("windows") ? f"{artifactStem}.exe" : artifactStem);
 		return self.buildCompilePlan(f"{suite.name}/{stem}", relSource, genSubdir, artifactStem, outBin, suite.useModuleUnits(self.manifest.defaults), false, target, innerJobs, sanitizers);
 	}
 

@@ -1,0 +1,224 @@
+//! The Linux writer for `btrc-build bundle`: an FHS tree inside an AppDir, and
+//! an AppImage built from it.
+//!
+//! The tree is `usr/bin` (the executable and helpers), `usr/lib` (every shared
+//! library they load that the host system is not expected to provide),
+//! `usr/share/<executable>` (resources), `usr/share/applications/<id>.desktop`
+//! and `usr/share/icons/hicolor/<size>/apps`. Executables get the standard FHS
+//! program interpreter and a `$ORIGIN` run path, so nothing names `/nix/store`.
+
+import Library.System.FileSystem;
+import Library.System.Process;
+
+import ./BundleFiles.btrc;
+import ./BundleManifest.btrc;
+import ./TomlParser.btrc;
+
+/// Writes an AppDir holding an FHS tree, then optionally an AppImage.
+class LinuxAppDir {
+	/// Library name prefixes the host system provides: the C library and its
+	/// loader, and the graphics, display and sound libraries that must match the
+	/// host's drivers and configuration.
+	class Vector<string> hostLibraries() {
+		return [
+			"ld-linux",
+			"linux-vdso",
+			"libc.so",
+			"libm.so",
+			"libdl.so",
+			"libpthread.so",
+			"librt.so",
+			"libresolv.so",
+			"libutil.so",
+			"libmvec.so",
+			"libGL.so",
+			"libGLX",
+			"libGLdispatch",
+			"libEGL",
+			"libvulkan.so",
+			"libdrm.so",
+			"libgbm.so",
+			"libwayland-",
+			"libX11",
+			"libxcb",
+			"libasound.so",
+			"libfontconfig.so",
+			"libfreetype.so",
+		];
+	}
+
+	private BundleConfig config;
+	private string rootDir;
+	private string binDir;
+	private string arch;
+	private BundleTool tool;
+	private string patchelf;
+	private string ldd;
+	private Vector<string> copied;
+
+	/// Prepares a bundle of `config` from binaries in `binDir` for `arch` (`x86_64` or `aarch64`).
+	public LinuxAppDir(BundleConfig config, string rootDir, string binDir, string arch, bool verbose) {
+		self.config = config;
+		self.rootDir = rootDir;
+		self.binDir = binDir;
+		self.arch = arch;
+		self.tool = BundleTool(verbose);
+		self.patchelf = BundleTool.locate("patchelf");
+		self.ldd = BundleTool.locate("ldd");
+		self.copied = [];
+	}
+
+	/// The standard program interpreter for `arch`.
+	class string interpreter(string arch) { return arch == "aarch64" ? "/lib/ld-linux-aarch64.so.1" : "/lib64/ld-linux-x86-64.so.2"; }
+
+	/// Writes `<outDir>/<name>.AppDir` and, when enabled, `<outDir>/<name>-<version>-<arch>.AppImage`.
+	///
+	/// @param appImageTool path of `appimagetool`; empty skips the AppImage
+	/// @returns the AppDir path
+	/// @throws when a tool is missing, a step fails, or verification fails
+	public string create(string outDir, string appImageTool) {
+		if (self.patchelf.isEmpty() || self.ldd.isEmpty()) { throw "Linux bundling needs patchelf and ldd on PATH"; }
+		string appDir = PathTools.join(outDir, f"{self.config.name}.AppDir");
+		string work = BundleFiles.stage(appDir);
+		string usr = PathTools.join(work, "usr");
+		string executable = self.config.executableFor("linux");
+		string bin = PathTools.join(usr, "bin");
+		Vector<string> programs = [PathTools.join(bin, executable)];
+		BundleFiles.copy(self.builtBinary(self.config.bin), programs.get(0), 0o755);
+		for helper in self.config.helpers {
+			if (helper == executable) { throw f"helper '{helper}' has the same name as the bundle executable"; }
+			programs.push(PathTools.join(bin, helper));
+			BundleFiles.copy(self.builtBinary(helper), PathTools.join(bin, helper), 0o755);
+		}
+		for resource in self.config.resources {
+			string source = self.workspacePath(resource);
+			BundleFiles.copyTree(source, PathTools.join(PathTools.join(PathTools.join(usr, "share"), executable), PathTools.basename(source)));
+		}
+		string desktop = self.desktopEntry(executable);
+		string iconName = LinuxAppDir.entryValue(desktop, "Icon");
+		if (iconName.isEmpty()) { iconName = self.config.id; }
+		BundleFiles.write(PathTools.join(usr, f"share/applications/{self.config.id}.desktop"), desktop);
+		BundleFiles.write(PathTools.join(work, f"{self.config.id}.desktop"), desktop);
+		if (!self.config.icon.isEmpty()) {
+			string icon = self.workspacePath(self.config.icon);
+			string size = LinuxAppDir.pngSize(icon);
+			BundleFiles.copy(icon, PathTools.join(usr, f"share/icons/hicolor/{size}/apps/{iconName}.png"), 0o644);
+			BundleFiles.copy(icon, PathTools.join(work, f"{iconName}.png"), 0o644);
+			FileSystem.symlink(f"{iconName}.png", PathTools.join(work, ".DirIcon"));
+		}
+		BundleFiles.write(PathTools.join(work, "AppRun"), f"#!/bin/sh\nhere=\"$(dirname \"$(readlink -f \"$0\")\")\"\nexec \"$here/usr/bin/{executable}\" \"$@\"\n", 0o755);
+
+		string lib = PathTools.join(usr, "lib");
+		for program in programs { self.bundleLibraries(program, lib); }
+		for program in programs {
+			self.tool.run(self.patchelf, ["--set-interpreter", LinuxAppDir.interpreter(self.arch), "--set-rpath", "$ORIGIN/../lib", program]);
+		}
+		for library in self.copied { self.tool.run(self.patchelf, ["--set-rpath", "$ORIGIN", PathTools.join(lib, library)]); }
+		self.verify(work);
+		BundleFiles.install(work, appDir);
+		if (!appImageTool.isEmpty()) {
+			string image = PathTools.join(outDir, f"{self.config.name}-{self.config.version}-{self.arch}.AppImage");
+			FileSystem.removeIfExists(image);
+			ExecResult made = Process.run(appImageTool, ["--no-appstream", appDir, image], environment=[f"ARCH={self.arch}"], timeoutMilliseconds=600000);
+			if (!made.ok() || !FileSystem.isFile(image)) { throw f"appimagetool failed (exit {made.code}): {(made.err + made.out).trim()}"; }
+		}
+		return appDir;
+	}
+
+	private string workspacePath(string relative) {
+		string path = PathTools.join(self.rootDir, relative);
+		if (!FileSystem.exists(path)) { throw f"bundle input '{relative}' does not exist under '{self.rootDir}'"; }
+		return path;
+	}
+
+	private string builtBinary(string bin) {
+		string path = PathTools.join(self.binDir, bin);
+		if (!FileSystem.isFile(path)) { throw f"built binary '{path}' does not exist (build '{bin}' first or drop --no-build)"; }
+		return path;
+	}
+
+	private string desktopEntry(string executable) {
+		if (!self.config.linux.desktopEntry.isEmpty()) {
+			string source = self.workspacePath(self.config.linux.desktopEntry);
+			return BundleFiles.fill(FileSystem.readText(source), self.config, executable, source);
+		}
+		Vector<string> lines = [
+			"[Desktop Entry]",
+			"Type=Application",
+			f"Name={self.config.name}",
+		];
+		if (!self.config.summary.isEmpty()) { lines.push(f"Comment={self.config.summary}"); }
+		lines.push(f"Exec={executable}");
+		lines.push(f"Icon={self.config.id}");
+		lines.push("Terminal=false");
+		lines.push(f"Categories={self.config.linux.categories.join(";")};");
+		return f"{lines.join("\n")}\n";
+	}
+
+	/// The value of `key=` in the `[Desktop Entry]` group of `entry`, or an empty string.
+	class string entryValue(string entry, string key) {
+		for line in Strings.split(entry, "\n") {
+			string trimmed = line.trim();
+			if (trimmed.startsWith(f"{key}=")) { return trimmed.substring(key.length + 1, trimmed.length - key.length - 1).trim(); }
+		}
+		return "";
+	}
+
+	/// The `<width>x<height>` of a PNG file, read from its header.
+	///
+	/// @throws when the file is not a PNG
+	class string pngSize(string path) {
+		Bytes header = BundleFiles.head(path, 24);
+		if (header.length < 24 || header.get(0) != 0x89 || header.get(1) != 0x50 || header.get(2) != 0x4e || header.get(3) != 0x47) {
+			throw f"bundle icon '{path}' is not a PNG file";
+		}
+		int width = (header.get(16) << 24) | (header.get(17) << 16) | (header.get(18) << 8) | header.get(19);
+		int height = (header.get(20) << 24) | (header.get(21) << 16) | (header.get(22) << 8) | header.get(23);
+		return f"{width}x{height}";
+	}
+
+	private bool hostProvides(string name) {
+		for prefix in LinuxAppDir.hostLibraries() {
+			if (name.startsWith(prefix)) { return true; }
+		}
+		for prefix in self.config.linux.excludeLibraries {
+			if (name.startsWith(prefix)) { return true; }
+		}
+		return false;
+	}
+
+	/// Copies every library `program` loads (as `ldd` resolves it) that the host
+	/// does not provide into `lib`.
+	private void bundleLibraries(string program, string lib) {
+		for line in Strings.split(self.tool.run(self.ldd, [program]), "\n") {
+			string trimmed = line.trim();
+			int arrow = trimmed.indexOf(" => ");
+			if (arrow < 0) { continue; }
+			string name = trimmed.substring(0, arrow).trim();
+			string rest = trimmed.substring(arrow + 4, trimmed.length - arrow - 4).trim();
+			if (self.hostProvides(PathTools.basename(name))) { continue; }
+			if (rest.startsWith("not found")) { throw f"'{program}' needs '{name}', which ldd cannot find"; }
+			int paren = rest.indexOf(" (");
+			string path = paren < 0 ? rest : rest.substring(0, paren);
+			if (self.copied.contains(name)) { continue; }
+			BundleFiles.copy(path, PathTools.join(lib, name), 0o755);
+			self.copied.push(name);
+		}
+	}
+
+	/// Checks that no executable or bundled library names `/nix/store` in its
+	/// interpreter or run path.
+	///
+	/// @throws naming the first file that does
+	public void verify(string tree) {
+		for file in BundleFiles.regularFiles(tree) {
+			Bytes magic = BundleFiles.head(file, 4);
+			if (magic.length < 4 || magic.get(0) != 0x7f || magic.get(1) != 0x45 || magic.get(2) != 0x4c || magic.get(3) != 0x46) { continue; }
+			ExecResult interpreter = self.tool.capture(self.patchelf, ["--print-interpreter", file]);
+			string rpath = self.tool.run(self.patchelf, ["--print-rpath", file]);
+			if ((interpreter.ok() && interpreter.out.contains("/nix/store/")) || rpath.contains("/nix/store/")) {
+				throw f"'{file}' still names /nix/store/ in its interpreter or run path";
+			}
+		}
+	}
+}
