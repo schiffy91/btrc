@@ -44,10 +44,12 @@
         "tests/unit/python/test_module_units.py",
         "tests/unit/btrc/test_artifact_cache.py",
         "tests/unit/python/test_filesystem_mmap_watcher.py",
+        "tests/unit/python/test_gui_canvas2d_view.py",
         "tests/unit/python/test_gui_shared_frame_view.py",
         "tests/unit/python/test_image_codec_and_raw.py",
         "tests/unit/python/test_image_grid.py",
         "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_shim_painter_color_spaces.py",
         "tests/unit/python/test_ui_telemetry_and_driver.py"
       ],
       "reason": "^requires macOS and the explicitly built native header reader$",
@@ -118,6 +120,34 @@
         "macos-hosted"
       ],
       "note": "CoreAudio exists only on macOS; Linux audio runs through the ALSA cases of test_native_linux_providers.py."
+    },
+    {
+      "id": "alsa-sequencer-device",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_alsa_sequencer_*"
+      ],
+      "reason": "^needs read and write access to the kernel ALSA sequencer at /dev/snd/seq$",
+      "category": "capability",
+      "covered_by": [],
+      "note": "The devcontainer has no /dev/snd/seq. The Linux desktop runs these cases against its kernel sequencer, but no CI report records that, so no runner is named."
+    },
+    {
+      "id": "core-midi-runtime",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_core_midi_*"
+      ],
+      "reason": "^CoreMIDI is available only on macOS$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "CoreMIDI exists only on macOS. The same file's host harness, Node case and Linux and Windows builds run here."
     },
     {
       "id": "imageio-runtime",
@@ -456,7 +486,9 @@
         "tests/unit/python/test_parallel_pool_contract.py",
         "tests/unit/python/test_windows_filesystem_handles.py",
         "tests/unit/python/test_windows_http.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
@@ -473,7 +505,9 @@
       "id": "target-abi-emscripten-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:web-wasm32 is Emscripten-bound|requires target toolchain/sysroot for web-wasm32): no toolchain for web-wasm32: ",
       "category": "missing-sdk",
@@ -521,7 +555,9 @@
         "tests/unit/python/test_parallel_pool_contract.py",
         "tests/unit/python/test_windows_filesystem_handles.py",
         "tests/unit/python/test_windows_http.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:(?:macos|ios)-[a-z0-9_-]+ is Mac-bound|requires target toolchain/sysroot for (?:macos|ios)-[a-z0-9_-]+): no toolchain for ",
       "category": "platform",
@@ -791,6 +827,30 @@
       "category": "platform",
       "covered_by": [],
       "note": "Cross-target native-binding transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which x86_64-linux dev shells do not carry."
+    },
+    {
+      "id": "webgpu-browser-bound",
+      "files": [
+        "tests/unit/python/test_gpu_webgpu_driver.py",
+        "tests/unit/python/test_media_dsp_parity.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_webgpu_driver.py::*",
+        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32"
+      ],
+      "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
+      "category": "missing-sdk",
+      "gating": {
+        "env": [
+          "EM_CACHE",
+          "BTRC_CHROME"
+        ],
+        "tools": [
+          "emcc"
+        ]
+      },
+      "covered_by": [],
+      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

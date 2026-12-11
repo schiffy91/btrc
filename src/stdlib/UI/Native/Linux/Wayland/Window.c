@@ -1654,6 +1654,14 @@ void btrcWaylandWindowSetEdr(BtrcWaylandWindow *w, bool enabled) {
     if (w) { w->edrEnabled = enabled; }
 }
 
+/* The compositor learns the surface's color space from the Vulkan swapchain,
+ * whose window system integration attaches the image description. What is
+ * kept here is whether frames carry values above SDR white, which decides
+ * the headroom the window reports. */
+void btrcWaylandWindowSetColorSpace(BtrcWaylandWindow *w, int colorSpace) {
+    if (w) { w->extendedSpace = colorSpace == 3; }
+}
+
 static double outputHeadroom(const BtrcWaylandOutput *out) {
     if (!out || out->maxLuminance <= 0.0) { return 1.0; }
     double ref = out->referenceLuminance > 0.0 ? out->referenceLuminance : 80.0;
@@ -1669,6 +1677,6 @@ double btrcWaylandWindowPotentialEdrHeadroom(const BtrcWaylandWindow *w) {
 }
 
 double btrcWaylandWindowCurrentEdrHeadroom(const BtrcWaylandWindow *w) {
-    if (!w || !w->edrEnabled) { return 1.0; }
+    if (!w || (!w->edrEnabled && !w->extendedSpace)) { return 1.0; }
     return btrcWaylandWindowPotentialEdrHeadroom(w);
 }

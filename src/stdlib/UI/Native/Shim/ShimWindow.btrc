@@ -194,6 +194,14 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	private GPUSurfaceRenderer? _captureRenderer = null;
 	private GPUSurfaceRenderer? _renderer = null;
 	private ShimPainter? _painter = null;
+	/* The swapchain's color space (ShimViewHost says how it is chosen). The
+	 * renderer is configured only once a GPU view asks for more than sRGB;
+	 * until then the swapchain is the one a window had before color spaces
+	 * existed. */
+	private bool _spaceConfigured = false;
+	private GPUColorSpace _wantedSpace = GPU_COLOR_SPACE_SRGB;
+	/* The space last told to the window system (btrcShimWindowSetColorSpace). */
+	private GPUColorSpace _announcedSpace = GPU_COLOR_SPACE_SRGB;
 	private IShimView? _root = null;
 	private CallbackScope _callbacks = CallbackScope();
 	private WindowModeEvents _modes = WindowModeEvents();
@@ -592,8 +600,33 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		self._painter = ShimPainter(device, renderer.format());
 		self._host.device = device;
 		self._host.format = renderer.format();
+		/* A window that shows pictures presents nothing on its swapchain, so
+		 * its views get sRGB whatever the surface could present. */
+		self._host.presenter = btrcShimWindowShowsPictures(self._window) ? null : renderer;
 		self._host.invalidation.mark();
 		return true;
+	}
+
+	/* Configures the swapchain for the frame about to begin and returns the
+	 * color space it will have: the widest one the GPU views of the last pass
+	 * render in, as far as the display presents it. */
+	private GPUColorSpace settleColorSpace(GPUSurfaceRenderer presenter) {
+		var wanted = self._host.paintedSpace;
+		if (!self._spaceConfigured && wanted == GPU_COLOR_SPACE_SRGB) { return GPU_COLOR_SPACE_SRGB; }
+		if (!self._spaceConfigured || wanted != self._wantedSpace) {
+			presenter.configure(GPUViewConfiguration().space(wanted));
+			self._spaceConfigured = true;
+			self._wantedSpace = wanted;
+		}
+		return presenter.configuration().colorSpace;
+	}
+
+	/* Captures and pictures are sRGB images of 8 bits a channel, whatever the
+	 * swapchain holds. */
+	private GPUTextureFormat captureFormat(GPUSurfaceRenderer presenter) {
+		var format = presenter.format();
+		if (format == GPU_FORMAT_RGBA16_FLOAT || format == GPU_FORMAT_RGB10A2_UNORM) { return GPU_FORMAT_BGRA8_UNORM; }
+		return format;
 	}
 
 	/* Hidden windows present nothing, so they never keep the loop awake. */
@@ -681,10 +714,21 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		bool pictured = btrcShimWindowShowsPictures(self._window);
 		bool offscreen = capture || pictured;
 		if (offscreen && (surface.pixelWidth() <= 0 || surface.pixelHeight() <= 0)) { return null; }
-		var renderer = offscreen ? self.captureRenderer(device, presenter.format(), surface.pixelWidth(), surface.pixelHeight()) : presenter;
+		var renderer = offscreen ? self.captureRenderer(device, self.captureFormat(presenter), surface.pixelWidth(), surface.pixelHeight()) : presenter;
 		if (!offscreen) { renderer.resize(surface.pixelWidth(), surface.pixelHeight()); }
+		self._host.presenter = pictured ? null : presenter;
+		var frameSpace = offscreen ? GPU_COLOR_SPACE_SRGB : self.settleColorSpace(presenter);
 		var background = self.background();
-		var availability = renderer.beginFrame((double)background.red / 255.0, (double)background.green / 255.0, (double)background.blue / 255.0, 1.0);
+		double red = (double)background.red / 255.0;
+		double green = (double)background.green / 255.0;
+		double blue = (double)background.blue / 255.0;
+		if (frameSpace != GPU_COLOR_SPACE_SRGB) {
+			var cleared = ShimPainter.frameColor(background, frameSpace);
+			red = (double)cleared.x;
+			green = (double)cleared.y;
+			blue = (double)cleared.z;
+		}
+		var availability = renderer.beginFrame(red, green, blue, 1.0);
 		if (availability == GPU_SURFACE_FRAME_UNAVAILABLE) {
 			self._frameFailures++;
 			if (offscreen || self._frameFailures > 120) { throw "Cannot render native window: " + renderer.error(); }
@@ -694,10 +738,24 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (availability != GPU_SURFACE_FRAME_READY) { return null; }
 		self._host.wakeSeconds = -1.0;
 		self._paintedRevision = self._host.invalidation.revision();
+		if (!offscreen && self._spaceConfigured) {
+			/* Acquiring the frame may have configured the swapchain again, on
+			 * a display that presents another space than was asked. */
+			var acquiredSpace = presenter.configuration().colorSpace;
+			if (acquiredSpace != frameSpace) { frameSpace = acquiredSpace; self._host.invalidation.mark(); }
+		}
+		if (!offscreen && frameSpace != self._announcedSpace) {
+			self._announcedSpace = frameSpace;
+			btrcShimWindowSetColorSpace(self._window, (int)frameSpace);
+		}
 		painter.beginFrame(surface.pixelWidth(), surface.pixelHeight(), scale);
+		self._host.paintedSpace = GPU_COLOR_SPACE_SRGB;
 		self.place(painter);
 		self._wakeAt = self._host.wakeSeconds >= 0.0 ? ShimClock.after(self._host.wakeSeconds) : 0ULL;
-		painter.render(renderer);
+		painter.render(renderer, frameSpace);
+		/* The views painted now render in another space than the swapchain
+		 * was asked for: the next frame asks for theirs. */
+		if (!offscreen && self._host.paintedSpace != (self._spaceConfigured ? self._wantedSpace : GPU_COLOR_SPACE_SRGB)) { self._host.invalidation.mark(); }
 		if (!offscreen) {
 			if (renderer.present() && self._showingSoftware) {
 				btrcShimWindowShowPicture(self._window, null, 0, 0);
@@ -1732,6 +1790,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		self._captureRenderer = null;
 		self._captureTarget = null;
 		self._renderer = null;
+		self._host.forgetPresenter();
 		self._device = null;
 		var surface = self._surface;
 		if (surface != null) { surface.close(); }
@@ -1767,6 +1826,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			var painter = self._painter;
 			if (painter != null) { painter.close(); self._painter = null; }
 			var renderer = self._renderer;
+			self._host.forgetPresenter();
 			if (renderer != null) { renderer.close(); self._renderer = null; }
 			self.releaseCapture();
 			var device = self._device;

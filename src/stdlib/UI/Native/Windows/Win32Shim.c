@@ -1839,8 +1839,15 @@ void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled)
 }
 
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window) {
-	if (window == NULL || window->handle == NULL || !window->edrEnabled) { return 1.0; }
+	if (window == NULL || window->handle == NULL || (!window->edrEnabled && !window->extendedSpace)) { return 1.0; }
 	return btrcWinQueryMonitorEdrHeadroom(MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST));
+}
+
+/* The Vulkan swapchain carries its color space to the desktop compositor.
+ * What is kept here is whether frames carry values above SDR white, which
+ * decides the headroom the window reports. */
+void btrcShimWindowSetColorSpace(BtrcShimWindow* window, int colorSpace) {
+	if (window != NULL) { window->extendedSpace = colorSpace == 3; }
 }
 
 double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* window) {

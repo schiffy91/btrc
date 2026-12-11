@@ -83,15 +83,17 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32,
 	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START = 33,
 	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34,
+	/* A shared-frame view accepted a frame (WebDomFrame.h). */
+	BTRC_WEB_DOM_EVENT_FRAME_AVAILABLE = 35,
 	/* A window mode turned on or off: the target is the window, intData the
 	 * BtrcWebDomWindowMode, button 1 when it is on now, and keyCode the
 	 * BtrcWebDomWindowModeReason. */
-	BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED = 35,
+	BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED = 36,
 	/* The pointer moved while the target window holds it: deltaX and deltaY
 	 * are the distance in CSS pixels, right and down positive, added up since
 	 * the last poll. Pointer-move events are not sent while a window holds the
 	 * pointer. */
-	BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE = 36
+	BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE = 37
 };
 
 /* A whole-window mode. The values are those of WindowMode in IWindow.btrc. */
@@ -445,6 +447,11 @@ const char* btrcWebDomCanvasSelector(int elementId);
 void btrcWebDomCanvasSetPixelSize(int elementId, int pixelWidth, int pixelHeight);
 int btrcWebDomCanvasPixelWidth(int elementId);
 int btrcWebDomCanvasPixelHeight(int elementId);
+/* Gives the canvas a 2D context for good: a canvas keeps the first kind of
+ * context it hands out. Call it before btrcWebDomCanvasConfigureWebGPU on a
+ * browser with no usable WebGPU device. False when the canvas already
+ * presents through WebGPU or has no 2D context. */
+bool btrcWebDomCanvasUse2D(int elementId);
 bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHeight, bool hdr);
 bool btrcWebDomCanvasIsWebGPUReady(int elementId);
 bool btrcWebDomCanvasSupportsHDR(int elementId);

@@ -1,0 +1,387 @@
+import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+import Library.Media.MIDI;
+import Library.Media.MIDI.MidiDevice;
+import Library.Media.MIDI.MidiMessage;
+
+/* Exercises a platform's MIDI provider against ports the program makes
+ * itself: a virtual output read back through an opened input, and an opened
+ * output read back through a virtual input. It needs a platform with virtual
+ * ports (macOS, iOS, Linux) and no hardware.
+ *
+ * `hold <name>` and `watch <name>` are the two halves of the hot-plug case:
+ * one process creates and removes a port while another watches. */
+
+class Recorder implements IMidiReceiver {
+	public Vector<string> seen = [];
+	public unsigned long long earliest = 0ULL;
+	public unsigned long long latest = 0ULL;
+	public bool ordered = true;
+
+	public void onMidiMessage(struct MidiMessage message) {
+		Bytes raw = Bytes();
+		for (uint index = 0u; index < message.length; index++) { raw.append((int)message.bytes[index]); }
+		self.record(raw.toHex(), message.timestampNanoseconds);
+	}
+
+	public void onMidiSystemExclusive(Bytes data, unsigned long long timestampNanoseconds) { self.record(data.toHex(), timestampNanoseconds); }
+
+	private void record(string text, unsigned long long time) {
+		if (self.seen.length == 0) { self.earliest = time; }
+		if (time < self.latest) { self.ordered = false; }
+		self.latest = time;
+		self.seen.push(text);
+	}
+}
+
+class Changes implements IMidiDeviceListener {
+	public Vector<string> added = [];
+	public Vector<string> removed = [];
+	public Vector<string> addedNames = [];
+	public Vector<string> removedNames = [];
+
+	public void onMidiDeviceAdded(MidiDeviceInfo device) {
+		self.added.push(device.id());
+		self.addedNames.push(device.name());
+	}
+
+	public void onMidiDeviceRemoved(MidiDeviceInfo device) {
+		self.removed.push(device.id());
+		self.removedNames.push(device.name());
+	}
+}
+
+struct PollContext {
+	struct MidiRealtimeQueue queue;
+	struct MidiMessage taken[96];
+	uint count;
+};
+
+/* What an audio callback does: take what has arrived, without waiting. */
+@realtime uint pollInto(struct PollContext* context) {
+	uint room = 96u - context->count;
+	for (uint index = 0u; index < room; index++) {
+		if (!Midi.tryReceive(context->queue, &context->taken[context->count])) { break; }
+		context->count++;
+	}
+	return context->count;
+}
+
+bool holds(Vector<string> values, string wanted) {
+	for (int index = 0; index < values.length; index++) {
+		if (values[index] == wanted) { return true; }
+	}
+	return false;
+}
+
+int fail(string what) {
+	print(f"FAIL: {what}");
+	return 1;
+}
+
+string uniqueName(string stem) { return f"{stem} {MonotonicClock.nanoseconds() % 1000000007LL}"; }
+
+/* Polls until the watcher has reported `id` in `list`, for at most five seconds. */
+bool awaitChange(IMidiDeviceWatcher watcher, Changes changes, bool added, string id) {
+	long long deadline = MonotonicClock.deadlineAfter(5000LL);
+	while (MonotonicClock.before(deadline)) {
+		if (watcher.poll(changes) < 0) { return false; }
+		if (holds(added ? changes.added : changes.removed, id)) { return true; }
+		Timer.sleepMillis(2);
+	}
+	return false;
+}
+
+bool awaitMessages(IMidiInput input, Recorder recorder, int count) {
+	long long deadline = MonotonicClock.deadlineAfter(5000LL);
+	while (recorder.seen.length < count && MonotonicClock.before(deadline)) {
+		input.dispatch(recorder);
+		if (recorder.seen.length < count) { Timer.sleepMillis(1); }
+	}
+	return recorder.seen.length >= count;
+}
+
+Bytes longSystemExclusive(int payload) {
+	Bytes data = Bytes();
+	data.append(0xF0);
+	for (int index = 0; index < payload; index++) { data.append(index % 128); }
+	data.append(0xF7);
+	return data;
+}
+
+int hold(string name) {
+	var created = Midi.createVirtualOutput(name);
+	if (!created.succeeded()) { return fail(f"hold: {created.message()}"); }
+	print("HOLDING");
+	fflush(stdout);
+	Timer.sleepMillis(1500);
+	created.output().close();
+	Timer.sleepMillis(300);
+	return 0;
+}
+
+int watch(string name) {
+	var opened = Midi.watchDevices();
+	if (!opened.succeeded()) { return fail(f"watch: {opened.message()}"); }
+	IMidiDeviceWatcher watcher = opened.watcher();
+	var changes = Changes();
+	print("WATCHING");
+	fflush(stdout);
+	bool arrived = false;
+	bool left = false;
+	long long deadline = MonotonicClock.deadlineAfter(20000LL);
+	while (!left && MonotonicClock.before(deadline)) {
+		if (watcher.poll(changes) < 0) { return fail("watch: the device list could not be read"); }
+		if (holds(changes.addedNames, name)) { arrived = true; }
+		if (arrived && holds(changes.removedNames, name)) { left = true; }
+		Timer.sleepMillis(5);
+	}
+	watcher.close();
+	if (!arrived) { return fail("watch: the other process's port never arrived"); }
+	if (!left) { return fail("watch: the other process's port never left"); }
+	print("PASS: MIDI hot-plug across processes");
+	return 0;
+}
+
+int main(int argc, char** argv) {
+	if (argc == 3 && strcmp(argv[1], "hold") == 0) { return hold(argv[2]); }
+	if (argc == 3 && strcmp(argv[1], "watch") == 0) { return watch(argv[2]); }
+	if (argc != 1) { return 2; }
+
+	if (Midi.backendName().isEmpty()) { return fail("no backend name"); }
+	if (!Midi.supportsVirtualPorts()) {
+		print("SKIP: this platform has no virtual MIDI ports");
+		return 0;
+	}
+	var firstList = Midi.listInputs();
+	if (!firstList.succeeded()) {
+		if (firstList.status() == MIDI_UNAVAILABLE || firstList.status() == MIDI_PERMISSION_DENIED) {
+			print("SKIP: MIDI service unavailable");
+			return 0;
+		}
+		return fail(f"listInputs: {firstList.message()}");
+	}
+
+	/* Arguments the facade refuses. */
+	if (Midi.createVirtualInput("").status() != MIDI_INVALID_ARGUMENT) { return fail("empty virtual input name"); }
+	if (Midi.createVirtualOutput("").status() != MIDI_INVALID_ARGUMENT) { return fail("empty virtual output name"); }
+	var nowhere = MidiDeviceInfo("nowhere:1", "nowhere", "", true, true, false);
+	if (Midi.openInput(nowhere).status() != MIDI_DEVICE_NOT_FOUND) { return fail("unknown input id"); }
+	if (Midi.openOutput(nowhere).status() != MIDI_DEVICE_NOT_FOUND) { return fail("unknown output id"); }
+	if (Midi.openInput(nowhere, 0).status() != MIDI_INVALID_ARGUMENT || Midi.openInput(nowhere, 65537).status() != MIDI_INVALID_ARGUMENT) { return fail("queue capacity out of range"); }
+
+	/* Hot-plug: a watcher sees a port this program creates. */
+	var watching = Midi.watchDevices();
+	if (!watching.succeeded()) { return fail(f"watchDevices: {watching.message()}"); }
+	IMidiDeviceWatcher watcher = watching.watcher();
+	var changes = Changes();
+	if (watcher.poll(changes) != 0) { return fail("a first poll reports nothing"); }
+
+	string sourceName = uniqueName("btrc test source");
+	var createdOutput = Midi.createVirtualOutput(sourceName);
+	if (createdOutput.status() == MIDI_PERMISSION_DENIED) {
+		/* iOS: the application's Info.plist lacks the audio background mode. */
+		print("SKIP: this application may not create virtual MIDI ports");
+		return 0;
+	}
+	if (!createdOutput.succeeded()) { return fail(f"createVirtualOutput: {createdOutput.message()}"); }
+	IMidiOutput virtualOutput = createdOutput.output();
+	MidiDeviceInfo source = virtualOutput.device();
+	if (source.name() != sourceName || !source.isVirtual() || !source.isOutput() || source.isInput()) { return fail("virtual output description"); }
+	if (!awaitChange(watcher, changes, true, source.id())) { return fail("the watcher never reported the new virtual output"); }
+	if (holds(changes.removed, source.id())) { return fail("an arriving port was reported removed"); }
+
+	/* The new port is listed as something to receive from. */
+	var inputs = Midi.listInputs();
+	if (!inputs.succeeded()) { return fail("listInputs after create"); }
+	MidiDeviceInfo? listedSource = inputs.find(source.id());
+	if (listedSource == null) { return fail("the virtual output is not listed among the inputs"); }
+	if (listedSource.name() != sourceName || !listedSource.isInput() || !listedSource.isVirtual()) { return fail("listed virtual output description"); }
+	if (Midi.listOutputs().find(source.id()) != null) { return fail("a source is listed among the outputs"); }
+	if (Midi.openOutput(listedSource).status() != MIDI_DEVICE_NOT_FOUND) { return fail("a source opened as an output"); }
+
+	var openedInput = Midi.openInput(listedSource);
+	if (!openedInput.succeeded()) { return fail(f"openInput: {openedInput.message()}"); }
+	IMidiInput input = openedInput.input();
+	if (!input.isOpen() || input.device().id() != source.id()) { return fail("opened input description"); }
+	/* A second, small input on the same port, left undrained to overflow. */
+	var openedSmall = Midi.openInput(listedSource, 16);
+	if (!openedSmall.succeeded()) { return fail("second input on one port"); }
+	IMidiInput small = openedSmall.input();
+
+	/* Callback form: every message class, in order, with host-clock stamps. */
+	unsigned long long before = Midi.hostNanoseconds();
+	Vector<string> expected = [];
+	virtualOutput.send(MidiMessages.noteOn(0, 60, 100));
+	expected.push("903c64");
+	virtualOutput.send(MidiMessages.noteOff(0, 60, 64));
+	expected.push("803c40");
+	virtualOutput.send(MidiMessages.polyPressure(1, 61, 70));
+	expected.push("a13d46");
+	virtualOutput.send(MidiMessages.controlChange(2, 7, 127));
+	expected.push("b2077f");
+	virtualOutput.send(MidiMessages.programChange(3, 42));
+	expected.push("c32a");
+	virtualOutput.send(MidiMessages.channelPressure(4, 99));
+	expected.push("d463");
+	virtualOutput.send(MidiMessages.pitchBend(5, -8192));
+	expected.push("e50000");
+	virtualOutput.send(MidiMessages.pitchBend(15, 8191));
+	expected.push("ef7f7f");
+	virtualOutput.send(MidiMessages.timeCode(0x35));
+	expected.push("f135");
+	virtualOutput.send(MidiMessages.songPosition(16383));
+	expected.push("f27f7f");
+	virtualOutput.send(MidiMessages.songSelect(5));
+	expected.push("f305");
+	virtualOutput.send(MidiMessages.tuneRequest());
+	expected.push("f6");
+	virtualOutput.send(MidiMessages.clock());
+	expected.push("f8");
+	virtualOutput.send(MidiMessages.start());
+	expected.push("fa");
+	virtualOutput.send(MidiMessages.resume());
+	expected.push("fb");
+	virtualOutput.send(MidiMessages.stop());
+	expected.push("fc");
+	virtualOutput.send(MidiMessages.activeSensing());
+	expected.push("fe");
+	virtualOutput.send(MidiMessages.reset());
+	expected.push("ff");
+	/* Running status: one status byte, three notes. */
+	Bytes? running = Bytes.fromHex("903c643e65403f");
+	if (running == null || virtualOutput.sendBytes(running) != MIDI_OK) { return fail("running status send"); }
+	expected.push("903c64");
+	expected.push("903e65");
+	expected.push("90403f");
+	/* System Exclusive: short, long, split across calls, and with a
+	 * realtime byte inside, which arrives before the message it interrupted. */
+	Bytes? identity = Bytes.fromHex("f07e7f0601f7");
+	if (identity == null || virtualOutput.sendBytes(identity) != MIDI_OK) { return fail("short System Exclusive send"); }
+	expected.push("f07e7f0601f7");
+	Bytes dump = longSystemExclusive(298);
+	if (virtualOutput.sendBytes(dump) != MIDI_OK) { return fail("long System Exclusive send"); }
+	expected.push(dump.toHex());
+	Bytes? firstHalf = Bytes.fromHex("f01011");
+	Bytes? secondHalf = Bytes.fromHex("1213f7");
+	if (firstHalf == null || secondHalf == null || virtualOutput.sendBytes(firstHalf) != MIDI_OK || virtualOutput.sendBytes(secondHalf) != MIDI_OK) { return fail("split System Exclusive send"); }
+	expected.push("f010111213f7");
+	Bytes? interrupted = Bytes.fromHex("f00102f803f7");
+	if (interrupted == null || virtualOutput.sendBytes(interrupted) != MIDI_OK) { return fail("interrupted System Exclusive send"); }
+	expected.push("f8");
+	expected.push("f0010203f7");
+	if (virtualOutput.sendBytes(Bytes()) != MIDI_OK) { return fail("empty send"); }
+
+	var recorder = Recorder();
+	bool complete = awaitMessages(input, recorder, expected.length);
+	unsigned long long after = Midi.hostNanoseconds();
+	for (int index = 0; index < expected.length && index < recorder.seen.length; index++) {
+		if (recorder.seen[index] != expected[index]) { return fail(f"message {index} arrived as {recorder.seen[index]}, expected {expected[index]}"); }
+	}
+	if (!complete) { return fail(f"{recorder.seen.length} of {expected.length} messages arrived"); }
+	Timer.sleepMillis(20);
+	if (input.dispatch(recorder) != 0) { return fail("more messages arrived than were sent"); }
+	if (!recorder.ordered) { return fail("timestamps went backwards"); }
+	if (recorder.earliest < before || recorder.latest > after) { return fail(f"timestamps {recorder.earliest}..{recorder.latest} fall outside the host clock window {before}..{after}"); }
+	if (input.droppedMessages() != 0ULL) { return fail("the drained input dropped messages"); }
+
+	/* The undrained 16-slot input overflowed and says so. CoreMIDI feeds each
+	 * input on its own schedule, so wait until its drop count stops growing. */
+	unsigned long long drops = 0ULL;
+	long long settleDeadline = MonotonicClock.deadlineAfter(5000LL);
+	while (MonotonicClock.before(settleDeadline)) {
+		unsigned long long counted = small.droppedMessages();
+		if (counted != 0ULL && counted == drops) { break; }
+		drops = counted;
+		Timer.sleepMillis(50);
+	}
+	if (small.droppedMessages() == 0ULL) { return fail("a full queue counted no drops"); }
+	struct MidiMessage kept;
+	int keptCount = 0;
+	bool flagged = false;
+	while (small.tryReceive(&kept)) {
+		keptCount++;
+		if ((kept.flags & (uint)MIDI_MESSAGE_FLAG_AFTER_OVERFLOW) != 0u) { flagged = true; }
+	}
+	if (keptCount != 16 || flagged) { return fail(f"a full 16-slot queue held {keptCount} messages"); }
+	virtualOutput.send(MidiMessages.noteOn(0, 1, 1));
+	long long overflowDeadline = MonotonicClock.deadlineAfter(5000LL);
+	while (!small.tryReceive(&kept) && MonotonicClock.before(overflowDeadline)) { Timer.sleepMillis(1); }
+	if ((kept.flags & (uint)MIDI_MESSAGE_FLAG_AFTER_OVERFLOW) == 0u || MidiMessages.note(kept) != 1) { return fail("the first message after an overflow is not marked"); }
+	if (small.close() != MIDI_OK || small.isOpen() || small.tryReceive(&kept) || small.close() != MIDI_OK) { return fail("closing an input"); }
+	if (small.realtimeQueue().storage != null) { return fail("a closed input still lends its queue"); }
+	/* Drain the note the overflow case sent to the first input. */
+	var spare = Recorder();
+	if (!awaitMessages(input, spare, 1)) { return fail("the second input's close disturbed the first"); }
+
+	/* Realtime form: an opened output feeds a virtual input, read by a
+	 * @realtime poll. */
+	string destinationName = uniqueName("btrc test destination");
+	var createdInput = Midi.createVirtualInput(destinationName, 256);
+	if (!createdInput.succeeded()) { return fail(f"createVirtualInput: {createdInput.message()}"); }
+	IMidiInput virtualInput = createdInput.input();
+	MidiDeviceInfo destination = virtualInput.device();
+	if (destination.name() != destinationName || !destination.isVirtual() || !destination.isInput()) { return fail("virtual input description"); }
+	if (!awaitChange(watcher, changes, true, destination.id())) { return fail("the watcher never reported the new virtual input"); }
+	MidiDeviceInfo? listedDestination = Midi.listOutputs().find(destination.id());
+	if (listedDestination == null || listedDestination.name() != destinationName || !listedDestination.isOutput()) { return fail("the virtual input is not listed among the outputs"); }
+	if (Midi.openInput(listedDestination).status() != MIDI_DEVICE_NOT_FOUND) { return fail("a destination opened as an input"); }
+	var openedOutput = Midi.openOutput(listedDestination);
+	if (!openedOutput.succeeded()) { return fail(f"openOutput: {openedOutput.message()}"); }
+	IMidiOutput output = openedOutput.output();
+	if (!output.isOpen() || output.device().id() != destination.id()) { return fail("opened output description"); }
+
+	struct PollContext context;
+	context.queue = virtualInput.realtimeQueue();
+	context.count = 0u;
+	if (context.queue.storage == null || pollInto(&context) != 0u || Midi.pendingMessages(context.queue) != 0u) { return fail("an idle queue is not empty"); }
+	unsigned long long beforeRealtime = Midi.hostNanoseconds();
+	for (int note = 0; note < 40; note++) {
+		if (output.send(MidiMessages.noteOn(note % 16, note, 127 - note)) != MIDI_OK) { return fail("output send"); }
+	}
+	output.send(MidiMessages.clock());
+	Bytes block = longSystemExclusive(70);
+	if (output.sendBytes(block) != MIDI_OK) { return fail("output System Exclusive send"); }
+	output.send(MidiMessages.stop());
+	/* 40 notes, a clock, 72 bytes of System Exclusive in 5 chunks, a stop. */
+	long long realtimeDeadline = MonotonicClock.deadlineAfter(5000LL);
+	while (pollInto(&context) < 47u && MonotonicClock.before(realtimeDeadline)) { Timer.sleepMillis(1); }
+	unsigned long long afterRealtime = Midi.hostNanoseconds();
+	if (context.count != 47u) { return fail(f"the realtime poll took {context.count} of 47 messages"); }
+	unsigned long long previous = 0ULL;
+	for (uint index = 0u; index < context.count; index++) {
+		struct MidiMessage message = context.taken[index];
+		if (message.timestampNanoseconds < previous || message.timestampNanoseconds < beforeRealtime || message.timestampNanoseconds > afterRealtime) { return fail(f"realtime message {index} has a timestamp outside the host clock window or out of order"); }
+		previous = message.timestampNanoseconds;
+	}
+	for (int note = 0; note < 40; note++) {
+		struct MidiMessage message = context.taken[note];
+		if (!MidiMessages.isNoteOn(message) || MidiMessages.channel(message) != note % 16 || MidiMessages.note(message) != note || MidiMessages.velocity(message) != 127 - note || message.length != 3u) { return fail(f"realtime note {note} arrived wrong"); }
+	}
+	if (MidiMessages.kind(context.taken[40]) != MIDI_MESSAGE_CLOCK || MidiMessages.kind(context.taken[46]) != MIDI_MESSAGE_STOP) { return fail("realtime messages around the System Exclusive"); }
+	var assembler = MidiSystemExclusiveAssembler();
+	bool assembled = false;
+	for (int index = 41; index < 46; index++) {
+		struct MidiMessage chunk = context.taken[index];
+		if (!MidiMessages.isSystemExclusive(chunk)) { return fail("a System Exclusive chunk is not marked"); }
+		bool first = (chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_START) != 0u;
+		bool last = (chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_END) != 0u;
+		if (first != (index == 41) || last != (index == 45)) { return fail("System Exclusive start and end flags"); }
+		assembled = assembler.accept(chunk);
+	}
+	if (!assembled || assembler.message().toHex() != block.toHex()) { return fail("System Exclusive chunks do not join into the message sent"); }
+
+	/* Closing, and what closed ports refuse. */
+	if (output.close() != MIDI_OK || output.isOpen() || output.send(MidiMessages.clock()) != MIDI_CLOSED || output.close() != MIDI_OK) { return fail("closing an output"); }
+	if (virtualInput.close() != MIDI_OK) { return fail("closing the virtual input"); }
+	if (!awaitChange(watcher, changes, false, destination.id())) { return fail("the watcher never reported the virtual input leaving"); }
+	if (input.close() != MIDI_OK) { return fail("closing the input"); }
+	if (virtualOutput.close() != MIDI_OK || virtualOutput.sendBytes(dump) != MIDI_CLOSED) { return fail("closing the virtual output"); }
+	if (!awaitChange(watcher, changes, false, source.id())) { return fail("the watcher never reported the virtual output leaving"); }
+	if (Midi.listInputs().find(source.id()) != null) { return fail("a closed virtual output is still listed"); }
+	if (Midi.openInput(listedSource).status() != MIDI_DEVICE_NOT_FOUND) { return fail("a port that left can still be opened"); }
+	if (watcher.close() != MIDI_OK || watcher.isOpen() || watcher.poll(changes) != -1 || watcher.close() != MIDI_OK) { return fail("closing the watcher"); }
+
+	print(f"PASS: {Midi.backendName()} ports, every message class, ordering, timestamps and hot-plug");
+	return 0;
+}

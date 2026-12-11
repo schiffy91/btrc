@@ -677,6 +677,13 @@ void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled)
 	BTRC_ANDROID_DONE(env);
 }
 
+void btrcShimWindowSetColorSpace(BtrcShimWindow* window, int colorSpace) {
+	if (!btrcAndroidShim) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetColorSpace", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u), (jint)colorSpace);
+	BTRC_ANDROID_DONE(env);
+}
+
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window) {
 	if (!btrcAndroidShim) { return 1.0; }
 	BTRC_ANDROID_CALL(env, "windowCurrentEdrHeadroom", "(I)D");

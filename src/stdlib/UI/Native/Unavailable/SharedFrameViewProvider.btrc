@@ -1,5 +1,0 @@
-import Library.UI.Native.ISharedFrameView;
-
-class SharedFrameViewProvider {
-	class ISharedFrameView? tryCreate() { return null; }
-}

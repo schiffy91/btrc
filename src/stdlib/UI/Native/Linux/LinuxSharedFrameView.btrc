@@ -5,58 +5,81 @@ import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
+import Library.UI.Native.Shim.ShimFrameEvents;
+import Library.UI.Native.Shim;
 
-class LinuxSharedFrameView extends ShimNodeView implements ISharedFrameView {
-	private BtrcShimControl* _picture;
-	private BtrcDmaBufReceiver* _receiver = null;
+class LinuxSharedFrameView extends ShimNodeView implements ISharedFrameView, IShimFrameSource {
+	private BtrcLinuxFrameView* _frame;
+	private ShimFrameEvents? _events = null;
 
 	class bool supported() { return btrcLinuxSupportsSharedFrames(); }
 
 	public LinuxSharedFrameView(ShimContext context) {
 		self.adoptNode(ShimViewNode(context));
-		self._picture = btrcLinuxSharedFrameCreate((unsigned int)self.node().id);
-		if (self._picture == null) { throw "Cannot create shared frame view"; }
+		self._frame = btrcLinuxFrameCreate((unsigned int)self.node().id);
+		if (self._frame == null) { throw "Cannot create shared frame view"; }
+		self._events = ShimFrameEvents(self.node(), self);
 	}
+
+	public void announce(bool announcing, unsigned int window) { if (self._frame != null) { btrcLinuxFrameAnnounce(self._frame, announcing, window); } }
+
+	public bool takeAnnouncement() { return self._frame != null && btrcLinuxFrameTakeAnnouncement(self._frame); }
 
 	public SharedFrameEndpoint listen(int producerPid) {
 		self.node().requireOpen();
-		self.disconnect();
-		self._receiver = btrcDmaBufListen(producerPid);
-		if (self._receiver == null) { throw "Cannot open DMA-BUF receiver"; }
-		return SharedFrameEndpoint("dmabuf", Strings.copy((char*)btrcDmaBufAddress(self._receiver)));
+		var address = btrcLinuxFrameListen(self._frame, producerPid);
+		self.node().invalidate();
+		if (address == null) { throw "Cannot open DMA-BUF receiver"; }
+		var events = self._events; if (events != null) { events.restart(); }
+		return SharedFrameEndpoint("dmabuf", Strings.copy((char*)address));
 	}
 
 	public void disconnect() {
 		self.node().requireOpen();
-		self.releaseReceiver();
-		btrcLinuxSharedFrameClear(self._picture);
+		btrcLinuxFrameDisconnect(self._frame);
 		self.node().invalidate();
 	}
 
 	public bool presentPending() {
 		self.node().requireOpen();
-		if (self._receiver == null || !btrcLinuxSharedFrameReceive(self._picture, self._receiver)) { return false; }
+		if (!btrcLinuxFramePresent(self._frame)) { return false; }
 		self.node().invalidate();
 		return true;
 	}
 
-	public int frameWidth() { self.node().requireOpen(); return btrcLinuxSharedFrameWidth(self._picture); }
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler handler, CallbackScope owner) {
+		self.node().requireOpen();
+		var events = self._events;
+		if (events == null) { throw "Shared frame view is closed"; }
+		return events.onFrameAvailable(handler, owner);
+	}
 
-	public int frameHeight() { self.node().requireOpen(); return btrcLinuxSharedFrameHeight(self._picture); }
+	public void attachTo(ShimViewHost? host) { self.node().setHost(host); var events = self._events; if (events != null) { events.rehosted(); } }
+
+	/* The native view queued a wake for a frame it counted. */
+	public void controlEvent(BtrcShimEvent* event) {
+		var events = self._events;
+		if (events == null || event->type != (unsigned int)BTRC_SHIM_EVENT_CONTROL_ACTIVATED) { return; }
+		if (!events.collect()) { throw "Shared frame handler is unavailable"; }
+	}
+
+	public int frameWidth() { self.node().requireOpen(); return btrcLinuxFrameWidth(self._frame); }
+
+	public int frameHeight() { self.node().requireOpen(); return btrcLinuxFrameHeight(self._frame); }
 
 	public double fittingWidth() { return (double)self.frameWidth(); }
 
 	public double fittingHeight() { return (double)self.frameHeight(); }
 
-	public void paint(ShimPlacer painter, double x, double y) { painter.place(self._picture, x, y, self.node().width, self.node().height); }
-
-	private void releaseReceiver() {
-		if (self._receiver != null) { btrcDmaBufDisconnect(self._receiver); self._receiver = null; }
+	public void paint(ShimPlacer painter, double x, double y) {
+		painter.place(btrcLinuxFramePicture(self._frame), x, y, self.node().width, self.node().height);
+		/* Wakes queued while the window could not take events were dropped. */
+		var events = self._events; if (events != null) { events.collect(); }
 	}
 
 	private void releaseNative() {
-		self.releaseReceiver();
-		if (self._picture != null) { btrcShimControlDestroy(self._picture); self._picture = null; }
+		var events = self._events; if (events != null) { events.close(); self._events = null; }
+		if (self._frame != null) { btrcLinuxFrameDestroy(self._frame); self._frame = null; }
 	}
 
 	public CallbackCancellation close() { var state = self.node().close(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }

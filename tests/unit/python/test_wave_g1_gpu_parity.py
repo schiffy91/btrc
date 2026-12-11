@@ -350,6 +350,8 @@ static VkResult VKAPI_CALL mock_get_caps(VkPhysicalDevice p, VkSurfaceKHR s, VkS
 
 static VkResult VKAPI_CALL mock_get_formats(VkPhysicalDevice p, VkSurfaceKHR s, uint32_t* count, VkSurfaceFormatKHR* fmts) {
     (void)p; (void)s;
+    /* The driver counts the formats first, as vkGetPhysicalDeviceSurfaceFormatsKHR allows. */
+    if (fmts == NULL) { *count = 1u; return VK_SUCCESS; }
     assert(*count >= 1u);
     fmts[0] = (VkSurfaceFormatKHR){VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
     *count = 1u;
@@ -663,7 +665,7 @@ int main(void) {
     surface->device = &device;
     surface->surface = (VkSurfaceKHR)(uintptr_t)4u;
 
-    BtrcGpuSurfaceConfiguration cfg = {320u, 240u, BTRC_GPU_FORMAT_BGRA8_UNORM, BTRC_GPU_PRESENT_VSYNC, false, false};
+    BtrcGpuSurfaceConfiguration cfg = {320u, 240u, BTRC_GPU_FORMAT_BGRA8_UNORM, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
     BtrcGpuError err;
     memset(&err, 0, sizeof err);
     assert(bvk_surface_configure(surface, &cfg, &err));

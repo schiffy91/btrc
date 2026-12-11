@@ -444,18 +444,14 @@ class Workspace:
     ) -> bool:
         return self._package_cache.shares_manifest(path, active_manifest)
 
-    def analyze(self, comp: Composition):
-        """Semantic analysis over the composed program.
+    def authenticate_stdlib(self, comp: Composition) -> None:
+        """Mark the composition's compiler-owned standard library declarations as such.
 
-        The stdlib portion is analyzed once per exclusion set and its symbol
-        tables are used to seed a fresh analyzer that only processes the
-        user's declarations — the stdlib method bodies never re-analyze.
+        Matches frontend.stage, nested methods included: a class is never
+        trusted as the standard library's because of its name. Cached
+        FileUnits carry plain-text paths, so this runs on every composition.
         """
-        from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 
-        # Match frontend.stage: authenticate resolved compiler-owned stdlib,
-        # including nested methods. Never trust a class merely named Bytes.
-        # Reapply after loading cached FileUnits, whose paths are plain text.
         stdlib_root = os.path.realpath(self._stdlib.directory())
         for unit in (*comp.stdlib, *comp.imported):
             canonical = os.path.realpath(unit.path)
@@ -467,6 +463,16 @@ class Workspace:
                 declaration.source_file = CompilerStdlibSource(unit.path)
                 CompilerStdlibSource.stamp_nested(declaration)
 
+    def analyze(self, comp: Composition):
+        """Semantic analysis over the composed program.
+
+        The stdlib portion is analyzed once per exclusion set and its symbol
+        tables are used to seed a fresh analyzer that only processes the
+        user's declarations — the stdlib method bodies never re-analyze.
+        """
+        from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
+
+        self.authenticate_stdlib(comp)
         target = self._target.analysis
         base = self._stdlib_base(comp.stdlib)
         if base is None:

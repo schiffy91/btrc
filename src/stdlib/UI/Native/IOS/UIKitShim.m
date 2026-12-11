@@ -122,6 +122,9 @@ static volatile unsigned int btrcUIKitModifiers;
 static BtrcShimLiveResizeFn btrcUIKitLiveResize;
 static int btrcUIKitCursorKind = BTRC_SHIM_CURSOR_DEFAULT;
 static BOOL btrcUIKitEdrEnabled = NO;
+/* The layer's frames are extended linear (btrcShimWindowSetColorSpace). The
+ * Metal driver then owns the layer's color space and its extended range. */
+static BOOL btrcUIKitExtendedSpace = NO;
 
 /* The main thread's. */
 static UIWindowScene* btrcUIKitScene;
@@ -2126,17 +2129,28 @@ void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* handle, bool enabled)
 		if (@available(iOS 16.0, *)) {
 			CAMetalLayer *metal = (window != nil && [window->content isKindOfClass:[BtrcUIKitContentView class]]) ? ((BtrcUIKitContentView *)window->content)->metal : nil;
 			if (metal != nil) {
-				metal.wantsExtendedDynamicRangeContent = btrcUIKitEdrEnabled;
+				/* A layer whose frames are extended linear keeps its extended
+				 * range when the preference is withdrawn: the frames need it. */
+				metal.wantsExtendedDynamicRangeContent = btrcUIKitEdrEnabled || btrcUIKitExtendedSpace;
 			}
 		}
 	});
+}
+
+/* The Metal driver sets the layer's color space, pixel format and extended
+ * range when it configures the surface. What is kept here is whether frames
+ * carry values above SDR white: it decides the headroom the window reports
+ * and keeps btrcShimWindowSetExtendedDynamicRange from taking the range away. */
+void btrcShimWindowSetColorSpace(BtrcShimWindow* handle, int colorSpace) {
+	(void)handle;
+	btrcUIKitOnMain(^{ btrcUIKitExtendedSpace = colorSpace == 3 ? YES : NO; });
 }
 
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* handle) {
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	__block double headroom = 1.0;
 	btrcUIKitOnMain(^{
-		if (!btrcUIKitEdrEnabled) { return; }
+		if (!btrcUIKitEdrEnabled && !btrcUIKitExtendedSpace) { return; }
 		if (@available(iOS 16.0, *)) {
 			UIScreen *screen = btrcUIKitWindowScreen(window);
 			if (screen != nil) {

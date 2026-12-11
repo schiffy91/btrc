@@ -267,9 +267,15 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
     assert toolchain.drivers == {"cc": [str(bin_dir / "emcc")], "cxx": [str(bin_dir / "em++")]}
     assert toolchain.runtime_libraries() == ["-lm"]
     assert toolchain.link_arguments(gpu_linked=False) == ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1"]
-    assert toolchain.link_arguments(gpu_linked=True) == ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1", "-sUSE_WEBGPU=1"]
+    # Emscripten 5 has no -sUSE_WEBGPU: Library.GPU binds navigator.gpu itself and waits through Asyncify.
+    assert toolchain.link_arguments(gpu_linked=True) == [
+        "-sWASM=1",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sASYNCIFY",
+        "-sASYNCIFY_STACK_SIZE=262144",
+    ]
 
-    # Non-GPU link plan build publishes both .js and .wasm sidecar without -sUSE_WEBGPU=1.
+    # Non-GPU link plan build publishes both .js and .wasm sidecar without -sASYNCIFY.
     pkg_root = tmp_path / "pkg"
     pkg_root.mkdir()
     unit_c = pkg_root / "helper.c"
@@ -300,6 +306,7 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
         assert "-sWASM=1" in report.link_command
         assert "-sALLOW_MEMORY_GROWTH=1" in report.link_command
         assert "-sUSE_WEBGPU=1" not in report.link_command
+        assert "-sASYNCIFY" not in report.link_command
         assert "-lm" in report.link_command
         assert "-pthread" not in report.link_command
 
@@ -310,7 +317,7 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
         )
         assert "-sSIDE_MODULE=1" in shared_report.link_command
 
-        # GPU-linked plan automatically adds -sUSE_WEBGPU=1.
+        # GPU-linked plan automatically adds -sASYNCIFY and never the removed -sUSE_WEBGPU=1.
         gpu_pkg = tmp_path / "gpu_pkg"
         gpu_pkg.mkdir()
         gpu_unit = gpu_pkg / "WebGPUCanvas.c"
@@ -323,7 +330,8 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
 
         gpu_out = tmp_path / "out/gpu_app.js"
         gpu_report = builder.build(plan_path=gpu_plan_path, generated_c=primary_c, output=gpu_out)
-        assert "-sUSE_WEBGPU=1" in gpu_report.link_command
+        assert "-sASYNCIFY" in gpu_report.link_command
+        assert "-sUSE_WEBGPU=1" not in gpu_report.link_command
         assert gpu_out.is_file() and gpu_out.with_suffix(".wasm").is_file()
 
     # pkg-config is refused for web-wasm32.
@@ -370,7 +378,8 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     assert matched_providers == {
         "Native.btrc": "Web/WebApplication.btrc",
         "WebView.btrc": "Web/WebView.btrc",
-        "SharedFrameView.btrc": "Unavailable/SharedFrameViewProvider.btrc",
+        "SharedFrameView.btrc": "Web/WebSharedFrameView.btrc",
+        "Canvas2DView.btrc": "Web/WebCanvas2DView.btrc",
     }
 
     matched_bindings = {
@@ -381,7 +390,9 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     assert matched_bindings == {
         "UIWatchdog.btrc": "UIThreadIdentity.h",
         "Web/WebApplication.btrc": "Web/WebDom.h",
+        "Web/WebCanvas2DView.btrc": "Web/WebDomCanvas2D.h",
         "Web/WebGPUCanvas.btrc": "Web/WebDom.h",
+        "Web/WebSharedFrameView.btrc": "Web/WebDomFrame.h",
         "Web/WebView.btrc": "Web/WebDom.h",
         "Web/WebWindow.btrc": "Web/WebDom.h",
     }
@@ -391,13 +402,20 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
         for d in validator.native(manifest, str(ui_root), "btrc_stdlib_ui_native", str(ui_root / "btrc.toml"))
         if not d.operating_systems or target.operating_system in d.operating_systems
     ]
-    assert matched_native == [("source", "Web/WebDom.c")]
+    assert matched_native == [
+        ("source", "Canvas2DList.c"),
+        ("source", "Web/WebDom.c"),
+        ("source", "Web/WebDomCanvas2D.c"),
+        ("source", "Web/WebDomFrame.c"),
+    ]
 
     # Every Web/*.btrc module parses cleanly and starts with a //! module doc comment.
     btrc_files = sorted(WEB_DIR.glob("*.btrc"))
     assert [path.name for path in btrc_files] == [
         "WebApplication.btrc",
+        "WebCanvas2DView.btrc",
         "WebGPUCanvas.btrc",
+        "WebSharedFrameView.btrc",
         "WebView.btrc",
         "WebWindow.btrc",
     ]
@@ -544,7 +562,8 @@ def test_ui_native_web_btrc_provider_typechecks_links_and_runs_end_to_end(
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

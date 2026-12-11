@@ -1,0 +1,175 @@
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IContainer;
+import Library.Media.Image;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUTexture;
+import Library.Interop.Callback;
+
+import ./SceneShaders.btrc;
+
+/* What one frame of the scene showed. */
+class SceneReading {
+	public bool nearWins = false;
+	public int mixed = 0;
+	public int quarter = 0;
+	public int half = 0;
+	public int threeQuarters = 0;
+	public bool exact = true;
+
+	/* 0, 1, 2 or 3 quarters of full intensity, 4 for full, -1 for any other value. */
+	class int quarters(int value) {
+		if (value == 0) { return 0; }
+		if (value == 63 || value == 64) { return 1; }
+		if (value == 127 || value == 128) { return 2; }
+		if (value == 191 || value == 192) { return 3; }
+		return value == 255 ? 4 : -1;
+	}
+
+	/* Reads the frame: which shape shows where the two overlap, and how many
+	 * pixels on the slanted edges hold a blend of two colors. A resolved 4x
+	 * multisample pixel covers 0 to 4 samples of a shape, so every channel is
+	 * a whole number of quarters. */
+	class SceneReading of(Image pixels) {
+		var reading = SceneReading();
+		int centerX = pixels.width / 2;
+		int centerY = pixels.height / 2;
+		Expect.isTrue(pixels.pixel(pixels.width * 3 / 10, centerY) == RGBA(255, 0, 0));
+		Expect.isTrue(pixels.pixel(pixels.width * 7 / 10, centerY) == RGBA(0, 255, 0));
+		Expect.isTrue(pixels.pixel(2, 2) == RGBA(0, 0, 0));
+		var overlap = pixels.pixel(centerX, centerY);
+		Expect.isTrue(overlap == RGBA(255, 0, 0) || overlap == RGBA(0, 255, 0));
+		reading.nearWins = overlap == RGBA(255, 0, 0);
+		for (int y = 0; y < pixels.height; y++) {
+			for (int x = 0; x < pixels.width; x++) {
+				var pixel = pixels.pixel(x, y);
+				int red = SceneReading.quarters((int)pixel.red);
+				int green = SceneReading.quarters((int)pixel.green);
+				if (red < 0 || green < 0 || pixel.blue != 0 || pixel.alpha != 255) { reading.exact = false; continue; }
+				int part = red > 0 && red < 4 ? red : green;
+				if (part <= 0 || part >= 4) { continue; }
+				reading.mixed++;
+				if (part == 1) { reading.quarter++; }
+				else if (part == 2) { reading.half++; }
+				else { reading.threeQuarters++; }
+			}
+		}
+		return reading;
+	}
+}
+
+/* Draws the near shape first and the far shape second, so only a depth test
+ * keeps the near one on top, and reads the frame back. The first view starts
+ * unconfigured and is reconfigured between frames; the second is configured
+ * before it is attached, so its first frame already has the attachments. */
+class SceneJourney implements IApplicationWork {
+	public IGPUView view;
+	public IContainer root;
+	public bool done = false;
+	private bool _second = false;
+	private int _phase = 0;
+	private GPUReadback? _readback;
+	private Timer _deadline = Timer();
+
+	public SceneJourney(IGPUView view, IContainer root) {
+		self.view = view; self.root = root;
+		self._deadline.start();
+	}
+
+	/* The configuration of a phase; null leaves the view as it was created. */
+	private GPUViewConfiguration? wanted() {
+		if (self._second || self._phase == 1) { return GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32).samples(4); }
+		if (self._phase == 2) { return GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32_STENCIL8); }
+		if (self._phase == 3) { return GPUViewConfiguration().samples(4); }
+		if (self._phase == 4) { return GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32).samples(4).space(GPU_COLOR_SPACE_DISPLAY_P3); }
+		return null;
+	}
+
+	public void run() {
+		Expect.isTrue(self._deadline.elapsed() < 30.0f);
+		bool ready = self.view.poll();
+		Expect.isTrue(self.view.error().isEmpty());
+		if (ready) {
+			var wanted = self.wanted();
+			if (self._readback == null) {
+				if (wanted != null && !self._second) { self.view.configure(wanted); }
+				var renderer = self.view.frameRenderer();
+				var active = self.view.configuration();
+				if (wanted != null) {
+					Expect.isTrue(active.depthFormat == wanted.depthFormat && active.sampleCount == wanted.sampleCount);
+					/* Display P3 where the display presents it, sRGB where it does not. */
+					Expect.isTrue(active.colorSpace == (self.view.supportsColorSpace(wanted.colorSpace) ? wanted.colorSpace : GPU_COLOR_SPACE_SRGB));
+				} else {
+					Expect.isTrue(active.depthFormat == GPU_DEPTH_NONE && active.sampleCount == 1 && active.colorSpace == GPU_COLOR_SPACE_SRGB);
+				}
+				Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+				var pipeline = self.view.createPipeline(sceneVertex, scenePixel, renderer.renderState(GPU_BLEND_NONE));
+				renderer.pass().draw(pipeline, 6, 1, sceneShape(true, 1.0f));
+				renderer.pass().draw(pipeline, 6, 1, sceneShape(false, 1.0f));
+				var readback = self.view.readback();
+				self._readback = readback;
+				Expect.isTrue(readback.submit());
+			}
+			var readback = self._readback;
+			if (readback == null) { throw "Missing readback"; }
+			readback.poll();
+			if (readback.state() == GPU_READBACK_READY) {
+				var reading = SceneReading.of(readback.takeImage());
+				self._readback = null;
+				bool depth = wanted != null && wanted.depthFormat != GPU_DEPTH_NONE;
+				bool multisampled = wanted != null && wanted.sampleCount == 4;
+				bool wide = self.view.configuration().colorSpace == GPU_COLOR_SPACE_DISPLAY_P3;
+				print(f"view={self._second ? 2 : 1} phase={self._phase} depth={depth} samples={multisampled ? 4 : 1} space={wide ? "display-p3" : "srgb"} nearWins={reading.nearWins} mixed={reading.mixed} quarter={reading.quarter} half={reading.half} threeQuarters={reading.threeQuarters}");
+				Expect.isTrue(reading.exact);
+				Expect.isTrue(reading.nearWins == depth);
+				if (multisampled) { Expect.isTrue(reading.mixed >= 100 && reading.quarter > 0 && reading.half > 0 && reading.threeQuarters > 0); }
+				else { Expect.isTrue(reading.mixed == 0); }
+				if (self._second) { GUI.requestQuit(); self.done = true; return; }
+				self._phase++;
+				if (self._phase == 5) { self.startSecondView(); }
+			}
+		}
+		GUI.postAfter(0.001, self);
+	}
+
+	/* Before a view is ready its configuration is kept for its first frame. */
+	private void startSecondView() {
+		var late = GUI.createGPUView(true);
+		late.configure(GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32).samples(4));
+		Expect.isTrue(late.configuration().sampleCount == 4 && late.configuration().depthFormat == GPU_DEPTH_FLOAT32);
+		self.root.attach(late);
+		late.arrange(20.0, 220.0, 320.0, 160.0);
+		self.view = late;
+		self._second = true;
+		self._phase = 0;
+	}
+}
+
+int main() {
+	GUI.initialize();
+	bool passed = false;
+	try {
+		var window = GUI.createWindow("GPU view configuration", 360.0, 400.0);
+		var root = GUI.createContainer();
+		var view = GUI.createGPUView(true);
+		root.attach(view);
+		window.attachRoot(root);
+		view.arrange(20.0, 40.0, 320.0, 160.0);
+		bool rejected = false;
+		try { view.configure(GPUViewConfiguration().samples(2)); } catch (string error) { rejected = true; }
+		Expect.isTrue(rejected);
+		window.show();
+		var journey = SceneJourney(view, root);
+		GUI.post(journey);
+		GUI.run();
+		passed = journey.done;
+	} finally { GUI.close(); }
+	if (!passed) { throw "The scene ended before its last readback"; }
+	print("PASS: a configured GPU view depth-tests and resolves 4x multisampled frames");
+	return 0;
+}

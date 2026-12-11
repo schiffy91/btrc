@@ -1,0 +1,98 @@
+import Library.UI.Native;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.Canvas2DView;
+import Library.Media.Image;
+import Library.Testing;
+
+import ./Layout.btrc;
+import ./Picture.btrc;
+import ./Suite.btrc;
+
+/* A canvas shows the drawing it was given, goes on showing it when it is
+ * moved without being drawn again, and shows the next drawing or nothing
+ * when told. Flat colours and whole-pixel edges only: text and gradients
+ * differ between platforms' rasterizers by more than a picture can pin. */
+class CanvasDrawing implements IConformanceCase {
+	public string name() { return "canvas.drawing"; }
+
+	class Canvas2DDrawing scene() {
+		var drawing = Canvas2DDrawing();
+		drawing.setFill(RGBA(255, 255, 255));
+		drawing.fillRect(0.0, 0.0, 320.0, 200.0);
+		drawing.setFill(Palette.red());
+		drawing.fillRect(20.0, 20.0, 60.0, 40.0);
+
+		/* Twice the size from a new origin, cut to a square: 40 points a side on screen. */
+		drawing.save();
+		drawing.translate(120.0, 20.0);
+		drawing.scale(2.0, 2.0);
+		drawing.clipRect(0.0, 0.0, 20.0, 20.0);
+		drawing.setFill(Palette.green());
+		drawing.fillRect(-10.0, -10.0, 100.0, 100.0);
+		drawing.restore();
+		var box = Canvas2DPath();
+		box.moveTo(200.0, 20.0);
+		box.lineTo(300.0, 20.0);
+		box.lineTo(300.0, 60.0);
+		box.lineTo(200.0, 60.0);
+		box.close();
+		drawing.setFill(Palette.blue());
+		drawing.fillPath(box);
+		drawing.setFill(RGBA(0, 0, 0));
+		drawing.fillRoundedRect(20.0, 100.0, 80.0, 60.0, 20.0);
+		var line = Canvas2DPath();
+		line.moveTo(140.0, 130.0);
+		line.lineTo(200.0, 130.0);
+		drawing.setStroke(RGBA(120, 0, 120), 12.0);
+		drawing.strokePath(line);
+		var tile = Image(4, 4);
+		tile.fillRect(0, 0, 2, 4, RGBA(0, 160, 160));
+		tile.fillRect(2, 0, 2, 4, RGBA(240, 140, 0));
+		drawing.drawImage(tile, 240.0, 100.0, 40.0, 40.0);
+		return drawing;
+	}
+
+	public void run(Turns turns) {
+		var window = GUI.createWindow("conformance canvas.drawing", 320.0, 200.0);
+		var canvas = Canvas2DView.create();
+		Stage.hold(window, canvas, 320.0, 200.0);
+		window.show();
+		var drawing = CanvasDrawing.scene();
+		Expect.isTrue(drawing.numberCount() > 0 && drawing.imageCount() == 1);
+		canvas.setDrawing(drawing);
+		turns.settle();
+		var picture = Picture(window);
+		picture.expect(Palette.red(), Frame(20.0, 20.0, 60.0, 40.0), "a filled rectangle");
+		picture.expect(Palette.green(), Frame(120.0, 20.0, 40.0, 40.0), "a fill under a transform and a clip");
+		picture.expect(Palette.blue(), Frame(200.0, 20.0, 100.0, 40.0), "a filled path");
+		Expect.isTrue(Picture.same(picture.at(60.0, 130.0), RGBA(0, 0, 0)), "a rounded rectangle is filled");
+		Expect.isTrue(Picture.same(picture.at(22.0, 102.0), RGBA(255, 255, 255)), "a rounded corner is cut away");
+		Expect.isTrue(Picture.same(picture.at(170.0, 130.0), RGBA(120, 0, 120)), "a stroke follows its path");
+		Expect.isTrue(Picture.same(picture.at(170.0, 134.0), RGBA(120, 0, 120)), "a stroke is as wide as it was set");
+		Expect.isTrue(Picture.same(picture.at(170.0, 140.0), RGBA(255, 255, 255)), "a stroke is no wider than it was set");
+		Expect.isTrue(Picture.same(picture.at(136.0, 130.0), RGBA(120, 0, 120)), "a stroke's end is round");
+		Expect.isTrue(Picture.same(picture.at(246.0, 120.0), RGBA(0, 160, 160)), "an image's left half");
+		Expect.isTrue(Picture.same(picture.at(274.0, 120.0), RGBA(240, 140, 0)), "an image's right half");
+
+		/* The drawing is not set again: the view shows what it kept, where it now is. */
+		canvas.arrange(10.0, 5.0, 320.0, 200.0);
+		turns.settle();
+		Picture(window).expect(Palette.red(), Frame(30.0, 25.0, 60.0, 40.0), "a moved canvas");
+
+		/* The drawing object is the program's: more recorded into it shows only once it is set. */
+		drawing.setFill(Palette.green());
+		drawing.fillRect(20.0, 20.0, 60.0, 40.0);
+		turns.settle();
+		Expect.isTrue(Picture(window).find(Palette.red()) != null, "the view has its own copy");
+		canvas.setDrawing(drawing);
+		turns.settle();
+		Expect.isTrue(Picture(window).find(Palette.red()) == null, "a new drawing replaces the last");
+
+		canvas.setDrawing(null);
+		turns.settle();
+		var empty = Picture(window);
+		Expect.isTrue(empty.find(Palette.green()) == null && empty.find(Palette.blue()) == null, "no drawing, nothing drawn");
+		window.close();
+		turns.settle();
+	}
+}

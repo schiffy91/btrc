@@ -5,8 +5,11 @@ and shimPainterPixel into an offscreen texture and prints the pixels. The
 reference is a model of the pre-port WGSL painter (07e5f46c1, Shim/ShimPainter
 shaderSource): the same coverage function, straight-alpha source-over blending
 and 8-bit rounding, evaluated at each pixel centre. Every channel must be within
-1/255 of it. The shaders' module is private to the UI package, so the program
-compiles against the GUI provider data root.
+1/255 of it. The quads and the frame are sRGB, the painter's only space before
+color spaces existed, so the comparison also holds the pixel stage to writing
+such a frame as it always did; tests/unit/python/test_shim_painter_color_spaces.py
+covers the conversions. The shaders' module is private to the UI package, so the
+program compiles against the GUI provider data root.
 """
 
 import subprocess
@@ -63,6 +66,7 @@ class PainterQuads {
 		point.radius = radius;
 		point.inset = inset;
 		point.mode = mode;
+		point.space = SHIM_SPACE_SRGB;
 		self.vertices.set(self.count, point);
 		self.count++;
 	}
@@ -99,7 +103,7 @@ int main() {
 	var batch = GPUCommandBatch.begin(device);
 	var pass = batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, @CLEAR@));
 	pass.setVertexBuffer(0, vertices);
-	pass.draw(pipeline, quads.count, 1, Float2((float)@WIDTH@, (float)@HEIGHT@), texture, sampler);
+	pass.draw(pipeline, quads.count, 1, Float2((float)@WIDTH@, (float)@HEIGHT@), texture, sampler, SHIM_SPACE_SRGB);
 	pass.end();
 	batch.submitAndWait();
 	var pixels = target.readbackImage();

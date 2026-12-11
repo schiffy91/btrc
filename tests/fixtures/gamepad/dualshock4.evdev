@@ -1,0 +1,26 @@
+# DualShock 4 v2 (054c:09cc) through hid-playstation v6.12, which gives it the
+# same ps_gamepad_buttons and 0..255 axes as the DualSense.
+# Constructed from the driver source, not captured from a pad.
+device Sony Interactive Entertainment Wireless Controller
+id 0005 054c 09cc 8100
+driver playstation
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 0 255 0 0 127
+abs 0x01 0 255 0 0 128
+abs 0x02 0 255 0 0 0
+abs 0x03 0 255 0 0 128
+abs 0x04 0 255 0 0 128
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+layout dualshock4
+state axis left_x -0.0078      # a stick resting one count off centre
+send 1 0x134 1
+want button west 1             # Square
+send 1 0x133 1
+want button north 1            # Triangle
+send 3 0x05 255
+want button right_trigger 1
+want axis right_trigger 1
+send 3 0x10 1
+want button dpad_right 1

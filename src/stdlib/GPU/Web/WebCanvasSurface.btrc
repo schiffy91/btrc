@@ -1,0 +1,32 @@
+//! Names a page's `<canvas>` as a presentation surface for the WebGPU backend.
+
+/// The driver surface record of a `<canvas>` in the page. A Web program
+/// presents on a canvas it finds by CSS selector: `source()` gives
+/// `GPUSurfaceRenderer.forSurface` what it needs. Open the device with
+/// `GPUDevice.open()`: a browser has one adapter and it presents on every
+/// canvas.
+///
+/// @example Present on the page's canvas
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUSurfaceRenderer;
+/// import Library.GPU.Web.WebCanvasSurface;
+///
+/// var device = GPUDevice.open();
+/// var renderer = GPUSurfaceRenderer.forSurface(device, WebCanvasSurface.source("#view"));
+/// renderer.resize(640, 400);
+/// if (renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY) { renderer.present(); }
+/// renderer.close();
+/// device.close();
+/// ```
+class WebCanvasSurface {
+	/// The surface source for the canvas `selector` finds, for example
+	/// `#view`. The canvas is looked up when the renderer is made, which
+	/// throws when nothing matches. Throws here when `selector` is empty.
+	class BtrcGpuSurfaceSource source(string selector) {
+		if (selector.isEmpty()) { throw "A canvas surface needs a CSS selector"; }
+		var source = btrcGpuWebCanvasSurfaceSource(selector);
+		if (source.kind == 0u) { throw "Out of memory naming a canvas surface"; }
+		return source;
+	}
+}

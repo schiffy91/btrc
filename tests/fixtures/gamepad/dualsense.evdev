@@ -1,0 +1,67 @@
+# DualSense (054c:0ce6) as drivers/hid/hid-playstation.c v6.12 reports it:
+# ps_gamepad_buttons sends face buttons by position (BTN_WEST Square,
+# BTN_NORTH Triangle, BTN_EAST Circle, BTN_SOUTH Cross), every stick and
+# trigger axis is 0..255 with no flat, the hat is -1..1. L2 and R2 have both
+# a key and an axis.
+# Constructed from the driver source, not captured from a pad.
+device Sony Interactive Entertainment DualSense Wireless Controller
+id 0003 054c 0ce6 8111
+driver playstation
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 0 255 0 0 128
+abs 0x01 0 255 0 0 128
+abs 0x02 0 255 0 0 0
+abs 0x03 0 255 0 0 128
+abs 0x04 0 255 0 0 128
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+rumble
+layout dualsense
+lacks button touchpad
+lacks button misc
+state axis left_x 0
+state axis right_y 0
+
+send 1 0x130 1
+want button south 1       # Cross
+send 1 0x131 1
+want button east 1        # Circle
+send 1 0x133 1
+want button north 1       # Triangle
+send 1 0x134 1
+want button west 1        # Square
+send 1 0x13a 1
+want button back 1        # Create
+send 1 0x13b 1
+want button start 1       # Options
+send 1 0x13c 1
+want button guide 1       # PS
+
+send 3 0x00 255
+want axis left_x 1
+send 3 0x00 0
+want axis left_x -1
+send 3 0x01 0
+want axis left_y 1
+send 3 0x01 255
+want axis left_y -1
+send 3 0x03 128
+want nothing
+send 3 0x04 0
+want axis right_y 1
+
+# The key arrives first and the axis follows: one press, one release.
+send 1 0x138 1
+want button left_trigger 1
+send 3 0x02 255
+want axis left_trigger 1
+send 1 0x138 0
+want nothing
+send 3 0x02 100
+want button left_trigger 0
+want axis left_trigger 0.3922
+send 3 0x02 0
+want axis left_trigger 0
+send 3 0x11 -1
+want button dpad_up 1

@@ -22,6 +22,7 @@ from tests.unit.python.ios_simulator_fixtures import FRONTENDS, simulators  # no
 REPO = Path(__file__).resolve().parents[3]
 TRIANGLE = REPO / "tests/fixtures/gpu/Triangle.btrc"
 SCREEN_ORDER = REPO / "tests/native/gui/ios/ScreenOrder.btrc"
+VIEW_CONFIGURATION = REPO / "tests/native/gui/gpu_view_configuration/Scene.btrc"
 # The fixture's panel, in the window's points.
 PANEL = (120, 80)
 # One worker owns the simulator: a device is booted, installed on and sent input by one process.
@@ -70,6 +71,33 @@ def test_the_triangle_example_verifies_its_pixels_on_the_simulator(simulators, r
     report = f"triangle --verify on {simulators.host.provenance()['device']} ({frontend})\n{stdout}{stderr}"
     assert status == 0, report
     assert stdout.splitlines()[-1:] == ["PASS: native triangle pixels and shutdown"], report
+
+
+@pytest.mark.parametrize("frontend", FRONTENDS)
+@pytest.mark.parametrize("device_class", ["iphone", "ipad"])
+def test_a_configured_view_depth_tests_and_resolves_four_samples_on_the_simulator(
+    simulators,  # noqa: F811
+    request,
+    device_class,
+    frontend,
+):
+    """The scene of test_native_gpu_view_configuration.py through the Shim's offscreen view target on UIKit Metal."""
+    runner = simulators.runner(device_class, "view-configuration", VIEW_CONFIGURATION, frontend, False, request)
+    status, stdout, stderr = runner.run([], {}, 120)
+    report = f"view configuration on {simulators.host.provenance()['device']} ({frontend})\n{stdout}{stderr}"
+    assert status == 0, report
+    lines = [line.split(" mixed=")[0] for line in stdout.splitlines() if line.startswith("view=")]
+    assert [line.split(" space=")[0] + " " + line.split(" ")[-1] for line in lines] == [
+        "view=1 phase=0 depth=false samples=1 nearWins=false",
+        "view=1 phase=1 depth=true samples=4 nearWins=true",
+        "view=1 phase=2 depth=true samples=1 nearWins=true",
+        "view=1 phase=3 depth=false samples=4 nearWins=false",
+        "view=1 phase=4 depth=true samples=4 nearWins=true",
+        "view=2 phase=0 depth=true samples=4 nearWins=true",
+    ], report
+    assert stdout.splitlines()[-1:] == [
+        "PASS: a configured GPU view depth-tests and resolves 4x multisampled frames"
+    ], report
 
 
 @pytest.mark.parametrize("frontend", FRONTENDS)

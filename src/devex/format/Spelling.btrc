@@ -1,0 +1,418 @@
+//! Lexeme kinds and the spellings the layout rules name.
+//!
+//! The formatter compares lexemes by what they spell: `(`, `=>`, `else`.
+//! `Spelling.ofSymbol` and `Spelling.ofWord` turn a lexeme into a `Spelling`
+//! value once, when it is scanned, so every later rule compares integers.
+
+/// What one lexeme of a source text is.
+///
+/// The order matters: kinds up to `LEXEME_PREPROCESSOR` are code, the two
+/// after it are comments, and the last two are spacing.
+enum LexemeKind {
+	LEXEME_WORD,
+	LEXEME_NUMBER,
+	LEXEME_SYMBOL,
+	LEXEME_STRING,
+	LEXEME_CHARACTER,
+	LEXEME_PREPROCESSOR,
+	LEXEME_LINE_COMMENT,
+	LEXEME_BLOCK_COMMENT,
+	LEXEME_WHITESPACE,
+	LEXEME_NEWLINE
+};
+
+/// The spellings a layout rule asks about; every other lexeme is `SPELL_OTHER`.
+enum Spelling {
+	SPELL_OTHER,
+	SPELL_OPEN_PAREN,
+	SPELL_CLOSE_PAREN,
+	SPELL_OPEN_BRACKET,
+	SPELL_CLOSE_BRACKET,
+	SPELL_OPEN_BRACE,
+	SPELL_CLOSE_BRACE,
+	SPELL_SEMICOLON,
+	SPELL_COMMA,
+	SPELL_COLON,
+	SPELL_QUESTION,
+	SPELL_DOT,
+	SPELL_QUESTION_DOT,
+	SPELL_ARROW,
+	SPELL_AT,
+	SPELL_ASSIGN,
+	SPELL_BANG,
+	SPELL_TILDE,
+	SPELL_INCREMENT,
+	SPELL_DECREMENT,
+	SPELL_PLUS,
+	SPELL_MINUS,
+	SPELL_STAR,
+	SPELL_AMPERSAND,
+	SPELL_SLASH,
+	SPELL_PERCENT,
+	SPELL_EQUAL,
+	SPELL_NOT_EQUAL,
+	SPELL_LESS,
+	SPELL_GREATER,
+	SPELL_LESS_EQUAL,
+	SPELL_GREATER_EQUAL,
+	SPELL_AND_AND,
+	SPELL_OR_OR,
+	SPELL_PIPE,
+	SPELL_CARET,
+	SPELL_SHIFT_LEFT,
+	SPELL_SHIFT_RIGHT,
+	SPELL_PLUS_ASSIGN,
+	SPELL_MINUS_ASSIGN,
+	SPELL_STAR_ASSIGN,
+	SPELL_SLASH_ASSIGN,
+	SPELL_PERCENT_ASSIGN,
+	SPELL_AMPERSAND_ASSIGN,
+	SPELL_PIPE_ASSIGN,
+	SPELL_CARET_ASSIGN,
+	SPELL_SHIFT_LEFT_ASSIGN,
+	SPELL_SHIFT_RIGHT_ASSIGN,
+	SPELL_FAT_ARROW,
+	SPELL_NULL_COALESCE,
+	SPELL_IF,
+	SPELL_FOR,
+	SPELL_WHILE,
+	SPELL_SWITCH,
+	SPELL_CATCH,
+	SPELL_ELSE,
+	SPELL_DO,
+	SPELL_RETURN,
+	SPELL_THROW,
+	SPELL_CASE,
+	SPELL_DEFAULT,
+	SPELL_IMPORT,
+	SPELL_CLASS,
+	SPELL_INTERFACE,
+	SPELL_STRUCT,
+	SPELL_ENUM,
+	SPELL_UNION,
+	SPELL_NEW,
+	SPELL_F,
+	SPELL_LIBRARY,
+	SPELL_PUBLIC,
+	SPELL_PRIVATE,
+	SPELL_ABSTRACT,
+	SPELL_OVERRIDE,
+	SPELL_ANNOTATION
+};
+
+/// Reads spellings out of source text and answers which set a spelling is in.
+///
+/// Every member is static.
+class Spellings {
+	/// Whether the bytes of `source` from `start` spell `literal` exactly.
+	///
+	/// @param source the text
+	/// @param start the first byte to compare
+	/// @param length how many bytes the candidate has
+	/// @param literal the spelling to compare with
+	/// @returns true when the candidate is `length` bytes long and equal to `literal`
+	class bool matches(string source, int start, int length, string literal) {
+		if (literal.length != length) { return false; }
+		for (int index = 0; index < length; index++) {
+			if (source[start + index] != literal[index]) { return false; }
+		}
+		return true;
+	}
+
+	/// The spelling of the symbol lexeme at `start`.
+	///
+	/// @param source the text
+	/// @param start the symbol's first byte
+	/// @param length the symbol's length in bytes
+	/// @returns its `Spelling`, or `SPELL_OTHER` for a symbol no rule names
+	class int ofSymbol(string source, int start, int length) {
+		char first = source[start];
+		if (length == 1) {
+			switch (first) {
+				case '(': return SPELL_OPEN_PAREN;
+				case ')': return SPELL_CLOSE_PAREN;
+				case '[': return SPELL_OPEN_BRACKET;
+				case ']': return SPELL_CLOSE_BRACKET;
+				case '{': return SPELL_OPEN_BRACE;
+				case '}': return SPELL_CLOSE_BRACE;
+				case ';': return SPELL_SEMICOLON;
+				case ',': return SPELL_COMMA;
+				case ':': return SPELL_COLON;
+				case '?': return SPELL_QUESTION;
+				case '.': return SPELL_DOT;
+				case '@': return SPELL_AT;
+				case '=': return SPELL_ASSIGN;
+				case '!': return SPELL_BANG;
+				case '~': return SPELL_TILDE;
+				case '+': return SPELL_PLUS;
+				case '-': return SPELL_MINUS;
+				case '*': return SPELL_STAR;
+				case '&': return SPELL_AMPERSAND;
+				case '/': return SPELL_SLASH;
+				case '%': return SPELL_PERCENT;
+				case '<': return SPELL_LESS;
+				case '>': return SPELL_GREATER;
+				case '|': return SPELL_PIPE;
+				case '^': return SPELL_CARET;
+			}
+			return SPELL_OTHER;
+		}
+		char second = source[start + 1];
+		if (length == 2) {
+			if (second == '=') {
+				switch (first) {
+					case '+': return SPELL_PLUS_ASSIGN;
+					case '-': return SPELL_MINUS_ASSIGN;
+					case '*': return SPELL_STAR_ASSIGN;
+					case '/': return SPELL_SLASH_ASSIGN;
+					case '%': return SPELL_PERCENT_ASSIGN;
+					case '&': return SPELL_AMPERSAND_ASSIGN;
+					case '|': return SPELL_PIPE_ASSIGN;
+					case '^': return SPELL_CARET_ASSIGN;
+					case '=': return SPELL_EQUAL;
+					case '!': return SPELL_NOT_EQUAL;
+					case '<': return SPELL_LESS_EQUAL;
+					case '>': return SPELL_GREATER_EQUAL;
+				}
+				return SPELL_OTHER;
+			}
+			if (first == '+' && second == '+') { return SPELL_INCREMENT; }
+			if (first == '-' && second == '-') { return SPELL_DECREMENT; }
+			if (first == '&' && second == '&') { return SPELL_AND_AND; }
+			if (first == '|' && second == '|') { return SPELL_OR_OR; }
+			if (first == '?' && second == '.') { return SPELL_QUESTION_DOT; }
+			if (first == '?' && second == '?') { return SPELL_NULL_COALESCE; }
+			if (first == '=' && second == '>') { return SPELL_FAT_ARROW; }
+			if (first == '-' && second == '>') { return SPELL_ARROW; }
+			if (first == '<' && second == '<') { return SPELL_SHIFT_LEFT; }
+			if (first == '>' && second == '>') { return SPELL_SHIFT_RIGHT; }
+			return SPELL_OTHER;
+		}
+		if (length == 3 && source[start + 2] == '=') {
+			if (first == '<' && second == '<') { return SPELL_SHIFT_LEFT_ASSIGN; }
+			if (first == '>' && second == '>') { return SPELL_SHIFT_RIGHT_ASSIGN; }
+		}
+		return SPELL_OTHER;
+	}
+
+	/// The spelling of the word lexeme at `start`.
+	///
+	/// @param source the text
+	/// @param start the word's first byte
+	/// @param length the word's length in bytes
+	/// @returns its `Spelling`, or `SPELL_OTHER` for a word no rule names
+	class int ofWord(string source, int start, int length) {
+		char first = source[start];
+		switch (length) {
+			case 1: {
+				return first == 'f' ? SPELL_F : SPELL_OTHER;
+			}
+			case 2: {
+				if (first == 'i' && source[start + 1] == 'f') { return SPELL_IF; }
+				if (first == 'd' && source[start + 1] == 'o') { return SPELL_DO; }
+				return SPELL_OTHER;
+			}
+			case 3: {
+				if (Spellings.matches(source, start, length, "for")) { return SPELL_FOR; }
+				if (Spellings.matches(source, start, length, "new")) { return SPELL_NEW; }
+				return SPELL_OTHER;
+			}
+			case 4: {
+				if (first == 'e') {
+					if (Spellings.matches(source, start, length, "else")) { return SPELL_ELSE; }
+					if (Spellings.matches(source, start, length, "enum")) { return SPELL_ENUM; }
+				}
+				if (first == 'c' && Spellings.matches(source, start, length, "case")) { return SPELL_CASE; }
+				return SPELL_OTHER;
+			}
+			case 5: {
+				if (first == 'w' && Spellings.matches(source, start, length, "while")) { return SPELL_WHILE; }
+				if (first == 'c') {
+					if (Spellings.matches(source, start, length, "catch")) { return SPELL_CATCH; }
+					if (Spellings.matches(source, start, length, "class")) { return SPELL_CLASS; }
+				}
+				if (first == 't' && Spellings.matches(source, start, length, "throw")) { return SPELL_THROW; }
+				if (first == 'u' && Spellings.matches(source, start, length, "union")) { return SPELL_UNION; }
+				return SPELL_OTHER;
+			}
+			case 6: {
+				if (first == 's') {
+					if (Spellings.matches(source, start, length, "switch")) { return SPELL_SWITCH; }
+					if (Spellings.matches(source, start, length, "struct")) { return SPELL_STRUCT; }
+				}
+				if (first == 'r' && Spellings.matches(source, start, length, "return")) { return SPELL_RETURN; }
+				if (first == 'i' && Spellings.matches(source, start, length, "import")) { return SPELL_IMPORT; }
+				if (first == 'p' && Spellings.matches(source, start, length, "public")) { return SPELL_PUBLIC; }
+				return SPELL_OTHER;
+			}
+			case 7: {
+				if (first == 'd' && Spellings.matches(source, start, length, "default")) { return SPELL_DEFAULT; }
+				if (first == 'L' && Spellings.matches(source, start, length, "Library")) { return SPELL_LIBRARY; }
+				if (first == 'p' && Spellings.matches(source, start, length, "private")) { return SPELL_PRIVATE; }
+				return SPELL_OTHER;
+			}
+			case 8: {
+				if (first == 'a' && Spellings.matches(source, start, length, "abstract")) { return SPELL_ABSTRACT; }
+				if (first == 'o' && Spellings.matches(source, start, length, "override")) { return SPELL_OVERRIDE; }
+				return SPELL_OTHER;
+			}
+			case 9: {
+				if (first == 'i' && Spellings.matches(source, start, length, "interface")) { return SPELL_INTERFACE; }
+				return SPELL_OTHER;
+			}
+			case 10: {
+				if (first == 'a' && Spellings.matches(source, start, length, "annotation")) { return SPELL_ANNOTATION; }
+				return SPELL_OTHER;
+			}
+		}
+		return SPELL_OTHER;
+	}
+
+	/// Whether a line that starts with this spelling continues the statement
+	/// before it: a member selector or a binary operator.
+	class bool leadsContinuation(int spelling) {
+		switch (spelling) {
+			case SPELL_DOT:
+				case SPELL_QUESTION_DOT:
+				case SPELL_AND_AND:
+				case SPELL_OR_OR:
+				case SPELL_PLUS:
+				case SPELL_MINUS:
+				case SPELL_STAR:
+				case SPELL_SLASH:
+				case SPELL_PERCENT:
+				case SPELL_EQUAL:
+				case SPELL_NOT_EQUAL:
+				case SPELL_LESS:
+				case SPELL_GREATER:
+				case SPELL_LESS_EQUAL:
+				case SPELL_GREATER_EQUAL:
+				case SPELL_QUESTION:
+				case SPELL_COLON:
+				return true;
+		}
+		return false;
+	}
+
+	/// Whether a line that ends with this spelling is continued by the next
+	/// line: everything `leadsContinuation` accepts, and the assignments.
+	class bool trailsContinuation(int spelling) {
+		switch (spelling) {
+			case SPELL_ASSIGN:
+				case SPELL_PLUS_ASSIGN:
+				case SPELL_MINUS_ASSIGN:
+				case SPELL_STAR_ASSIGN:
+				case SPELL_SLASH_ASSIGN:
+				case SPELL_PERCENT_ASSIGN:
+				case SPELL_AMPERSAND_ASSIGN:
+				case SPELL_PIPE_ASSIGN:
+				case SPELL_CARET_ASSIGN:
+				case SPELL_SHIFT_LEFT_ASSIGN:
+				case SPELL_SHIFT_RIGHT_ASSIGN:
+				return true;
+		}
+		return Spellings.leadsContinuation(spelling);
+	}
+
+	/// Whether the spelling is an operator that is never a prefix operator.
+	class bool alwaysBinary(int spelling) {
+		switch (spelling) {
+			case SPELL_SLASH:
+				case SPELL_PERCENT:
+				case SPELL_ASSIGN:
+				case SPELL_EQUAL:
+				case SPELL_NOT_EQUAL:
+				case SPELL_LESS:
+				case SPELL_GREATER:
+				case SPELL_LESS_EQUAL:
+				case SPELL_GREATER_EQUAL:
+				case SPELL_AND_AND:
+				case SPELL_OR_OR:
+				case SPELL_PIPE:
+				case SPELL_CARET:
+				case SPELL_SHIFT_LEFT:
+				case SPELL_SHIFT_RIGHT:
+				case SPELL_PLUS_ASSIGN:
+				case SPELL_MINUS_ASSIGN:
+				case SPELL_STAR_ASSIGN:
+				case SPELL_SLASH_ASSIGN:
+				case SPELL_PERCENT_ASSIGN:
+				case SPELL_AMPERSAND_ASSIGN:
+				case SPELL_PIPE_ASSIGN:
+				case SPELL_CARET_ASSIGN:
+				case SPELL_SHIFT_LEFT_ASSIGN:
+				case SPELL_SHIFT_RIGHT_ASSIGN:
+				case SPELL_FAT_ARROW:
+				case SPELL_QUESTION:
+				case SPELL_NULL_COALESCE:
+				case SPELL_COLON:
+				case SPELL_COMMA:
+				return true;
+		}
+		return false;
+	}
+
+	/// Whether the spelling is `+`, `-`, `*` or `&`, which are prefix or
+	/// binary operators depending on what comes before them.
+	class bool ambiguousPrefix(int spelling) { return spelling == SPELL_PLUS || spelling == SPELL_MINUS || spelling == SPELL_STAR || spelling == SPELL_AMPERSAND; }
+
+	/// Whether an operator written after this spelling is a prefix operator.
+	class bool prefixContext(int spelling) {
+		switch (spelling) {
+			case SPELL_OPEN_PAREN:
+				case SPELL_OPEN_BRACKET:
+				case SPELL_OPEN_BRACE:
+				case SPELL_CLOSE_BRACE:
+				case SPELL_SEMICOLON:
+				case SPELL_BANG:
+				case SPELL_TILDE:
+				case SPELL_INCREMENT:
+				case SPELL_DECREMENT:
+				return true;
+		}
+		return Spellings.alwaysBinary(spelling);
+	}
+
+	/// Whether the spelling is `if`, `for`, `while`, `switch` or `catch`:
+	/// the words whose parentheses hold a condition.
+	class bool controlWord(int spelling) { return spelling == SPELL_IF || spelling == SPELL_FOR || spelling == SPELL_WHILE || spelling == SPELL_SWITCH || spelling == SPELL_CATCH; }
+
+	/// Whether the spelling is `class`, `interface`, `struct` or `enum`: the
+	/// words that open a type body.
+	class bool typeContainer(int spelling) { return spelling == SPELL_CLASS || spelling == SPELL_INTERFACE || spelling == SPELL_STRUCT || spelling == SPELL_ENUM; }
+
+	/// Whether a brace written after this spelling opens an expression, such
+	/// as a collection literal, and not a block.
+	class bool opensExpressionBrace(int spelling) {
+		switch (spelling) {
+			case SPELL_ASSIGN:
+				case SPELL_OPEN_PAREN:
+				case SPELL_OPEN_BRACKET:
+				case SPELL_OPEN_BRACE:
+				case SPELL_COMMA:
+				case SPELL_COLON:
+				case SPELL_RETURN:
+				return true;
+		}
+		return false;
+	}
+
+	/// Whether a declaration that starts with this keyword takes its leading
+	/// decorators on lines of their own.
+	class bool stackedDeclarationKeyword(int spelling) {
+		switch (spelling) {
+			case SPELL_PUBLIC:
+				case SPELL_PRIVATE:
+				case SPELL_CLASS:
+				case SPELL_ABSTRACT:
+				case SPELL_OVERRIDE:
+				case SPELL_INTERFACE:
+				case SPELL_STRUCT:
+				case SPELL_UNION:
+				case SPELL_ENUM:
+				case SPELL_ANNOTATION:
+				return true;
+		}
+		return false;
+	}
+}

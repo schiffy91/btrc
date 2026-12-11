@@ -1,0 +1,14 @@
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ICanvas2DView;
+import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Shim.ShimCanvas2DView;
+
+class Canvas2DViewProvider {
+	class ICanvas2DView create() {
+		var application = (IShimApplication?)GUIApplicationSlot.require();
+		if (application == null) { throw "Canvas views require an active GUI application"; }
+		var view = ShimCanvas2DView(application.context());
+		application.adopt(view);
+		return view;
+	}
+}

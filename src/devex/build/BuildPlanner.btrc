@@ -212,8 +212,12 @@ class Toolchain {
 			tc.formatter = ToolInvocation(envFormat);
 		} else {
 			string foundFmt = Toolchain.findTool("btrc-format", exeDir, compilerDir);
+			// A checkout's own build of the compiled formatter (`make build/format/bin/btrc-format`).
+			string builtFmt = btrcRoot.isEmpty() ? "" : PathTools.join(btrcRoot, "build/format/bin/btrc-format");
 			if (!foundFmt.isEmpty()) {
 				tc.formatter = ToolInvocation(foundFmt);
+			} else if (!builtFmt.isEmpty() && FileSystem.isFile(builtFmt)) {
+				tc.formatter = ToolInvocation(builtFmt);
 			} else if (!btrcRoot.isEmpty() && FileSystem.isFile(PathTools.join(btrcRoot, "src/devex/formatter/__main__.py"))) {
 				ToolInvocation pyFmt = ToolInvocation(pythonBin);
 				pyFmt.prefixArgs = ["-m", "src.devex.formatter"];

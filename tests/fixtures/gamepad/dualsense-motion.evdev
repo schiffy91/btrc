@@ -1,0 +1,13 @@
+# The DualSense's separate "Motion Sensors" input device (hid-playstation
+# v6.12: INPUT_PROP_ACCELEROMETER). Constructed from the driver source.
+device Sony Interactive Entertainment DualSense Wireless Controller Motion Sensors
+id 0003 054c 0ce6 8111
+driver playstation
+property 6
+abs 0x00 -32768 32767 16 0 0
+abs 0x01 -32768 32767 16 0 0
+abs 0x02 -32768 32767 16 0 0
+abs 0x03 -2097152 2097152 16 0 0
+abs 0x04 -2097152 2097152 16 0 0
+abs 0x05 -2097152 2097152 16 0 0
+not-gamepad

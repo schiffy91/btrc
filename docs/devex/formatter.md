@@ -4,6 +4,12 @@
 each input with the compiler frontend, formats through a lossless token/trivia
 model, then proves the result preserves compiler tokens and comment contents.
 
+It is a compiled btrc program (`src/devex/format/`) that formats files in
+worker processes, one for each CPU by default. `make format-btrc-check`
+builds it into `build/format/bin/btrc-format` on first use: a few seconds with
+`bin/btrcc`, about a minute with the reference compiler in a checkout that has
+no `bin/btrcc` yet.
+
 ```bash
 # From this checkout: the repository gate (`src` and `tests`, minus the
 # intentional fixtures in the Makefile's BTRC_FORMAT_EXCLUDES).
@@ -22,6 +28,10 @@ Directories are searched recursively for `.btrc` files in stable path order.
 Check mode returns `0` when clean, `1` when files would change, and `2` for
 usage, parse, read, or write failures. Write mode replaces changed files
 atomically and preserves their permission bits.
+
+`--jobs N` sets the number of worker processes. Output does not depend on it:
+diffs and diagnostics are printed in path order whichever worker finishes
+first.
 
 `--exclude FILE` omits one exact file discovered beneath the requested paths
 and is repeatable. A missing, misspelled, or undiscovered exclusion is an error,
@@ -57,6 +67,7 @@ Every default is a command-line option and applies identically in `check` and
 --indent-width N
 --line-width N                         # 0 means unlimited
 --exclude FILE                         # repeatable exact fixture path
+--jobs N                               # worker processes; one per CPU by default
 --[no-]single-line-signatures
 --[no-]single-line-conditions
 --[no-]single-line-statements
@@ -78,9 +89,29 @@ boolean operators. An indivisible token may exceed the requested width. A line
 comment inside a construct prevents that construct from being joined, because
 joining would change which source the comment owns.
 
+## The Python reference
+
+`src/devex/formatter/` is the formatter the compiled program was ported from,
+kept the way `btrcpy` is kept beside `btrcc`: `python3 -m src.devex.formatter`
+takes the same command line and prints the same bytes, and
+`tests/unit/formatter/test_compiled_parity.py` fails on any difference over
+every `.btrc` file under `src` and `tests`. Set `BTRC_FORMAT_PARITY_ROOTS` to
+more directories, separated like `PATH`, to compare over them as well. The
+rest of `tests/unit/formatter/` runs against both.
+
+The two differ where the two compilers do. The compiled formatter parses with
+the self-hosted compiler and the reference with the Python one, so a file
+that does not parse is refused with the same code, line and column but in
+that parser's words, and a few malformed files are refused by one parser
+only. The parity test records examples of both.
+
+Inside `nix develop`, `btrc-format` runs `build/format/bin/btrc-format` when it
+is newer than its sources and the reference otherwise, so the shell never
+waits for a compile. `nix run .#btrc-format` is always the compiled program.
+
 ## In the editor
 
-The language server formats with the same engine: `textDocument/formatting`
+The language server formats with the reference engine in its own process: `textDocument/formatting`
 formats the whole buffer and `textDocument/rangeFormatting` keeps only the
 changed lines that overlap the selection. Layout and indentation depend on the
 whole file, so a range is formatted in that context; a range whose edit alone

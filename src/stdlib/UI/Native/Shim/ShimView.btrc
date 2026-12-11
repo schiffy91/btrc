@@ -12,6 +12,7 @@ import Library.UI.Native.Shim.ShimActionQueue;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim;
 import Library.GPU.GPUDevice;
+import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUTexture;
 
 /* The monotonic clock in nanoseconds. Delays are clamped to a billion
@@ -35,7 +36,17 @@ interface IShimDevicePoller {
 /* What an attached subtree learns from its window: the native window for
  * text input, the device for GPU children, focus, the backing scale and the
  * window's own invalidation, so a change repaints only its window.
- * Owned by the window, referenced by attached nodes, referencing no view. */
+ * Owned by the window, referenced by attached nodes, referencing no view.
+ *
+ * Color spaces. A window has one swapchain, so one color space, and may hold
+ * several GPU views. Each view renders its target in the space it asked for,
+ * or the first space of that one's fallback chain the window's display
+ * presents (presentableSpace). While it is painted it reports that space
+ * (paintsSpace). The window then presents in the widest space its painted
+ * views reported, in the order sRGB, Display P3, Rec. 2020, extended linear;
+ * the painter writes a view of that space unchanged and converts the
+ * others. A window none of whose views asked for more than sRGB is
+ * configured as it was before color spaces existed. */
 class ShimViewHost {
 	public BtrcShimWindow* window;
 	public ControlEventQueue events;
@@ -46,6 +57,18 @@ class ShimViewHost {
 	public IShimDevicePoller? poller = null;
 	public GPUDevice? device = null;
 	public GPUTextureFormat format = GPU_FORMAT_BGRA8_UNORM;
+	/* The window's swapchain renderer, once its device is ready. */
+	public GPUSurfaceRenderer? presenter = null;
+	/* The widest color space a GPU view reported during the pass over the
+	 * views now running, or the last one that ran. */
+	public GPUColorSpace paintedSpace = GPU_COLOR_SPACE_SRGB;
+	/* Which spaces the window's display presents, bit (1 << GPUColorSpace),
+	 * and when that was asked: the answer changes when the window moves to
+	 * another display or the display's mode changes, and asking is a driver
+	 * call, so it is asked at most once a second. */
+	private int _presentable = 1;
+	private unsigned long long _presentableAt = 0ULL;
+	private bool _presentableKnown = false;
 	public double scale = 1.0;
 	public int focusedId = 0;
 	public int focusRequest = 0;
@@ -76,6 +99,43 @@ class ShimViewHost {
 			device = self.device;
 		}
 		return device != null && device.state() == GPU_DEVICE_READY;
+	}
+
+	/* Whether the window's display presents `space` now. sRGB always; the
+	 * others only once the window has its renderer. */
+	public bool presents(GPUColorSpace space) {
+		if (space == GPU_COLOR_SPACE_SRGB) { return true; }
+		var presenter = self.presenter;
+		if (presenter == null || !presenter.isOpen()) { return false; }
+		unsigned long long now = btrcShimTicksNS();
+		if (!self._presentableKnown || now - self._presentableAt >= 1000000000ULL) {
+			int mask = 1;
+			if (presenter.supportsColorSpace(GPU_COLOR_SPACE_DISPLAY_P3)) { mask += 1 << (int)GPU_COLOR_SPACE_DISPLAY_P3; }
+			if (presenter.supportsColorSpace(GPU_COLOR_SPACE_REC2020)) { mask += 1 << (int)GPU_COLOR_SPACE_REC2020; }
+			if (presenter.supportsColorSpace(GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16)) { mask += 1 << (int)GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16; }
+			self._presentable = mask;
+			self._presentableAt = now;
+			self._presentableKnown = true;
+		}
+		return (self._presentable & (1 << (int)space)) != 0;
+	}
+
+	/* The space a GPU view that asked for `wanted` renders in: `wanted`, or
+	 * the first space of its fallback chain the window's display presents. */
+	public GPUColorSpace presentableSpace(GPUColorSpace wanted) {
+		var space = wanted;
+		while (!self.presents(space)) { space = GPUViewConfiguration.fallback(space); }
+		return space;
+	}
+
+	/* A GPU view's target, in `space`, is painted in the pass now running. */
+	public void paintsSpace(GPUColorSpace space) { if ((int)space > (int)self.paintedSpace) { self.paintedSpace = space; } }
+
+	/* The window closed its renderer: nothing is known about the display. */
+	public void forgetPresenter() {
+		self.presenter = null;
+		self._presentableKnown = false;
+		self.paintedSpace = GPU_COLOR_SPACE_SRGB;
 	}
 
 	public void requestFocus(int id) { self.focusRequest = id; self.invalidation.mark(); }
