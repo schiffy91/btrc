@@ -97,8 +97,9 @@ class SystemTextFace {
 	private ColorGlyphFace? colors = null;
 
 	/// Opens face `faceIndex` of an SFNT at `ppem` pixels per em: color
-	/// bitmaps when `color` is set, else TrueType or CFF outlines.
-	public SystemTextFace(Bytes sfnt, int faceIndex, int ppem, bool color) {
+	/// bitmaps when `color` is set, else TrueType or CFF outlines. A variable
+	/// CFF2 face is drawn at `weight` (400 regular, 700 bold).
+	public SystemTextFace(Bytes sfnt, int faceIndex, int ppem, bool color, int weight = 400) {
 		var data = OpenTypeData(sfnt);
 		int offset = SFNTDirectory.faceOffset(data, faceIndex);
 		self.shaper = OpenTypeShaper(data, offset);
@@ -106,7 +107,7 @@ class SystemTextFace {
 		// cmap. A raster request by glyph index performs no second mapping.
 		if (color) { self.colors = ColorGlyphFace(data, offset, ppem); }
 		else if (SFNTDirectory(data, offset, true).find(0x676c7966LL, 0) != null) { self.outlines = HintedTrueTypeFace(sfnt, ppem, true, offset); }
-		else { self.postscript = CFFMeasuredFace(sfnt, ppem, offset); }
+		else { self.postscript = CFFMeasuredFace(sfnt, ppem, offset, weight); }
 	}
 
 	/// Whether this face draws color bitmaps.
@@ -221,7 +222,7 @@ class SystemTextFont {
 		int below = (data.u16(os2.offset + 62) & 128) != 0 ? data.s16(os2.offset + 70) : data.s16(hhea.offset + 6);
 		long long factor = OpenTypeFixed.div((long long)self.ppem * 64LL, (long long)data.u16(head.offset + 18));
 		self.descent = (double)OpenTypeFixed.pixelCeil(OpenTypeFixed.mul((long long)(-below), factor)) / (64.0 * scale);
-		var primary = new SystemTextFace(bytes, 0, self.ppem, false);
+		var primary = new SystemTextFace(bytes, 0, self.ppem, false, self.bold ? 700 : 400);
 		var metrics = primary.metrics();
 		if (metrics == null) { throw "System font has no outlines"; }
 		self.lineMetrics = metrics;
@@ -328,7 +329,7 @@ class SystemTextFont {
 				files.set(path, loaded);
 				bytes = loaded;
 			}
-			var face = new SystemTextFace(bytes, index, self.ppem, color);
+			var face = new SystemTextFace(bytes, index, self.ppem, color, self.bold ? 700 : 400);
 			self.faces.push(face);
 			self.faceKeys.push(chosen);
 			return self.faces.length - 1;
