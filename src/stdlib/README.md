@@ -18,7 +18,7 @@ The library has thirteen top-level domains.
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
-| `UI` | `Canvas`, `Declarative`, `Fonts`, `Icons`, `Layout`, `Material`, `Native`, `Native/Tray`, `Native/WebView`, `Render`, `Theme` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, vector icons and system symbols, the layout arena and solver, translucent materials, render commands, palettes, built-in themes and the live system appearance, tray, embedded web view |
+| `UI` | `Canvas`, `Declarative`, `Fonts`, `Icons`, `Layout`, `Material`, `Native`, `Native/Tray`, `Native/WebView`, `Render`, `Theme` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, vector icons and system symbols, the layout arena and solver, translucent materials, render commands, themes and live system appearance, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `MIDI`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, MIDI ports and messages, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `Gamepad`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP, game controllers |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |

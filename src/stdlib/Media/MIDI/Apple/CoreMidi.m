@@ -77,6 +77,10 @@ static void *clientThread(void *argument) {
               atomic_fetch_add(&changes, 1);
           }
         });
+        /* MIDIServer exits about five seconds after its last client leaves.
+         * A process whose first connection lands in that exit gets -304 here
+         * and every later call fails the same way, MIDIRestart included, so
+         * the process reports MIDI as unavailable for its whole life. */
         if (status != noErr) {
             atomic_store(&apple.state, 2);
             return NULL;
