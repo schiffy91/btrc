@@ -144,6 +144,7 @@ class CommandKeymap implements IKeyChordHandler {
 	/// The chords; add other bindings through `bind`.
 	public KeyChordMap chords;
 	private Vector<CommandBinding> _bindings = [];
+	private Vector<string> _chordTexts = [];
 	/// The outcome of the last shortcut, or null before one.
 	public CommandOutcome? last = null;
 
@@ -176,8 +177,25 @@ class CommandKeymap implements IKeyChordHandler {
 		self.chords.unbind(parsed);
 		self.chords.bind(self._bindings.length, parsed, repeats);
 		self._bindings.push(CommandBinding(name, args));
+		self._chordTexts.push(chord);
 		return self;
 	}
+
+	/// The chord bound to a command, as it was bound, for a menu item or
+	/// tooltip to show. A chord rebound to another command no longer counts.
+	///
+	/// @param name the command
+	/// @returns the most recent chord still bound to it, or ""
+	public string shortcut(string name) {
+		for (int i = self._bindings.length - 1; i >= 0; i--) {
+			if (self._bindings.get(i).name != name) { continue; }
+			string text = self._chordTexts.get(i);
+			if (self.chords.actionFor(CommandKeymap.pressOf(KeyChord.parse(text))) == i) { return text; }
+		}
+		return "";
+	}
+
+	private class AppKeyboardEvent pressOf(KeyChord chord) { return AppKeyboardEvent(APP_KEY_PRESSED, chord.key, chord.modifiers); }
 
 	/// Binds each `"chord" = "command"` entry of a TOML table, such as an
 	/// app's `[keys]` table.
@@ -210,16 +228,22 @@ class CommandKeymap implements IKeyChordHandler {
 	}
 }
 
-/* A template action that invokes a command. */
+/// A template action that invokes a command, as `CommandBindingSource`
+/// resolves `action = "<command>"`.
 class CommandAction implements IUIAction {
 	private Commands _commands;
 	private string _name;
 
+	/// An action that invokes `name` on `commands`.
+	///
+	/// @param commands the dispatcher
+	/// @param name the command
 	public CommandAction(Commands commands, string name) {
 		self._commands = commands;
 		self._name = name;
 	}
 
+	/// Invokes the command with no arguments, from a button.
 	public void invoke() { self._commands.invoke(self._name, null, COMMAND_SOURCE_BUTTON); }
 }
 

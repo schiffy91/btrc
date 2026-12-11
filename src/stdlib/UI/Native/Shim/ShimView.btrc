@@ -442,6 +442,10 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 	public bool focusable = false;
 	public string toolTip = "";
 	public string accessibilityLabel = "";
+	/// What the driver's `inspect` calls the view, as the AppKit driver does: "view", "button", "label" or "text_field".
+	public string role = "view";
+	/// The title or text `inspect` reports, so a driver can find a control by name.
+	public string title = "";
 	/* Who hears assistive actions and input-method text for the view's own
 	 * drawn elements, when a bridge is attached. */
 	public IShimAccessibilitySink? accessibilitySink = null;

@@ -1,4 +1,4 @@
-btrc-symbols 1 8d05456b-5883563-403
+btrc-symbols 1 91355895-5896117-404
 ACCESSIBLE_ACTION_CANCEL	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_DECREMENT	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_FOCUS	UI/Native/AccessibilityTree.btrc
@@ -577,6 +577,7 @@ CommandAvailability	Core/Commands/Command.btrc
 CommandAvailabilityKind	Core/Commands/Command.btrc
 CommandBinding	UI/Interaction/CommandBindings.btrc
 CommandBindingSource	UI/Interaction/CommandBindings.btrc
+CommandChannel	Core/Commands/CommandChannel.btrc
 CommandConfirmation	Core/Commands/Commands.btrc
 CommandContext	Core/Commands/Command.btrc
 CommandDriverMethods	UI/Interaction/CommandDriver.btrc

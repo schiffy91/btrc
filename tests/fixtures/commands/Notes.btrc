@@ -7,6 +7,10 @@
  *   notes --mcp-socket PATH  serves MCP on a socket until app.quit
  *   notes --mcp-relay PATH   relays MCP on standard input and output to a
  *                            running notes app's socket
+ *   notes --window           opens a window: an Add Note button and
+ *                            Primary+N add a note, Primary+Z undoes; with
+ *                            BTRC_DRIVER_SOCK set, btrc-drive reaches its
+ *                            commands (tests/fixtures/commands/notes.cuj.toml)
  */
 
 import Library.Core.Collections.Vector;
@@ -15,9 +19,16 @@ import Library.Core.Commands.Command;
 import Library.Core.Commands;
 import Library.Core.Commands.UndoHistory;
 import Library.Core.Time.Timer;
+import Library.Interop.Callback;
 import Library.Interop.MCP.ChannelTransport;
 import Library.Interop.MCP.MCPServer;
 import Library.Interop.MCP.StdioTransport;
+import Library.UI.Interaction.CommandBindings;
+import Library.UI.Native;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.UIAppDriver;
 
 class Note {
 	public string id;
@@ -183,7 +194,12 @@ class ListNotes implements IQuery {
 	private NotesDocument _document;
 	public ListNotes(NotesDocument document) { self._document = document; }
 
-	public JSONValue read(CommandArguments args) { return self._document.toJSON(); }
+	public JSONValue read(CommandArguments args) {
+		var result = JSONValue.makeObject();
+		result.set("notes", self._document.toJSON());
+		result.set("count", JSONValue.makeInt(self._document.notes.length));
+		return result;
+	}
 }
 
 class Quit implements ICommand {
@@ -204,10 +220,60 @@ Commands notesCommands(NotesDocument document) {
 	commands.registry.add(CommandSpec.edit("note.edit", "Edit Note").describe("Replaces a note's text. Edits to one note in quick succession undo together.").argument(ArgumentSpec.identifier("id", "note").describe("The note's id.")).argument(ArgumentSpec.text("text").longest(1000).describe("The new text.")).coalesce(["id"]), EditNote(document));
 	commands.registry.add(CommandSpec.edit("note.remove", "Remove Note").describe("Removes one note.").argument(ArgumentSpec.identifier("id", "note").describe("The note's id.")), RemoveNote(document));
 	commands.registry.add(CommandSpec.destructive("notes.clear", "Clear All Notes").describe("Removes every note. It cannot be undone."), ClearNotes(document));
-	commands.registry.addQuery(CommandSpec.query("notes.list", "List Notes").describe("Lists every note with its id and text.").returns(JSONValue.parse("{\"type\": \"array\"}")), ListNotes(document));
+	commands.registry.addQuery(CommandSpec.query("notes.list", "List Notes").describe("Lists every note with its id and text, and how many there are.").returns(JSONValue.parse("{\"type\": \"object\"}")), ListNotes(document));
 	commands.registry.add(CommandSpec.action("app.quit", "Quit").describe("Stops serving and exits."), Quit(document));
 	commands.registry.addDomain("note", document);
 	return commands;
+}
+
+/* The window's button adds a note through the same command a shortcut or
+ * the driver would run. */
+class AddNoteButton implements IButtonAction {
+	private Commands _commands;
+	public AddNoteButton(Commands commands) { self._commands = commands; }
+
+	public void invoke() { self._commands.invoke("note.add", JSONValue.parse("{\"text\": \"note\"}"), COMMAND_SOURCE_BUTTON); }
+}
+
+/* Keeps the count label in step with the document. */
+class CountLabel implements ICommandObserver {
+	private ILabel _label;
+	private NotesDocument _document;
+
+	public CountLabel(ILabel label, NotesDocument document) {
+		self._label = label;
+		self._document = document;
+	}
+
+	public void commandEvent(CommandEvent event) { self._label.setText(f"{self._document.notes.length} notes"); }
+}
+
+int runWindow(Commands commands, NotesDocument document) {
+	GUI.initialize();
+	var scope = CallbackScope();
+	try {
+		UIAppDriver.attachCommands(commands);
+		var keys = CommandKeymap(commands);
+		keys.bind("Primary+N", "note.add", JSONValue.parse("{\"text\": \"note\"}"));
+		var window = GUI.createWindow("Notes", 360.0, 160.0);
+		var content = GUI.createColumn(12.0);
+		content.setPadding(20.0, 20.0, 20.0, 20.0);
+		var count = GUI.createLabel("0 notes");
+		var add = GUI.createButton("Add Note");
+		window.attachRoot(content);
+		content.attach(count);
+		content.attach(add);
+		add.onAction(AddNoteButton(commands), scope);
+		window.onKey(keys.chords, scope);
+		commands.observe(CountLabel(count, document));
+		window.show();
+		GUI.run();
+	} finally {
+		scope.cancel();
+		UIAppDriver.attachCommands(null);
+		GUI.close();
+	}
+	return 0;
 }
 
 int main(Vector<string> args) {
@@ -220,6 +286,7 @@ int main(Vector<string> args) {
 		MCPStdio.serve(server);
 		return 0;
 	}
+	if (args.contains("--window")) { return runWindow(commands, document); }
 	int relayAt = args.indexOf("--mcp-relay");
 	if (relayAt >= 0 && relayAt + 1 < args.length) {
 		MCPStdio.relay(args.get(relayAt + 1));

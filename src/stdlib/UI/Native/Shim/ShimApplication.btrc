@@ -233,6 +233,8 @@ class ShimDriverHost implements IUIAppDriverHost, IUIAppDriverNativeHost {
 		obj.set("visible", JSONValue.makeBool(node.visible));
 		obj.set("enabled", JSONValue.makeBool(view.locallyEnabled()));
 		obj.set("accessibilityLabel", JSONValue.makeString(node.accessibilityLabel));
+		obj.set("role", JSONValue.makeString(node.role));
+		if (!node.title.isEmpty()) { obj.set("title", JSONValue.makeString(node.title)); }
 		var frame = JSONValue.makeObject();
 		frame.set("x", JSONValue.makeFloat(absX));
 		frame.set("y", JSONValue.makeFloat(absY));

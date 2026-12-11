@@ -577,7 +577,7 @@ class Commands {
 			self._transactionDepth--;
 			return self._transactionFailure.isEmpty() ? self.settled(OUTCOME_DONE) : CommandOutcome.rejected(self._transactionFailure);
 		}
-		var open = self.history.open(title, title, "");
+		var open = self.history.open(title, title, "transaction");
 		open.source = CommandSources.name(source);
 		self._transaction = open;
 		self._transactionDepth = 1;

@@ -151,7 +151,7 @@ def test_stdio_round_trip(notes: Path) -> None:
     assert replies[3]["result"]["structuredContent"]["result"] == "n1"
     assert replies[4]["result"]["isError"] is False
     assert replies[5]["result"]["isError"] is False
-    assert replies[6]["result"]["structuredContent"]["result"] == [{"id": "n1", "text": "draft"}], (
+    assert replies[6]["result"]["structuredContent"]["result"]["notes"] == [{"id": "n1", "text": "draft"}], (
         "undo restored the text"
     )
     assert replies[7]["result"]["isError"] is True and replies[7]["result"]["structuredContent"]["status"] == "rejected"
@@ -206,7 +206,7 @@ def test_socket_round_trip(notes: Path) -> None:
         )
         assert relayed.returncode == 0, relayed.stderr
         replies = _replies(relayed.stdout)
-        assert replies[2]["result"]["structuredContent"]["result"] == [{"id": "n1", "text": "from the relay"}]
+        assert replies[2]["result"]["structuredContent"]["result"]["notes"] == [{"id": "n1", "text": "from the relay"}]
 
         if sys.platform != "win32":
             listed = _framed(endpoint, _request(3, "tools/list"))

@@ -2103,6 +2103,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
     )),
     ("UIAppDriver", (
+        BuiltinMemberSpec("attachCommands", "void", "method", (("Commands?", "commands"),), "attachCommands"),
+        BuiltinMemberSpec("requireToken", "void", "method", (("string", "token"),), "requireToken"),
         BuiltinMemberSpec("attachMethods", "void", "method", (("IUIAppDriverMethods?", "methods"),), "Adds methods to the driver socket, replacing any added before."),
         BuiltinMemberSpec("start", "bool", "method", (("string", "socketPath"), ("IUIAppDriverHost", "host"),), "Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`."),
         BuiltinMemberSpec("configureFromEnvironment", "bool", "method", (("IUIAppDriverHost", "host"),), "Reads `BTRC_DRIVER_SOCK` from the process environment and starts the driver when set."),

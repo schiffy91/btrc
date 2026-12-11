@@ -31,6 +31,8 @@ class ShimButton extends ShimNodeView implements IButton {
 		self.adoptNode(ShimViewNode(context));
 		if (title == null) { throw "Native button title is missing"; }
 		self._title = title;
+		self.node().role = "button";
+		self.node().title = title;
 		self._control = btrcShimButtonCreate((unsigned int)self.node().id, title);
 		if (self._control == null) { throw "Cannot create native button"; }
 		btrcShimControlSetFont(self._control, self._size, false);
@@ -60,6 +62,7 @@ class ShimButton extends ShimNodeView implements IButton {
 		if (title == null) { throw "Native button title is missing"; }
 		if (self._title == title) { return; }
 		self._title = title;
+		self.node().title = title;
 		btrcShimButtonSetTitle(self.control(), title);
 		self.node().invalidate();
 	}
