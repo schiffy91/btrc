@@ -185,6 +185,10 @@ INTENTIONAL_DEFINITION_ONLY_METHODS = frozenset(
         ("GpuType", "__ne__"),
         # Exercised by fixtures/GpuCatalogValues.btrc.
         ("GpuType", "matrixOf"),
+        # Exercised by fixtures/ModuleRecordDriver.btrc against the reference's
+        # whole-program facts digest; btrcc itself keys each group by
+        # btrc-module-group-program-v3 since acc6bf36c.
+        ("ModuleUnitCompiler", "programFactsDigest"),
     }
 )
 

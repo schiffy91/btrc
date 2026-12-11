@@ -50,7 +50,7 @@ class ModuleKeyProbe {
 			string path = row.at(0).asString();
 			int number = row.at(1).asInt();
 			string text = row.at(2).asString();
-			ModuleUnitCompiler.appendSourceLine(digest, path, number, text);
+			ModuleUnitCompiler.appendSourceLineWithPathField(digest, f"{path.length}:{path}", number, text);
 			lines.push(FeLine(text, path, number));
 			outgoing.put(path, []);
 		}

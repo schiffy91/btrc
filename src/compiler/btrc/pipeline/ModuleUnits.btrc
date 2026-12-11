@@ -1365,22 +1365,6 @@ class ModuleUnitCompiler {
 		out.append(text);
 	}
 
-	/// Appends a source file path, line number, and text to cache-key buffer `out`.
-	class void appendSourceLine(StringBuilder out, string path, int line, string text) {
-		ModuleUnitCompiler.appendKeyField(out, path);
-		if (line >= 0) {
-			int digits = line < 10 ? 1 : (line < 100 ? 2 : (line < 1000 ? 3 : (line < 10000 ? 4 : (line < 100000 ? 5 : (line < 1000000 ? 6 : (line < 10000000 ? 7 : (line < 100000000 ? 8 : (line < 1000000000 ? 9 : 10))))))));
-			ModuleUnitCompiler.appendNonNegativeInt(out, digits);
-			out.appendChar(':');
-			ModuleUnitCompiler.appendNonNegativeInt(out, line);
-		} else {
-			ModuleUnitCompiler.appendKeyField(out, Strings.fromInt(line));
-		}
-		ModuleUnitCompiler.appendNonNegativeInt(out, text.length);
-		out.appendChar(':');
-		out.append(text);
-	}
-
 	/// Hashes compiler options, target, and native defines into a module-unit context digest.
 	class string cacheContext(BtrccOptions options, string target, Map<string, string> nativeDefines, string stdlibArchiveDigest = "") {
 		StringBuilder digest = StringBuilder();
@@ -3681,15 +3665,6 @@ class ModuleUnitInterfaces {
 		ModuleUnitCompiler.appendKeyField(digest, context);
 		ModuleUnitCompiler.appendKeyField(digest, group);
 		ModuleUnitCompiler.appendKeyField(digest, source);
-		return BtrccFastDigest.digest(digest.toString());
-	}
-
-	/// Computes the cache key for the program's native-header interface summary.
-	class string nativeKey(string context, string identity) {
-		StringBuilder digest = StringBuilder();
-		digest.append("validation-natives-v2\n");
-		ModuleUnitCompiler.appendKeyField(digest, context);
-		ModuleUnitCompiler.appendKeyField(digest, identity);
 		return BtrccFastDigest.digest(digest.toString());
 	}
 
