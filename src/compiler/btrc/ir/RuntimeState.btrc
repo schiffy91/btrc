@@ -190,8 +190,7 @@ class RuntimeUnitState {
 			if (head.startsWith("#") || !(head.startsWith("static ") || head.startsWith("inline "))) { output.push(unit); continue; }
 			if (RuntimeUnitState.isFunctionDefinition(unit)) {
 				if (define) { output.push(RuntimeUnitState.external(unit)); continue; }
-				int brace = unit.find("{", 0);
-				output.push(RuntimeUnitState.external(unit.substring(0, brace).rstrip() + ";"));
+				output.push(RuntimeUnitState.external(RuntimeUnitState.functionDefinitionPrototype(unit)));
 				continue;
 			}
 			string definition = RuntimeUnitState.external(unit);
