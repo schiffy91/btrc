@@ -6692,6 +6692,25 @@ total memory: each worker starts copy-on-write from the owner, but reference
 counting writes the pages it reads, so each worker adds about 330 MB of
 its own.
 
+The Mac, MacOSMain, same two compilers, one run each under the build lock.
+The Mac was loaded by other work during the reference's cold run (15-minute
+load average about 17 soon after, and its parse took 36.6 s against 12 s on
+the PC), so that wall time is inflated; instructions retired, counted for the
+owner process only, are steadier:
+
+| Run | Wall | User | Instructions | Max RSS (owner) |
+|---|---|---|---|---|
+| reference, cold | 600.7 s | 434 s | 6.40e12 | 2.57 GB |
+| reference, warm | 3.3 s | 2.6 s | 4.0e10 | 0.61 GB |
+| head, cold, 4 workers | 292.5 s | 310 s | 3.92e12 | 2.58 GB |
+| head, warm | 3.3 s | 2.6 s | 3.9e10 | 0.61 GB |
+| head, `--no-cache --jobs 1` | 314.3 s | 312 s | 4.44e12 | 2.44 GB |
+| head, `--no-cache --jobs 4` | 309.4 s | 318 s | 3.94e12 | 2.40 GB |
+
+On a quieter Mac earlier the same day, the `ec663a3d3` reference took
+436.5 s wall and 419 s user with 6.36e12 instructions, so the cold speedup
+on the Mac is about 1.4 to 1.5 times, as on the PC.
+
 ### What remains
 
 Profile of the head with `--jobs 1` (PC, py-spy, 309 s): lowering 93 s
