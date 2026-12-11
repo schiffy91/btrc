@@ -1,0 +1,124 @@
+import Library.Core.Reactive.StateCell;
+import Library.Testing.Expect;
+import Library.UI.Layout;
+import Library.UI.Native.App;
+import Library.UI.Render;
+
+class Counter implements IUISurfaceContent {
+	public StateCell<int> count = StateCell(0);
+	public StateCell<bool> showField = StateCell(true);
+	public int builds = 0;
+
+	public void build(UILayoutArena layout) {
+		self.builds++;
+		layout.open(UIIds.of("toolbar"), UILayoutStyle.row().withHeight(UISizing.fixed(40.0f)).withPadding(8.0f).withGap(8.0f));
+		layout.leaf(UIIds.of("button"), UILayoutStyle.row().withSize(UISizing.fixed(60.0f + 10.0f * (float)self.count.get()), UISizing.grow()));
+		if (self.showField.get()) { layout.leaf(UIIds.of("field"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow())); }
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		int button = layout.find(UIIds.of("button"));
+		commands.rectangle(layout.box(button), UIColors.hex(0x3366CCFF), 6.0f);
+	}
+}
+
+class CountingChild implements IUISurfaceChild {
+	public int arranges = 0;
+	public int visibility = 0;
+	public double x = 0.0;
+	public double width = 0.0;
+	public bool visible = true;
+
+	public void arrange(double x, double y, double width, double height) {
+		self.arranges++;
+		self.x = x;
+		self.width = width;
+	}
+
+	public void setVisible(bool visible) {
+		self.visibility++;
+		self.visible = visible;
+	}
+}
+
+class Clicks implements IUISurfaceInput {
+	public Vector<string> seen = [];
+
+	public bool pointer(UIId target, AppPointerEvent event) {
+		self.seen.push(UIIds.same(target, UIIds.of("button")) ? "button" : (UIIds.isNone(target) ? "none" : "other"));
+		return true;
+	}
+
+	public bool scroll(UIId target, AppScrollEvent event) { return false; }
+}
+
+void coalescesStateWrites(UIFontSet fonts) {
+	var content = Counter();
+	var surface = UISurface(content, fonts);
+	Expect.isTrue(surface.isDirty);
+	surface.update(400.0f, 300.0f, 2.0f);
+	Expect.isTrue(!surface.isDirty);
+	Expect.isTrue(content.builds == 1);
+	for (int write = 1; write <= 10; write++) { content.count.set(write); }
+	Expect.isTrue(surface.isDirty);
+	surface.update(400.0f, 300.0f, 2.0f);
+	Expect.isTrue(content.builds == 2 && surface.builds == 2);
+	Expect.isTrue(surface.layout().box(surface.layout().find(UIIds.of("button"))).width == 160.0f);
+	Expect.isTrue(surface.commands().length == 1);
+	Expect.isTrue(!surface.isDirty);
+	print("PASS: state writes coalesce into one build");
+}
+
+void placesNativeChildrenOnlyWhenChanged(UIFontSet fonts) {
+	var content = Counter();
+	var surface = UISurface(content, fonts);
+	var child = CountingChild();
+	surface.arrange(10.0, 20.0, 400.0, 300.0);
+	surface.place(UIIds.of("field"), child);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(child.arranges == 1 && child.visibility == 0);
+	Expect.isTrue(child.x == 10.0 + 8.0 + 60.0 + 8.0);
+	surface.update(400.0f, 300.0f);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(child.arranges == 1 && surface.nativeUpdates == 1);
+	content.count.set(2);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(child.arranges == 2 && child.x == 10.0 + 8.0 + 80.0 + 8.0);
+	content.showField.set(false);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(!child.visible && child.visibility == 1 && child.arranges == 2);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(child.visibility == 1);
+	content.showField.set(true);
+	surface.update(400.0f, 300.0f);
+	Expect.isTrue(child.visible && child.visibility == 2 && child.arranges == 2);
+	print("PASS: native children move only when their box changes");
+}
+
+void routesPointerInput(UIFontSet fonts) {
+	var surface = UISurface(Counter(), fonts);
+	var clicks = Clicks();
+	surface.setInput(clicks);
+	surface.update(400.0f, 300.0f);
+	var modifiers = AppKeyModifiers(false, false, false, false);
+	surface.pointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 20.0, 20.0, modifiers));
+	surface.pointer(AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, 300.0, 200.0, modifiers));
+	surface.pointer(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 300.0, 200.0, modifiers));
+	surface.pointer(AppPointerEvent(APP_POINTER_MOVED, APP_POINTER_BUTTON_NONE, 300.0, 200.0, modifiers));
+	Expect.isTrue(clicks.seen.join(",") == "button,button,button,other");
+	print("PASS: a press captures its element until release");
+}
+
+int main() {
+	string? path = UIFontSet.systemFontPath();
+	if (path == null) {
+		print("SKIP: requires a system interface font");
+		return 77;
+	}
+	var fonts = UIFontSet(path);
+	coalescesStateWrites(fonts);
+	placesNativeChildrenOnlyWhenChanged(fonts);
+	routesPointerInput(fonts);
+	return 0;
+}

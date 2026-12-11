@@ -1,0 +1,75 @@
+//! The one interface the layout solver measures text through, and a
+//! deterministic estimate for headless layout.
+//!
+//! @example
+//!     import Library.UI.Layout.IUITextMeasure;
+//!
+//!     IUITextMeasure measure = UIEstimatedTextMeasure();
+//!     if (measure.width("abcd", 0, 4, 0, 10.0f) != 4.0f * 10.0f * 0.58f) { return 1; }
+
+/// Measures single-line runs of text. The layout arena calls it only when
+/// its cache has no entry for a text, font and size, so an implementation
+/// may allocate.
+interface IUITextMeasure {
+	/// The advance width of `text` from byte `start` for `length` bytes on
+	/// one line, in logical points.
+	///
+	/// @param text the whole string
+	/// @param start the first byte of the run
+	/// @param length the run's length in bytes
+	/// @param font the font's number
+	/// @param size the font size in points
+	/// @returns the width in points
+	float width(string text, int start, int length, int font, float size);
+
+	/// The distance between baselines for `font` at `size`, in points.
+	///
+	/// @param font the font's number
+	/// @param size the font size in points
+	/// @returns the line height in points
+	float lineHeight(int font, float size);
+}
+
+/// A text measure that needs no font: every character advances `advance`
+/// times the size, and lines are `leading` times the size apart. Headless
+/// layout, tests and `btrc-ui-preview --audit` use it.
+class UIEstimatedTextMeasure implements IUITextMeasure {
+	/// A character's advance as a fraction of the font size.
+	public float advance;
+	/// The line height as a fraction of the font size.
+	public float leading;
+
+	/// An estimate with the given proportions.
+	///
+	/// @param advance a character's width over the font size
+	/// @param leading the line height over the font size
+	public UIEstimatedTextMeasure(float advance = 0.58f, float leading = 1.25f) {
+		self.advance = advance;
+		self.leading = leading;
+	}
+
+	/// The number of characters in the run (UTF-8 continuation bytes do
+	/// not count) times the advance.
+	///
+	/// @param text the whole string
+	/// @param start the first byte of the run
+	/// @param length the run's length in bytes
+	/// @param font the font's number; unused
+	/// @param size the font size in points
+	/// @returns the width in points
+	public float width(string text, int start, int length, int font, float size) {
+		int characters = 0;
+		for (int position = start; position < start + length; position++) {
+			int value = (int)text[position] & 0xFF;
+			if ((value & 0xC0) != 0x80) { characters++; }
+		}
+		return (float)characters * size * self.advance;
+	}
+
+	/// The size times the leading.
+	///
+	/// @param font the font's number; unused
+	/// @param size the font size in points
+	/// @returns the line height in points
+	public float lineHeight(int font, float size) { return size * self.leading; }
+}

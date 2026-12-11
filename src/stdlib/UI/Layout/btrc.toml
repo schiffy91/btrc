@@ -1,0 +1,18 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_layout"
+exports = [
+	"BoundingBox",
+	"IUITextMeasure",
+	"Layout",
+	"UIId",
+	"UILayoutArena",
+	"UILayoutStyle",
+	"UISizing",
+	"UITextMeasureCache",
+	"UITextStyle",
+]
+
+[dependencies]
+core = { path = "../../Core" }

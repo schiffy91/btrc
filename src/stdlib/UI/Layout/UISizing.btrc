@@ -1,0 +1,83 @@
+//! How an element sizes itself along one axis.
+//!
+//! @example
+//!     import Library.UI.Layout.UISizing;
+//!
+//!     UIAxisSizing sidebar = UISizing.fixed(240.0f);
+//!     UIAxisSizing content = UISizing.grow(320.0f);
+//!     UIAxisSizing half = UISizing.percent(0.5f);
+//!     if (sidebar.mode != UI_SIZING_FIXED || content.min != 320.0f || half.value != 0.5f) { return 1; }
+
+/// The rule an axis follows.
+enum UISizingMode {
+	/// As large as the content, within min and max.
+	UI_SIZING_FIT,
+	/// The content's size, then an even share of the space the parent has
+	/// left, within min and max.
+	UI_SIZING_GROW,
+	/// Exactly `value` points.
+	UI_SIZING_FIXED,
+	/// `value` (0 to 1) of the parent's inner size, within min and max.
+	UI_SIZING_PERCENT
+};
+
+/// One axis's sizing rule with its bounds, in logical points.
+struct UIAxisSizing {
+	/// The rule.
+	UISizingMode mode;
+	/// The size for `UI_SIZING_FIXED`, the fraction for `UI_SIZING_PERCENT`.
+	float value;
+	/// The smallest size the solver gives the axis.
+	float min;
+	/// The largest size the solver gives the axis.
+	float max;
+};
+
+/// Builds `UIAxisSizing` values. Every member is static and allocates
+/// nothing.
+class UISizing {
+	/// The largest size an unbounded axis may reach: 1e9 points.
+	@alloc(none)
+	class float unbounded() { return 1.0e9f; }
+
+	private class UIAxisSizing make(UISizingMode mode, float value, float min, float max) {
+		UIAxisSizing sizing;
+		sizing.mode = mode;
+		sizing.value = value;
+		sizing.min = min < 0.0f ? 0.0f : min;
+		sizing.max = max < sizing.min ? sizing.min : max;
+		return sizing;
+	}
+
+	/// Fit the content.
+	///
+	/// @param min the smallest size
+	/// @param max the largest size
+	/// @returns the rule
+	@alloc(none)
+	class UIAxisSizing fit(float min = 0.0f, float max = 1.0e9f) { return UISizing.make(UI_SIZING_FIT, 0.0f, min, max); }
+
+	/// Fit the content, then share the parent's leftover space.
+	///
+	/// @param min the smallest size
+	/// @param max the largest size
+	/// @returns the rule
+	@alloc(none)
+	class UIAxisSizing grow(float min = 0.0f, float max = 1.0e9f) { return UISizing.make(UI_SIZING_GROW, 0.0f, min, max); }
+
+	/// Exactly `points`.
+	///
+	/// @param points the size, 0 or more
+	/// @returns the rule
+	@alloc(none)
+	class UIAxisSizing fixed(float points) { return UISizing.make(UI_SIZING_FIXED, points, points, points); }
+
+	/// A fraction of the parent's inner size.
+	///
+	/// @param fraction from 0 to 1
+	/// @param min the smallest size
+	/// @param max the largest size
+	/// @returns the rule
+	@alloc(none)
+	class UIAxisSizing percent(float fraction, float min = 0.0f, float max = 1.0e9f) { return UISizing.make(UI_SIZING_PERCENT, fraction, min, max); }
+}

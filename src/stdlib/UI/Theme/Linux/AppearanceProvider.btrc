@@ -1,0 +1,183 @@
+//! Linux appearance: the `org.freedesktop.appearance` settings of the
+//! XDG desktop portal (`org.freedesktop.portal.Settings`) on the session
+//! bus, which GNOME, KDE Plasma and other desktops publish. The portal reports
+//! `color-scheme`, `accent-color` and `contrast`; it has no setting for
+//! reduced transparency, so that stays false. Changes arrive as
+//! `SettingChanged` signals that wait on the bus until `poll` reads them.
+
+import Library.Interop.DBus.DBusConnection;
+import Library.Interop.DBus.DBusMessage;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads the portal's appearance settings and turns its signals into
+/// readings.
+class PlatformAppearance {
+	private DBusConnection? _bus = null;
+	private bool _opened = false;
+	private bool _watching = false;
+	private IAppearanceObserver? _observer = null;
+	private SystemAppearance _reading = SystemAppearance.light();
+
+	/// A reader; the session bus is joined at the first reading.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "org.freedesktop.portal.Settings"; }
+
+	/// The portal's bus name.
+	class string portalName() { return "org.freedesktop.portal.Desktop"; }
+
+	/// The portal's object path.
+	class string portalPath() { return "/org/freedesktop/portal/desktop"; }
+
+	/// The settings interface of the portal.
+	class string settingsInterface() { return "org.freedesktop.portal.Settings"; }
+
+	/// The settings namespace that holds the appearance.
+	class string appearanceNamespace() { return "org.freedesktop.appearance"; }
+
+	/// The current settings.
+	///
+	/// Without a session bus or a portal the reading is the portal's "no
+	/// preference": light, no accent, standard contrast.
+	///
+	/// @returns a new reading
+	public SystemAppearance read() {
+		var reading = SystemAppearance.light();
+		DBusConnection? bus = self.bus();
+		if (bus != null) {
+			for key in ["color-scheme", "accent-color", "contrast"] {
+				DBusMessage? answer = PlatformAppearance.readOne(bus, key);
+				if (answer != null) { PlatformAppearance.apply(reading, key, answer.reader()); }
+			}
+		}
+		self._reading = PlatformAppearance.copy(reading);
+		return reading;
+	}
+
+	/// Starts turning the portal's `SettingChanged` signals into readings for
+	/// `observer`, delivered by `poll`.
+	///
+	/// Without a session bus nothing can change, and `poll` never delivers.
+	///
+	/// @throws "Cannot watch the desktop portal's settings" when the bus
+	/// refuses the match rule
+	public void start(IAppearanceObserver observer) {
+		self._observer = observer;
+		DBusConnection? bus = self.bus();
+		if (bus == null || self._watching) { return; }
+		string rule = f"type='signal',interface='{PlatformAppearance.settingsInterface()}',member='SettingChanged',path='{PlatformAppearance.portalPath()}',arg0='{PlatformAppearance.appearanceNamespace()}'";
+		if (!bus.addMatch(rule)) { throw "Cannot watch the desktop portal's settings"; }
+		self._watching = true;
+	}
+
+	/// Reads the signals that arrived and passes the observer one reading
+	/// when they changed it. Does not wait.
+	public void poll() {
+		DBusConnection? bus = self._bus;
+		IAppearanceObserver? observer = self._observer;
+		if (bus == null || observer == null) { return; }
+		if (!bus.readWrite(0)) {
+			self.forget();
+			return;
+		}
+		var reading = PlatformAppearance.copy(self._reading);
+		DBusMessage? message = bus.popMessage();
+		while (message != null) {
+			if (message.isSignal(PlatformAppearance.settingsInterface(), "SettingChanged") && message.path() == PlatformAppearance.portalPath()) {
+				DBusReader arguments = message.reader();
+				string space = arguments.readString();
+				arguments.next();
+				string key = arguments.readString();
+				arguments.next();
+				if (space == PlatformAppearance.appearanceNamespace()) { PlatformAppearance.apply(reading, key, arguments); }
+			}
+			message = bus.popMessage();
+		}
+		if (reading != self._reading) {
+			self._reading = PlatformAppearance.copy(reading);
+			observer.appearanceChanged(reading);
+		}
+	}
+
+	/// Stops observing and leaves the session bus; a later `read` joins it
+	/// again.
+	public void stop() {
+		self._observer = null;
+		self.forget();
+	}
+
+	/// Applies one portal value to a reading.
+	///
+	/// `color-scheme` 1 is dark and anything else light (0 is "no
+	/// preference", 2 "prefer light"); `contrast` 1 is high; `accent-color` is
+	/// an sRGB `(ddd)` triple, and a component outside [0, 1] means the
+	/// desktop has no accent. Other keys and values of another type change
+	/// nothing. A value wrapped in extra variants, as the older `Read` method
+	/// returns it, is unwrapped first.
+	///
+	/// @param reading the reading to change
+	/// @param key the setting's key in `org.freedesktop.appearance`
+	/// @param value a reader standing on the setting's value
+	class void apply(SystemAppearance reading, string key, DBusReader value) {
+		DBusReader inner = value;
+		while (inner.type() == DBUS_TYPE_VARIANT) { inner = inner.recurse(); }
+		if (key == "color-scheme" && inner.type() == DBUS_TYPE_UINT32) {
+			reading.scheme = inner.readUInt32() == 1u ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT;
+		} else if (key == "contrast" && inner.type() == DBUS_TYPE_UINT32) {
+			reading.highContrast = inner.readUInt32() == 1u;
+		} else if (key == "accent-color" && inner.signature() == "(ddd)") {
+			DBusReader channels = inner.recurse();
+			double red = channels.readDouble();
+			channels.next();
+			double green = channels.readDouble();
+			channels.next();
+			double blue = channels.readDouble();
+			bool valid = red >= 0.0 && red <= 1.0 && green >= 0.0 && green <= 1.0 && blue >= 0.0 && blue <= 1.0;
+			reading.accent = valid ? Color(red, green, blue) : null;
+		}
+	}
+
+	private DBusConnection? bus() {
+		if (!self._opened) {
+			self._opened = true;
+			self._bus = DBusConnection.session();
+		}
+		return self._bus;
+	}
+
+	private void forget() {
+		DBusConnection? bus = self._bus;
+		if (bus != null) { bus.close(); }
+		self._bus = null;
+		self._opened = false;
+		self._watching = false;
+	}
+
+	/// Asks the portal for one appearance setting, with `ReadOne` or, from a
+	/// portal older than version 2, `Read`.
+	private class DBusMessage? readOne(DBusConnection bus, string key) {
+		DBusMessage? answer = bus.call(PlatformAppearance.request("ReadOne", key), 3000);
+		if (answer == null && bus.lastError() == "org.freedesktop.DBus.Error.UnknownMethod") { answer = bus.call(PlatformAppearance.request("Read", key), 3000); }
+		return answer;
+	}
+
+	private class DBusMessage request(string method, string key) {
+		DBusMessage request = DBusMessage.methodCall(PlatformAppearance.portalName(), PlatformAppearance.portalPath(), PlatformAppearance.settingsInterface(), method);
+		DBusWriter arguments = request.writer();
+		arguments.appendString(PlatformAppearance.appearanceNamespace());
+		arguments.appendString(key);
+		return request;
+	}
+
+	private class SystemAppearance copy(SystemAppearance reading) {
+		var copied = SystemAppearance(reading.scheme);
+		copied.accent = reading.accent;
+		copied.highContrast = reading.highContrast;
+		copied.reducedTransparency = reading.reducedTransparency;
+		return copied;
+	}
+}

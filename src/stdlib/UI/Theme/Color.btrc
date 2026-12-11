@@ -1,0 +1,560 @@
+//! Colours for themes: sRGB and Display P3 values, OKLCH, conversion between
+//! them and gamut mapping.
+//!
+//! A `Color` holds gamma-encoded components in one of two RGB spaces, sRGB or
+//! Display P3, with straight alpha. `Oklch` is the perceptual form themes are
+//! derived in: lightness from 0 to 1, chroma from 0 up, hue in degrees.
+//! Conversions follow CSS Color Module Level 4: the sRGB transfer curve for
+//! both spaces, the D65 matrices of each space, and Bjorn Ottosson's Oklab.
+//! `Oklch.toColor` maps a colour the target space cannot show by lowering its
+//! chroma at constant lightness and hue until the clipped result is within a
+//! just-noticeable difference (the CSS Color 4 gamut mapping algorithm).
+//!
+//! `Color.parse` reads `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+//! `oklch(L C H)` (L as 0..1 or a percentage, an optional `/ alpha`),
+//! `color(srgb r g b)` and `color(display-p3 r g b)`.
+//!
+//! @example
+//!     import Library.UI.Theme.Color;
+//!
+//!     Color red = Color.parse("#ff0000") ?? Color.black();
+//!     Oklch lch = red.toOklch();
+//!     if (Math.absDouble(lch.lightness - 0.628) > 0.001 || Math.absDouble(lch.hue - 29.23) > 0.01) { return 1; }
+//!     Color p3 = red.inSpace(COLOR_SPACE_DISPLAY_P3);
+//!     if (Math.absDouble(p3.red - 0.9175) > 0.001) { return 1; }
+//!     Color vivid = Oklch(0.7, 0.4, 145.0).toColor();
+//!     if (!vivid.isInGamut()) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+/// The RGB space a `Color`'s components are expressed in.
+enum ColorSpace {
+	/// sRGB (IEC 61966-2-1): the space of the web and of ordinary displays.
+	COLOR_SPACE_SRGB,
+	/// Display P3: DCI-P3 primaries with the D65 white point and the sRGB
+	/// transfer curve, the space of wide-gamut Apple displays.
+	COLOR_SPACE_DISPLAY_P3
+};
+
+/// A colour in OKLCH: perceptual lightness, chroma and hue.
+///
+/// Lightness runs from 0 (black) to 1 (white). Chroma starts at 0 (grey);
+/// sRGB colours stay below about 0.33. Hue is in degrees from 0 up to 360,
+/// and means nothing when the chroma is 0.
+class Oklch {
+	/// Perceptual lightness from 0 to 1.
+	public double lightness;
+	/// Colourfulness, 0 for a grey.
+	public double chroma;
+	/// Hue angle in degrees, from 0 up to 360.
+	public double hue;
+	/// Opacity from 0 (transparent) to 1 (opaque).
+	public double alpha;
+
+	/// Makes an OKLCH colour. The hue is normalised to 0 up to 360 and a
+	/// negative chroma is read as 0.
+	///
+	/// @param alpha the opacity; the default 1 is opaque
+	public Oklch(double lightness, double chroma, double hue, double alpha = 1.0) {
+		self.lightness = lightness;
+		self.chroma = chroma < 0.0 ? 0.0 : chroma;
+		self.hue = Oklch.normalizeHue(hue);
+		self.alpha = alpha;
+	}
+
+	/// Brings any angle into 0 up to 360 degrees.
+	///
+	/// @returns the equivalent angle
+	class double normalizeHue(double degrees) {
+		double turned = degrees - 360.0 * Math.floorDouble(degrees / 360.0);
+		return turned >= 360.0 ? 0.0 : turned;
+	}
+
+	/// The same colour with another lightness.
+	///
+	/// @returns a new colour
+	public Oklch withLightness(double lightness) { return Oklch(lightness, self.chroma, self.hue, self.alpha); }
+
+	/// The same colour with another chroma.
+	///
+	/// @returns a new colour
+	public Oklch withChroma(double chroma) { return Oklch(self.lightness, chroma, self.hue, self.alpha); }
+
+	/// The colour in `space`, mapped into its gamut when it falls outside.
+	///
+	/// @param space the RGB space of the result; sRGB by default
+	/// @returns components from 0 to 1 in `space`
+	public Color toColor(ColorSpace space = COLOR_SPACE_SRGB) {
+		if (self.lightness >= 1.0) { return Color.white().withAlpha(self.alpha).inSpace(space); }
+		if (self.lightness <= 0.0) { return Color.black().withAlpha(self.alpha).inSpace(space); }
+		Color direct = self.toColorUnmapped(space);
+		if (direct.isInGamut()) { return direct.clipped(); }
+		Color clipped = direct.clipped();
+		if (Oklch.difference(clipped.toOklch(), self) < 0.02) { return clipped; }
+		double low = 0.0;
+		double high = self.chroma;
+		bool lowInGamut = true;
+		while (high - low > 0.0001) {
+			double middle = (low + high) / 2.0;
+			Oklch candidate = self.withChroma(middle);
+			Color current = candidate.toColorUnmapped(space);
+			if (lowInGamut && current.isInGamut()) {
+				low = middle;
+				continue;
+			}
+			clipped = current.clipped();
+			double error = Oklch.difference(clipped.toOklch(), candidate);
+			if (error < 0.02) {
+				if (0.02 - error < 0.0001) { return clipped; }
+				lowInGamut = false;
+				low = middle;
+			} else {
+				high = middle;
+			}
+		}
+		return self.withChroma(low).toColorUnmapped(space).clipped();
+	}
+
+	/// The colour in `space` with no gamut mapping: components may fall
+	/// outside 0 to 1.
+	///
+	/// @returns the exact conversion
+	public Color toColorUnmapped(ColorSpace space = COLOR_SPACE_SRGB) {
+		double radians = Math.toRadiansDouble(self.hue);
+		double a = self.chroma * Math.cosDouble(radians);
+		double b = self.chroma * Math.sinDouble(radians);
+		double l = self.lightness + 0.3963377774 * a + 0.2158037573 * b;
+		double m = self.lightness - 0.1055613458 * a - 0.0638541728 * b;
+		double s = self.lightness - 0.0894841775 * a - 1.2914855480 * b;
+		l = l * l * l;
+		m = m * m * m;
+		s = s * s * s;
+		double red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+		double green = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+		double blue = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+		Color linear = Color(red, green, blue, self.alpha);
+		return Color.fromLinear(linear, COLOR_SPACE_SRGB).inSpace(space);
+	}
+
+	/// The Oklab distance between two colours (deltaE OK). 0.02 is about
+	/// one just-noticeable difference.
+	///
+	/// @returns the Euclidean distance in Oklab
+	class double difference(Oklch first, Oklch second) {
+		double firstA = first.chroma * Math.cosDouble(Math.toRadiansDouble(first.hue));
+		double firstB = first.chroma * Math.sinDouble(Math.toRadiansDouble(first.hue));
+		double secondA = second.chroma * Math.cosDouble(Math.toRadiansDouble(second.hue));
+		double secondB = second.chroma * Math.sinDouble(Math.toRadiansDouble(second.hue));
+		double dl = first.lightness - second.lightness;
+		double da = firstA - secondA;
+		double db = firstB - secondB;
+		return Math.sqrtDouble(dl * dl + da * da + db * db);
+	}
+
+	/// The colour as CSS text, `oklch(L C H)` with an alpha only when it is
+	/// not opaque.
+	///
+	/// @returns text `Color.parse` reads back
+	public string toString() {
+		string body = f"{Color.decimal(self.lightness, 4)} {Color.decimal(self.chroma, 4)} {Color.decimal(self.hue, 2)}";
+		if (self.alpha < 1.0) { return f"oklch({body} / {Color.decimal(self.alpha, 3)})"; }
+		return f"oklch({body})";
+	}
+}
+
+/// A colour with gamma-encoded RGB components in sRGB or Display P3 and
+/// straight alpha.
+///
+/// Components normally run from 0 to 1. A conversion between spaces can
+/// leave them outside that range; `isInGamut` says so and `clipped` or
+/// `toOklch().toColor()` brings them back. `==` compares all four
+/// components and the space exactly.
+class Color {
+	/// The red component, 0 to 1 when in gamut.
+	public double red;
+	/// The green component, 0 to 1 when in gamut.
+	public double green;
+	/// The blue component, 0 to 1 when in gamut.
+	public double blue;
+	/// The opacity, from 0 (transparent) to 1 (opaque).
+	public double alpha;
+	/// The space the components are in.
+	public ColorSpace space;
+
+	/// Makes a colour from components in `space`.
+	///
+	/// @param alpha the opacity; the default 1 is opaque
+	/// @param space the RGB space of the components; sRGB by default
+	public Color(double red, double green, double blue, double alpha = 1.0, ColorSpace space = COLOR_SPACE_SRGB) {
+		self.red = red;
+		self.green = green;
+		self.blue = blue;
+		self.alpha = alpha;
+		self.space = space;
+	}
+
+	/// Compares all four components and the space.
+	///
+	/// @returns true when every component and the space are equal
+	public bool __eq__(Color? other) {
+		if (other == null) { return false; }
+		return self.red == other.red && self.green == other.green && self.blue == other.blue && self.alpha == other.alpha && self.space == other.space;
+	}
+
+	/// The negation of `==`.
+	///
+	/// @returns true when any component or the space differs
+	public bool __ne__(Color? other) { return !self.__eq__(other); }
+
+	/// An sRGB colour from 8-bit channels.
+	///
+	/// @param alpha the opacity from 0 to 255
+	/// @returns the colour
+	class Color rgb8(int red, int green, int blue, int alpha = 255) { return Color((double)red / 255.0, (double)green / 255.0, (double)blue / 255.0, (double)alpha / 255.0); }
+
+	/// Opaque sRGB white.
+	///
+	/// @returns the colour
+	class Color white() { return Color(1.0, 1.0, 1.0); }
+
+	/// Opaque sRGB black.
+	///
+	/// @returns the colour
+	class Color black() { return Color(0.0, 0.0, 0.0); }
+
+	/// The same colour with another opacity.
+	///
+	/// @returns a new colour
+	public Color withAlpha(double alpha) { return Color(self.red, self.green, self.blue, alpha, self.space); }
+
+	/// Whether every component lies within 0 to 1, allowing a rounding error
+	/// of 0.000075.
+	///
+	/// @returns true when the space can show the colour
+	public bool isInGamut() {
+		double low = -0.000075;
+		double high = 1.000075;
+		return self.red >= low && self.red <= high && self.green >= low && self.green <= high && self.blue >= low && self.blue <= high;
+	}
+
+	/// The colour with every component clamped to 0 to 1.
+	///
+	/// @returns a new colour in the same space
+	public Color clipped() { return Color(Math.clampDouble(self.red, 0.0, 1.0), Math.clampDouble(self.green, 0.0, 1.0), Math.clampDouble(self.blue, 0.0, 1.0), Math.clampDouble(self.alpha, 0.0, 1.0), self.space); }
+
+	/// Decodes one sRGB-curve component to linear light. Negative values
+	/// mirror the curve, as CSS Color 4 extends it.
+	///
+	/// @returns the linear component
+	class double linearComponent(double encoded) {
+		double magnitude = Math.absDouble(encoded);
+		double linear = magnitude <= 0.04045 ? magnitude / 12.92 : Math.powDouble((magnitude + 0.055) / 1.055, 2.4);
+		return encoded < 0.0 ? -linear : linear;
+	}
+
+	/// Encodes one linear component with the sRGB curve, mirrored for
+	/// negative values.
+	///
+	/// @returns the gamma-encoded component
+	class double encodedComponent(double linear) {
+		double magnitude = Math.absDouble(linear);
+		double encoded = magnitude <= 0.0031308 ? magnitude * 12.92 : 1.055 * Math.powDouble(magnitude, 1.0 / 2.4) - 0.055;
+		return linear < 0.0 ? -encoded : encoded;
+	}
+
+	/// The components decoded to linear light, in the same space. The
+	/// result's fields hold linear values.
+	///
+	/// @returns linear components with the same alpha
+	public Color toLinear() { return Color(Color.linearComponent(self.red), Color.linearComponent(self.green), Color.linearComponent(self.blue), self.alpha, self.space); }
+
+	/// Encodes linear components of `space`.
+	///
+	/// @param linear a colour whose fields hold linear values
+	/// @returns the gamma-encoded colour in `space`
+	class Color fromLinear(Color linear, ColorSpace space) { return Color(Color.encodedComponent(linear.red), Color.encodedComponent(linear.green), Color.encodedComponent(linear.blue), linear.alpha, space); }
+
+	/// The same colour in another space, with no gamut mapping: a colour the
+	/// target cannot show gets components outside 0 to 1.
+	///
+	/// @returns the converted colour
+	public Color inSpace(ColorSpace target) {
+		if (target == self.space) { return Color(self.red, self.green, self.blue, self.alpha, self.space); }
+		Color linear = self.toLinear();
+		double x = 0.0;
+		double y = 0.0;
+		double z = 0.0;
+		if (self.space == COLOR_SPACE_SRGB) {
+			x = 0.41239079926595934 * linear.red + 0.357584339383878 * linear.green + 0.1804807884018343 * linear.blue;
+			y = 0.21263900587151027 * linear.red + 0.715168678767756 * linear.green + 0.07219231536073371 * linear.blue;
+			z = 0.01933081871559182 * linear.red + 0.11919477979462598 * linear.green + 0.9505321522496607 * linear.blue;
+		} else {
+			x = 0.4865709486482162 * linear.red + 0.26566769316909306 * linear.green + 0.1982172852343625 * linear.blue;
+			y = 0.2289745640697488 * linear.red + 0.6917385218365064 * linear.green + 0.079286914093745 * linear.blue;
+			z = 0.04511338185890264 * linear.green + 1.043944368900976 * linear.blue;
+		}
+		Color result = Color(0.0, 0.0, 0.0, self.alpha);
+		if (target == COLOR_SPACE_SRGB) {
+			result = Color(3.2409699419045226 * x - 1.537383177570094 * y - 0.4986107602930034 * z, -0.9692436362808796 * x + 1.8759675015077202 * y + 0.04155505740717559 * z, 0.05563007969699366 * x - 0.20397695888897652 * y + 1.0569715142428786 * z, self.alpha);
+		} else {
+			result = Color(2.493496911941425 * x - 0.9313836179191239 * y - 0.40271078445071684 * z, -0.8294889695615747 * x + 1.7626640603183463 * y + 0.023624685841943577 * z, 0.03584583024378447 * x - 0.07617238926804182 * y + 0.9568845240076872 * z, self.alpha);
+		}
+		return Color.fromLinear(result, target);
+	}
+
+	/// The colour in OKLCH. A grey reports hue 0.
+	///
+	/// @returns the perceptual form of the colour
+	public Oklch toOklch() {
+		Color linear = self.inSpace(COLOR_SPACE_SRGB).toLinear();
+		double l = 0.4122214708 * linear.red + 0.5363325363 * linear.green + 0.0514459929 * linear.blue;
+		double m = 0.2119034982 * linear.red + 0.6806995451 * linear.green + 0.1073969566 * linear.blue;
+		double s = 0.0883024619 * linear.red + 0.2817188376 * linear.green + 0.6299787005 * linear.blue;
+		l = Color.cubeRoot(l);
+		m = Color.cubeRoot(m);
+		s = Color.cubeRoot(s);
+		double lightness = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+		double a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+		double b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+		double chroma = Math.sqrtDouble(a * a + b * b);
+		double hue = chroma < 0.000001 ? 0.0 : Math.toDegreesDouble(Math.atan2Double(b, a));
+		return Oklch(lightness, chroma, hue, self.alpha);
+	}
+
+	/// The real cube root, defined for negative values.
+	///
+	/// @returns the number whose cube is `value`
+	class double cubeRoot(double value) {
+		if (value == 0.0) { return 0.0; }
+		double root = Math.powDouble(Math.absDouble(value), 1.0 / 3.0);
+		return value < 0.0 ? -root : root;
+	}
+
+	/// WCAG 2.x relative luminance of the sRGB colour, ignoring alpha.
+	///
+	/// @returns 0 for black up to 1 for white
+	public double luminance() {
+		Color linear = self.inSpace(COLOR_SPACE_SRGB).clipped().toLinear();
+		return 0.2126 * linear.red + 0.7152 * linear.green + 0.0722 * linear.blue;
+	}
+
+	/// This colour drawn over an opaque `background` with straight-alpha
+	/// blending in sRGB, as a renderer composites it.
+	///
+	/// @param background the colour underneath; its own alpha is ignored
+	/// @returns an opaque sRGB colour
+	public Color over(Color background) {
+		Color top = self.inSpace(COLOR_SPACE_SRGB);
+		Color bottom = background.inSpace(COLOR_SPACE_SRGB);
+		double coverage = Math.clampDouble(top.alpha, 0.0, 1.0);
+		return Color(top.red * coverage + bottom.red * (1.0 - coverage), top.green * coverage + bottom.green * (1.0 - coverage), top.blue * coverage + bottom.blue * (1.0 - coverage), 1.0);
+	}
+
+	/// The sRGB colour rounded to 8-bit channels.
+	///
+	/// @returns red, green, blue and alpha from 0 to 255 in one value, red in
+	/// the high byte
+	public uint32_t toRGBA8() {
+		Color srgb = self.inSpace(COLOR_SPACE_SRGB).clipped();
+		uint32_t red = (uint32_t)Color.byteOf(srgb.red);
+		uint32_t green = (uint32_t)Color.byteOf(srgb.green);
+		uint32_t blue = (uint32_t)Color.byteOf(srgb.blue);
+		uint32_t alpha = (uint32_t)Color.byteOf(srgb.alpha);
+		return (red << 24u) | (green << 16u) | (blue << 8u) | alpha;
+	}
+
+	/// The sRGB colour as a renderer value: straight-alpha components from 0
+	/// to 1 in red, green, blue, alpha order.
+	///
+	/// @returns the colour as `Float4`
+	public Float4 toFloat4() {
+		Color srgb = self.inSpace(COLOR_SPACE_SRGB).clipped();
+		return Float4((float)srgb.red, (float)srgb.green, (float)srgb.blue, (float)srgb.alpha);
+	}
+
+	/// Rounds a component from 0 to 1 to a byte.
+	///
+	/// @returns 0 to 255
+	class int byteOf(double component) { return (int)Math.floorDouble(Math.clampDouble(component, 0.0, 1.0) * 255.0 + 0.5); }
+
+	/// The sRGB colour as `#rrggbb`, or `#rrggbbaa` when it is not opaque.
+	///
+	/// @returns lowercase hexadecimal text `parse` reads back
+	public string toHex() {
+		uint32_t packed = self.toRGBA8();
+		var text = StringBuilder();
+		text.append("#");
+		int digits = (packed & 0xFFu) == 0xFFu ? 6 : 8;
+		for (int index = 0; index < digits; index++) {
+			int nibble = (int)((packed >> (uint32_t)(28 - 4 * index)) & 0xFu);
+			text.append("0123456789abcdef".substring(nibble, 1));
+		}
+		return text.toString();
+	}
+
+	/// The colour as CSS text: `toHex()` for sRGB and
+	/// `color(display-p3 r g b)` for Display P3.
+	///
+	/// @returns text `parse` reads back
+	public string toString() {
+		if (self.space == COLOR_SPACE_SRGB) { return self.toHex(); }
+		string body = f"{Color.decimal(self.red, 4)} {Color.decimal(self.green, 4)} {Color.decimal(self.blue, 4)}";
+		if (self.alpha < 1.0) { return f"color(display-p3 {body} / {Color.decimal(self.alpha, 3)})"; }
+		return f"color(display-p3 {body})";
+	}
+
+	/// Formats a number with at most `places` decimals and no trailing zeros.
+	///
+	/// @returns text such as `0.628` or `29.23`
+	class string decimal(double value, int places) {
+		double scale = Math.powerDouble(10.0, places);
+		long long scaled = (long long)Math.floorDouble(Math.absDouble(value) * scale + 0.5);
+		string sign = value < 0.0 && scaled != 0LL ? "-" : "";
+		long long units = (long long)scale;
+		long long whole = scaled / units;
+		long long fraction = scaled % units;
+		if (fraction == 0LL) { return f"{sign}{whole}"; }
+		string digits = f"{fraction}".padLeft(places, '0');
+		while (digits.endsWith("0")) { digits = digits.substring(0, digits.length - 1); }
+		return f"{sign}{whole}.{digits}";
+	}
+
+	/// Reads a colour written as `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+	/// `oklch(L C H)` or `oklch(L C H / A)`, `color(srgb r g b)` or
+	/// `color(display-p3 r g b)`. OKLCH colours become sRGB, gamut mapped.
+	///
+	/// @returns the colour, or null when the text is none of those forms
+	class Color? parse(string text) {
+		string clean = text.trim().toLower();
+		if (clean.startsWith("#")) { return Color.parseHex(clean.substring(1, clean.length)); }
+		if (clean.startsWith("oklch(") && clean.endsWith(")")) {
+			Vector<double>? values = Color.parseArguments(clean.substring(6, clean.length - 7), true);
+			if (values == null) { return null; }
+			return Oklch(values.get(0), values.get(1), values.get(2), values.get(3)).toColor();
+		}
+		if (clean.startsWith("color(") && clean.endsWith(")")) {
+			string inner = clean.substring(6, clean.length - 7).trim();
+			ColorSpace space = COLOR_SPACE_SRGB;
+			if (inner.startsWith("display-p3 ")) {
+				space = COLOR_SPACE_DISPLAY_P3;
+				inner = inner.substring(11, inner.length);
+			} else if (inner.startsWith("srgb ")) {
+				inner = inner.substring(5, inner.length);
+			} else {
+				return null;
+			}
+			Vector<double>? values = Color.parseArguments(inner, false);
+			if (values == null) { return null; }
+			return Color(values.get(0), values.get(1), values.get(2), values.get(3), space);
+		}
+		return null;
+	}
+
+	/// Whether `text` looks like a hexadecimal colour literal: `#` and 3, 4,
+	/// 6 or 8 hexadecimal digits.
+	///
+	/// @returns true for `#abc`, `#abcd`, `#aabbcc` and `#aabbccdd`
+	class bool isHexLiteral(string text) {
+		string clean = text.trim();
+		if (!clean.startsWith("#")) { return false; }
+		int digits = clean.length - 1;
+		if (digits != 3 && digits != 4 && digits != 6 && digits != 8) { return false; }
+		for (int index = 1; index < clean.length; index++) {
+			if (Color.hexValue(clean[index]) < 0) { return false; }
+		}
+		return true;
+	}
+
+	private class int hexValue(char c) {
+		if (c >= '0' && c <= '9') { return (int)(c - '0'); }
+		if (c >= 'a' && c <= 'f') { return (int)(c - 'a') + 10; }
+		if (c >= 'A' && c <= 'F') { return (int)(c - 'A') + 10; }
+		return -1;
+	}
+
+	private class Color? parseHex(string digits) {
+		if (!Color.isHexLiteral(f"#{digits}")) { return null; }
+		Vector<int> channels = [];
+		if (digits.length <= 4) {
+			for (int index = 0; index < digits.length; index++) { channels.push(Color.hexValue(digits[index]) * 17); }
+		} else {
+			for (int index = 0; index < digits.length; index += 2) { channels.push(Color.hexValue(digits[index]) * 16 + Color.hexValue(digits[index + 1])); }
+		}
+		int alpha = channels.length == 4 ? channels.get(3) : 255;
+		return Color.rgb8(channels.get(0), channels.get(1), channels.get(2), alpha);
+	}
+
+	/// Reads three space-separated numbers and an optional `/ alpha`. With
+	/// `percentLightness`, a first value written as a percentage is divided
+	/// by 100; other percentages also mean hundredths.
+	private class Vector<double>? parseArguments(string body, bool percentLightness) {
+		string main = body;
+		double alpha = 1.0;
+		int slash = body.indexOf("/");
+		if (slash >= 0) {
+			main = body.substring(0, slash);
+			alpha = Color.parseNumber(body.substring(slash + 1, body.length).trim());
+			if (!Math.isFinite(alpha)) { return null; }
+		}
+		Vector<string> parts = [];
+		for part in Strings.split(main.trim(), " ") {
+			if (!part.isEmpty()) { parts.push(part); }
+		}
+		if (parts.length != 3) { return null; }
+		Vector<double> values = [];
+		for (int index = 0; index < 3; index++) {
+			string part = parts.get(index);
+			if (index == 2 && percentLightness && part.endsWith("deg")) { part = part.substring(0, part.length - 3); }
+			double number = Color.parseNumber(part);
+			if (!Math.isFinite(number)) { return null; }
+			values.push(number);
+		}
+		values.push(alpha);
+		return values;
+	}
+
+	/// Reads a decimal number with an optional sign, fraction and trailing
+	/// `%` (which divides it by 100).
+	///
+	/// @returns the number, or infinity when `text` is not one
+	class double parseNumber(string text) {
+		string clean = text.trim();
+		double scale = 1.0;
+		if (clean.endsWith("%")) {
+			scale = 0.01;
+			clean = clean.substring(0, clean.length - 1);
+		}
+		if (clean.isEmpty()) { return Math.INFDouble(); }
+		int index = 0;
+		bool negative = false;
+		if (clean[0] == '-' || clean[0] == '+') {
+			negative = clean[0] == '-';
+			index = 1;
+		}
+		double value = 0.0;
+		double place = 0.0;
+		bool digits = false;
+		while (index < clean.length) {
+			char c = clean[index];
+			index++;
+			if (c == '.') {
+				if (place != 0.0) { return Math.INFDouble(); }
+				place = 0.1;
+				continue;
+			}
+			if (c < '0' || c > '9') { return Math.INFDouble(); }
+			digits = true;
+			if (place == 0.0) {
+				value = value * 10.0 + (double)(c - '0');
+			} else {
+				value += (double)(c - '0') * place;
+				place /= 10.0;
+			}
+		}
+		if (!digits) { return Math.INFDouble(); }
+		return (negative ? -value : value) * scale;
+	}
+}

@@ -1,0 +1,85 @@
+// BTRC_TEST_REQUIRES: gpu
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Layout;
+import Library.UI.Render;
+
+bool near(RGBA color, int red, int green, int blue) {
+	int tolerance = 3;
+	return abs(color.red - red) <= tolerance && abs(color.green - green) <= tolerance && abs(color.blue - blue) <= tolerance;
+}
+
+int brightest(Image image, int left, int top, int right, int bottom) {
+	int best = 0;
+	for (int y = top; y < bottom; y++) {
+		for (int x = left; x < right; x++) {
+			int value = image.pixel(x, y).red;
+			if (value > best) { best = value; }
+		}
+	}
+	return best;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	string? fontPath = UIFontSet.systemFontPath();
+	if (fontPath == null) {
+		print("SKIP: requires a system interface font");
+		return 77;
+	}
+	var device = GPUDevice.openHeadless();
+	var target = GPUTexture2D.create(device, 200, 120, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE | GPU_TEXTURE_USE_SAMPLED, false);
+	var surface = GPUSurfaceRenderer.offscreen(device, target);
+	var renderer = UIGPURenderer(device, GPU_FORMAT_RGBA8_UNORM, UIFontSet(fontPath));
+	var icon = Image(8, 8);
+	icon.fill(RGBA(255, 255, 255, 255));
+	int iconNumber = renderer.addIcon(icon);
+
+	var commands = UIRenderCommandBuffer();
+	commands.reset();
+	commands.shadow(BoundingBoxes.of(20.0f, 20.0f, 80.0f, 40.0f), UIColors.rgba(0, 0, 0, 255), 4.0f, 8.0f, 0.0f, 6.0f);
+	commands.rectangle(BoundingBoxes.of(20.0f, 20.0f, 80.0f, 40.0f), UIColors.hex(0x3366CCFF), 8.0f);
+	commands.border(BoundingBoxes.of(110.0f, 20.0f, 70.0f, 40.0f), UIColors.hex(0xFF0000FF), 2.0f, 10.0f);
+	commands.gradient(BoundingBoxes.of(110.0f, 70.0f, 70.0f, 40.0f), UIColors.hex(0x000000FF), UIColors.hex(0xFFFFFFFF), 0.0f, 0.0f);
+	commands.text(BoundingBoxes.of(20.0f, 70.0f, 80.0f, 20.0f), "Hello", 0, 5, 0, 16.0f, UIColors.hex(0xFFFFFFFF), 0);
+	commands.clipBegin(BoundingBoxes.of(0.0f, 100.0f, 10.0f, 20.0f));
+	commands.rectangle(BoundingBoxes.of(0.0f, 100.0f, 40.0f, 20.0f), UIColors.hex(0x00FF00FF));
+	commands.clipEnd();
+	commands.icon(BoundingBoxes.of(60.0f, 104.0f, 8.0f, 8.0f), iconNumber, UIColors.hex(0xFFFF00FF));
+
+	surface.beginFrame(0.0, 0.0, 0.0, 1.0);
+	renderer.render(commands, surface, 1.0f);
+	surface.present();
+	var image = target.readbackImage();
+
+	Expect.isTrue(renderer.drawCalls == 1);
+	Expect.isTrue(near(image.pixel(60, 40), 0x33, 0x66, 0xCC));
+	Expect.isTrue(near(image.pixel(5, 5), 0, 0, 0));
+	Expect.isTrue(image.pixel(20, 20).blue < 0xCC);
+	Expect.isTrue(near(image.pixel(110, 40), 255, 0, 0));
+	Expect.isTrue(near(image.pixel(145, 40), 0, 0, 0));
+	Expect.isTrue(image.pixel(112, 90).red < 20 && image.pixel(178, 90).red > 235);
+	Expect.isTrue(brightest(image, 20, 70, 70, 90) > 200);
+	Expect.isTrue(near(image.pixel(5, 110), 0, 255, 0));
+	Expect.isTrue(near(image.pixel(20, 110), 0, 0, 0));
+	Expect.isTrue(near(image.pixel(64, 108), 255, 255, 0));
+	print("PASS: rectangles, borders, gradients, text, clips and icons");
+
+	commands.reset();
+	commands.rectangle(BoundingBoxes.of(10.0f, 10.0f, 20.0f, 20.0f), UIColors.hex(0xFFFFFFFF));
+	surface.beginFrame(0.0, 0.0, 0.0, 1.0);
+	renderer.render(commands, surface, 2.0f);
+	surface.present();
+	image = target.readbackImage();
+	Expect.isTrue(near(image.pixel(25, 25), 255, 255, 255) && near(image.pixel(55, 55), 255, 255, 255));
+	Expect.isTrue(near(image.pixel(65, 65), 0, 0, 0));
+	print("PASS: backing scale");
+	renderer.close();
+	return 0;
+}

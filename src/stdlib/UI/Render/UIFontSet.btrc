@@ -1,0 +1,221 @@
+//! The fonts a renderer draws with, numbered, and the text measure that
+//! reads their real advances.
+//!
+//! Font 0 is the system's interface font, found by trying the files each
+//! platform ships it in. A font file is read once, when it is added; faces
+//! load from those bytes at whole pixel sizes through `Library.UI.Fonts`,
+//! so drawing and measuring do no file input. Advances are cached per font,
+//! pixel size and character, so measuring a character a second time reads a
+//! table.
+//!
+//! @example
+//! ```btrc no-run
+//! import Library.UI.Render.UIFontSet;
+//!
+//! var fonts = UIFontSet();
+//! float width = fonts.width("Hello", 0, 5, 0, 13.0f);
+//! if (width <= 0.0f) { return 1; }
+//! ```
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Collections.Map;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.UI.Fonts;
+import Library.UI.Fonts.Font;
+import Library.UI.Layout.IUITextMeasure;
+
+/// Numbered font files and the faces loaded from them, measuring text in
+/// logical points at a backing scale.
+class UIFontSet implements IUITextMeasure {
+	private Vector<string> _paths = [];
+	private Vector<Bytes> _files = [];
+	private Map<long long, Font> _faces = {};
+	private float* _advances = null;
+	private uint64_t* _keys = null;
+	private int _slots = 0;
+	private int _used = 0;
+	private float _scale = 1.0f;
+
+	/// A set whose font 0 is `path`, or the system interface font when
+	/// `path` is empty.
+	///
+	/// @param path a font file, or "" for the system's
+	/// @throws when no font file is given and none of the system's is found,
+	/// or the file cannot be read
+	public UIFontSet(string path = "") {
+		string chosen = path;
+		if (chosen.isEmpty()) {
+			string? system = UIFontSet.systemFontPath();
+			if (system == null) { throw "UIFontSet: no system interface font found; pass a font file"; }
+			chosen = system;
+		}
+		self.add(chosen);
+		self._slots = 4096;
+		self._advances = (float*)__btrc_safe_calloc((size_t)self._slots, sizeof(float));
+		self._keys = (uint64_t*)__btrc_safe_calloc((size_t)self._slots, sizeof(uint64_t));
+	}
+
+	/// The first existing file among the places macOS, iOS, Linux,
+	/// Windows and Android keep their interface font.
+	///
+	/// @returns the path, or null when none exists
+	class string? systemFontPath() {
+		Vector<string> candidates = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Core/SFUI.ttf", "/System/Library/Fonts/Helvetica.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf", "/run/current-system/sw/share/X11/fonts/DejaVuSans.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "/system/fonts/Roboto-Regular.ttf"];
+		for candidate in candidates {
+			if (FileSystem.exists(candidate)) { return candidate; }
+		}
+		return null;
+	}
+
+	/// Adds a font file, reading it now.
+	///
+	/// @param path the font file
+	/// @returns its number
+	/// @throws when the file cannot be read
+	public int add(string path) {
+		var bytes = FileSystem.readBytes(path);
+		if (bytes.length < 4) { throw f"UIFontSet: cannot read the font file {path}"; }
+		self._paths.push(path);
+		self._files.push(Fonts.unpack(bytes));
+		return self._paths.length - 1;
+	}
+
+	/// The file a font was read from.
+	///
+	/// @param font the font's number
+	/// @returns the path
+	public string path(int font) { return self._paths.get(font); }
+
+	/// How many fonts the set has.
+	public int length {
+		get { return self._paths.length; }
+	}
+
+	/// Backing pixels per logical point; text measures and rasterizes at
+	/// this scale. Changing it empties the advance cache.
+	public float scale {
+		get { return self._scale; }
+		set {
+			if (value <= 0.0f) { throw "UIFontSet: scale must be positive"; }
+			if (value != self._scale) {
+				self._scale = value;
+				self.clearAdvances();
+			}
+		}
+	}
+
+	private void clearAdvances() {
+		memset(self._keys, 0, (size_t)self._slots * sizeof(uint64_t));
+		self._used = 0;
+	}
+
+	/// The whole pixel size a font size in points draws at.
+	///
+	/// @param size the font size in points
+	/// @returns the pixel size, at least 1
+	public int pixelSize(float size) {
+		int pixels = (int)(size * self._scale + 0.5f);
+		return pixels < 1 ? 1 : pixels;
+	}
+
+	/// The face of `font` at a whole pixel size, parsed from the font's
+	/// bytes on first use. That first use parses the font's tables on the
+	/// calling thread (about a millisecond for a system font, measured
+	/// 1 to 20 ms on this Mac including the file read the set now does in
+	/// `add`); later uses read a table.
+	///
+	/// @param font the font's number
+	/// @param pixelSize the size in pixels
+	/// @returns the face
+	@ui(allowBlocking)
+	public Font face(int font, int pixelSize) {
+		if (font < 0 || font >= self._paths.length) { throw f"UIFontSet: no font {font}"; }
+		long long key = (long long)font * 65536LL + (long long)pixelSize;
+		if (self._faces.has(key)) { return self._faces.get(key); }
+		var loaded = Fonts.loadBytes(self._files.get(font), pixelSize);
+		self._faces.put(key, loaded);
+		return loaded;
+	}
+
+	/// The advance of one character in pixels. A character not measured
+	/// before loads its outline (or, for a colour bitmap font, decodes its
+	/// image) on the calling thread.
+	///
+	/// @param font the font's number
+	/// @param pixelSize the size in pixels
+	/// @param codepoint the character
+	/// @returns the advance in pixels; 0 for a character the font lacks
+	@ui(allowBlocking)
+	public float advance(int font, int pixelSize, int codepoint) {
+		uint64_t key = ((uint64_t)(uint32_t)font << 48u) | ((uint64_t)(uint32_t)pixelSize << 32u) | (uint64_t)(uint32_t)codepoint;
+		key = key == 0ULL ? 1ULL : key;
+		int mask = self._slots - 1;
+		int slot = (int)((key * 11400714819323198485ULL) >> 52u) & mask;
+		while (self._keys[slot] != 0ULL) {
+			if (self._keys[slot] == key) { return self._advances[slot]; }
+			slot = (slot + 1) & mask;
+		}
+		float measured = 0.0f;
+		var glyph = self.face(font, pixelSize).glyph(codepoint, false);
+		if (glyph != null) { measured = (float)glyph.advanceFixed() / 64.0f; }
+		if ((self._used + 1) * 2 > self._slots) {
+			self.clearAdvances();
+			slot = (int)((key * 11400714819323198485ULL) >> 52u) & mask;
+		}
+		self._keys[slot] = key;
+		self._advances[slot] = measured;
+		self._used++;
+		return measured;
+	}
+
+	/// The sum of the characters' advances, in points.
+	///
+	/// @param text the whole string
+	/// @param start the run's first byte
+	/// @param length the run's length in bytes
+	/// @param font the font's number
+	/// @param size the font size in points
+	/// @returns the width in points
+	public float width(string text, int start, int length, int font, float size) {
+		int pixels = self.pixelSize(size);
+		int end = start + length;
+		int position = start;
+		float total = 0.0f;
+		while (position < end) {
+			int codepoint = UTF8.decode(text, end, &position);
+			if (codepoint < 0) { break; }
+			total += self.advance(font, pixels, codepoint);
+		}
+		return total / self._scale;
+	}
+
+	/// The font's line height at a size, in points.
+	///
+	/// @param font the font's number
+	/// @param size the font size in points
+	/// @returns the distance between baselines
+	public float lineHeight(int font, float size) {
+		var metrics = self.face(font, self.pixelSize(size)).metrics();
+		return (float)metrics.heightFixed() / 64.0f / self._scale;
+	}
+
+	/// The distance from the top of a line to its baseline, in points.
+	///
+	/// @param font the font's number
+	/// @param size the font size in points
+	/// @returns the ascent
+	public float ascent(int font, float size) {
+		var metrics = self.face(font, self.pixelSize(size)).metrics();
+		return (float)metrics.ascenderFixed() / 64.0f / self._scale;
+	}
+
+	/// Frees the advance cache.
+	public void __del__() {
+		free(self._advances);
+		free(self._keys);
+		self._advances = null;
+		self._keys = null;
+	}
+}

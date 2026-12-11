@@ -1,0 +1,73 @@
+// A THEME_MODE_SYSTEM theme repaints a UISurface when the system appearance
+// changes: the content reads ActiveTheme.current() while the surface builds,
+// so the theme's StateCell marks the surface dirty, and the next frame
+// records the other variant's colours. No restart, no explicit invalidate.
+
+import Library.Core.Reactive.StateCell;
+import Library.Testing.Expect;
+import Library.UI.Layout;
+import Library.UI.Render;
+import Library.UI.Theme;
+
+class Window implements IUISurfaceContent {
+	public ActiveTheme theme;
+	public int builds = 0;
+	private ThemeTokens _tokens;
+
+	public Window(ActiveTheme theme) {
+		self.theme = theme;
+		self._tokens = theme.peek();
+	}
+
+	public void build(UILayoutArena layout) {
+		self.builds++;
+		self._tokens = self.theme.current();
+		layout.open(UIIds.of("window"), UILayoutStyle.row().withPadding((float)self._tokens.number("space.medium")));
+		layout.leaf(UIIds.of("panel"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow()));
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		commands.rectangle(layout.box(layout.find(UIIds.of("window"))), UIColors.hex(self._tokens.opaque("surface.window").toRGBA8()));
+		commands.rectangle(layout.box(layout.find(UIIds.of("panel"))), UIColors.hex(self._tokens.color("accent.primary").toRGBA8()), (float)self._tokens.number("radius.medium"));
+	}
+}
+
+int main() {
+	string? path = UIFontSet.systemFontPath();
+	if (path == null) {
+		print("SKIP: requires a system interface font");
+		return 77;
+	}
+	var theme = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), SystemAppearance.light());
+	var content = Window(theme);
+	var surface = UISurface(content, UIFontSet(path));
+	surface.update(400.0f, 300.0f, 2.0f);
+	Float4 light = surface.commands().command(0).color;
+	Expect.isTrue(!surface.isDirty && content.builds == 1, "first frame");
+
+	var dark = SystemAppearance(COLOR_SCHEME_DARK);
+	theme.appearanceChanged(dark);
+	Expect.isTrue(surface.isDirty, "a system switch to dark marks the surface dirty");
+	surface.update(400.0f, 300.0f, 2.0f);
+	Float4 darker = surface.commands().command(0).color;
+	Expect.isTrue(content.builds == 2 && darker.x < light.x, "the next frame records the dark window");
+	Expect.isTrue(UIColors.hex(theme.peek().opaque("surface.window").toRGBA8()).x == darker.x, "with the theme's own token");
+
+	theme.appearanceChanged(SystemAppearance(COLOR_SCHEME_DARK));
+	Expect.isTrue(!surface.isDirty, "an unchanged reading repaints nothing");
+
+	var accented = SystemAppearance(COLOR_SCHEME_DARK);
+	accented.accent = Color.rgb8(255, 45, 85);
+	theme.appearanceChanged(accented);
+	Expect.isTrue(surface.isDirty, "a new system accent repaints");
+	surface.update(400.0f, 300.0f, 2.0f);
+	Expect.isTrue(surface.commands().command(1).color.x > 0.9f, "the panel takes the accent");
+
+	theme.setMode(THEME_MODE_LIGHT);
+	Expect.isTrue(surface.isDirty, "forcing light repaints");
+	surface.update(400.0f, 300.0f, 2.0f);
+	Expect.isTrue(surface.commands().command(0).color.x == light.x, "back to the light window");
+	print("PASS: a system appearance change repaints a UISurface");
+	return 0;
+}

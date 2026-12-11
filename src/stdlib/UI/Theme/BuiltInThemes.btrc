@@ -1,0 +1,61 @@
+//! The themes the standard library ships, each written as the `.theme.toml`
+//! text it is parsed from.
+//!
+//! | Name | What it is |
+//! | --- | --- |
+//! | `system` | Follows the operating system: its light or dark setting, its accent colour and its high-contrast setting. |
+//! | `studio-dark`, `studio-light` | Neutral charcoal and daylight workspaces for audio, photo and video tools. |
+//! | `glass-dark`, `glass-light` | Translucent surfaces for a backdrop material (`MaterialSurface`) to show through. |
+//! | `solar-paper` | Warm, low-glare paper tones for reading and writing. |
+//! | `high-contrast-dark`, `high-contrast-light` | Text held to WCAG AAA (7:1) and controls to 4.5:1. |
+//!
+//! Every theme has a light and a dark variant; a name ending in `-dark` or
+//! `-light` only picks which one shows unless a `ThemeMode` says otherwise.
+//! `ThemeDefinition.named` parses one.
+//!
+//! @example
+//!     import Library.UI.Theme.BuiltInThemes;
+//!
+//!     if (BuiltInThemes.names().length != 8) { return 1; }
+//!     string? text = BuiltInThemes.source("solar-paper");
+//!     if (text == null || !text.contains("name = \"solar-paper\"")) { return 1; }
+//!     if (BuiltInThemes.source("neon") != null) { return 1; }
+
+import Library.Core.Collections.Vector;
+
+/// The built-in theme sources. Every member is static.
+class BuiltInThemes {
+	/// The built-in theme names, `system` first.
+	///
+	/// @returns a new vector
+	class Vector<string> names() { return ["system", "studio-dark", "studio-light", "glass-dark", "glass-light", "solar-paper", "high-contrast-dark", "high-contrast-light"]; }
+
+	/// The `.theme.toml` text of a built-in theme.
+	///
+	/// @param name a name from `names()`; case and surrounding space are
+	/// ignored
+	/// @returns the text, or null for a name that is not built in
+	class string? source(string name) {
+		string clean = name.trim().toLower();
+		if (clean == "system") {
+			return "[theme]\nname = \"system\"\nmode = \"system\"\nneutral = \"oklch(0.5 0.012 255)\"\nprimary = \"system\"\ncontrast = \"system\"\n";
+		}
+		if (clean == "studio-dark" || clean == "studio-light") {
+			string mode = clean == "studio-dark" ? "dark" : "light";
+			string primary = clean == "studio-dark" ? "#409cff" : "#0070f3";
+			return f"[theme]\nname = \"{clean}\"\nmode = \"{mode}\"\nneutral = \"oklch(0.5 0.012 255)\"\nprimary = \"{primary}\"\nsecondary = \"#bf5af2\"\nsuccess = \"#30d158\"\nwarning = \"#ffd60a\"\ndanger = \"#ff453a\"\n";
+		}
+		if (clean == "glass-dark" || clean == "glass-light") {
+			string mode = clean == "glass-dark" ? "dark" : "light";
+			return f"[theme]\nname = \"{clean}\"\nmode = \"{mode}\"\nneutral = \"oklch(0.5 0.02 250)\"\nprimary = \"#0a84ff\"\nsecondary = \"#5e5ce6\"\nsurfaces = \"glass\"\nradius = 12\nelevation = 1.5\n";
+		}
+		if (clean == "solar-paper") {
+			return "[theme]\nname = \"solar-paper\"\nmode = \"light\"\nneutral = \"oklch(0.5 0.03 85)\"\nprimary = \"#268bd2\"\nsecondary = \"#d33682\"\nsuccess = \"#859900\"\nwarning = \"#b58900\"\ndanger = \"#dc322f\"\nradius = 6\n";
+		}
+		if (clean == "high-contrast-dark" || clean == "high-contrast-light") {
+			string mode = clean == "high-contrast-dark" ? "dark" : "light";
+			return f"[theme]\nname = \"{clean}\"\nmode = \"{mode}\"\nneutral = \"oklch(0.5 0 0)\"\nprimary = \"#0a84ff\"\ncontrast = \"high\"\n";
+		}
+		return null;
+	}
+}
