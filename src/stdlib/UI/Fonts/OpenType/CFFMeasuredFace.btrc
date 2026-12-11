@@ -88,8 +88,8 @@ class CFFMeasuredFace implements IFontFace {
 		var avar = dir.find(0x61766172LL, 8);
 		if (avar == null) { return values; }
 		// Version 2 adds an item variation store after the same segment maps.
-		int major = data.u16(avar.offset);
-		if ((major != 1 && major != 2) || data.u16(avar.offset + 6) != axes) { throw "Invalid axis variations table"; }
+		int version = data.u16(avar.offset);
+		if ((version != 1 && version != 2) || data.u16(avar.offset + 6) != axes) { throw "Invalid axis variations table"; }
 		int p = avar.offset + 8;
 		for (int a = 0; a < axes; a++) {
 			if (avar.end() - p < 2) { throw "Axis variations table is truncated"; }
