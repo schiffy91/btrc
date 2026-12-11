@@ -143,6 +143,7 @@ class BundleFiles {
 		return found;
 	}
 
+	/// Appends every regular file under `path` to `found`, skipping symbolic links.
 	class void collect(string path, Vector<string> found) {
 		if (FileSystem.isSymlink(path)) { return; }
 		if (FileSystem.isDir(path)) {

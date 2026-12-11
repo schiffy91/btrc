@@ -129,6 +129,9 @@ class BtrcBuildCLI {
 		return (int)val;
 	}
 
+	/// Reads the non-negative integer option `name`, or `fallback` when it is absent.
+	///
+	/// @throws when the value is not a non-negative integer
 	class int parseCountOption(CLIParsed command, string name, int fallback) {
 		if (!command.has(name)) { return fallback; }
 		string raw = command.option(name).trim();

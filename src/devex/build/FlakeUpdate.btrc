@@ -178,6 +178,7 @@ class FlakeUpdate {
 		return after;
 	}
 
+	/// `path` relative to `root` when it lies inside it, else `path` unchanged.
 	class string relative(string path, string root) {
 		if (path.startsWith(f"{root}/")) { return path.substring(root.length + 1, path.length - root.length - 1); }
 		return path;

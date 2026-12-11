@@ -19,33 +19,7 @@ class LinuxAppDir {
 	/// Library name prefixes the host system provides: the C library and its
 	/// loader, and the graphics, display and sound libraries that must match the
 	/// host's drivers and configuration.
-	class Vector<string> hostLibraries() {
-		return [
-			"ld-linux",
-			"linux-vdso",
-			"libc.so",
-			"libm.so",
-			"libdl.so",
-			"libpthread.so",
-			"librt.so",
-			"libresolv.so",
-			"libutil.so",
-			"libmvec.so",
-			"libGL.so",
-			"libGLX",
-			"libGLdispatch",
-			"libEGL",
-			"libvulkan.so",
-			"libdrm.so",
-			"libgbm.so",
-			"libwayland-",
-			"libX11",
-			"libxcb",
-			"libasound.so",
-			"libfontconfig.so",
-			"libfreetype.so",
-		];
-	}
+	class Vector<string> hostLibraries() { return ["ld-linux", "linux-vdso", "libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "libresolv.so", "libutil.so", "libmvec.so", "libGL.so", "libGLX", "libGLdispatch", "libEGL", "libvulkan.so", "libdrm.so", "libgbm.so", "libwayland-", "libX11", "libxcb", "libasound.so", "libfontconfig.so", "libfreetype.so",]; }
 
 	private BundleConfig config;
 	private string rootDir;

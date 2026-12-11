@@ -2287,10 +2287,10 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	 * `limit`. The cache directory's `eviction.lock` makes compilers take turns;
 	 * one that finds it held leaves eviction to the holder. An entry whose lease
 	 * another process holds, because it is reading or publishing, is skipped, as
-	 * is `keep`, the entry just written. A removed entry's directory and lock go
+	 * is `newest`, the entry just written. A removed entry's directory and lock go
 	 * while its lease is held: a waiting reader then fails its path check and
 	 * misses, and a later reader creates a fresh entry. */
-	private void evict(string keep, long long limit) {
+	private void evict(string newest, long long limit) {
 		PrivateDirectory? root = self.openRoot();
 		if (root == null) { return; }
 		var guard = root.acquireExclusiveLease("eviction.lock", false);
@@ -2311,7 +2311,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		entries.sortBy((BtrccCacheEntry left, BtrccCacheEntry right) => left.lastUsed < right.lastUsed || (left.lastUsed == right.lastUsed && Strings.lessThan(left.name, right.name)));
 		for entry in entries {
 			if (total <= limit) { break; }
-			if (entry.name == keep) { continue; }
+			if (entry.name == newest) { continue; }
 			var opened = root.openChildDirectory(entry.name);
 			if (!opened.ok()) { continue; }
 			var directory = opened.value();

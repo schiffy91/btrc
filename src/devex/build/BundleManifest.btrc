@@ -192,7 +192,6 @@ class BundleConfig {
 		config.helpers = ManifestToml.optionalStringArray(table, "helpers");
 		config.resources = ManifestToml.optionalStringArray(table, "resources");
 		config.substitutions = ManifestToml.optionalStringTable(table, "substitutions");
-
 		TOMLTable? mac = ManifestToml.optionalTable(table, "macos");
 		if (mac != null) {
 			ManifestToml.rejectUnknownKeys(mac, [

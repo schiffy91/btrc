@@ -176,6 +176,7 @@ class MacAppBundle {
 		return f"{header}{entries.join("\n")}\n</dict>\n</plist>\n";
 	}
 
+	/// One Info.plist `<key>` and `<string>` pair, XML-escaped.
 	class string plistString(string key, string value) { return f"\t<key>{BundleFiles.xml(key)}</key>\n\t<string>{BundleFiles.xml(value)}</string>"; }
 
 	/// Whether `install` names a library the operating system provides.
