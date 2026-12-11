@@ -98,13 +98,11 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ', "Integer division overflow\\n"); exit(1); }\n    return a / b;\n}\nstatic '
             'inline unsigned long long __btrc_div_g_ullong(unsigned long long a, unsi'
             'gned long long b) {\n    if (b == 0ULL) { fprintf(stderr, "Division by ze'
-            'ro\\n"); exit(1); }\n    return a / b;\n}\n/* Floating \'/\' is plain C divisi'
-            'on (IEEE 754 defines a zero divisor), so this\n   helper has no floating '
-            'entries: a floating operand is a compile error. */\n#define __btrc_div(a,'
-            ' b) (_Generic(((a) + (b)), \\\n    int: __btrc_div_g_int, unsigned int: __'
-            'btrc_div_g_uint, \\\n    long: __btrc_div_g_long, unsigned long: __btrc_di'
-            'v_g_ulong, \\\n    long long: __btrc_div_g_llong, unsigned long long: __bt'
-            'rc_div_g_ullong)((a), (b)))'
+            'ro\\n"); exit(1); }\n    return a / b;\n}\n#define __btrc_div(a, b) (_Generi'
+            'c(((a) + (b)), \\\n    int: __btrc_div_g_int, unsigned int: __btrc_div_g_u'
+            'int, \\\n    long: __btrc_div_g_long, unsigned long: __btrc_div_g_ulong, \\'
+            '\n    long long: __btrc_div_g_llong, unsigned long long: __btrc_div_g_ull'
+            'ong)((a), (b)))'
         ),
         depends_on=(),
         required_headers=(),
