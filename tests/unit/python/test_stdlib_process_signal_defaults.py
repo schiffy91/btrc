@@ -106,9 +106,7 @@ def _ignore_interrupts() -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-@pytest.mark.skipif(
-    sys.platform not in ("darwin", "linux"), reason="POSIX spawn paths: macOS and Linux"
-)
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="POSIX spawn paths: macOS and Linux")
 def test_children_of_a_parent_that_ignores_sigint_still_die_of_it(
     tmp_path: Path,
 ) -> None:
@@ -124,9 +122,7 @@ def test_children_of_a_parent_that_ignores_sigint_still_die_of_it(
         text=True,
         timeout=60,
     )
-    assert probe.stdout.strip() == "True", (
-        "the parent would not start with SIGINT ignored"
-    )
+    assert probe.stdout.strip() == "True", "the parent would not start with SIGINT ignored"
     completed = subprocess.run(
         [str(executable)],
         preexec_fn=_ignore_interrupts,

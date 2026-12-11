@@ -1,4 +1,4 @@
-btrc-symbols 1 0948be44-5362760-352
+btrc-symbols 1 8dcc36fd-5365832-352
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -1228,7 +1228,7 @@ ISelect	UI/Native/ISelect.btrc
 ISelectionControlEventHandler	UI/Native/ISelect.btrc
 ISharedFrameHandler	UI/Native/ISharedFrameView.btrc
 ISharedFrameView	UI/Native/ISharedFrameView.btrc
-ISignalGpuBuffer	Media/DSP/Signal.btrc
+ISignalGPUBuffer	Media/DSP/Signal.btrc
 ISignalNodeProcessor	Media/DSP/SignalGraph.btrc
 ISlider	UI/Native/ISlider.btrc
 ISliderControlEventHandler	UI/Native/ISlider.btrc
@@ -2098,7 +2098,7 @@ ShmRingPeerState	System/IPC/ShmRingBuffer.btrc
 ShmRingRole	System/IPC/ShmRingBuffer.btrc
 ShmRingStatus	System/IPC/ShmRingBuffer.btrc
 SignalBuffer	Media/DSP/Signal.btrc
-SignalGpuBufferSlot	Media/DSP/GPUDSP.btrc
+SignalGPUBufferSlot	Media/DSP/GPUDSP.btrc
 SignalGraph	Media/DSP/SignalGraph.btrc
 SignalGraphCacheEntry	Media/DSP/SignalGraph.btrc
 SignalGraphEdge	Media/DSP/SignalGraph.btrc
@@ -2475,6 +2475,12 @@ UIStyleErrorCode	UI/Canvas/Element.btrc
 UIStyleSheet	UI/Canvas/Element.btrc
 UISurface	UI/Render/UISurface.btrc
 UISurfacePlacement	UI/Render/UISurface.btrc
+UITOMLDocument	UI/Declarative/UITOMLTemplate.btrc
+UITOMLFieldSpec	UI/Declarative/UITOMLTemplate.btrc
+UITOMLModalSpec	UI/Declarative/UITOMLTemplate.btrc
+UITOMLSectionSpec	UI/Declarative/UITOMLTemplate.btrc
+UITOMLSlotSpec	UI/Declarative/UITOMLTemplate.btrc
+UITOMLWidgetSpec	UI/Declarative/UITOMLTemplate.btrc
 UITelemetry	UI/Native/UITelemetry.btrc
 UITemplate	UI/Declarative/UITemplate.btrc
 UITemplateBindings	UI/Declarative/UITemplate.btrc
@@ -2508,12 +2514,6 @@ UITheme	UI/Canvas/Render.btrc
 UIThemeTokens	UI/Declarative/AdaptiveLayout.btrc
 UIToggle	UI/Declarative/UINode.btrc
 UIToggleBinding	UI/Declarative/UIBindings.btrc
-UITomlDocument	UI/Declarative/UITomlTemplate.btrc
-UITomlFieldSpec	UI/Declarative/UITomlTemplate.btrc
-UITomlModalSpec	UI/Declarative/UITomlTemplate.btrc
-UITomlSectionSpec	UI/Declarative/UITomlTemplate.btrc
-UITomlSlotSpec	UI/Declarative/UITomlTemplate.btrc
-UITomlWidgetSpec	UI/Declarative/UITomlTemplate.btrc
 UITypography	UI/Canvas/Typography.btrc
 UIViewChild	UI/Render/UISurface.btrc
 UIViewportMetrics	UI/Canvas/Element.btrc
