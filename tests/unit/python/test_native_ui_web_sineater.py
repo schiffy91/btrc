@@ -812,6 +812,7 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "MaterialView"\nimplementation = "DomHost.WebMaterialView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

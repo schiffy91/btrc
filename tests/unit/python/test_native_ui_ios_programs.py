@@ -210,6 +210,7 @@ def test_materials_sit_beneath_a_transparent_metal_layer_on_the_simulator(
     picture = package / "material.bmp"
     status, stdout, stderr = runner.run([], {}, 120, observe=(5.0, lambda: simulators.screenshot(picture)))
     report = f"materials on {simulators.host.provenance()['device']} ({frontend})\n{stdout}{stderr}"
+    (package / "material.log").write_text(report)
     if status == 77:
         pytest.skip("requires a system font for UIFontSet")
     assert status == 0, report
