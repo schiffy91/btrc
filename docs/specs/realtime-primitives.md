@@ -57,12 +57,31 @@ Span<int> whole = Span(samples);       // extent derived before array decay
 Span<int> part = Span(samples, 32);    // explicit pointer and extent
 ```
 
+`ReadOnlySpan<T>` is the spelling of `Span<const T>`.  Both parsers rewrite it,
+so the two spellings are one type with one C representation, and every rule
+below applies to both.  A read-only span is built the same way
+(`ReadOnlySpan<int> view = Span(samples);`); it offers `tryGet` but not
+`trySet`.  A `Span<T>` does not convert implicitly to `Span<const T>`.
+
 A span may be a lexical local or a function parameter.  It may not be stored in
 global/static storage, fields, heap aggregates, closure captures, thread
 captures, generic managed storage, or return values.  Aggregate and generic
 containment is checked transitively, so wrapping a span does not make it
 escapable.  These restrictions make the borrow nonescaping; the caller remains
 responsible for keeping the backing storage alive for the whole call.
+
+Both analyzers enforce the rule with the same diagnostics, for example:
+
+| Position | Diagnostic |
+| --- | --- |
+| global | `Global 'escaped' cannot store nonescaping Span<T>` |
+| return value | `Return type of function 'leak' cannot be nonescaping Span<T>` |
+| lambda capture | `A lambda cannot capture nonescaping Span 'view'` |
+| generic or managed storage | `Variable 'box' cannot contain nonescaping Span<T> in aggregate or managed storage` |
+| callback signature | `Generic argument 1 of Typedef 'ReturningCallback' cannot be nonescaping Span<T>` |
+| write through a read-only span | `Span<const T>.trySet is not available` |
+
+A class field of span type does not parse as a field declaration.
 
 The intrinsic surface is bounded and checked:
 

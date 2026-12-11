@@ -18,7 +18,9 @@ def _compile_pair(
     semantic_btrcc: Path,
     tmp_path: Path,
     source: str,
-) -> tuple[subprocess.CompletedProcess[str], Path, subprocess.CompletedProcess[str], Path]:
+) -> tuple[
+    subprocess.CompletedProcess[str], Path, subprocess.CompletedProcess[str], Path
+]:
     program = tmp_path / "program.btrc"
     reference_c = tmp_path / "reference.c"
     selfhost_c = tmp_path / "selfhost.c"
@@ -109,6 +111,29 @@ def _compile_pair(
             "Variable 'box' cannot contain nonescaping Span<T> in aggregate or managed storage",
         ),
         (
+            "ReadOnlySpan<int> escaped; int main() { return 0; }",
+            "Global 'escaped' cannot store nonescaping Span<T>",
+        ),
+        (
+            "ReadOnlySpan<int> leak(int* values) { return Span(values, 4); } int main() { return 0; }",
+            "Return type of function 'leak' cannot be nonescaping Span<T>",
+        ),
+        (
+            "int main() { int values[4]; ReadOnlySpan<int> view = Span(values); "
+            "var count = () => { return view.length(); }; return (int)count(); }",
+            "A lambda cannot capture nonescaping Span 'view'",
+        ),
+        (
+            "int main() { int values[4]; ReadOnlySpan<int> view = Span(values); view.trySet(0, 1); return 0; }",
+            "Span<const T>.trySet is not available",
+        ),
+        (
+            "class Box<T> { public T value; public Box(T value) { self.value = value; } } "
+            "int main() { int values[1] = {1}; ReadOnlySpan<int> view = Span(values); "
+            "Box<ReadOnlySpan<int>> box = new Box<ReadOnlySpan<int>>(view); return 0; }",
+            "Variable 'box' cannot contain nonescaping Span<T> in aggregate or managed storage",
+        ),
+        (
             "struct Holder { Atomic<int> value; }; int main() { Holder first; Holder second = first; return 0; }",
             "Struct field 'Holder.value' cannot embed an Atomic<T> owner in shallow copyable storage; "
             "keep Atomic<T> as a direct class field or local owner",
@@ -126,6 +151,11 @@ def _compile_pair(
         "span-vla",
         "atomic-copy",
         "generic-span-escape",
+        "read-only-span-escape",
+        "read-only-span-return",
+        "read-only-span-capture",
+        "read-only-span-write",
+        "generic-read-only-span-escape",
         "aggregate-atomic-copy",
     ),
 )
@@ -149,7 +179,9 @@ def test_invalid_contract_diagnostics_are_exactly_equal(
     assert selfhost_identity == reference_identity
 
 
-@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda compiler: Path(compiler).name)
+@pytest.mark.parametrize(
+    "c_compiler", HOST_C_COMPILERS, ids=lambda compiler: Path(compiler).name
+)
 def test_valid_primitives_have_strict_c11_runtime_parity(
     semantic_btrcc: Path,
     tmp_path: Path,
@@ -230,3 +262,64 @@ def test_valid_primitives_have_strict_c11_runtime_parity(
             timeout=30,
         )
         assert executed.returncode == 0, executed.stderr
+
+
+READ_ONLY_SPAN = """
+int total(ReadOnlySpan<int> values) {
+    int sum = 0;
+    for value in values { sum += value; }
+    return sum;
+}
+int main() {
+    int values[3] = {11, 13, 17};
+    ReadOnlySpan<int> view = Span(values);
+    int first = 0;
+    if (!view.tryGet(0, &first) || first != 11) { return 1; }
+    return total(view) == 41 && view.length() == 3 ? 0 : 2;
+}
+"""
+
+
+def test_read_only_span_is_the_spelling_of_a_span_of_const(
+    semantic_btrcc: Path, tmp_path: Path
+) -> None:
+    spelled = tmp_path / "spelled"
+    spelled.mkdir()
+    reference, reference_c, selfhost, selfhost_c = _compile_pair(
+        semantic_btrcc, spelled, READ_ONLY_SPAN
+    )
+    assert reference.returncode == 0, reference.stderr
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert selfhost_c.read_text() == reference_c.read_text()
+    canonical = tmp_path / "canonical"
+    canonical.mkdir()
+    rewritten = READ_ONLY_SPAN.replace("ReadOnlySpan<int>", "Span<const int>")
+    same, same_c, _, _ = _compile_pair(semantic_btrcc, canonical, rewritten)
+    assert same.returncode == 0, same.stderr
+    assert same_c.read_text() == reference_c.read_text()
+    if not HOST_C_COMPILERS:
+        pytest.skip("needs a C compiler")
+    executable = tmp_path / "read-only-span"
+    built = subprocess.run(
+        [
+            HOST_C_COMPILERS[0],
+            "-std=c11",
+            "-pedantic-errors",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            str(reference_c),
+            "-o",
+            str(executable),
+            "-lm",
+            "-lpthread",
+        ],
+        cwd=REPO,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert built.returncode == 0, built.stderr
+    assert subprocess.run([str(executable)], check=False, timeout=30).returncode == 0
