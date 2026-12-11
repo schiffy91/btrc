@@ -10,7 +10,7 @@ exports = [
 	"UIBindings",
 	"UINode",
 	"UITemplate",
-	"UITomlTemplate",
+	"UITOMLTemplate",
 	"UIWindow",
 ]
 
