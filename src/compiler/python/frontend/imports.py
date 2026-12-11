@@ -1275,6 +1275,9 @@ class PackageQualifiedTypes:
         # Every rename apply() made, as text: one line per declaration and
         # one per file and name it bound. "" when nothing was renamed.
         self.summary = ""
+        # The file each error apply() returned belongs to, in the same order,
+        # so an editor can show only the active file's.
+        self.error_files: list[str] = []
 
     @staticmethod
     def identifier(text: str) -> str:
@@ -1415,9 +1418,16 @@ class PackageQualifiedTypes:
             return f"{self.STDLIB_QUALIFIER}__{owner.declaration.name}"
         return owner.name
 
+    def needed(self) -> bool:
+        """Whether apply() has anything to rename or check in this program."""
+
+        self._index()
+        return bool(self._colliding) or self._checker.saw_qualified_spelling
+
     def apply(self) -> list[tuple[str, int, int]]:
         """Rename colliding declarations and their references; return any failures."""
 
+        self.error_files = []
         self._index()
         if not self._colliding and not self._checker.saw_qualified_spelling:
             return []
@@ -1430,8 +1440,9 @@ class PackageQualifiedTypes:
         for name in sorted(self._colliding):
             failure = self._name_owners(name, self._colliding[name], taken)
             if failure is not None:
-                first = self._colliding[name][0].declaration
-                errors.append((failure, first.line, first.col))
+                first = self._colliding[name][0]
+                errors.append((failure, first.declaration.line, first.declaration.col))
+                self.error_files.append(first.file)
         if errors:
             return errors
         for source, dependency in self._checker.graph.iter_edges():
@@ -1493,6 +1504,7 @@ class PackageQualifiedTypes:
                     bound.add(f"{canonical_file}\t{written}\t{meant[0].name}")
             for line, col, message in sorted(failed.values()):
                 errors.append((message, line, col))
+                self.error_files.append(canonical_file)
         if errors:
             return errors
         for site, name in renames:

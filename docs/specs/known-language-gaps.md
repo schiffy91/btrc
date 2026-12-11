@@ -11,11 +11,11 @@ No open language gaps remain.
 
 ## Tooling gaps
 
-The language server does not yet apply package-qualified type names
-([imports](imports.md#types-with-the-same-name-in-different-packages)). A
-workspace in which two packages declare the same type name compiles, but the
-editor still reports `Duplicate class name` for it and does not recognize a
-written qualified name such as `audio__Clock`.
+The language server applies package-qualified type names
+([imports](imports.md#types-with-the-same-name-in-different-packages)) to
+the open file's program. It cannot report a qualified name whose module the
+open file does not reach at all, because it composes only what the open file
+imports; the compiler reports that from the entry point.
 
 ## Intentional syntax limits
 

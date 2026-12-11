@@ -5,6 +5,8 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,6 +125,35 @@ int fsync(int descriptor) {
     memcpy(&native_fsync, &symbol, sizeof(native_fsync));
     return native_fsync(descriptor);
 }
+
+#ifdef F_FULLFSYNC
+/* Darwin's durability barrier is fcntl(F_FULLFSYNC), and fsync is only its
+ * fallback, so a requested sync failure must fail the barrier too. Commands
+ * that take no argument are forwarded without reading one; every other
+ * argument is an int or a pointer, and both fill one variadic slot. */
+int fcntl(int descriptor, int command, ...) {
+    int (*native_fcntl)(int, int, ...);
+    void *symbol = dlsym(RTLD_NEXT, "fcntl");
+    if (!symbol || sizeof(native_fcntl) != sizeof(symbol)) _exit(92);
+    memcpy(&native_fcntl, &symbol, sizeof(native_fcntl));
+    switch (command) {
+    case F_FULLFSYNC:
+        if (fail_sync) { errno = EIO; return -1; }
+        return native_fcntl(descriptor, command);
+    case F_GETFD:
+    case F_GETFL:
+    case F_GETOWN:
+        return native_fcntl(descriptor, command);
+    default: {
+        va_list arguments;
+        va_start(arguments, command);
+        void *argument = va_arg(arguments, void *);
+        va_end(arguments);
+        return native_fcntl(descriptor, command, argument);
+    }
+    }
+}
+#endif
 
 /* Signal after destination preflight, immediately before the real owner wait. */
 int flock(int descriptor, int operation) {
