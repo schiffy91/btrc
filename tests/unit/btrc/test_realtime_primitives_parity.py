@@ -20,9 +20,7 @@ def _compile_pair(
     source: str,
     *,
     stdlib: bool = False,
-) -> tuple[
-    subprocess.CompletedProcess[str], Path, subprocess.CompletedProcess[str], Path
-]:
+) -> tuple[subprocess.CompletedProcess[str], Path, subprocess.CompletedProcess[str], Path]:
     program = tmp_path / "program.btrc"
     reference_c = tmp_path / "reference.c"
     selfhost_c = tmp_path / "selfhost.c"
@@ -204,9 +202,7 @@ def test_invalid_contract_diagnostics_are_exactly_equal(
     assert selfhost_identity == reference_identity
 
 
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda compiler: Path(compiler).name
-)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda compiler: Path(compiler).name)
 def test_valid_primitives_have_strict_c11_runtime_parity(
     semantic_btrcc: Path,
     tmp_path: Path,
@@ -305,14 +301,10 @@ int main() {
 """
 
 
-def test_read_only_span_is_the_spelling_of_a_span_of_const(
-    semantic_btrcc: Path, tmp_path: Path
-) -> None:
+def test_read_only_span_is_the_spelling_of_a_span_of_const(semantic_btrcc: Path, tmp_path: Path) -> None:
     spelled = tmp_path / "spelled"
     spelled.mkdir()
-    reference, reference_c, selfhost, selfhost_c = _compile_pair(
-        semantic_btrcc, spelled, READ_ONLY_SPAN
-    )
+    reference, reference_c, selfhost, selfhost_c = _compile_pair(semantic_btrcc, spelled, READ_ONLY_SPAN)
     assert reference.returncode == 0, reference.stderr
     assert selfhost.returncode == 0, selfhost.stderr
     assert selfhost_c.read_text() == reference_c.read_text()
@@ -387,9 +379,7 @@ int main() {
 
 
 def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: Path) -> None:
-    reference, reference_c, selfhost, selfhost_c = _compile_pair(
-        semantic_btrcc, tmp_path, ARRAY_SPAN, stdlib=True
-    )
+    reference, reference_c, selfhost, selfhost_c = _compile_pair(semantic_btrcc, tmp_path, ARRAY_SPAN, stdlib=True)
     assert reference.returncode == 0, reference.stderr
     assert selfhost.returncode == 0, selfhost.stderr
     assert selfhost_c.read_text() == reference_c.read_text()
@@ -435,8 +425,7 @@ def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: 
             "Cannot reassign borrowed owner 'values' while 'view' still borrows it",
         ),
         (
-            "int main() { Array<int> values = Array(4); Span<int> view = Span(values, 2); "
-            "return (int)view.length(); }",
+            "int main() { Array<int> values = Array(4); Span<int> view = Span(values, 2); return (int)view.length(); }",
             "Span(Array<T>) takes its length from the array",
         ),
         (
@@ -451,13 +440,11 @@ def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: 
             "Span(Array<T>) backing must be a local or parameter name",
         ),
         (
-            "int main() { Array<int>? values = Array(4); Span<int> view = Span(values); "
-            "return (int)view.length(); }",
+            "int main() { Array<int>? values = Array(4); Span<int> view = Span(values); return (int)view.length(); }",
             "Span(Array<T>) backing cannot be nullable",
         ),
         (
-            "int main() { Array<string> names = Array(2); var view = Span(names); "
-            "return (int)view.length(); }",
+            "int main() { Array<string> names = Array(2); var view = Span(names); return (int)view.length(); }",
             "Span<T> element type must be realtime POD without managed ownership",
         ),
         (
@@ -480,9 +467,7 @@ def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: 
 def test_array_span_refusals_are_exactly_equal(
     semantic_btrcc: Path, tmp_path: Path, source: str, diagnostic: str
 ) -> None:
-    reference, _reference_c, selfhost, _selfhost_c = _compile_pair(
-        semantic_btrcc, tmp_path, source, stdlib=True
-    )
+    reference, _reference_c, selfhost, _selfhost_c = _compile_pair(semantic_btrcc, tmp_path, source, stdlib=True)
     assert reference.returncode == 1
     assert selfhost.returncode == 1
     reference_identity = diagnostic_identity(reference.stderr)
