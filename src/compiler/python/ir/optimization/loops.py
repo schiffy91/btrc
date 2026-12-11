@@ -33,6 +33,7 @@ from ..nodes import (
     IRCall,
     IRCast,
     IRCommaExpr,
+    IRCompoundLiteral,
     IRCxxDelete,
     IRCxxExceptionBoundary,
     IRCxxNew,
@@ -45,6 +46,7 @@ from ..nodes import (
     IRGoto,
     IRIf,
     IRIndex,
+    IRInitializerList,
     IRLabel,
     IRLiteral,
     IRModule,
@@ -781,13 +783,19 @@ class BoundsCheckVersioning:
 
     @classmethod
     def _drop_dead_temporaries(cls, body: IRBlock) -> None:
-        """Remove the copy's temporaries that only fed a replaced receiver."""
+        """Remove the copy's temporaries that only fed a replaced receiver.
+
+        Only a temporary the body declares, so no code after the loop reads it.
+        """
 
         while True:
             uses: dict[str, int] = {}
+            declared: set[str] = set()
             for node in IRNode.walk_value(body):
                 if isinstance(node, IRVar):
                     uses[node.name] = uses.get(node.name, 0) + 1
+                elif isinstance(node, IRVarDecl):
+                    declared.add(node.name)
             dead: set[int] = set()
             lists = list(cls._statement_lists(body))
             for stmts in lists:
@@ -798,6 +806,7 @@ class BoundsCheckVersioning:
                         and expression.op == "="
                         and isinstance(expression.left, IRVar)
                         and expression.left.name.startswith("__btrc_")
+                        and expression.left.name in declared
                         and uses.get(expression.left.name, 0) == 1
                         and cls._pure_load(expression.right)
                     ) or (
@@ -836,9 +845,9 @@ class BoundsCheckVersioning:
         accesses: list[_Access],
         pointers: dict[str, IRVarDecl],
         facts: _FunctionFacts,
-    ) -> list[tuple[list[IRNode], list[IRNode]]] | None:
-        """The receiver pairs that must be distinct objects for every hoisted
-        pointer to be ``restrict``, or None when that cannot be proven.
+    ) -> list[IRNode] | None:
+        """Tests that the receiver pairs are distinct objects, which makes every
+        hoisted pointer ``restrict``, or None when that cannot be proven.
 
         Within the loop every access to a receiver's elements must go through
         its pointer: the copy holds no call but a pure math function, no
@@ -854,7 +863,7 @@ class BoundsCheckVersioning:
         if keys != set(pointers):
             return None
         names = {pointer.name for pointer in pointers.values()}
-        types = dict(facts.types)
+        types = {name: set(found) for name, found in facts.types.items()}
         for node in IRNode.walk_value(fast.body):
             if isinstance(node, IRVarDecl):
                 types.setdefault(node.name, set()).add(node.c_type.text)
@@ -881,13 +890,23 @@ class BoundsCheckVersioning:
             struct = self._path_struct(access.path, facts)
             if not self._owns_buffer(struct, access.accessor.data_field):
                 return None
-        pairs: list[tuple[list[IRNode], list[IRNode]]] = []
+        tests: list[IRNode] = []
         ordered = list(receivers)
         for first_index, first in enumerate(ordered):
             for second in ordered[first_index + 1 :]:
                 if first in written or second in written:
-                    pairs.append((receivers[first].path, receivers[second].path))
-        return pairs
+                    tests.append(self._distinct(receivers[first].path, receivers[second].path, facts))
+        return tests
+
+    def _distinct(self, first: list[IRNode], second: list[IRNode], facts: _FunctionFacts) -> IRNode:
+        """``first != second``, compared as ``const void*`` when their types differ."""
+
+        left: IRNode = deepcopy(first[-1])
+        right: IRNode = deepcopy(second[-1])
+        if self._path_struct(first, facts) != self._path_struct(second, facts):
+            left = IRCast(target_type=CType(text="const void*"), expr=left)
+            right = IRCast(target_type=CType(text="const void*"), expr=right)
+        return IRBinOp(left=left, op="!=", right=right)
 
     def _expression_type(self, node: IRNode | None, types: dict[str, set[str]]) -> str:
         node = self._unwrap(node)
@@ -918,9 +937,10 @@ class BoundsCheckVersioning:
     def _prove_owned(self, struct: str, data_field: str) -> bool:
         pointer = f"{struct}*"
         for declaration in self._module.function_decls:
-            if declaration.params and declaration.params[0].c_type.text == pointer:
-                if declaration.name not in self._defined:
-                    return False
+            if declaration.name not in self._defined and any(
+                param.c_type.text in (pointer, struct) for param in declaration.params
+            ):
+                return False
         for function in self._module.function_defs:
             if function.body is None:
                 continue
@@ -946,6 +966,8 @@ class BoundsCheckVersioning:
             temps = {
                 name: value for name, value in copies.items() if name.startswith("__btrc_") and counts.get(name, 0) == 1
             }
+            if not self._no_object_copies(function, struct, types):
+                return False
             for node in IRNode.walk_value(function.body):
                 if isinstance(node, IRAssign):
                     target, value, op = node.target, node.value, "="
@@ -964,6 +986,38 @@ class BoundsCheckVersioning:
                 if owner and owner != pointer:
                     continue
                 if op != "=" or not self._fresh_buffer(value, target, temps):
+                    return False
+        return True
+
+    def _no_object_copies(self, function: IRFunctionDef, struct: str, types: dict[str, set[str]]) -> bool:
+        """Whether ``function`` cannot give a second object the buffer of an existing one.
+
+        That would take copying an object's bytes: reading ``*p`` of the struct,
+        storing into a struct value, or handing the object to code this module
+        does not define (a runtime helper names ``__btrc_`` and copies no
+        object fields; ``free`` ends the object).
+        """
+
+        pointer = f"{struct}*"
+        for node in IRNode.walk_value(function.body):
+            if isinstance(node, IRDeref) or (isinstance(node, IRUnaryOp) and node.op == "*"):
+                operand = node.expr if isinstance(node, IRDeref) else node.operand
+                if self._expression_type(operand, types) in ("", pointer):
+                    return False
+            elif isinstance(node, IRVarDecl) and node.c_type.text == struct:
+                if node.init is not None and not isinstance(node.init, (IRCompoundLiteral, IRInitializerList)):
+                    return False
+            elif isinstance(node, IRCall):
+                callee = node.callee
+                if isinstance(callee, str) and (
+                    callee in self._defined or callee.startswith("__btrc_") or callee == "free"
+                ):
+                    continue
+                if any(self._expression_type(argument, types) in (pointer, struct) for argument in node.args):
+                    return False
+            else:
+                target = self._assigned_var(node)
+                if target and struct in types.get(target, set()):
                     return False
         return True
 
@@ -1024,9 +1078,7 @@ class BoundsCheckVersioning:
                         return True
         return False
 
-    def _precheck(
-        self, loop: IRFor, accesses: list[_Access], distinct: list[tuple[list[IRNode], list[IRNode]]]
-    ) -> IRNode:
+    def _precheck(self, loop: IRFor, accesses: list[_Access], distinct: list[IRNode]) -> IRNode:
         """Null receivers, then for each access ``I + C >= 0`` and ``BOUND + C <= LEN``,
         then each receiver pair a ``restrict`` copy needs to be distinct."""
 
@@ -1059,8 +1111,7 @@ class BoundsCheckVersioning:
                 ranges.append(
                     IRBinOp(left=self._sum(deepcopy(bound), access.terms), op="<=", right=self._widen(length))
                 )
-        for first, second in distinct:
-            ranges.append(IRBinOp(left=deepcopy(first[-1]), op="!=", right=deepcopy(second[-1])))
+        ranges.extend(distinct)
         condition: IRNode | None = None
         for test in [*nonnull, *ranges]:
             condition = test if condition is None else IRBinOp(left=condition, op="&&", right=test)
